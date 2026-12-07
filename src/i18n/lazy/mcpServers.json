@@ -1,0 +1,64 @@
+{
+  "en": {
+    "connections": {
+      "mcp": {
+        "add": "Add an MCP server",
+        "add_body": "Its tools are imported once and pinned. A refresh adds new versions and never changes a pinned one.",
+        "add_submit": "Add and import",
+        "name": "Name",
+        "url": "Address",
+        "url_hint": "An https address.",
+        "connection": "Key from a connection",
+        "connection_hint": "Optional. Its key is sent only if this address is one of the connection's allowed addresses.",
+        "no_connection": "No key",
+        "read_tools": "Tools that only read",
+        "read_tools_hint": "One tool name per line. Every other tool asks for a person's approval before it runs.",
+        "status_ok": "Imported",
+        "status_failed": "Import failed",
+        "status_importing": "Importing",
+        "tools_of": "Tools from {name}",
+        "no_tools": "No tools imported yet.",
+        "effect_read": "Only reads",
+        "effect_write": "Asks first",
+        "refresh": "Refresh {name}",
+        "remove": "Remove {name}",
+        "added": "{name} is added with {count} tools.",
+        "refreshed": "{name} is refreshed: {count} new tool versions.",
+        "removed": "{name} is removed.",
+        "empty_title": "No MCP servers yet",
+        "empty_body": "Add an MCP server to give agents its tools. Each tool asks for approval unless you mark it as only reading."
+      }
+    }
+  },
+  "es": {
+    "connections": {
+      "mcp": {
+        "add": "Añadir un servidor MCP",
+        "add_body": "Sus herramientas se importan una vez y quedan fijadas. Una actualización añade versiones nuevas y nunca cambia una fijada.",
+        "add_submit": "Añadir e importar",
+        "name": "Nombre",
+        "url": "Dirección",
+        "url_hint": "Una dirección https.",
+        "connection": "Clave de una conexión",
+        "connection_hint": "Opcional. Su clave solo se envía si esta dirección es una de las permitidas de la conexión.",
+        "no_connection": "Sin clave",
+        "read_tools": "Herramientas que solo leen",
+        "read_tools_hint": "Un nombre de herramienta por línea. Todas las demás piden la aprobación de una persona antes de ejecutarse.",
+        "status_ok": "Importado",
+        "status_failed": "La importación falló",
+        "status_importing": "Importando",
+        "tools_of": "Herramientas de {name}",
+        "no_tools": "Todavía no hay herramientas importadas.",
+        "effect_read": "Solo lee",
+        "effect_write": "Pregunta antes",
+        "refresh": "Actualizar {name}",
+        "remove": "Quitar {name}",
+        "added": "{name} se añadió con {count} herramientas.",
+        "refreshed": "{name} se actualizó: {count} versiones nuevas de herramientas.",
+        "removed": "{name} se quitó.",
+        "empty_title": "Todavía no hay servidores MCP",
+        "empty_body": "Añade un servidor MCP para dar sus herramientas a los agentes. Cada herramienta pide aprobación salvo que la marques como de solo lectura."
+      }
+    }
+  }
+}

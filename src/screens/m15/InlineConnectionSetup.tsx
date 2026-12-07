@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * **The build is paused for a connection** (design 7.3, M15 rule 5): the assistant asked for one
+ * through a `form` pending action (`connections.request_setup`), and the person sets it up here, with
+ * the connections screen's own `ConnectionSetup` (oaf-ui#13). Connecting an account is never a call
+ * the assistant makes.
+ *
+ * **Setting it up is the answer** (OpenAgenticFramework#667): once the account is connected the form
+ * is approved from here and the assistant goes on, with no second card. A person who already has the
+ * connection says so, and **Not now** rejects it. The service approves a connection form only when
+ * the connection exists; its refusal is shown as "not connected yet", and nothing is lost.
+ */
+import { useQueryClient } from "@tanstack/react-query";
+import { Plug } from "lucide-react";
+import { Suspense, useState } from "react";
+import { asErrorBody, isApiErrorBody, type ApiErrorBody } from "../../api/errors";
+import { useApi } from "../../api/react";
+import { Button } from "../../ds/components/button";
+import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import words from "../../i18n/lazy/connectionForm.json";
+import { ConnectionSetup } from "../m05/ConnectionSetup";
+import { connectionKindOf } from "../m09/connectionForm";
+import { PENDING_KEY, type PendingAction } from "../m09/PendingActions";
+
+addCatalogue(words);
+
+export default function InlineConnectionSetup({ action, onAnswered }: { action: PendingAction; onAnswered?(): void }) {
+  const t = useT();
+  const client = useApi();
+  const queryClient = useQueryClient();
+  const kind = connectionKindOf(action)!;
+  const [busy, setBusy] = useState(false);
+  const [notConnected, setNotConnected] = useState(false);
+  const [error, setError] = useState<ApiErrorBody | null>(null);
+
+  const answer = async (decision: "approve" | "reject") => {
+    setBusy(true);
+    setNotConnected(false);
+    setError(null);
+    try {
+      const options = { params: { path: { action_id: action.id } }, body: { comment: null } };
+      const { data, error: refused } =
+        decision === "approve"
+          ? await client.POST("/v1/pending-actions/{action_id}/approve", options)
+          : await client.POST("/v1/pending-actions/{action_id}/reject", options);
+      if (!data) throw refused;
+      void queryClient.invalidateQueries({ queryKey: PENDING_KEY });
+      // The run it held moves on: any run on screen is out of date.
+      void queryClient.invalidateQueries({ queryKey: ["runs"] });
+      onAnswered?.();
+    } catch (thrown) {
+      const body = asErrorBody(thrown);
+      if (isApiErrorBody(thrown) && body.error.code === "pending_action.form_invalid") setNotConnected(true);
+      else setError(body);
+      // Answered elsewhere meanwhile: what is on screen catches up.
+      void queryClient.invalidateQueries({ queryKey: PENDING_KEY });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section aria-labelledby={`connection-${action.id}`} data-testid="inline-connection-setup" data-action={action.id} tabIndex={-1} className="grid gap-3 rounded-md border-2 border-status-waiting_for_person bg-surface p-3">
+      <h3 id={`connection-${action.id}`} className="inline-flex items-center gap-2 text-sm font-semibold text-fg">
+        <Plug aria-hidden className="size-4" />
+        {t("connection_form.title")}
+      </h3>
+      <p className="text-sm text-fg-muted">{t("connection_form.body")}</p>
+      {action.description && <p className="text-sm text-fg">{action.description}</p>}
+      <Suspense fallback={<p className="text-sm text-fg-muted">{t("shell.loading")}</p>}>
+        <ConnectionSetup kind={kind} headingLevel={3} onDone={() => void answer("approve")} />
+      </Suspense>
+      {notConnected && (
+        <p role="alert" data-testid="connection-not-connected" className="text-sm text-danger">
+          {t("connection_form.not_connected")}
+        </p>
+      )}
+      {error && <ApiErrorMessage error={error} />}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="ghost" size="sm" disabled={busy} onClick={() => void answer("approve")}>
+          {t("connection_form.already")}
+        </Button>
+        <Button variant="ghost" size="sm" disabled={busy} onClick={() => void answer("reject")}>
+          {t("connection_form.not_now")}
+        </Button>
+      </div>
+    </section>
+  );
+}

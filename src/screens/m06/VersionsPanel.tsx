@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * **Versions** (M06: every publish creates an immutable version): who published which version and
+ * when, newest first, and any one of them opened as the definition a run of it executes.
+ *
+ * The definition is `getAgentVersion`'s `FrozenAgent`, the same document the orchestrator reads, so
+ * what is shown is what runs. The non-technical view summarises it; the full document is one click
+ * away (and open to the technical view by the same click).
+ *
+ * **The live version is marked** (OpenAgenticFramework#597), and while one is live the others can be
+ * made live again (`rollbackAgent`) and the live one can reconnect its entry points (a roll back to
+ * itself); see `LiveVersion.tsx`.
+ *
+ * Loaded with the tab, not the first page (`check:bundle-size`).
+ */
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { asErrorBody } from "../../api/errors";
+import { useApi, useMyActions } from "../../api/react";
+import { Button } from "../../ds/components/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
+import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { DetailOnDemand } from "../../ds/patterns/DetailOnDemand";
+import { DETAILS_CLASS, DETAILS_ROW_CLASS } from "../../ds/patterns/Details";
+import { useT } from "../../i18n";
+import { LiveBadge, LiveVersionAction } from "../shared/LiveVersion";
+import { PagerControls, usePager } from "../shared/Pager";
+import type { Agent } from "./agents";
+import { useAgentVersion } from "./agentVersion";
+import { versionsKey } from "./profile";
+
+const VERSIONS_PAGE = 25;
+
+/** M06's action behind `publishAgent` and `rollbackAgent`, as `listRoles` names it. */
+export const AGENT_PUBLISH = "agent.publish";
+
+export default function VersionsPanel({
+  agent,
+  memberNames,
+  onLiveChanged,
+}: {
+  agent: Pick<Agent, "id" | "state" | "current_version">;
+  memberNames?: ReadonlyMap<string, string>;
+  /** After a roll back: read the agent again (its live version and ETag moved). */
+  onLiveChanged?(): Promise<void>;
+}) {
+  const t = useT();
+  const { i18n } = useTranslation();
+  const client = useApi();
+  const queryClient = useQueryClient();
+  const agentId = agent.id;
+  const live = agent.state === "published" ? (agent.current_version ?? null) : null;
+  const mayRollBack = useMyActions().has(AGENT_PUBLISH) && live !== null;
+  const rollback = async (version: number) => {
+    const { data, error } = await client.POST("/v1/agents/{agent_id}/rollback", { params: { path: { agent_id: agentId } }, body: { version } });
+    if (!data) return asErrorBody(error);
+    void queryClient.invalidateQueries({ queryKey: ["agents"] });
+    await onLiveChanged?.();
+    return null;
+  };
+  const pager = usePager(agentId);
+  const [open, setOpen] = useState<number | null>(null);
+  const versions = useQuery({
+    queryKey: [...versionsKey(agentId), pager.cursor],
+    queryFn: async () => {
+      const { data, error } = await client.GET("/v1/agents/{agent_id}/versions", {
+        params: { path: { agent_id: agentId }, query: { limit: VERSIONS_PAGE, cursor: pager.cursor } },
+      });
+      if (!data) throw error;
+      return data;
+    },
+  });
+  const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
+  const items = versions.data?.items;
+
+  return (
+    <div className="grid gap-4">
+      {versions.isError && <ApiErrorMessage error={asErrorBody(versions.error)} />}
+      {items && items.length === 0 && <p className="text-sm text-fg-muted">{t("agents.profile.no_versions")}</p>}
+      {items && items.length > 0 && (
+        <Table aria-label={t("agents.profile.versions")}>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t("agents.profile.version")}</TableHead>
+              <TableHead>{t("agents.profile.published_by")}</TableHead>
+              <TableHead>{t("agents.profile.published_at")}</TableHead>
+              <TableHead>
+                <span className="sr-only">{t("agents.profile.open_version")}</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {items.map((row) => (
+              <TableRow key={row.version}>
+                <TableCell>
+                  <span className="inline-flex flex-wrap items-center gap-2">
+                    {t("agents.profile.version_n", { version: row.version })}
+                    {row.version === live && <LiveBadge />}
+                  </span>
+                </TableCell>
+                <TableCell>{memberNames?.get(row.created_by) ?? t("agents.profile.a_member")}</TableCell>
+                <TableCell>
+                  <time dateTime={row.created_at}>{date.format(new Date(row.created_at))}</time>
+                </TableCell>
+                <TableCell>
+                  <div className="flex flex-wrap items-start gap-2">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      aria-expanded={open === row.version}
+                      onClick={() => setOpen(open === row.version ? null : row.version)}
+                    >
+                      {open === row.version
+                        ? t("agents.profile.close_version", { version: row.version })
+                        : t("agents.profile.view_version", { version: row.version })}
+                    </Button>
+                    {mayRollBack && <LiveVersionAction version={row.version} isLive={row.version === live} rollback={rollback} />}
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+      <PagerControls pager={pager} nextCursor={versions.data?.next_cursor} busy={versions.isFetching} />
+      {open !== null && <VersionDetail agentId={agentId} version={open} />}
+    </div>
+  );
+}
+
+function VersionDetail({ agentId, version }: { agentId: string; version: number }) {
+  const t = useT();
+  const detail = useAgentVersion(agentId, version);
+  if (detail.isError) return <ApiErrorMessage error={asErrorBody(detail.error)} />;
+  if (!detail.data) return <p className="text-sm text-fg-muted">{t("shell.loading")}</p>;
+  const d = detail.data.definition;
+  return (
+    <section aria-label={t("agents.profile.version_n", { version })} className="grid gap-3 rounded-lg border border-border bg-surface p-4">
+      <DetailOnDemand
+        summary={
+          <dl className={DETAILS_CLASS}>
+            <div className={DETAILS_ROW_CLASS}>
+              <dt className="text-fg-muted">{t("agents.profile.name")}</dt>
+              <dd>{d.configuration.name}</dd>
+            </div>
+            <div className={DETAILS_ROW_CLASS}>
+              <dt className="text-fg-muted">{t("agents.profile.model")}</dt>
+              <dd className="font-mono text-xs">{d.model.model.model_name}</dd>
+            </div>
+            <div className={DETAILS_ROW_CLASS}>
+              <dt className="text-fg-muted">{t("agents.profile.tools")}</dt>
+              <dd>{d.tools.length === 0 ? t("agents.profile.none") : d.tools.map((tool) => tool.pin.tool_id).join(", ")}</dd>
+            </div>
+          </dl>
+        }
+        raw={d}
+      />
+    </section>
+  );
+}

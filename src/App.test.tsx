@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * The root's routing, where being signed in or out decides which screen a path reaches.
+ *
+ * The case that matters here is a **credential arriving in a link to somebody who is already
+ * signed in** — the email with the verification or reset link, opened in the browser where the
+ * person has a session. Sending them to their home page would drop the operation the link was for
+ * and leave its one-time token sitting in the address bar.
+ */
+import { render, screen, waitFor } from "@testing-library/react";
+import { StrictMode, Suspense } from "react";
+import { expect, test } from "vitest";
+import { PREFETCHED_ROUTES, prefetchRoutes, Providers, ShellRoutes } from "./App";
+import { FakeApi } from "./api/fake";
+import { SessionHolder } from "./api/session";
+
+async function signedIn(fake: FakeApi, path: string) {
+  const session = new SessionHolder({ baseUrl: fake.baseUrl, fetch: fake.fetch, channel: null });
+  expect(await session.resume()).toBe(true);
+  render(
+    <StrictMode>
+      <Providers session={session}>
+        <Suspense fallback={null}>
+          <ShellRoutes path={path} />
+        </Suspense>
+      </Providers>
+    </StrictMode>,
+  );
+  return session;
+}
+
+test("a verification link followed while signed in is acted on, not dropped", async () => {
+  const fake = new FakeApi();
+  fake.issueVerificationToken("vt_signed_in");
+  window.history.replaceState(null, "", "/verify-email#token=vt_signed_in");
+
+  await signedIn(fake, "/verify-email");
+
+  expect(await screen.findByText("Your email is confirmed")).toBeVisible();
+  expect(fake.requestsTo("/v1/auth/email-verification")).toHaveLength(1);
+  expect(window.location.hash).toBe("");
+});
+
+test("a reset link followed while signed in reaches the form that uses it", async () => {
+  const fake = new FakeApi();
+  fake.issueResetToken("rt_signed_in");
+  window.history.replaceState(null, "", "/reset-password#token=rt_signed_in");
+
+  await signedIn(fake, "/reset-password");
+
+  expect(await screen.findByLabelText("New password")).toBeVisible();
+  expect(window.location.hash).toBe("");
+});
+
+test("a sign-up link followed while signed in goes home and still takes the token out of the URL", async () => {
+  const fake = new FakeApi();
+  fake.issueInvitation("inv_signed_in");
+  window.history.replaceState(null, "", "/sign-up#invitation_token=inv_signed_in");
+
+  await signedIn(fake, "/sign-up");
+
+  // Signing up as somebody else from inside a session is not offered; leaving the invitation in
+  // the address bar is not the price of that.
+  expect(screen.queryByRole("button", { name: "Create account" })).toBeNull();
+  await waitFor(() => expect(window.location.hash).toBe(""));
+  expect(fake.requestsTo("/v1/auth/sign-up")).toHaveLength(0);
+});
+
+test("an area still to come is headed by its own name above its empty state", async () => {
+  const fake = new FakeApi();
+  // Templates is still to come (phase 5); Workflows has its screens now (oaf-ui#24).
+  await signedIn(fake, "/templates");
+
+  expect(await screen.findByRole("heading", { level: 1, name: "Templates" })).toBeVisible();
+  expect(screen.getByRole("heading", { level: 2, name: "No templates yet" })).toBeVisible();
+});
+
+test("home is headed Home, once, above what its empty state teaches", async () => {
+  const fake = new FakeApi();
+  await signedIn(fake, "/");
+
+  expect(await screen.findByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  expect(screen.getAllByRole("heading", { name: "Home" })).toHaveLength(1);
+});
+
+test("the account path reaches the account screen", async () => {
+  const fake = new FakeApi();
+  await signedIn(fake, "/account");
+
+  expect(await screen.findByLabelText("Your name")).toHaveValue("Ana Pérez");
+});
+
+test("an invitation in the query string is scrubbed too, not only one in the fragment", async () => {
+  const fake = new FakeApi();
+  fake.issueInvitation("inv_query");
+  window.history.replaceState(null, "", "/sign-up?invitation_token=inv_query");
+
+  await signedIn(fake, "/sign-up");
+
+  // The first version of this scrub looked at the fragment alone, so the query form survived in
+  // the address bar — and `useLinkToken` accepts either, so either can arrive.
+  await waitFor(() => expect(window.location.search).toBe(""));
+  expect(window.location.hash).toBe("");
+});
+
+test("every prefetched route chunk is asked for, and a failed fetch is left alone", async () => {
+  const calls: string[] = [];
+  const loader = (name: string, ok = true) => () => {
+    calls.push(name);
+    return ok ? Promise.resolve({}) : Promise.reject(new Error("offline"));
+  };
+  prefetchRoutes([loader("workflows"), loader("builder", false)]);
+  expect(calls).toEqual(["workflows", "builder"]);
+  // The four routes that blanked on first visit (OpenAgenticFramework#654).
+  expect(PREFETCHED_ROUTES).toHaveLength(4);
+});

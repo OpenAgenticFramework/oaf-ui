@@ -1,0 +1,265 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * What the run page reads out of a run's events and output, as plain functions a test can hold still.
+ *
+ * **Everything here that came from a repository is untrusted** (M05 *Untrusted results*): a path the
+ * agent chose, a tool's error, a pull request the forge answered with. None of it is ever handed to
+ * the page as markup — React renders these values as text — and the one value that becomes an
+ * attribute, the pull request's address, is admitted only as an absolute `http:` or `https:` URL.
+ */
+import type { Run, RunEvent } from "../../api/runs";
+import type en from "../../i18n/en.json";
+
+/**
+ * A run event's catalogue key: the declared type's entry in `EVENT_LABEL`, and for a type this build
+ * does not know, the same shape derived from its name (`run.engine.started` -> `runs.event.engine_started`;
+ * the `run.` every type starts with carries nothing), which the timeline shows only if the catalogue has it.
+ */
+export function eventKey(type: string): string {
+  const label = Object.hasOwn(EVENT_LABEL, type) ? EVENT_LABEL[type as M09EventType] : type.replace(/^run\./, "").replace(/\./g, "_");
+  return `runs.event.${label}`;
+}
+
+/** A label the catalogue has for a run event, `runs.event.<label>`. */
+type EventLabel = keyof (typeof en)["runs"]["event"];
+
+/**
+ * The words for every run event type M09 declares (contract section 4, *Emitted*), one entry each.
+ *
+ * A `Record` keyed by the declared types rather than a list, for the reason `OVER` in `api/runs.ts`
+ * is one: the claim worth making is **completeness**. The API types a run event's `type` as a plain
+ * string, so the union below is copied from the contract, and the events test holds it to that
+ * table both ways. With the union fixed, a declared type with no entry here is a typecheck failure,
+ * and an entry naming a label `en.json` does not have is one too; the test adds Spanish. Without
+ * this, `run.pending_action.created` reached the timeline as its raw dotted name in both languages.
+ */
+export type M09EventType =
+  | "run.run.queued"
+  | "run.run.starting"
+  | "run.run.started"
+  | "run.run.waiting"
+  | "run.run.resumed"
+  | "run.run.paused"
+  | "run.run.succeeded"
+  | "run.run.failed"
+  | "run.run.cancelled"
+  | "run.run.timed_out"
+  | "run.step.started"
+  | "run.step.succeeded"
+  | "run.step.failed"
+  | "run.step.skipped"
+  | "run.log.appended"
+  | "run.engine.started"
+  | "run.engine.finished"
+  | "run.engine.failed"
+  | "run.limit.reached"
+  | "run.output.produced"
+  | "run.llm_call.started"
+  | "run.llm_call.completed"
+  | "run.tool_call.started"
+  | "run.tool_call.completed"
+  | "run.progress.reported"
+  | "run.input.received"
+  | "run.input.accepted"
+  | "run.input.marked_untrusted"
+  | "run.operation.intended"
+  | "run.operation.succeeded"
+  | "run.operation.failed"
+  | "run.operation.outcome_unknown"
+  | "run.operation.reconciled"
+  | "run.child.started"
+  | "run.child.resolved"
+  | "run.child_result.ignored"
+  | "run.pending_action.created"
+  | "run.pending_action.approved"
+  | "run.pending_action.rejected"
+  | "run.pending_action.expired"
+  | "run.pending_action.cancelled"
+  | "run.box.lost";
+
+export const EVENT_LABEL: Record<M09EventType, EventLabel> = {
+  "run.run.queued": "run_queued",
+  "run.run.starting": "run_starting",
+  "run.run.started": "run_started",
+  "run.run.waiting": "run_waiting",
+  "run.run.resumed": "run_resumed",
+  "run.run.paused": "run_paused",
+  "run.run.succeeded": "run_succeeded",
+  "run.run.failed": "run_failed",
+  "run.run.cancelled": "run_cancelled",
+  "run.run.timed_out": "run_timed_out",
+  "run.step.started": "step_started",
+  "run.step.succeeded": "step_succeeded",
+  "run.step.failed": "step_failed",
+  "run.step.skipped": "step_skipped",
+  "run.log.appended": "log_appended",
+  "run.engine.started": "engine_started",
+  "run.engine.finished": "engine_finished",
+  "run.engine.failed": "engine_failed",
+  "run.limit.reached": "limit_reached",
+  "run.output.produced": "output_produced",
+  "run.llm_call.started": "llm_call_started",
+  "run.llm_call.completed": "llm_call_completed",
+  "run.tool_call.started": "tool_call_started",
+  "run.tool_call.completed": "tool_call_completed",
+  "run.progress.reported": "progress_reported",
+  "run.input.received": "input_received",
+  "run.input.accepted": "input_accepted",
+  "run.input.marked_untrusted": "input_marked_untrusted",
+  "run.operation.intended": "operation_intended",
+  "run.operation.succeeded": "operation_succeeded",
+  "run.operation.failed": "operation_failed",
+  "run.operation.outcome_unknown": "operation_outcome_unknown",
+  "run.operation.reconciled": "operation_reconciled",
+  "run.child.started": "child_started",
+  "run.child.resolved": "child_resolved",
+  "run.child_result.ignored": "child_result_ignored",
+  "run.pending_action.created": "pending_action_created",
+  "run.pending_action.approved": "pending_action_approved",
+  "run.pending_action.rejected": "pending_action_rejected",
+  "run.pending_action.expired": "pending_action_expired",
+  "run.pending_action.cancelled": "pending_action_cancelled",
+  "run.box.lost": "box_lost",
+};
+
+/** Every run event type M09 declares, in the contract's order. */
+export const M09_EVENT_TYPES: readonly M09EventType[] = Object.keys(EVENT_LABEL) as M09EventType[];
+
+/**
+ * Which payload field each event type puts on the timeline beside its own name, and whether that
+ * field is a **code** (shown through the catalogue) or **text** (shown as it came).
+ *
+ * Named per type rather than found by trying field names in order, and that is the whole point. The
+ * first version scanned for `line`, then `message`, then `reason`, then `code` — so a
+ * `run.engine.failed` carrying `{code, message}` put the service's free-text `message` on screen,
+ * which is exactly what rule 10 forbids and exactly where a provider's reply can arrive with a
+ * credential in it. The types whose text is *meant* to be read — a log line, a progress message and
+ * the model a step used — say so here, and nothing else can reach a person by accident.
+ */
+const DETAIL_OF: Record<string, { field: string; kind: "code" | "text" }> = {
+  "run.log.appended": { field: "line", kind: "text" },
+  "run.progress.reported": { field: "message", kind: "text" },
+  "run.engine.started": { field: "model", kind: "text" },
+  "run.llm_call.completed": { field: "requested_model", kind: "text" },
+  "run.run.failed": { field: "reason", kind: "code" },
+  "run.engine.failed": { field: "code", kind: "code" },
+  "run.limit.reached": { field: "limit", kind: "code" },
+  "run.run.timed_out": { field: "limit", kind: "code" },
+  "run.run.cancelled": { field: "reason", kind: "code" },
+  // OpenAgenticFramework#652: why the sealed box stopped, as the runner reported it.
+  "run.box.exited": { field: "reason", kind: "text" },
+  "run.box.lost": { field: "reason", kind: "text" },
+};
+
+export function eventDetail(event: RunEvent): { value: string; kind: "code" | "text" } | null {
+  const detail = DETAIL_OF[event.type];
+  if (!detail) return null;
+  const value = (event.payload as Record<string, unknown>)[detail.field];
+  if (typeof value !== "string" || value === "") return null;
+  return { value, kind: detail.kind };
+}
+
+/** The longest path a tool row shows; the box allows 4096, which no row needs. */
+export const MAX_PATH_SHOWN = 200;
+
+/**
+ * One tool call as a timeline row: which tool, how it went, the file it touched for `files.*`, and
+ * the error **code** when it failed (M05 `ToolError.code`, catalogued). The error's `message` is for
+ * the agent (M05 section 2) and is never read here, for the same reason `DETAIL_OF` never reads an
+ * engine's `message`.
+ */
+export interface ToolRow {
+  toolId: string;
+  state: "running" | "done" | "failed";
+  path: string | null;
+  errorCode: string | null;
+}
+
+export function toolRowOf(event: RunEvent): ToolRow | null {
+  if (event.type !== "run.tool_call.started" && event.type !== "run.tool_call.completed") return null;
+  const payload = event.payload as Record<string, unknown>;
+  const toolId = typeof payload.tool_id === "string" && payload.tool_id !== "" ? payload.tool_id : null;
+  if (toolId === null) return null;
+
+  let path: string | null = null;
+  const input = payload.input;
+  if (toolId.startsWith("files.") && input !== null && typeof input === "object") {
+    const raw = (input as Record<string, unknown>).path;
+    if (typeof raw === "string" && raw !== "") path = raw.length > MAX_PATH_SHOWN ? `${raw.slice(0, MAX_PATH_SHOWN)}…` : raw;
+  }
+
+  if (event.type === "run.tool_call.started") return { toolId, state: "running", path, errorCode: null };
+  const error = payload.error;
+  if (error !== null && error !== undefined) {
+    const code = typeof error === "object" ? (error as Record<string, unknown>).code : undefined;
+    return { toolId, state: "failed", path, errorCode: typeof code === "string" && code !== "" ? code : null };
+  }
+  return { toolId, state: "done", path, errorCode: null };
+}
+
+/**
+ * An absolute `http:` or `https:` address, or nothing.
+ *
+ * The address is the forge's answer as the box reported it, so it is untrusted: a `javascript:` or
+ * `data:` URL in an `href` would run in this origin, where the access token lives. A relative address
+ * is refused too — it would resolve against this UI, not the forge.
+ */
+export function safeHttpUrl(value: unknown): string | null {
+  if (typeof value !== "string" || value === "") return null;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+  return url.href;
+}
+
+/** What the Answer panel says about a pull request: only what passed the checks above. */
+export interface PullRequestLink {
+  url: string;
+  number: number | null;
+  branch: string | null;
+}
+
+function pullRequestFrom(output: unknown): PullRequestLink | null {
+  if (output === null || typeof output !== "object") return null;
+  const data = (output as Record<string, unknown>).data;
+  if (data === null || typeof data !== "object") return null;
+  const pr = (data as Record<string, unknown>).pull_request;
+  if (pr === null || typeof pr !== "object") return null;
+  const fields = pr as Record<string, unknown>;
+  const url = safeHttpUrl(fields.url);
+  if (url === null) return null;
+  const number = typeof fields.number === "number" && Number.isSafeInteger(fields.number) && fields.number > 0 ? fields.number : null;
+  const branch = typeof fields.branch === "string" && fields.branch !== "" ? fields.branch : null;
+  return { url, number, branch };
+}
+
+/**
+ * The pull request a run opened, from the run's output (`data.pull_request`, S15) or, before the run
+ * has an output, the latest `run.output.produced`.
+ */
+export function pullRequestOf(run: Run | undefined, events: RunEvent[]): PullRequestLink | null {
+  // Only the latest output decides. An earlier output's pull request is not carried forward past a
+  // later output that names none: the run's own output, once it has one, and otherwise the last
+  // `run.output.produced`, with or without a pull request in it.
+  if (run?.output !== null && run?.output !== undefined) return pullRequestFrom(run.output);
+  const latest = [...events].reverse().find((event) => event.type === "run.output.produced");
+  return latest ? pullRequestFrom(latest.payload) : null;
+}
+
+/** The longest error code a tool row shows as a reference. */
+export const MAX_CODE_SHOWN = 64;
+
+/**
+ * A tool error code this build has no words for, reduced to something safe to quote: only
+ * `[A-Za-z0-9._-]`, at most 64 characters, everything else dropped. `null` when nothing is left.
+ */
+export function quotableCode(code: string): string | null {
+  const kept = code.replace(/[^A-Za-z0-9._-]/g, "").slice(0, MAX_CODE_SHOWN);
+  return kept === "" ? null : kept;
+}

@@ -1,0 +1,240 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * M17 first run (design 6.15): the wizard a clean install is met by, at `/setup`.
+ *
+ * It is drawn **outside the app shell**, and that is not a style choice. Until the first admin
+ * confirms two-factor enrolment their session is admitted only to `getCurrentUser`, the enrolment
+ * pair, `logout` and `getSetupStatus` — M01's first-admin exception — so a shell that reads the
+ * workspace, the memberships and the role catalogue to draw its top bar would be refused
+ * `auth.two_factor_enrolment_required` before the person had done anything wrong.
+ *
+ * Which step is shown comes from `getSetupStatus` every time (see `setup.ts`): nothing here
+ * remembers where it was.
+ */
+import { Suspense, useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Check, CircleDashed, Loader } from "lucide-react";
+import { useApi, useMe, useSessionState } from "../../api/react";
+import { asErrorBody, type ApiErrorBody } from "../../api/errors";
+import { Button } from "../../ds/components/button";
+import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { ReadErrorBoundary } from "../../ds/patterns/ErrorBoundary";
+import { usePageTitle } from "../../ds/patterns/Page";
+import { useT } from "../../i18n";
+import { cn } from "../../ds/cn";
+import { Link, navigate } from "../../shell/router";
+import FirstAdmin from "./FirstAdmin";
+import MasterKeyStep from "./MasterKeyStep";
+import ProviderStep from "./ProviderStep";
+import RunnerStep from "./RunnerStep";
+import SignInStep from "./SignInStep";
+import TwoFactorStep from "./TwoFactorStep";
+import {
+  placeOf,
+  refusalNamesRunnerStep,
+  SETUP_KEY,
+  stateByStep,
+  stepNameKey,
+  STEP_NAMES,
+  takeSetupToken,
+  useSetupStatus,
+  type Place,
+} from "./setup";
+
+export default function SetupWizard() {
+  const t = useT();
+  // The link's token comes out of the address bar here, on the wizard's first render and before
+  // anything below can make a call or choose a branch. Only `FirstAdmin` ever uses it; every other
+  // branch (a failed status read, a session that already exists, a later step, a finished install)
+  // would otherwise have left it in the bar and the history (rule 2).
+  const [token, setToken] = useState(takeSetupToken);
+  // Opened without a token, the page asks for the link, and it is usually pasted into this same tab.
+  // Only the fragment changes, so there is no reload: look again when the address does.
+  useEffect(() => {
+    if (token !== null) return;
+    const look = () => {
+      const read = takeSetupToken();
+      if (read !== null) setToken(read);
+    };
+    window.addEventListener("hashchange", look);
+    window.addEventListener("popstate", look);
+    return () => {
+      window.removeEventListener("hashchange", look);
+      window.removeEventListener("popstate", look);
+    };
+  }, [token]);
+  return (
+    // The boundary is not optional here: this screen is drawn outside `AppShell`, so without one a
+    // failed `getSetupStatus` — a server still starting up is the likely case — would unwind to the
+    // root and leave a blank page in front of somebody installing the product.
+    <ReadErrorBoundary>
+      <Suspense fallback={<p className="p-8 text-fg-muted">{t("shell.loading")}</p>}>
+        <Wizard token={token} />
+      </Suspense>
+    </ReadErrorBoundary>
+  );
+}
+
+function Wizard({ token }: { token: string | null }) {
+  const t = useT();
+  const status = useSetupStatus();
+  // The finish's refusal outlives the finish screen: when it sends the person back to step 6, the
+  // step is drawn with the words of the refusal that put it there (see `FinishStep`).
+  const [finishRefusal, setFinishRefusal] = useState<ApiErrorBody | null>(null);
+  if (!status.open) return <SetupClosed />;
+  const place = placeOf(status);
+  return (
+    <SetupFrame place={place} states={stateByStep(status)}>
+      {/* Its own boundary, so a step's read suspends the step and not the chrome: the list of where
+          we are must not vanish and come back every time a step loads what it needs. */}
+      <Suspense fallback={<p className="text-sm text-fg-muted">{t("shell.loading")}</p>}>
+        <StepBody place={place} token={token} finishRefusal={finishRefusal} onFinishRefused={setFinishRefusal} />
+      </Suspense>
+    </SetupFrame>
+  );
+}
+
+function StepBody({
+  place,
+  token,
+  finishRefusal,
+  onFinishRefused,
+}: {
+  place: Place;
+  token: string | null;
+  finishRefusal: ApiErrorBody | null;
+  onFinishRefused: (refusal: ApiErrorBody | null) => void;
+}) {
+  const state = useSessionState();
+  // Step 2 is two halves: create the first admin, then enrol. The first is done with the setup
+  // link and no session; the second with the session the first one handed off.
+  if (place === 2) return state === "signed_in" ? <TwoFactorStep /> : <FirstAdmin token={token} />;
+  if (place === 3) return <MasterKeyStep />;
+  if (place === 4) return <ProviderStep />;
+  if (place === 5) return <SignInStep />;
+  if (place === 6) return <RunnerStep finishRefusal={finishRefusal} />;
+  return <FinishStep onRefused={onFinishRefused} />;
+}
+
+/** The wizard's chrome: where we are, and what is still to come. */
+function SetupFrame({ place, states, children }: { place: Place; states: Record<number, string>; children: React.ReactNode }) {
+  const t = useT();
+  usePageTitle(t("setup.title"));
+  const stepNumbers = [1, 2, 3, 4, 5, 6, 7] as const;
+  const currentNumber = place === "finish" ? 7 : place;
+  return (
+    <main className="mx-auto grid w-full max-w-2xl gap-6 p-6 md:p-8">
+      <header className="grid gap-1">
+        <p className="text-sm font-medium text-fg-muted">{t("app.title")}</p>
+        <h1 className="text-2xl font-semibold text-fg">{t("setup.title")}</h1>
+        {/* The one line a test and a person both read for "where am I": the current step's name. */}
+        <p className="text-sm text-fg-muted">
+          {t("setup.progress", { current: currentNumber, total: stepNumbers.length })} ·{" "}
+          <span data-testid="setup-step" className="font-medium text-fg">
+            {t(stepNameKey(place))}
+          </span>
+        </p>
+      </header>
+      <ol className="grid gap-1" aria-label={t("setup.steps_label")}>
+        {stepNumbers.map((step) => {
+          const done = states[step] === "done" || states[step] === "skipped";
+          const current = step === currentNumber;
+          // State is never colour alone: each one carries its own icon beside its own words.
+          const Icon = done ? Check : current ? Loader : CircleDashed;
+          return (
+            <li key={step} className={cn("flex items-center gap-2 text-sm", current ? "font-medium text-fg" : "text-fg-muted")}>
+              <Icon aria-hidden data-icon className="size-4 shrink-0" />
+              <span>{t(`setup.step.${STEP_NAMES[step]}`)}</span>
+              <span className="text-xs">
+                {t(`setup.state.${states[step] === "skipped" ? "skipped" : done ? "done" : current ? "current" : "later"}`)}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+      <section className="grid gap-4 rounded-lg border border-border bg-surface p-4 md:p-6">{children}</section>
+    </main>
+  );
+}
+
+/**
+ * Step 7: close setup and land on Home, where the assistant takes over (M15, phase 3).
+ *
+ * **The cached status is not trusted here.** Step 6 is the one step that can move back on its own:
+ * any later runner check — the operator console, another tab — that fails puts it back to pending.
+ * So the status is re-read when this screen is drawn, and a finish refused `setup.step_incomplete`
+ * (or any refusal naming step 6) re-reads it again and hands the refusal up, so the wizard lands on
+ * whichever step the server now says is unfinished — with the refusal shown there — rather than
+ * leaving a Finish button the server will keep refusing.
+ */
+function FinishStep({ onRefused }: { onRefused: (refusal: ApiErrorBody | null) => void }) {
+  const t = useT();
+  const client = useApi();
+  const queryClient = useQueryClient();
+  const me = useMe();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiErrorBody | null>(null);
+
+  useEffect(() => {
+    // Arriving here is a fresh start: a refusal from an earlier finish has been dealt with.
+    onRefused(null);
+    void queryClient.invalidateQueries({ queryKey: SETUP_KEY });
+  }, [onRefused, queryClient]);
+
+  const finish = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const { data, error: refused } = await client.POST("/v1/setup/finish");
+      if (!data) throw refused;
+      // Home, not a page of its own: the install is set up and this person is simply signed in now.
+      navigate("/");
+    } catch (thrown) {
+      const refusal = asErrorBody(thrown);
+      // Shown here too: if the re-read still says every step is settled, this screen stays and the
+      // refusal must not vanish with nothing said.
+      setError(refusal);
+      if (refusalNamesRunnerStep(refusal)) {
+        onRefused(refusal);
+        await queryClient.invalidateQueries({ queryKey: SETUP_KEY });
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <h2 className="text-lg font-semibold">{t("setup.finish.title")}</h2>
+      <p className="text-sm text-fg-muted">{t("setup.finish.body", { name: me.name })}</p>
+      <p className="text-sm text-fg-muted">{t("setup.finish.runner_ok")}</p>
+      {error && <ApiErrorMessage error={error} />}
+      <Button className="w-fit" disabled={busy} onClick={() => void finish()}>
+        {t("setup.finish.submit")}
+      </Button>
+    </>
+  );
+}
+
+/**
+ * Setup is already finished. Somebody is holding a link that has done its job, so say that rather
+ * than show a form whose every submit would be refused `setup.already_completed`.
+ */
+function SetupClosed() {
+  const t = useT();
+  usePageTitle(t("setup.closed.title"));
+  // The spent link's token, if the address carried one, was already taken out of the bar by
+  // `takeSetupToken` before this was drawn.
+  return (
+    <main className="mx-auto grid w-full max-w-md gap-4 p-6 md:p-8">
+      <p className="text-sm font-medium text-fg-muted">{t("app.title")}</p>
+      <h1 className="text-2xl font-semibold text-fg">{t("setup.closed.title")}</h1>
+      <p className="text-sm text-fg-muted">{t("setup.closed.body")}</p>
+      <Link href="/sign-in" className="w-fit text-sm text-accent underline underline-offset-4">
+        {t("auth.sign_in.submit")}
+      </Link>
+    </main>
+  );
+}

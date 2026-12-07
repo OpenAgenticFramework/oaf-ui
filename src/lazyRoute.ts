@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * A lazily loaded screen that survives an upgrade of the UI under an open tab (oaf-ui#126).
+ *
+ * Every build names its chunks by content hash. A tab opened before an upgrade still runs the old
+ * entry script, so the first lazy screen it opens afterwards asks for a chunk the new build does not
+ * have, and the import rejects. Left alone, that rejection reaches the error boundary and the person
+ * reads "something went wrong" on a page a reload would have fixed.
+ *
+ * So a failed import reloads the page once: the reload fetches the new `index.html` (served
+ * `no-cache`), which names the new chunks, and the person lands on the screen they asked for. The
+ * reload is recorded in `sessionStorage` first, and a second failure inside `RELOAD_WINDOW_MS` is
+ * rethrown to the boundary rather than reloaded again — a chunk that is broken in the new build must
+ * not become a reload loop. If the record cannot be written (storage blocked), there is no way to
+ * tell a first failure from a loop, so the error is rethrown too. So is a failure while the browser
+ * says it is offline: a reload then replaces the app with the browser's own offline page, where the
+ * error boundary at least keeps the person in the app with a retry.
+ *
+ * Any failure of the import counts, not only a missing file: browsers word it differently (Chromium
+ * "Failed to fetch dynamically imported module", Firefox "error loading dynamically imported module",
+ * Safari "Importing a module script failed"), and a module that throws while evaluating costs one
+ * reload before it shows the same error it would have shown anyway.
+ */
+import { lazy, type ComponentType, type LazyExoticComponent } from "react";
+
+export const RELOAD_KEY = "oaf.chunk-reload-at";
+export const RELOAD_WINDOW_MS = 10_000;
+
+export interface ReloadDeps {
+  storage(): Storage;
+  reload(): void;
+  now(): number;
+  online(): boolean;
+}
+
+const browser: ReloadDeps = {
+  storage: () => window.sessionStorage,
+  reload: () => window.location.reload(),
+  now: () => Date.now(),
+  online: () => window.navigator.onLine !== false,
+};
+
+/** Runs `load`; on failure reloads the page once (see above) and otherwise rethrows. */
+export async function loadOrReload<T>(load: () => Promise<T>, deps: ReloadDeps = browser): Promise<T> {
+  try {
+    return await load();
+  } catch (error) {
+    if (!deps.online()) throw error;
+    let last: number;
+    try {
+      const storage = deps.storage();
+      last = Number(storage.getItem(RELOAD_KEY) ?? 0);
+      if (deps.now() - last < RELOAD_WINDOW_MS) throw error;
+      storage.setItem(RELOAD_KEY, String(deps.now()));
+    } catch {
+      throw error;
+    }
+    deps.reload();
+    // The page is going away; settling either way would draw a loading state's successor for a frame.
+    return new Promise<T>(() => {});
+  }
+}
+
+/** `React.lazy`, with the reload-once recovery above. Typed as `React.lazy` is, so any screen fits. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function lazyRoute<T extends ComponentType<any>>(load: () => Promise<{ default: T }>): LazyExoticComponent<T> {
+  return lazy(() => loadOrReload(load));
+}

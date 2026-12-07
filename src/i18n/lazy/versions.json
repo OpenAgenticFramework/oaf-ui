@@ -1,0 +1,38 @@
+{
+  "en": {
+    "versions": {
+      "title": "Versions",
+      "none": "Not published yet. Each publish adds a version here.",
+      "version": "Version",
+      "version_n": "Version {version}",
+      "published_by": "Published by",
+      "published_at": "Published",
+      "actions": "Actions",
+      "a_member": "A member",
+      "live": "Live",
+      "make_live": "Make this version live",
+      "make_live_title": "Make version {version} live?",
+      "make_live_body": "New runs and its entry points use this version from now on. Runs in progress finish on the version they started on. The draft is not changed.",
+      "reconnect": "Reconnect entry points",
+      "reconnected": "The entry points are connected to the live version again."
+    }
+  },
+  "es": {
+    "versions": {
+      "title": "Versiones",
+      "none": "Aún no se publica. Cada publicación agrega una versión aquí.",
+      "version": "Versión",
+      "version_n": "Versión {version}",
+      "published_by": "Publicada por",
+      "published_at": "Publicada",
+      "actions": "Acciones",
+      "a_member": "Un miembro",
+      "live": "Activa",
+      "make_live": "Activar esta versión",
+      "make_live_title": "¿Activar la versión {version}?",
+      "make_live_body": "Desde ahora, las nuevas ejecuciones y sus puntos de entrada usan esta versión. Las ejecuciones en curso terminan en la versión con la que empezaron. El borrador no cambia.",
+      "reconnect": "Reconectar los puntos de entrada",
+      "reconnected": "Los puntos de entrada vuelven a estar conectados a la versión activa."
+    }
+  }
+}

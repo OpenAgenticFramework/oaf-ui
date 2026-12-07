@@ -1,0 +1,145 @@
+name: Image
+
+on:
+  pull_request:
+    branches: [ main ]
+    # Drafts: required jobs fail at once and the rest skip; `ready_for_review` starts the run
+    # that counts, and `converted_to_draft` stops an earlier green result standing for the head.
+    types: [ opened, synchronize, reopened, ready_for_review, converted_to_draft ]
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+# No workflow_dispatch: this workflow publishes, and a dispatch must not be able to publish
+# (ADR 0021 point 9). A push to main publishes too, tagged with the commit, the way oaf-api,
+# oaf-orchestrator and oaf-runner do, so glue's release.yaml can pin a merged commit by digest
+# without waiting for a version tag.
+
+concurrency:
+  group: image-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Whether this change is documentation-only (OpenAgenticFramework#698). The same job as in
+  # test.yml, and the duplication is forced: a job cannot depend on a job in another workflow file.
+  # Keep the two in step -- scripts/ci-docs-only.test.ts reads both and fails if either drifts.
+  #
+  # The rules are in scripts/ci_docs_only.py. Every way of not knowing answers `false`, and a
+  # FAILURE of this job does not skip anything either: `image`'s `if:` starts with `!cancelled()`,
+  # so a failed or cancelled `changes` still lets it run, and an empty output is not `'true'`.
+  # `image` is a required check and GitHub counts a skipped required check as passing.
+  changes:
+    name: Documentation-only change
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      docs_only: ${{ steps.decide.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0   # the merge base of the range must be reachable
+
+      # The classifier is taken from the BASE revision, never from the checkout, so a pull request
+      # cannot edit it to skip its own image build. Values pass through env, never into the script
+      # text. A tag push and a push to main have a before-sha; a pull request has its base.
+      - name: Decide
+        id: decide
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && github.event.before || '' }}
+          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.event_name == 'push' && github.sha || '' }}
+        run: |
+          cls="$RUNNER_TEMP/ci_docs_only.py"
+          rm -f "$cls"
+          if [ -z "$BASE" ] || ! git show "$BASE:scripts/ci_docs_only.py" > "$cls" 2>/dev/null; then
+            echo "heavy  <no classifier at the base revision '$BASE': cannot tell, so run>"
+            echo "docs_only=false"
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          python3 -I "$cls" "$BASE" "$HEAD"
+
+  image:
+    name: image
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.docs_only != 'true') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PUSH: ${{ github.event_name != 'pull_request' }}
+      IMAGE: ghcr.io/openagenticframework/oaf-ui
+    steps:
+      # Required check: a skip would count as passing, so on a draft it fails here, before
+      # any work. Marking the pull request ready starts the run that counts.
+      - name: A draft runs this check when it is marked ready
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft }}
+        run: |
+          echo "This pull request is a draft. image runs when it is marked ready for review."
+          exit 1
+      # Each job gets its own Docker config. The runners share one HOME, so with the shared
+      # ~/.docker/config.json a pull request's read-only login, or its logout, could replace the
+      # credential of a publishing run building at the same time.
+      - name: A Docker config of this job's own
+        run: |
+          # RUNNER_TEMP is emptied by the runner at every job, so nothing removes it here: a step
+          # that did would run before the buildx post-step, which keeps its state in this folder.
+          d="$RUNNER_TEMP/docker-config-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir -p "$d"
+          echo "DOCKER_CONFIG=$d" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # No `if:`: every build logs in, so it never presents a credential it did not obtain.
+      # `push:` on the build step decides whether anything is published.
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: only a tag or main may publish
+        if: >-
+          env.PUSH == 'true'
+          && !startsWith(github.ref, 'refs/tags/') && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error title=this run would publish::the ref is '${{ github.ref }}', neither a tag nor main (ADR 0021 point 9)"
+          exit 1
+      - uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        id: meta
+        with:
+          images: ghcr.io/openagenticframework/oaf-ui
+          tags: |
+            type=ref,event=tag
+            type=ref,event=branch
+            type=ref,event=pr
+            type=sha,format=long
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        id: build
+        with:
+          context: .
+          push: ${{ env.PUSH == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      # What a downstream pin needs: the digest and the commit it was built from. A pin names the
+      # digest, never the mutable `main` tag.
+      - name: Print the digest
+        if: env.PUSH == 'true'
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          test -n "$DIGEST" || { echo "no digest from the build" >&2; exit 1; }
+          ref="${IMAGE}@${DIGEST}"
+          echo "containerimage.digest: $DIGEST"
+          echo "image:  $ref"
+          echo "commit: ${{ github.sha }}"
+          docker pull -q "$ref" >/dev/null
+          revision=$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$ref")
+          if [ "$revision" != "${{ github.sha }}" ]; then
+            echo "::error title=revision label is wrong::the image says $revision, the commit is ${{ github.sha }}"
+            exit 1
+          fi

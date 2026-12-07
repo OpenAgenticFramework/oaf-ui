@@ -1,0 +1,275 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, test } from "vitest";
+import { FakeApi } from "../../api/fake";
+import { e1Script, plantE1Run } from "../../api/fake.workflowRuns";
+import { renderSignedIn } from "../harness";
+import RunPage from "./RunPage";
+
+const POLL = 5;
+/** Under a loaded runner the canvas takes a while to draw: every wait gets the same wider budget. */
+const WAIT = { timeout: 8000 };
+const NODES = ["intake", "triage", "urgent", "sign_off", "notify", "reply"];
+
+/** Every node's state on the canvas, as `data-state` on its frame. */
+function frameStates(): Record<string, string | null> {
+  const out: Record<string, string | null> = {};
+  for (const el of document.querySelectorAll("[data-node][data-state]")) {
+    if (el.closest("[data-testid=node-run-panel]")) continue;
+    out[el.getAttribute("data-node")!] = el.getAttribute("data-state");
+  }
+  return out;
+}
+
+/** Every combination of node states the canvas showed, newest last. */
+function watchFrames(): { seen: string[]; stop(): void } {
+  const seen: string[] = [];
+  const record = () => {
+    const s = frameStates();
+    if (Object.keys(s).length === 0) return;
+    const entry = NODES.map((n) => `${n}:${s[n]}`).join(" ");
+    if (seen.at(-1) !== entry) seen.push(entry);
+  };
+  const observer = new MutationObserver(record);
+  observer.observe(document.body, { subtree: true, childList: true, attributes: true });
+  return { seen, stop: () => observer.disconnect() };
+}
+
+async function openStep(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.click(within(screen.getByTestId("workflow-timeline")).getAllByRole("button", { name: `Open step ${name}` })[0]);
+  return screen.findByRole("region", { name: `Step ${name}` }, WAIT);
+}
+
+test("test_exit_check_run_lights_up_and_each_node_opens", { timeout: 30_000 }, async () => {
+  const fake = new FakeApi();
+  // Played as far as the approval's wait; the rest is added once the wait has been seen, so the test
+  // does not depend on how fast the polls are drawn.
+  const { runId, actionId } = plantE1Run(fake, { until: "waiting" });
+  const watch = watchFrames();
+  // And held where it is until the graph is drawn, so the canvas is there before the first step.
+  fake.holdRuns = true;
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(frameStates().intake).toBe("waiting"), WAIT);
+  fake.holdRuns = false;
+  await waitFor(() => expect(frameStates()).toEqual({ intake: "done", triage: "done", urgent: "done", sign_off: "waiting_for_person", notify: "waiting", reply: "skipped" }), WAIT);
+  fake.continueRun(runId, e1Script(actionId).slice(e1Script(actionId, "waiting").length));
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"), WAIT);
+  await waitFor(() => expect(frameStates()).toEqual({ intake: "done", triage: "done", urgent: "done", sign_off: "done", notify: "done", reply: "skipped" }), WAIT);
+  watch.stop();
+
+  // It changed in place as the run went, without a reload: from all waiting, through the approval
+  // waiting for a person, to every node done but the branch not taken.
+  expect(watch.seen[0]).toBe(NODES.map((n) => `${n}:waiting`).join(" "));
+  const waitingAt = watch.seen.findIndex((s) => s.includes("sign_off:waiting_for_person"));
+  expect(waitingAt).toBeGreaterThan(0);
+  expect(watch.seen.findIndex((s) => s.includes("notify:done"))).toBeGreaterThan(waitingAt);
+
+  // Every node opens, with its timing, tokens, retries, and input and output.
+  const user = userEvent.setup();
+  for (const name of ["intake", "triage", "urgent", "sign_off", "notify"]) {
+    const panel = await openStep(user, name);
+    expect(within(panel).getByTestId("node-started")).not.toHaveTextContent("—");
+    expect(within(panel).getByTestId("node-ended")).not.toHaveTextContent("Not ended yet");
+  }
+  const triage = await openStep(user, "triage");
+  expect(within(triage).getByTestId("node-tokens")).toHaveTextContent("212 tokens");
+  expect(within(triage).getByTestId("node-retries")).toHaveTextContent("1");
+  const attempts = within(triage).getAllByTestId("node-attempt");
+  expect(attempts).toHaveLength(2);
+  expect(attempts[0]).toHaveTextContent("Item 1");
+  expect(attempts[0]).toHaveTextContent("Attempt 1");
+  expect(attempts[0]).toHaveTextContent("The step took longer than its time limit.");
+  expect(attempts[0]).toHaveTextContent("It will be tried again.");
+  await waitFor(() => expect(within(attempts[1]).getByText("Output")).toBeInTheDocument(), WAIT);
+  await user.click(within(attempts[1]).getByText("Output"));
+  expect(within(attempts[1]).getByText(/"priority": "high"/)).toBeVisible();
+  expect(within(triage).getByTestId("node-log")).toHaveTextContent("Asking the model to sort the ticket");
+
+  const reply = await openStep(user, "reply");
+  expect(within(reply).getByTestId("node-skip-reason")).toHaveTextContent("Skipped: the run took another branch.");
+});
+
+test("a node waiting for a person links to its pending action", { timeout: 30_000 }, async () => {
+  const fake = new FakeApi();
+  const { runId, actionId } = plantE1Run(fake, { until: "waiting" });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(frameStates().sign_off).toBe("waiting_for_person"), WAIT);
+  const panel = await openStep(userEvent.setup(), "sign_off");
+  expect(within(panel).getByTestId("node-pending-action")).toHaveAttribute("href", `/runs/pending/${actionId}`);
+});
+
+test("test_past_run_opens_read_only_identically", { timeout: 30_000 }, async () => {
+  const fake = new FakeApi();
+  const live = plantE1Run(fake);
+  const past = plantE1Run(fake, { advance: true, workflowId: live.workflowId });
+  const first = await renderSignedIn(fake, () => <RunPage runId={live.runId} pollMs={POLL} />);
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"), WAIT);
+  await waitFor(() => expect(frameStates().notify).toBe("done"), WAIT);
+  const liveStates = frameStates();
+  const user = userEvent.setup();
+  const livePanel = (await openStep(user, "triage")).textContent;
+  first.unmount();
+
+  const before = fake.requests.length;
+  await renderSignedIn(fake, () => <RunPage runId={past.runId} pollMs={POLL} />);
+  await waitFor(() => expect(frameStates().notify).toBe("done"), WAIT);
+  expect(frameStates()).toEqual(liveStates);
+  // Read-only: no cancel, nothing to drag or connect, and nothing written (signing in aside).
+  expect(screen.queryByRole("button", { name: /Cancel/ })).toBeNull();
+  expect(document.querySelector("[data-testid=run-canvas] .oaf-canvas")).toHaveAttribute("data-mode", "run");
+  const pastPanel = (await openStep(user, "triage")).textContent;
+  // The same panel, apart from the clock times the two runs happened at.
+  const strip = (s: string | null) => (s ?? "").replace(/\d{1,2}:\d{2}:\d{2}(\s?[AP]M)?/g, "").replace(/Took.*?Tokens/, "Tokens");
+  expect(strip(pastPanel).split("Attempt")).toEqual(strip(livePanel).split("Attempt"));
+  expect(fake.requests.slice(before).filter((r) => r.method !== "GET" && !r.path.startsWith("/v1/auth/"))).toEqual([]);
+});
+
+test("test_summary_only_run_says_data_not_kept", { timeout: 30_000 }, async () => {
+  const fake = new FakeApi();
+  const { runId } = plantE1Run(fake, { summaryOnly: true, advance: true });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(frameStates().notify).toBe("done"), WAIT);
+  const panel = await openStep(userEvent.setup(), "triage");
+  expect(within(panel).getByTestId("node-data-not-kept")).toHaveTextContent("Data not kept");
+  // Timing and attempts are not data and stay; input, output and the log are not shown.
+  expect(within(panel).getAllByTestId("node-attempt")).toHaveLength(2);
+  await waitFor(() => expect(fake.requests.some((r) => r.path.endsWith(`/runs/${runId}/steps`))).toBe(true), WAIT);
+  expect(within(panel).queryByText("Input")).toBeNull();
+  expect(within(panel).queryByText("Output")).toBeNull();
+  expect(within(panel).queryByTestId("node-log")).toBeNull();
+});
+
+test("test_state_shown_with_icon_and_label_not_colour_alone[run]", { timeout: 30_000 }, async () => {
+  const fake = new FakeApi();
+  const { runId } = plantE1Run(fake, { until: "waiting", advance: true });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(frameStates().sign_off).toBe("waiting_for_person"), WAIT);
+  const words: Record<string, string> = { done: "Done", skipped: "Skipped", waiting: "Waiting", waiting_for_person: "Waiting for a person" };
+  for (const [node, state] of Object.entries(frameStates())) {
+    const frame = document.querySelector(`[data-node="${node}"][data-state]`)!;
+    const badge = frame.querySelector(`span[data-state="${state}"]`);
+    expect(badge, node).not.toBeNull();
+    expect(badge!.querySelector("svg[data-icon]"), node).not.toBeNull();
+    expect(badge!.textContent, node).toBe(words[state!]);
+  }
+});
+
+test("a failed test run of a draft is drawn from its snapshot, the failed step red, its input, output and error in its panel", { timeout: 30_000 }, async () => {
+  const fake = new FakeApi();
+  const { workflowId } = plantE1Run(fake, { advance: true });
+  fake.workflows.freezeForTest(workflowId, "wts_9");
+  const runId = fake.plantWorkflowRun({
+    workflowId,
+    version: null,
+    testSnapshotId: "wts_9",
+    advance: true,
+    script: [
+      {
+        status: "running",
+        events: [
+          { type: "run.step.started", payload: { step_id: "s1", node_id: "intake", attempt: 1, input: [{ subject: "Refund now" }] } },
+          { type: "run.step.succeeded", payload: { step_id: "s1", output: { main: [{ subject: "Refund now", api_key: "sk-live-123" }] } } },
+          { type: "run.step.started", payload: { step_id: "s2", node_id: "triage", item_index: 0, attempt: 1, input: [{ subject: "Refund now" }] } },
+          { type: "run.log.appended", payload: { line: "oaf-box: stopping with exit 70: broker.request_form_refused: PUT /v1/files/f1 (HTTP 403)" } },
+          { type: "run.box.exited", payload: { reason: "exit 70" } },
+        ],
+      },
+      { status: "failed", events: [{ type: "run.run.failed", payload: { reason: "box_exited" } }] },
+    ],
+  });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(frameStates()).toEqual({ intake: "done", triage: "failed", urgent: "waiting", sign_off: "waiting", notify: "waiting", reply: "waiting" }), WAIT);
+  expect(fake.requests.some((r) => r.path === `/v1/workflows/${workflowId}/test-snapshots/wts_9`)).toBe(true);
+  // A node the run never reached says so, rather than "Waiting".
+  const urgent = document.querySelector('[data-node="urgent"][data-state]') as HTMLElement;
+  expect(within(urgent).getByText("Not reached")).toBeInTheDocument();
+
+  // The banner names the step and the run's own words, not only "Something went wrong".
+  expect(screen.getByTestId("run-failed-step")).toHaveTextContent("It failed at step triage.");
+  expect(screen.getByTestId("run-failure-cause")).toHaveTextContent("broker.request_form_refused");
+
+  // The timeline shows the log line and labels the box stopping, with its reason.
+  const timeline = screen.getByTestId("workflow-timeline");
+  expect(timeline).toHaveTextContent("oaf-box: stopping with exit 70");
+  expect(timeline).toHaveTextContent("The sealed box stopped");
+  expect(timeline).not.toHaveTextContent("run.box.exited");
+
+  const user = userEvent.setup();
+  const intake = await openStep(user, "intake");
+  await user.click(within(intake).getByText("Input"));
+  expect(within(intake).getByTestId("node-input")).toHaveTextContent('"subject": "Refund now"');
+  await user.click(within(intake).getByText("Output"));
+  // A credential-named field is masked, on screen and in what Copy copies.
+  expect(within(intake).getByTestId("node-output")).not.toHaveTextContent("sk-live-123");
+  expect(within(intake).getByTestId("node-output")).toHaveTextContent('"api_key": "••••••"');
+});
+
+test("a per-item node with items left shows running n of m, on the canvas and in its panel", { timeout: 30_000 }, async () => {
+  const fake = new FakeApi();
+  const { workflowId } = plantE1Run(fake, { advance: true });
+  const runId = fake.plantWorkflowRun({
+    workflowId,
+    version: 1,
+    advance: true,
+    script: [
+      {
+        status: "running",
+        events: [
+          { type: "run.step.started", payload: { step_id: "s_0", node_id: "triage", item_index: 0, attempt: 1 } },
+          { type: "run.step.started", payload: { step_id: "s_1", node_id: "triage", item_index: 1, attempt: 1 } },
+          { type: "run.step.succeeded", payload: { step_id: "s_0", duration_ms: 4 } },
+        ],
+      },
+    ],
+  });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(frameStates().triage).toBe("running"), WAIT);
+  const node = document.querySelector('[data-node="triage"][data-state]')!;
+  await waitFor(() => expect(within(node as HTMLElement).getByTestId("node-items")).toHaveTextContent("1 of 2 items"), WAIT);
+  const panel = await openStep(userEvent.setup(), "triage");
+  expect(within(panel).getByTestId("node-progress")).toHaveTextContent("1 of 2 items");
+});
+
+test("only the node whose step owns the pending action waits for a person", { timeout: 30_000 }, async () => {
+  const fake = new FakeApi();
+  const { workflowId } = plantE1Run(fake, { advance: true });
+  const runId = fake.plantWorkflowRun({
+    workflowId,
+    version: 1,
+    advance: true,
+    script: [
+      {
+        status: "waiting",
+        events: [
+          { type: "run.step.started", payload: { step_id: "stp_a", node_id: "sign_off", attempt: 1 } },
+          { type: "run.step.started", payload: { step_id: "stp_b", node_id: "reply", item_index: 0, attempt: 1 } },
+          { type: "run.run.waiting", payload: { wait_kind: "pending_action", pending_action_id: "pact_owner" } },
+        ],
+      },
+    ],
+  });
+  fake.plantPendingAction({ id: "pact_owner", kind: "workflow_approval", run_id: runId, step_id: "stp_a", created_by_run: runId });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(frameStates().sign_off).toBe("waiting_for_person"), WAIT);
+  expect(frameStates().reply).toBe("running");
+  const reply = await openStep(userEvent.setup(), "reply");
+  expect(within(reply).queryByTestId("node-pending-action")).toBeNull();
+});
+
+test("a failed listRunSteps shows an error with a retry, not an empty list", { timeout: 30_000 }, async () => {
+  const fake = new FakeApi();
+  const { runId } = plantE1Run(fake, { advance: true });
+  fake.runStepsFailures = 1;
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(frameStates().notify).toBe("done"), WAIT);
+  const user = userEvent.setup();
+  const panel = await openStep(user, "triage");
+  const failure = await within(panel).findByTestId("node-steps-error", undefined, WAIT);
+  expect(failure).toHaveTextContent("This step's details could not be read.");
+  await user.click(within(failure).getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(within(panel).queryByTestId("node-steps-error")).toBeNull(), WAIT);
+  expect(within(panel).getAllByText("Output").length).toBeGreaterThan(0);
+});

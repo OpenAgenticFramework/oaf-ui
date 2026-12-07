@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * The agent profile in a real browser (oaf-ui#14): the edit lock as a second editor sees it, the
+ * published agent's read-only view, the tools' approval switches, the empty agents screen, and axe
+ * plus a keyboard walk on every tab — against `FakeApi` through the development harness, at the
+ * screen's real intervals (renew every 30 s, viewer poll every 2.5 s).
+ *
+ * `?profile` plants a draft ("Invoice reader") that another member, Bruno Díaz, is editing, a draft
+ * nobody holds ("Open draft") and a published agent ("Triage bot") whose one tool runs without asking
+ * and is safe after untrusted input.
+ */
+import { expect, test, type Page } from "@playwright/test";
+import { axe, AXE_SWEEP_BUDGET_MS, inTheme, settled } from "./helpers";
+
+const HARNESS = "/ds-gallery.html";
+
+async function visit(page: Page, at: string, query = "") {
+  await page.goto(`${HARNESS}?screens&providers&profile&at=${encodeURIComponent(at)}${query}`);
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+}
+
+async function openAgent(page: Page, name: string, query = "&theme=light") {
+  await visit(page, "/agents", query);
+  await page.locator("#main").getByRole("link", { name }).click();
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+}
+
+test("second_editor_sees_ana_is_editing_and_live_updates", async ({ page }) => {
+  await openAgent(page, "Invoice reader");
+  await expect(page.getByText("Bruno Díaz is editing. You're seeing a read-only copy that updates as they work.")).toBeVisible();
+  const instructions = page.getByLabel("Instructions");
+  await expect(instructions).toHaveValue("Read each invoice and list its totals.");
+  await expect(instructions).toHaveAttribute("readonly", "");
+  await expect(page.getByRole("button", { name: "Save changes" })).toHaveCount(0);
+  // The signed-in person is the workspace owner, so they are offered the takeover.
+  await expect(page.getByRole("button", { name: "Take over editing" })).toBeVisible();
+
+  await page.evaluate(() => (window as unknown as { __oafSaveAsHolder(p: string): void }).__oafSaveAsHolder("Read each invoice, list totals and flag duplicates."));
+  // One poll (2.5 s) later, without a reload.
+  await expect(instructions).toHaveValue("Read each invoice, list totals and flag duplicates.", { timeout: 10_000 });
+});
+
+test("test_edit_lock_viewer_polls_with_if_none_match_and_updates", async ({ page }) => {
+  await openAgent(page, "Invoice reader");
+  await expect(page.getByText(/Bruno Díaz is editing/)).toBeVisible();
+  const polls = () => page.evaluate(() => (window as unknown as { __oafLockedPolls(): { sent: (string | null)[]; current: string } }).__oafLockedPolls());
+  // Two polls after the first read, 2–3 s apart, each naming the revision on screen.
+  await expect.poll(async () => (await polls()).sent.length, { timeout: 8_000 }).toBeGreaterThanOrEqual(3);
+  const before = await polls();
+  expect(before.sent.slice(1).every((tag) => tag === before.current)).toBe(true);
+
+  await page.evaluate(() => (window as unknown as { __oafSaveAsHolder(p: string): void }).__oafSaveAsHolder("Second version."));
+  await expect(page.getByLabel("Instructions")).toHaveValue("Second version.", { timeout: 10_000 });
+  await expect
+    .poll(async () => {
+      const now = await polls();
+      return now.sent.at(-1) === now.current && now.current !== before.current;
+    }, { timeout: 10_000 })
+    .toBe(true);
+});
+
+test("settings_hidden_when_model_or_engine_lacks_them", async ({ page }) => {
+  // A draft: no engine descriptor is served, so none of the three model settings is offered.
+  await openAgent(page, "Open draft");
+  await page.getByRole("tab", { name: "AI & Tools" }).click();
+  await expect(page.getByRole("heading", { name: "Model", exact: true })).toBeVisible();
+  for (const label of ["Reasoning strategy", "Creativity", "Longest answer (tokens)"]) await expect(page.getByText(label)).toHaveCount(0);
+  // A published version that set none of them shows none of them either.
+  await openAgent(page, "Triage bot");
+  await page.getByRole("tab", { name: "AI & Tools" }).click();
+  await expect(page.getByText("If the model fails")).toBeVisible();
+  for (const label of ["Reasoning strategy", "Creativity", "Longest answer (tokens)"]) await expect(page.getByText(label)).toHaveCount(0);
+});
+
+test("published_agent_shows_stop_and_copy_not_edit", async ({ page }) => {
+  await openAgent(page, "Triage bot");
+  await expect(page.getByRole("button", { name: "Unpublish" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save changes" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Publish", exact: true })).toHaveCount(0);
+  await page.getByRole("tab", { name: "Configuration" }).click();
+  await expect(page.getByLabel("Instructions")).toHaveAttribute("readonly", "");
+
+  await page.getByRole("button", { name: "Copy" }).click();
+  const dialog = page.getByRole("dialog", { name: "Copy this agent" });
+  await expect(dialog.getByLabel("Name of the copy")).toHaveValue("Triage bot (copy)");
+  await dialog.getByRole("button", { name: "Copy" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Triage bot (copy)" })).toBeVisible();
+  // Opening a draft takes no lock (oaf-ui#112): Edit takes it.
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(page.getByText(/You're editing this draft/)).toBeVisible();
+});
+
+test("approval_off_and_safe_after_untrusted_shown_on_profile", async ({ page }) => {
+  await openAgent(page, "Triage bot");
+  await page.getByRole("tab", { name: "AI & Tools" }).click();
+  const row = page.getByTestId("agent-tool");
+  await expect(row).toContainText("Send an email");
+  await expect(row.getByText("Runs without asking")).toBeVisible();
+  await expect(row.getByLabel("Ask before running")).not.toBeChecked();
+  await expect(row.getByLabel("Safe after untrusted input")).toBeChecked();
+  await expect(row.getByLabel("Ask before running")).toBeDisabled();
+});
+
+test("empty_agents_screen_offers_assistant", async ({ page }) => {
+  await page.goto(`${HARNESS}?screens&at=${encodeURIComponent("/agents")}&theme=light`);
+  await expect(page.getByRole("heading", { name: "No agents yet" })).toBeVisible();
+  await expect(page.getByText("Describe what you want and I'll build it, or start a new agent yourself.")).toBeVisible();
+  await page.getByRole("button", { name: "Ask the assistant" }).click();
+  await expect(page).toHaveURL(/\/$|at=/);
+});
+
+const TABS = ["Configuration", "AI & Tools", "Chat", "Runs", "Memory", "Versions"];
+
+/**
+ * Every tab reached by the keyboard alone: focus the first tab, then the arrow keys move along the
+ * tab list and activate each one. Each tab is scanned by axe, and from each one Tab moves focus into
+ * its content to something that is on screen.
+ */
+async function walkTabs(page: Page, label: string) {
+  const first = page.getByRole("tab", { name: TABS[0] });
+  await first.focus();
+  await page.keyboard.press("Enter");
+  for (const [i, name] of TABS.entries()) {
+    if (i > 0) await page.keyboard.press("ArrowRight");
+    const tab = page.getByRole("tab", { name });
+    await expect(tab).toBeFocused();
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    await settled(page);
+    expect(await axe(page), `${label} ${name}`).toEqual([]);
+  }
+  // From the last tab, Tab leaves the tab list for the panel's content, which is visible.
+  await page.keyboard.press("Tab");
+  const focused = page.locator(":focus");
+  await expect(focused).toBeVisible();
+}
+
+for (const theme of ["light", "dark"] as const) {
+  test(`axe and keyboard walk on every tab, editing a draft (${theme})`, async ({ page }) => {
+    test.setTimeout(AXE_SWEEP_BUDGET_MS);
+    await openAgent(page, "Open draft", `&theme=${theme}`);
+    await inTheme(page, theme);
+    // Opening a draft takes no lock (oaf-ui#112): Edit takes it.
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await expect(page.getByText(/You're editing this draft/)).toBeVisible();
+    await walkTabs(page, `${theme} draft`);
+  });
+
+  test(`axe and keyboard walk on every tab, read-only (${theme})`, async ({ page }) => {
+    test.setTimeout(AXE_SWEEP_BUDGET_MS);
+    await openAgent(page, "Invoice reader", `&theme=${theme}`);
+    await inTheme(page, theme);
+    await expect(page.getByText(/Bruno Díaz is editing/)).toBeVisible();
+    await walkTabs(page, `${theme} locked draft`);
+  });
+
+  test(`axe and keyboard walk on every tab, published, technical view (${theme})`, async ({ page }) => {
+    test.setTimeout(AXE_SWEEP_BUDGET_MS);
+    await openAgent(page, "Triage bot", `&theme=${theme}&technical`);
+    await inTheme(page, theme);
+    await walkTabs(page, `${theme} published`);
+    // The dialogs too.
+    await page.getByRole("button", { name: "Unpublish" }).click();
+    await expect(page.getByRole("dialog", { name: "Unpublish Triage bot?" })).toBeVisible();
+    await settled(page);
+    expect(await axe(page, "[role=dialog]"), `${theme} stop dialog`).toEqual([]);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+}

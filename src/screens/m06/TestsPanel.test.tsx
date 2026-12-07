@@ -1,0 +1,299 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * The profile's Tests tab, the test run panel and publish with failing tests (oaf-ui#18), over
+ * `FakeApi` at fast intervals.
+ */
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, expect, test } from "vitest";
+import { FakeApi } from "../../api/fake";
+import { renderSignedIn } from "../harness";
+import AgentProfile from "./AgentProfile";
+import { assertionProblems, assertionsOf, draftOf } from "./AssertionEditor";
+import { failingTestsOf } from "./PublishDialog";
+import { TESTS_TAB, TestsPanel } from "./TestsPanel";
+
+afterEach(() => window.history.pushState(null, "", "/"));
+
+const FAST = { lockRenewMs: 40, lockPollMs: 25, pollMs: 5 };
+/** The Tests tab at test speed: results read every 10 ms, the run panel's run polled every 5 ms. */
+const FAST_TESTS = { ...TESTS_TAB, render: (p: Parameters<typeof TESTS_TAB.render>[0]) => <TestsPanel {...p} pollMs={10} runPollMs={5} /> };
+
+async function openTests(fake: FakeApi, agentId: string) {
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <AgentProfile agentId={agentId} {...FAST} extraTabs={[FAST_TESTS]} />);
+  await user.click(await screen.findByRole("tab", { name: "Tests" }));
+  return user;
+}
+
+/** Opening a draft takes no lock (oaf-ui#112): the person chooses Edit, and then it is theirs. */
+const editing = async () => {
+  await userEvent.setup().click(await screen.findByRole("button", { name: "Edit" }));
+  await screen.findByText(/You're editing this draft/);
+};
+
+test("test_panel_streams_steps_and_saves_the_run_as_a_test", async () => {
+  const fake = new FakeApi();
+  const agent = fake.draftAgent("Triage bot");
+  const user = await openTests(fake, agent.id);
+  await editing();
+
+  await user.click(within(screen.getByRole("tabpanel")).getByRole("button", { name: "Test" }));
+  const panel = await screen.findByRole("dialog", { name: "Test Triage bot" });
+  await user.type(within(panel).getByLabelText("Message"), "Where is my order?");
+  await user.click(within(panel).getByRole("button", { name: "Run" }));
+
+  await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}/test-runs`, "POST")).toHaveLength(1));
+  expect(fake.requestsTo(`/v1/agents/${agent.id}/test-runs`, "POST")[0].body).toEqual({ input: { message: "Where is my order?" } });
+  const runId = [...fake.runs.keys()].at(-1)!;
+  // Steps are read as they happen: the run's events, from its own cursor, more than once.
+  await waitFor(() => expect(within(panel).getByTestId("test-output")).toHaveTextContent("Re: Where is my order?"));
+  expect(fake.requestsTo(`/v1/runs/${runId}/events`, "GET").length).toBeGreaterThan(1);
+  expect(within(panel).getByTestId("test-run").querySelector('[data-state="done"]')).not.toBeNull();
+
+  await user.click(within(panel).getByRole("button", { name: "Save as test" }));
+  expect(await within(panel).findByText(/Saved as Test 1\./)).toBeVisible();
+  expect(fake.requestsTo(`/v1/agents/${agent.id}/tests/from-run`, "POST")[0].body).toEqual({ run_id: runId });
+  await user.keyboard("{Escape}");
+  const saved = await screen.findAllByTestId("saved-test");
+  expect(saved).toHaveLength(1);
+  expect(saved[0]).toHaveTextContent(/Test 1.*Not run.*Where is my order\?.*Exact fields/);
+}, 20_000);
+
+test("an_example_can_be_picked_instead_of_typed", async () => {
+  const fake = new FakeApi();
+  const agent = fake.draftAgent("Triage bot");
+  fake.plantAgentTest(agent.id, { name: "Refund", input: { message: "I want a refund" }, assertions: [{ type: "contains", path: "answer", text: "refund", case_sensitive: false }] });
+  const user = await openTests(fake, agent.id);
+  await editing();
+  await user.click(within(screen.getByRole("tabpanel")).getByRole("button", { name: "Test" }));
+  const panel = await screen.findByRole("dialog");
+  await user.click(within(panel).getByRole("combobox", { name: "Pick an example" }));
+  await user.click(await screen.findByRole("option", { name: "Refund" }));
+  expect(within(panel).getByLabelText("Message")).toHaveValue("I want a refund");
+});
+
+test("save_as_test_is_not_offered_without_the_lock", async () => {
+  const fake = new FakeApi();
+  fake.members.push({ user_id: "usr_2", membership_id: "mem_9", name: "Bruno Díaz", email: "bruno@example.test", role: "builder", language: "es" });
+  const agent = fake.draftAgent("Triage bot");
+  fake.plantLock(agent.id, "usr_2");
+  const user = await openTests(fake, agent.id);
+  await screen.findByText(/Bruno Díaz is editing/);
+  expect(screen.queryByRole("button", { name: "New test" })).toBeNull();
+  await user.click(within(screen.getByRole("tabpanel")).getByRole("button", { name: "Test" }));
+  const panel = await screen.findByRole("dialog");
+  await user.type(within(panel).getByLabelText("Message"), "Hi");
+  await user.click(within(panel).getByRole("button", { name: "Run" }));
+  await waitFor(() => expect(within(panel).getByTestId("test-output")).toBeVisible());
+  expect(within(panel).queryByRole("button", { name: "Save as test" })).toBeNull();
+});
+
+test("publish_blocked_then_override_with_reason", async () => {
+  const fake = new FakeApi();
+  const agent = fake.draftAgent("Triage bot");
+  const testId = fake.plantAgentTest(agent.id, { name: "Greets politely", input: { message: "Hi" }, assertions: [{ type: "contains", path: "answer", text: "Hello", case_sensitive: false }] });
+  const user = await openTests(fake, agent.id);
+  await editing();
+
+  await user.click(screen.getByRole("button", { name: "Publish" }));
+  const dialog = await screen.findByRole("dialog", { name: "Publish with failing tests?" });
+  expect(within(dialog).getByText("The agent's tests did not pass, so it was not published.")).toBeVisible();
+  expect(within(dialog).getByRole("list", { name: "Failing tests" })).toHaveTextContent("Greets politely");
+  expect(agent.state).toBe("draft");
+
+  // The reason is required.
+  await user.click(within(dialog).getByRole("button", { name: "Publish anyway" }));
+  expect(within(dialog).getByText("Give a reason to publish anyway.")).toBeVisible();
+  expect(fake.requestsTo(`/v1/agents/${agent.id}/publish`, "POST")).toHaveLength(1);
+
+  await user.type(within(dialog).getByLabelText("Why publish anyway?"), "Greeting copy is changing next week.");
+  await user.click(within(dialog).getByRole("button", { name: "Publish anyway" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  const publishes = fake.requestsTo(`/v1/agents/${agent.id}/publish`, "POST");
+  expect(publishes).toHaveLength(2);
+  expect(publishes[1].body).toEqual({ override_failing_tests: { reason: "Greeting copy is changing next week." } });
+  expect(fake.lastPublishOverride).toEqual({ reason: "Greeting copy is changing next week.", failing: [testId] });
+  expect(agent.state).toBe("published");
+  // Published, the lock given back: the next version is offered, not a read-only dead end (#597).
+  expect(await screen.findByRole("button", { name: "Edit next version" })).toBeVisible();
+}, 20_000);
+
+test("publish_with_passing_tests_needs_no_dialog_and_other_refusals_stay_inline", async () => {
+  const fake = new FakeApi();
+  const agent = fake.draftAgent("Triage bot");
+  const testId = fake.plantAgentTest(agent.id, { name: "Greets", input: { message: "Hi" }, assertions: [{ type: "contains", path: "answer", text: "Hi", case_sensitive: false }] });
+  fake.plantAgentTestResult(agent.id, testId, true);
+  fake.publishRefusal = { status: 409, code: "agent.model_lacks_capability" };
+  const user = await openTests(fake, agent.id);
+  await editing();
+  await user.click(screen.getByRole("button", { name: "Publish" }));
+  expect(await screen.findByText("The chosen model cannot do what this agent asks of it.")).toBeVisible();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  fake.publishRefusal = null;
+  await user.click(screen.getByRole("button", { name: "Publish" }));
+  await waitFor(() => expect(agent.state).toBe("published"));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("run_tests_shows_pending_then_each_outcome_with_its_reason", async () => {
+  const fake = new FakeApi();
+  fake.testResultReads = 3;
+  const agent = fake.draftAgent("Triage bot");
+  const echoes = fake.plantAgentTest(agent.id, { name: "Echoes", input: { message: "ping" }, assertions: [{ type: "contains", path: "answer", text: "ping", case_sensitive: false }] });
+  // An older outcome: the newest one is what the row shows.
+  fake.plantAgentTestResult(agent.id, echoes, false);
+  fake.plantAgentTest(agent.id, { name: "Says pong", input: { message: "ping" }, assertions: [{ type: "contains", path: "answer", text: "pong", case_sensitive: false }] });
+  const user = await openTests(fake, agent.id);
+  await editing();
+  expect(await screen.findAllByText("Not run")).toHaveLength(1);
+  expect(screen.getAllByTestId("saved-test")[0]).toHaveTextContent("Failed");
+
+  await user.click(screen.getByRole("button", { name: "Run tests" }));
+  await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}/tests/run`, "POST")).toHaveLength(1));
+  await waitFor(() => {
+    const rows = screen.getAllByTestId("saved-test");
+    expect(rows[0]).toHaveTextContent("Passed");
+    expect(rows[1]).toHaveTextContent("Failed");
+  });
+  expect(screen.getByRole("list", { name: "Why Says pong failed" })).toHaveTextContent("Check 1: The output does not contain the expected text.");
+  // Pending outcomes were read again until they settled.
+  expect(fake.requestsTo(`/v1/agents/${agent.id}/tests/results`, "GET").length).toBeGreaterThanOrEqual(3);
+});
+
+test("every_page_of_outcomes_is_read_so_a_test_run_long_ago_still_shows", async () => {
+  const fake = new FakeApi();
+  const agent = fake.draftAgent("Triage bot");
+  const old = fake.plantAgentTest(agent.id, { name: "Run long ago", input: { message: "a" }, assertions: [{ type: "contains", path: "answer", text: "a", case_sensitive: false }] });
+  const busy = fake.plantAgentTest(agent.id, { name: "Run often", input: { message: "b" }, assertions: [{ type: "contains", path: "answer", text: "b", case_sensitive: false }] });
+  fake.plantAgentTestResult(agent.id, old, true);
+  // 205 newer outcomes of the other test push the first one onto the second page of 200.
+  for (let i = 0; i < 205; i++) fake.plantAgentTestResult(agent.id, busy, false);
+  await openTests(fake, agent.id);
+  await waitFor(() => expect(screen.getAllByTestId("saved-test")[0]).toHaveTextContent(/Run long ago.*Passed/));
+  expect(fake.requestsTo(`/v1/agents/${agent.id}/tests/results`, "GET").some((r) => r.query.get("cursor") !== null)).toBe(true);
+});
+
+test("an_outcome_of_an_earlier_revision_is_not_shown_as_current", async () => {
+  const fake = new FakeApi();
+  const agent = fake.draftAgent("Triage bot");
+  const testId = fake.plantAgentTest(agent.id, { name: "Greets", input: { message: "Hi" }, assertions: [{ type: "contains", path: "answer", text: "Hi", case_sensitive: false }] });
+  fake.plantAgentTestResult(agent.id, testId, true);
+  // The draft moved on after that run.
+  fake.saveAsHolder(agent.id, { prompt: "Be brief." });
+  const user = await openTests(fake, agent.id);
+  await editing();
+  const row = (await screen.findAllByTestId("saved-test"))[0];
+  await waitFor(() => expect(within(row).getByTestId("test-result")).toHaveTextContent("Not run at this revision"));
+  expect(row).not.toHaveTextContent("Passed");
+
+  await user.click(screen.getByRole("button", { name: "Run tests" }));
+  await waitFor(() => expect(within(screen.getAllByTestId("saved-test")[0]).getByTestId("test-result")).toHaveTextContent("Passed"));
+});
+
+test("editing_the_message_keeps_every_other_key_of_the_input", async () => {
+  const fake = new FakeApi();
+  const agent = fake.draftAgent("Triage bot");
+  const testId = fake.plantAgentTest(agent.id, { name: "Greets", input: { message: "Hi", locale: "es", channel: "web" }, assertions: [{ type: "contains", path: "answer", text: "Hi", case_sensitive: false }] });
+  const user = await openTests(fake, agent.id);
+  await editing();
+  await user.click(await screen.findByRole("button", { name: "Edit Greets" }));
+  const dialog = await screen.findByRole("dialog", { name: "Edit test" });
+  await user.clear(within(dialog).getByLabelText("Message"));
+  await user.type(within(dialog).getByLabelText("Message"), "Hola");
+  await user.click(within(dialog).getByRole("button", { name: "Save test" }));
+  await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}/tests/${testId}`, "PATCH")).toHaveLength(1));
+  expect((fake.requestsTo(`/v1/agents/${agent.id}/tests/${testId}`, "PATCH")[0].body as { input: unknown }).input).toEqual({ message: "Hola", locale: "es", channel: "web" });
+}, 20_000);
+
+test("reviewer_assertions_show_as_unavailable_and_cannot_be_added", async () => {
+  const fake = new FakeApi();
+  const agent = fake.draftAgent("Triage bot");
+  fake.plantAgentTest(agent.id, {
+    name: "Tone",
+    input: { message: "Hi" },
+    assertions: [{ type: "reviewer_judges", reviewer: { kind: "agent", id: "agt_rev", version: 2 }, criteria: "Friendly" }],
+  });
+  const user = await openTests(fake, agent.id);
+  await editing();
+  const row = (await screen.findAllByTestId("saved-test"))[0];
+  expect(within(row).getByText("A reviewer agent judges (unavailable for now)")).toBeVisible();
+
+  await user.click(within(row).getByRole("button", { name: "Edit Tone" }));
+  const dialog = await screen.findByRole("dialog", { name: "Edit test" });
+  expect(within(dialog).getByText("Unavailable for now")).toBeVisible();
+  expect(within(dialog).getByText(/Criteria: Friendly/)).toBeVisible();
+  await user.click(within(dialog).getByRole("button", { name: "Add a check" }));
+  await user.click(within(dialog).getByRole("combobox", { name: "Check 2" }));
+  expect(await screen.findByRole("option", { name: "A reviewer agent judges (not available yet)" })).toHaveAttribute("aria-disabled", "true");
+});
+
+test("a_test_is_written_with_each_assertion_kind_and_the_draft_is_reread", async () => {
+  const fake = new FakeApi();
+  const agent = fake.draftAgent("Triage bot");
+  const user = await openTests(fake, agent.id);
+  await editing();
+  const reads = () => fake.requestsTo(`/v1/agents/${agent.id}`, "GET").length;
+  const before = reads();
+
+  await user.click(screen.getByRole("button", { name: "New test" }));
+  const dialog = await screen.findByRole("dialog", { name: "New test" });
+  await user.type(within(dialog).getByLabelText(/^Name/), "Order status");
+  await user.type(within(dialog).getByLabelText("Message"), "Where is order 42?");
+  await user.type(within(dialog).getByLabelText("Text it must contain"), "42");
+  await user.click(within(dialog).getByRole("button", { name: "Add a check" }));
+  await user.click(within(dialog).getByRole("combobox", { name: "Check 2" }));
+  await user.click(await screen.findByRole("option", { name: "Exact fields" }));
+  const fields = within(dialog).getByLabelText("Expected fields");
+  await user.click(within(dialog).getByRole("button", { name: "Save test" }));
+  // `{ }` has no field: refused here, nothing sent.
+  expect(within(dialog).getByText("Enter a JSON object with at least one field.")).toBeVisible();
+  expect(fake.requestsTo(`/v1/agents/${agent.id}/tests`, "POST")).toHaveLength(0);
+  await user.clear(fields);
+  await user.click(fields);
+  await user.paste('{"status": "shipped"}');
+  await user.click(within(dialog).getByRole("button", { name: "Save test" }));
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(fake.requestsTo(`/v1/agents/${agent.id}/tests`, "POST")[0].body).toEqual({
+    name: "Order status",
+    input: { message: "Where is order 42?" },
+    assertions: [
+      { type: "contains", path: "answer", text: "42", case_sensitive: false },
+      { type: "exact_fields", fields: { status: "shipped" } },
+    ],
+  });
+  await waitFor(() => expect(reads()).toBeGreaterThan(before));
+  expect(await screen.findByText("Order status")).toBeVisible();
+}, 20_000);
+
+test("tests_are_run_only_with_agent_test", async () => {
+  const fake = new FakeApi();
+  fake.me.role = "viewer";
+  const agent = fake.publishAgent({ name: "Triage bot" });
+  fake.plantAgentTest(agent.id, { name: "Echoes", input: { message: "ping" }, assertions: [{ type: "contains", path: "answer", text: "ping", case_sensitive: false }] });
+  await openTests(fake, agent.id);
+  expect(await screen.findByText("Echoes")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Test" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Run tests" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Edit Echoes" })).toBeNull();
+});
+
+test("assertion_drafts_round_trip_and_bad_json_is_a_problem", () => {
+  const assertions = [
+    { type: "exact_fields" as const, fields: { a: 1 } },
+    { type: "contains" as const, path: "answer", text: "x", case_sensitive: true },
+    { type: "matches_schema" as const, schema: { type: "object" } },
+    { type: "reviewer_judges" as const, reviewer: { kind: "agent" as const, id: "agt_r", version: 1 }, criteria: "c" },
+  ];
+  expect(assertionsOf(assertions.map(draftOf))).toEqual(assertions);
+  expect(assertionProblems([{ type: "exact_fields", fieldsText: "[1]" }, { type: "matches_schema", schemaText: "{" }, { type: "contains", path: " ", text: "x", caseSensitive: false }])).toEqual([
+    "agents.tests.problem_fields",
+    "agents.tests.problem_schema",
+    "agents.tests.problem_path",
+  ]);
+  expect(failingTestsOf({ error: { code: "agent.tests_failed", message: "", message_key: "", details: { failing_tests: ["atst_1"] }, request_id: "" } })).toEqual(["atst_1"]);
+  expect(failingTestsOf({ error: { code: "agent.locked", message: "", message_key: "", details: {}, request_id: "" } })).toBeNull();
+});

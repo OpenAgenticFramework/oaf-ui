@@ -1,0 +1,89 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "./ds/tokens.css";
+
+/* Dark mode follows the `dark` class on the root element (ADR 0007 point 3). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* The tokens, mapped into Tailwind's theme. Tailwind's own palette is turned off, so a raw colour
+   class (`text-red-700`) does not exist to be used. */
+@theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-page: var(--oaf-page);
+  --color-surface: var(--oaf-surface);
+  --color-surface-muted: var(--oaf-surface-muted);
+  --color-canvas: var(--oaf-canvas);
+  --color-fg: var(--oaf-fg);
+  --color-fg-muted: var(--oaf-fg-muted);
+  --color-border: var(--oaf-border);
+  --color-border-strong: var(--oaf-border-strong);
+  --color-accent: var(--oaf-accent);
+  --color-accent-hover: var(--oaf-accent-hover);
+  --color-accent-fg: var(--oaf-accent-fg);
+  --color-accent-subtle: var(--oaf-accent-subtle);
+  --color-danger: var(--oaf-danger);
+  --color-danger-hover: var(--oaf-danger-hover);
+  --color-danger-fg: var(--oaf-danger-fg);
+  --color-focus: var(--oaf-focus);
+  --color-overlay: var(--oaf-overlay);
+  --color-status-waiting: var(--oaf-status-waiting);
+  --color-status-waiting-bg: var(--oaf-status-waiting-bg);
+  --color-status-waiting-fg: var(--oaf-status-waiting-fg);
+  --color-status-running: var(--oaf-status-running);
+  --color-status-running-bg: var(--oaf-status-running-bg);
+  --color-status-running-fg: var(--oaf-status-running-fg);
+  --color-status-done: var(--oaf-status-done);
+  --color-status-done-bg: var(--oaf-status-done-bg);
+  --color-status-done-fg: var(--oaf-status-done-fg);
+  --color-status-failed: var(--oaf-status-failed);
+  --color-status-failed-bg: var(--oaf-status-failed-bg);
+  --color-status-failed-fg: var(--oaf-status-failed-fg);
+  --color-status-skipped: var(--oaf-status-skipped);
+  --color-status-skipped-bg: var(--oaf-status-skipped-bg);
+  --color-status-skipped-fg: var(--oaf-status-skipped-fg);
+  --color-status-waiting_for_person: var(--oaf-status-waiting_for_person);
+  --color-status-waiting_for_person-bg: var(--oaf-status-waiting_for_person-bg);
+  --color-status-waiting_for_person-fg: var(--oaf-status-waiting_for_person-fg);
+  --radius-sm: var(--oaf-radius-sm);
+  --radius-md: var(--oaf-radius-md);
+  --radius-lg: var(--oaf-radius-lg);
+  --font-sans: var(--oaf-font-sans);
+  --font-mono: var(--oaf-font-mono);
+  --shadow-sm: var(--oaf-shadow-sm);
+  --shadow-md: var(--oaf-shadow-md);
+  --default-transition-duration: var(--oaf-duration-normal);
+  --default-transition-timing-function: var(--oaf-ease-out);
+}
+
+/* The details list's two columns (`src/ds/patterns/Details.tsx`): labels as wide as the widest
+   label, values the rest and free to wrap. One shared layout instead of a width per screen. */
+@utility grid-cols-details {
+  grid-template-columns: max-content minmax(0, 1fr);
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--oaf-page);
+    color: var(--oaf-fg);
+    font-family: var(--oaf-font-sans);
+  }
+  :focus-visible {
+    outline: 2px solid var(--oaf-focus);
+    outline-offset: 2px;
+  }
+}
+
+/* Motion honours prefers-reduced-motion everywhere (ADR 0007 point 4), including enter/exit animations. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

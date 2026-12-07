@@ -1,0 +1,32 @@
+{
+  "en": {
+    "connection_form": {
+      "title": "Connect an account",
+      "body": "The assistant is waiting for this. Once the account is connected it goes on by itself.",
+      "already": "I already connected it",
+      "not_now": "Not now",
+      "not_connected": "This account is not connected yet. Connect it above, or choose Not now.",
+      "setup_needed": {
+        "title": "This account cannot be connected here yet",
+        "oauth_app": "An admin must first add this workspace's OAuth app for this service, on the connections screen.",
+        "public_https_address": "The service does not accept this installation's address. The operator must give it a public https address.",
+        "mail_route": "Mail over IMAP and SMTP is not available on this installation yet."
+      }
+    }
+  },
+  "es": {
+    "connection_form": {
+      "title": "Conecta una cuenta",
+      "body": "El asistente está esperando esto. Cuando la cuenta esté conectada, sigue por su cuenta.",
+      "already": "Ya la conecté",
+      "not_now": "Ahora no",
+      "not_connected": "Esta cuenta aún no está conectada. Conéctala arriba o elige Ahora no.",
+      "setup_needed": {
+        "title": "Esta cuenta aún no se puede conectar aquí",
+        "oauth_app": "Un administrador debe añadir antes la app de OAuth de este espacio de trabajo para este servicio, en la pantalla de conexiones.",
+        "public_https_address": "El servicio no acepta la dirección de esta instalación. El operador debe darle una dirección https pública.",
+        "mail_route": "El correo por IMAP y SMTP aún no está disponible en esta instalación."
+      }
+    }
+  }
+}

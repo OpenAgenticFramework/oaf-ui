@@ -1,0 +1,68 @@
+{
+  "en": {
+    "ds": {
+      "schema_fields": {
+        "name": "Field name",
+        "type": "Type",
+        "description": "Description",
+        "required": "Always there",
+        "remove": "Remove {name}",
+        "add": "Add a field",
+        "to_json": "Edit as JSON",
+        "to_fields": "Edit as fields",
+        "json_label": "JSON Schema",
+        "json_only": "Only JSON can show all of this schema.",
+        "not_an_object_schema": "Enter an object schema.",
+        "name_required": "Name this field.",
+        "name_duplicate": "This name is taken.",
+        "needs_fields": "Add at least one field.",
+        "too_deep": "Too deep for a list or group.",
+        "types": {
+          "text": "Text",
+          "number": "Number",
+          "integer": "Whole number",
+          "boolean": "Yes or no",
+          "text_list": "List of texts",
+          "list": "List of items",
+          "group": "Group of fields"
+        },
+        "default": "Default",
+        "default_hint": "Fills a missing value.",
+        "no_default": "No default"
+      }
+    }
+  },
+  "es": {
+    "ds": {
+      "schema_fields": {
+        "name": "Nombre del campo",
+        "type": "Tipo",
+        "description": "Descripción",
+        "required": "Siempre presente",
+        "remove": "Quitar {name}",
+        "add": "Añadir un campo",
+        "to_json": "Editar como JSON",
+        "to_fields": "Editar como campos",
+        "json_label": "JSON Schema",
+        "json_only": "Solo JSON puede mostrar todo este esquema.",
+        "not_an_object_schema": "Escribe un esquema de objeto.",
+        "name_required": "Pon nombre a este campo.",
+        "name_duplicate": "Este nombre ya existe.",
+        "needs_fields": "Añade al menos un campo.",
+        "too_deep": "Demasiado hondo para una lista o un grupo.",
+        "types": {
+          "text": "Texto",
+          "number": "Número",
+          "integer": "Número entero",
+          "boolean": "Sí o no",
+          "text_list": "Lista de textos",
+          "list": "Lista de elementos",
+          "group": "Grupo de campos"
+        },
+        "default": "Valor predeterminado",
+        "default_hint": "Completa un valor que falte.",
+        "no_default": "Sin valor predeterminado"
+      }
+    }
+  }
+}

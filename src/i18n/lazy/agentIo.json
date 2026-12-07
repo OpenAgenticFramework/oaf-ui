@@ -1,0 +1,58 @@
+{
+  "en": {
+    "agents": {
+      "input": {
+        "title": "Input",
+        "none": "No input",
+        "fields": "Input fields",
+        "none_hint": "It runs with nothing.",
+        "fields_hint": "The Run form asks for these fields. A default fills a missing value, from the Run form, a schedule or a webhook."
+      },
+      "output": {
+        "title": "Output",
+        "text": "Free text",
+        "structured": "Structured",
+        "fields": "Output fields",
+        "model_lacks_capability": "{model} cannot give a structured answer.",
+        "examples": "Examples",
+        "examples_hint": "An input, and the answer to give.",
+        "example_input": "Example {n}: input",
+        "example_output": "Example {n}: expected output",
+        "example_missing": "Fill this in.",
+        "remove_example": "Remove example {n}",
+        "add_example": "Add an example",
+        "by_field": "Fill in example {n} by field",
+        "text_hint": "In its own words.",
+        "structured_hint": "JSON with the fields you name, which the run page shows as fields and a table."
+      }
+    }
+  },
+  "es": {
+    "agents": {
+      "input": {
+        "title": "Entrada",
+        "none": "Sin entrada",
+        "fields": "Campos de la entrada",
+        "none_hint": "Se ejecuta sin nada.",
+        "fields_hint": "El formulario Ejecutar pide estos campos. Un valor predeterminado completa lo que falte, desde el formulario Ejecutar, una programación o un webhook."
+      },
+      "output": {
+        "title": "Salida",
+        "text": "Texto libre",
+        "structured": "Estructurada",
+        "fields": "Campos de la salida",
+        "model_lacks_capability": "{model} no puede dar una respuesta estructurada.",
+        "examples": "Ejemplos",
+        "examples_hint": "Una entrada y la respuesta que dar.",
+        "example_input": "Ejemplo {n}: entrada",
+        "example_output": "Ejemplo {n}: salida esperada",
+        "example_missing": "Complétalo.",
+        "remove_example": "Quitar el ejemplo {n}",
+        "add_example": "Añadir un ejemplo",
+        "by_field": "Completar el ejemplo {n} por campos",
+        "text_hint": "Con sus propias palabras.",
+        "structured_hint": "JSON con los campos que nombres, que la página de la ejecución muestra como campos y una tabla."
+      }
+    }
+  }
+}

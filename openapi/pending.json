@@ -1,0 +1,2766 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Operations oaf-api does not yet publish",
+    "version": "0.0.0-pending",
+    "description": "Operations oaf-api's published document (openapi/v1.json, the ref in openapi/SOURCE) does not carry yet, transcribed from their contracts: M13's notification-channel and chat-adapter operations (Task 5d, oaf-api#63). Also M08's pinned samples, workflow tests and expression preview and check (oaf-api#59, oaf-api#60). ErrorBody and ErrorResponse are copies of the published schemas, so these operations answer the same types. Also M15's assistant settings (getAssistantSettings, updateAssistantSettings; OpenAgenticFramework#572). Delete each entry the day the pin carries it. Also M15's per-build switch (updateAssistantConversationSettings) and the Conversation it answers, with build_without_asking (OpenAgenticFramework#591). Also M06's and M08's roll back (rollbackAgent, rollbackWorkflow) and the three fields Agent and Workflow gain for changing a published target (LiveVersionFields; OpenAgenticFramework#597, oaf-api#631). Also M05's assignConnection and unassignConnection and the ConnectionAssignment they answer (OpenAgenticFramework#671 slice 1c, oaf-api#710), copied from that pull request's document."
+  },
+  "paths": {
+    "/v1/me/notification-channels": {
+      "get": {
+        "operationId": "listMyNotificationChannels",
+        "summary": "listMyNotificationChannels",
+        "description": "M13 section 3: the caller's own chat channels, a `Page[NotificationChannel]` with the kernel's `limit` and `cursor`.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationChannelPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "Opaque cursor from `next_cursor`."
+          }
+        ]
+      },
+      "post": {
+        "operationId": "addMyNotificationChannel",
+        "summary": "addMyNotificationChannel",
+        "description": "M13 section 3: add a Mattermost or Telegram channel; a six-digit code is sent on it.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationChannelCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationChannel"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          }
+        }
+      }
+    },
+    "/v1/me/notification-channels/{channel_id}": {
+      "delete": {
+        "operationId": "removeMyNotificationChannel",
+        "summary": "removeMyNotificationChannel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          }
+        }
+      }
+    },
+    "/v1/me/notification-channels/{channel_id}/verify": {
+      "post": {
+        "operationId": "verifyMyNotificationChannel",
+        "summary": "verifyMyNotificationChannel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationChannelVerify"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationChannel"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          }
+        }
+      }
+    },
+    "/v1/settings/notifications/mattermost": {
+      "get": {
+        "operationId": "getMattermostAdapter",
+        "summary": "getMattermostAdapter",
+        "description": "M13 section 3: the workspace's Mattermost adapter, never the token.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MattermostAdapter"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          }
+        }
+      },
+      "put": {
+        "operationId": "configureMattermostAdapter",
+        "summary": "configureMattermostAdapter",
+        "description": "M13 section 3: bot_token is write-only and may be omitted only when server_url is unchanged.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MattermostAdapterUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MattermostAdapter"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          }
+        }
+      }
+    },
+    "/v1/operator/notifications/telegram": {
+      "get": {
+        "operationId": "getTelegramAdapter",
+        "summary": "getTelegramAdapter",
+        "description": "M13 section 3: the installation's Telegram bot, never the token.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramAdapter"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          }
+        }
+      },
+      "put": {
+        "operationId": "configureTelegramAdapter",
+        "summary": "configureTelegramAdapter",
+        "description": "M13 section 3: bot_token is write-only.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TelegramAdapterUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramAdapter"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          }
+        }
+      }
+    },
+    "/v1/workflows/{workflow_id}/samples": {
+      "post": {
+        "operationId": "pinSampleData",
+        "summary": "pinSampleData",
+        "description": "M08 section 3, *Pinned samples, tests and test runs* (oaf-api#59, oaf-api#60). Pins a node's output from a past run. A summary-only run is workflow.run_data_not_kept.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PinSampleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PinnedSample"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          }
+        }
+      },
+      "get": {
+        "operationId": "listSampleData",
+        "summary": "listSampleData",
+        "description": "M08 section 3, *Pinned samples, tests and test runs* (oaf-api#59, oaf-api#60).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "node_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PinnedSamplePage"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          }
+        }
+      }
+    },
+    "/v1/workflows/{workflow_id}/samples/{sample_id}": {
+      "delete": {
+        "operationId": "unpinSampleData",
+        "summary": "unpinSampleData",
+        "description": "M08 section 3, *Pinned samples, tests and test runs* (oaf-api#59, oaf-api#60).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "sample_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          }
+        }
+      }
+    },
+    "/v1/workflows/{workflow_id}/samples/{sample_id}/to-test": {
+      "post": {
+        "operationId": "createWorkflowTestFromSample",
+        "summary": "createWorkflowTestFromSample",
+        "description": "M08 section 3, *Pinned samples, tests and test runs* (oaf-api#59, oaf-api#60). The source run's input becomes the test input; the sample's items become exact-fields assertions on that node.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "sample_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SampleToTestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowTest"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          }
+        }
+      }
+    },
+    "/v1/workflows/{workflow_id}/tests": {
+      "get": {
+        "operationId": "listWorkflowTests",
+        "summary": "listWorkflowTests",
+        "description": "M08 section 3, *Pinned samples, tests and test runs* (oaf-api#59, oaf-api#60).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowTestPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          }
+        }
+      },
+      "post": {
+        "operationId": "createWorkflowTest",
+        "summary": "createWorkflowTest",
+        "description": "M08 section 3, *Pinned samples, tests and test runs* (oaf-api#59, oaf-api#60).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowTestCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowTest"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          }
+        }
+      }
+    },
+    "/v1/workflows/{workflow_id}/tests/{test_id}": {
+      "patch": {
+        "operationId": "updateWorkflowTest",
+        "summary": "updateWorkflowTest",
+        "description": "M08 section 3, *Pinned samples, tests and test runs* (oaf-api#59, oaf-api#60).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "test_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkflowTestUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowTest"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteWorkflowTest",
+        "summary": "deleteWorkflowTest",
+        "description": "M08 section 3, *Pinned samples, tests and test runs* (oaf-api#59, oaf-api#60).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "test_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          }
+        }
+      }
+    },
+    "/v1/workflows/{workflow_id}/tests/run": {
+      "post": {
+        "operationId": "runWorkflowTests",
+        "summary": "runWorkflowTests",
+        "description": "M08 section 3, *Pinned samples, tests and test runs* (oaf-api#59, oaf-api#60). One test snapshot; one test run per test.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowTestsStarted"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          }
+        }
+      }
+    },
+    "/v1/workflows/{workflow_id}/tests/results": {
+      "get": {
+        "operationId": "listWorkflowTestResults",
+        "summary": "listWorkflowTestResults",
+        "description": "M08 section 3, *Pinned samples, tests and test runs* (oaf-api#59, oaf-api#60). Newest first.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "test_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowTestResultPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          }
+        }
+      }
+    },
+    "/v1/expressions/preview": {
+      "post": {
+        "operationId": "previewExpression",
+        "summary": "previewExpression",
+        "description": "M08 section 3, *Expressions* (oaf-api#59). By reference only: exactly one source, a run's node output or a pinned sample, and no field accepts item data.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewExpressionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewExpressionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          }
+        }
+      }
+    },
+    "/v1/expressions/check": {
+      "post": {
+        "operationId": "checkExpression",
+        "summary": "checkExpression",
+        "description": "M08 section 3, *Expressions* (oaf-api#59). Problems with their positions, against a sample's or a run node's item shape when one is named.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckExpressionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckExpressionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          }
+        }
+      }
+    },
+    "/v1/assistant/settings": {
+      "get": {
+        "operationId": "getAssistantSettings",
+        "summary": "getAssistantSettings",
+        "description": "M15 section 3 (Acting without asking, OpenAgenticFramework#572): the workspace's assistant settings, as their effective state. Action assistant.read, any member, session.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateAssistantSettings",
+        "summary": "updateAssistantSettings",
+        "description": "M15 section 3 (Acting without asking, OpenAgenticFramework#572): turn acting without asking on or off. Action assistant.settings.manage (admin+), session only; anything else is auth.forbidden.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape."
+          }
+        }
+      }
+    },
+    "/v1/assistant/conversations/{conversation_id}/settings": {
+      "put": {
+        "description": "*Build and publish without asking* for this build only: the conversation's own user,\nsigned in, builder+; never in a change, explain or onboarding conversation. Every change is\naudited (OpenAgenticFramework#591).",
+        "operationId": "updateAssistantConversationSettings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it."
+          }
+        },
+        "summary": "Update Assistant Conversation Settings",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/v1/agents/{agent_id}/rollback": {
+      "post": {
+        "description": "Make a retained version live again; the draft is untouched. Naming the live version changes nothing and reconnects its entry points. `agent.not_published` unless a version is live; `agent.version_not_found` for a version it never had. Checked against `agent.publish`.",
+        "operationId": "rollbackAgent",
+        "summary": "rollbackAgent",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_id",
+            "required": true,
+            "schema": {
+              "maxLength": 80,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RollbackAgentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolledBackAgent"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "ETag": {
+                "description": "The draft revision. Send it back as `If-Match` on a write.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it."
+          }
+        },
+        "tags": [
+          "agents"
+        ]
+      }
+    },
+    "/v1/workflows/{workflow_id}/rollback": {
+      "post": {
+        "description": "Make a retained version live again; the draft is untouched. Naming the live version changes nothing and reconnects its triggers. `workflow.not_published` unless a version is live; `workflow.version_not_found` for a version it never had. Checked against `workflow.publish`.",
+        "operationId": "rollbackWorkflow",
+        "summary": "rollbackWorkflow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "maxLength": 80,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RollbackWorkflowRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolledBackWorkflow"
+                }
+              }
+            },
+            "description": "Successful Response",
+            "headers": {
+              "ETag": {
+                "description": "The draft revision and the edit lock. Send it back as `If-Match` on a write (only its revision is compared there).",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it."
+          }
+        },
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
+    "/v1/connections/{connection_id}/assignments/{target_kind}/{target_id}": {
+      "delete": {
+        "description": "Stop one agent or workflow using a restricted connection, from its next call (item 5).\nAs ``assignConnection``, and nothing on the target. Idempotent.",
+        "operationId": "unassignConnection",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "maxLength": 80,
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "target_kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "agent",
+                "workflow"
+              ],
+              "title": "Target Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "maxLength": 80,
+              "minLength": 1,
+              "title": "Target Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it."
+          }
+        },
+        "summary": "Unassign Connection",
+        "tags": [
+          "tools"
+        ]
+      },
+      "put": {
+        "description": "Let one agent or workflow use a restricted connection (OpenAgenticFramework#671 item\n7, release 2): a signed-in person, the connection's creator or a workspace admin, who may\nedit the target. Idempotent: an assignment that exists is answered as it is.",
+        "operationId": "assignConnection",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "maxLength": 80,
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "target_kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "agent",
+                "workflow"
+              ],
+              "title": "Target Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "maxLength": 80,
+              "minLength": 1,
+              "title": "Target Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionAssignment"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it."
+          }
+        },
+        "summary": "Assign Connection",
+        "tags": [
+          "tools"
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ErrorBody": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "details": {
+            "additionalProperties": true,
+            "title": "Details",
+            "type": "object"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "message_key": {
+            "title": "Message Key",
+            "type": "string"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "message_key",
+          "details",
+          "request_id"
+        ],
+        "title": "ErrorBody",
+        "type": "object"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorBody"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "title": "ErrorResponse",
+        "type": "object"
+      },
+      "NotificationChannel": {
+        "type": "object",
+        "title": "NotificationChannel",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "email",
+              "mattermost",
+              "telegram"
+            ]
+          },
+          "address": {
+            "type": "string"
+          },
+          "verified_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "address",
+          "verified_at"
+        ]
+      },
+      "NotificationChannelPage": {
+        "type": "object",
+        "title": "NotificationChannelPage",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationChannel"
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ]
+      },
+      "NotificationChannelCreate": {
+        "type": "object",
+        "title": "NotificationChannelCreate",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "mattermost",
+              "telegram"
+            ]
+          },
+          "address": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "address"
+        ]
+      },
+      "NotificationChannelVerify": {
+        "type": "object",
+        "title": "NotificationChannelVerify",
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "MattermostAdapter": {
+        "type": "object",
+        "title": "MattermostAdapter",
+        "properties": {
+          "server_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "configured": {
+            "type": "boolean"
+          },
+          "configured_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "server_url",
+          "configured",
+          "configured_at"
+        ]
+      },
+      "MattermostAdapterUpdate": {
+        "type": "object",
+        "title": "MattermostAdapterUpdate",
+        "properties": {
+          "server_url": {
+            "type": "string"
+          },
+          "bot_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "server_url"
+        ]
+      },
+      "TelegramAdapter": {
+        "type": "object",
+        "title": "TelegramAdapter",
+        "properties": {
+          "bot_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "configured": {
+            "type": "boolean"
+          },
+          "configured_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "bot_username",
+          "configured",
+          "configured_at"
+        ]
+      },
+      "TelegramAdapterUpdate": {
+        "type": "object",
+        "title": "TelegramAdapterUpdate",
+        "properties": {
+          "bot_token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "bot_token"
+        ]
+      },
+      "PinnedSample": {
+        "type": "object",
+        "title": "PinnedSample",
+        "description": "A node's output pinned from a past run; items null when stored as an M18 file.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workflow_id": {
+            "type": "string"
+          },
+          "node_id": {
+            "type": "string"
+          },
+          "source_run_id": {
+            "type": "string"
+          },
+          "item_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "items": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "file_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "workflow_id",
+          "node_id",
+          "source_run_id",
+          "item_count",
+          "items",
+          "file_id",
+          "created_by",
+          "created_at"
+        ],
+        "additionalProperties": false
+      },
+      "PinnedSamplePage": {
+        "type": "object",
+        "title": "PinnedSamplePage",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PinnedSample"
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "PinSampleRequest": {
+        "type": "object",
+        "title": "PinSampleRequest",
+        "properties": {
+          "run_id": {
+            "type": "string"
+          },
+          "node_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "node_id"
+        ],
+        "additionalProperties": false
+      },
+      "SampleToTestRequest": {
+        "type": "object",
+        "title": "SampleToTestRequest",
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "WorkflowAssertion": {
+        "type": "object",
+        "title": "WorkflowAssertion",
+        "description": "One assertion of the kernel's shared test format (as AgentTest's).",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "exact_fields",
+              "contains",
+              "matches_schema",
+              "reviewer_judges"
+            ]
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "additionalProperties": true
+      },
+      "WorkflowTest": {
+        "type": "object",
+        "title": "WorkflowTest",
+        "description": "node_id null applies the assertions to the run's output, otherwise to that node's output items.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "workflow_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "input": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "node_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assertions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowAssertion"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "workflow_id",
+          "name",
+          "input",
+          "node_id",
+          "assertions"
+        ],
+        "additionalProperties": false
+      },
+      "WorkflowTestPage": {
+        "type": "object",
+        "title": "WorkflowTestPage",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowTest"
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "WorkflowTestCreate": {
+        "type": "object",
+        "title": "WorkflowTestCreate",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "input": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "node_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assertions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowAssertion"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "input",
+          "assertions"
+        ],
+        "additionalProperties": false
+      },
+      "WorkflowTestUpdate": {
+        "type": "object",
+        "title": "WorkflowTestUpdate",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "input": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "node_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assertions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowAssertion"
+            }
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "WorkflowTestsStarted": {
+        "type": "object",
+        "title": "WorkflowTestsStarted",
+        "properties": {
+          "test_snapshot_id": {
+            "type": "string"
+          },
+          "run_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "test_snapshot_id",
+          "run_ids"
+        ],
+        "additionalProperties": false
+      },
+      "WorkflowTestResult": {
+        "type": "object",
+        "title": "WorkflowTestResult",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "test_id": {
+            "type": "string"
+          },
+          "run_id": {
+            "type": "string"
+          },
+          "test_snapshot_id": {
+            "type": "string"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "failures": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "test_id",
+          "run_id",
+          "test_snapshot_id",
+          "passed",
+          "failures",
+          "created_at"
+        ],
+        "additionalProperties": false
+      },
+      "WorkflowTestResultPage": {
+        "type": "object",
+        "title": "WorkflowTestResultPage",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowTestResult"
+            }
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "PreviewExpressionRequest": {
+        "type": "object",
+        "title": "PreviewExpressionRequest",
+        "description": "Exactly one source: {run_id, node_id, item_index?} or {sample_id, item_index?}; item_index required for scope item. No field accepts item data.",
+        "properties": {
+          "expression": {
+            "type": "string",
+            "maxLength": 4096
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "item",
+              "items"
+            ],
+            "default": "item"
+          },
+          "run_id": {
+            "type": "string"
+          },
+          "node_id": {
+            "type": "string"
+          },
+          "sample_id": {
+            "type": "string"
+          },
+          "item_index": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "expression"
+        ],
+        "additionalProperties": false
+      },
+      "PreviewExpressionResponse": {
+        "type": "object",
+        "title": "PreviewExpressionResponse",
+        "properties": {
+          "value": {},
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "type"
+        ],
+        "additionalProperties": false
+      },
+      "CheckExpressionRequest": {
+        "type": "object",
+        "title": "CheckExpressionRequest",
+        "description": "At most one of scope_shape, {sample_id}, {run_id, node_id}.",
+        "properties": {
+          "expression": {
+            "type": "string",
+            "maxLength": 4096
+          },
+          "scope_shape": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "sample_id": {
+            "type": "string"
+          },
+          "run_id": {
+            "type": "string"
+          },
+          "node_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "expression"
+        ],
+        "additionalProperties": false
+      },
+      "TextRange": {
+        "type": "object",
+        "title": "TextRange",
+        "description": "0-based character offsets into the whole text; end exclusive.",
+        "properties": {
+          "start": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "end": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "additionalProperties": false
+      },
+      "ExpressionProblem": {
+        "type": "object",
+        "title": "ExpressionProblem",
+        "description": "oaf_kernel.expressions.Problem.",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "expression.syntax",
+              "expression.field_missing",
+              "expression.limit_exceeded",
+              "expression.type_mismatch",
+              "expression.invalid"
+            ]
+          },
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TextRange"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message_key": {
+            "type": "string"
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "code",
+          "position",
+          "message_key",
+          "params"
+        ],
+        "additionalProperties": false
+      },
+      "CheckExpressionResponse": {
+        "type": "object",
+        "title": "CheckExpressionResponse",
+        "properties": {
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExpressionProblem"
+            }
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "problems",
+          "type"
+        ],
+        "additionalProperties": false
+      },
+      "AssistantSettings": {
+        "type": "object",
+        "title": "AssistantSettings",
+        "additionalProperties": false,
+        "properties": {
+          "act_without_asking": {
+            "type": "boolean",
+            "title": "Act Without Asking"
+          },
+          "changed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed By"
+          },
+          "changed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed At"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At",
+            "description": "When it switches itself off: 24 hours after it was turned on; set only while it is on (OpenAgenticFramework#572, amended 2026-12-02)."
+          }
+        },
+        "required": [
+          "act_without_asking",
+          "changed_by",
+          "changed_at"
+        ]
+      },
+      "AssistantSettingsIn": {
+        "type": "object",
+        "title": "AssistantSettingsIn",
+        "additionalProperties": false,
+        "properties": {
+          "act_without_asking": {
+            "type": "boolean",
+            "title": "Act Without Asking"
+          }
+        },
+        "required": [
+          "act_without_asking"
+        ]
+      },
+      "ConversationSettingsIn": {
+        "additionalProperties": false,
+        "description": "``updateAssistantConversationSettings``'s body (OpenAgenticFramework#591).",
+        "properties": {
+          "build_without_asking": {
+            "title": "Build Without Asking",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "build_without_asking"
+        ],
+        "title": "ConversationSettingsIn",
+        "type": "object"
+      },
+      "Conversation": {
+        "additionalProperties": false,
+        "description": "Section 1 ``conversations``: one user's conversation and its long-lived assistant run.",
+        "properties": {
+          "build_without_asking": {
+            "default": false,
+            "title": "Build Without Asking",
+            "type": "boolean"
+          },
+          "build_without_asking_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Build Without Asking At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "onboarding",
+              "build_agent",
+              "change_agent",
+              "explain",
+              "build_workflow",
+              "change_workflow"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "run_id": {
+            "minLength": 1,
+            "title": "Run Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "closed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "target_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Id"
+          },
+          "user_id": {
+            "minLength": 1,
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "mode",
+          "run_id",
+          "state",
+          "created_at"
+        ],
+        "title": "Conversation",
+        "type": "object"
+      },
+      "LiveVersionFields": {
+        "description": "The three fields oaf-api#631 adds to the published `Agent` and `Workflow` (OpenAgenticFramework#597): when the target was first published (kept through a stop), the version that is live (or, for a stopped target, the one live when it stopped), and whether the draft differs from the live version. Transcribed alone so the screens can read them before the pin carries them.",
+        "properties": {
+          "first_published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Published At"
+          },
+          "last_live_version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Live Version"
+          },
+          "unpublished_changes": {
+            "default": false,
+            "title": "Unpublished Changes",
+            "type": "boolean"
+          }
+        },
+        "title": "LiveVersionFields",
+        "type": "object"
+      },
+      "RollbackAgentRequest": {
+        "additionalProperties": false,
+        "description": "`rollbackAgent`'s body (OpenAgenticFramework#597): the retained version to make live.",
+        "properties": {
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "RollbackAgentRequest",
+        "type": "object"
+      },
+      "RollbackWorkflowRequest": {
+        "additionalProperties": false,
+        "description": "`rollbackWorkflow`'s body (OpenAgenticFramework#597): the retained version to make live.",
+        "properties": {
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "RollbackWorkflowRequest",
+        "type": "object"
+      },
+      "RolledBackAgent": {
+        "description": "`rollbackAgent`'s 200: the `Agent` as `getAgent` answers it. Only its id, state, live version and the #597 fields are transcribed here; the rest is the published `Agent`.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "draft",
+              "published"
+            ],
+            "type": "string"
+          },
+          "current_version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "first_published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Published At"
+          },
+          "last_live_version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Live Version"
+          },
+          "unpublished_changes": {
+            "default": false,
+            "title": "Unpublished Changes",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "state"
+        ],
+        "title": "RolledBackAgent",
+        "type": "object"
+      },
+      "RolledBackWorkflow": {
+        "description": "`rollbackWorkflow`'s 200: the `Workflow` as `getWorkflow` answers it. Only its id, state, live version and the #597 fields are transcribed here; the rest is the published `Workflow`.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "draft",
+              "published"
+            ],
+            "type": "string"
+          },
+          "published_version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "first_published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Published At"
+          },
+          "last_live_version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Live Version"
+          },
+          "unpublished_changes": {
+            "default": false,
+            "title": "Unpublished Changes",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "state"
+        ],
+        "title": "RolledBackWorkflow",
+        "type": "object"
+      },
+      "ConnectionAssignment": {
+        "additionalProperties": false,
+        "description": "``listConnectionAssignments``' row and ``assignConnection``'s answer.",
+        "properties": {
+          "assigned_at": {
+            "format": "date-time",
+            "title": "Assigned At",
+            "type": "string"
+          },
+          "assigned_by": {
+            "minLength": 1,
+            "title": "Assigned By",
+            "type": "string"
+          },
+          "first_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Used At"
+          },
+          "target_id": {
+            "minLength": 1,
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_kind": {
+            "enum": [
+              "agent",
+              "workflow"
+            ],
+            "title": "Target Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target_kind",
+          "target_id",
+          "assigned_by",
+          "assigned_at"
+        ],
+        "title": "ConnectionAssignment",
+        "type": "object"
+      }
+    }
+  }
+}

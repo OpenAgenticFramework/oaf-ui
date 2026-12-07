@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * What the onboarding wizard is replaced by when this installation carries no `oaf/assistant`
+ * package (OpenAgenticFramework#725).
+ *
+ * **Why a screen of its own rather than an error.** A release that pins no platform root
+ * (`platform_root_fingerprint` all zeros, OpenAgenticFramework#77) stores neither platform package,
+ * so every assistant run is refused with `platform.unavailable` before any engine is assigned. That
+ * code is also what a brief outage answers with, and the only message we have for it says *"Try
+ * again shortly"* — which is false here and will stay false for the whole release. Starting the
+ * wizard anyway produced a failed run, a sentence telling the person to retry, and a **Start again**
+ * button for something that cannot succeed.
+ *
+ * So this says it is the version rather than their installation, and offers the way forward the
+ * wizard already had: `SkipLink`, which records the skip and opens Agents.
+ */
+import { useQuery } from "@tanstack/react-query";
+import { useApi } from "../../api/react";
+import { useT } from "../../i18n";
+import { PAGE, PACKAGES_KEY, readAll } from "../m05/data";
+import SkipLink from "./SkipLink";
+
+/** The platform package an assistant run pins its tools from (M05 section 2, publisher `oaf`). */
+export const ASSISTANT_PACKAGE = "oaf/assistant";
+
+/**
+ * Whether this installation holds the assistant's package.
+ *
+ * Four answers, not two, and the distinction is the point: **`unreadable` is not `absent`**. A read
+ * that was refused tells us nothing about the installation, so it must leave the wizard alone rather
+ * than claim a permanent fault — a 503 on this list would otherwise print "the assistant isn't part
+ * of this version" on an installation where it is. `loading` is held separately so the wizard is not
+ * rendered, and no onboarding conversation started, before the answer is in.
+ */
+export type AssistantPackage = "installed" | "absent" | "unreadable" | "loading";
+
+export function useAssistantPackage(): AssistantPackage {
+  const client = useApi();
+  const { data, isError } = useQuery({
+    queryKey: PACKAGES_KEY,
+    queryFn: () => readAll((cursor) => client.GET("/v1/extension-packages", { params: { query: { limit: PAGE, cursor } } })),
+    retry: false,
+  });
+  if (isError) return "unreadable";
+  if (!data) return "loading";
+  return data.some((p) => p.package === ASSISTANT_PACKAGE) ? "installed" : "absent";
+}
+
+export default function AssistantNotInstalled() {
+  const t = useT();
+  return (
+    <section aria-labelledby="assistant-unavailable-title" className="grid gap-4">
+      <div className="grid gap-1">
+        <h2 id="assistant-unavailable-title" className="text-lg font-semibold">
+          {t("assistant.onboarding.unavailable_title")}
+        </h2>
+        <p className="text-sm text-fg-muted">{t("assistant.onboarding.unavailable_body")}</p>
+      </div>
+      <SkipLink />
+    </section>
+  );
+}

@@ -1,0 +1,107 @@
+/*
+ * Design tokens (ADR 0007 point 2). One light set and one dark set, switched by the `dark` class on the
+ * root element. Components use these through Tailwind's theme (index.css); never a raw colour.
+ * Colour values are hex so scripts/contrast.ts can check every pair it names in both themes.
+ */
+:root {
+  /* surfaces */
+  --oaf-page: #f8fafc;
+  --oaf-surface: #ffffff;
+  --oaf-surface-muted: #f1f5f9;
+  --oaf-canvas: #f1f5f9;
+  /* text */
+  --oaf-fg: #0f172a;
+  --oaf-fg-muted: #475569;
+  /* lines: `border` is decorative (dividers); `border-strong` outlines controls and must reach 3:1 */
+  --oaf-border: #e2e8f0;
+  --oaf-border-strong: #64748b;
+  /* actions */
+  --oaf-accent: #4338ca;
+  --oaf-accent-hover: #3730a3;
+  --oaf-accent-fg: #ffffff;
+  --oaf-accent-subtle: #eef2ff;
+  --oaf-danger: #b91c1c;
+  --oaf-danger-hover: #991b1b;
+  --oaf-danger-fg: #ffffff;
+  --oaf-focus: #4338ca;
+  --oaf-overlay: rgb(15 23 42 / 0.45);
+
+  /* run and node states (6.8): the line/icon colour, the fill, and the text drawn on the fill */
+  --oaf-status-waiting: #64748b;
+  --oaf-status-waiting-bg: #f1f5f9;
+  --oaf-status-waiting-fg: #334155;
+  --oaf-status-running: #c2410c;
+  --oaf-status-running-bg: #fff7ed;
+  --oaf-status-running-fg: #9a3412;
+  --oaf-status-done: #15803d;
+  --oaf-status-done-bg: #f0fdf4;
+  --oaf-status-done-fg: #166534;
+  --oaf-status-failed: #b91c1c;
+  --oaf-status-failed-bg: #fef2f2;
+  --oaf-status-failed-fg: #991b1b;
+  /* skipped is dimmed in its fill, never its line (the line keeps 3:1) */
+  --oaf-status-skipped: #71717a;
+  --oaf-status-skipped-bg: #fafafa;
+  --oaf-status-skipped-fg: #52525b;
+  --oaf-status-waiting_for_person: #1d4ed8;
+  --oaf-status-waiting_for_person-bg: #eff6ff;
+  --oaf-status-waiting_for_person-fg: #1e40af;
+
+  /* shape, type, depth, motion */
+  --oaf-radius-sm: 0.25rem;
+  --oaf-radius-md: 0.5rem;
+  --oaf-radius-lg: 0.75rem;
+  --oaf-font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --oaf-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --oaf-shadow-sm: 0 1px 2px rgb(15 23 42 / 0.06);
+  --oaf-shadow-md: 0 4px 12px rgb(15 23 42 / 0.12);
+  --oaf-duration-fast: 120ms;
+  --oaf-duration-normal: 200ms;
+  --oaf-ease-out: cubic-bezier(0.2, 0, 0, 1);
+
+  color-scheme: light;
+}
+
+.dark {
+  --oaf-page: #0b1120;
+  --oaf-surface: #111827;
+  --oaf-surface-muted: #1e293b;
+  --oaf-canvas: #0f172a;
+  --oaf-fg: #f1f5f9;
+  --oaf-fg-muted: #a3b1c6;
+  --oaf-border: #1e293b;
+  --oaf-border-strong: #7c8aa0;
+  --oaf-accent: #818cf8;
+  --oaf-accent-hover: #a5b4fc;
+  --oaf-accent-fg: #0b1120;
+  --oaf-accent-subtle: #1e1b4b;
+  --oaf-danger: #f87171;
+  --oaf-danger-hover: #fca5a5;
+  --oaf-danger-fg: #0b1120;
+  --oaf-focus: #a5b4fc;
+  --oaf-overlay: rgb(2 6 23 / 0.7);
+
+  --oaf-status-waiting: #94a3b8;
+  --oaf-status-waiting-bg: #1e293b;
+  --oaf-status-waiting-fg: #cbd5e1;
+  --oaf-status-running: #fb923c;
+  --oaf-status-running-bg: #2a1606;
+  --oaf-status-running-fg: #fdba74;
+  --oaf-status-done: #4ade80;
+  --oaf-status-done-bg: #052e16;
+  --oaf-status-done-fg: #86efac;
+  --oaf-status-failed: #f87171;
+  --oaf-status-failed-bg: #2c0b0b;
+  --oaf-status-failed-fg: #fca5a5;
+  --oaf-status-skipped: #8b8b94;
+  --oaf-status-skipped-bg: #111827;
+  --oaf-status-skipped-fg: #a1a1aa;
+  --oaf-status-waiting_for_person: #60a5fa;
+  --oaf-status-waiting_for_person-bg: #0c1a33;
+  --oaf-status-waiting_for_person-fg: #93c5fd;
+
+  --oaf-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --oaf-shadow-md: 0 4px 12px rgb(0 0 0 / 0.5);
+
+  color-scheme: dark;
+}

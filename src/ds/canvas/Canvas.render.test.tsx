@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+import { act, render } from "@testing-library/react";
+import { I18nextProvider } from "react-i18next";
+import { expect, test } from "vitest";
+import { createI18n } from "../../i18n";
+import type { RunNodeState } from "../patterns/StatusBadge";
+import { Canvas, DefaultNodeContent } from "./Canvas";
+import { CATALOGUE_V1 } from "./fixtures";
+import type { WorkflowGraph } from "./graph";
+import type { CanvasNodeContentProps } from "./types";
+
+/** How many times each node's inside was drawn, by node id. */
+const renders = new Map<string, number>();
+function CountingContent(props: CanvasNodeContentProps) {
+  renders.set(props.node.id, (renders.get(props.node.id) ?? 0) + 1);
+  return <DefaultNodeContent {...props} />;
+}
+
+const GRAPH: WorkflowGraph = {
+  nodes: Array.from({ length: 12 }, (_, i) => ({ id: `n${i}`, kind: { slug: "data.set", version: 1 }, settings: {}, position: { x: i * 300, y: 0 }, mode: "per_item" as const })),
+  edges: Array.from({ length: 11 }, (_, i) => ({ from_node: `n${i}`, from_port: "main", to_node: `n${i + 1}`, to_port: "main" })),
+};
+
+function allWaiting(): Record<string, RunNodeState> {
+  return Object.fromEntries(GRAPH.nodes.map((n) => [n.id, "waiting" as const]));
+}
+
+test("test_only_changed_nodes_rerender", async () => {
+  const i18n = createI18n("en");
+  const draw = (states: Record<string, RunNodeState>) => (
+    <I18nextProvider i18n={i18n}>
+      <div style={{ width: 800, height: 600 }}>
+        <Canvas graph={GRAPH} kinds={CATALOGUE_V1} mode="run" states={states} label="Run" nodeComponent={CountingContent} />
+      </div>
+    </I18nextProvider>
+  );
+  const view = render(draw(allWaiting()));
+  await act(async () => {});
+  expect([...renders.keys()].sort()).toEqual(GRAPH.nodes.map((n) => n.id).sort());
+
+  // A new states object, as each poll makes, where only n3 moved: only n3 is drawn again.
+  const before = new Map(renders);
+  view.rerender(draw({ ...allWaiting(), n3: "running" }));
+  await act(async () => {});
+  const redrawn = GRAPH.nodes.map((n) => n.id).filter((id) => renders.get(id) !== before.get(id));
+  expect(redrawn).toEqual(["n3"]);
+
+  // The same states again, in yet another object: nothing is drawn.
+  const settled = new Map(renders);
+  view.rerender(draw({ ...allWaiting(), n3: "running" }));
+  await act(async () => {});
+  expect(GRAPH.nodes.map((n) => n.id).filter((id) => renders.get(id) !== settled.get(id))).toEqual([]);
+});

@@ -1,0 +1,214 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * Development-only gallery of every design-system component and pattern, inside the real shell over
+ * FakeApi. The browser checks (e2e/ds.spec.ts) run axe, keyboard walks and viewports against it. It is
+ * not part of the build (ds-gallery.html is not a build input), so its sample text is not translated.
+ */
+import { CircleAlert, CircleCheck, CircleDashed } from "lucide-react";
+import { useState } from "react";
+import { uiError } from "../api/errors";
+import { RUN_NODE_STATES } from "../ds/contrast";
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogTitle,
+  DialogTrigger,
+  Field,
+  Form,
+  Input,
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuTrigger,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  Textarea,
+  Tooltip,
+  useToast,
+} from "../ds/components";
+import { ApiErrorMessage, Badge, DetailOnDemand, EditLockBanner, EmptyState, StatusBadge } from "../ds/patterns";
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="grid gap-3 rounded-lg border border-border bg-surface p-4" aria-label={title}>
+      <h2 className="text-base font-semibold">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+export function Gallery() {
+  const toast = useToast();
+  const [fruit, setFruit] = useState("apple");
+  const [menuChoice, setMenuChoice] = useState("none");
+  return (
+    <div className="grid max-w-4xl gap-6">
+      <h1 className="text-2xl font-semibold">Design system</h1>
+      <Section title="Buttons">
+        <div className="flex flex-wrap gap-2">
+          <Button>Primary</Button>
+          <Button variant="secondary">Secondary</Button>
+          <Button variant="ghost">Ghost</Button>
+          <Button variant="danger">Delete</Button>
+          <Button variant="link">Link</Button>
+          <Button disabled>Disabled</Button>
+        </div>
+      </Section>
+      <Section title="Status">
+        <div className="flex flex-wrap gap-2" data-testid="badges">
+          {RUN_NODE_STATES.map((s) => (
+            <StatusBadge key={s} state={s} />
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-2" data-testid="tones">
+          <Badge tone="neutral" icon={CircleDashed}>
+            Not tested
+          </Badge>
+          <Badge tone="ok" icon={CircleCheck}>
+            Key works
+          </Badge>
+          <Badge tone="danger" icon={CircleAlert}>
+            Key refused
+          </Badge>
+        </div>
+      </Section>
+      <Section title="Form">
+        <Form onSubmit={(e) => e.preventDefault()}>
+          <Field label="Name" description="Shown to your team.">
+            {(p) => <Input {...p} defaultValue="Ana" />}
+          </Field>
+          <Field label="Email" error="Enter a valid email address.">
+            {(p) => <Input {...p} type="email" defaultValue="ana@" />}
+          </Field>
+          <Field label="Question" description="A multi-line field.">
+            {(p) => <Textarea {...p} defaultValue="What is the capital of Peru?" />}
+          </Field>
+          <Field label="Fruit">
+            {(p) => (
+              <Select value={fruit} onValueChange={setFruit}>
+                <SelectTrigger id={p.id} aria-describedby={p["aria-describedby"]} data-testid="fruit">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="apple">Apple</SelectItem>
+                  <SelectItem value="pear">Pear</SelectItem>
+                  <SelectItem value="plum">Plum</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
+          </Field>
+        </Form>
+      </Section>
+      <Section title="Overlays">
+        <div className="flex flex-wrap gap-2">
+          <Dialog>
+            <DialogTrigger asChild>
+              <Button variant="secondary">Open dialog</Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogTitle>Rename agent</DialogTitle>
+              <DialogDescription>Pick a name your team will recognise.</DialogDescription>
+              <Field label="New name">{(p) => <Input {...p} />}</Field>
+              <DialogFooter>
+                <Button>Save</Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="secondary">Open popover</Button>
+            </PopoverTrigger>
+            <PopoverContent>
+              <p className="text-sm">Popover content.</p>
+            </PopoverContent>
+          </Popover>
+          <Menu>
+            <MenuTrigger asChild>
+              <Button variant="secondary">Open actions</Button>
+            </MenuTrigger>
+            <MenuContent>
+              <MenuItem onSelect={() => setMenuChoice("copy")}>Copy</MenuItem>
+              <MenuItem onSelect={() => setMenuChoice("rename")}>Rename</MenuItem>
+              <MenuItem disabled>Archive</MenuItem>
+            </MenuContent>
+          </Menu>
+          <Tooltip content="Runs the agent once">
+            <Button variant="secondary">Hover me</Button>
+          </Tooltip>
+          <Button variant="secondary" onClick={() => toast({ title: "Saved", body: "Your changes are live." })}>
+            Show toast
+          </Button>
+        </div>
+        <p className="text-sm text-fg-muted" data-testid="menu-choice">
+          Menu: {menuChoice}
+        </p>
+      </Section>
+      <Section title="Tabs">
+        <Tabs defaultValue="one">
+          <TabsList aria-label="Example tabs">
+            <TabsTrigger value="one">Overview</TabsTrigger>
+            <TabsTrigger value="two">Runs</TabsTrigger>
+            <TabsTrigger value="three">Settings</TabsTrigger>
+          </TabsList>
+          <TabsContent value="one">Overview panel.</TabsContent>
+          <TabsContent value="two">Runs panel.</TabsContent>
+          <TabsContent value="three">Settings panel.</TabsContent>
+        </Tabs>
+      </Section>
+      <Section title="Table">
+        <Table>
+          <TableCaption>Recent runs</TableCaption>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Run</TableHead>
+              <TableHead>State</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <TableRow>
+              <TableCell>run_1</TableCell>
+              <TableCell>
+                <StatusBadge state="done" />
+              </TableCell>
+            </TableRow>
+            <TableRow>
+              <TableCell>run_2</TableCell>
+              <TableCell>
+                <StatusBadge state="running" />
+              </TableCell>
+            </TableRow>
+          </TableBody>
+        </Table>
+      </Section>
+      <Section title="Patterns">
+        <EditLockBanner holder="Ana" canTakeOver onTakeOver={() => toast({ title: "Taken over" })} />
+        <DetailOnDemand summary={<span>Run run_1 finished.</span>} raw={{ id: "run_1", state: "done" }} />
+        <ApiErrorMessage error={{ error: { code: "auth.forbidden", message: "x", message_key: "errors.auth.forbidden", details: {}, request_id: "req_1" } }} />
+        <ApiErrorMessage error={uiError("ui.network_unreachable")} />
+        <EmptyState titleKey="pages.agents.title" bodyKey="pages.agents.body" offerAssistant />
+      </Section>
+    </div>
+  );
+}

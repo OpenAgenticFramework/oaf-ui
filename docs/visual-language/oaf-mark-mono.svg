@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="OAF">
+  <title>OAF</title>
+  <!-- Single colour. Everything inherits `currentColor`, so this takes the
+       surrounding text colour: drop it in a README, a terminal splash, a
+       stamp or a one-ink print without editing the file. The knockouts use
+       white; set them to the surface colour if that is not white. -->
+  <g fill="currentColor">
+    <rect x="1.5" y="35" width="11" height="10" rx="5" opacity="0.45"/>
+    <rect x="51.5" y="35" width="11" height="10" rx="5" opacity="0.45"/>
+    <rect x="17" y="53" width="11" height="9" rx="3.5"/>
+    <rect x="36" y="53" width="11" height="9" rx="3.5"/>
+    <rect x="9" y="15" width="46" height="41" rx="13"/>
+    <circle cx="46.5" cy="7.5" r="5.5"/>
+  </g>
+  <path d="M39 19 L45 10" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+  <circle cx="24" cy="33" r="5.5" fill="#ffffff"/>
+  <circle cx="40" cy="33" r="5.5" fill="#ffffff"/>
+  <path d="M26 45 Q32 49 38 45" stroke="#ffffff" stroke-width="3" stroke-linecap="round" fill="none"/>
+</svg>

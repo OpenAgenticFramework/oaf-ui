@@ -1,0 +1,94 @@
+name: Nightly
+
+# Firefox and WebKit end-to-end and axe, on main. Pull requests run Chromium only (test.yml), so a
+# defect only those two browsers show is found here, the next morning. A failure opens one issue
+# labelled ci-nightly, or comments on the one already open.
+on:
+  schedule:
+    - cron: "41 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  e2e:
+    name: End-to-end and axe (Firefox, WebKit)
+    # the runner host, like test.yml's Playwright run; it is quiet at this hour.
+    runs-on: [self-hosted, heavy]
+    steps:
+      # Same reason as in test.yml: a cancelled job can leave its end-to-end container running.
+      - name: Remove an end-to-end container left in this workspace
+        run: |
+          stale=$(docker ps -aq --filter "label=oaf-ui-e2e-workspace=${{ github.workspace }}")
+          if [ -n "$stale" ]; then docker rm -f $stale; fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # setup-node runs FIRST, before pnpm is installed, and that order is load-bearing.
+      # action-setup v6 probes `node --version` on PATH and silently forces its standalone
+      # mode when it finds older than 22.13, whatever the `standalone` input says. The hosts
+      # carry /usr/bin/node 18.19.1, so with pnpm first the probe saw 18, standalone turned
+      # itself on, and the @pnpm/exe postinstall died under node 18 (`paths[0] ... Received
+      # undefined`) before pnpm existed — every later step then exited 127. Putting node 22
+      # on PATH first keeps the plain-pnpm path, which needs no postinstall.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      # pnpm goes in this job's own temp folder, not the default ~/setup-pnpm: every runner on a host
+      # shares that home folder, and two jobs starting together cleared it under each other
+      # (ENOTEMPTY, then `pnpm: command not found`).
+      #
+      # The store cache lives here rather than on setup-node, because setup-node's `cache: pnpm`
+      # has to run `pnpm store path` and so cannot come before pnpm exists. The version still
+      # comes from one place: `packageManager` in package.json, which this action reads.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          dest: ${{ runner.temp }}/setup-pnpm
+          cache: true
+      - run: pnpm install --frozen-lockfile
+      - name: End-to-end and axe (Firefox, WebKit)
+        # Playwright's own image carries the browsers and their system libraries; the runner host
+        # lacks WebKit's.
+        run: |
+          docker run --rm --ipc=host -u "$(id -u):$(id -g)" -e HOME=/tmp -e CI=1 -e E2E_BROWSERS=firefox,webkit \
+            --name "oaf-ui-e2e-${{ github.run_id }}-${{ github.run_attempt }}" \
+            --label "oaf-ui-e2e-workspace=${{ github.workspace }}" \
+            -v "$PWD":/work -w /work mcr.microsoft.com/playwright:v1.64.1-noble \
+            node_modules/.bin/playwright test
+      - name: Stop the end-to-end container
+        if: ${{ always() }}
+        run: docker rm -f "oaf-ui-e2e-${{ github.run_id }}-${{ github.run_attempt }}" 2>/dev/null || true
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7
+
+  report:
+    name: Report a nightly failure
+    needs: e2e
+    if: ${{ failure() }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the ci-nightly issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          gh label create ci-nightly --color B60205 --description "A nightly CI run failed" 2>/dev/null || true
+          body="Nightly run failed on \`${SHA:0:7}\`: $RUN_URL"
+          open=$(gh issue list --label ci-nightly --state open --limit 1 --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body "$body"
+          else
+            gh issue create --label ci-nightly --title "Nightly CI is failing" --body "$body"
+          fi

@@ -1,0 +1,862 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, expect, test } from "vitest";
+import { FAKE_ONBOARDING_QUESTIONS, FakeApi } from "../../api/fake";
+import { i18n } from "../../i18n";
+import { queryClientOf, renderSignedIn } from "../harness";
+import { ShellRoutes } from "../../App";
+import Home from "../home/Home";
+import { AssistantChat } from "./AssistantChat";
+import { CONVERSATION_WAIT } from "./AssistantStopped";
+import { WIZARD_WAIT, wizardView } from "./OnboardingWizard";
+import { forgetSuggestionPrefills, forgetUnstored, messageText, type Turn } from "./assistant";
+
+afterEach(async () => {
+  await act(async () => {
+    await i18n.changeLanguage("en");
+  });
+  window.history.replaceState(null, "", "/");
+  CONVERSATION_WAIT.pollMs = 2000;
+  forgetUnstored();
+  forgetSuggestionPrefills(); // the suggestion prefills Build this left
+  sessionStorage.clear();
+});
+
+function fakeAs(role: "owner" | "admin" | "builder" | "viewer" = "owner"): FakeApi {
+  const fake = new FakeApi();
+  fake.me = { ...fake.me, role };
+  return fake;
+}
+
+/** A fake whose assistant is ready, with a finished (or skipped) onboarding when asked. */
+function readyFake(opts: { role?: "owner" | "admin" | "builder" | "viewer"; onboarded?: boolean; technical?: string } = {}): FakeApi {
+  const fake = fakeAs(opts.role);
+  fake.makeAssistantReady();
+  const profile = fake.onboardingProfile();
+  if (opts.onboarded) profile.completed = true;
+  if (opts.technical !== undefined) profile.technical_level = opts.technical;
+  return fake;
+}
+
+const counter = () => screen.queryByText(/^Question \d of at most 5$/);
+
+async function answer(user: ReturnType<typeof userEvent.setup>, text: string) {
+  await user.type(screen.getByLabelText("Your answer"), text);
+  await user.click(screen.getByRole("button", { name: "Send" }));
+}
+
+test("first_login_without_provider_shows_provider_form_then_chat", async () => {
+  const fake = fakeAs("owner");
+  fake.modelDefaults = { assistant_model: null, new_agent_model: { provider_id: "prv_keep", model_name: "keep-me" }, fallback_order: [], embedding_model: null };
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Home />);
+
+  // No provider: the short form, M04's own, inline — and no model picker yet.
+  expect(await screen.findByRole("heading", { name: "Add a provider" })).toBeVisible();
+  expect(screen.getByText(/Pick one and paste its key, or point at a local Ollama/)).toBeVisible();
+  await user.type(screen.getByLabelText("Name"), "Anthropic main");
+  await user.type(screen.getByLabelText("API key"), "sk-test-123");
+  await user.click(screen.getByRole("button", { name: "Add provider" }));
+
+  // A working provider and no assistant default is still `needs_provider`: the model comes next.
+  expect(await screen.findByRole("heading", { name: "Choose the assistant's model" })).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Use this model" }));
+
+  // Then the chat: the onboarding conversation opens with the assistant's first question.
+  expect(await screen.findByText(FAKE_ONBOARDING_QUESTIONS[0])).toBeVisible();
+  expect(counter()).toHaveTextContent("Question 1 of at most 5");
+  // The defaults write changed the assistant's model only, sending the rest back as they were.
+  const put = fake.requestsTo("/v1/model-defaults", "PUT");
+  expect(put).toHaveLength(1);
+  expect(put[0].body).toEqual({ assistant_model: { provider_id: fake.providers[0].id, model_name: "model-1" }, new_agent_model: { provider_id: "prv_keep", model_name: "keep-me" }, fallback_order: [] });
+  expect(fake.requestsTo("/v1/assistant/conversations", "POST")).toHaveLength(1);
+});
+
+test("a provider added from the model step is selected and its models are offered (oaf-ui#120)", async () => {
+  const fake = fakeAs("owner");
+  // A working provider none of whose models can use tools: the model step, with nothing to pick.
+  const local = fake.addProvider({ kind: "ollama", name: "Local Ollama", base_url: "http://localhost:11434", status: "ok" }, null);
+  fake.providersWithoutTools.add(local.id);
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Home />);
+
+  expect(await screen.findByRole("heading", { name: "Choose the assistant's model" })).toBeVisible();
+  expect(screen.getByText(/None of your providers has a model that can use tools/)).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Add another provider" }));
+  await user.type(await screen.findByLabelText("Name"), "OpenRouter");
+  await user.type(screen.getByLabelText("API key"), "sk-or-123");
+  await user.click(screen.getByRole("button", { name: "Add provider" }));
+
+  expect(await screen.findByRole("heading", { name: "Choose the assistant's model" })).toBeVisible();
+  const added = fake.providers.find((p) => p.name === "OpenRouter")!;
+  // The provider just added is the one selected, without touching Provider…
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "Provider" })).toHaveTextContent("OpenRouter"));
+  // …and Model offers its models.
+  await user.click(screen.getByRole("combobox", { name: "Model" }));
+  const offered = (await screen.findAllByRole("option")).map((o) => o.textContent);
+  expect(offered).toEqual(["model-1", "model-2", "model-3"]);
+  await user.click(screen.getByRole("option", { name: "model-2" }));
+  await user.click(screen.getByRole("button", { name: "Use this model" }));
+  await waitFor(() => expect(fake.modelDefaults.assistant_model).toEqual({ provider_id: added.id, model_name: "model-2" }));
+});
+
+test("while the models of a provider just added are read, the picker says it is loading (OpenAgenticFramework#704)", async () => {
+  const fake = fakeAs("owner");
+  const local = fake.addProvider({ kind: "ollama", name: "Local Ollama", base_url: "http://localhost:11434", status: "ok" }, null);
+  fake.providersWithoutTools.add(local.id);
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Home />);
+  expect(await screen.findByText(/None of your providers has a model that can use tools/)).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Add another provider" }));
+  await user.type(await screen.findByLabelText("Name"), "OpenRouter");
+  await user.type(screen.getByLabelText("API key"), "sk-or-123");
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  fake.on("GET", "/v1/models", async (req) => (await held, fake.answerUnheld(req)), Infinity);
+  await user.click(screen.getByRole("button", { name: "Add provider" }));
+  expect(await screen.findByRole("heading", { name: "Choose the assistant's model" })).toBeVisible();
+  expect(screen.queryByText(/None of your providers/)).toBeNull();
+  expect(screen.getByText("Loading…")).toBeVisible();
+  release();
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "Provider" })).toHaveTextContent("OpenRouter"));
+});
+
+test("a role without provider.manage is told to ask an admin and shown no form", async () => {
+  const fake = fakeAs("builder");
+  await renderSignedIn(fake, () => <Home />);
+  expect(await screen.findByText(/Ask a workspace admin to add an AI provider/)).toBeVisible();
+  expect(screen.queryByLabelText("API key")).toBeNull();
+  expect(fake.requestsTo("/v1/providers", "GET")).toHaveLength(0);
+});
+
+test("a refused key test keeps the form and says so", async () => {
+  const fake = fakeAs("owner");
+  fake.rejectedKeys.add("sk-bad");
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Home />);
+  await user.type(await screen.findByLabelText("Name"), "Bad key");
+  await user.type(screen.getByLabelText("API key"), "sk-bad");
+  await user.click(screen.getByRole("button", { name: "Add provider" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Bad key was saved, but its key test failed");
+  expect(screen.queryByRole("heading", { name: "Choose the assistant's model" })).toBeNull();
+});
+
+for (const [lang, words] of [
+  ["en", "This model can't use tools, so it can't build for you. Pick another."],
+  ["es", "Este modelo no puede usar herramientas, así que no puede construir por ti. Elige otro."],
+] as const) {
+  test(`model_without_tools_is_refused_in_plain_words_in_en_and_es (${lang})`, async () => {
+    await act(async () => {
+      await i18n.changeLanguage(lang);
+    });
+    const fake = fakeAs("owner");
+    fake.makeAssistantReady();
+    fake.modelsWithoutTools.add("model-1");
+    const user = userEvent.setup();
+    await renderSignedIn(fake, () => <Home />);
+
+    expect(await screen.findByText(words)).toBeVisible();
+    expect(screen.getByText(new RegExp("model-1"))).toBeVisible();
+    // The picker offers only models that can use tools, and choosing one makes the place ready.
+    await user.click(screen.getByRole("button", { name: lang === "en" ? "Use this model" : "Usar este modelo" }));
+    expect(await screen.findByText(FAKE_ONBOARDING_QUESTIONS[0])).toBeVisible();
+    expect(fake.modelDefaults.assistant_model?.model_name).toBe("model-2");
+  });
+}
+
+test("a role without provider.manage meets the plain refusal and no picker", async () => {
+  const fake = fakeAs("viewer");
+  fake.makeAssistantReady();
+  fake.modelsWithoutTools.add("model-1");
+  await renderSignedIn(fake, () => <Home />);
+  expect(await screen.findByText("This model can't use tools, so it can't build for you. Pick another.")).toBeVisible();
+  expect(screen.getByText(/Ask a workspace admin to pick a model/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Use this model" })).toBeNull();
+});
+
+test("wizard_never_shows_a_sixth_question", async () => {
+  const fake = readyFake();
+  // A model that writes a sixth question although its tool refused to count one.
+  fake.assistantIgnoresQuestionLimit = true;
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Home />);
+
+  for (let i = 0; i < 5; i++) {
+    expect(await screen.findByText(FAKE_ONBOARDING_QUESTIONS[i])).toBeVisible();
+    expect(counter()).toHaveTextContent(`Question ${i + 1} of at most 5`);
+    await answer(user, `answer ${i + 1}`);
+  }
+  // Over after the fifth answer: the suggestion and the choice, and the sixth question nowhere.
+  expect(await screen.findByRole("heading", { name: "Or start from scratch" })).toBeVisible();
+  expect(fake.turnsOf(fake.assistantConversations[0].id).some((t) => t.message.parts.some((p) => p.type === "text" && p.text === FAKE_ONBOARDING_QUESTIONS[5]))).toBe(true);
+  expect(screen.queryByText(FAKE_ONBOARDING_QUESTIONS[5])).toBeNull();
+  expect(counter()).toBeNull();
+  expect(screen.queryByLabelText("Your answer")).toBeNull();
+});
+
+test("wizardView caps the questions at five and ends on the fifth answer", () => {
+  const turn = (seq: number, role: "user" | "assistant", text: string): Turn => ({
+    id: `atn_${seq}`,
+    conversation_id: "asc_1",
+    seq,
+    run_id: "run_1",
+    created_at: "2026-11-18T00:00:00Z",
+    message: { role, parts: [{ type: "text", text }] },
+  });
+  const turns: Turn[] = [];
+  for (let i = 1; i <= 6; i++) turns.push(turn(turns.length + 1, "assistant", `q${i}`), turn(turns.length + 2, "user", `a${i}`));
+  const view = wizardView(turns, { completed: false, skipped: false });
+  expect(view.questions).toBe(5);
+  expect(view.shown.map((t) => (t.message.parts[0] as { text: string }).text)).toEqual(["q1", "a1", "q2", "a2", "q3", "a3", "q4", "a4", "q5", "a5"]);
+  // Over for the questions, but not done until the profile says so.
+  expect(view).toMatchObject({ finished: true, done: false, awaitingAnswer: false });
+  // Four answered and a fifth question open: still going, waiting on the person.
+  const open = wizardView(turns.slice(0, 9), { completed: false, skipped: false });
+  expect(open).toMatchObject({ questions: 5, awaitingAnswer: true, finished: false, done: false });
+  // Two messages in a row after the fifth question: the second is never shown as a sixth.
+  const doubled = [...turns.slice(0, 9), turn(10, "assistant", "q6")];
+  const capped = wizardView(doubled, { completed: false, skipped: false });
+  expect(capped.questions).toBe(5);
+  expect(capped.shown.map((t) => (t.message.parts[0] as { text: string }).text)).not.toContain("q6");
+  expect(capped).toMatchObject({ awaitingAnswer: true, done: false });
+  // A completed or skipped profile ends it whatever the turns say.
+  expect(wizardView(turns.slice(0, 1), { completed: true, skipped: false }).done).toBe(true);
+  expect(wizardView([], { completed: false, skipped: true }).done).toBe(true);
+});
+
+test("the wizard opens one onboarding conversation per arrival and picks an open one up", async () => {
+  const fake = readyFake();
+  const first = await renderSignedIn(fake, () => <Home />);
+  expect(await screen.findByText(FAKE_ONBOARDING_QUESTIONS[0])).toBeVisible();
+  // StrictMode mounts the wizard's effect twice: still one conversation.
+  expect(fake.requestsTo("/v1/assistant/conversations", "POST")).toHaveLength(1);
+  first.unmount();
+
+  await renderSignedIn(fake, () => <Home />);
+  expect(await screen.findByText(FAKE_ONBOARDING_QUESTIONS[0])).toBeVisible();
+  expect(fake.requestsTo("/v1/assistant/conversations", "POST")).toHaveLength(1);
+});
+
+test("an onboarding conversation opened elsewhere is picked up, not doubled", async () => {
+  const fake = readyFake();
+  // Another tab, or an earlier visit, opened one.
+  const open = fake.plantConversation({ mode: "onboarding", turns: [["assistant", "Asked elsewhere?"]] });
+  await renderSignedIn(fake, () => <Home />);
+  expect(await screen.findByText("Asked elsewhere?")).toBeVisible();
+  expect(fake.requestsTo("/v1/assistant/conversations", "POST")).toHaveLength(0);
+  expect(fake.assistantConversations.map((c) => c.id)).toEqual([open.id]);
+});
+
+test("skip_goes_to_empty_agents", async () => {
+  const fake = readyFake();
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Home />);
+  const skip = await screen.findByRole("link", { name: "Skip for now" });
+  expect(skip).toHaveAttribute("href", "/agents");
+  expect(skip).toHaveAccessibleDescription(/Skips the questions and opens Agents/);
+  await user.click(skip);
+  await waitFor(() => expect(window.location.pathname).toBe("/agents"));
+  expect(fake.onboardingProfile().skipped).toBe(true);
+  expect(fake.requestsTo("/v1/assistant/profile", "PUT")[0].body).toEqual({ skipped: true, question_asked: false });
+});
+
+test("a refused skip stays on Home with the refusal", async () => {
+  const fake = readyFake();
+  fake.failNext("PUT", "/v1/assistant/profile", 422, "request.validation");
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Home />);
+  await user.click(await screen.findByRole("link", { name: "Skip for now" }));
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(window.location.pathname).toBe("/");
+  expect(fake.onboardingProfile().skipped).toBe(false);
+});
+
+test("after onboarding, Build a workflow opens the workflow builder", async () => {
+  const fake = readyFake({ onboarded: true });
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Home />);
+  await user.click(await screen.findByRole("button", { name: "Build a workflow" }));
+  expect(window.location.pathname).toBe("/workflows/build");
+  // Opening the builder starts nothing: the conversation waits for the sentence.
+  expect(fake.requestsTo("/v1/assistant/conversations", "POST")).toEqual([]);
+});
+
+test("after onboarding, Build an agent opens the conversation in the agent builder", async () => {
+  // oaf-ui#112: Home's own chat showed none of the assistant's requests, so its first
+  // `agents.create` waited on an approval card nobody could see. The builder shows them.
+  const fake = readyFake({ onboarded: true });
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Home />);
+  await user.click(await screen.findByRole("button", { name: "Build an agent" }));
+  await waitFor(() => expect(window.location.pathname).toMatch(/^\/agents\/build\/./));
+  const posted = fake.requestsTo("/v1/assistant/conversations", "POST");
+  expect(posted.map((r) => r.body)).toEqual([{ mode: "build_agent" }]);
+  const opened = fake.assistantConversations.filter((c) => c.mode === "build_agent");
+  expect(opened).toHaveLength(1);
+  expect(window.location.pathname).toBe(`/agents/build/${encodeURIComponent(opened[0].id)}`);
+  // And no answer box on Home: the conversation is had where its requests can be approved.
+  expect(screen.queryByLabelText("Message the assistant")).toBeNull();
+});
+
+const REFUND = { kind: "agent" as const, title: "An agent that answers refund questions", request: "Build an agent that answers refund questions." };
+const userTurns = (fake: FakeApi, conversationId: string) => fake.turnsOf(conversationId).filter((t) => t.message.role === "user");
+
+test("onboarding ends with one suggestion made from the answers; Build this opens the builder with it prefilled, not sent (OpenAgenticFramework#569)", async () => {
+  const fake = readyFake();
+  const user = userEvent.setup();
+  const home = await renderSignedIn(fake, () => <Home />);
+  const answers = ["I run a small online shop", "Not technical at all", "answering order and shipping questions in Spanish", "Email and Shopify", "Just me"];
+  for (let i = 0; i < 5; i++) {
+    expect(await screen.findByText(FAKE_ONBOARDING_QUESTIONS[i])).toBeVisible();
+    await answer(user, answers[i]);
+  }
+  // The wizard's own choice gives way to Home's once the profile is complete: wait for the shown one.
+  expect(await screen.findByRole("heading", { name: "Here's something to build first" })).toBeVisible();
+  const card = screen.getByTestId("onboarding-suggestion");
+  // It names something the person said; the generic choice stays below it.
+  expect(within(card).getByText(/order and shipping questions in Spanish/, { selector: "p.font-medium" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Or start from scratch" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Build an agent" })).toBeEnabled();
+
+  const request = fake.onboardingProfile().suggestion!.request;
+  await user.click(within(card).getByRole("button", { name: "Build this" }));
+  await waitFor(() => expect(window.location.pathname).toMatch(/^\/agents\/build\/./));
+  const opened = fake.assistantConversations.filter((c) => c.mode === "build_agent");
+  expect(opened).toHaveLength(1);
+  expect(window.location.pathname).toBe(`/agents/build/${encodeURIComponent(opened[0].id)}`);
+  // Nothing sent on the person's behalf, and still offered.
+  expect(fake.requestsTo(`/v1/assistant/conversations/${opened[0].id}/messages`, "POST")).toEqual([]);
+  expect(fake.onboardingProfile().suggestion).not.toBeNull();
+
+  // In the builder: the request waits in the message box; the person presses Send.
+  home.unmount();
+  await renderSignedIn(fake, () => <ShellRoutes path={`/agents/build/${opened[0].id}`} />);
+  // The builder's route loads lazily; on a slow runner it takes longer than the default wait.
+  const box = await screen.findByLabelText("Message the assistant", undefined, { timeout: 15_000 });
+  expect(box).toHaveValue(request);
+  await user.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(fake.requestsTo(`/v1/assistant/conversations/${opened[0].id}/messages`, "POST").map((r) => r.body)).toEqual([{ text: request }]));
+  // Sent: the suggestion is built, so Home no longer offers it.
+  await waitFor(() => expect(fake.onboardingProfile().suggestion).toBeNull());
+  expect(userTurns(fake, opened[0].id)).toHaveLength(1);
+}, 30_000);
+
+test("a workflow suggestion opens the workflow builder with its request prefilled, not sent", async () => {
+  const fake = readyFake({ onboarded: true });
+  fake.enableWorkflowAssistant();
+  fake.onboardingProfile().suggestion = { kind: "workflow", title: "A workflow that sorts new support mail", request: "Build a workflow that sorts new support mail by topic." };
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Home />);
+  await user.click(await screen.findByRole("button", { name: "Build this" }));
+  await waitFor(() => expect(window.location.pathname).toMatch(/^\/workflows\/build\/./));
+  const opened = fake.assistantConversations.filter((c) => c.mode === "build_workflow");
+  expect(opened).toHaveLength(1);
+  expect(userTurns(fake, opened[0].id)).toHaveLength(0);
+});
+
+test("opening the builder and leaving without sending keeps the suggestion offered, and nothing to continue", async () => {
+  const fake = readyFake({ onboarded: true });
+  fake.onboardingProfile().suggestion = { ...REFUND };
+  const user = userEvent.setup();
+  const first = await renderSignedIn(fake, () => <Home />);
+  await user.click(await screen.findByRole("button", { name: "Build this" }));
+  await waitFor(() => expect(window.location.pathname).toMatch(/^\/agents\/build\/./));
+  first.unmount();
+  queryClientOf(fake).clear(); // back on Home later: read afresh
+  window.history.replaceState(null, "", "/");
+  await renderSignedIn(fake, () => <Home />);
+  expect(await screen.findByRole("button", { name: "Build this" })).toBeVisible();
+  expect(screen.queryByRole("link", { name: "Continue building" })).toBeNull();
+});
+
+test("a suggestion is shown first, with an open build's Continue building beside it", async () => {
+  const fake = readyFake({ onboarded: true });
+  fake.onboardingProfile().suggestion = { ...REFUND };
+  const { conversation } = await builtAgent(fake, "Answer refund questions");
+  await renderSignedIn(fake, () => <Home />);
+  expect(await screen.findByRole("button", { name: "Build this" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Continue building" })).toHaveAttribute("href", `/agents/build/${encodeURIComponent(conversation.id)}`);
+});
+
+test("Dismiss clears the suggestion and leaves the generic choice", async () => {
+  const fake = readyFake({ onboarded: true });
+  fake.onboardingProfile().suggestion = { ...REFUND };
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Home />);
+  await user.click(await screen.findByRole("button", { name: "Dismiss" }));
+  expect(await screen.findByRole("heading", { name: "What would you like to build?" })).toBeVisible();
+  expect(screen.queryByTestId("onboarding-suggestion")).toBeNull();
+  expect(fake.onboardingProfile().suggestion).toBeNull();
+  expect(fake.requestsTo("/v1/assistant/profile", "PUT").map((r) => r.body)).toEqual([{ question_asked: false, suggestion: null }]);
+});
+
+test("no suggestion (none made, or a run that failed after the save) shows the generic choice alone", async () => {
+  const fake = readyFake();
+  fake.onboardingSuggests = false;
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Home />);
+  for (let i = 0; i < 5; i++) {
+    expect(await screen.findByText(FAKE_ONBOARDING_QUESTIONS[i])).toBeVisible();
+    await answer(user, `answer ${i + 1}`);
+  }
+  expect(await screen.findByRole("heading", { name: "What would you like to build?" })).toBeVisible();
+  expect(screen.queryByTestId("onboarding-suggestion")).toBeNull();
+  expect(screen.getByRole("button", { name: "Build an agent" })).toBeEnabled();
+}, 20_000);
+
+test("a refused Build this is shown and the generic choice keeps working", async () => {
+  const fake = readyFake({ onboarded: true });
+  fake.onboardingProfile().suggestion = { ...REFUND };
+  fake.failNext("POST", "/v1/assistant/conversations", 409, "assistant.needs_provider");
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Home />);
+  await user.click(await screen.findByRole("button", { name: "Build this" }));
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(window.location.pathname).toBe("/");
+  expect(screen.getByRole("button", { name: "Build an agent" })).toBeEnabled();
+  expect(fake.onboardingProfile().suggestion).not.toBeNull();
+});
+
+test("a suggestion the person may not build is not offered", async () => {
+  const fake = readyFake({ role: "viewer", onboarded: true });
+  fake.onboardingProfile().suggestion = { kind: "agent", title: "An agent that answers refund questions", request: "Build an agent." };
+  await renderSignedIn(fake, () => <Home />);
+  expect(await screen.findByRole("heading", { name: "What would you like to build?" })).toBeVisible();
+  expect(screen.queryByTestId("onboarding-suggestion")).toBeNull();
+});
+
+/** A `build_agent` conversation of the person's whose assistant created an agent, as the builder leaves it. */
+async function builtAgent(fake: FakeApi, sentence: string) {
+  fake.enableAgentAssistant();
+  const send = async (path: string, body: unknown) =>
+    (await fake.fetch(`${fake.baseUrl}${path}`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${fake.mintToken()}`, "idempotency-key": crypto.randomUUID() }, body: JSON.stringify(body) })).json();
+  const conversation = (await send("/v1/assistant/conversations", { mode: "build_agent" })) as { id: string };
+  await send(`/v1/assistant/conversations/${conversation.id}/messages`, { text: sentence });
+  const agent = fake.agents.find((a) => a.id === fake.agentAssistant.agentOf(conversation.id))!;
+  return { conversation, agent };
+}
+
+/** Nothing waits on a person: every open request is answered. */
+const answerAll = (fake: FakeApi) => {
+  for (const action of fake.pendingActions) Object.assign(action, { status: "approved" });
+};
+
+test("an open build with an unpublished draft leads back to the agent builder, not to a chat without its requests", async () => {
+  const fake = readyFake({ onboarded: true });
+  const { conversation } = await builtAgent(fake, "Answer refund questions");
+  answerAll(fake); // the draft alone is what is in progress
+  fake.plantConversation({ turns: [["user", "Reply with the single word ready"], ["assistant", "ready"]] }); // newer, and nothing to continue
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Home />);
+  const link = await screen.findByRole("link", { name: "Continue building" });
+  expect(link).toHaveAttribute("href", `/agents/build/${encodeURIComponent(conversation.id)}`);
+  expect(screen.queryByLabelText("Message the assistant")).toBeNull();
+  // The notice says which draft, and when it was last touched.
+  expect(screen.getByText(/You have an unpublished draft, Answer refund questions, last changed .*20\d\d/)).toBeVisible();
+  // Or something new, from the same choice onboarding ends with.
+  await user.click(screen.getByRole("button", { name: "Build something new" }));
+  expect(await screen.findByRole("button", { name: "Build an agent" })).toBeVisible();
+});
+
+test("many open conversations cost Home one read of the builds (OpenAgenticFramework#664)", async () => {
+  const fake = readyFake({ onboarded: true });
+  const { conversation, agent } = await builtAgent(fake, "Answer refund questions");
+  answerAll(fake);
+  for (let n = 0; n < 60; n++) fake.plantConversation({ turns: [["user", "Reply with the single word ready"], ["assistant", "ready"]] });
+  await renderSignedIn(fake, () => <Home />);
+  expect(await screen.findByRole("link", { name: "Continue building" })).toHaveAttribute("href", `/agents/build/${encodeURIComponent(conversation.id)}`);
+  // One read for the place, whatever is open: no list, changes, request or agent read per conversation.
+  expect(fake.requestsTo("/v1/assistant/builds", "GET")).toHaveLength(1);
+  for (const path of ["/v1/assistant/conversations", "/v1/assistant/changes", "/v1/pending-actions", `/v1/agents/${agent.id}`]) expect(fake.requestsTo(path, "GET")).toHaveLength(0);
+});
+
+test("a build that created nothing and waits on an open request is offered", async () => {
+  const fake = readyFake({ onboarded: true });
+  const { conversationId } = fake.plantAssistantRun({ action: {} });
+  await renderSignedIn(fake, () => <Home />);
+  expect(await screen.findByRole("link", { name: "Continue building" })).toHaveAttribute("href", `/agents/build/${encodeURIComponent(conversationId)}`);
+});
+
+test("a build that created nothing and waits on the person's answer is offered", async () => {
+  const fake = readyFake({ onboarded: true });
+  const conversation = fake.plantConversation({ turns: [["user", "Build me a helper"], ["assistant", "Which inbox should it read?"]] });
+  await renderSignedIn(fake, () => <Home />);
+  expect(await screen.findByRole("link", { name: "Continue building" })).toHaveAttribute("href", `/agents/build/${encodeURIComponent(conversation.id)}`);
+  expect(screen.getByText(/The assistant is waiting for you to answer/)).toBeVisible();
+});
+
+for (const [lang, words] of [
+  ["en", { discard: "Discard", next: "Continue building", keeps: /Discard ends this conversation and keeps the draft/, choice: "What would you like to build?" }],
+  ["es", { discard: "Descartar", next: "Seguir construyendo", keeps: /Descartar termina esta conversación y conserva el borrador/, choice: null }],
+] as const) {
+  test(`Discard removes the notice and keeps the draft (${lang})`, async () => {
+    await act(async () => {
+      await i18n.changeLanguage(lang);
+    });
+    const fake = readyFake({ onboarded: true });
+    const { conversation, agent } = await builtAgent(fake, "Answer refund questions");
+    answerAll(fake);
+    const user = userEvent.setup();
+    await renderSignedIn(fake, () => <Home />);
+    expect(await screen.findByText(words.keeps)).toHaveTextContent("Answer refund questions");
+    await user.click(screen.getByRole("button", { name: words.discard }));
+    await waitFor(() => expect(screen.queryByRole("link", { name: words.next })).toBeNull());
+    if (words.choice) expect(await screen.findByRole("heading", { name: words.choice })).toBeVisible();
+    expect(fake.requestsTo(`/v1/assistant/conversations/${conversation.id}/discard`, "POST")).toHaveLength(1);
+    expect(fake.agents).toContain(agent);
+  });
+}
+
+/**
+ * `assistant.converse` is `min_role="viewer"` in the kernel's registry, so every built-in role has
+ * it; a role grant that gives `assistant.read` without it is the reachable case, and the one the
+ * server still refuses (`need("assistant.converse")`). The notice is `assistant.read`, so it reads.
+ */
+test("a role that may read but not converse sees the build notice and is offered no Discard", async () => {
+  const fake = readyFake({ onboarded: true });
+  // The build is planted first: starting it is itself `assistant.converse`, so the narrowed role
+  // grant goes on afterwards, standing for a person who finds a build already in progress.
+  const { conversation } = await builtAgent(fake, "Answer refund questions");
+  answerAll(fake);
+  fake.on("GET", "/v1/roles", () => new Response(JSON.stringify([{ role: "owner", actions: ["provider.read", "assistant.read", "agent.edit"] }]), { status: 200, headers: { "content-type": "application/json" } }), Infinity);
+  await renderSignedIn(fake, () => <Home />);
+
+  // What it may do: read which draft is in progress, and go back to it.
+  expect(await screen.findByRole("link", { name: "Continue building" })).toHaveAttribute("href", `/agents/build/${encodeURIComponent(conversation.id)}`);
+  expect(screen.getByText(/You have an unpublished draft, Answer refund questions/)).toBeVisible();
+
+  // What it may not: the two writes behind `assistant.converse`, and the sentence naming Discard.
+  expect(screen.queryByRole("button", { name: "Discard" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Build something new" })).toBeNull();
+  expect(screen.queryByText(/Discard ends this conversation/)).toBeNull();
+  expect(fake.requestsTo(`/v1/assistant/conversations/${conversation.id}/discard`, "POST")).toHaveLength(0);
+});
+
+test("a role with assistant.converse is still offered Discard and Build something new", async () => {
+  const fake = readyFake({ onboarded: true });
+  await builtAgent(fake, "Answer refund questions");
+  answerAll(fake);
+  await renderSignedIn(fake, () => <Home />);
+  expect(await screen.findByRole("button", { name: "Discard" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Build something new" })).toBeVisible();
+  expect(screen.getByText(/Discard ends this conversation and keeps the draft/)).toBeVisible();
+});
+
+test("a Discard the server refuses says so and keeps the notice", async () => {
+  const fake = readyFake({ onboarded: true });
+  const { conversation } = await builtAgent(fake, "Answer refund questions");
+  fake.failNext("POST", `/v1/assistant/conversations/${conversation.id}/discard`, 503, "platform.unavailable");
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Home />);
+  await user.click(await screen.findByRole("button", { name: "Discard" }));
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(screen.getByRole("link", { name: "Continue building" })).toBeVisible();
+});
+
+test("a chat that created nothing, a published build and a deleted draft are not offered (OpenAgenticFramework#664)", async () => {
+  const fake = readyFake({ onboarded: true });
+  fake.plantConversation({ turns: [["user", "Reply with the single word ready"], ["assistant", "ready"]] });
+  const published = await builtAgent(fake, "Answer refund questions");
+  fake.publishDraft(published.agent.id);
+  const deleted = await builtAgent(fake, "Sort support mail");
+  fake.agents.splice(fake.agents.indexOf(deleted.agent), 1);
+  answerAll(fake);
+  await renderSignedIn(fake, () => <Home />);
+  expect(await screen.findByRole("heading", { name: "What would you like to build?" })).toBeVisible();
+  expect(screen.queryByRole("link", { name: "Continue building" })).toBeNull();
+  expect(screen.queryByText(/unpublished draft/)).toBeNull();
+  // The control: every one of them is still an open conversation.
+  expect(fake.assistantConversations.filter((c) => c.state === "open")).toHaveLength(3);
+});
+
+test("the onboarding wizard shows the person's answer as its text, not the stored input envelope", async () => {
+  const fake = readyFake();
+  fake.plantConversation({
+    mode: "onboarding",
+    turns: [
+      ["assistant", "What kind of work do you want help with?"],
+      ["user", '{"kind": "message", "text": "Business or operations. Invoices, mostly."}'],
+      ["assistant", "Which tools does your team use?"],
+    ],
+  });
+  await renderSignedIn(fake, () => <Home />);
+  expect(await screen.findByText("Business or operations. Invoices, mostly.")).toBeVisible();
+  expect(screen.queryByText(/"kind"/)).toBeNull();
+  expect(counter()).toHaveTextContent("Question 2 of at most 5");
+});
+
+test("messageText unwraps only the message envelope", () => {
+  expect(messageText('{"kind": "message", "text": "Hola"}')).toBe("Hola");
+  expect(messageText('  {"kind":"message","text":"a\\nb"}\n')).toBe("a\nb");
+  // Anything else is what the person typed, shown as it is.
+  for (const typed of ['{"kind": "other", "text": "x"}', '{"text": "x"}', '{"kind": "message", "text": 3}', "{not json}", "[1]", "plain words", '["kind"]'])
+    expect(messageText(typed)).toBe(typed);
+});
+
+test("messageText drops the run input a conversation's first message is stored behind", () => {
+  // oaf-ui#116: `{"mode": …}{"kind": "message", …}`, as the workflow and agent builders' first turn.
+  expect(messageText('{"mode": "build_workflow", "model": {"id": "m"}, "target_id": null}{"kind": "message", "text": "When a webhook fires"}')).toBe("When a webhook fires");
+  expect(messageText('{"mode":"build_agent","target_id":null}\n{"kind":"message","text":"a } { b"}')).toBe("a } { b");
+  // Anything that is not exactly run input and message envelopes is what the person typed.
+  for (const typed of ['{"mode": "build_agent"}', '{"a": 1}{"kind": "message", "text": "x"}', '{"mode": "x"} and {"kind": "message", "text": "x"}', '{"mode": "x"}{"kind": "message", "text": "x"', '{"mode": "x"}}{'])
+    expect(messageText(typed)).toBe(typed);
+});
+
+test("a role without agent.edit is not offered Build an agent", async () => {
+  const fake = readyFake({ role: "viewer", onboarded: true });
+  await renderSignedIn(fake, () => <Home />);
+  expect(await screen.findByText(/Your role can't build agents/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Build an agent" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Build a workflow" })).toBeNull();
+});
+
+for (const [level, open] of [
+  ["technical", true],
+  ["non-technical", false],
+  [null, false],
+] as const) {
+  test(`technical_level_switches_default_views (${level ?? "unset"})`, async () => {
+    const fake = readyFake({ onboarded: true, technical: level ?? undefined });
+    fake.enableAgentAssistant();
+    // A build whose run created an agent: its steps are the builder log's (OpenAgenticFramework#600).
+    const token = fake.mintToken();
+    const post = async (path: string, body: unknown) =>
+      (await (await fake.fetch(`${fake.baseUrl}${path}`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(body) })).json()) as { id: string };
+    const conversation = await post("/v1/assistant/conversations", { mode: "build_agent" });
+    await post(`/v1/assistant/conversations/${conversation.id}/messages`, { text: "Build me a helper" });
+    // Through the signed-in routes, which give every page the profile's technical level; the
+    // conversation is read in the agent builder (oaf-ui#112).
+    await renderSignedIn(fake, () => <ShellRoutes path={`/agents/build/${conversation.id}`} />);
+
+    // The builder reads more than this conversation as it mounts (the workspace's assistant
+    // settings among them), so the first render can take longer than the default second on a
+    // loaded runner.
+    await waitFor(() => expect(document.querySelector('[data-testid="builder-log-line"][data-tool="agents.create"]')).not.toBeNull(), { timeout: 10_000 });
+    const step = document.querySelector<HTMLElement>('[data-testid="builder-log-line"][data-tool="agents.create"]')!;
+    expect(step.querySelector("span")).toHaveTextContent("Created the agent");
+    // Words in both views, never the tool id; the technical view opens the raw call by default.
+    expect(step).not.toHaveTextContent("agents.create");
+    const toggle = within(step).getByRole("button");
+    await waitFor(() => expect(toggle).toHaveAttribute("aria-expanded", String(open)));
+    if (open) expect(within(step).getByText(/"operation": "createAgent"/)).toBeVisible();
+    else expect(within(step).queryByText(/"operation": "createAgent"/)).toBeNull();
+  }, 15_000);
+}
+
+test("somebody else's conversation is read without an answer box, as an admin may", async () => {
+  const fake = readyFake({ role: "admin" });
+  const theirs = fake.plantConversation({ userId: "usr_2", turns: [["user", "Private question"], ["assistant", "Private answer"]] });
+  await renderSignedIn(fake, () => <AssistantChat conversation={theirs} />);
+  expect(await screen.findByText("Private answer")).toBeVisible();
+  expect(screen.getByText(/You're reading someone else's conversation/)).toBeVisible();
+  expect(screen.queryByLabelText("Message the assistant")).toBeNull();
+});
+
+test("a closed conversation says so and offers a new one", async () => {
+  const fake = readyFake({ onboarded: true });
+  const closed = fake.plantConversation({ state: "closed", turns: [["user", "Hi"]] });
+  let asked = 0;
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <AssistantChat conversation={closed} onNew={() => (asked += 1)} />);
+  expect(await screen.findByText("This conversation has ended.")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Start a new conversation" }));
+  expect(asked).toBe(1);
+});
+
+test("a conversation whose run fails while the assistant is working says it stopped and why (oaf-api#599)", async () => {
+  CONVERSATION_WAIT.pollMs = 50;
+  const fake = readyFake({ onboarded: true });
+  const conversation = fake.plantConversation({ turns: [["user", "Build me an agent"]] });
+  let asked = 0;
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <AssistantChat conversation={{ ...conversation }} onNew={() => (asked += 1)} />);
+  expect(await screen.findByText("The assistant is working…")).toBeVisible();
+  // The run fails at its claim; the service's run-end job closes the conversation.
+  fake.assistantRunFails(conversation.id, "platform.unavailable");
+  expect(await screen.findByText("The assistant stopped before it could finish.")).toBeVisible();
+  expect(screen.getByRole("alert")).toHaveTextContent("The service is not available right now. Try again shortly.");
+  expect(screen.queryByText("The assistant is working…")).toBeNull();
+  expect(screen.queryByLabelText("Message the assistant")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Start a new conversation" }));
+  expect(asked).toBe(1);
+});
+
+test("an onboarding run that fails before its first question offers to start again (oaf-api#599)", async () => {
+  CONVERSATION_WAIT.pollMs = 50;
+  const fake = readyFake();
+  const stuck = fake.plantConversation({ mode: "onboarding" });
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Home />);
+  expect(await screen.findByText("The assistant is thinking…")).toBeVisible();
+  expect(fake.requestsTo("/v1/assistant/conversations", "POST")).toHaveLength(0);
+  fake.assistantRunFails(stuck.id, "platform.unavailable");
+  expect(await screen.findByText("The assistant stopped before it could finish.")).toBeVisible();
+  expect(screen.queryByText("The assistant is thinking…")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Start again" }));
+  // A new onboarding conversation, whose run asks its first question.
+  expect(await screen.findByText(FAKE_ONBOARDING_QUESTIONS[0])).toBeVisible();
+  expect(fake.requestsTo("/v1/assistant/conversations", "POST")).toHaveLength(1);
+  expect(screen.queryByText("The assistant stopped before it could finish.")).toBeNull();
+});
+
+test("an installation with no oaf/assistant package says so instead of running the wizard (glue#725)", async () => {
+  const fake = readyFake();
+  // What a release pinning no platform root leaves behind: neither platform package is stored, so
+  // every assistant run is refused `platform.unavailable` before an engine is assigned.
+  fake.connections.packages.length = 0;
+  await renderSignedIn(fake, () => <Home />);
+  expect(await screen.findByText("The assistant isn't part of this version")).toBeVisible();
+  expect(screen.getByText(/Nothing is wrong with your installation and there is nothing to retry/)).toBeVisible();
+  // The wizard never ran, so no conversation was started and no retry is offered for something
+  // that cannot succeed.
+  expect(fake.requestsTo("/v1/assistant/conversations", "POST")).toHaveLength(0);
+  expect(screen.queryByText("Let's get you started")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Start again" })).toBeNull();
+  expect(screen.queryByText("The service is not available right now. Try again shortly.")).toBeNull();
+  // And the way forward the wizard already had is still here.
+  expect(screen.getByRole("link", { name: "Skip for now" })).toBeVisible();
+});
+
+test("a package list that cannot be read leaves the wizard alone, never claims the version lacks it (glue#725)", async () => {
+  CONVERSATION_WAIT.pollMs = 50;
+  const fake = readyFake();
+  fake.connections.packages.length = 0; // so an `absent` reading would be the tempting one
+  const real = fake.fetch;
+  // A refused read says nothing about this installation. This is the control that separates
+  // "not installed" from "I could not look": without it a 503 here would print a permanent verdict.
+  (fake as unknown as { fetch: typeof real }).fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(typeof input === "string" ? input : input instanceof URL ? input.href : input.url).includes("/v1/extension-packages")) {
+      return new Response(JSON.stringify({ error: { code: "platform.unavailable", message: "no" } }), { status: 503, headers: { "content-type": "application/json" } });
+    }
+    return real(input, init);
+  };
+  await renderSignedIn(fake, () => <Home />);
+  expect(await screen.findByText(FAKE_ONBOARDING_QUESTIONS[0])).toBeVisible();
+  expect(screen.queryByText("The assistant isn't part of this version")).toBeNull();
+});
+
+test("a run that ends after the fifth answer finishes the wizard, never says it stopped (oaf-api#599)", async () => {
+  CONVERSATION_WAIT.pollMs = 50;
+  const fake = readyFake();
+  fake.onboardingSaveAfterReads = 10_000; // the profile save has not landed yet
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Home />);
+  for (const [i, question] of FAKE_ONBOARDING_QUESTIONS.slice(0, 5).entries()) {
+    expect(await screen.findByText(question)).toBeVisible();
+    await answer(user, `answer ${i + 1}`);
+  }
+  expect(await screen.findByText("Saving your answers…")).toBeVisible();
+  const [onboarding] = fake.assistantConversations.filter((c) => c.mode === "onboarding");
+  // The run ends (a successful end closes the conversation too) before any profile save.
+  fake.assistantRunFails(onboarding.id, "platform.unavailable");
+  await new Promise((r) => setTimeout(r, 300));
+  expect(fake.requestsTo(`/v1/assistant/conversations/${onboarding.id}`, "GET").length).toBeGreaterThan(0);
+  expect(screen.queryByText("The assistant stopped before it could finish.")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Start again" })).toBeNull();
+});
+
+test("the stopped message is in Spanish too", async () => {
+  await act(async () => {
+    await i18n.changeLanguage("es");
+  });
+  const fake = readyFake({ onboarded: true });
+  const conversation = fake.plantConversation({ turns: [["user", "Hola"]] });
+  fake.assistantRunFails(conversation.id, "platform.unavailable");
+  await renderSignedIn(fake, () => <AssistantChat conversation={{ ...conversation, state: "open" }} onNew={() => undefined} />);
+  expect(await screen.findByText("El asistente se detuvo antes de terminar.")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Iniciar una conversación nueva" })).toBeVisible();
+});
+
+test("a role without assistant.read keeps Home's teaching empty state and reads nothing of M15", async () => {
+  const fake = fakeAs("viewer");
+  fake.on("GET", "/v1/roles", () => new Response(JSON.stringify([{ role: "viewer", actions: ["provider.read"] }]), { status: 200, headers: { "content-type": "application/json" } }), Infinity);
+  await renderSignedIn(fake, () => <Home />);
+  expect(await screen.findByText("Your assistant and recent activity will appear here.")).toBeVisible();
+  expect(fake.requestsTo("/v1/assistant/status")).toHaveLength(0);
+});
+
+test("an accepted answer is read back before the answer box opens again", async () => {
+  const fake = readyFake();
+  // The service accepts the message before the run has stored it: two reads see nothing new.
+  fake.assistantLagReads = 2;
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Home />);
+  expect(await screen.findByText(FAKE_ONBOARDING_QUESTIONS[0])).toBeVisible();
+  await answer(user, "I run a bakery");
+  // Accepted, not yet stored: the box stays closed and the turns are read again.
+  await waitFor(() => expect(screen.getByLabelText("Your answer")).toBeDisabled());
+  expect(screen.queryByText("I run a bakery")).toBeNull();
+  expect(await screen.findByText(FAKE_ONBOARDING_QUESTIONS[1], undefined, { timeout: 6000 })).toBeVisible();
+  expect(screen.getByText("I run a bakery")).toBeVisible();
+  expect(screen.getByLabelText("Your answer")).toBeEnabled();
+  expect(fake.requestsTo(`/v1/assistant/conversations/${fake.assistantConversations[0].id}/turns`).length).toBeGreaterThanOrEqual(3);
+});
+
+test("after the fifth answer the wizard waits for the profile to be saved", async () => {
+  const fake = readyFake();
+  fake.onboardingSaveAfterReads = 2;
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Home />);
+  for (let i = 0; i < 5; i++) {
+    expect(await screen.findByText(FAKE_ONBOARDING_QUESTIONS[i])).toBeVisible();
+    await answer(user, `answer ${i + 1}`);
+  }
+  expect(await screen.findByText("Saving your answers…")).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "Or start from scratch" })).toBeNull();
+  // The late save carries the suggestion, and it is shown with the choice below it.
+  expect(await screen.findByRole("heading", { name: "Or start from scratch" }, { timeout: 8000 })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Build this" })).toBeEnabled();
+  expect(fake.onboardingProfile().completed).toBe(true);
+  expect(screen.queryByText(/weren't saved yet/)).toBeNull();
+}, 20_000);
+
+test("a profile save that never lands ends the wizard with a message after the bound", async () => {
+  const fake = readyFake();
+  fake.onboardingSaveAfterReads = null;
+  const saved = WIZARD_WAIT.profileMs;
+  WIZARD_WAIT.profileMs = 2500;
+  try {
+    const user = userEvent.setup();
+    await renderSignedIn(fake, () => <Home />);
+    for (let i = 0; i < 5; i++) {
+      expect(await screen.findByText(FAKE_ONBOARDING_QUESTIONS[i])).toBeVisible();
+      await answer(user, `answer ${i + 1}`);
+    }
+    expect(await screen.findByText("Saving your answers…")).toBeVisible();
+    expect(await screen.findByText(/Your answers weren't saved yet/, undefined, { timeout: 8000 })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "What would you like to build?" })).toBeVisible();
+  } finally {
+    WIZARD_WAIT.profileMs = saved;
+  }
+}, 20_000);
+
+test("a conversation whose last message has no reply resumes waiting after a reload", async () => {
+  const fake = readyFake({ onboarded: true });
+  // What a reload finds: the person's message stored, the assistant's reply not yet.
+  const conversation = fake.plantConversation({ turns: [["user", "Make me a helper"]] });
+  await renderSignedIn(fake, () => <AssistantChat conversation={conversation} />);
+  expect(await screen.findByText("The assistant is working…")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+  fake.assistantSays(conversation.id, "Here is your helper.");
+  expect(await screen.findByText("Here is your helper.", undefined, { timeout: 4000 })).toBeVisible();
+  expect(screen.queryByText("The assistant is working…")).toBeNull();
+});
+
+test("a later message's reply appears without a reload, though the run stores its turns late", async () => {
+  const fake = readyFake({ onboarded: true });
+  // Answered once already, as the builder's conversation is once it has built the agent: more turns
+  // than the person has sent messages, so a message's input number and the turn seqs part ways.
+  const conversation = fake.plantConversation({ turns: [["user", "Make me a helper"], ["assistant", "Done."], ["assistant", "Anything else?"]] });
+  // The service accepts the message before the run has stored it: two reads see nothing new.
+  fake.assistantLagReads = 2;
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <AssistantChat conversation={conversation} />);
+  expect(await screen.findByText("Anything else?")).toBeVisible();
+  await user.type(screen.getByLabelText("Message the assistant"), "Add a guideline");
+  await user.click(screen.getByRole("button", { name: "Send" }));
+  expect(await screen.findByText("I'll build that: Add a guideline", undefined, { timeout: 6000 })).toBeVisible();
+  expect(fake.requestsTo(`/v1/assistant/conversations/${conversation.id}/turns`).length).toBeGreaterThanOrEqual(3);
+});

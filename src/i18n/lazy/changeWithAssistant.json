@@ -1,0 +1,16 @@
+{
+  "en": {
+    "assistant": {
+      "change_with": {
+        "button": "Change with the assistant"
+      }
+    }
+  },
+  "es": {
+    "assistant": {
+      "change_with": {
+        "button": "Cambiar con el asistente"
+      }
+    }
+  }
+}

@@ -1,0 +1,857 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import "../index.css";
+import { Providers, Routes, ShellRoutes } from "../App";
+import { usePath } from "../shell/router";
+import { FAKE_APPROVAL_LINK, FAKE_SETUP_TOKEN, errorResponse, FakeApi, type FakeRunnerProblemCode } from "../api/fake";
+import { SessionHolder, VERIFIER_KEY } from "../api/session";
+import { AppShell } from "../shell/AppShell";
+import { CanvasDemo } from "./CanvasDemo";
+import { CanvasPerf } from "./CanvasPerf";
+import { Gallery } from "./Gallery";
+import type { WorkflowGraph } from "../ds/canvas/graph";
+import { plantE1Run } from "../api/fake.workflowRuns";
+import { plantLeadRouting } from "../api/fake.workflowSamples";
+
+const params = new URLSearchParams(window.location.search);
+const signedOut = params.has("signedout");
+const fake = new FakeApi({ publisher: params.get("publisher") === "1", signedIn: !signedOut });
+const theme = params.get("theme");
+if (theme === "light" || theme === "dark" || theme === "system") fake.me.theme = theme;
+// `?lang=es` is the signed-in person's stored language, which is what the shell applies.
+if (params.get("lang") === "es") fake.me.language = "es";
+
+// `?signedout` drives the real root over the fake instead of the shell, so the sign-in, sign-up,
+// verification and reset screens are exercised exactly as a visitor meets them. The rest of these
+// parameters put the install into the state a given path needs, rather than the screen pretending.
+// `?sign_in_methods=google,microsoft` are the providers `getSignInOptions` names, which is what
+// decides the buttons on the sign-in screen. `password` is always among them, as it is on a real
+// installation: a provider is a door added beside it, never one that replaces it.
+const signUpMode = params.get("signup") === "invite_only" ? "invite_only" : "open";
+const extraMethods = (params.get("sign_in_methods") ?? "").split(",").filter(Boolean);
+fake.signInOptions = { methods: ["password", ...extraMethods], sign_up: signUpMode };
+if (params.has("no_email")) fake.verificationDelivery = "not_configured";
+if (params.has("second_factor")) fake.secondFactorEmails.add(fake.me.email);
+for (const token of params.getAll("verification_token")) fake.issueVerificationToken(token);
+for (const token of params.getAll("reset_token")) fake.issueResetToken(token);
+// An invitation has to be issued before it can be accepted: the fake refuses one nobody sent,
+// which is what the service does and what a test leaning on a made-up token cannot see.
+for (const token of params.getAll("invitation")) fake.issueInvitation(token);
+// `?role=` puts this person in the role the test needs, so what a screen offers is decided by
+// `listRoles` over that role rather than by the screen being told what to hide.
+const role = params.get("role");
+if (role === "owner" || role === "admin" || role === "builder" || role === "operator" || role === "viewer") fake.me.role = role;
+// `?act_without_asking` (OpenAgenticFramework#572) opens with the workspace's *Act without asking*
+// already on, turned on by an admin who is not this person: what a member who may not change it sees.
+if (params.has("act_without_asking")) fake.assistantSettings = { act_without_asking: true, changed_by: "usr_admin", changed_at: "2026-11-27T09:00:00.000Z" };
+// `window.__oafAdvanceClock(ms)` moves the fake's clock on (amended 2026-12-02): what the
+// workspace looks like once *Act without asking*'s 24 hours are over.
+(window as unknown as { __oafAdvanceClock(ms: number): void }).__oafAdvanceClock = (ms) => fake.advanceClock(ms);
+// `window.__oafTryTurnOn()` sends this person's own `updateAssistantSettings` turning it on and
+// answers the status: the refusal a member without the action gets, whatever the screen hides.
+(window as unknown as { __oafTryTurnOn(): Promise<number> }).__oafTryTurnOn = async () =>
+  (
+    await fake.fetch(`${fake.baseUrl}/v1/assistant/settings`, {
+      method: "PUT",
+      headers: { authorization: `Bearer ${fake.mintToken()}`, "content-type": "application/json" },
+      body: JSON.stringify({ act_without_asking: true }),
+    })
+  ).status;
+// `?providers` seeds the connections screen: one key that works, one that was refused, and an
+// Ollama that needs none. `?reject=<value>` makes the fake refuse that key, as a provider does.
+if (params.has("providers")) {
+  fake.addProvider({ kind: "anthropic", name: "Anthropic prod", status: "ok", last_tested_at: new Date("2026-11-04T10:30:00Z").toISOString() });
+  fake.addProvider({ kind: "openai", name: "OpenAI spare", status: "failing", last_tested_at: new Date("2026-11-03T09:00:00Z").toISOString(), last_test_error: "provider.key_rejected" });
+  fake.addProvider({ kind: "ollama", name: "Local Ollama", base_url: "http://localhost:11434" }, null);
+}
+for (const value of params.getAll("reject")) fake.rejectedKeys.add(value);
+// ---- the slice: try an agent, and its run ------------------------------------------------------
+// `?run_fails` makes every run this fake starts end in failure, which is the only way to drive the
+// run page's error path in a browser. `?planted_run` adds a published agent and a run of it, so
+// `/runs/run_1` can be opened on its own — the axe scan of that screen should not depend on getting
+// a form right first. Order matters: a run planted after `?run_fails` is a failing one.
+// `?run_tools` makes every run slice 2's: tool calls, one of them failing, and a pull request.
+if (params.has("run_fails")) fake.runOutcome = "failed";
+if (params.has("run_tools")) fake.runOutcome = "tools";
+// `?run_summary_only` plants it as a summary-only run, and `?run_held` keeps every run where it is
+// (queued) until it is cancelled, so the cancel button and its dialog can be reached in a browser.
+// `?run_files` gives that run two files: one stored (downloadable) and one still uploading.
+if (params.has("planted_run")) {
+  fake.publishAgent({ name: "Trial agent" });
+  const runId = fake.plantRun({ summaryOnly: params.has("run_summary_only") });
+  if (params.has("run_files")) {
+    fake.plantRunFile(runId, { name: "report.md", size: 2048 });
+    fake.plantRunFile(runId, { name: "trace.bin", size: 4_200_000, state: "pending" });
+  }
+}
+if (params.has("run_held")) fake.holdRuns = true;
+// ---- slice 3: the agents list, the agent page's chat, the runs list ----------------------------
+// `?chat_agent` plants a published agent with conversation memory, a draft beside it, and one run,
+// so the three screens have something to show. Its thread runs answer with the question and how
+// many earlier turns they were given, which is what makes a follow-up visibly remember.
+if (params.has("chat_agent")) {
+  const agent = fake.publishAgent({ name: "Support bot", memory: true });
+  fake.draftAgent("Draft helper");
+  fake.plantRun({ agentId: agent.id });
+  fake.threadAnswer = (question, history) => `Re: ${question} (${history.length} earlier turns)`;
+}
+// `?chat_tools` (OpenAgenticFramework#608, with `?chat_agent`): a question naming an org makes the
+// run read four web pages before it answers, and the answer is JSON, as the tester's star checker did.
+if (params.has("chat_tools")) {
+  const pages = ["https://github.com/orgs/acme/repositories", "https://api.github.com/orgs/acme/repos?page=1", "https://api.github.com/orgs/acme/repos?page=2", "https://api.github.com/orgs/acme"];
+  fake.threadToolCalls = (question) => (/\borg\b/i.test(question) ? pages.map((url) => ({ name: "web.fetch", arguments: { url }, result: '{"status": 200}' })) : []);
+  const answer = fake.threadAnswer;
+  fake.threadAnswer = (question, history) =>
+    /\borg\b/i.test(question)
+      ? JSON.stringify({ org: "acme", total_stars: 24, repos: [{ name: "alpha", stars: 20, status: "active" }, { name: "beta", stars: 4, status: "archived" }] })
+      : answer(question, history);
+}
+// ---- the agent profile (oaf-ui#14) ------------------------------------------------------------
+// `?profile` plants what the profile's tabs need: a tool catalogue, a second member, a draft
+// ("Invoice reader") that member is editing, a draft nobody holds ("Open draft"), and a published
+// agent ("Triage bot") with one tool that runs without asking and is safe after untrusted input.
+// `window.__oafSaveAsHolder(prompt)` saves the locked draft as its holder would, behind the screen.
+// `?technical` gives the profile the technical view, through the person's onboarding profile, which
+// is where every screen reads it from.
+if (params.has("technical")) fake.onboardingProfile().technical_level = "technical";
+if (params.has("profile")) {
+  fake.tools.push(
+    { tool_id: "web.fetch", name: "Fetch a web page", description: "Reads one page from the web.", effect: "read", source: "builtin", schema_version: 1, connection_kind: null, general: false },
+    { tool_id: "email.send", name: "Send an email", description: "Sends an email from the workspace's address.", effect: "write_act", source: "builtin", schema_version: 2, connection_kind: null, general: false },
+  );
+  fake.members.push({ user_id: "usr_2", membership_id: "mem_9", name: "Bruno Díaz", email: "bruno@example.test", role: "builder", language: "es" });
+  const locked = fake.draftAgent("Invoice reader");
+  fake.saveAsHolder(locked.id, { prompt: "Read each invoice and list its totals." });
+  fake.plantLock(locked.id, "usr_2");
+  fake.draftAgent("Open draft");
+  const published = fake.draftAgent("Triage bot");
+  fake.saveAsHolder(published.id, { prompt: "Sort incoming requests.", guidelines: "Be brief." });
+  published.tools = [{ tool_id: "email.send", schema_version: 2, approval_off: true, safe_after_untrusted: true }];
+  published.model = { provider_id: fake.providers[0]?.id ?? "prv_1", model_name: "model-1" };
+  fake.publishDraft(published.id);
+  (window as unknown as { __oafSaveAsHolder(prompt: string): void }).__oafSaveAsHolder = (prompt) => fake.saveAsHolder(locked.id, { prompt });
+  // What the viewer's polls of the locked draft sent as `If-None-Match`, and the revision now.
+  (window as unknown as { __oafLockedPolls(): { sent: (string | null)[]; current: string } }).__oafLockedPolls = () => ({
+    sent: fake.requestsTo(`/v1/agents/${locked.id}`, "GET").map((r) => r.headers.get("if-none-match")),
+    current: fake.agentRevisions.get(locked.id)!,
+  });
+}
+// ---- running a published agent (OpenAgenticFramework#593) --------------------------------------
+// `?run` plants two published agents: "Digest bot", which declares no input and so runs at once, and
+// "Feed reader", whose input asks for a required topic, an optional count and a yes/no switch.
+if (params.has("run")) {
+  fake.publishAgent({ name: "Digest bot" });
+  fake.publishAgent({
+    name: "Feed reader",
+    inputSchema: {
+      type: "object",
+      properties: {
+        topic: { type: "string", title: "Topic", description: "What the feed should be about." },
+        count: { type: "integer", title: "How many items" },
+        include_sources: { type: "boolean", title: "Include the sources" },
+      },
+      required: ["topic"],
+    },
+  });
+  // What each `startRun` carried, for a test of what was sent.
+  (window as unknown as { __oafRunStarts(): unknown[] }).__oafRunStarts = () => fake.requestsTo("/v1/runs", "POST").map((r) => r.body);
+}
+// ---- input and output format (OpenAgenticFramework#601) ----------------------------------------
+// `?agent_io` plants a draft nobody holds ("Star checker") and a published "Stars report" whose input
+// has `org` defaulting to `SemClone`, plus one ended run of it that answered with structured data
+// (`window.__oafStructuredRun`). `window.__oafAgentOf(id)` is the agent as the fake holds it.
+if (params.has("agent_io")) {
+  fake.draftAgent("Star checker");
+  const report = fake.publishAgent({
+    name: "Stars report",
+    inputSchema: { type: "object", properties: { org: { type: "string", default: "SemClone" } }, required: ["org"], additionalProperties: false },
+  });
+  const runId = fake.plantRun({ agentId: report.id });
+  for (const step of fake.runs.get(runId)!.script)
+    for (const e of step.events)
+      if (e.type === "run.output.produced") e.payload = { data: { repos: [{ name: "semclone-core", stars: 120 }, { name: "semclone-ui", stars: 7 }], total: 127 }, file_ids: [] };
+  fake.runs.get(runId)!.position = fake.runs.get(runId)!.script.length;
+  (window as unknown as { __oafStructuredRun: string }).__oafStructuredRun = runId;
+  (window as unknown as { __oafAgentOf(id: string): unknown }).__oafAgentOf = (id) => fake.agents.find((a) => a.id === id);
+  (window as unknown as { __oafRunStarts(): unknown[] }).__oafRunStarts = () => fake.requestsTo("/v1/runs", "POST").map((r) => r.body);
+}
+// ---- knowledge, notes and threads on the profile (oaf-ui#15) ------------------------------------
+// `?knowledge` plants a draft nobody holds ("Handbook bot") with one ready source in a workspace with
+// no embedding model, so its knowledge goes into the prompt and is searched by words only; and a
+// published agent ("Memory bot") keeping agent-wide notes, with two notes, a thread of the signed-in
+// person's, a member's thread and two API keys' threads under the same key.
+// `window.__oafNotesForRun()` answers the notes a run of "Memory bot" would be handed now.
+if (params.has("knowledge")) {
+  fake.embeddingModel = null;
+  const handbook = fake.draftAgent("Handbook bot");
+  fake.plantKnowledge(handbook.id, { name: "Leave policy", tokens: 1200 });
+  fake.members.push({ user_id: "usr_3", membership_id: "mem_10", name: "Carla Ruiz", email: "carla@example.test", role: "builder", language: "es" });
+  const memory = fake.publishAgent({ name: "Memory bot", memory: true });
+  memory.memory = { conversation: true, notes: true, notes_scope: "agent" };
+  const own = fake.plantThread(memory.id, "chat-1");
+  fake.plantThread(memory.id, "chat-carla", [], "usr_3");
+  fake.plantThread(memory.id, "order-42", [], "key_alpha");
+  fake.plantThread(memory.id, "order-42", [], "key_beta");
+  fake.plantNote(memory.id, "The customer prefers email.");
+  fake.plantNote(memory.id, "Invoices go to finance@example.test.", own.id);
+  (window as unknown as { __oafNotesForRun(): string[] }).__oafNotesForRun = () => fake.notesForRun(memory.id, own.id);
+}
+// ---- the workflow editor (oaf-ui#24) -----------------------------------------------------------
+// `?workflows` plants a second member, an empty draft nobody holds ("Support intake"), a published
+// workflow ("Order sync"), and a draft that member is editing ("Invoice review").
+// `window.__oafWorkflowSaveAsHolder()` adds a step to the locked draft as its holder would, behind
+// the screen; `window.__oafWorkflows()` names the three ids and lists every graph a save accepted.
+if (params.has("workflows")) {
+  fake.members.push({ user_id: "usr_2", membership_id: "mem_9", name: "Bruno Díaz", email: "bruno@example.test", role: "builder", language: "es" });
+  const open = fake.workflows.draft("Support intake");
+  const sample: WorkflowGraph = {
+    nodes: [
+      { id: "start", kind: { slug: "trigger.manual", version: 1 }, settings: {}, position: { x: 0, y: 0 }, mode: "all_items" },
+      { id: "notify", kind: { slug: "output.message", version: 1 }, settings: { subject: "Order synced" }, position: { x: 280, y: 0 }, mode: "per_item" },
+    ],
+    edges: [{ from_node: "start", from_port: "main", to_node: "notify", to_port: "main" }],
+  };
+  const published = fake.workflows.draft("Order sync", sample);
+  fake.workflows.publishAsSomebody(published.id);
+  const locked = fake.workflows.draft("Invoice review", sample);
+  fake.workflows.plantLock(locked.id, "usr_2");
+  const w = window as unknown as { __oafWorkflowSaveAsHolder(): void; __oafWorkflows(): unknown };
+  w.__oafWorkflowSaveAsHolder = () => {
+    const row = fake.workflows.row(locked.id)!;
+    const graph = JSON.parse(JSON.stringify(row.graph)) as WorkflowGraph;
+    graph.nodes.push({ id: "archive", kind: { slug: "output.write_file", version: 1 }, settings: {}, position: { x: 560, y: 0 }, mode: "per_item" });
+    fake.workflows.saveAsHolder(locked.id, graph);
+  };
+  // `?step_connection` (OpenAgenticFramework#671) adds "Fetch items", a draft whose tool step calls
+  // `http.get` and names a connection nobody shared with this person, three tools and four connections.
+  if (params.has("step_connection")) {
+    const tool = (tool_id: string, connection_kind: string | null) => ({ tool_id, name: tool_id, description: "", effect: "read" as const, source: "builtin" as const, schema_version: 1, connection_kind, general: false });
+    fake.tools.push(tool("http.get", null), tool("web.fetch", null), tool("github.read_issue", "github_token"));
+    fake.connections.plant({ name: "Billing API", kind: "http_api_key", status: "ok", limits: [{ method: "GET", path: "/v1/items", query_keys: [] }] });
+    fake.connections.plant({ name: "New API", kind: "http_bearer", status: "ok" });
+    fake.connections.plant({ name: "Legacy API", kind: "http_basic", status: "ok" });
+    fake.connections.plant({ name: "Website repo", kind: "github_token", status: "ok" });
+    fake.workflows.draft("Fetch items", {
+      nodes: [
+        { id: "start", kind: { slug: "trigger.manual", version: 1 }, settings: {}, position: { x: 0, y: 0 }, mode: "all_items" },
+        { id: "fetch", kind: { slug: "tool.call", version: 1 }, settings: { tool: { tool_id: "http.get", schema_version: 1 }, connection_id: "conn_hidden", args: { fields: { path: "'/v1/items'" } } }, position: { x: 280, y: 0 }, mode: "per_item" },
+      ],
+      edges: [{ from_node: "start", from_port: "main", to_node: "fetch", to_port: "main" }],
+    });
+  }
+  w.__oafWorkflows = () => ({ open: open.id, published: published.id, locked: locked.id, saves: Object.fromEntries(fake.workflows.saves) });
+}
+// ---- the tests panel and publish with tests (oaf-ui#18) ----------------------------------------
+// `?agent_tests` plants a draft nobody holds ("Tested bot") with one saved test that fails ("Says
+// hello": its output must contain "Hello", and the fake answers "Re: <message>"), and a reviewer
+// assertion on a second test, which shows as unavailable. `window.__oafPublishOverride()` answers
+// the last override publish recorded (reason and failing ids).
+if (params.has("agent_tests")) {
+  const tested = fake.draftAgent("Tested bot");
+  const greets = fake.plantAgentTest(tested.id, { name: "Says hello", input: { message: "Hi" }, assertions: [{ type: "contains", path: "answer", text: "Hello", case_sensitive: false }] });
+  fake.plantAgentTestResult(tested.id, greets, false);
+  fake.plantAgentTest(tested.id, {
+    name: "Friendly tone",
+    input: { message: "Hi" },
+    assertions: [{ type: "reviewer_judges", reviewer: { kind: "agent", id: "agt_reviewer", version: 1 }, criteria: "Friendly and short" }],
+  });
+  (window as unknown as { __oafPublishOverride(): unknown }).__oafPublishOverride = () => fake.lastPublishOverride;
+}
+// ---- the workflow run view (oaf-ui#26) --------------------------------------------------------
+// `?workflow_run` publishes E1 ("Support intake": webhook, agent, branch, approval, output) and plants
+// four runs of it: `live` (moving, one step per poll), `past` (ended), `summary` (ended, summary-only)
+// and `waiting` (stopped at the approval). Their ids are on `window.__oafWorkflowRuns`.
+if (params.has("workflow_run")) {
+  const live = plantE1Run(fake);
+  const past = plantE1Run(fake, { advance: true, workflowId: live.workflowId });
+  const summary = plantE1Run(fake, { advance: true, summaryOnly: true, workflowId: live.workflowId });
+  const waiting = plantE1Run(fake, { until: "waiting", advance: true, workflowId: live.workflowId });
+  (window as unknown as { __oafWorkflowRuns: Record<string, string> }).__oafWorkflowRuns = {
+    live: live.runId,
+    past: past.runId,
+    summary: summary.runId,
+    waiting: waiting.runId,
+    waitingAction: waiting.actionId,
+  };
+}
+// ---- the mapping panel, pinned samples and workflow tests (oaf-ui#25) --------------------------
+// `?mapping` plants "Lead routing" (webhook `intake` → `notify`), whose connection maps
+// `email: {{ item.email }}`. `intake` has two pinned samples: an older one with `email`, and the
+// newest one after the upstream changed shape (`contact.email`, no `email`), which the panel opens on.
+// Its last run kept its data (two leads out of `intake`), and it has one saved test, last failed.
+// "Quiet sync" has one run, summary-only. `window.__oafMapping()` names the ids and returns every
+// preview and check body the fake received, and the last publish override's reason.
+if (params.has("mapping")) {
+  const planted = plantLeadRouting(fake);
+  (window as unknown as { __oafMapping(): unknown }).__oafMapping = () => ({
+    ...planted,
+    expressionBodies: fake.workflowSamples.expressionBodies,
+    tests: fake.workflowSamples.tests,
+    override: fake.workflowSamples.lastOverride,
+    graph: fake.workflows.row(planted.leads)!.graph,
+  });
+}
+// ---- the agent run view (oaf-ui#16) -----------------------------------------------------------
+// `?agent_trace` plants an agent run whose model fell back to another model, with tool calls (one
+// of them outside content, one a text-only knowledge search), an awaited child run, and usage; a
+// run stopped by its step limit; and a run waiting on an approval of `email.send`. Their ids are on
+// `window.__oafTraceRuns`, so a spec can open each by address.
+if (params.has("agent_trace")) {
+  fake.tools.push(
+    { tool_id: "web.fetch", name: "Fetch a web page", description: "", effect: "read", source: "builtin", schema_version: 1, connection_kind: null, general: false },
+    { tool_id: "email.send", name: "Send an email", description: "", effect: "write_act", source: "builtin", schema_version: 2, connection_kind: null, general: false },
+  );
+  const bot = fake.publishAgent({ name: "Triage bot" });
+  const helper = fake.publishAgent({ name: "Lookup helper" });
+  const parent = fake.plantTraceRun({
+    agentId: bot.id,
+    steps: [
+      { type: "run.llm_call.completed", payload: { provider: "prv_1", requested_model: "model-2", fallback_of: "model-1", latency_ms: 410, usage: { input_tokens: 90, output_tokens: 12 } } },
+      { type: "run.tool_call.started", payload: { tool_id: "web.fetch", schema_version: 1, input: { url: "https://example.test/refunds" }, untrusted: false, ledger_key: "k1" } },
+      { type: "run.tool_call.completed", payload: { tool_id: "web.fetch", schema_version: 1, output: { text: "Refunds within 30 days." }, untrusted: true, ledger_key: "k1" } },
+      { type: "run.input.marked_untrusted", payload: { source: "tool_result", ref: "web.fetch" } },
+      { type: "run.tool_call.completed", payload: { tool_id: "knowledge.search", schema_version: 1, input: { query: "refund policy" }, output: { chunks: [], text_only: true }, untrusted: false } },
+      { type: "run.engine.finished", payload: { usage: { input_tokens: 120, output_tokens: 30 } } },
+    ],
+  });
+  const child = fake.plantTraceRun({ agentId: helper.id, parentRunId: parent, awaited: true, steps: [{ type: "run.engine.finished", payload: { usage: { input_tokens: 40, output_tokens: 8 } } }] });
+  const state = fake.runs.get(parent)!;
+  const at = state.events.findIndex((e) => e.type === "run.engine.finished");
+  state.events.splice(at, 0, { ...state.events[0], id: "evt_child_started", type: "run.child.started", payload: { child_run_id: child, awaited: true } }, { ...state.events[0], id: "evt_child_resolved", type: "run.child.resolved", payload: { child_run_id: child, outcome: "succeeded" } });
+  state.events.forEach((e, i) => (e.seq = i + 1));
+  const limited = fake.plantTraceRun({ agentId: bot.id, status: "timed_out", limitHit: "max_steps", steps: [{ type: "run.limit.reached", payload: { limit: "max_steps" } }] });
+  const waiting = fake.plantWaitingRun({ agentId: bot.id, action: { tool_id: "email.send", subject: "Approve email.send" } }).runId;
+  (window as unknown as { __oafTraceRuns: Record<string, string> }).__oafTraceRuns = { parent, child, limited, waiting };
+}
+// ---- the Triggers & API tab (oaf-ui#17) -------------------------------------------------------
+// `?entry_points` plants a published agent ("Intake bot") with a webhook and a schedule, a run of it
+// and a run of another agent, and a draft ("Half built").
+if (params.has("entry_points")) {
+  const intake = fake.publishAgent({ name: "Intake bot", memory: true });
+  const other = fake.publishAgent({ name: "Other bot" });
+  fake.draftAgent("Half built");
+  fake.triggers.push(
+    { id: "trg_planted_hook", kind: "webhook", target: { kind: "agent", id: intake.id, version: 1 }, enabled: true, limits: { max_running: 10, max_starts_per_minute: 60 }, spec_view: { auth_mode: "signature", response_mode: "at_once", timeout_s: 30 }, url: `${fake.baseUrl}/v1/hooks/hk_planted`, address: null, created_at: "2026-11-18T10:00:00.000Z" },
+    { id: "trg_planted_cron", kind: "schedule", target: { kind: "agent", id: intake.id, version: 1 }, enabled: true, limits: { max_running: 10, max_starts_per_minute: 60 }, spec_view: { cron: "0 9 * * 1-5", daily_at: null, every_minutes: null, missed: "skip", time_zone: "America/Santiago" }, url: null, address: null, created_at: "2026-11-18T10:01:00.000Z" },
+  );
+  fake.plantRun({ agentId: intake.id });
+  fake.plantRun({ agentId: other.id });
+}
+// ---- pending actions (oaf-ui#10) ---------------------------------------------------------------
+// `?pending` plants a run waiting on a tool approval, an action the signed-in person created
+// themselves (which they may not answer), one somebody else created, and one already approved.
+// `window.__oafAnswerElsewhere(id)` answers one behind the screen, as a second person would.
+if (params.has("pending")) {
+  const agent = fake.publishAgent({ name: "Report bot" });
+  fake.plantPendingAction({
+    id: "pact_done",
+    kind: "workflow_approval",
+    subject: "Send last week's summary",
+    created_by_kind: "session",
+    created_by_subject: "usr_2",
+    status: "approved",
+    answered_by: { kind: "user", id: "usr_3" },
+    answered_by_kind: "session",
+    comment: "Fine by me.",
+    answered_at: "2026-11-12T10:00:00.000Z",
+  });
+  fake.plantPendingAction({ id: "pact_other", kind: "workflow_approval", subject: "Delete old exports", description: "Removes exports older than a year.", created_by_kind: "session", created_by_subject: "usr_2" });
+  fake.plantPendingAction({ id: "pact_mine", kind: "workflow_approval", subject: "Publish Report bot", created_by_kind: "session", created_by_subject: fake.me.user_id });
+  fake.plantWaitingRun({
+    agentId: agent.id,
+    action: {
+      id: "pact_tool",
+      subject: "Send the weekly report by email",
+      description: "The agent wants to call email.send with 12 recipients.",
+      deadline: "2026-11-30T17:00:00.000Z",
+      deadline_outcome: "reject",
+    },
+  });
+}
+// ---- assistant conversations in Runs (OpenAgenticFramework#594) ----------------------------------
+// `?assistant_runs` plants two waiting assistant runs, as M9 stores them: a paused `build_agent`
+// conversation with nothing pending (`window.__oafAssistantRuns.idle`), and a `change_agent` one
+// whose change waits on a person (`.asking`, with its action `pact_assistant`).
+if (params.has("assistant_runs")) {
+  const idle = fake.plantAssistantRun({ mode: "build_agent", paused: true });
+  const asking = fake.plantAssistantRun({ mode: "change_agent", action: { id: "pact_assistant", subject: "Change Report bot's schedule" } });
+  (window as unknown as { __oafAssistantRuns: unknown }).__oafAssistantRuns = { idle, asking };
+}
+(window as unknown as { __oafAnswerElsewhere(id: string): void }).__oafAnswerElsewhere = (id) => fake.answerAsSomebodyElse(id);
+// `window.__oafSendFromOutside(url, init)` is an outside sender's HTTP call to the fake (oaf-ui#129):
+// a webhook call, made with no session, the status and the JSON body it was answered with.
+(window as unknown as { __oafSendFromOutside(url: string, init: RequestInit): Promise<{ status: number; body: unknown }> }).__oafSendFromOutside = async (url, init) => {
+  const response = await fake.fetch(url, init);
+  return { status: response.status, body: await response.json().catch(() => null) };
+};
+// `window.__oafRunOf(id)` is what a run started that way is: its definition and status, or null.
+(window as unknown as { __oafRunOf(id: string): unknown }).__oafRunOf = (id) => fake.runOf(id);
+// ---- approval links, forms and notification settings (Task 7d) -----------------------------------
+// `?approval` plants three open actions a chat message could link to: a workflow approval
+// (`pact_link`), an assistant change with its platform-rendered diff (`pact_change`) and a form
+// (`pact_ask`). `?approval_link=<id>` issues `FAKE_APPROVAL_LINK` for that action (`<id>:expired` one
+// past its lifetime, `<id>:revoked` one whose recipient lost the role), so a test opens
+// `/approve/<id>#<link>` and the value never rides in a query string.
+//
+// **The actions' answers outlive a page load**, in `sessionStorage` under one key, as a database
+// would hold them: "the second open of a link says it was used" is two documents, and a fake rebuilt
+// from the query string would hand the second one a fresh, unanswered action.
+//
+// `?form` plants a form (`pact_form`) the signed-in person can answer from Pending actions.
+// `?mattermost` and `?telegram` connect those adapters; `?mm_channel` gives the person a confirmed
+// Mattermost channel. `window.__oafSentCode(address)` is the code the person would read on a channel.
+const APPROVAL_KEY = "oaf.dev.approvals";
+if (params.has("approval")) {
+  fake.plantPendingAction({ id: "pact_link", kind: "workflow_approval", subject: "Pay supplier invoice 4471", description: "The invoice workflow wants to pay 1,250.00 USD to Acme Supplies.", created_by_kind: "session", created_by_subject: "usr_2", deadline: "2026-11-30T17:00:00.000Z", deadline_outcome: "reject" });
+  fake.plantPendingAction({ id: "pact_change", kind: "assistant_change", subject: "Change Report bot's schedule", description: "The assistant wants to run Report bot on Mondays.", created_by_kind: "session", created_by_subject: "usr_2", change_diff: "- schedule: daily 09:00\n+ schedule: mondays 09:00" });
+  fake.plantPendingAction({ id: "pact_ask", kind: "form", subject: "Tell us the budget", created_by_kind: "session", created_by_subject: "usr_2", form_schema: { type: "object", properties: { amount: { type: "integer", title: "Amount" } }, required: ["amount"] } });
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(APPROVAL_KEY) ?? "{}") as Record<string, Partial<(typeof fake.pendingActions)[number]>>;
+    for (const action of fake.pendingActions) if (saved[action.id]) Object.assign(action, saved[action.id]);
+  } catch {
+    // Nothing kept: every action starts open.
+  }
+  const inner = fake.fetch;
+  (fake as { fetch: typeof fake.fetch }).fetch = async (input, init) => {
+    const response = await inner(input, init);
+    const answers = Object.fromEntries(fake.pendingActions.filter((a) => a.status !== "open").map((a) => [a.id, { status: a.status, answered_by: a.answered_by, answered_by_kind: a.answered_by_kind, comment: a.comment, answered_at: a.answered_at }]));
+    sessionStorage.setItem(APPROVAL_KEY, JSON.stringify(answers));
+    return response;
+  };
+}
+for (const spec of params.getAll("approval_link")) {
+  const [actionId, state] = spec.split(":");
+  fake.issueApprovalLink(actionId, { credential: FAKE_APPROVAL_LINK, recipient: "usr_3", expired: state === "expired", revoked: state === "revoked" });
+}
+if (params.has("form")) {
+  fake.plantPendingAction({
+    id: "pact_form",
+    kind: "form",
+    subject: "Approve the print run",
+    description: "The print workflow needs the reason and the number of copies.",
+    created_by_kind: "session",
+    created_by_subject: "usr_2",
+    form_schema: {
+      type: "object",
+      properties: {
+        reason: { type: "string", title: "Reason", minLength: 3 },
+        copies: { type: "integer", title: "Copies", minimum: 1, maximum: 10 },
+        team: { type: "string", title: "Team", enum: ["sales", "operations"] },
+        urgent: { type: "boolean", title: "Urgent" },
+      },
+      required: ["reason", "copies"],
+    },
+  });
+}
+if (params.has("mattermost")) fake.notifications.configureMattermost("https://chat.example.com");
+if (params.has("telegram")) fake.notifications.configureTelegram("oaf_alerts_bot");
+if (params.has("mm_channel")) fake.notifications.plantChannel("mattermost", "ana.lopez");
+(window as unknown as { __oafSentCode(address: string): string | undefined }).__oafSentCode = (address) => {
+  const channel = fake.notifications.channels.find((c) => c.address === address);
+  return channel ? fake.notifications.sentCodes.get(channel.id) : undefined;
+};
+(window as unknown as { __oafFormSubmissions(): unknown[] }).__oafFormSubmissions = () => fake.formSubmissions;
+// ---- M15: the assistant's place on Home (oaf-ui#19) --------------------------------------------
+// Without these, Home's assistant needs a provider (a fresh install). `?assistant=ready` adds a
+// working provider and a capable assistant default; `?assistant=tools_missing` makes that default a
+// model without tool calling. `?onboarded` marks the person's onboarding done, `?technical_level=`
+// sets what their profile says, and `?assistant_chatty` makes the fake assistant write a sixth
+// onboarding question although its tool refused to count one.
+const assistantParam = params.get("assistant");
+if (assistantParam === "ready" || assistantParam === "tools_missing") fake.makeAssistantReady();
+if (assistantParam === "tools_missing") fake.modelsWithoutTools.add("model-1");
+// `?assistant=no_tool_models` (oaf-ui#120): a working provider none of whose models can use tools,
+// so Home opens on the model step with nothing to pick until another provider is added.
+if (assistantParam === "no_tool_models") {
+  const local = fake.addProvider({ kind: "ollama", name: "Local Ollama", base_url: "http://localhost:11434", status: "ok" }, null);
+  fake.providersWithoutTools.add(local.id);
+}
+// `?model_defaults` (OpenAgenticFramework#592, with `?assistant=ready`): four models, of which
+// `model-3` cannot use tools and `model-4` is an embedding model; the new-agent default is
+// `model-1`, the fallback order `model-2`, the embedding default `model-4`; and "Pinned bot" is a
+// published agent on `model-2` of its own. `window.__oafAssistantRunModel()` is the model the newest
+// assistant run started with, and `window.__oafAgentModel(name)` an agent's own model.
+if (params.has("model_defaults")) {
+  const provider = fake.providers.find((p) => p.status === "ok") ?? fake.addProvider({ kind: "anthropic", name: "Anthropic", status: "ok" });
+  const ref = (model_name: string) => ({ provider_id: provider.id, model_name });
+  fake.modelsFound = 4;
+  fake.modelsWithoutTools.add("model-3");
+  fake.embeddingModels.add("model-4");
+  fake.modelDefaults = { ...fake.modelDefaults, new_agent_model: ref("model-1"), fallback_order: [ref("model-2")], embedding_model: ref("model-4") };
+  fake.publishAgent({ name: "Pinned bot", model: ref("model-2") });
+}
+(window as unknown as { __oafAssistantRunModel(): unknown }).__oafAssistantRunModel = () => {
+  const conversation = fake.assistantConversations.at(-1);
+  return conversation ? (fake.assistantRunModels.get(conversation.run_id) ?? null) : null;
+};
+(window as unknown as { __oafAgentModel(name: string): unknown }).__oafAgentModel = (name) => fake.agents.find((a) => a.name === name)?.model ?? null;
+if (params.has("onboarded")) fake.onboardingProfile().completed = true;
+const technicalLevel = params.get("technical_level");
+if (technicalLevel !== null) fake.onboardingProfile().technical_level = technicalLevel;
+if (params.has("assistant_chatty")) fake.assistantIgnoresQuestionLimit = true;
+// `?assistant_no_suggestion` (OpenAgenticFramework#569): the fake assistant's final save carries no
+// suggestion, as a model that gave none or a run that failed after the save; `?suggestion=agent` or
+// `?suggestion=workflow` puts one on the profile directly (with `?onboarded`).
+if (params.has("assistant_no_suggestion")) fake.onboardingSuggests = false;
+const suggestionParam = params.get("suggestion");
+if (suggestionParam === "agent" || suggestionParam === "workflow")
+  fake.onboardingProfile().suggestion =
+    suggestionParam === "agent"
+      ? { kind: "agent", title: "An agent that answers refund questions", request: "Build an agent that answers questions about our refund policy." }
+      : { kind: "workflow", title: "A workflow that sorts new support mail", request: "Build a workflow that sorts new support mail by topic." };
+// `?workflow_builder` (oaf-ui#28) lets the assistant build workflows (`build_workflow`), as the kernel's
+// fake does after `enable_workflows()`; with `?assistant=ready` the builder at `/workflows/build`
+// works end to end. `window.__oafAssistantCalls()` answers every API call the assistant's runs made,
+// so a browser test can hold the live log to them one to one, and `__oafWorkflowSaves()` every
+// graph a draft save accepted (the person's hand edits included).
+if (params.has("workflow_builder")) fake.enableWorkflowAssistant();
+// `?turn_ms=<n>` (oaf-ui#123): each assistant turn's messages are stored only <n> ms after the message,
+// as the engine writes a turn once it ends, so a long multi-tool turn lists nothing until then.
+const turnMs = Number(params.get("turn_ms") ?? 0);
+if (turnMs > 0) fake.assistantTurnMs = turnMs;
+// `?calls_first`: with it, the turn's steps are listed at once and stored before the person's message.
+if (params.has("calls_first")) fake.assistantStoresCallsFirst = true;
+(window as unknown as { __oafAssistantCalls(): unknown[] }).__oafAssistantCalls = () => fake.workflowAssistant.calls;
+(window as unknown as { __oafWorkflowSaves(): unknown }).__oafWorkflowSaves = () => Object.fromEntries(fake.workflows.saves);
+// `window.__oafAskBeforeCall(subject)` makes the newest conversation's run ask for a tool approval
+// before its call, as `workflows.create` does: no log line, only the pending-action event (oaf-ui#116).
+(window as unknown as { __oafAskBeforeCall(subject: string): void }).__oafAskBeforeCall = (subject) => {
+  const conversation = fake.assistantConversations.at(-1);
+  if (!conversation) throw new Error("no conversation");
+  const id = fake.plantPendingAction({ run_id: conversation.run_id, created_by_run: conversation.run_id, subject, tool_id: "workflows.create" });
+  fake.runEmits(conversation.run_id, "run.pending_action.created", { kind: "tool_approval", pending_action_id: id });
+};
+// `?agent_builder` (oaf-ui#20) lets the assistant build agents in the split view at `/agents/build`
+// (with `?assistant=ready`), and gives the workspace its Google OAuth app but no Gmail connection, so
+// an inbox agent pauses for one. `window.__oafAgentAssistantCalls()` is every API call its runs made.
+if (params.has("agent_builder")) {
+  fake.enableAgentAssistant();
+  if (!params.has("connections")) fake.connections.plantOAuthApp("google");
+}
+(window as unknown as { __oafAgentAssistantCalls(): unknown[] }).__oafAgentAssistantCalls = () => fake.agentAssistant.calls;
+// `window.__oafFloodBuild(n)` (OpenAgenticFramework#600): the newest conversation's run says `n`
+// more things and makes `n` more calls, alternating two tools so no two log lines group; what a long
+// build looks like, to prove the panels keep their height and scroll on their own.
+(window as unknown as { __oafFloodBuild(n: number): void }).__oafFloodBuild = (n) => {
+  const conversation = fake.assistantConversations.at(-1);
+  if (!conversation) throw new Error("no conversation");
+  for (let i = 0; i < n; i++) {
+    fake.assistantSays(conversation.id, `Working on it, step ${i + 1}.`);
+    fake.runEmits(conversation.run_id, "run.tool_call.completed", { tool_id: i % 2 ? "tools.find" : "agents.get", ledger_key: `flood_${i}`, input: {}, output: { operation: i % 2 ? "listTools" : "getAgent", result: null } });
+  }
+};
+// `window.__oafPendingRequests()` counts the reads of open requests and the answers sent (oaf-ui#121).
+(window as unknown as { __oafPendingRequests(): { reads: number; answers: string[] } }).__oafPendingRequests = () => ({
+  reads: fake.requestsTo("/v1/pending-actions", "GET").length,
+  answers: fake.requests.filter((r) => r.method === "POST" && /^\/v1\/pending-actions\/[^/]+\/(approve|reject)$/.test(r.path)).map((r) => r.path),
+});
+// `window.__oafEditBuiltAgent(prompt)` is another member editing the built agent's instructions
+// behind the screen (oaf-ui#21), which is what makes the assistant's change of them superseded;
+// `window.__oafBuiltAgent()` reads that agent back, to prove an undo wrote nothing.
+const builtAgent = () => fake.agents.find((a) => a.id === fake.agentAssistant.changes.find((c) => c.operation_id === "createAgent")?.target_id);
+(window as unknown as { __oafEditBuiltAgent(prompt: string): void }).__oafEditBuiltAgent = (prompt) => {
+  const agent = builtAgent();
+  if (agent) fake.saveAsHolder(agent.id, { prompt });
+};
+(window as unknown as { __oafBuiltAgent(): unknown }).__oafBuiltAgent = () => {
+  const agent = builtAgent();
+  return agent ? { prompt: agent.prompt, guidelines: agent.guidelines ?? null } : null;
+};
+// `?long_names` gives the current workspace a name longer than the top bar has room for on a phone,
+// which is what the phone-width layout check needs to see the switcher stay on one line.
+if (params.has("long_names")) {
+  const long = "Acme Research and Development Laboratories";
+  fake.memberships = fake.memberships.map((m) => (m.membership_id === fake.me.membership_id ? { ...m, workspace_name: long } : m));
+  fake.tenants = { ...fake.tenants, [fake.me.membership_id]: { ...fake.tenants[fake.me.membership_id], name: long } };
+}
+// `?deleted` is the workspace inside its grace, which no operation here can reach from active.
+if (params.has("deleted")) {
+  const current = fake.tenants[fake.me.membership_id];
+  fake.tenants = { ...fake.tenants, [fake.me.membership_id]: { ...current, state: "deleted", purge_after: "2026-12-05T00:00:00Z" } };
+}
+if (params.has("suspended")) {
+  const current = fake.tenants[fake.me.membership_id];
+  fake.tenants = { ...fake.tenants, [fake.me.membership_id]: { ...current, state: "suspended" } };
+}
+// ---- operator console → Maintenance (P2-9e) ----------------------------------------------------
+// `?operator` makes the signed-in person the installation operator. Their second factor is **not**
+// recent, so the first operator read asks for a code (`FAKE_STEP_UP_CODE`), as the service does.
+// `?upgrade_check=failed|passed` plants the last `oaf-admin upgrade-check` result; without it none
+// has run. The failed one is a report that lacks the failing module, which oaf-api drops rather
+// than send empty, so the sentence has to close the hole it leaves.
+if (params.has("operator")) fake.me = { ...fake.me, is_operator: true };
+const upgradeCheck = params.get("upgrade_check");
+if (upgradeCheck === "failed") {
+  fake.lastUpgradeCheck = {
+    ran_at: "2026-11-14T10:00:00.000Z",
+    passed: false,
+    target_version: "0.3.0",
+    durations: { backup: 12.5 },
+    problems: [
+      { code: "insufficient_space", message_key: "upgrade_check.insufficient_space", params: { free_bytes: "1048576", required_bytes: "4194304", database_bytes: "2097152" } },
+      { code: "migrate_failed", message_key: "upgrade_check.migrate_failed", params: { step: "migrate" } },
+      { code: "guard_finding", message_key: "upgrade_check.guard_finding", params: { finding: "m03_vault.keys has no pinned policy" } },
+    ],
+  };
+} else if (upgradeCheck === "passed") {
+  fake.lastUpgradeCheck = { ran_at: "2026-11-14T10:00:00.000Z", passed: true, target_version: "0.3.0", durations: { backup: 12.5 }, problems: [] };
+}
+// ---- operator console → Platform health, Telemetry; Settings → Alerts (P2-10c) -----------------
+// `?health=unreported` answers the report as the service does when no phase 2 module could be
+// asked: every part `null` (and `runners: {}`), which must read "Not reported", never 0.
+// `?telemetry=on` plants an enabled export. `?alert_rules` plants a watcher rule and one alert.
+if (params.get("health") === "unreported") {
+  fake.platformHealth = { ...fake.platformHealth, runners: {}, queue_depth: null, queue_oldest_wait_s: null, failing_boxes: null, purges_overdue: null, warnings: [] };
+}
+if (params.get("telemetry") === "on") fake.telemetry = { enabled: true, endpoint: "http://otel-collector:4318", protocol: "http/protobuf" };
+if (params.has("alert_rules")) {
+  const rule = fake.plantAlertRule({ condition: "workflow_failed", target: ["owner", "admin"] });
+  fake.plantAlert(rule, { times: 3 });
+}
+// `?usage` seeds what Settings → Usage totals: two providers, a published agent's calls (one of
+// them unpriced), a workflow's call, a platform key test, and one call from forty days ago that
+// only "All time" reaches. `?spend_limit=passed` adds a monthly soft limit this month's spend has
+// reached; `?spend_limit=clear` one it has not. `window.__oafUsageRows(groupBy, from)` answers what
+// `getUsage` answers, so a browser test can hold the screen to the API's own totals.
+if (params.has("usage")) {
+  const anthropic = fake.addProvider({ kind: "anthropic", name: "Anthropic prod", status: "ok" });
+  const openai = fake.addProvider({ kind: "openai", name: "OpenAI spare", status: "ok" });
+  const agent = fake.publishAgent({ name: "Report bot" });
+  const now = new Date().toISOString();
+  const ref = (v: number) => `agent:${agent.id}:${v}`;
+  fake.plantUsage({ provider_id: anthropic.id, version_ref: ref(1), at: now, input_tokens: 12_000, output_tokens: 3_400, cached_tokens: 2_000, estimated_cost: "4.1250000000" });
+  fake.plantUsage({ provider_id: anthropic.id, version_ref: ref(2), at: now, input_tokens: 8_500, output_tokens: 1_250, cached_tokens: 0, estimated_cost: "2.3337500000" });
+  fake.plantUsage({ provider_id: openai.id, version_ref: ref(2), at: now, input_tokens: 900, output_tokens: 300, cached_tokens: 0, estimated_cost: null });
+  fake.plantUsage({ provider_id: openai.id, version_ref: `workflow:wf_${"b".repeat(32)}:1`, at: now, input_tokens: 2_000, output_tokens: 500, cached_tokens: 0, estimated_cost: "0.0042000000" });
+  fake.plantUsage({ provider_id: anthropic.id, version_ref: null, at: now, input_tokens: 10, output_tokens: 1, cached_tokens: 0, estimated_cost: "0.0000450000" });
+  fake.plantUsage({ provider_id: anthropic.id, version_ref: ref(1), at: new Date(Date.now() - 40 * 86_400_000).toISOString(), input_tokens: 5_000, output_tokens: 1_000, cached_tokens: 0, estimated_cost: "1.5000000000" });
+}
+const spendLimit = params.get("spend_limit");
+if (spendLimit === "passed") fake.spendLimits = [{ period: "month", amount: "5.000000", currency: "USD" }];
+if (spendLimit === "clear") fake.spendLimits = [{ period: "month", amount: "500.000000", currency: "USD" }];
+(window as unknown as { __oafUsageRows: FakeApi["usageRows"] }).__oafUsageRows = (groupBy, from, to) => fake.usageRows(groupBy, from, to);
+
+// ---- connections (oaf-ui#13) --------------------------------------------------------------------
+// `?connections` plants the workspace's Google OAuth app, five connections (one working Gmail, one
+// untested GitHub token, one HTTP key that needs attention, an IMAP/SMTP mailbox that may enter the
+// box, and a calendar another member created and shared with this person for reading and use), one
+// shared for use only (never listed), an MCP server's `tools/list` at `https://mcp.example.test/mcp`
+// and one installed extension. `?no_oauth_app` leaves the OAuth app out.
+// `window.__oafCompleteOAuth()` is the fake provider's consent for the open sign-in;
+// `window.__oafConnectionSecrets()` lists what the fake stored, so a test can prove a key was sent
+// once and came back in nothing; `window.__oafNeedsAttention(name)` is the refresh job finding a
+// revoked grant.
+if (params.has("connections")) {
+  const c = fake.connections;
+  if (!params.has("no_oauth_app")) c.plantOAuthApp("google");
+  c.plant({ name: "Support inbox", kind: "gmail", status: "ok", last_tested_at: "2026-11-10T09:00:00Z" });
+  c.plant({ name: "Website repo", kind: "github_token", settings: { repository: "acme/website", base_url: null, header_name: null, imap_host: null, smtp_host: null } });
+  c.plant({ name: "Billing API", kind: "http_api_key", status: "needs_attention", secret_hosts: ["billing.example.test"], last_tested_at: "2026-11-09T09:00:00Z" });
+  c.plant({ name: "Office mail", kind: "imap_smtp", secret_hosts: ["imap.example.test", "smtp.example.test"] });
+  c.plant({ name: "Team calendar", kind: "google_calendar", status: "ok", created_by: "usr_2", share: "read" });
+  c.plant({ name: "Finance ledger", kind: "http_bearer", status: "ok", created_by: "usr_2", share: "use" });
+  // `?long_name` adds one whose name is long, with a part no line can break at.
+  if (params.has("long_name"))
+    c.plant({ name: "The billing system of the northern region, production, billing_api_production_north_america_read_only_v2", kind: "http_api_key", status: "needs_attention" });
+  c.mcpTools.set("https://mcp.example.test/mcp", ["search_docs", "create_ticket"]);
+  c.plantPackage({ package: "acme-lookup", publisher: "acme", tools: ["acme.lookup"] });
+}
+// ---- secret assignments (OpenAgenticFramework#671 slice 1c) ------------------------------------
+// `?assignments` plants an agent ("Forecaster"), two workflows whose `tool.call` step names the key
+// "Weather API" ("Morning report", to which the key is assigned, and "Weekly digest", to which it is
+// not), that restricted key (this person's own), "Partner key" (restricted, added with an API key,
+// assigned to nothing), and "Old key", an HTTP key of an earlier release (unrestricted).
+// `?hidden_agent` hides "Forecaster" from this person; `?readonly_agent` lets them read and not edit it.
+// `window.__oafAssignments()` answers the stored assignments by connection name, and
+// `window.__oafAssignmentIds()` the ids of everything planted here, by name. "Credits reporter" is a
+// draft with no connection (OpenAgenticFramework#754), and `window.__oafAgentConnections(name)`
+// answers the connections its stored draft binds, by connection name.
+if (params.has("assignments")) {
+  const c = fake.connections;
+  const forecaster = fake.publishAgent({ name: "Forecaster" });
+  const credits = fake.draftAgent("Credits reporter");
+  // `?hidden_bound`: "Credits reporter" already binds "Their key", another member's restricted key
+  // this person cannot read.
+  if (params.has("hidden_bound")) {
+    const theirs = c.plant({ name: "Their key", kind: "http_bearer", status: "ok", assignment_required: true, created_by: "usr_2" });
+    credits.connections = [theirs.id];
+  }
+  // `window.__oafConnectionsDown(true)`: every read of the connections list fails, as an
+  // unreachable API would, until it is called with `false`.
+  let connectionsDown = false;
+  fake.on("GET", "/v1/connections", (req) => (connectionsDown ? errorResponse(503, "platform.unavailable") : fake.answerUnheld(req)), Number.MAX_SAFE_INTEGER);
+  (window as unknown as { __oafConnectionsDown(down: boolean): void }).__oafConnectionsDown = (down) => {
+    connectionsDown = down;
+  };
+  const weather = c.plant({ name: "Weather API", kind: "http_api_key", status: "ok", assignment_required: true, secret_hosts: ["api.weather.example"], limits: [{ method: "GET", path: "/v1/forecast", query_keys: ["city"] }] });
+  c.plant({ name: "Partner key", kind: "http_bearer", status: "ok", assignment_required: true, created_by: "key_00000000000000000000000000000007", share: "read" });
+  c.plant({ name: "Old key", kind: "http_api_key", status: "ok" });
+  const step = (name: string) => ({
+    nodes: [
+      { id: "start", kind: { slug: "trigger.manual", version: 1 }, settings: {}, position: { x: 0, y: 0 }, mode: "all_items" as const },
+      { id: "fetch", kind: { slug: "tool.call", version: 1 }, settings: { tool: { tool_id: "http.get", schema_version: 1 }, connection_id: weather.id, args: { fields: { path: "'/v1/forecast'" } } }, position: { x: 280, y: 0 }, mode: "per_item" as const },
+    ],
+    edges: [{ from_node: "start", from_port: "main", to_node: "fetch", to_port: "main" }],
+    name,
+  });
+  const { name: morningName, ...morningGraph } = step("Morning report");
+  const morning = fake.workflows.draft(morningName, morningGraph);
+  const { name: weeklyName, ...weeklyGraph } = step("Weekly digest");
+  fake.workflows.draft(weeklyName, weeklyGraph);
+  c.plantAssignment(weather.id, { target_kind: "workflow", target_id: morning.id });
+  if (params.has("hidden_agent")) fake.targetAccess.set(`agent:${forecaster.id}`, "hidden");
+  if (params.has("readonly_agent")) fake.targetAccess.set(`agent:${forecaster.id}`, "read");
+  const weekly = fake.workflows.rows.find((w) => w.name === "Weekly digest")!;
+  (window as unknown as { __oafAssignmentIds(): Record<string, string> }).__oafAssignmentIds = () => ({
+    ...Object.fromEntries(c.connections.map((row) => [row.name, row.id])),
+    Forecaster: forecaster.id,
+    "Credits reporter": credits.id,
+    "Morning report": morning.id,
+    "Weekly digest": weekly.id,
+  });
+  (window as unknown as { __oafAssignments(): Record<string, string[]> }).__oafAssignments = () =>
+    Object.fromEntries(c.connections.map((row) => [row.name, (c.assignments.get(row.id) ?? []).map((a) => `${a.target_kind}:${a.target_id}`)]));
+  (window as unknown as { __oafAgentConnections(name: string): string[] }).__oafAgentConnections = (name) =>
+    (fake.agents.find((a) => a.name === name)?.connections ?? []).map((id) => c.connections.find((row) => row.id === id)?.name ?? id);
+}
+(window as unknown as { __oafCompleteOAuth(): string | null }).__oafCompleteOAuth = () => fake.connections.completeOAuth();
+(window as unknown as { __oafConnectionSecrets(): string }).__oafConnectionSecrets = () => JSON.stringify([...fake.connections.storedSecrets.values()]);
+(window as unknown as { __oafNeedsAttention(name: string): void }).__oafNeedsAttention = (name) => {
+  const row = fake.connections.connections.find((x) => x.name === name);
+  if (row) fake.connections.markNeedsAttention(row.id);
+};
+
+// ---- M17 step 6, the runner check ---------------------------------------------------------------
+// `?runner=<code>,<code>` makes the check find those problems; `?runner=unavailable` makes the
+// runner unreachable, which is a 503 and not a failing check. The default is a host where
+// isolation works, which is what the first-run flow needs to reach Home.
+//
+// `window.__oafSetRunnerProblems([...])` changes it **while the page is up**, which is the only way
+// a browser test can prove "Run the check again" is a real retry: the operator fixes the host and
+// runs it again, in one page, with nothing reloaded.
+const runnerParam = params.get("runner");
+if (runnerParam === "unavailable") fake.runnerUnavailable = true;
+else if (runnerParam) fake.runnerProblems = runnerParam.split(",").filter(Boolean) as FakeRunnerProblemCode[];
+(window as unknown as { __oafSetRunnerProblems(codes: string[]): void }).__oafSetRunnerProblems = (codes) => {
+  fake.runnerUnavailable = codes.includes("unavailable");
+  fake.runnerProblems = codes.filter((c) => c !== "unavailable") as FakeRunnerProblemCode[];
+};
+
+// `FakeApi` answers inside the page, so its calls are not requests Playwright can see.
+// `window.__oafRequests()` lists them as `METHOD /path`, for a test that a screen made no read.
+(window as unknown as { __oafRequests(): string[] }).__oafRequests = () => fake.requests.map((r) => `${r.method} ${r.path}`);
+// The whole address of each call, query included, and the credential kind each presented, for a
+// test that a link's credential travelled as a bearer and never in an address.
+(window as unknown as { __oafRequestUrls(): string[] }).__oafRequestUrls = () => fake.requests.map((r) => `${r.method} ${r.path}?${r.query.toString()}`);
+(window as unknown as { __oafBearers(): string[] }).__oafBearers = () => fake.requests.map((r) => r.headers.get("authorization") ?? "");
+// ---- M17 first run -----------------------------------------------------------------------------
+// `?setup=<n>` puts the installation back to first run with the printed link's token live, `n`
+// being the last step already finished. The state then has to outlive a page load, because the one
+// thing the setup wizard must get right is resuming at the first unfinished step after a reload or
+// a restart of the API (Review Focus 4) — and a fake that is rebuilt from the query string every
+// time could only ever answer with the step the test asked for.
+//
+// So the fake's **installation** state is kept in `sessionStorage` under one key: a reload rebuilds
+// the page and the fake, restores what a database would have held, and loses what a process would
+// have. `window.__oafRestartApi()` throws away the volatile half without a reload, which is what
+// `restartApi()` in `e2e/setup.spec.ts` calls.
+//
+// Nothing of the application's own goes in here, and nothing secret-shaped: the access token lives
+// in the session holder's memory and nowhere else (`test_access_token_never_written_to_local_or_
+// session_storage`), and `installationSnapshot` leaves behind account passwords, the setup link's
+// token, backup passphrases (a digest stands in) and provider keys, for the same reason a database
+// would hold only a hash.
+const SNAPSHOT_KEY = "oaf.dev.installation";
+let restarts = 0;
+const setupThrough = params.get("setup");
+if (setupThrough !== null) {
+  const saved = sessionStorage.getItem(SNAPSHOT_KEY);
+  if (saved) {
+    fake.restoreInstallation(saved);
+  } else {
+    fake.openFirstRun({ through: Number(setupThrough) as 1 | 2 | 3 | 4 | 5 | 6 | 7, token: params.get("setup_token") ?? FAKE_SETUP_TOKEN });
+    sessionStorage.setItem(SNAPSHOT_KEY, fake.installationSnapshot());
+  }
+  // Every answered call may have changed the installation, so the snapshot is written after each
+  // one rather than at points somebody has to remember to add.
+  const inner = fake.fetch;
+  const persisting: typeof fake.fetch = async (input, init) => {
+    const response = await inner(input, init);
+    sessionStorage.setItem(SNAPSHOT_KEY, fake.installationSnapshot());
+    return response;
+  };
+  (fake as { fetch: typeof fake.fetch }).fetch = persisting;
+  (window as unknown as { __oafRestartApi(): number }).__oafRestartApi = () => {
+    // What a restart costs: the process's memory. The database (the snapshot) is untouched.
+    sessionStorage.setItem(SNAPSHOT_KEY, fake.installationSnapshot());
+    fake.liveTokens.clear();
+    fake.lastToken = null;
+    return ++restarts;
+  };
+}
+
+// ---- M01 provider sign-in ----------------------------------------------------------------------
+// `?provider_login` makes the whole round trip drivable in a browser, which is the only place the
+// part that matters happens: `login/start` answers with an address **on this origin** instead of a
+// real identity provider's, so clicking a provider button replaces this document exactly as the
+// provider's redirect would, and the page it comes back to is a new one with a new fake.
+//
+// What crosses that gap is the verifier in `sessionStorage` and nothing else. So the returning page
+// binds the handoff code to the hash of the verifier the browser kept — which is what
+// `handleProviderCallback` does on the server, and which a code planted by hand could not model:
+// it would be accepted whether or not the browser had ever started the attempt.
+const HANDOFF_CODE = "hc_e2e";
+if (params.has("provider_login")) {
+  const back = new URLSearchParams(params);
+  back.set("returned", "");
+  back.set("at", `/auth/callback#code=${HANDOFF_CODE}`);
+  const redirectUrl = `${window.location.pathname}?${back.toString()}`;
+  fake.on("POST", "/v1/auth/login/start", () => new Response(JSON.stringify({ redirect_url: redirectUrl }), { status: 200, headers: { "content-type": "application/json" } }), Infinity);
+}
+
+// The screens route on the address, so the harness puts the address where the test asks. The
+// document itself stays the one Vite served; only the path and fragment the app reads change.
+const at = params.get("at");
+// A fragment on the harness's own address is kept when `at` names none: it is how a test hands the
+// page an approval link without the value ever being part of a query string.
+if (at) window.history.replaceState(null, "", at.includes("#") ? at : `${at}${window.location.hash}`);
+
+const session = new SessionHolder({ baseUrl: fake.baseUrl, fetch: fake.fetch, channel: null });
+const root = createRoot(document.getElementById("root")!);
+
+async function start(): Promise<void> {
+  // Before the root draws, because the root spends the code in its boot: a code registered one
+  // render later would already have been refused.
+  const verifier = params.has("returned") ? sessionStorage.getItem(VERIFIER_KEY) : null;
+  if (verifier) await fake.issueHandoffCodeForVerifier(HANDOFF_CODE, verifier);
+
+  if (signedOut || setupThrough !== null || params.has("returned")) {
+    root.render(
+      <StrictMode>
+        <Providers session={session}>
+          <Routes session={session} apiBaseUrl={fake.baseUrl} />
+        </Providers>
+      </StrictMode>,
+    );
+    return;
+  }
+  await session.resume();
+  root.render(
+    <StrictMode>
+      <Providers session={session}>
+        <AppShell>{params.has("canvas_perf") ? <CanvasPerf /> : params.has("canvas") ? <CanvasDemo variant={params.get("canvas") ?? ""} /> : params.has("screens") ? <Screens /> : <Gallery />}</AppShell>
+      </Providers>
+    </StrictMode>,
+  );
+}
+
+void start();
+
+/** `?screens`: the real signed-in pages instead of the gallery, for the per-screen axe check. */
+function Screens() {
+  const current = usePath();
+  return <ShellRoutes path={params.get("path") ?? current} />;
+}

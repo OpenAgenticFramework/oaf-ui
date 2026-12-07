@@ -1,0 +1,864 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * The first-run wizard against `FakeApi` (oaf-ui#7).
+ *
+ * What is measured here rather than in the browser: **where the step comes from**, and what each
+ * call actually carried. `e2e/setup.spec.ts` drives the same flow through three real browsers and
+ * proves it is usable and axe-clean; these tests read `fake.requests`, which is the only place the
+ * claims "the setup link went out as a setup link and nothing else", "the password went out once"
+ * and "no second master key was created" can be settled.
+ */
+import { act, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, expect, test } from "vitest";
+import { Routes } from "../../App";
+import { FAKE_SETUP_TOKEN, FAKE_STEP_UP_CODE, FakeApi } from "../../api/fake";
+import en from "../../i18n/en.json";
+import es from "../../i18n/es.json";
+import { createQueryClient } from "../../api/react";
+import { provideQueryClient, renderScreen, renderSignedIn } from "../harness";
+import { backupBody } from "./MasterKeyStep";
+import SetupWizard from "./SetupWizard";
+import { forgetSetupToken, SETUP_KEY } from "./setup";
+
+const PASSWORD = "a long enough first password";
+
+beforeEach(() => {
+  // The wizard holds the link in memory once read; each test opens a fresh page.
+  forgetSetupToken();
+  window.history.replaceState(null, "", "/setup");
+});
+
+/** Opens `/setup` with the printed link in the fragment, as the log's link does. */
+function atSetupLink(token = FAKE_SETUP_TOKEN) {
+  window.history.replaceState(null, "", `/setup#token=${token}`);
+}
+
+test("the wizard shows the first unfinished step, and reads it from the server", async () => {
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 3 });
+  await renderSignedIn(fake, () => <SetupWizard />);
+
+  expect(await screen.findByTestId("setup-step")).toHaveTextContent("Your AI");
+  // Not from anything this screen was told: the one read it made is the status.
+  expect(fake.requestsTo("/v1/setup", "GET")).not.toHaveLength(0);
+});
+
+test("a wizard opened without the setup link says so instead of showing a form", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  fake.openFirstRun({ through: 1 });
+  renderScreen(fake, () => <SetupWizard />);
+
+  expect(await screen.findByRole("heading", { name: "Open the setup link" })).toBeVisible();
+  expect(screen.getByText("oaf-admin setup-link")).toBeVisible();
+  expect(screen.queryByLabelText("Your name")).toBeNull();
+});
+
+test("test_first_admin_login_ends_through_handoff_code_not_a_cookie_from_setup", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  fake.openFirstRun({ through: 1 });
+  atSetupLink();
+  const { session } = renderScreen(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+
+  await screen.findByRole("heading", { name: "Create the first account" });
+  await user.type(screen.getByLabelText("Your name"), "Ada Lovelace");
+  await user.type(screen.getByLabelText("Your email"), "ada@example.test");
+  await user.type(screen.getByLabelText("Password"), PASSWORD);
+  await user.type(screen.getByLabelText("Workspace name"), "Analytical Engine");
+  await user.click(screen.getByRole("button", { name: "Create account and continue" }));
+
+  // Signed in, and by the exchange rather than by anything setup set.
+  await waitFor(() => expect(session.token).not.toBeNull());
+  const admin = fake.requestsTo("/v1/setup/admin", "POST");
+  expect(admin).toHaveLength(1);
+  // The setup link went out as a setup link, which is accepted by this one operation and nothing
+  // else — never as a `Bearer`, which would make it look like a platform credential.
+  expect(admin[0].headers.get("authorization")).toBe(`Setup ${FAKE_SETUP_TOKEN}`);
+  // Setup is not an `/v1/auth/*` path, so it is sent without the refresh cookie: the cookie is
+  // `completeLogin`'s to receive.
+  expect(admin[0].credentials).toBe("omit");
+  expect(fake.requestsTo("/v1/auth/login/complete", "POST")).toHaveLength(1);
+  // The browser's own address was recorded, so nobody had to type it (ADR 0009 points 3, 5, 11).
+  expect(fake.recordedUiOrigin).toBe(window.location.origin);
+  expect((admin[0].body as { workspace_name: string }).workspace_name).toBe("Analytical Engine");
+
+  // The password went out once, in the body of the one call that creates the account, and the
+  // field it was typed into is empty afterwards.
+  const carried = fake.requests.filter((r) => JSON.stringify(r.body ?? null).includes(PASSWORD));
+  expect(carried.map((r) => `${r.method} ${r.path}`)).toEqual(["POST /v1/setup/admin"]);
+
+  // The link is out of the address bar, and out of the session history with it.
+  expect(window.location.hash).toBe("");
+});
+
+/** Every recorded call that carried `token` anywhere: a header, the body or the query. */
+function carrying(fake: FakeApi, token = FAKE_SETUP_TOKEN) {
+  return fake.requests.filter(
+    (r) => (r.headers.get("authorization") ?? "").includes(token) || JSON.stringify(r.body ?? null).includes(token) || r.query.toString().includes(token),
+  );
+}
+
+test("the link leaves the address bar on arrival, and only the setup call carries it", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  fake.openFirstRun({ through: 1 });
+  atSetupLink();
+  const { session } = renderScreen(fake, () => <SetupWizard />);
+  // Out of the bar as soon as the wizard is drawn, before the form is even shown.
+  expect(window.location.hash).toBe("");
+  expect(window.location.href).not.toContain(FAKE_SETUP_TOKEN);
+  await screen.findByRole("heading", { name: "Create the first account" });
+
+  // Nothing the screen read on the way in carried it.
+  expect(carrying(fake)).toHaveLength(0);
+
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText("Your name"), "Ada Lovelace");
+  await user.type(screen.getByLabelText("Your email"), "ada@example.test");
+  await user.type(screen.getByLabelText("Password"), PASSWORD);
+  await user.click(screen.getByRole("button", { name: "Create account and continue" }));
+  await waitFor(() => expect(session.token).not.toBeNull());
+
+  // And of every call made, the setup call is the one that carried it.
+  expect(carrying(fake).map((r) => `${r.method} ${r.path}`)).toEqual(["POST /v1/setup/admin"]);
+});
+
+test("the link leaves the address bar on paths that never draw the form", async () => {
+  // The status read failing, the likely case on a clean install while the API starts.
+  const down = new FakeApi({ signedIn: false });
+  down.openFirstRun({ through: 1 });
+  down.setNetworkDown(true);
+  atSetupLink();
+  const first = renderScreen(down, () => <SetupWizard />);
+  expect(await screen.findByRole("alert")).toHaveTextContent("The service cannot be reached.");
+  expect(window.location.href).not.toContain(FAKE_SETUP_TOKEN);
+  first.unmount();
+
+  // The link opened again once a session exists and a later step is current.
+  forgetSetupToken();
+  const later = new FakeApi();
+  later.openFirstRun({ through: 3 });
+  atSetupLink();
+  await renderSignedIn(later, () => <SetupWizard />);
+  expect(await screen.findByTestId("setup-step")).toHaveTextContent("Your AI");
+  expect(window.location.href).not.toContain(FAKE_SETUP_TOKEN);
+  expect(carrying(later)).toHaveLength(0);
+});
+
+test("a failed sign-in after the first admin is created still leads to enrolment, never to the shell", async () => {
+  // `createFirstAdmin` succeeds and `completeLogin` then fails: the account exists and the browser
+  // holds no session. The way back is signing in with the password just set, and from there every
+  // path leads into the wizard — the shell, whose every read this session is refused, never mounts.
+  const fake = new FakeApi({ signedIn: false });
+  fake.openFirstRun({ through: 1 });
+  fake.failNext("POST", "/v1/auth/login/complete", 503, "service.unavailable");
+  atSetupLink();
+  const { session } = renderScreen(fake, (s) => <Routes session={s} apiBaseUrl={fake.baseUrl} />);
+  // Nothing here is about typing: the fields are filled by pasting, one input event each, rather than
+  // by some 130 keystrokes that each re-render the whole app (oaf-ui#77).
+  const user = userEvent.setup();
+  const fill = async (field: HTMLElement, text: string) => {
+    await user.click(field);
+    await user.paste(text);
+  };
+
+  await screen.findByRole("heading", { name: "Create the first account" });
+  await fill(screen.getByLabelText("Your name"), "Ada Lovelace");
+  await fill(screen.getByLabelText("Your email"), "ada@example.test");
+  await fill(screen.getByLabelText("Password"), PASSWORD);
+  await user.click(screen.getByRole("button", { name: "Create account and continue" }));
+  await screen.findByRole("alert");
+  expect(session.state).toBe("signed_out");
+
+  // Trying again is refused — the account exists — and the refusal offers the way in.
+  await fill(screen.getByLabelText("Password"), PASSWORD);
+  await user.click(screen.getByRole("button", { name: "Create account and continue" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(en.errors.auth.setup_already_done);
+  await user.click(screen.getByRole("link", { name: "Sign in" }));
+
+  expect(window.location.pathname).toBe("/sign-in");
+  await fill(await screen.findByLabelText("Email"), "ada@example.test");
+  await fill(screen.getByLabelText("Password"), PASSWORD);
+  await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+  // Signed in, and sent to the wizard's enrolment rather than into the shell.
+  expect(await screen.findByRole("heading", { name: "Add two-factor verification" })).toBeVisible();
+  expect(window.location.pathname).toBe("/setup");
+  expect(session.state).toBe("signed_in");
+  // The shell never mounted: its frame is absent, and neither of the reads only it makes was sent.
+  // (`/v1/tenant` is not one of them: the API provider reconciles the workspace on every new token.)
+  expect(screen.queryByRole("navigation", { name: "Main" })).toBeNull();
+  for (const path of ["/v1/me/memberships", "/v1/roles"]) expect(fake.requestsTo(path, "GET"), path).toHaveLength(0);
+  // It walks four screens through the whole router — setup, two refusals, sign-in, enrolment — and
+  // with the rest of the suite running beside it that took close to the default five seconds
+  // (oaf-ui#77). Alone it takes about one.
+}, 15_000);
+
+test("an un-enrolled first admin opening any other path is sent to the wizard", async () => {
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 1 });
+  fake.me = { ...fake.me, is_operator: true, two_factor_enrolled: false };
+  fake.setupSteps[1] = "done";
+  fake.refreshCookie = true;
+  window.history.replaceState(null, "", "/agents");
+  renderScreen(fake, (s) => <Routes session={s} apiBaseUrl={fake.baseUrl} />);
+
+  expect(await screen.findByRole("heading", { name: "Add two-factor verification" })).toBeVisible();
+  expect(window.location.pathname).toBe("/setup");
+  expect(screen.queryByRole("navigation", { name: "Main" })).toBeNull();
+  for (const path of ["/v1/me/memberships", "/v1/roles"]) expect(fake.requestsTo(path, "GET"), path).toHaveLength(0);
+});
+
+test("a spent link is refused and the wizard shows the service's own words", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  fake.openFirstRun({ through: 1, token: "stp_a_different_link" });
+  atSetupLink();
+  renderScreen(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+
+  await screen.findByRole("heading", { name: "Create the first account" });
+  await user.type(screen.getByLabelText("Your name"), "Ada Lovelace");
+  await user.type(screen.getByLabelText("Your email"), "ada@example.test");
+  await user.type(screen.getByLabelText("Password"), PASSWORD);
+  await user.click(screen.getByRole("button", { name: "Create account and continue" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("This setup link is not valid or was already used.");
+});
+
+test("enrolment is asked for once, and the step is recorded only after the code is confirmed", async () => {
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 1 });
+  // The state straight after `createFirstAdmin`: operator, signed in, no second factor yet.
+  fake.me = { ...fake.me, is_operator: true, two_factor_enrolled: false };
+  fake.setupSteps[1] = "done";
+  fake.refreshCookie = true;
+  await renderSignedIn(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+
+  expect(await screen.findByTestId("setup-step")).toHaveTextContent("Your account");
+  // One enrolment, however many times the effect runs: a second would hand out a second secret.
+  await waitFor(() => expect(fake.requestsTo("/v1/me/two-factor", "POST")).toHaveLength(1));
+  expect(screen.getByText("JBSWY3DPEHPK3PXP")).toBeVisible();
+  // Nothing is recorded yet.
+  expect(fake.setupSteps[2]).toBe("pending");
+
+  await user.type(screen.getByLabelText("Code from the app"), "000000");
+  await user.click(screen.getByRole("button", { name: "Confirm and continue" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("That code is not valid.");
+  expect(fake.setupSteps[2]).toBe("pending");
+
+  await user.type(screen.getByLabelText("Code from the app"), FAKE_STEP_UP_CODE);
+  await user.click(screen.getByRole("button", { name: "Confirm and continue" }));
+  await waitFor(() => expect(fake.setupSteps[2]).toBe("done"));
+  // And on, with the step the server now reports.
+  expect(await screen.findByTestId("setup-step")).toHaveTextContent("Master key and backup");
+});
+
+test("the master key is created, the warning is said first, and downloading is not confirming", async () => {
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 2 });
+  await renderSignedIn(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+
+  expect(await screen.findByTestId("setup-step")).toHaveTextContent("Master key and backup");
+  // The part nobody expects is on the screen before the button that acts on it.
+  expect(screen.getByRole("note")).toHaveTextContent("every stored secret is gone for good");
+  await waitFor(() => expect(fake.masterKeys).toHaveLength(1));
+  expect(fake.setupSteps[3]).toBe("pending");
+
+  await user.type(screen.getByLabelText("Backup passphrase"), "a long backup passphrase");
+  await user.click(screen.getByRole("button", { name: "Download the backup" }));
+  expect(await screen.findByText(/saving the backup as mk-/)).toBeVisible();
+
+  // Downloading is not confirming. The step stays open until the file comes back and opens, and
+  // the passphrase was sent to exactly one operation — the one that seals the backup with it.
+  expect(fake.setupSteps[3]).toBe("pending");
+  const carried = fake.requests.filter((r) => JSON.stringify(r.body ?? null).includes("a long backup passphrase"));
+  expect(carried.map((r) => r.path)).toEqual(["/v1/operator/vault/master-keys/{key_id}/sealed-backup".replace("{key_id}", fake.masterKeys[0].key_id)]);
+});
+
+test("the backup is confirmed with the file as a file part, under the names the service reads", async () => {
+  // The body's shape, asserted directly. A file inside a `FormData` does not survive
+  // serialisation under jsdom — every part comes out empty — so the **bytes** reaching the service
+  // are `e2e/setup.spec.ts`'s claim, in a browser that serialises multipart properly. What is
+  // settled here is that the file goes as a file, under its own name, with the passphrase beside it.
+  const file = new File(["OAF-SEALED-MASTER-KEY\nmk-000000000001\n"], "mk-000000000001.sealed");
+  const body = backupBody(file, "a long backup passphrase");
+  const sealed = body.get("sealed");
+  // A file part, not a string one: the service declares `sealed: UploadFile`, and a part without a
+  // filename is parsed as text and refused.
+  expect(sealed).toBeInstanceOf(File);
+  expect((sealed as File).name).toBe("mk-000000000001.sealed");
+  expect(await (sealed as File).text()).toBe("OAF-SEALED-MASTER-KEY\nmk-000000000001\n");
+  expect(body.get("passphrase")).toBe("a long backup passphrase");
+  expect([...body.keys()].sort()).toEqual(["passphrase", "sealed"]);
+});
+
+test("test_master_key_step_done_only_after_backup_confirmed_by_upload", async () => {
+  // The service's half, at the wire. The multipart body is written here as a browser writes it,
+  // because jsdom's `FormData` cannot (see above) — and the claim is about what the service does
+  // with the bytes, not about who assembled them.
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 2 });
+  await renderSignedIn(fake, () => <SetupWizard />);
+  await waitFor(() => expect(fake.masterKeys).toHaveLength(1));
+  const keyId = fake.masterKeys[0].key_id;
+  const passphrase = "a long backup passphrase";
+
+  // Nothing is confirmed before a backup has even been handed out.
+  expect(await confirm(fake, "anything at all", passphrase)).toBe("vault.backup_invalid");
+  expect(fake.setupSteps[3]).toBe("pending");
+
+  const download = await fake.fetch(
+    new Request(`${fake.baseUrl}/v1/operator/vault/master-keys/${keyId}/sealed-backup`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${fake.lastToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ passphrase }),
+    }),
+  );
+  const sealed = await download.text();
+
+  // The right file with the wrong passphrase is refused, and changes nothing.
+  expect(await confirm(fake, sealed, "some other passphrase")).toBe("vault.backup_invalid");
+  expect(fake.masterKeys[0].backup_confirmed_at).toBeNull();
+  // A different file with the right passphrase is refused too.
+  expect(await confirm(fake, "OAF-SEALED-MASTER-KEY\nmk-somebody-elses\n", passphrase)).toBe("vault.backup_invalid");
+  expect(fake.masterKeys[0].backup_confirmed_at).toBeNull();
+
+  // The file that went out, with the passphrase it was sealed with. Only this confirms it.
+  expect(await confirm(fake, sealed, passphrase)).toBe("ok");
+  expect(fake.masterKeys[0].backup_confirmed_at).not.toBeNull();
+
+  // And only now will the service record the step.
+  const recorded = await fake.fetch(
+    new Request(`${fake.baseUrl}/v1/setup/steps/3`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${fake.lastToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ state: "done" }),
+    }),
+  );
+  expect(recorded.ok).toBe(true);
+  expect(fake.setupSteps[3]).toBe("done");
+});
+
+/** Posts a multipart backup confirmation exactly as a browser's `FormData` writes it. */
+async function confirm(fake: FakeApi, sealed: string, passphrase: string): Promise<string> {
+  const boundary = "----oafTestBoundary";
+  const body =
+    `--${boundary}\r\nContent-Disposition: form-data; name="sealed"; filename="backup.sealed"\r\n` +
+    `Content-Type: application/octet-stream\r\n\r\n${sealed}\r\n` +
+    `--${boundary}\r\nContent-Disposition: form-data; name="passphrase"\r\n\r\n${passphrase}\r\n` +
+    `--${boundary}--\r\n`;
+  const response = await fake.fetch(
+    new Request(`${fake.baseUrl}/v1/operator/vault/backup-confirmation`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${fake.lastToken}`, "content-type": `multipart/form-data; boundary=${boundary}` },
+      body,
+    }),
+  );
+  if (response.ok) return "ok";
+  return ((await response.json()) as { error: { code: string } }).error.code;
+}
+
+test("a reload in the middle of step 3 does not create a second master key", async () => {
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 2 });
+  const { unmount } = await renderSignedIn(fake, () => <SetupWizard />);
+  await waitFor(() => expect(fake.masterKeys).toHaveLength(1));
+  const first = fake.masterKeys[0].key_id;
+  unmount();
+
+  // The page comes back on the same install, which already has a key.
+  await renderSignedIn(fake, () => <SetupWizard />);
+  expect(await screen.findByText(first)).toBeVisible();
+  expect(fake.masterKeys).toHaveLength(1);
+  expect(fake.requestsTo("/v1/setup/master-key", "POST")).toHaveLength(1);
+});
+
+test("test_provider_step_done_only_after_live_test_ok", async () => {
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 3 });
+  fake.rejectedKeys.add("sk-refused-by-the-provider");
+  await renderSignedIn(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+
+  expect(await screen.findByTestId("setup-step")).toHaveTextContent("Your AI");
+  await user.click(screen.getByRole("combobox", { name: "Provider" }));
+  await user.click(await screen.findByRole("option", { name: "Anthropic" }));
+  await user.type(screen.getByLabelText("Name"), "Anthropic prod");
+  await user.type(screen.getByLabelText("API key"), "sk-refused-by-the-provider");
+  await user.click(screen.getByRole("button", { name: "Connect and test" }));
+
+  // Stored and failing: a 201 is not a passed test, and the step stays open.
+  await waitFor(() => expect(fake.providers).toHaveLength(1));
+  expect(await screen.findByRole("alert")).toHaveTextContent("The provider did not accept this key.");
+  expect(fake.setupSteps[4]).toBe("pending");
+  expect(fake.requestsTo("/v1/setup/steps/4", "POST")).toHaveLength(0);
+});
+
+test("a provider the server cannot reach is pointed at the egress allowlist", async () => {
+  // The first-run case: the address is right and the egress allowlist has no entry for it, so the
+  // only thing the operator can act on is the allowlist (rulings RA2). The step stays open, and the
+  // message beside it must name the allowlist rather than the address they just typed correctly.
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 3 });
+  fake.unreachableBaseUrls.add("http://ollama.internal:11434");
+  await renderSignedIn(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+
+  expect(await screen.findByTestId("setup-step")).toHaveTextContent("Your AI");
+  await user.type(screen.getByLabelText("Name"), "Local Ollama");
+  await user.type(screen.getByLabelText("Address"), "http://ollama.internal:11434");
+  await user.click(screen.getByRole("button", { name: "Connect and test" }));
+
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("allowlist");
+  expect(alert).toHaveTextContent("key_test");
+  // The code under test is the reachability one and not the screen's fallback: the stored provider
+  // records what the test reported, and a key nothing asked for was not blamed for it.
+  expect(fake.providers[0].last_test_error).toBe("provider.unreachable");
+  expect(fake.setupSteps[4]).toBe("pending");
+});
+
+test("a backup the server already confirmed records step 3 instead of claiming it is done", async () => {
+  // A reload between the confirmation and `completeSetupStep(3)` landing: the key's backup is
+  // confirmed and the step is still pending.
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 3 });
+  fake.setupSteps[3] = "pending";
+  await renderSignedIn(fake, () => <SetupWizard />);
+
+  // Recorded by the screen, with no second upload asked for, and the wizard moves on.
+  await waitFor(() => expect(screen.getByTestId("setup-step")).toHaveTextContent("Your AI"));
+  expect(fake.setupSteps[3]).toBe("done");
+  expect(fake.requestsTo("/v1/operator/vault/backup-confirmation", "POST")).toHaveLength(0);
+  expect(fake.requestsTo("/v1/setup/master-key", "POST")).toHaveLength(0);
+});
+
+test("when recording step 3 is refused, one button records it and nothing says it is done", async () => {
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 3 });
+  fake.setupSteps[3] = "pending";
+  fake.failNext("POST", "/v1/setup/steps/3", 503, "service.unavailable");
+  await renderSignedIn(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+
+  const proceed = await screen.findByRole("button", { name: "Continue" });
+  expect(fake.setupSteps[3]).toBe("pending");
+  expect(screen.queryByText(/This step is done\./)).toBeNull();
+  expect(screen.getByTestId("setup-step")).toHaveTextContent("Master key and backup");
+
+  await user.click(proceed);
+  await waitFor(() => expect(screen.getByTestId("setup-step")).toHaveTextContent("Your AI"));
+  expect(fake.setupSteps[3]).toBe("done");
+});
+
+test("a retry after a refused test replaces the failing provider rather than adding one", async () => {
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 3 });
+  fake.rejectedKeys.add("sk-refused-by-the-provider");
+  await renderSignedIn(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+
+  await screen.findByRole("button", { name: "Connect and test" });
+  await user.click(screen.getByRole("combobox", { name: "Provider" }));
+  await user.click(await screen.findByRole("option", { name: "Anthropic" }));
+  await user.type(screen.getByLabelText("Name"), "Anthropic prod");
+  await user.type(screen.getByLabelText("API key"), "sk-refused-by-the-provider");
+  await user.click(screen.getByRole("button", { name: "Connect and test" }));
+  await screen.findByText(/is removed and the corrected one is saved in its place/);
+  expect(fake.providers).toHaveLength(1);
+  const failing = fake.providers[0].id;
+
+  // The key is corrected and the same name tried again.
+  await user.clear(screen.getByLabelText("API key"));
+  await user.type(screen.getByLabelText("API key"), "sk-a-key-that-works");
+  await user.click(screen.getByRole("button", { name: "Connect and test" }));
+
+  await waitFor(() => expect(screen.getByTestId("setup-step")).toHaveTextContent("Sign-in options"));
+  // One provider, the passing one; the failing one was deleted, not left behind.
+  expect(fake.providers.map((x) => [x.name, x.status])).toEqual([["Anthropic prod", "ok"]]);
+  expect(fake.providers[0].id).not.toBe(failing);
+  expect(fake.requestsTo(`/v1/providers/${failing}`, "DELETE")).toHaveLength(1);
+});
+
+test("a provider that already passed is offered on arrival and records step 4", async () => {
+  // A reload between a passing test and `completeSetupStep(4)` landing.
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 4 });
+  fake.setupSteps[4] = "pending";
+  await renderSignedIn(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+
+  await user.click(await screen.findByRole("button", { name: "Use Local Ollama and continue" }));
+  await waitFor(() => expect(screen.getByTestId("setup-step")).toHaveTextContent("Sign-in options"));
+  expect(fake.setupSteps[4]).toBe("done");
+  expect(fake.requestsTo("/v1/providers", "POST")).toHaveLength(0);
+});
+
+test("test_sign_in_step_is_skippable_and_others_are_not", async () => {
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 4 });
+  await renderSignedIn(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+
+  expect(await screen.findByTestId("setup-step")).toHaveTextContent("Sign-in options");
+  await user.click(screen.getByRole("button", { name: "Skip for now" }));
+  await waitFor(() => expect(fake.setupSteps[5]).toBe("skipped"));
+  expect((fake.requestsTo("/v1/setup/steps/5", "POST")[0].body as { state: string }).state).toBe("skipped");
+
+  // The service is the one that refuses a skip anywhere else, and it does.
+  const { response } = await (async () => {
+    const r = await fake.fetch(
+      new Request(`${fake.baseUrl}/v1/setup/steps/4`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${fake.lastToken}`, "content-type": "application/json" },
+        body: JSON.stringify({ state: "skipped" }),
+      }),
+    );
+    return { response: r };
+  })();
+  expect(response.status).toBe(409);
+  expect(((await response.json()) as { error: { code: string } }).error.code).toBe("setup.step_not_skippable");
+});
+
+/** An install with everything but the runner check settled: the step this file is about. */
+function atRunnerCheck(): FakeApi {
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 4 });
+  fake.setupSteps[5] = "skipped";
+  return fake;
+}
+
+test("the wizard stops on step 6, and runs the check only when asked to", async () => {
+  // `finishSetup` requires step 6 (oaf-api#384), so a wizard that offered the finish here would
+  // offer one the server refuses. And the check starts containers: it is never run on arrival, or
+  // it would fire again on every reload and on the status re-read that follows each check.
+  const fake = atRunnerCheck();
+  await renderSignedIn(fake, () => <SetupWizard />);
+
+  expect(await screen.findByTestId("setup-step")).toHaveTextContent("Isolation check");
+  expect(screen.queryByRole("button", { name: "Finish and go to Home" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Run the check" })).toBeVisible();
+  expect(fake.requestsTo("/v1/setup/runner-check", "POST")).toHaveLength(0);
+});
+
+test("setup_step6_shows_docker_socket_not_reachable", async () => {
+  // The socket hidden from the API container: the check finds it, and says so in this person's
+  // words rather than in whichever language the runner resolved its own message in.
+  const fake = atRunnerCheck();
+  fake.runnerProblems = ["docker_unreachable", "box_reached_host"];
+  await renderSignedIn(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+
+  await user.click(await screen.findByRole("button", { name: "Run the check" }));
+
+  const problems = await screen.findByRole("list", { name: "What needs fixing" });
+  expect(problems).toHaveTextContent("Docker socket not reachable.");
+  expect(problems).toHaveTextContent("A test box reached this host.");
+  // Not a pass, and the wizard has not moved: step 6 is back to pending and the finish is not on
+  // offer. The server decides that, and the screen read it back rather than deciding it here.
+  expect(fake.setupSteps[6]).toBe("pending");
+  expect(screen.getByTestId("setup-step")).toHaveTextContent("Isolation check");
+  expect(screen.queryByRole("button", { name: "Finish and go to Home" })).toBeNull();
+  expect(screen.queryByText("Isolation works.")).toBeNull();
+});
+
+test("a problem this build has no words for is still named, by its code", async () => {
+  const fake = atRunnerCheck();
+  // A runner ahead of this UI: the code is not in the catalogue, and dropping it would leave an
+  // operator with a check that failed for no stated reason.
+  fake.runnerProblems = ["box_broke_the_fourth_wall" as "box_privileged"];
+  await renderSignedIn(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+
+  await user.click(await screen.findByRole("button", { name: "Run the check" }));
+  expect(await screen.findByRole("list", { name: "What needs fixing" })).toHaveTextContent(
+    "The check found a problem this screen has no words for: box_broke_the_fourth_wall.",
+  );
+});
+
+test("a check that could not be made is not a pass, and is not blamed on a box", async () => {
+  const fake = atRunnerCheck();
+  fake.runnerUnavailable = true;
+  await renderSignedIn(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+
+  await user.click(await screen.findByRole("button", { name: "Run the check" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("The service is not available right now.");
+  // Nothing is claimed about the runner: no pass, and no list of things wrong with a box either.
+  expect(screen.queryByText("Isolation works.")).toBeNull();
+  expect(screen.queryByRole("list", { name: "What needs fixing" })).toBeNull();
+  expect(fake.setupSteps[6]).toBe("pending");
+  expect(screen.getByTestId("setup-step")).toHaveTextContent("Isolation check");
+});
+
+test("a pass after a failure records step 6 and the wizard moves to the finish", async () => {
+  const fake = atRunnerCheck();
+  fake.runnerProblems = ["docker_unreachable"];
+  await renderSignedIn(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+
+  await user.click(await screen.findByRole("button", { name: "Run the check" }));
+  await screen.findByRole("list", { name: "What needs fixing" });
+
+  // The operator fixes the host and runs it again: the second check is a real second call, and it
+  // is the one that decides the step.
+  fake.runnerProblems = [];
+  await user.click(screen.getByRole("button", { name: "Run the check again" }));
+
+  await waitFor(() => expect(screen.getByTestId("setup-step")).toHaveTextContent("Finish and go to Home"));
+  expect(fake.setupSteps[6]).toBe("done");
+  expect(fake.requestsTo("/v1/setup/runner-check", "POST")).toHaveLength(2);
+  // Nothing the wizard did recorded the step: `runRunnerCheck` writes it, and no button here.
+  expect(fake.requestsTo("/v1/setup/steps/6", "POST")).toHaveLength(0);
+  expect(screen.queryByRole("list", { name: "What needs fixing" })).toBeNull();
+});
+
+test("the server refuses a step 6 nothing has checked, so the wizard cannot record it by hand", async () => {
+  // A claim about the fake, which the screen's shape depends on: if `completeSetupStep(6, "done")`
+  // were accepted, a status could say boxes are isolated when nothing had checked.
+  const fake = atRunnerCheck();
+  const token = fake.mintToken();
+  const response = await fake.fetch(
+    new Request(`${fake.baseUrl}/v1/setup/steps/6`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify({ state: "done" }),
+    }),
+  );
+  expect(response.status).toBe(409);
+  expect(((await response.json()) as { error: { code: string } }).error.code).toBe("setup.step_incomplete");
+  expect(fake.setupSteps[6]).toBe("pending");
+});
+
+test("finishing closes setup, spends the link and lands on Home", async () => {
+  const fake = atRunnerCheck();
+  // Step 6 has passed, which is what `finishSetup` now requires (oaf-api#384).
+  fake.setupSteps[6] = "done";
+  await renderSignedIn(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+
+  expect(await screen.findByTestId("setup-step")).toHaveTextContent("Finish and go to Home");
+  expect(screen.getByText("The isolation check passed, so this server can start runs safely.")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Finish and go to Home" }));
+
+  await waitFor(() => expect(fake.setupCompletedAt).not.toBeNull());
+  expect(fake.setupToken).toBeNull();
+  expect(window.location.pathname).toBe("/");
+});
+
+test("a finish refused because step 6 went back to pending returns the wizard to step 6", async () => {
+  // The wizard reached the finish on a passing check; then a later check, run elsewhere, failed and
+  // put step 6 back to pending. The screen's copy of the status still says done.
+  const fake = atRunnerCheck();
+  fake.setupSteps[6] = "done";
+  await renderSignedIn(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+  expect(await screen.findByTestId("setup-step")).toHaveTextContent("Finish and go to Home");
+  // The re-read on arrival has landed (and still said done) before anything changes elsewhere.
+  await waitFor(() => expect(fake.requestsTo("/v1/setup", "GET").length).toBeGreaterThanOrEqual(2));
+  await act(async () => {});
+  fake.runnerProblems = ["docker_unreachable"];
+  fake.setupSteps[6] = "pending";
+
+  await user.click(screen.getByRole("button", { name: "Finish and go to Home" }));
+
+  // Refused by the server, and the wizard believed the server rather than its cache.
+  await waitFor(() => expect(screen.getByTestId("setup-step")).toHaveTextContent("Isolation check"));
+  expect(fake.setupCompletedAt).toBeNull();
+  expect(screen.getByText("This setup step is not finished yet.")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Finish and go to Home" })).toBeNull();
+  // And step 6 says what is wrong now: the check ran once for the refusal, not once per draw.
+  const problems = await screen.findByRole("list", { name: "What needs fixing" });
+  expect(problems).toHaveTextContent("Docker socket not reachable.");
+  expect(fake.requestsTo("/v1/setup/runner-check", "POST")).toHaveLength(1);
+});
+
+test("the finish re-reads the status on arrival instead of trusting the cached one", async () => {
+  // A cached status that still says step 6 is done, held as fresh, while the server says pending.
+  const fake = atRunnerCheck();
+  const queryClient = createQueryClient();
+  const stale = { ...(await (await fake.fetch(new Request(`${fake.baseUrl}/v1/setup`))).json()) } as {
+    steps: { step: number; state: string }[];
+  };
+  stale.steps = stale.steps.map((s) => (s.step === 6 ? { ...s, state: "done" } : s));
+  queryClient.setQueryData(SETUP_KEY, stale, { updatedAt: Date.now() + 60 * 60 * 1000 });
+  provideQueryClient(fake, queryClient);
+  const before = fake.requestsTo("/v1/setup", "GET").length;
+
+  await renderSignedIn(fake, () => <SetupWizard />);
+
+  await waitFor(() => expect(screen.getByTestId("setup-step")).toHaveTextContent("Isolation check"));
+  expect(fake.requestsTo("/v1/setup", "GET").length).toBeGreaterThan(before);
+  expect(screen.queryByRole("button", { name: "Finish and go to Home" })).toBeNull();
+  // Arriving this way is not a refusal: the check still waits to be asked for.
+  expect(fake.requestsTo("/v1/setup/runner-check", "POST")).toHaveLength(0);
+});
+
+test("a finished install says so rather than offering a form every submit would be refused", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  atSetupLink();
+  renderScreen(fake, () => <SetupWizard />);
+
+  expect(await screen.findByRole("heading", { name: "This server is already set up" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Sign in" })).toBeVisible();
+  // The spent link is out of the address bar.
+  await waitFor(() => expect(window.location.hash).toBe(""));
+});
+
+test("the first admin's session is held to the first-admin exception, which the shell cannot survive", async () => {
+  // Not a claim about a screen: a claim about the fake, which the wizard's shape depends on. A
+  // fake that let this session read the workspace would make the "outside AppShell" decision look
+  // like a preference.
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 1 });
+  fake.me = { ...fake.me, is_operator: true, two_factor_enrolled: false };
+  fake.refreshCookie = true;
+  const token = fake.mintToken();
+
+  for (const path of ["/v1/tenant", "/v1/me/memberships", "/v1/roles"]) {
+    const response = await fake.fetch(new Request(`${fake.baseUrl}${path}`, { headers: { authorization: `Bearer ${token}` } }));
+    expect(response.status, path).toBe(403);
+    expect(((await response.json()) as { error: { code: string } }).error.code, path).toBe("auth.two_factor_enrolment_required");
+  }
+  // And what it is admitted to: `getCurrentUser`, the enrolment pair and `getSetupStatus` here;
+  // `logout` is an `/v1/auth/*` route, answered before this check is reached.
+  const admitted: [string, string][] = [
+    ["GET", "/v1/me"],
+    ["POST", "/v1/me/two-factor"],
+    ["POST", "/v1/me/two-factor/confirmation"],
+    ["GET", "/v1/setup"],
+  ];
+  for (const [method, path] of admitted) {
+    const response = await fake.fetch(
+      new Request(`${fake.baseUrl}${path}`, {
+        method,
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        ...(method === "POST" ? { body: JSON.stringify({ enrollment_id: "enr_none", code: "000000" }) } : {}),
+      }),
+    );
+    // Not refused for want of enrolment; the confirmation of an unknown enrolment is refused on
+    // its own terms, which is the point — it reached the operation.
+    const code = response.ok ? null : ((await response.json()) as { error: { code: string } }).error.code;
+    expect(code, `${method} ${path}`).not.toBe("auth.two_factor_enrolment_required");
+  }
+});
+
+test("a status read that fails says why and offers a retry, rather than a blank page", async () => {
+  // The likely case on a clean install: the browser reaches the UI before the API is answering.
+  // This screen is drawn outside `AppShell`, so without a boundary of its own the throw would
+  // unwind to the root and leave nothing at all in front of somebody installing the product.
+  const fake = new FakeApi({ signedIn: false });
+  fake.setNetworkDown(true);
+  renderScreen(fake, () => <SetupWizard />);
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("The service cannot be reached.");
+  const retry = screen.getByRole("button", { name: "Try again" });
+
+  // And the retry is a retry: with the service back, the wizard draws.
+  fake.setNetworkDown(false);
+  await userEvent.setup().click(retry);
+  expect(await screen.findByRole("heading", { name: "This server is already set up" })).toBeVisible();
+});
+
+test("what survives a restart carries no password, as a database holds no clear value", () => {
+  // The development harness writes this snapshot to the browser's `sessionStorage`, so the claim
+  // is worth a test rather than a comment: nothing password-shaped goes into it.
+  const typed = "the password somebody typed into the form";
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 1 });
+  fake.accounts.set("ada@example.test", { password: typed, name: "Ada Lovelace", verified: true });
+
+  const snapshot = fake.installationSnapshot();
+  expect(snapshot).not.toContain(typed);
+  // The account itself is still there — it is the install's state, and only its password is not.
+  expect(snapshot).toContain("ada@example.test");
+});
+
+test("test_every_error_code_has_en_and_es", () => {
+  // Every refusal the wizard can meet has its own words in both catalogues. A code with none
+  // still shows something — `ui.unknown_error_key` and a request id — which is the fallback for
+  // an API ahead of this repository, not an acceptable answer for a code we already know about.
+  const codes = [
+    "setup.token_invalid",
+    "setup.already_completed",
+    "setup.step_out_of_order",
+    "setup.step_not_skippable",
+    "setup.step_incomplete",
+    "setup.master_key_exists",
+    "setup.origin_invalid",
+    "auth.setup_already_done",
+    "auth.two_factor_already_enrolled",
+    "auth.two_factor_enrolment_required",
+    "auth.second_factor_invalid",
+    "auth.operator_required",
+    "auth.weak_password",
+    "vault.backup_invalid",
+    "vault.key_not_found",
+    // `runRunnerCheck` when the runner could not be asked at all.
+    "platform.unavailable",
+  ];
+  for (const code of codes) {
+    const [family, name] = code.split(".");
+    for (const [lang, catalogue] of [["en", en], ["es", es]] as const) {
+      const errors = catalogue.errors as Record<string, Record<string, string> | undefined>;
+      expect(errors[family]?.[name], `${lang} ${code}`).toBeTruthy();
+    }
+  }
+});
+
+test("every runner problem the kernel can report has en and es words", () => {
+  // The ten codes `RunnerCheckProblem.code` enumerates (M10, phase 2 Gaps G21). A code with no
+  // words still shows something — the fallback above — but that is for a runner ahead of this
+  // build, not an acceptable answer for a code we already know about.
+  const codes = [
+    "docker_unreachable",
+    "isolated_network_unavailable",
+    "box_image_missing",
+    "box_start_failed",
+    "box_reached_database",
+    "box_reached_internal_listener",
+    "box_reached_host",
+    "box_reached_other_box",
+    "broker_unreachable",
+    "box_privileged",
+  ];
+  for (const code of codes) {
+    for (const [lang, catalogue] of [["en", en], ["es", es]] as const) {
+      expect((catalogue.runner.problem as Record<string, string | undefined>)[code], `${lang} ${code}`).toBeTruthy();
+    }
+  }
+});
+
+test("a link pasted into a tab opened without one is read and leaves the address bar", async () => {
+  // Opened at `/setup` with no token, the page asks for the link. Pasting it into the same tab
+  // changes only the fragment, so nothing reloads: the wizard must look again, take the token out
+  // of the bar, and stop saying it is missing.
+  const fake = new FakeApi({ signedIn: false });
+  fake.openFirstRun({ through: 1 });
+  window.history.replaceState(null, "", "/setup");
+  renderScreen(fake, () => <SetupWizard />);
+  expect(await screen.findByRole("heading", { name: en.setup.link_missing.title })).toBeInTheDocument();
+
+  act(() => {
+    window.history.replaceState(null, "", `/setup#token=${FAKE_SETUP_TOKEN}`);
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  });
+  expect(await screen.findByRole("heading", { name: "Create the first account" })).toBeInTheDocument();
+  expect(window.location.href).not.toContain(FAKE_SETUP_TOKEN);
+  expect(screen.queryByRole("heading", { name: en.setup.link_missing.title })).not.toBeInTheDocument();
+});
+
+test("the link as oaf-admin prints it, a bare fragment, is read and leaves the address bar", async () => {
+  // M17 section 7: first-boot and setup-link print `<ui_origin>/setup#<token>`, with no `token=`.
+  const fake = new FakeApi({ signedIn: false });
+  fake.openFirstRun({ through: 1 });
+  window.history.replaceState(null, "", `/setup#${FAKE_SETUP_TOKEN}`);
+  renderScreen(fake, () => <SetupWizard />);
+  expect(await screen.findByRole("heading", { name: "Create the first account" })).toBeInTheDocument();
+  expect(window.location.href).not.toContain(FAKE_SETUP_TOKEN);
+});

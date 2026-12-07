@@ -1,0 +1,406 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/** The root: one session holder and client for the page, then the shell or the signed-out view. */
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import type { QueryClient } from "@tanstack/react-query";
+import { I18nextProvider } from "react-i18next";
+import { APPROVAL_PATH, takeApprovalLink } from "./api/approvalLink";
+import { createApiClient } from "./api/client";
+import { uiError, type ApiErrorBody } from "./api/errors";
+import { ApiProvider, useMe, useMyActions, useSession } from "./api/react";
+import { SessionHolder, type FragmentLogin } from "./api/session";
+import { TooltipProvider } from "./ds/components/tooltip";
+import { ToastProvider } from "./ds/components/toast";
+import { ReadErrorBoundary } from "./ds/patterns/ErrorBoundary";
+import { ThemeProvider } from "./ds/theme";
+import { i18n, useT } from "./i18n";
+import HealthPage from "./screens/health/HealthPage";
+import Home from "./screens/home/Home";
+import Profile from "./screens/m01/Profile";
+import ResetPassword from "./screens/m01/ResetPassword";
+import SecondFactor from "./screens/m01/SecondFactor";
+import SignIn from "./screens/m01/SignIn";
+import SignUp from "./screens/m01/SignUp";
+import VerifyEmail from "./screens/m01/VerifyEmail";
+import { OAUTH_DONE_PATH } from "./screens/m05/data";
+import { OAuthDone } from "./screens/m05/OAuthDone";
+import { TRIGGERS_TAB } from "./screens/m06/TriggersAndApiTab";
+import { TESTS_TAB } from "./screens/m06/TestsPanel";
+import AgentsList from "./screens/m06/AgentsList";
+import { TechnicalLevelProvider } from "./screens/m15/TechnicalLevelProvider";
+import TryAgent from "./screens/m06/TryAgent";
+import PendingActions, { PendingActionPage } from "./screens/m09/PendingActions";
+import RunPage from "./screens/m09/RunPage";
+import RunSettings from "./screens/m09/RunSettings";
+import RunsList from "./screens/m09/RunsList";
+import PlatformHealth from "./screens/operator/PlatformHealth";
+import RunCap from "./screens/operator/RunCap";
+import Telemetry from "./screens/operator/Telemetry";
+import Maintenance from "./screens/operator/UpgradeCheck";
+import ApprovalLinkPage from "./screens/m13/ApprovalLinkPage";
+import ChatAdapterSettings, { NOTIFICATION_SETTINGS_MANAGE, TelegramUnavailable } from "./screens/m13/ChatAdapterSettings";
+import NotificationChannels from "./screens/m13/NotificationChannels";
+import Usage, { USAGE_READ } from "./screens/m13/Usage";
+import AlertRules, { ALERT_READ } from "./screens/settings/AlertRules";
+import Workspace from "./screens/settings/Workspace";
+import SetupWizard from "./screens/setup/SetupWizard";
+import { takeSetupToken, useSetupStatus } from "./screens/setup/setup";
+import { AppShell } from "./shell/AppShell";
+import { isActive, navItems } from "./shell/nav";
+import { PlaceholderPage } from "./shell/pages";
+import { redirect, usePath } from "./shell/router";
+import { lazyRoute } from "./lazyRoute";
+
+// The workflow screens carry the canvas (React Flow), which the rest of the app does not need: they
+// load when first opened, so the initial bundle stays inside its budget (`check:bundle-size`).
+const loadWorkflowList = () => import("./screens/m08/WorkflowList");
+const loadWorkflowEditor = () => import("./screens/m08/WorkflowEditor");
+const loadWorkflowBuilder = () => import("./screens/m15/WorkflowBuilder");
+const loadAgentBuilder = () => import("./screens/m15/AgentBuilder");
+const WorkflowList = lazyRoute(loadWorkflowList);
+const WorkflowEditor = lazyRoute(loadWorkflowEditor);
+const WorkflowBuilder = lazyRoute(loadWorkflowBuilder);
+// The connections sections and the trust policy (oaf-ui#13) load when first opened too: the initial
+// bundle sits close to its budget, and AI providers (the section most people open) stays in it.
+// The agent profile is the largest screen, so it loads with its route rather than with the entry
+// script (oaf-ui#107). A smaller entry bundle, not a screen nobody waits for: a direct visit or a
+// refresh at `/agents/:id` can fetch the chunk as soon as the signed-in shell renders that route.
+// It stays out of the entry bundle only while nothing the entry reaches imports it statically. One
+// static VALUE import was enough to undo that -- `TestsPanel` took `AGENT_EDIT` from the screen --
+// so the shared actions live in `./screens/m06/profile`. A type-only import never mattered here.
+const AgentProfile = lazyRoute(() => import("./screens/m06/AgentProfile"));
+const Connections = lazyRoute(() => import("./screens/m05/Connections"));
+const TrustPolicy = lazyRoute(() => import("./screens/operator/TrustPolicy"));
+// The agent builder's split view (oaf-ui#20) loads when first opened, like the workflow builder.
+const AgentBuilder = lazyRoute(loadAgentBuilder);
+const AgentBuildStart = lazyRoute(() => loadAgentBuilder().then((m) => ({ default: m.AgentBuildStart })));
+const WorkflowBuildStart = lazyRoute(() => loadWorkflowBuilder().then((m) => ({ default: m.WorkflowBuildStart })));
+
+/**
+ * The route chunks fetched shortly after sign-in (OpenAgenticFramework#654): opening a workflow or a
+ * builder then waits on nothing, where before every first visit showed "Loading…" for as long as the
+ * chunk took. They are lazy chunks, so the first-load budget is not touched; a failed fetch is left
+ * for the route itself to retry.
+ */
+export const PREFETCHED_ROUTES = [loadWorkflowList, loadWorkflowEditor, loadWorkflowBuilder, loadAgentBuilder];
+
+export function prefetchRoutes(loaders: readonly (() => Promise<unknown>)[] = PREFETCHED_ROUTES): void {
+  for (const load of loaders) load().catch(() => undefined);
+}
+
+function PrefetchRoutes() {
+  // After the first page has drawn, and not under the unit tests: jsdom would evaluate every screen
+  // module behind the one being tested.
+  useEffect(() => {
+    if (import.meta.env.MODE === "test") return;
+    const timer = setTimeout(prefetchRoutes, 2_000);
+    return () => clearTimeout(timer);
+  }, []);
+  return null;
+}
+
+export function Providers({
+  session,
+  queryClient,
+  children,
+}: {
+  session: SessionHolder;
+  /** A cache to share with the caller — a test acting as the top bar does needs the same one. */
+  queryClient?: QueryClient;
+  children: ReactNode;
+}) {
+  const [client] = useState(() => createApiClient(session.baseUrl, session));
+  return (
+    <I18nextProvider i18n={i18n}>
+      <ThemeProvider>
+        <TooltipProvider>
+          <ToastProvider>
+            <ApiProvider client={client} session={session} queryClient={queryClient}>
+              {children}
+            </ApiProvider>
+          </ToastProvider>
+        </TooltipProvider>
+      </ThemeProvider>
+    </I18nextProvider>
+  );
+}
+
+export function App({ apiBaseUrl }: { apiBaseUrl: string }) {
+  const [session] = useState(() => new SessionHolder({ baseUrl: apiBaseUrl }));
+  return (
+    <Providers session={session}>
+      <Routes session={session} apiBaseUrl={apiBaseUrl} />
+    </Providers>
+  );
+}
+
+/** Where oaf-api sends a provider sign-in back, with a one-time handoff code in the fragment. */
+export const CALLBACK_PATH = "/auth/callback";
+
+/** The paths a signed-out visitor may reach. Anything else shows the sign-in screen. */
+export const SIGNED_OUT_PATHS = ["/sign-in", "/sign-up", "/verify-email", "/reset-password", CALLBACK_PATH] as const;
+
+function SignedOutRoutes({ path, notice }: { path: string; notice?: ApiErrorBody }) {
+  if (path === "/sign-up") return <SignUp />;
+  if (path === "/verify-email") return <VerifyEmail />;
+  if (path === "/reset-password") return <ResetPassword />;
+  return <SignIn notice={notice} />;
+}
+
+/**
+ * `/auth/callback`: the provider sent the person back here (M01 section 3, amended in
+ * OpenAgenticFramework#221).
+ *
+ * **The code is not read here.** It is read and spent by the boot in `Routes`, before any screen
+ * draws, so the fragment leaves the address bar at once rather than one render later — the same
+ * reason `/setup` takes its link out there. What is left for this screen is where the person goes:
+ * into the app, into the challenge, or back to the form with the reason it did not work.
+ */
+function CallbackRoute({ login, signedIn }: { login: FragmentLogin; signedIn: boolean }) {
+  const t = useT();
+  const challenge = login.outcome === "second_factor" && !signedIn;
+  useEffect(() => {
+    // Replaced rather than pushed: nothing should bring the person back to a callback whose
+    // one-time code has been spent. The reason a refused one did not work travels in `notice`,
+    // which is why it survives the move to a path that never saw the code.
+    if (!challenge) redirect(signedIn ? "/" : "/sign-in");
+  }, [challenge, signedIn]);
+  if (challenge) return <SecondFactor onSignedIn={() => redirect("/")} onStartAgain={() => redirect("/sign-in")} />;
+  return <p className="p-8 text-fg-muted">{t("shell.loading")}</p>;
+}
+
+export function Routes({ session, apiBaseUrl }: { session: SessionHolder; apiBaseUrl: string }) {
+  const t = useT();
+  const path = usePath();
+  const [booted, setBooted] = useState(false);
+  const [login, setLogin] = useState<FragmentLogin>({ outcome: "no_code" });
+  /** What the signed-out screens have to tell the person: a session that ended, or a login that failed. */
+  const [notice, setNotice] = useState<ApiErrorBody | undefined>(undefined);
+  const state = useSyncExternalStore(
+    (cb) => session.subscribe(cb),
+    () => session.state,
+  );
+
+  /**
+   * **The boot runs once per holder, and the guard is load-bearing.** It spends a one-time handoff
+   * code, and StrictMode mounts this effect twice: the second run finds the fragment already
+   * cleared, reads that as *no login was in progress*, and would overwrite the first run's outcome
+   * with it — which is how the challenge screen used to vanish between two keystrokes.
+   */
+  const booting = useRef<SessionHolder | null>(null);
+
+  useEffect(() => {
+    const off = session.subscribe((e) => {
+      if (e.notice === "ui.session_expired") setNotice(uiError("ui.session_expired"));
+      if (e.state === "signed_in") setNotice(undefined);
+    });
+    if (booting.current !== session) {
+      booting.current = session;
+      void (async () => {
+        // A handoff code in the fragment is a login in progress, so it is spent before anything
+        // else and the refresh cookie is not asked about: `resume` answers only the ordinary case
+        // of a page opened with a session already behind it.
+        const result = await session.completeLoginFromFragment();
+        if (result.outcome === "no_code") await session.resume().catch(() => false);
+        setLogin(result);
+        if (result.error) setNotice(result.error);
+        setBooted(true);
+      })();
+    }
+    return off;
+  }, [session]);
+
+  if (path === "/health") return <HealthPage apiBaseUrl={apiBaseUrl} />;
+  // Where a connection's OAuth sign-in sends its popup back (M05 `redirect_after`): the page only
+  // closes the window. The screen that opened it reads the connection's new status itself.
+  if (path === OAUTH_DONE_PATH) return <OAuthDone />;
+  // An approval link (M13, ruling R16): its credential leaves the address bar during this render,
+  // before the boot reads the fragment or anything draws, and the page answers with the link and
+  // never with the session, so it needs neither a sign-in nor the boot to finish.
+  const approval = new RegExp(`^${APPROVAL_PATH}/([^/]+)$`).exec(path);
+  if (approval) {
+    const credential = takeApprovalLink();
+    return <ApprovalLinkPage key={approval[1]} actionId={decodeURIComponent(approval[1])} credential={credential} session={session} />;
+  }
+  // The setup link's token leaves the address bar now, while the session is still being resumed,
+  // rather than once the wizard first draws (rule 2). It is held in memory for the wizard.
+  if (path === "/setup") takeSetupToken();
+  if (!booted) return <p className="p-8 text-fg-muted">{t("shell.loading")}</p>;
+  // First run (M17). Before the signed-out branch, because the wizard runs on both sides of a
+  // sign-in: its first step has no session and its later steps act with the operator's. And
+  // outside `AppShell`, because until the first admin confirms two-factor enrolment their session
+  // cannot read the workspace the shell's top bar draws (M01's first-admin exception).
+  if (path === "/setup") return <SetupWizard />;
+  // Before the signed-out branch: a login waiting on a second-factor code is not a session, so the
+  // holder is signed out while the challenge is on screen.
+  if (path === CALLBACK_PATH) return <CallbackRoute login={login} signedIn={state === "signed_in"} />;
+  if (state === "signed_out" || state === "signing_in") return <SignedOutRoutes path={path} notice={notice} />;
+  return (
+    <EnrolmentGate>
+      <PrefetchRoutes />
+      <AppShell>
+        <ShellRoutes path={path} />
+      </AppShell>
+    </EnrolmentGate>
+  );
+}
+
+/**
+ * Keeps the first admin out of the shell until two-factor enrolment is done (M01's first-admin
+ * exception). Their session is refused everything the shell reads, so on any path but `/setup` the
+ * shell would show a refusal whose only offer is a retry that is refused again. Instead every path
+ * sends them into the wizard, which is where enrolment is finished.
+ *
+ * Reached by more than typing the root address: the handoff after `createFirstAdmin` can fail, and
+ * the way back from that is signing in with the new account's password — which lands on `/sign-in`
+ * signed in, and from here on `/setup`.
+ */
+function EnrolmentGate({ children }: { children: ReactNode }) {
+  const t = useT();
+  return (
+    <ReadErrorBoundary>
+      <Suspense fallback={<p className="p-8 text-fg-muted">{t("shell.loading")}</p>}>
+        <MeGate>{children}</MeGate>
+      </Suspense>
+    </ReadErrorBoundary>
+  );
+}
+
+function MeGate({ children }: { children: ReactNode }) {
+  const me = useMe();
+  // Enrolled, or not the installation operator: the first-admin exception does not apply, and the
+  // setup status is not read at all — an enrolled person never waits on it.
+  if (me.two_factor_enrolled || !me.is_operator) return children;
+  return <SetupGate>{children}</SetupGate>;
+}
+
+function SetupGate({ children }: { children: ReactNode }) {
+  const t = useT();
+  const open = useSetupStatus().open;
+  useEffect(() => {
+    if (open) redirect("/setup");
+  }, [open]);
+  if (open) return <p className="p-8 text-fg-muted">{t("shell.loading")}</p>;
+  return children;
+}
+
+function SettingsAlerts() {
+  return useMyActions().has(ALERT_READ) ? <AlertRules /> : <Workspace />;
+}
+
+function SettingsNotifications() {
+  return useMyActions().has(NOTIFICATION_SETTINGS_MANAGE) ? <ChatAdapterSettings /> : <Workspace />;
+}
+
+function SettingsUsage() {
+  return useMyActions().has(USAGE_READ) ? <Usage /> : <Workspace />;
+}
+
+/** The tabs later tasks add to the agent profile (oaf-ui#17: Triggers & API; oaf-ui#18: Tests). */
+const AGENT_EXTRA_TABS = [TRIGGERS_TAB, TESTS_TAB];
+
+/**
+ * The signed-in pages by path (placeholders until each module's screens land), each in the
+ * viewer's technical level from their onboarding profile (M15 rule 3).
+ */
+export function ShellRoutes({ path }: { path: string }) {
+  return (
+    <TechnicalLevelProvider>
+      <SignedInPage path={path} />
+    </TechnicalLevelProvider>
+  );
+}
+
+function SignedInPage({ path }: { path: string }) {
+  const { me, tenant } = useSession();
+  // A sign-in or sign-up form is not shown to somebody who is already signed in, and a credential
+  // that came in that link must still not be left in the address bar: the screen that would have
+  // scrubbed it is not the one being shown.
+  const redirected = path === "/sign-in" || path === "/sign-up";
+  useEffect(() => {
+    // The query string as well as the fragment: an invitation can arrive either way (see
+    // `useLinkToken`), and the screen that would have taken it out of the address is not the one
+    // being shown.
+    if (redirected && (window.location.hash || window.location.search))
+      window.history.replaceState(null, "", window.location.pathname);
+  }, [redirected]);
+
+  if (path === "/account") return <Profile />;
+  // Account → My notifications (Task 7d): the person's own Mattermost channels.
+  if (path === "/account/notifications") return <NotificationChannels />;
+  // The areas whose screens have landed. The rest still answer with their placeholder, which is
+  // what `navItems` and `PlaceholderPage` below are for.
+  if (path === "/settings") return <Workspace />;
+  // Settings → Runs (oaf-ui#10): how long ended runs are kept.
+  if (path === "/settings/runs") return <RunSettings />;
+  // Settings → Alerts (P2-10c), for whoever holds `alert.read` (admins and up). Anybody else gets
+  // the workspace settings the address sits under, and the alert reads never start.
+  if (path === "/settings/alerts") return <SettingsAlerts />;
+  // Settings → Usage (P3-10a): usage by provider, agent and day, and the soft spend limits, for
+  // whoever holds `usage.read` (admins and up), gated the same way as Alerts.
+  if (path === "/settings/usage") return <SettingsUsage />;
+  // Settings → Notifications (Task 7d): the workspace's Mattermost adapter, for whoever holds
+  // `notification_settings.manage` (admins and up), gated the same way.
+  if (path === "/settings/notifications") return <SettingsNotifications />;
+  // Connections (P1-30, Phase 3 Task 2g): AI providers at `/connections`, and its other sections
+  // (services, MCP servers, OAuth apps, extensions) at the addresses under it.
+  if (path === "/connections" || path.startsWith("/connections/")) return <Connections path={path} />;
+  // Agents (S37): the list, "try an agent" as the way to a new one until the builder lands
+  // (oaf-ui#14), and one agent's page with its chat. `/agents/new` before the pattern, which would
+  // otherwise read "new" as an agent id.
+  if (path === "/agents") return <AgentsList />;
+  if (path === "/agents/new") return <TryAgent />;
+  // The agent builder (Phase 3 Task 8c): before the profile's pattern, which would read "build" as
+  // an agent id.
+  if (path === "/agents/build") return <AgentBuildStart />;
+  const buildingAgent = /^\/agents\/build\/([^/]+)$/.exec(path);
+  if (buildingAgent) return <AgentBuilder key={buildingAgent[1]} conversationId={decodeURIComponent(buildingAgent[1])} />;
+  const agent = /^\/agents\/([^/]+)$/.exec(path);
+  if (agent) return <AgentProfile key={agent[1]} agentId={decodeURIComponent(agent[1])} extraTabs={AGENT_EXTRA_TABS} />;
+  // Workflows (Phase 4 Task 6): the list, and one workflow in the editor.
+  if (path === "/workflows") return <WorkflowList />;
+  // The workflow builder (Phase 4 Task 8c): before the editor's pattern, which would read "build" as
+  // a workflow id.
+  if (path === "/workflows/build") return <WorkflowBuildStart />;
+  const building = /^\/workflows\/build\/([^/]+)$/.exec(path);
+  if (building) return <WorkflowBuilder key={building[1]} conversationId={decodeURIComponent(building[1])} />;
+  const workflow = /^\/workflows\/([^/]+)$/.exec(path);
+  if (workflow) return <WorkflowEditor key={workflow[1]} workflowId={decodeURIComponent(workflow[1])} />;
+  // Runs (S37 narrows oaf-ui#9): the list, and one run.
+  if (path === "/runs") return <RunsList />;
+  // Pending actions (oaf-ui#10) live under Runs, before the run pattern, which would otherwise read
+  // "pending" as a run id.
+  if (path === "/runs/pending") return <PendingActions />;
+  const pending = /^\/runs\/pending\/([^/]+)$/.exec(path);
+  if (pending) return <PendingActionPage key={pending[1]} actionId={decodeURIComponent(pending[1])} />;
+  const run = /^\/runs\/([^/]+)$/.exec(path);
+  if (run) return <RunPage runId={decodeURIComponent(run[1])} />;
+  // Operator console → Maintenance (P2-9e): the last upgrade check. Read-only; the API refuses
+  // anybody but the operator with a recent second factor. Somebody who is not the operator gets
+  // what a role-gated entry gives everyone outside the role (Buyers outside a publisher
+  // workspace): the path is not one of their navigation entries, so it falls through to Home
+  // below, and the screen and its read never start.
+  if (path === "/operator/maintenance" && me.is_operator) return <Maintenance />;
+  // Operator console → Run limits (oaf-ui#10, G37), gated the same way.
+  if (path === "/operator/run-limits" && me.is_operator) return <RunCap />;
+  // The rest of the operator console (P2-10c), gated the same way: platform health and telemetry.
+  if (path === "/operator/health" && me.is_operator) return <PlatformHealth />;
+  if (path === "/operator/telemetry" && me.is_operator) return <Telemetry />;
+  // Operator console → Chat notifications: in no menu, and says Telegram is not available yet (oaf-api#534).
+  if (path === "/operator/notifications" && me.is_operator) return <TelegramUnavailable />;
+  // Operator console → Trust policy (Phase 3 Task 2g): the roots extension signatures are checked against.
+  if (path === "/operator/trust" && me.is_operator) return <TrustPolicy />;
+  // Verification and reset work the same signed in as signed out — both call operations that need
+  // no session — so following one of those links lands on the screen that does the work rather
+  // than on a home page that silently drops it.
+  if (path === "/verify-email") return <VerifyEmail />;
+  if (path === "/reset-password") return <ResetPassword />;
+
+  const items = navItems(tenant.is_publisher, me.is_operator);
+  const item = items.find((i) => isActive(i, redirected ? "/" : path)) ?? items[0];
+  // Home (M15, phase 3) is the assistant's place, and where every path that is not one of this
+  // person's entries falls through to.
+  if (item.id === "home") return <Home />;
+  return <PlaceholderPage id={item.id} />;
+}

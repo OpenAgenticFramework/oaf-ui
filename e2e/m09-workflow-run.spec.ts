@@ -1,0 +1,149 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * The workflow run view in a real browser (oaf-ui#26, phase 4 Task 7; exit check E1): a run of a
+ * workflow with a webhook trigger, an agent node, a branch, an approval and an output lights up on the
+ * canvas and is inspected node by node; a past run opens read-only in the same view; a summary-only run
+ * says its data was not kept; every state carries its icon and its words; and axe in both themes.
+ *
+ * `?workflow_run` plants the runs; their ids are read from `window.__oafWorkflowRuns` (the harness
+ * rebuilds the same fake, with the same ids, on every load).
+ */
+import { expect, test, type Page } from "@playwright/test";
+import { axe, AXE_SWEEP_BUDGET_MS, inTheme, settled } from "./helpers";
+
+const HARNESS = "/ds-gallery.html";
+type Ids = { live: string; past: string; summary: string; waiting: string; waitingAction: string };
+const NODES = ["intake", "triage", "urgent", "sign_off", "notify", "reply"];
+
+async function ids(page: Page): Promise<Ids> {
+  await page.goto(`${HARNESS}?screens&workflow_run&at=${encodeURIComponent("/runs")}`);
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+  return page.evaluate(() => (window as unknown as { __oafWorkflowRuns: Ids }).__oafWorkflowRuns);
+}
+
+async function openRun(page: Page, runId: string, query = "&theme=light") {
+  await page.goto(`${HARNESS}?screens&workflow_run${query}&at=${encodeURIComponent(`/runs/${runId}`)}`);
+  await expect(page.getByRole("heading", { name: "Steps", exact: true })).toBeVisible();
+  await expect(page.getByTestId("run-canvas").locator("[data-node][data-state]")).toHaveCount(NODES.length);
+}
+
+const frame = (page: Page, node: string) => page.getByTestId("run-canvas").locator(`[data-node="${node}"][data-state]`);
+
+async function frameStates(page: Page): Promise<Record<string, string | null>> {
+  const out: Record<string, string | null> = {};
+  for (const node of NODES) out[node] = await frame(page, node).getAttribute("data-state");
+  return out;
+}
+
+const panel = (page: Page, node: string) => page.getByRole("region", { name: `Step ${node}` });
+
+test("test_exit_check_run_lights_up_and_each_node_opens", async ({ page }) => {
+  test.setTimeout(60_000);
+  const { live } = await ids(page);
+  await openRun(page, live);
+  // It moves on screen, one poll at a time, to the end: every node done but the branch not taken.
+  await expect(frame(page, "intake")).toHaveAttribute("data-state", /running|done/, { timeout: 15_000 });
+  await expect(frame(page, "notify")).toHaveAttribute("data-state", "done", { timeout: 30_000 });
+  expect(await frameStates(page)).toEqual({ intake: "done", triage: "done", urgent: "done", sign_off: "done", notify: "done", reply: "skipped" });
+  await expect(page.getByTestId("run-status")).toHaveAttribute("data-run-status", "succeeded");
+
+  // Each node opens from the canvas itself, by a click on it.
+  for (const node of NODES) {
+    await frame(page, node).click();
+    await expect(panel(page, node)).toBeVisible();
+  }
+  await frame(page, "triage").click();
+  const triage = panel(page, "triage");
+  await expect(triage.getByTestId("node-tokens")).toHaveText("212 tokens");
+  await expect(triage.getByTestId("node-retries")).toHaveText("1");
+  await expect(triage.getByTestId("node-attempt")).toHaveCount(2);
+  await expect(triage.getByTestId("node-attempt").first()).toContainText("The step took longer than its time limit.");
+  await triage.getByTestId("node-attempt").nth(1).getByText("Output").click();
+  await expect(triage.getByTestId("node-attempt").nth(1).locator("details", { hasText: "Output" }).locator("pre")).toContainText('"priority": "high"');
+  await expect(triage.getByTestId("node-log")).toContainText("Asking the model to sort the ticket");
+
+  // And from the list view, by keyboard.
+  await page.getByRole("button", { name: "List", exact: true }).click();
+  const open = page.getByRole("region", { name: /^Outline of/ }).getByRole("button", { name: "Open step notify" });
+  await open.focus();
+  await page.keyboard.press("Enter");
+  await expect(panel(page, "notify")).toBeVisible();
+});
+
+test("a node waiting for a person links to its pending action", async ({ page }) => {
+  const { waiting, waitingAction } = await ids(page);
+  await openRun(page, waiting);
+  await expect(frame(page, "sign_off")).toHaveAttribute("data-state", "waiting_for_person");
+  await frame(page, "sign_off").click();
+  await panel(page, "sign_off").getByTestId("node-pending-action").click();
+  await expect(page).toHaveURL(new RegExp(`/runs/pending/${waitingAction}$`));
+  await expect(page.getByRole("heading", { level: 1, name: "Approve the urgent ticket" })).toBeVisible();
+});
+
+test("test_past_run_opens_read_only_identically", async ({ page }) => {
+  const { past } = await ids(page);
+  await openRun(page, past);
+  expect(await frameStates(page)).toEqual({ intake: "done", triage: "done", urgent: "done", sign_off: "done", notify: "done", reply: "skipped" });
+  // Read-only: nothing to cancel, nothing to drag or connect.
+  await expect(page.getByRole("button", { name: /Cancel/ })).toHaveCount(0);
+  await expect(page.getByTestId("run-canvas").locator(".oaf-canvas")).toHaveAttribute("data-mode", "run");
+  await expect(page.getByTestId("run-canvas").locator(".react-flow__node.draggable")).toHaveCount(0);
+  // A drag pans the view at most; the node keeps its place in the graph.
+  const node = page.getByTestId("run-canvas").locator('.react-flow__node[data-id="triage"]');
+  const before = await node.getAttribute("style");
+  await frame(page, "triage").dragTo(page.getByTestId("run-canvas"), { targetPosition: { x: 20, y: 20 } });
+  expect(await node.getAttribute("style")).toEqual(before);
+  await frame(page, "triage").click();
+  await expect(panel(page, "triage").getByTestId("node-tokens")).toHaveText("212 tokens");
+});
+
+test("test_summary_only_run_says_data_not_kept", async ({ page }) => {
+  const { summary } = await ids(page);
+  await openRun(page, summary);
+  await frame(page, "triage").click();
+  const triage = panel(page, "triage");
+  await expect(triage.getByTestId("node-data-not-kept")).toContainText("Data not kept");
+  await expect(triage.getByTestId("node-attempt")).toHaveCount(2);
+  await expect(triage.getByText("Input", { exact: true })).toHaveCount(0);
+  await expect(triage.getByText("Output", { exact: true })).toHaveCount(0);
+  await expect(triage.getByTestId("node-log")).toHaveCount(0);
+});
+
+test("test_state_shown_with_icon_and_label_not_colour_alone[run]", async ({ page }) => {
+  const { waiting } = await ids(page);
+  await openRun(page, waiting);
+  await expect(frame(page, "sign_off")).toHaveAttribute("data-state", "waiting_for_person");
+  const words: Record<string, string> = { done: "Done", skipped: "Skipped", waiting: "Waiting", waiting_for_person: "Waiting for a person" };
+  for (const [node, state] of Object.entries(await frameStates(page))) {
+    const badge = frame(page, node).locator(`span[data-state="${state}"]`);
+    await expect(badge, node).toHaveText(words[state!]);
+    await expect(badge.locator("svg[data-icon]"), node).toHaveCount(1);
+  }
+});
+
+test("running nodes do not animate under reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { live } = await ids(page);
+  await openRun(page, live);
+  const icon = page.locator('[data-state="running"] svg[data-icon]').first();
+  await expect(icon).toBeVisible({ timeout: 15_000 });
+  expect(await icon.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`test_workflow_run_view_passes_axe (${theme})`, async ({ page }) => {
+    test.setTimeout(AXE_SWEEP_BUDGET_MS);
+    await page.emulateMedia({ colorScheme: theme });
+    const { waiting, summary } = await ids(page);
+    for (const runId of [waiting, summary]) {
+      await openRun(page, runId, `&theme=${theme}`);
+      await inTheme(page, theme);
+      await frame(page, "triage").click();
+      await expect(panel(page, "triage")).toBeVisible();
+      await settled(page);
+      expect(await axe(page)).toEqual([]);
+    }
+  });
+}

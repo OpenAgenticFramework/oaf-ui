@@ -1,0 +1,52 @@
+{
+  "en": {
+    "errors": {
+      "graph": {
+        "connection_does_not_fit": "This step's connection does not fit its tool. Choose a connection of the kind the tool needs."
+      }
+    },
+    "step_connection": {
+      "choose_tool": "Choose a tool",
+      "tool_option": "{name} ({id})",
+      "tool_version": "{id}, version {version}",
+      "none": "None",
+      "option": "{name} — {kind}",
+      "chosen": "The chosen connection",
+      "unseen": "A connection you cannot see",
+      "unavailable": "Your connections could not be read, so they are not listed here.",
+      "takes_none": "This tool takes no connection.",
+      "needs_one": "This tool needs a connection: {kind}.",
+      "none_fit": "This tool needs a connection you do not have yet: {kind}.",
+      "http_none": "With no connection, this step cannot reach any site.",
+      "http_path": "Under “fields” in the arguments, use “path” as an expression, such as \"path\": \"'/v1/items'\". The address comes from the connection.",
+      "no_requests": "This connection allows no requests yet, so this step will fail. Add the requests it may make in its settings.",
+      "open_connections": "Open the connections",
+      "at_step": "{step}: {problem}"
+    }
+  },
+  "es": {
+    "errors": {
+      "graph": {
+        "connection_does_not_fit": "La conexión de este paso no sirve para su herramienta. Elige una conexión del tipo que la herramienta necesita."
+      }
+    },
+    "step_connection": {
+      "choose_tool": "Elige una herramienta",
+      "tool_option": "{name} ({id})",
+      "tool_version": "{id}, versión {version}",
+      "none": "Ninguna",
+      "option": "{name} — {kind}",
+      "chosen": "La conexión elegida",
+      "unseen": "Una conexión que no puedes ver",
+      "unavailable": "No se pudieron leer tus conexiones, así que no aparecen aquí.",
+      "takes_none": "Esta herramienta no usa ninguna conexión.",
+      "needs_one": "Esta herramienta necesita una conexión: {kind}.",
+      "none_fit": "Esta herramienta necesita una conexión que aún no tienes: {kind}.",
+      "http_none": "Sin conexión, este paso no puede llegar a ningún sitio.",
+      "http_path": "En «fields», en los argumentos, usa «path» como expresión, por ejemplo \"path\": \"'/v1/items'\". La dirección la pone la conexión.",
+      "no_requests": "Esta conexión aún no permite ninguna petición, así que este paso fallará. Añade las peticiones que puede hacer en su configuración.",
+      "open_connections": "Abrir las conexiones",
+      "at_step": "{step}: {problem}"
+    }
+  }
+}

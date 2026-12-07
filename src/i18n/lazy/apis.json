@@ -1,0 +1,78 @@
+{
+  "en": {
+    "apis": {
+      "add": "Add an API",
+      "add_body": "Each operation you pick becomes a tool that agents and workflows can use.",
+      "from_catalogue": "From the catalogue",
+      "from_description": "From a description",
+      "imported_title": "Added APIs",
+      "empty_title": "No APIs added yet",
+      "empty_body": "Add an API to give agents tools that call it, such as listing an organization's repositories on GitHub.",
+      "operations_count": "{count} operation(s)",
+      "public_only": "Public data only",
+      "through_connection": "Through a connection",
+      "catalogue_empty": "The catalogue has no API to offer here.",
+      "pick_entry": "API",
+      "operations": "Operations",
+      "operations_hint": "Pick only what the agent needs.",
+      "needs_connection": "Needs a connection",
+      "already_added": "Already added",
+      "writes": "Changes data",
+      "connection": "Connection",
+      "connection_hint": "Leave it empty to reach public data only. An operation that needs a connection can be picked once one is chosen.",
+      "no_connection": "No connection: public data only",
+      "submit": "Add as tools",
+      "added": "Added {count} operation(s) of {title} as tools.",
+      "url": "Address of the description",
+      "url_hint": "An OpenAPI description, as JSON or YAML, at an https address.",
+      "name": "Name",
+      "preview": "Show the operations",
+      "previewed": "{title} on {host}",
+      "not_importable": "Cannot be added",
+      "reads": "Only reads"
+    },
+    "connections": {
+      "section": {
+        "apis": "APIs"
+      }
+    }
+  },
+  "es": {
+    "apis": {
+      "add": "Añadir una API",
+      "add_body": "Cada operación que elijas se convierte en una herramienta que pueden usar los agentes y los flujos.",
+      "from_catalogue": "Del catálogo",
+      "from_description": "De una descripción",
+      "imported_title": "APIs añadidas",
+      "empty_title": "Aún no hay APIs añadidas",
+      "empty_body": "Añade una API para dar a los agentes herramientas que la llamen, como listar los repositorios de una organización en GitHub.",
+      "operations_count": "{count} operación(es)",
+      "public_only": "Solo datos públicos",
+      "through_connection": "Con una conexión",
+      "catalogue_empty": "El catálogo no tiene ninguna API que ofrecer aquí.",
+      "pick_entry": "API",
+      "operations": "Operaciones",
+      "operations_hint": "Elige solo lo que el agente necesita.",
+      "needs_connection": "Necesita una conexión",
+      "already_added": "Ya añadida",
+      "writes": "Cambia datos",
+      "connection": "Conexión",
+      "connection_hint": "Déjala vacía para llegar solo a datos públicos. Una operación que necesita una conexión se puede elegir cuando hayas elegido una.",
+      "no_connection": "Sin conexión: solo datos públicos",
+      "submit": "Añadir como herramientas",
+      "added": "Se añadieron {count} operación(es) de {title} como herramientas.",
+      "url": "Dirección de la descripción",
+      "url_hint": "Una descripción OpenAPI, en JSON o YAML, en una dirección https.",
+      "name": "Nombre",
+      "preview": "Mostrar las operaciones",
+      "previewed": "{title} en {host}",
+      "not_importable": "No se puede añadir",
+      "reads": "Solo lee"
+    },
+    "connections": {
+      "section": {
+        "apis": "APIs"
+      }
+    }
+  }
+}

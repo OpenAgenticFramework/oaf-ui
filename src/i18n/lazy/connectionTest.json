@@ -1,0 +1,42 @@
+{
+  "en": {
+    "connection_test": {
+      "reason": {
+        "rejected": "The service refused the key or password. Check it and try again.",
+        "unreachable": "The service did not answer, or its address is not allowed. Check the address, then try again.",
+        "unexpected_status": "The service answered, but not as expected. Check the address.",
+        "no_test": "This kind of connection cannot be tested. It is saved.",
+        "no_secret": "This connection has no key yet."
+      },
+      "key_not_checked": {
+        "title": "{name} answered, but its key was not checked",
+        "badge": "Key not checked",
+        "body": "Reached the service; the key was not checked. The test asked an address that answers without a key, so it cannot tell a right key from a wrong one. The test asks the first GET request in the list of requests this connection may make: make that one a request that needs the key, then test again.",
+        "body_basic": "Reached the service; the password was not checked. Its address answers without one, so this test cannot tell a right password from a wrong one. Add the connection again with the address of a page that needs the password.",
+        "notice": "{name} answered, but its key was not checked: the test address answers without a key. The test asks the first GET request in the list of requests it may make: make that one a request that needs the key, then test again.",
+        "notice_basic": "{name} answered, but its password was not checked: the address answers without one. Add the connection again with the address of a page that needs the password.",
+        "test_again": "Test again"
+      }
+    }
+  },
+  "es": {
+    "connection_test": {
+      "reason": {
+        "rejected": "El servicio rechazó la clave o la contraseña. Revísala e inténtalo de nuevo.",
+        "unreachable": "El servicio no respondió o su dirección no está permitida. Revisa la dirección e inténtalo de nuevo.",
+        "unexpected_status": "El servicio respondió, pero no como se esperaba. Revisa la dirección.",
+        "no_test": "Este tipo de conexión no se puede probar. Está guardada.",
+        "no_secret": "Esta conexión aún no tiene clave."
+      },
+      "key_not_checked": {
+        "title": "{name} respondió, pero su clave no se comprobó",
+        "badge": "Clave sin comprobar",
+        "body": "Se llegó al servicio; la clave no se comprobó. La prueba pidió una dirección que responde sin clave, así que no distingue una clave correcta de una incorrecta. La prueba hace la primera petición GET de la lista de peticiones que puede hacer esta conexión: haz que esa sea una petición que necesite la clave y vuelve a probar.",
+        "body_basic": "Se llegó al servicio; la contraseña no se comprobó. Su dirección responde sin contraseña, así que esta prueba no distingue una contraseña correcta de una incorrecta. Vuelve a añadir la conexión con la dirección de una página que necesite la contraseña.",
+        "notice": "{name} respondió, pero su clave no se comprobó: la dirección de prueba responde sin clave. La prueba hace la primera petición GET de la lista de peticiones que puede hacer: haz que esa sea una petición que necesite la clave y vuelve a probar.",
+        "notice_basic": "{name} respondió, pero su contraseña no se comprobó: la dirección responde sin contraseña. Vuelve a añadir la conexión con la dirección de una página que necesite la contraseña.",
+        "test_again": "Volver a probar"
+      }
+    }
+  }
+}

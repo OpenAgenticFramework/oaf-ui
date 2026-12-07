@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * The workflow run on M16's canvas in `"run"` mode (oaf-ui#26): the run's pinned graph, every node in
+ * its state, read-only. One click on a node opens its panel; the list view (the canvas outline, in run
+ * mode) is the keyboard and screen-reader path to the same panels (ADR 0008 point 5).
+ *
+ * The canvas redraws only the nodes whose state changed (`Canvas`' node cache), so a run that sends
+ * tens of events a second over hundreds of nodes keeps its frame time (`measurements/canvas-large-graph.md`).
+ */
+import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore } from "react";
+import { Canvas, CanvasOutline, DefaultNodeContent, type CanvasNodeContentProps, type CanvasTarget, type NodeKind, type WorkflowGraph } from "../../ds/canvas";
+import { StatusBadge, type RunNodeState } from "../../ds/patterns/StatusBadge";
+import { Button } from "../../ds/components/button";
+import { useT } from "../../i18n";
+
+type Progress = Readonly<Record<string, { done: number; total: number }>>;
+
+/**
+ * Each per-item node's "n of m", held outside React's props so that a change to one node's count
+ * redraws that node alone: a node reads its own entry through `useSyncExternalStore`, and the store
+ * tells only the nodes whose entry changed (the canvas's node cache keeps the rest as they were).
+ */
+class ProgressStore {
+  private current: Progress = {};
+  private readonly listeners = new Map<string, Set<() => void>>();
+  set(next: Progress): void {
+    const prev = this.current;
+    this.current = next;
+    for (const id of new Set([...Object.keys(prev), ...Object.keys(next)])) {
+      if (this.key(prev, id) !== this.key(next, id)) for (const l of this.listeners.get(id) ?? []) l();
+    }
+  }
+  private key(p: Progress, id: string): string {
+    const v = p[id];
+    return v ? `${v.done}/${v.total}` : "";
+  }
+  get(id: string): string {
+    return this.key(this.current, id);
+  }
+  subscribe(id: string, listener: () => void): () => void {
+    const set = this.listeners.get(id) ?? new Set();
+    set.add(listener);
+    this.listeners.set(id, set);
+    return () => set.delete(listener);
+  }
+}
+
+const ProgressContext = createContext<ProgressStore | null>(null);
+/** Whether the run has ended: a node it never reached then reads "Not reached", not "Waiting". */
+const OverContext = createContext(false);
+
+/** A run node's inside: the default one, and its items so far while it is running once per item. */
+function RunNodeContent(props: CanvasNodeContentProps) {
+  const t = useT();
+  const store = useContext(ProgressContext);
+  const id = props.node.id;
+  const subscribe = useCallback((l: () => void) => store?.subscribe(id, l) ?? (() => {}), [store, id]);
+  const value = useSyncExternalStore(subscribe, () => store?.get(id) ?? "");
+  const [done, total] = value ? value.split("/").map(Number) : [0, 0];
+  const over = useContext(OverContext);
+  const unreached = over && props.state === "waiting";
+  return (
+    <div className="grid gap-1">
+      <DefaultNodeContent {...props} state={unreached ? undefined : props.state} />
+      {unreached && <StatusBadge state="waiting" label={t("runs.workflow.not_reached")} />}
+      {value && props.state === "running" && (
+        <span data-testid="node-items" className="text-xs text-fg-muted">
+          {t("runs.workflow.items_progress", { done, total })}
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function RunCanvas(props: {
+  graph: WorkflowGraph;
+  kinds: readonly NodeKind[];
+  states: Readonly<Record<string, RunNodeState>>;
+  /** Per-item nodes still running: items ended well of items known. */
+  progress?: Progress;
+  label: string;
+  /** The run has ended (nodes it never reached say so). */
+  over?: boolean;
+  onOpenNode(nodeId: string): void;
+}) {
+  const t = useT();
+  const [view, setView] = useState<"drawing" | "list">("drawing");
+  const [store] = useState(() => new ProgressStore());
+  const progress = props.progress;
+  useEffect(() => store.set(progress ?? {}), [store, progress]);
+  const { onOpenNode } = props;
+  // Stable while the host's callback is, so a poll that changes one node's state redraws only it.
+  const onOpen = useCallback((target: CanvasTarget) => {
+    if (target.type === "node") onOpenNode(target.id);
+  }, [onOpenNode]);
+  const shared = { graph: props.graph, kinds: props.kinds, mode: "run" as const, states: props.states, onOpen, label: props.label, nodeComponent: RunNodeContent };
+  return (
+    <ProgressContext.Provider value={store}>
+    <OverContext.Provider value={props.over ?? false}>
+    <div className="grid gap-2">
+      <div role="group" aria-label={t("runs.workflow.view_label")} className="flex gap-2">
+        <Button size="sm" variant={view === "drawing" ? "primary" : "secondary"} aria-pressed={view === "drawing"} onClick={() => setView("drawing")}>
+          {t("runs.workflow.view_drawing")}
+        </Button>
+        <Button size="sm" variant={view === "list" ? "primary" : "secondary"} aria-pressed={view === "list"} onClick={() => setView("list")}>
+          {t("runs.workflow.view_list")}
+        </Button>
+      </div>
+      {view === "drawing" ? (
+        <div className="h-[480px]" data-testid="run-canvas">
+          <Canvas {...shared} />
+        </div>
+      ) : (
+        <CanvasOutline {...shared} />
+      )}
+    </div>
+    </OverContext.Provider>
+    </ProgressContext.Provider>
+  );
+}

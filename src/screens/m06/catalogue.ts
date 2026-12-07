@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * The catalogues the profile picks from: providers and their models (M04), tools (M05), and the
+ * workspace's members (M01, for the lock holder's name). Each is read once per screen and cached
+ * under the key the other screens use for the same read.
+ */
+import { useQuery } from "@tanstack/react-query";
+import { MAX_PAGES as WALK_MAX_PAGES, walkPages } from "../../api/paging";
+import { useApi } from "../../api/react";
+import type { components } from "../../api/schema";
+import { modelsKey, PROVIDERS_KEY } from "./TryAgent";
+
+export type ToolSummary = components["schemas"]["ToolSummary"];
+export type Member = components["schemas"]["Member"];
+
+/** Every list here takes the kernel's page parameters (1..200). */
+const PAGE = 100;
+
+export function useProviders() {
+  const client = useApi();
+  return useQuery({
+    queryKey: PROVIDERS_KEY,
+    queryFn: () =>
+      walkPages(async (cursor) => {
+        const { data, error } = await client.GET("/v1/providers", { params: { query: { limit: PAGE, cursor } } });
+        if (!data) throw error;
+        return data;
+      }),
+  });
+}
+
+export function useProviderModels(providerId: string | null) {
+  const client = useApi();
+  return useQuery({
+    queryKey: modelsKey(providerId ?? ""),
+    enabled: providerId !== null && providerId !== "",
+    queryFn: () =>
+      walkPages(async (cursor) => {
+        const { data, error } = await client.GET("/v1/providers/{provider_id}/models", {
+          params: { path: { provider_id: providerId! }, query: { limit: PAGE, cursor } },
+        });
+        if (!data) throw error;
+        return data;
+      }, WALK_MAX_PAGES),
+  });
+}
+
+export const TOOLS_KEY = ["tools"] as const;
+
+export function useTools() {
+  const client = useApi();
+  return useQuery({
+    queryKey: TOOLS_KEY,
+    queryFn: () =>
+      walkPages(async (cursor) => {
+        const { data, error } = await client.GET("/v1/tools", { params: { query: { limit: PAGE, cursor } } });
+        if (!data) throw error;
+        return data;
+      }),
+  });
+}
+
+export const MEMBERS_KEY = ["members"] as const;
+
+/**
+ * The workspace's members by user id. Only the lock banner asks, and only for a name: a refusal (a
+ * role that may not list members) leaves the banner with "another member" rather than an id.
+ */
+export function useMemberNames(enabled: boolean) {
+  const client = useApi();
+  return useQuery({
+    queryKey: MEMBERS_KEY,
+    enabled,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const members = await walkPages(async (cursor) => {
+        const { data, error } = await client.GET("/v1/members", { params: { query: { limit: PAGE, cursor } } });
+        if (!data) throw error;
+        return data;
+      });
+      return new Map(members.map((m: Member) => [m.user_id, m.name]));
+    },
+  });
+}

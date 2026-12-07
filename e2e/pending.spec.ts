@@ -1,0 +1,133 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * Pending actions, run retention and the operator's run limits in a real browser (oaf-ui#10),
+ * against `FakeApi` through the development harness.
+ *
+ * `?pending` plants a run waiting on a tool approval (`pact_tool`), an action the signed-in person
+ * created (`pact_mine`), one somebody else created (`pact_other`) and one already approved.
+ */
+import { expect, test, type Page } from "@playwright/test";
+import { axe, inTheme, settled } from "./helpers";
+
+const HARNESS = "/ds-gallery.html";
+const CODE = "123456";
+
+async function visit(page: Page, at: string, query = "") {
+  await page.goto(`${HARNESS}?screens&pending&at=${encodeURIComponent(at)}${query}`);
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+}
+
+/** As the operator, answering the step-up the first operator call asks for (see operator2.spec.ts). */
+async function visitAsOperator(page: Page, at: string, query = "") {
+  await page.goto(`${HARNESS}?screens&operator&at=${encodeURIComponent(at)}${query}`);
+  const dialog = page.getByRole("dialog", { name: "Confirm it's you" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel("Code").fill(CODE);
+  await dialog.getByRole("button", { name: "Confirm" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+}
+
+test("approve_pending_action_with_comment_resumes_run", async ({ page }) => {
+  test.setTimeout(90_000);
+  await visit(page, "/runs", "&theme=light");
+  await page.getByRole("link", { name: "Pending actions" }).click();
+  await expect(page.getByRole("heading", { name: "Pending actions", level: 1 })).toBeVisible();
+  // Open ones first: the approved one is not in the default view.
+  await expect(page.getByText("Send last week's summary")).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Send the weekly report by email" }).click();
+  await page.getByRole("button", { name: "Approve" }).click();
+  const dialog = page.getByRole("dialog", { name: "Approve this?" });
+  await dialog.getByLabel("Comment (optional)").fill("Twelve is fine.");
+  await dialog.getByRole("button", { name: "Approve" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("status")).toContainText("Approved. The run it was holding goes on.");
+  await expect(page.getByTestId("pending-comment")).toHaveText("Twelve is fine.");
+
+  // The run it held goes on to the end.
+  await page.getByRole("link", { name: "run_1" }).click();
+  await expect(page.getByTestId("run-status")).toHaveAttribute("data-run-status", "succeeded", { timeout: 60_000 });
+});
+
+test("own_pending_action_cannot_be_answered", async ({ page }) => {
+  await visit(page, "/runs/pending", "&theme=light");
+  await page.getByRole("link", { name: "Publish Report bot" }).click();
+  await expect(page.getByTestId("pending-self-note")).toContainText("You cannot answer a pending action you created.");
+  await expect(page.getByRole("button", { name: "Approve" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Reject" })).toBeDisabled();
+  const calls = await page.evaluate(() => (window as unknown as { __oafRequests(): string[] }).__oafRequests());
+  expect(calls.filter((c) => c.startsWith("POST /v1/pending-actions"))).toEqual([]);
+});
+
+test("second_answer_shows_already_answered", async ({ page }) => {
+  await visit(page, "/runs/pending/pact_other", "&theme=light");
+  await page.getByRole("button", { name: "Reject" }).click();
+  const dialog = page.getByRole("dialog", { name: "Reject this?" });
+  await expect(dialog).toBeVisible();
+  // Somebody else answers while the dialog is open.
+  await page.evaluate(() => (window as unknown as { __oafAnswerElsewhere(id: string): void }).__oafAnswerElsewhere("pact_other"));
+  await dialog.getByRole("button", { name: "Reject" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("This pending action has already been answered.");
+  await dialog.getByRole("button", { name: "Got it" }).click();
+  await expect(page.getByTestId("pending-answer")).toContainText("usr_other");
+});
+
+test("retention_out_of_range_shows_message", async ({ page }) => {
+  await visit(page, "/settings", "&theme=light");
+  await page.getByRole("link", { name: "Run settings" }).click();
+  const field = page.getByLabel("Keep ended runs for (days)");
+  await expect(field).toHaveValue("30");
+  await field.fill("400");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("alert")).toContainText("Retention must be within the range this installation allows.");
+});
+
+test("operator_sets_workspace_run_cap", async ({ page }) => {
+  await visitAsOperator(page, "/operator/run-limits", "&theme=light");
+  await expect(page.getByRole("heading", { name: "Run limits", level: 1 })).toBeVisible();
+  const section = page.getByRole("region", { name: "A workspace's limit" });
+  await section.getByRole("combobox", { name: "Workspace" }).click();
+  await page.getByRole("option", { name: "Beta Labs" }).click();
+  await section.getByLabel("Runs at once").fill("25");
+  await section.getByRole("button", { name: "Set limit" }).click();
+  const dialog = page.getByRole("dialog", { name: "Change Beta Labs's limit?" });
+  await dialog.getByRole("button", { name: "Change limit" }).click();
+  await expect(section.getByRole("status")).toHaveText("Beta Labs may now have 25 runs at once.");
+  const calls = await page.evaluate(() => (window as unknown as { __oafRequests(): string[] }).__oafRequests());
+  expect(calls).toContain("PUT /v1/operator/workspaces/ten_2/run-cap");
+});
+
+test("test_every_screen_passes_axe (pending actions, run settings, run limits)", async ({ page }) => {
+  test.setTimeout(150_000);
+  for (const theme of ["light", "dark"] as const) {
+    for (const [at, ready] of [
+      ["/runs/pending", "Send the weekly report by email"],
+      ["/runs/pending/pact_tool", "The agent wants to call email.send with 12 recipients."],
+      ["/runs/pending/pact_mine", "You cannot answer a pending action you created. Somebody else in this workspace has to."],
+      ["/runs/pending/pact_done", "Fine by me."],
+      ["/settings/runs", "Run settings"],
+    ] as const) {
+      await visit(page, at, `&theme=${theme}`);
+      await expect(page.getByText(ready, { exact: true }).first()).toBeVisible();
+      await inTheme(page, theme);
+      await settled(page);
+      expect(await axe(page), `${theme} ${at}`).toEqual([]);
+    }
+    // The answer dialog, scanned on its own: the rest is hidden on purpose while it is open.
+    await visit(page, "/runs/pending/pact_tool", `&theme=${theme}`);
+    await inTheme(page, theme);
+    await page.getByRole("button", { name: "Approve" }).click();
+    await expect(page.getByRole("dialog", { name: "Approve this?" })).toBeVisible();
+    await settled(page);
+    expect(await axe(page, "[role=dialog]"), `${theme} approve dialog`).toEqual([]);
+
+    await visitAsOperator(page, "/operator/run-limits", `&theme=${theme}`);
+    await expect(page.getByRole("heading", { name: "Run limits", level: 1 })).toBeVisible();
+    await inTheme(page, theme);
+    await settled(page);
+    expect(await axe(page), `${theme} /operator/run-limits`).toEqual([]);
+  }
+});

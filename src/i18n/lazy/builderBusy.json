@@ -1,0 +1,14 @@
+{
+  "en": {
+    "builder_busy": {
+      "working": "The assistant is working on this…",
+      "approval": "Waiting for your approval"
+    }
+  },
+  "es": {
+    "builder_busy": {
+      "working": "El asistente está trabajando en esto…",
+      "approval": "Esperando tu aprobación"
+    }
+  }
+}

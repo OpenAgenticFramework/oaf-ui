@@ -1,0 +1,26 @@
+{
+  "en": {
+    "assistant_stopped": {
+      "model_failed": "The call to the AI model failed.",
+      "refused": "The AI provider refused the request ({status}).",
+      "provider_error": "The AI provider had an error ({status}).",
+      "unreachable": "The platform could not reach the AI provider ({code}).",
+      "try_again": "Try again",
+      "trying": "Trying again…",
+      "try_again_about": "Try again sends your last message again in a new conversation.",
+      "earlier_version": "This conversation was started on an earlier version of the platform, and the assistant can no longer continue it. Start a new conversation to go on."
+    }
+  },
+  "es": {
+    "assistant_stopped": {
+      "model_failed": "Falló la llamada al modelo de IA.",
+      "refused": "El proveedor de IA rechazó la solicitud ({status}).",
+      "provider_error": "El proveedor de IA tuvo un error ({status}).",
+      "unreachable": "La plataforma no pudo llegar al proveedor de IA ({code}).",
+      "try_again": "Intentar de nuevo",
+      "trying": "Intentando de nuevo…",
+      "try_again_about": "Intentar de nuevo envía otra vez tu último mensaje en una conversación nueva.",
+      "earlier_version": "Esta conversación se empezó en una versión anterior de la plataforma y el asistente ya no puede continuarla. Empieza una conversación nueva para seguir."
+    }
+  }
+}

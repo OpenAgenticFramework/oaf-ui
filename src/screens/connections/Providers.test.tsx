@@ -1,0 +1,265 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, test } from "vitest";
+import { FakeApi } from "../../api/fake";
+import { renderSignedIn } from "../harness";
+import Providers from "./Providers";
+
+const KEY = "sk-pasted-secret-value";
+
+/**
+ * Records every response body the client receives, so "the key appears in no response" can be
+ * measured here and not only in the browser. Reading `fake.requests` proves where the key went;
+ * only the responses prove the service did not hand it back.
+ */
+function recordResponses(fake: FakeApi): string[] {
+  const bodies: string[] = [];
+  const inner = fake.fetch;
+  const spy = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const response = await inner(input, init);
+    bodies.push(await response.clone().text());
+    return response;
+  };
+  Object.defineProperty(fake, "fetch", { value: spy, configurable: true });
+  return bodies;
+}
+
+test("lists the providers the workspace has, with what is known about each key", async () => {
+  const fake = new FakeApi();
+  fake.addProvider({ kind: "anthropic", name: "Anthropic prod", status: "ok", last_tested_at: new Date().toISOString() });
+  fake.addProvider({ kind: "ollama", name: "Local Ollama", base_url: "http://localhost:11434" }, null);
+  await renderSignedIn(fake, () => <Providers />);
+
+  expect(await screen.findByRole("heading", { name: "AI providers" })).toBeVisible();
+  const anthropic = screen.getByRole("row", { name: /Anthropic prod/ });
+  expect(within(anthropic).getByText("Key works")).toBeVisible();
+  const ollama = screen.getByRole("row", { name: /Local Ollama/ });
+  expect(within(ollama).getByText("No key needed")).toBeVisible();
+  expect(within(ollama).getByText("http://localhost:11434")).toBeVisible();
+});
+
+test("offers the assistant and an invitation to add one when there are none", async () => {
+  const fake = new FakeApi();
+  await renderSignedIn(fake, () => <Providers />);
+
+  expect(await screen.findByText("No AI providers yet")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Add a provider" })).toBeVisible();
+  // Empty or not, the page is still headed as the page it is.
+  expect(screen.getByRole("heading", { level: 1, name: "Connections" })).toBeVisible();
+});
+
+test("the page is named as its navigation entry is, with AI providers as a section of it", async () => {
+  const fake = new FakeApi();
+  fake.addProvider({ kind: "anthropic", name: "Anthropic prod", status: "ok", last_tested_at: new Date().toISOString() });
+  await renderSignedIn(fake, () => <Providers />);
+
+  expect(await screen.findByRole("heading", { level: 1, name: "Connections" })).toBeVisible();
+  const section = screen.getByRole("heading", { level: 2, name: "AI providers" });
+  expect(section).toBeVisible();
+  // Headed like every other section of a signed-in screen.
+  expect(section).toHaveClass("text-base", "font-semibold");
+  expect(screen.queryByRole("heading", { level: 1, name: "AI providers" })).toBeNull();
+});
+
+test("add_provider_key_tested_and_never_shown_again", async () => {
+  const fake = new FakeApi();
+  const responses = recordResponses(fake);
+  await renderSignedIn(fake, () => <Providers />);
+  const user = userEvent.setup();
+  await screen.findByRole("heading", { name: "AI providers" });
+
+  await user.click(screen.getByRole("button", { name: "Add a provider" }));
+  const dialog = await screen.findByRole("dialog");
+  await user.type(within(dialog).getByLabelText("Name"), "Anthropic prod");
+  await user.type(within(dialog).getByLabelText("API key"), KEY);
+  await user.click(within(dialog).getByRole("button", { name: "Add provider" }));
+
+  // It was stored, and the test the service ran is reported.
+  await waitFor(() => expect(fake.providers).toHaveLength(1));
+  expect(fake.providerKeys.get(fake.providers[0].id)).toBe(KEY);
+  expect(await screen.findByText(/Its key works and 3 models were found\./)).toBeVisible();
+
+  // The key went out exactly once, in the body of the call that stored it.
+  const carried = fake.requests.filter((r) => JSON.stringify(r.body ?? null).includes(KEY));
+  expect(carried).toHaveLength(1);
+  expect(`${carried[0].method} ${carried[0].path}`).toBe("POST /v1/providers");
+
+  // And it came back in nothing: not in a response, and not on the screen.
+  expect(responses.filter((b) => b.includes(KEY))).toEqual([]);
+  expect(document.body.textContent).not.toContain(KEY);
+  expect(screen.queryByDisplayValue(KEY)).toBeNull();
+});
+
+test("a key the provider refuses is added as failing, and the notice says so", async () => {
+  const fake = new FakeApi();
+  fake.rejectedKeys.add(KEY);
+  await renderSignedIn(fake, () => <Providers />);
+  const user = userEvent.setup();
+  await screen.findByRole("heading", { name: "AI providers" });
+
+  await user.click(screen.getByRole("button", { name: "Add a provider" }));
+  const dialog = await screen.findByRole("dialog");
+  await user.type(within(dialog).getByLabelText("Name"), "Wrong key");
+  await user.type(within(dialog).getByLabelText("API key"), KEY);
+  await user.click(within(dialog).getByRole("button", { name: "Add provider" }));
+
+  expect(await screen.findByText(/Wrong key is added, but the provider refused the key\./)).toBeVisible();
+  expect(screen.queryByText(/Its key works/)).toBeNull();
+  expect(fake.providers).toHaveLength(1);
+  expect(fake.providers[0].status).toBe("failing");
+  await waitFor(() => expect(screen.getByRole("row", { name: /Wrong key/ })).toHaveTextContent("Key refused"));
+});
+
+test("the form asks for an address only for the kinds that are addressed by one", async () => {
+  const fake = new FakeApi();
+  await renderSignedIn(fake, () => <Providers />);
+  const user = userEvent.setup();
+  await screen.findByRole("heading", { name: "AI providers" });
+
+  await user.click(screen.getByRole("button", { name: "Add a provider" }));
+  const dialog = await screen.findByRole("dialog");
+  // Anthropic is the first kind and is reached at its own published address.
+  expect(within(dialog).queryByLabelText("Address")).toBeNull();
+
+  await user.click(within(dialog).getByRole("combobox", { name: "Provider" }));
+  await user.click(await screen.findByRole("option", { name: "Ollama" }));
+  expect(within(dialog).getByLabelText("Address")).toBeVisible();
+  // Ollama needs no key, so no key field is shown for it either.
+  expect(within(dialog).queryByLabelText("API key")).toBeNull();
+  expect(within(dialog).getByText("This provider needs no key.")).toBeVisible();
+});
+
+test("Bedrock is not offered, because no key can be stored for it yet", async () => {
+  const fake = new FakeApi();
+  await renderSignedIn(fake, () => <Providers />);
+  const user = userEvent.setup();
+  await screen.findByRole("heading", { name: "AI providers" });
+
+  await user.click(screen.getByRole("button", { name: "Add a provider" }));
+  const dialog = await screen.findByRole("dialog");
+  await user.click(within(dialog).getByRole("combobox", { name: "Provider" }));
+  // The service refuses `bedrock` with `provider.kind_unsupported` until M10 signs SigV4, so a
+  // choice here could only ever end in that refusal.
+  expect(screen.queryByRole("option", { name: "AWS Bedrock" })).toBeNull();
+  expect(await screen.findByRole("option", { name: "Anthropic" })).toBeVisible();
+});
+
+test("create_secret_value_write_only: the replace-key form never shows a stored key", async () => {
+  const fake = new FakeApi();
+  const provider = fake.addProvider({ kind: "openai", name: "OpenAI", status: "ok" }, KEY);
+  const responses = recordResponses(fake);
+  await renderSignedIn(fake, () => <Providers />);
+  const user = userEvent.setup();
+  await screen.findByRole("heading", { name: "AI providers" });
+
+  await user.click(screen.getByRole("button", { name: "Actions for OpenAI" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Replace the key" }));
+  const dialog = await screen.findByRole("dialog");
+  const field = within(dialog).getByLabelText("API key");
+  // A value field is never filled from the server, and the read that opened this form carried none.
+  expect(field).toHaveValue("");
+  expect(responses.filter((b) => b.includes(KEY))).toEqual([]);
+
+  await user.type(field, "sk-the-replacement");
+  await user.click(within(dialog).getByRole("button", { name: "Replace the key" }));
+  await waitFor(() => expect(fake.providerKeys.get(provider.id)).toBe("sk-the-replacement"));
+  expect(document.body.textContent).not.toContain("sk-the-replacement");
+});
+
+test("testing a stored key reports what the provider answered", async () => {
+  const fake = new FakeApi();
+  fake.addProvider({ kind: "openai", name: "OpenAI" }, KEY);
+  await renderSignedIn(fake, () => <Providers />);
+  const user = userEvent.setup();
+  await screen.findByRole("heading", { name: "AI providers" });
+
+  await user.click(screen.getByRole("button", { name: "Actions for OpenAI" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Test the key" }));
+
+  expect(await screen.findByText("OpenAI answered, and 3 models were found.")).toBeVisible();
+  await waitFor(() => expect(screen.getByRole("row", { name: /OpenAI/ })).toHaveTextContent("Key works"));
+});
+
+test("a provider that has no key is still offered a test, and not a key replacement", async () => {
+  const fake = new FakeApi();
+  fake.addProvider({ kind: "ollama", name: "Local Ollama", base_url: "http://localhost:11434" }, null);
+  await renderSignedIn(fake, () => <Providers />);
+  const user = userEvent.setup();
+  await screen.findByRole("heading", { name: "AI providers" });
+
+  await user.click(screen.getByRole("button", { name: "Actions for Local Ollama" }));
+  expect(await screen.findByRole("menuitem", { name: "Edit" })).toBeVisible();
+  expect(screen.getByRole("menuitem", { name: "Test the key" })).toBeVisible();
+  expect(screen.queryByRole("menuitem", { name: "Replace the key" })).toBeNull();
+});
+
+test("removing a provider asks first, and says what the key loss means", async () => {
+  const fake = new FakeApi();
+  fake.addProvider({ kind: "openai", name: "OpenAI" }, KEY);
+  await renderSignedIn(fake, () => <Providers />);
+  const user = userEvent.setup();
+  await screen.findByRole("heading", { name: "AI providers" });
+
+  await user.click(screen.getByRole("button", { name: "Actions for OpenAI" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Remove" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog).toHaveTextContent("Remove OpenAI?");
+  expect(dialog).toHaveTextContent(/stored key is destroyed/);
+
+  await user.click(within(dialog).getByRole("button", { name: "Remove this provider" }));
+  await waitFor(() => expect(fake.providers).toEqual([]));
+  expect(await screen.findByText("No AI providers yet")).toBeVisible();
+  expect(fake.providerKeys.size).toBe(0);
+});
+
+test("a provider still in use is not removed, and the refusal says so", async () => {
+  const fake = new FakeApi();
+  const provider = fake.addProvider({ kind: "openai", name: "OpenAI" }, KEY);
+  fake.providersInUse.add(provider.id);
+  await renderSignedIn(fake, () => <Providers />);
+  const user = userEvent.setup();
+  await screen.findByRole("heading", { name: "AI providers" });
+
+  await user.click(screen.getByRole("button", { name: "Actions for OpenAI" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Remove" }));
+  await user.click(screen.getByRole("button", { name: "Remove this provider" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("This provider is still in use and cannot be removed.");
+  expect(fake.providers).toHaveLength(1);
+});
+
+test("renaming a provider sends only the fields that changed", async () => {
+  const fake = new FakeApi();
+  fake.addProvider({ kind: "openai", name: "OpenAI" }, KEY);
+  await renderSignedIn(fake, () => <Providers />);
+  const user = userEvent.setup();
+  await screen.findByRole("heading", { name: "AI providers" });
+
+  await user.click(screen.getByRole("button", { name: "Actions for OpenAI" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
+  const dialog = await screen.findByRole("dialog");
+  const name = within(dialog).getByLabelText("Name");
+  await user.clear(name);
+  await user.type(name, "OpenAI (billing)");
+  await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+  await waitFor(() => expect(fake.providers[0].name).toBe("OpenAI (billing)"));
+  expect(fake.requestsTo(`/v1/providers/${fake.providers[0].id}`, "PATCH")[0].body).toEqual({ name: "OpenAI (billing)" });
+  // Editing is not a door to the key: no key field here at all.
+  expect(screen.queryByLabelText("API key")).toBeNull();
+});
+
+test("a role whose grant does not manage providers sees the list and no way to change it", async () => {
+  const fake = new FakeApi();
+  fake.me = { ...fake.me, role: "viewer" };
+  fake.addProvider({ kind: "openai", name: "OpenAI", status: "ok" }, KEY);
+  await renderSignedIn(fake, () => <Providers />);
+
+  await screen.findByRole("heading", { name: "AI providers" });
+  expect(screen.getByRole("row", { name: /OpenAI/ })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Add a provider" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Actions for OpenAI" })).toBeNull();
+});

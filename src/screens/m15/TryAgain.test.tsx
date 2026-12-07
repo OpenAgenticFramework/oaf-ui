@@ -1,0 +1,218 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * A refused model call says why in the assistant's chat, and Try again sends the person's last message
+ * in a new conversation (OpenAgenticFramework#704).
+ */
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, expect, test, vi } from "vitest";
+import { FakeApi } from "../../api/fake";
+import { i18n } from "../../i18n";
+import { renderSignedIn } from "../harness";
+import AgentBuilder from "./AgentBuilder";
+import { forgetUnstored } from "./assistant";
+import { modelFailureOf } from "./modelFailure";
+import WorkflowBuilder from "./WorkflowBuilder";
+
+vi.setConfig({ testTimeout: 30_000 });
+const REFUSED = "the model call failed: broker.upstream_refused status=403 provider_status=403";
+
+afterEach(async () => {
+  window.history.pushState(null, "", "/");
+  forgetUnstored();
+  await act(async () => {
+    await i18n.changeLanguage("en");
+  });
+});
+
+const failed = (message: unknown, code = "engine.llm_error") => [{ type: "run.engine.failed", payload: { code, message } }];
+
+test.each([
+  [REFUSED, { kind: "unreachable", code: "broker.upstream_refused" }],
+  ["the model call failed: provider.key_rejected status=400 provider_status=403", { kind: "refused", status: 403 }],
+  ["the model call failed: request.validation provider_status=400 said sk-secret", { kind: "refused", status: 400 }],
+  ["the model call failed: provider.unreachable status=502 provider_status=503", { kind: "provider_error", status: 503 }],
+  ["the model call failed: provider.unreachable status=502", { kind: "unreachable", code: "provider.unreachable" }],
+  ["the model call failed: Broker.Words <b>x</b> provider_status=9999", { kind: "unknown" }],
+  [undefined, { kind: "unknown" }],
+])("%s is read as its code and status only", (message, expected) => {
+  expect(modelFailureOf(failed(message))).toEqual(expected);
+});
+
+test("a failure that is not a model call's, or no failure, is nothing", () => {
+  expect(modelFailureOf(failed(REFUSED, "engine.gave_up"))).toBeNull();
+  expect(modelFailureOf([])).toBeNull();
+});
+
+function builderFake() {
+  const fake = new FakeApi();
+  fake.makeAssistantReady();
+  fake.onboardingProfile().completed = true;
+  return fake;
+}
+
+test("the agent builder says why the model call failed, and Try again sends the last message in a new build", async () => {
+  const fake = builderFake();
+  const conversation = fake.plantConversation({ turns: [["user", "Build me an agent"], ["user", '{"approved_action_id":"pa_1"}']] });
+  fake.assistantRunFails(conversation.id, "engine.llm_error", REFUSED);
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={10} />);
+  const stopped = await screen.findByTestId("assistant-stopped");
+  expect(await within(stopped).findByText("The platform could not reach the AI provider (broker.upstream_refused).")).toBeVisible();
+  expect(within(stopped).getByRole("alert")).toHaveTextContent("The call to the AI model failed.");
+  expect(within(stopped).queryByText(/Something went wrong/)).toBeNull();
+
+  await user.click(await within(stopped).findByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(window.location.pathname).toMatch(/^\/agents\/build\/asc_/));
+  const [opened] = fake.requestsTo("/v1/assistant/conversations", "POST");
+  expect(opened.body).toEqual({ mode: "build_agent" });
+  const next = decodeURIComponent(window.location.pathname.split("/").at(-1)!);
+  expect(next).not.toBe(conversation.id);
+  expect(fake.requestsTo(`/v1/assistant/conversations/${next}/messages`, "POST").map((r) => r.body)).toEqual([{ text: "Build me an agent" }]);
+});
+
+/** Try again's first send answers `status`; `landed` says whether the service had queued it all the same. */
+async function lostSend(status: number, landed: boolean) {
+  const fake = builderFake();
+  const conversation = fake.plantConversation({ turns: [["user", "Build me an agent"]] });
+  fake.assistantRunFails(conversation.id, "engine.llm_error", REFUSED);
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={10} />);
+  const button = await screen.findByRole("button", { name: "Try again" });
+  let made = { id: "", run_id: "" };
+  let sends = 0;
+  fake.on("POST", "/v1/assistant/conversations", async (req) => {
+    const answer = await fake.answerUnheld(req);
+    made = (await answer.clone().json()) as typeof made;
+    const path = `/v1/assistant/conversations/${made.id}/messages`;
+    fake.on("POST", path, async (message) => {
+      sends++;
+      if (landed) await fake.answerUnheld(message);
+      return new Response(JSON.stringify({ error: { code: "platform.unavailable", message: "x", message_key: "errors.platform.unavailable", details: {}, request_id: "req_1" } }), { status, headers: { "content-type": "application/json" } });
+    });
+    return answer;
+  });
+  await user.click(button);
+  expect(await screen.findByText("The service is not available right now. Try again shortly.")).toBeVisible();
+  return { fake, user, made: () => made, sends: () => sends };
+}
+const messagesTo = (fake: FakeApi, id: string) => fake.requestsTo(`/v1/assistant/conversations/${id}/messages`, "POST").length;
+
+test.each([503, 422])("a message the new conversation did not take (%i) is sent by the next click, in the same conversation", async (status) => {
+  const { fake, user, made } = await lostSend(status, false);
+  fake.on("GET", `/v1/runs/${made().run_id}/events`, () => new Response(JSON.stringify({ items: [], next: null }), { status: 200, headers: { "content-type": "application/json" } }), Infinity);
+  await user.click(screen.getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(window.location.pathname).toBe(`/agents/build/${made().id}`));
+  expect(messagesTo(fake, made().id)).toBe(2);
+  expect(fake.requestsTo("/v1/assistant/conversations", "POST")).toHaveLength(1);
+});
+
+test("a message whose answer was lost is not sent a second time", async () => {
+  const { fake, user, made } = await lostSend(503, true);
+  await user.click(screen.getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(window.location.pathname).toBe(`/agents/build/${made().id}`));
+  expect(messagesTo(fake, made().id)).toBe(1);
+});
+
+test("a message queued but not stored as a turn yet is found in the run's events", async () => {
+  const { fake, user, made } = await lostSend(503, false);
+  fake.on("GET", `/v1/runs/${made().run_id}/events`, () =>
+    new Response(JSON.stringify({ items: [{ epoch: 1, seq: 1, type: "run.input.received", payload: {} }], next: null }), { status: 200, headers: { "content-type": "application/json" } }), Infinity);
+  await user.click(screen.getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(window.location.pathname).toBe(`/agents/build/${made().id}`));
+  expect(messagesTo(fake, made().id)).toBe(1);
+});
+
+test("the check reads past the first page of events", async () => {
+  const { fake, user, made } = await lostSend(503, false);
+  const read: (string | null)[] = [];
+  fake.on("GET", `/v1/runs/${made().run_id}/events`, (req) => {
+    const after = req.query.get("after");
+    read.push(after);
+    const items = after === null ? [{ epoch: 1, seq: 1, type: "run.run.started", payload: {} }] : after === "1.1" ? [{ epoch: 1, seq: 2, type: "run.input.received", payload: {} }] : [];
+    return new Response(JSON.stringify({ items, reset: false }), { status: 200, headers: { "content-type": "application/json" } });
+  }, Infinity);
+  await user.click(screen.getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(window.location.pathname).toBe(`/agents/build/${made().id}`));
+  expect(read.slice(0, 2)).toEqual([null, "1.1"]);
+  expect(messagesTo(fake, made().id)).toBe(1);
+});
+
+test("a message sent in a chat is kept from the send, and a refused one is not (#704)", async () => {
+  const fake = builderFake();
+  const conversation = fake.plantConversation({ turns: [["user", "Build me an agent"], ["assistant", "Done."]] });
+  const key = `oaf.unstored-message.${conversation.id}`;
+  let during: string | null = null;
+  const path = `/v1/assistant/conversations/${conversation.id}/messages`;
+  fake.on("POST", path, () => {
+    during = sessionStorage.getItem(key);
+    return new Response(JSON.stringify({ error: { code: "platform.unavailable", message: "x", message_key: "errors.platform.unavailable", details: {}, request_id: "req_1" } }), { status: 503, headers: { "content-type": "application/json" } });
+  });
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={10} />);
+  await user.type(await screen.findByLabelText("Message the assistant"), "Now make it formal");
+  await user.click(screen.getByRole("button", { name: "Send" }));
+  expect(await screen.findByText("The service is not available right now. Try again shortly.")).toBeVisible();
+  expect(JSON.parse(during!)).toMatchObject({ text: "Now make it formal", after: 2 });
+  expect(sessionStorage.getItem(key)).toBeNull();
+});
+
+test("while the new conversation cannot be read nothing is sent again", async () => {
+  const { fake, user, made } = await lostSend(503, false);
+  fake.failNext("GET", `/v1/assistant/conversations/${made().id}/turns`, 503, "platform.unavailable");
+  await user.click(screen.getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(fake.requestsTo(`/v1/assistant/conversations/${made().id}/turns`).length).toBeGreaterThan(0));
+  expect(await screen.findByRole("button", { name: "Try again" })).toBeVisible();
+  expect(messagesTo(fake, made().id)).toBe(1);
+});
+
+test("the workflow builder's Try again changes the workflow the build already made", async () => {
+  const fake = builderFake();
+  const conversation = fake.plantConversation({ mode: "build_workflow", turns: [["user", "Read the feed"]] });
+  const change = { id: "chg_1", conversation_id: conversation.id, operation_id: "createWorkflow", target_kind: "workflow", target_id: "wfl_built", state: "applied", undoable: false };
+  fake.on("GET", "/v1/assistant/changes", () => new Response(JSON.stringify({ items: [change], next_cursor: null }), { status: 200, headers: { "content-type": "application/json" } }), Infinity);
+  fake.assistantRunFails(conversation.id, "engine.llm_error", REFUSED);
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <WorkflowBuilder conversationId={conversation.id} pollMs={10} />);
+  await user.click(await screen.findByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(fake.requestsTo("/v1/assistant/conversations", "POST")).toHaveLength(1));
+  expect(fake.requestsTo("/v1/assistant/conversations", "POST")[0].body).toEqual({ mode: "change_workflow", target_id: "wfl_built" });
+});
+
+test("a run that failed for another reason offers no Try again", async () => {
+  const fake = builderFake();
+  const conversation = fake.plantConversation({ turns: [["user", "Build me an agent"]] });
+  fake.assistantRunFails(conversation.id, "platform.unavailable");
+  await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={10} />);
+  expect(await screen.findByText("The service is not available right now. Try again shortly.")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+});
+
+test("a message not stored yet is shown after a reload, and dropped once it is stored (#704)", async () => {
+  const fake = builderFake();
+  const conversation = fake.plantConversation({ turns: [["user", "Build me an agent"], ["assistant", "Waiting for you."]] });
+  sessionStorage.setItem(`oaf.unstored-message.${conversation.id}`, JSON.stringify({ text: "Now make it formal", after: 2, at: Date.now() }));
+  const first = await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={10} />);
+  expect(await screen.findByText("Now make it formal")).toBeVisible();
+  first.unmount();
+  forgetUnstored();
+  // Stored by now: shown once, and nothing is kept.
+  sessionStorage.setItem(`oaf.unstored-message.${conversation.id}`, JSON.stringify({ text: "Build me an agent", after: 0, at: Date.now() }));
+  await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={10} />);
+  expect(await screen.findAllByText("Build me an agent")).toHaveLength(1);
+  await waitFor(() => expect(sessionStorage.getItem(`oaf.unstored-message.${conversation.id}`)).toBeNull());
+});
+
+test("in Spanish too", async () => {
+  await act(async () => {
+    await i18n.changeLanguage("es");
+  });
+  const fake = builderFake();
+  const conversation = fake.plantConversation({ turns: [["user", "Crea un agente"]] });
+  fake.assistantRunFails(conversation.id, "engine.llm_error", "the model call failed: provider.key_rejected provider_status=403");
+  await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={10} />);
+  expect(await screen.findByText("El proveedor de IA rechazó la solicitud (403).")).toBeVisible();
+  expect(await screen.findByRole("button", { name: "Intentar de nuevo" })).toBeVisible();
+});

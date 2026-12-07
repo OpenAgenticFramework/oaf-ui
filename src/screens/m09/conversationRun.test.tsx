@@ -1,0 +1,152 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * OpenAgenticFramework#594: an idle assistant conversation is not work waiting on a person.
+ *
+ * The runs are planted the way M9 stores them (`FakeApi.plantAssistantRun`): the definition names the
+ * one assistant, not the conversation, so every link asserted here was found by the run's id.
+ */
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, test } from "vitest";
+import { FakeApi } from "../../api/fake";
+import { renderSignedIn } from "../harness";
+import RunPage from "./RunPage";
+import RunsList from "./RunsList";
+import { conversationPath } from "./conversationRun";
+
+const POLL = 5;
+
+/** The run's next step: one event in its stream, its status still `waiting`. */
+function stillWaiting(fake: FakeApi, runId: string, type: string, actionId: string) {
+  fake.runs.get(runId)!.script.push({ status: "waiting", events: [{ type, payload: { pending_action_id: actionId } }] });
+}
+
+function rows() {
+  return within(screen.getByRole("table", { name: "Runs" })).getAllByRole("row").slice(1);
+}
+
+test("a paused assistant run reads as a conversation and links to it, never as waiting for a person", async () => {
+  const fake = new FakeApi();
+  // Another conversation of the same person first, so the match is on the run and not the first row.
+  fake.plantAssistantRun({ mode: "build_agent" });
+  const { runId, conversationId } = fake.plantAssistantRun({ mode: "build_agent", paused: true });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+
+  const status = await screen.findByTestId("run-status");
+  await waitFor(() => expect(status).toHaveAttribute("data-conversation", "idle"));
+  expect(status).toHaveAttribute("data-run-status", "waiting");
+  expect(within(status).getByText("Waiting for a message")).toBeVisible();
+  const notice = await screen.findByTestId("run-waiting-on");
+  expect(notice).toHaveAttribute("data-waiting-on", "conversation");
+  await waitFor(() => expect(notice).toHaveTextContent("Conversation: paused. It resumes when you write."));
+  expect(within(notice).getByRole("link", { name: "Open the conversation" })).toHaveAttribute("href", `/agents/build/${conversationId}`);
+  expect(document.body).not.toHaveTextContent("Waiting for a person");
+  // It asked whether the run waits on an open action, by run id.
+  const asked = fake.requestsTo("/v1/pending-actions", "GET").map((r) => [r.query.get("run_id"), r.query.get("status")]);
+  expect(asked).toContainEqual([runId, "open"]);
+  // And looked the conversation up narrowed to the mode the run was started with.
+  expect(fake.requestsTo("/v1/assistant/conversations", "GET").at(-1)!.query.get("mode")).toBe("build_agent");
+});
+
+test("a waiting assistant run with an open pending action still waits for a person and links to the card", async () => {
+  const fake = new FakeApi();
+  const { runId, actionId } = fake.plantAssistantRun({ mode: "change_agent", action: { subject: "Change the schedule" } });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+
+  const notice = await screen.findByTestId("run-waiting-on");
+  expect(notice).toHaveAttribute("data-waiting-on", "person");
+  expect(within(notice).getByRole("link", { name: "Open the pending action" })).toHaveAttribute("href", `/runs/pending/${actionId}`);
+  const status = screen.getByTestId("run-status");
+  expect(within(status).getByText("Waiting for a person")).toBeVisible();
+  expect(status).not.toHaveAttribute("data-conversation");
+  expect(screen.queryByText("Open the conversation")).toBeNull();
+});
+
+test("an agent run waiting on an approval links to the card from the top of the page", async () => {
+  const fake = new FakeApi();
+  const { runId, actionId } = fake.plantWaitingRun();
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  const notice = await screen.findByTestId("run-waiting-on");
+  expect(within(notice).getByRole("link", { name: "Open the pending action" })).toHaveAttribute("href", `/runs/pending/${actionId}`);
+  expect(within(screen.getByTestId("run-status")).getByText("Waiting for a person")).toBeVisible();
+});
+
+test("an action raised while the page is open turns the conversation into a wait on a person, and back once answered", async () => {
+  const fake = new FakeApi();
+  const { runId } = fake.plantAssistantRun({ mode: "change_agent" });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(screen.getByTestId("run-waiting-on")).toHaveAttribute("data-waiting-on", "conversation"));
+
+  // The run stays `waiting`; only its stream says an action was raised.
+  const actionId = fake.plantPendingAction({ kind: "assistant_change", run_id: runId, created_by_run: runId });
+  stillWaiting(fake, runId, "run.pending_action.created", actionId);
+  await waitFor(() => expect(screen.getByTestId("run-waiting-on")).toHaveAttribute("data-waiting-on", "person"));
+  expect(within(screen.getByTestId("run-waiting-on")).getByRole("link", { name: "Open the pending action" })).toHaveAttribute("href", `/runs/pending/${actionId}`);
+
+  // Answered elsewhere, still `waiting` (the assistant's next message is what it waits for now).
+  fake.pendingActions.find((a) => a.id === actionId)!.status = "approved";
+  stillWaiting(fake, runId, "run.pending_action.approved", actionId);
+  await waitFor(() => expect(screen.getByTestId("run-waiting-on")).toHaveAttribute("data-waiting-on", "conversation"));
+  expect(screen.queryByText("Open the pending action")).toBeNull();
+});
+
+test("somebody else's conversation gets the wording without a link, and never 'your'", async () => {
+  const fake = new FakeApi();
+  const { runId } = fake.plantAssistantRun({ userId: "usr_other" });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  const notice = await screen.findByTestId("run-waiting-on");
+  await waitFor(() => expect(notice).toHaveTextContent("Conversation: waiting for the next message."));
+  expect(within(notice).queryByRole("link")).toBeNull();
+});
+
+test("until the pending-action answer is in, or if it is refused, the run keeps M09's own word", async () => {
+  const fake = new FakeApi();
+  const { runId } = fake.plantAssistantRun();
+  fake.failNext("GET", "/v1/pending-actions", 500, "internal.error");
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  const status = await screen.findByTestId("run-status");
+  await waitFor(() => expect(fake.requestsTo("/v1/pending-actions", "GET").length).toBeGreaterThan(0));
+  // Let the refused answer land and the run poll a few more times: nothing asks again, nothing guesses.
+  await new Promise((r) => setTimeout(r, 50));
+  expect(within(status).getByText("Waiting for a person")).toBeVisible();
+  expect(status).not.toHaveAttribute("data-conversation");
+  expect(screen.queryByTestId("run-waiting-on")).toBeNull();
+});
+
+test("the runs list labels idle assistant conversations as conversations, and keeps a real wait as one", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Report bot" });
+  const waiting = fake.plantWaitingRun({ agentId: agent.id });
+  const idle = fake.plantAssistantRun({ paused: true });
+  const asking = fake.plantAssistantRun({ action: { subject: "Publish Report bot" } });
+  await renderSignedIn(fake, () => <RunsList />);
+  await waitFor(() => expect(rows()).toHaveLength(3));
+
+  const row = (id: string) => rows().find((r) => r.getAttribute("data-run-id") === id)!;
+  await waitFor(() => expect(within(row(idle.runId)).getByText("Waiting for a message")).toBeVisible());
+  expect(within(row(idle.runId)).getByText("Assistant conversation")).toBeVisible();
+  expect(within(row(idle.runId)).queryByText("Waiting for a person")).toBeNull();
+  expect(row(idle.runId).querySelector("[data-run-status]")).toHaveAttribute("data-run-status", "waiting");
+
+  // An assistant run with an open card, and an agent run waiting on an approval, both wait on a person.
+  await waitFor(() => expect(fake.requestsTo("/v1/pending-actions", "GET").some((r) => r.query.get("run_id") === asking.runId)).toBe(true));
+  expect(within(row(asking.runId)).getByText("Waiting for a person")).toBeVisible();
+  expect(within(row(waiting.runId)).getByText("Waiting for a person")).toBeVisible();
+  // The agent run is not asked about: only a waiting assistant run needs the answer.
+  expect(fake.requestsTo("/v1/pending-actions", "GET").some((r) => r.query.get("run_id") === waiting.runId)).toBe(false);
+
+  await userEvent.setup().click(within(row(idle.runId)).getByRole("link", { name: idle.runId }));
+  expect(window.location.pathname).toBe(`/runs/${idle.runId}`);
+});
+
+test("each conversation mode leads to where it is carried on", () => {
+  expect(conversationPath({ id: "asc_1", mode: "build_agent" })).toBe("/agents/build/asc_1");
+  expect(conversationPath({ id: "asc_1", mode: "change_agent" })).toBe("/agents/build/asc_1");
+  expect(conversationPath({ id: "asc_1", mode: "build_workflow" })).toBe("/workflows/build/asc_1");
+  expect(conversationPath({ id: "asc_1", mode: "change_workflow" })).toBe("/workflows/build/asc_1");
+  expect(conversationPath({ id: "asc_1", mode: "onboarding" })).toBe("/");
+  expect(conversationPath({ id: "asc_1", mode: "explain" })).toBeNull();
+  expect(conversationPath({ id: "a/b", mode: "build_agent" })).toBe("/agents/build/a%2Fb");
+});

@@ -1,0 +1,425 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, expect, test, vi } from "vitest";
+import { FakeApi } from "../../api/fake";
+import { renderSignedIn } from "../harness";
+import { ConnectionSetup } from "./ConnectionSetup";
+import Connections from "./Connections";
+
+const KEY = "conn-pasted-secret-4b1d";
+
+/** Every response body the client received: "the key came back in nothing" is measured here. */
+function recordResponses(fake: FakeApi): string[] {
+  const bodies: string[] = [];
+  const inner = fake.fetch;
+  const spy = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const response = await inner(input, init);
+    bodies.push(await response.clone().text());
+    return response;
+  };
+  Object.defineProperty(fake, "fetch", { value: spy, configurable: true });
+  return bodies;
+}
+
+function seed(fake: FakeApi) {
+  fake.connections.plant({ name: "Support inbox", kind: "gmail", status: "ok" });
+  fake.connections.plant({ name: "Billing API", kind: "http_api_key", status: "needs_attention", secret_hosts: ["billing.example.test"] });
+  fake.connections.plant({ name: "Office mail", kind: "imap_smtp" });
+  fake.connections.plant({ name: "Team calendar", kind: "google_calendar", status: "ok", created_by: "usr_2", share: "read" });
+  fake.connections.plant({ name: "Finance ledger", kind: "http_bearer", status: "ok", created_by: "usr_2", share: "use" });
+}
+
+afterEach(() => vi.restoreAllMocks());
+
+test("connection_created_with_key_is_never_shown_again", async () => {
+  const fake = new FakeApi();
+  const responses = recordResponses(fake);
+  const done = vi.fn();
+  await renderSignedIn(fake, () => <ConnectionSetup kind="http_api_key" onDone={done} />);
+  const user = userEvent.setup();
+
+  await user.clear(await screen.findByLabelText("Name"));
+  await user.type(screen.getByLabelText("Name"), "Billing API");
+  await user.type(screen.getByLabelText("Address"), "https://billing.example.test");
+  await user.type(screen.getByLabelText("API key"), KEY);
+  await user.click(screen.getByRole("button", { name: "Save and continue" }));
+
+  // Stored, then offered a test; the field the key was typed into is gone.
+  await screen.findByRole("heading", { name: "Test Billing API" });
+  expect(fake.connections.storedSecrets.get(fake.connections.connections[0].id)).toEqual({ api_key: KEY });
+  expect(screen.queryByLabelText("API key")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Test" }));
+  await screen.findByRole("heading", { name: "Billing API is connected" });
+  await user.click(screen.getByRole("button", { name: "Done" }));
+  expect(done).toHaveBeenCalledWith(expect.objectContaining({ name: "Billing API", status: "ok", secret_hosts: ["billing.example.test"] }));
+
+  // The key went out once, in the call that stored it, and came back in nothing.
+  const carried = fake.requests.filter((r) => JSON.stringify(r.body ?? null).includes(KEY));
+  expect(carried.map((r) => `${r.method} ${r.path}`)).toEqual(["POST /v1/connections"]);
+  expect(responses.filter((b) => b.includes(KEY))).toEqual([]);
+  expect(document.body.textContent).not.toContain(KEY);
+  expect(screen.queryByDisplayValue(KEY)).toBeNull();
+});
+
+test("oauth_popup_completes_and_status_becomes_ok", async () => {
+  const fake = new FakeApi();
+  fake.connections.plantOAuthApp("google");
+  const opened: string[] = [];
+  const popup = { closed: false } as Window;
+  vi.spyOn(window, "open").mockImplementation((url) => {
+    opened.push(String(url));
+    return popup;
+  });
+  await renderSignedIn(fake, () => <ConnectionSetup kind="gmail" onDone={() => {}} />);
+  const user = userEvent.setup();
+
+  await user.click(await screen.findByRole("button", { name: "Sign in" }));
+  await screen.findByRole("heading", { name: "Finish signing in" });
+  // The popup was opened at the address the service answered, through the workspace's own app,
+  // and is told to come back to the page that only closes it.
+  expect(opened).toEqual([expect.stringMatching(/^https:\/\/consent\.example\.test\/authorize\?state=st_/)]);
+  const start = fake.requests.find((r) => r.path.endsWith("/oauth/start"))!;
+  expect(start.body).toEqual({ oauth_app: "tenant", redirect_after: `${window.location.origin}/connections/oauth-done` });
+
+  fake.connections.completeOAuth();
+  expect(await screen.findByRole("heading", { name: "Gmail is connected" }, { timeout: 5_000 })).toBeVisible();
+  expect(fake.connections.connections[0].status).toBe("ok");
+});
+
+test.each(["javascript:alert(document.domain)", "data:text/html,<script>alert(1)</script>", "http://consent.example.test/authorize", "not a url"])(
+  "an OAuth sign-in address that is not https opens nothing and is not shown as a link: %s",
+  async (address) => {
+    const fake = new FakeApi();
+    fake.connections.plantOAuthApp("google");
+    fake.connections.authorizeBase = address;
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+    await renderSignedIn(fake, () => <ConnectionSetup kind="gmail" onDone={() => {}} />);
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Sign in" }));
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(open).not.toHaveBeenCalled();
+    expect(screen.queryByRole("heading", { name: "Finish signing in" })).toBeNull();
+    expect(document.querySelector(`a[href^="${address.slice(0, 8)}"]`)).toBeNull();
+  },
+);
+
+test("an OAuth sign-in without the workspace's app says so, and opens nothing", async () => {
+  const fake = new FakeApi();
+  const open = vi.spyOn(window, "open");
+  await renderSignedIn(fake, () => <ConnectionSetup kind="gmail" onDone={() => {}} />);
+  await userEvent.setup().click(await screen.findByRole("button", { name: "Sign in" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("OAuth app not found.");
+  expect(open).not.toHaveBeenCalled();
+});
+
+test("needs_attention_badge_and_reconnect", async () => {
+  const fake = new FakeApi();
+  seed(fake);
+  await renderSignedIn(fake, () => <Connections path="/connections/services" />);
+  const row = await screen.findByRole("row", { name: /Billing API/ });
+  expect(within(row).getByText("Needs attention")).toBeVisible();
+  // A working row carries no Reconnect.
+  expect(within(screen.getByRole("row", { name: /Support inbox/ })).queryByRole("button", { name: /Reconnect/ })).toBeNull();
+  await userEvent.setup().click(within(row).getByRole("button", { name: "Reconnect Billing API" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(await within(dialog).findByRole("heading", { name: "A new key for Billing API" })).toBeVisible();
+  // Nothing is filled from the server: the key field starts empty.
+  expect(within(dialog).getByLabelText("API key")).toHaveValue("");
+});
+
+test("builder_sees_use_but_not_settings_of_shared_connection", async () => {
+  const fake = new FakeApi();
+  fake.me.role = "builder";
+  seed(fake);
+  await renderSignedIn(fake, () => <Connections path="/connections/services" />);
+  const shared = await screen.findByRole("row", { name: /Team calendar/ });
+  expect(within(shared).getByText("Shared with you: you can use it")).toBeVisible();
+  expect(within(shared).queryByRole("button")).toBeNull();
+  // Their own connection is theirs to change.
+  expect(within(screen.getByRole("row", { name: /Billing API/ })).getByRole("button", { name: "Settings for Billing API" })).toBeVisible();
+  // One shared for use only is never listed: its settings are not theirs to see.
+  expect(screen.queryByRole("row", { name: /Finance ledger/ })).toBeNull();
+});
+
+test("enters_box_switch_hidden_for_builder", async () => {
+  const fake = new FakeApi();
+  fake.me.role = "builder";
+  seed(fake);
+  await renderSignedIn(fake, () => <Connections path="/connections/services" />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Settings for Office mail" }));
+  const dialog = await screen.findByRole("dialog");
+  await within(dialog).findByRole("heading", { name: "Where its key may be sent" });
+  expect(within(dialog).queryByRole("switch")).toBeNull();
+  expect(within(dialog).queryByText(/Enters the box/)).toBeNull();
+});
+
+test("an admin turns enters-the-box on beside the warning, and only for a kind that can", async () => {
+  const fake = new FakeApi();
+  seed(fake);
+  await renderSignedIn(fake, () => <Connections path="/connections/services" />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Settings for Office mail" }));
+  let dialog = await screen.findByRole("dialog");
+  const toggle = await within(dialog).findByRole("switch", { name: "Hand this connection's password to the box" });
+  expect(toggle).toHaveAccessibleDescription(/can read it until the run ends/);
+  await user.click(toggle);
+  await waitFor(() => expect(fake.connections.connections.find((c) => c.name === "Office mail")!.enters_box).toBe(true));
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+  await user.click(screen.getByRole("button", { name: "Settings for Billing API" }));
+  dialog = await screen.findByRole("dialog");
+  await within(dialog).findByRole("heading", { name: "Where its key may be sent" });
+  expect(within(dialog).queryByRole("switch")).toBeNull();
+});
+
+test("the creator changes where the key may be sent, and only that is sent", async () => {
+  const fake = new FakeApi();
+  fake.me.role = "builder";
+  seed(fake);
+  await renderSignedIn(fake, () => <Connections path="/connections/services" />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Settings for Billing API" }));
+  const dialog = await screen.findByRole("dialog");
+  await user.type(await within(dialog).findByLabelText("Add an address"), "api.billing.example.test");
+  await user.click(within(dialog).getByRole("button", { name: "Add" }));
+  await user.click(within(dialog).getByRole("button", { name: "Save the addresses" }));
+  await within(dialog).findByText("The addresses for Billing API are saved.");
+  const patch = fake.requests.find((r) => r.method === "PATCH")!;
+  expect(patch.body).toEqual({ secret_hosts: ["billing.example.test", "api.billing.example.test"] });
+});
+
+test("while the addresses are being saved nothing can be added or removed, and what the service kept is shown", async () => {
+  const fake = new FakeApi();
+  const { id } = fake.connections.plant({ name: "Billing API", kind: "http_api_key", secret_hosts: ["billing.example.test"] });
+  await renderSignedIn(fake, () => <Connections path="/connections/services" />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Settings for Billing API" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  const address = await dialog.findByLabelText("Add an address");
+  await user.type(address, "api.billing.example.test");
+  await user.click(dialog.getByRole("button", { name: "Add" }));
+  // A second address, typed and not added yet: adding it now would be the list moving under the save.
+  await user.type(address, "late.example.test");
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  fake.on("PATCH", `/v1/connections/${id}`, async (req) => {
+    await held;
+    // What it kept is not what was sent.
+    return fake.answerUnheld({ ...req, body: { secret_hosts: ["billing.example.test"] } });
+  });
+  await user.click(dialog.getByRole("button", { name: "Save the addresses" }));
+
+  const remove = dialog.getByRole("button", { name: "Remove api.billing.example.test" });
+  await waitFor(() => expect(remove).toBeDisabled());
+  expect(dialog.getByRole("button", { name: "Remove billing.example.test" })).toBeDisabled();
+  expect(dialog.getByRole("button", { name: "Add" })).toBeDisabled();
+  expect(dialog.getByRole("button", { name: "Save the addresses" })).toBeDisabled();
+  expect(address).toBeDisabled();
+  await user.click(remove);
+  expect(dialog.getByText("api.billing.example.test")).toBeVisible();
+  expect(dialog.queryByText("late.example.test")).toBeNull();
+
+  release();
+  await dialog.findByText("The addresses for Billing API are saved.");
+  await waitFor(() => expect(dialog.queryByText("api.billing.example.test")).toBeNull());
+  expect(dialog.getByText("billing.example.test")).toBeVisible();
+  expect(dialog.getByRole("button", { name: "Remove billing.example.test" })).toBeEnabled();
+  // Typed and not sent: still there, for the person to add.
+  expect(address).toHaveValue("late.example.test");
+});
+
+test("addresses the service refuses stay on screen, not saved", async () => {
+  const fake = new FakeApi();
+  const { id } = fake.connections.plant({ name: "Billing API", kind: "http_api_key", secret_hosts: ["billing.example.test"] });
+  fake.on("PATCH", `/v1/connections/${id}`, () =>
+    new Response(JSON.stringify({ error: { code: "connection.hosts_admin_only", message: "m", message_key: "errors.connection.hosts_admin_only", details: {}, request_id: "req_1" } }), {
+      status: 403,
+      headers: { "content-type": "application/json" },
+    }),
+  );
+  await renderSignedIn(fake, () => <Connections path="/connections/services" />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Settings for Billing API" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  await user.type(await dialog.findByLabelText("Add an address"), "api.billing.example.test");
+  await user.click(dialog.getByRole("button", { name: "Add" }));
+  await user.click(dialog.getByRole("button", { name: "Save the addresses" }));
+  expect(await dialog.findByRole("alert")).toHaveTextContent("Only the connection's creator or a workspace admin can change");
+  expect(dialog.getByText("api.billing.example.test")).toBeVisible();
+  expect(dialog.getByRole("button", { name: "Save the addresses" })).toBeEnabled();
+});
+
+test("an MCP server's tools are write_act unless named as only reading", async () => {
+  const fake = new FakeApi();
+  fake.connections.mcpTools.set("https://mcp.example.test/mcp", ["search_docs", "create_ticket"]);
+  await renderSignedIn(fake, () => <Connections path="/connections/mcp" />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Add an MCP server" }));
+  const dialog = await screen.findByRole("dialog");
+  await user.type(await within(dialog).findByLabelText("Name"), "Docs");
+  await user.clear(within(dialog).getByLabelText("Address"));
+  await user.type(within(dialog).getByLabelText("Address"), "https://mcp.example.test/mcp");
+  await user.type(within(dialog).getByLabelText("Tools that only read"), "search_docs");
+  await user.click(within(dialog).getByRole("button", { name: "Add and import" }));
+
+  const tools = await screen.findByRole("list", { name: "Tools from Docs" });
+  await within(tools).findByText("search_docs");
+  expect(within(tools).getByText("search_docs").parentElement).toHaveTextContent("Only reads");
+  expect(within(tools).getByText("create_ticket").parentElement).toHaveTextContent("Asks first");
+  expect(fake.requests.find((r) => r.method === "POST" && r.path === "/v1/mcp-servers")!.body).toMatchObject({ read_tools: ["search_docs"] });
+});
+
+test("OAuth apps are offered to an admin only, and the client secret never comes back", async () => {
+  const builder = new FakeApi();
+  builder.me.role = "builder";
+  const view = await renderSignedIn(builder, () => <Connections path="/connections/services" />);
+  await screen.findByRole("heading", { name: "Services" });
+  expect(screen.queryByRole("link", { name: "OAuth apps" })).toBeNull();
+  view.unmount();
+
+  const fake = new FakeApi();
+  const responses = recordResponses(fake);
+  await renderSignedIn(fake, () => <Connections path="/connections/oauth-apps" />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Add an OAuth app" }));
+  const dialog = await screen.findByRole("dialog");
+  await user.type(within(dialog).getByLabelText("Client id"), "acme.apps.googleusercontent.com");
+  await user.type(within(dialog).getByLabelText("Client secret"), KEY);
+  await user.click(within(dialog).getByRole("button", { name: "Save the app" }));
+  await screen.findByText("The Google app is saved.");
+  expect(responses.filter((b) => b.includes(KEY))).toEqual([]);
+  expect(document.body.textContent).not.toContain(KEY);
+});
+
+test.each([
+  [{ reason: "rejected" }, "The service refused the key or password. Check it and try again."],
+  [{ reason: "unreachable" }, "The service did not answer, or its address is not allowed. Check the address, then try again."],
+  [{ reason: "words the service chose" }, null],
+  [{}, null],
+])("a failed connection test says why, from a known reason only (OpenAgenticFramework#704): %j", async (details, said) => {
+  const fake = new FakeApi();
+  const { id } = fake.connections.plant({ name: "Billing API", kind: "http_api_key", secret_hosts: ["billing.example.test"] });
+  fake.on("POST", `/v1/connections/${id}/test`, () =>
+    new Response(JSON.stringify({ error: { code: "connection.test_failed", message: "m", message_key: "errors.connection.test_failed", details, request_id: "req_1" } }), {
+      status: 422,
+      headers: { "content-type": "application/json" },
+    }),
+  );
+  await renderSignedIn(fake, () => <Connections path="/connections/services" />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Settings for Billing API" }));
+  await user.click(await screen.findByRole("button", { name: "Test" }));
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("The connection test failed.");
+  if (said) expect(alert).toHaveTextContent(said);
+  else expect(alert).not.toHaveTextContent("words the service chose");
+});
+
+/** Sets up a generic Web API connection to `address` and presses Test, as a person does. */
+async function setUpAndTest(kind: "http_api_key" | "http_bearer" | "http_basic", address: string, secret: string) {
+  const fake = new FakeApi();
+  const done = vi.fn();
+  await renderSignedIn(fake, () => <ConnectionSetup kind={kind} onDone={done} />);
+  const user = userEvent.setup();
+  await user.clear(await screen.findByLabelText("Name"));
+  await user.type(screen.getByLabelText("Name"), "Router");
+  await user.type(screen.getByLabelText("Address"), address);
+  if (kind === "http_basic") {
+    await user.type(screen.getByLabelText("User name"), "router-user");
+    await user.type(screen.getByLabelText("Password"), secret);
+  } else {
+    await user.type(screen.getByLabelText(kind === "http_api_key" ? "API key" : "Token"), secret);
+  }
+  await user.click(screen.getByRole("button", { name: "Save and continue" }));
+  await user.click(await screen.findByRole("button", { name: "Test" }));
+  return { fake, done, user };
+}
+
+test.each(["http_api_key", "http_bearer"] as const)(
+  "a test the key made no difference to never says Working, and says what to do (OpenAgenticFramework#757): %s",
+  async (kind) => {
+    const { fake, done, user } = await setUpAndTest(kind, "https://public.example.test", "sk-deliberately-wrong-000");
+
+    expect(await screen.findByRole("heading", { name: "Router answered, but its key was not checked" })).toBeVisible();
+    expect(screen.getByText("Key not checked")).toBeVisible();
+    expect(screen.queryByText("Working")).toBeNull();
+    expect(
+      screen.getByText(
+        "Reached the service; the key was not checked. The test asked an address that answers without a key, so it cannot tell a right key from a wrong one. The test asks the first GET request in the list of requests this connection may make: make that one a request that needs the key, then test again.",
+      ),
+    ).toBeVisible();
+    expect(fake.connections.connections[0].status).toBe("untested");
+
+    // Doing what it says: a GET that needs the key, saved, then tested again, refuses the wrong key.
+    await user.type(screen.getByLabelText("Path"), "/api/v1/key");
+    await user.click(screen.getByRole("button", { name: "Add this request" }));
+    await user.click(screen.getByRole("button", { name: "Save the requests" }));
+    await screen.findByText("The requests Router may make are saved.");
+    await user.click(screen.getByRole("button", { name: "Test again" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("The service refused the key or password. Check it and try again.");
+    expect(fake.connections.connections[0].status).toBe("needs_attention");
+    expect(done).not.toHaveBeenCalled();
+  },
+);
+
+test("a basic-auth test the password made no difference to says so, and offers no test again (OpenAgenticFramework#757)", async () => {
+  await setUpAndTest("http_basic", "https://public.example.test", "deliberately-wrong");
+  expect(await screen.findByRole("heading", { name: "Router answered, but its key was not checked" })).toBeVisible();
+  expect(
+    screen.getByText(
+      "Reached the service; the password was not checked. Its address answers without one, so this test cannot tell a right password from a wrong one. Add the connection again with the address of a page that needs the password.",
+    ),
+  ).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Test again" })).toBeNull();
+});
+
+test("the control: an address that needs the key still reads Working (OpenAgenticFramework#757)", async () => {
+  await setUpAndTest("http_bearer", "https://billing.example.test", "a-right-key");
+  expect(await screen.findByRole("heading", { name: "Router is connected" })).toBeVisible();
+  expect(screen.getByText("Working")).toBeVisible();
+  expect(screen.queryByText("Key not checked")).toBeNull();
+});
+
+test("a connection's own Test says when the key was not checked (OpenAgenticFramework#757)", async () => {
+  const fake = new FakeApi();
+  fake.connections.plant({ name: "Router", kind: "http_bearer", status: "ok", settings: { repository: null, base_url: "https://public.example.test" }, secret_hosts: ["public.example.test"] });
+  fake.connections.storedSecrets.set(fake.connections.connections[0].id, { token: "sk-deliberately-wrong-000" });
+  await renderSignedIn(fake, () => <Connections path="/connections/services" />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Settings for Router" }));
+  await user.click(await screen.findByRole("button", { name: "Test" }));
+  expect(
+    await screen.findByText(
+      "Router answered, but its key was not checked: the test address answers without a key. The test asks the first GET request in the list of requests it may make: make that one a request that needs the key, then test again.",
+    ),
+  ).toBeVisible();
+  expect(screen.queryByText("Router did not accept its stored key.")).toBeNull();
+  // The "Working" from an earlier test does not stand beside it.
+  await waitFor(() => expect(within(screen.getByRole("dialog")).queryByText("Working")).toBeNull());
+  expect(fake.connections.connections[0].status).toBe("untested");
+});
+
+test("a new key for a connection whose requests are set offers no Test again, since they are not edited there (OpenAgenticFramework#757)", async () => {
+  const fake = new FakeApi();
+  const planted = fake.connections.plant({
+    name: "Router",
+    kind: "http_bearer",
+    status: "ok",
+    settings: { repository: null, base_url: "https://public.example.test" },
+    secret_hosts: ["public.example.test"],
+    limits: [{ method: "GET", path: "/", query_keys: [] }],
+  });
+  await renderSignedIn(fake, () => <ConnectionSetup kind="http_bearer" connection={planted} onDone={vi.fn()} />);
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText("Token"), "sk-deliberately-wrong-000");
+  await user.click(screen.getByRole("button", { name: "Save the new key" }));
+  await user.click(await screen.findByRole("button", { name: "Test" }));
+  expect(await screen.findByRole("heading", { name: "Router answered, but its key was not checked" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Test again" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "What it may be used for" })).toBeNull();
+});

@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, test } from "vitest";
+import { FakeApi } from "../../api/fake";
+import { renderScreen } from "../harness";
+import SignUp from "./SignUp";
+import VerifyEmail from "./VerifyEmail";
+
+const GOOD_PASSWORD = "a long enough password";
+
+async function fill(fake: FakeApi, opts: { email?: string; password?: string } = {}) {
+  const rendered = renderScreen(fake, () => <SignUp />);
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText("Your name"), "Ana Pérez");
+  await user.type(screen.getByLabelText("Email"), opts.email ?? "new@example.test");
+  await user.type(screen.getByLabelText("Password"), opts.password ?? GOOD_PASSWORD);
+  await user.click(screen.getByRole("button", { name: "Create account" }));
+  return rendered;
+}
+
+test("sends the sign-up and then says to look for the email", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  await fill(fake);
+
+  await waitFor(() => expect(fake.signUps).toHaveLength(1));
+  expect(fake.signUps[0]).toMatchObject({ email: "new@example.test", name: "Ana Pérez", language: "en" });
+  expect(await screen.findByText("Check your email")).toBeVisible();
+  // 202 is not a session: nothing may read as signed in here.
+  expect(fake.lastToken).toBeNull();
+});
+
+test("the language sent is the one the person is reading, not a guess", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  await fill(fake);
+  await waitFor(() => expect(fake.signUps).toHaveLength(1));
+  expect(fake.signUps[0].language).toBe("en");
+});
+
+test("an install with no email delivery says what to do instead", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  fake.verificationDelivery = "not_configured";
+  await fill(fake);
+
+  // "Check your email" would be a lie on this install: no email was sent and none will be.
+  expect(await screen.findByText("Ask your administrator to confirm your account")).toBeVisible();
+  expect(screen.queryByText("Check your email")).toBeNull();
+});
+
+test("an address that already has an account is told so by the API's own message", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  await fill(fake, { email: fake.me.email });
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("An account with this email already exists.");
+  expect(fake.signUps).toHaveLength(0);
+});
+
+test("a password the server refuses is shown as the server's reason", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  await fill(fake, { password: "short" });
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Choose a longer password.");
+});
+
+test("an invitation-only server refuses and says why", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  fake.signInOptions = { methods: ["password"], sign_up: "invite_only" };
+  await fill(fake);
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Sign-up on this server is by invitation only.");
+});
+
+test("an invitation link signs up with its token, which never reaches the address bar", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  fake.signInOptions = { methods: ["password"], sign_up: "invite_only" };
+  // Issued, because the fake refuses an invitation nobody sent — as the service does.
+  fake.issueInvitation("inv_abc");
+  window.history.replaceState(null, "", "/sign-up#invitation_token=inv_abc");
+
+  await fill(fake);
+
+  await waitFor(() => expect(fake.signUps).toHaveLength(1));
+  expect(fake.signUps[0].invitation_token).toBe("inv_abc");
+  // Read from the fragment and cleared: a credential in a link must not stay in history or referrer.
+  expect(window.location.hash).toBe("");
+  expect(window.location.search).toBe("");
+});
+
+test("an invitation is spent once: the same link cannot sign up a second person", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  fake.signInOptions = { methods: ["password"], sign_up: "invite_only" };
+  fake.issueInvitation("inv_once");
+  window.history.replaceState(null, "", "/sign-up#invitation_token=inv_once");
+
+  const first = await fill(fake, { email: "first@example.test" });
+  await waitFor(() => expect(fake.signUps).toHaveLength(1));
+  first.unmount();
+
+  window.history.replaceState(null, "", "/sign-up#invitation_token=inv_once");
+  await fill(fake, { email: "second@example.test" });
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("This invitation is not valid.");
+  expect(fake.signUps).toHaveLength(1);
+});
+
+test("an invitation sent to one address is refused for another", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  fake.signInOptions = { methods: ["password"], sign_up: "invite_only" };
+  fake.issueInvitation("inv_bound", "invited@example.test");
+  window.history.replaceState(null, "", "/sign-up#invitation_token=inv_bound");
+
+  await fill(fake, { email: "someone.else@example.test" });
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("This invitation was sent to a different email address.");
+  expect(fake.signUps).toHaveLength(0);
+});
+
+test("the password is gone from the form even when the call never answered", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  fake.setNetworkDown(true);
+
+  await fill(fake);
+
+  // A thrown transport error used to skip the line that cleared it, leaving the secret in a field
+  // on a screen somebody may walk away from.
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(screen.getByLabelText("Password")).toHaveValue("");
+  expect(document.body.innerHTML).not.toContain(GOOD_PASSWORD);
+});
+
+test("signing up, verifying and then signing in with the new password", async () => {
+  // The lifecycle in one place: the browser test cannot carry an account across a page load, so
+  // the claim "a new account can sign in" is measured here, against one fake.
+  const fake = new FakeApi({ signedIn: false });
+  fake.issueVerificationToken("vt_flow", "flow@example.test");
+  const { session, unmount } = await fill(fake, { email: "flow@example.test" });
+  expect(await screen.findByText("Check your email")).toBeVisible();
+  unmount();
+
+  // **Before verification the account cannot sign in**, which is what makes the step in the middle
+  // part of the flow rather than decoration. Without this the test passed with verification
+  // removed entirely.
+  await expect(session.signInWithPassword("flow@example.test", GOOD_PASSWORD)).rejects.toMatchObject({
+    error: { code: "auth.email_not_verified" },
+  });
+
+  window.history.replaceState(null, "", "/verify-email#token=vt_flow");
+  renderScreen(fake, () => <VerifyEmail />);
+  expect(await screen.findByText("Your email is confirmed")).toBeVisible();
+
+  expect(await session.signInWithPassword("flow@example.test", GOOD_PASSWORD)).toBe("signed_in");
+  // And the session belongs to the account that just signed in, not to the seeded one.
+  expect(fake.me.email).toBe("flow@example.test");
+  expect(fake.me.name).toBe("Ana Pérez");
+});

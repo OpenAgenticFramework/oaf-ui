@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+import type { ComponentType } from "react";
+import type { EdgeTypes } from "@xyflow/react";
+import type { RunNodeState } from "../patterns/StatusBadge";
+import type { CanvasTarget, GraphProblem, WorkflowGraph, WorkflowNode } from "./graph";
+import type { NodeKind } from "./nodeKinds";
+
+/**
+ * `"edit"`: drag, connect ports, select, delete. `"readonly"`: a published version, a past run, or the
+ * edit lock's read-only copy; nothing changes. `"run"`: read-only with each node's run state
+ * (the live run view, oaf-ui#26, feeds `states`).
+ */
+export type CanvasMode = "edit" | "readonly" | "run";
+
+/** What a caller's node component receives. It draws the inside of a node; the frame and ports are ours. */
+export interface CanvasNodeContentProps {
+  node: WorkflowNode;
+  /** `undefined` when the kind is not installed (the save reports `unknown_node_kind`). */
+  kind: NodeKind | undefined;
+  problems: readonly GraphProblem[];
+  state: RunNodeState | undefined;
+  mode: CanvasMode;
+}
+
+/** M16: the props `Canvas` and `CanvasOutline` share, so one host can show either or both. */
+export interface CanvasProps {
+  graph: WorkflowGraph;
+  /** The installed kinds, every version (`listNodeKinds`). */
+  kinds: readonly NodeKind[];
+  mode: CanvasMode;
+  /** Every edit, as the whole new graph. Not called in `"readonly"` or `"run"`. */
+  onChange?: (graph: WorkflowGraph) => void;
+  /** The problems the last save returned (P4S-22), shown by their M08 text. */
+  problems?: readonly GraphProblem[];
+  /** Run mode: each node's state. */
+  states?: Readonly<Record<string, RunNodeState>>;
+  /** Open a node's or an edge's panel (M08's settings and mapping panels). */
+  onOpen?: (target: CanvasTarget) => void;
+  /** The accessible name of the canvas or outline, e.g. the workflow's name. */
+  label: string;
+  /**
+   * Each node animates in as it first appears (the builder's split view, where the assistant adds
+   * them). CSS keyframes, off under `prefers-reduced-motion`.
+   */
+  appear?: boolean;
+  /**
+   * Fitting the graph to the view never zooms out past 0.6, so steps stay readable in a narrow panel
+   * (the builder's split view, OpenAgenticFramework#654); a wider graph is panned instead.
+   */
+  readableZoom?: boolean;
+  /** Caller components for the inside of nodes and for edges. */
+  nodeComponent?: ComponentType<CanvasNodeContentProps>;
+  edgeComponent?: EdgeTypes[string];
+}

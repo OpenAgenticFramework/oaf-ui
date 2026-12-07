@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * The page frame every signed-in screen shares: one page width, nothing wider than a phone, a
+ * workspace switcher that stays on one line, and badges as wide as their labels.
+ *
+ * jsdom draws no layout, so these are measured here, in the browser, against `FakeApi` through the
+ * development harness.
+ */
+import { expect, test, type Page } from "@playwright/test";
+
+const HARNESS = "/ds-gallery.html";
+
+/** A run id as the platform issues them: one word wider than a 390px screen at heading size. */
+const LONG_RUN_ID = "run_01a1dffc725a736f9a1b27ae36011e7b";
+
+/**
+ * Every signed-in page, each with what it needs to draw its filled state where that matters, and
+ * `ready`: a selector inside `#main` for the content the page draws once the API has answered. The
+ * h1 is drawn before that, so measuring at the h1 would measure a page without its table, its
+ * answer or its error, which are the things wide enough to push it sideways.
+ */
+const PAGES = [
+  { path: "/", seed: "", ready: "role=heading[name='Add a provider']" },
+  { path: "/", seed: "&assistant=ready", ready: "text=Question 1 of at most 5" },
+  { path: "/agents", seed: "", ready: "role=heading[name='No agents yet']" },
+  { path: "/agents", seed: "&chat_agent", ready: "role=link[name='Support bot']" },
+  { path: "/agents/new", seed: "", ready: "role=heading[name='No AI providers yet']" },
+  { path: "/agents/new", seed: "&providers", ready: "role=textbox[name='Name']" },
+  { path: "/agents/agt_1", seed: "&chat_agent", ready: "text=Model" },
+  { path: "/workflows", seed: "", ready: "role=heading[name='No workflows yet']" },
+  { path: "/runs", seed: "", ready: "role=heading[name='No runs yet']" },
+  { path: "/runs", seed: "&chat_agent", ready: "[data-run-id]" },
+  { path: "/runs/run_1", seed: "&planted_run", ready: "ol li" },
+  { path: `/runs/${LONG_RUN_ID}`, seed: "", ready: "role=alert" },
+  { path: "/connections", seed: "", ready: "role=heading[name='No AI providers yet']" },
+  { path: "/connections", seed: "&providers", ready: "role=row[name=/Anthropic prod/]" },
+  { path: "/templates", seed: "", ready: "role=heading[name='No templates yet']" },
+  { path: "/buyers", seed: "&publisher=1", ready: "role=heading[name='No buyers yet']" },
+  { path: "/settings", seed: "", ready: "text=ten_1" },
+  { path: "/settings/usage", seed: "&usage&spend_limit=passed", ready: "role=table[name='Usage by provider']" },
+  { path: "/account", seed: "", ready: "role=textbox[name='Your name']" },
+] as const;
+
+async function visit(page: Page, path: string, seed = "", ready?: string) {
+  await page.goto(`${HARNESS}?screens&path=${encodeURIComponent(path)}&theme=light&long_names${seed}`);
+  await expect(page.locator("#main h1")).toBeVisible();
+  if (ready) await expect(page.locator("#main").locator(ready).first(), `${path}${seed}`).toBeVisible();
+}
+
+test("no signed-in page scrolls sideways at phone width", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const { path, seed, ready } of PAGES) {
+    await visit(page, path, seed, ready);
+    const widths = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, screen: window.innerWidth }));
+    expect(widths.page, `${path}${seed}`).toBeLessThanOrEqual(widths.screen);
+  }
+});
+
+test("a long run id wraps inside its heading on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await visit(page, `/runs/${LONG_RUN_ID}`);
+  const heading = page.getByRole("heading", { level: 1 });
+  await expect(heading).toContainText(LONG_RUN_ID);
+  const box = (await heading.boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  // The top bar is all on screen: its last control is not cut off at the right edge.
+  const account = (await page.getByRole("button", { name: "Account", exact: true }).boundingBox())!;
+  expect(account.x + account.width).toBeLessThanOrEqual(390);
+});
+
+test("the workspace switcher stays on one line with a long name", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await visit(page, "/");
+  const trigger = page.getByRole("combobox", { name: "Workspace" });
+  await expect(trigger).toContainText("Acme Research");
+  const value = trigger.locator("> span").first();
+  const lineHeight = await value.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
+  const box = (await value.boundingBox())!;
+  expect(box.height).toBeLessThanOrEqual(lineHeight + 1);
+});
+
+test("every signed-in page has the same width", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const widths = new Map<string, number>();
+  for (const { path, seed, ready } of PAGES) {
+    await visit(page, path, seed, ready);
+    // The page frame is the direct child of the shell's main column.
+    const width = await page.locator("#main > div").first().evaluate((el) => el.getBoundingClientRect().width);
+    widths.set(`${path}${seed}`, Math.round(width));
+  }
+  const seen = JSON.stringify(Object.fromEntries(widths));
+  expect(new Set(widths.values()), seen).toHaveProperty("size", 1);
+  // And that one width is the page width, not merely a shared one: 56rem (`max-w-4xl`), which the
+  // 1280px screen less the 14rem sidebar and the main column's padding has room for. Equal widths
+  // alone would also pass with no cap at all, every page then as wide as the main column.
+  const rem = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+  expect([...widths.values()][0], seen).toBe(56 * rem);
+});
+
+test("the workspace state badge is as wide as its label, not the card", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await visit(page, "/settings");
+  const badge = page.locator("#main [data-tone]").filter({ hasText: "Active" });
+  const card = page.locator("#main section").first();
+  const [b, c] = [(await badge.boundingBox())!, (await card.boundingBox())!];
+  expect(b.width).toBeLessThan(c.width / 4);
+});

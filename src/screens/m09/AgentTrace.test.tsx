@@ -1,0 +1,268 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * The agent run view (oaf-ui#16, phase 3 Task 5f) over `FakeApi`: the step trace, the answered
+ * model, child runs, the limit that ended a run, approvals by tool, usage, and the runs filter.
+ */
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, test } from "vitest";
+import { FakeApi } from "../../api/fake";
+import type { Run } from "../../api/runs";
+import { createQueryClient } from "../../api/react";
+import { provideQueryClient, renderSignedIn } from "../harness";
+import { AgentTrace } from "./AgentTrace";
+import PendingActions from "./PendingActions";
+import RunPage from "./RunPage";
+import RunsList, { AGENT_PICK_PAGE } from "./RunsList";
+import { UsageTotals } from "./UsageTotals";
+
+const POLL = 5;
+
+function seed(fake: FakeApi) {
+  fake.tools.push(
+    { tool_id: "web.fetch", name: "Fetch a web page", description: "", effect: "read", source: "builtin", schema_version: 1, connection_kind: null, general: false },
+    { tool_id: "email.send", name: "Send an email", description: "", effect: "write_act", source: "builtin", schema_version: 2, connection_kind: null, general: false },
+  );
+  return fake.publishAgent({ name: "Triage bot" });
+}
+
+const steps = () => screen.findByRole("list", { name: "Steps" });
+
+test("trace_shows_answered_model_when_it_differs", async () => {
+  const fake = new FakeApi();
+  const agent = seed(fake);
+  const runId = fake.plantTraceRun({
+    agentId: agent.id,
+    steps: [
+      { type: "run.llm_call.completed", payload: { provider: "prv_1", requested_model: "model-1", latency_ms: 300 } },
+      // The pinned model failed; its fallback answered, recorded as its own call (ADR 0001 rule 7).
+      { type: "run.llm_call.completed", payload: { provider: "prv_1", requested_model: "model-2", fallback_of: "model-1", latency_ms: 410 } },
+    ],
+  });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  const list = await steps();
+  const calls = await within(list).findAllByTestId("trace-llm");
+  expect(calls).toHaveLength(2);
+  // Same model asked and answered: no fallback line.
+  expect(within(calls[0]).queryByTestId("trace-llm-fallback")).toBeNull();
+  expect(calls[0]).toHaveTextContent("answered by model-1");
+  expect(within(calls[1]).getByTestId("trace-llm-fallback")).toHaveTextContent("Asked for model-1; model-2 answered instead.");
+});
+
+test("engine_without_tool_events_says_so", async () => {
+  const fake = new FakeApi();
+  const agent = seed(fake);
+  const runId = fake.plantTraceRun({ agentId: agent.id, steps: [] });
+  // Only the fields the trace reads of the run: no limit, so the note is the one thing to find.
+  const shown = { id: runId, status: "succeeded", limit_hit: null } as unknown as Run;
+  const { unmount } = await renderSignedIn(fake, () => <AgentTrace run={shown} events={[]} pollMs={POLL} optionalEvents={["run.llm_call.completed", "run.progress.reported"]} />);
+  expect(await screen.findByTestId("trace-engine-note")).toHaveTextContent("This engine reports tool calls only as log lines, so they are not listed here.");
+  unmount();
+  // An engine that declares every optional event, or one whose descriptor is not known: no note.
+  const second = await renderSignedIn(fake, () => (
+    <AgentTrace run={shown} events={[]} pollMs={POLL} optionalEvents={["run.llm_call.completed", "run.tool_call.started", "run.tool_call.completed"]} />
+  ));
+  await screen.findByRole("heading", { name: "Steps" });
+  expect(screen.queryByTestId("trace-engine-note")).toBeNull();
+  second.unmount();
+  await renderSignedIn(fake, () => <AgentTrace run={shown} events={[]} pollMs={POLL} />);
+  await screen.findByRole("heading", { name: "Steps" });
+  expect(screen.queryByTestId("trace-engine-note")).toBeNull();
+});
+
+test("child_run_visible_inside_parent", async () => {
+  const fake = new FakeApi();
+  const agent = seed(fake);
+  const helper = fake.publishAgent({ name: "Lookup helper" });
+  const parent = fake.plantTraceRun({ agentId: agent.id, steps: [] });
+  const child = fake.plantTraceRun({ agentId: helper.id, steps: [], parentRunId: parent, awaited: true });
+  // The parent's trace gains the child's start and resolution.
+  const parentState = fake.runs.get(parent)!;
+  parentState.events.splice(3, 0, ...[
+    { ...parentState.events[0], id: "evt_c1", seq: 100, type: "run.child.started", payload: { child_run_id: child, awaited: true } },
+    { ...parentState.events[0], id: "evt_c2", seq: 101, type: "run.child.resolved", payload: { child_run_id: child, outcome: "succeeded" } },
+  ]);
+  parentState.events.forEach((e, i) => (e.seq = i + 1));
+  await renderSignedIn(fake, () => <RunPage runId={parent} pollMs={POLL} />);
+  const row = await within(await steps()).findByTestId("trace-child");
+  expect(row).toHaveTextContent("Child run (waited for)");
+  await waitFor(() => expect(within(row).getByTestId("run-agent")).toHaveTextContent("Lookup helper"));
+  expect(within(row).getByText("Done")).toBeVisible();
+  expect(within(row).getByRole("link", { name: `Open ${child}` })).toHaveAttribute("href", `/runs/${child}`);
+});
+
+test("limit_named_on_timed_out_run", async () => {
+  const fake = new FakeApi();
+  const agent = seed(fake);
+  const runId = fake.plantTraceRun({ agentId: agent.id, steps: [{ type: "run.limit.reached", payload: { limit: "max_steps" } }], status: "timed_out", limitHit: "max_steps" });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  expect(await screen.findByTestId("trace-limit")).toHaveTextContent("This run was stopped by a limit: most steps.");
+});
+
+test("tool_calls_show_input_output_and_the_outside_content_mark", async () => {
+  const fake = new FakeApi();
+  const agent = seed(fake);
+  const runId = fake.plantTraceRun({
+    agentId: agent.id,
+    steps: [
+      { type: "run.tool_call.started", payload: { tool_id: "web.fetch", schema_version: 1, input: { url: "https://example.test" }, untrusted: false, ledger_key: "k1" } },
+      { type: "run.tool_call.completed", payload: { tool_id: "web.fetch", schema_version: 1, output: { text: "<b>hi</b>" }, untrusted: true, ledger_key: "k1" } },
+      { type: "run.input.marked_untrusted", payload: { source: "tool_result", ref: "web.fetch" } },
+      { type: "run.tool_call.completed", payload: { tool_id: "knowledge.search", schema_version: 1, input: { query: "refunds" }, output: { chunks: [], text_only: true }, untrusted: false } },
+    ],
+  });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  const list = await steps();
+  const tools = await within(list).findAllByTestId("trace-tool");
+  // Started and completed are one row, named from the catalogue.
+  expect(tools).toHaveLength(2);
+  await waitFor(() => expect(tools[0]).toHaveTextContent("Fetch a web page"));
+  expect(within(tools[0]).getByText("Outside content")).toBeVisible();
+  await userEvent.setup().click(within(tools[0]).getByRole("button", { name: "Show details" }));
+  // The input from the start and the output from the completion, as text: no markup is made of it.
+  const raw = tools[0].querySelector("pre")!;
+  expect(raw.textContent).toContain('"url": "https://example.test"');
+  expect(raw.textContent).toContain("<b>hi</b>");
+  expect(tools[0].querySelector("b")).toBeNull();
+  expect(within(list).getByTestId("trace-untrusted")).toHaveTextContent("A tool brought in outside content here.");
+  expect(within(tools[1]).getByTestId("trace-text-only")).toBeVisible();
+});
+
+test("a_summary_only_run_shows_no_tool_data", async () => {
+  const fake = new FakeApi();
+  const agent = seed(fake);
+  const runId = fake.plantTraceRun({
+    agentId: agent.id,
+    summaryOnly: true,
+    steps: [{ type: "run.tool_call.completed", payload: { tool_id: "web.fetch", schema_version: 1, untrusted: false } }],
+  });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  const tool = await within(await steps()).findByTestId("trace-tool");
+  expect(within(tool).queryByRole("button", { name: "Show details" })).toBeNull();
+});
+
+test("a_waiting_approval_is_named_by_its_tool_in_both_places", async () => {
+  const fake = new FakeApi();
+  const agent = seed(fake);
+  const { runId } = fake.plantWaitingRun({ agentId: agent.id, action: { tool_id: "email.send", subject: "Approve email.send" } });
+  const first = await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  const row = await within(await steps()).findByTestId("trace-approval");
+  expect(row).toHaveTextContent("Waiting for approval");
+  await waitFor(() => expect(row).toHaveTextContent("Allow the agent to use Send an email"));
+  expect(within(row).getByRole("link", { name: "Review it" })).toHaveAttribute("href", expect.stringMatching(/^\/runs\/pending\/pact_/));
+  first.unmount();
+  // And the pending actions list builds the same subject, not the service's English sentence.
+  await renderSignedIn(fake, () => <PendingActions />);
+  expect(await screen.findByText("Allow the agent to use Send an email")).toBeVisible();
+  expect(screen.queryByText("Approve email.send")).toBeNull();
+});
+
+test("an_action_with_no_tool_keeps_the_service_subject", async () => {
+  const fake = new FakeApi();
+  fake.plantPendingAction({ kind: "workflow_approval", subject: "Send last week's summary" });
+  await renderSignedIn(fake, () => <PendingActions />);
+  expect(await screen.findByText("Send last week's summary")).toBeVisible();
+});
+
+test("usage_shows_this_run_and_the_tree_total", async () => {
+  const fake = new FakeApi();
+  const agent = seed(fake);
+  const parent = fake.plantTraceRun({ agentId: agent.id, steps: [{ type: "run.engine.finished", payload: { usage: { input_tokens: 100, output_tokens: 10 } } }] });
+  fake.plantTraceRun({ agentId: agent.id, parentRunId: parent, steps: [{ type: "run.engine.finished", payload: { usage: { input_tokens: 50, output_tokens: 5 } } }] });
+  fake.plantTraceRun({ agentId: agent.id, parentRunId: parent, steps: [{ type: "run.engine.finished", payload: { usage: "unknown" } }] });
+  await renderSignedIn(fake, () => <RunPage runId={parent} pollMs={POLL} />);
+  expect(await screen.findByTestId("run-usage-own")).toHaveTextContent("100 tokens in, 10 out");
+  const tree = await screen.findByTestId("run-usage-tree");
+  expect(tree).toHaveTextContent("150 tokens in, 15 out");
+  expect(tree).toHaveTextContent("(1 with unknown usage)");
+  expect(screen.getByText("This run and its 3 runs in total")).toBeVisible();
+});
+
+test("runs_list_filters_by_agent", async () => {
+  const fake = new FakeApi();
+  const agent = seed(fake);
+  const other = fake.publishAgent({ name: "Other bot" });
+  fake.plantRun({ agentId: agent.id });
+  fake.plantRun({ agentId: other.id });
+  await renderSignedIn(fake, () => <RunsList />);
+  const table = await screen.findByRole("table", { name: "Runs" });
+  await waitFor(() => expect(within(table).getAllByTestId("run-agent")).toHaveLength(2));
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("combobox", { name: "Agent" }));
+  await user.click(await screen.findByRole("option", { name: "Other bot" }));
+  await waitFor(() => expect(within(screen.getByRole("table", { name: "Runs" })).getAllByTestId("run-agent").map((c) => c.textContent)).toEqual(["Other bot"]));
+  expect(fake.requests.filter((r) => r.path === "/v1/runs").at(-1)!.query.get("agent_id")).toBe(other.id);
+});
+
+test("a_child_the_reader_may_not_open_is_a_neutral_step", async () => {
+  const fake = new FakeApi();
+  const agent = seed(fake);
+  const parent = fake.plantTraceRun({ agentId: agent.id, steps: [{ type: "run.child.started", payload: { child_run_id: "run_not_yours", awaited: true } }] });
+  await renderSignedIn(fake, () => <RunPage runId={parent} pollMs={POLL} />);
+  const row = await within(await steps()).findByTestId("trace-child");
+  await waitFor(() => expect(row).toHaveTextContent("A step you can't open"));
+  // Nothing about it: no id, no link.
+  expect(row.textContent).not.toContain("run_not_yours");
+  expect(within(row).queryByRole("link")).toBeNull();
+});
+
+test("the_tree_total_follows_the_children_list_cursor_and_says_when_capped", async () => {
+  const fake = new FakeApi();
+  const agent = seed(fake);
+  const parent = fake.plantTraceRun({ agentId: agent.id, steps: [{ type: "run.engine.finished", payload: { usage: { input_tokens: 1, output_tokens: 1 } } }] });
+  for (let i = 0; i < 3; i++) fake.plantTraceRun({ agentId: agent.id, parentRunId: parent, steps: [{ type: "run.engine.finished", payload: { usage: { input_tokens: 10, output_tokens: 1 } } }] });
+  // Two children a page: the third is on the next page, and is counted.
+  const first = await renderSignedIn(fake, () => <UsageTotals runId={parent} events={fake.runs.get(parent)!.events} over pollMs={POLL} pageSize={2} />);
+  expect(await screen.findByTestId("run-usage-tree")).toHaveTextContent("31 tokens in, 4 out");
+  expect(screen.queryByTestId("run-usage-truncated")).toBeNull();
+  first.unmount();
+  // A cap of two runs: the total stops there and says so.
+  provideQueryClient(fake, createQueryClient());
+  await renderSignedIn(fake, () => <UsageTotals runId={parent} events={fake.runs.get(parent)!.events} over pollMs={POLL} pageSize={2} maxTree={2} />);
+  expect(await screen.findByTestId("run-usage-truncated")).toHaveTextContent("(the first 2 runs only)");
+  expect(screen.getByTestId("run-usage-tree")).toHaveTextContent("21 tokens in, 3 out");  // And when one page alone holds more than the cap.
+  provideQueryClient(fake, createQueryClient());
+  await renderSignedIn(fake, () => <UsageTotals runId={parent} events={fake.runs.get(parent)!.events} over pollMs={POLL} maxTree={2} />);
+  await waitFor(() => expect(screen.getAllByTestId("run-usage-truncated")).toHaveLength(2));
+});
+
+test("the_tree_total_keeps_refreshing_while_a_child_runs", async () => {
+  const fake = new FakeApi();
+  const agent = seed(fake);
+  const parent = fake.plantTraceRun({ agentId: agent.id, steps: [{ type: "run.engine.finished", payload: { usage: { input_tokens: 5, output_tokens: 5 } } }] });
+  const child = fake.plantTraceRun({ agentId: agent.id, parentRunId: parent, status: "running", steps: [] });
+  await renderSignedIn(fake, () => <UsageTotals runId={parent} events={fake.runs.get(parent)!.events} over pollMs={POLL} />);
+  const tree = await screen.findByTestId("run-usage-tree");
+  expect(tree).toHaveTextContent("(1 still running, updating)");
+  // The child finishes behind the screen; the total catches up, then stops reading.
+  fake.finishTraceRun(child, [{ type: "run.engine.finished", payload: { usage: { input_tokens: 20, output_tokens: 2 } } }]);
+  await waitFor(() => expect(screen.getByTestId("run-usage-tree")).toHaveTextContent("25 tokens in, 7 out"));
+  expect(screen.getByTestId("run-usage-tree")).not.toHaveTextContent("still running");
+  const reads = () => fake.requests.filter((r) => r.path === `/v1/runs/${child}/events`).length;
+  const settledAt = reads();
+  await new Promise((r) => setTimeout(r, 60));
+  expect(reads()).toBe(settledAt);
+});
+
+test("the_agent_filter_searches_and_pages_past_the_first_page", async () => {
+  const fake = new FakeApi();
+  seed(fake);
+  for (let i = 1; i <= AGENT_PICK_PAGE + 3; i++) fake.publishAgent({ name: `Agent ${String(i).padStart(2, "0")}` });
+  const far = fake.publishAgent({ name: "Zeta reporter" });
+  fake.plantRun({ agentId: far.id });
+  await renderSignedIn(fake, () => <RunsList />);
+  await screen.findByRole("table", { name: "Runs" });
+  const user = userEvent.setup();
+  // Paging: the first page does not reach every agent, and "More agents" loads the next.
+  await waitFor(() => expect(screen.getByRole("button", { name: "More agents" })).toBeVisible());
+  await user.click(screen.getByRole("button", { name: "More agents" }));
+  await waitFor(() => expect(fake.requests.filter((r) => r.path === "/v1/agents" && r.query.get("cursor") !== null).length).toBeGreaterThan(0));
+  // Searching asks the service, so an agent on no loaded page is found.
+  await user.type(screen.getByRole("searchbox", { name: "Find an agent" }), "Zeta");
+  await waitFor(() => expect(fake.requests.filter((r) => r.path === "/v1/agents").at(-1)!.query.get("q")).toBe("Zeta"));
+  await user.click(screen.getByRole("combobox", { name: "Agent" }));
+  await user.click(await screen.findByRole("option", { name: "Zeta reporter" }));
+  await waitFor(() => expect(fake.requests.filter((r) => r.path === "/v1/runs").at(-1)!.query.get("agent_id")).toBe(far.id));
+});

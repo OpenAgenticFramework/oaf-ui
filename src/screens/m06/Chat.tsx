@@ -1,0 +1,637 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * **The agent page's chat** (S37, plan 2.3): a conversation with a published agent that remembers
+ * its earlier turns.
+ *
+ * The memory is the service's, not this screen's (plan 2.1): a question is a `startRun` carrying the
+ * conversation's `thread_key`, M09 loads the thread's turns into the run and, once the run has
+ * **succeeded**, appends the question and the answer. So this screen never writes history. It reads
+ * it with `listThreadMessages`, ordered by `seq` (M06: never by `created_at`), polls the run to its
+ * end as the run page does, and then reads the history again. A run that failed added nothing, and
+ * the screen says so rather than leaving the question on screen as if it had been kept.
+ *
+ * - **A new chat is a fresh UUID** as its key (M06 `thread_key`). It has no thread until its first
+ *   run starts; the thread then appears in `listThreads` and is picked up by its key.
+ * - **One run at a time per thread.** The send button is disabled while a run is in flight, and a
+ *   `thread.busy` refusal (another tab, another device) is shown by its catalogue text.
+ * - **Nothing is sent before the conversations are known.** Until `listThreads` answers, the default
+ *   conversation is not decided, and a send then would start a new thread when the person meant to
+ *   continue one. If the list cannot be read, the refusal is shown and only an explicit choice
+ *   (New chat) opens the composer.
+ * - **A conversation the address names is opened or reported missing, never swapped.** The run page's
+ *   "Ask another question" names its thread (`?thread=`); if that thread cannot be found, the screen
+ *   says so and waits for the person to pick one or start a new chat.
+ * - **Only a terminal run status ends a turn.** A poll that fails or gives up is not an answer about
+ *   the run: the turn stays in flight with its idempotency key, polling resumes with a bounded
+ *   backoff and the screen says it is still checking. If the bound runs out, the key is kept, so
+ *   sending the same message again picks the same run back up rather than starting a second one.
+ * - **A turn that ended without succeeding says so with its status** (failed, timed out, cancelled),
+ *   because nothing was added to the conversation for it.
+ * - **A succeeded run's turns are waited for, bounded.** M09 writes `succeeded` first and appends the
+ *   turns afterwards, so one read of the history right after the run ends can miss them. The history
+ *   is read again (`TURNS_WAIT`) until it holds the run's answer — a message carries its `run_id` —
+ *   and if the bound runs out the screen says so and offers a reload, rather than showing nothing.
+ *   A run that did not succeed appended nothing, so nothing is waited for.
+ * - **The chat holds the conversation; a run's steps are one line** (OpenAgenticFramework#608, as
+ *   #600 did for the builder). A run stores each tool call as an assistant message with no text,
+ *   then the tool's result; those are not bubbles. What one question set off is a single line
+ *   ("Read 4 web pages · Show") before the answer, whose details list each step: the tool, what it
+ *   was given, and whether it worked. No message with no text is ever drawn (`chatEntries`).
+ * - **A JSON answer reads as structured** (`StructuredValue`, shared with the run page, #601): a
+ *   reply that is a JSON object or list shows as fields or a table, with the JSON one click away.
+ * - **Somebody else's thread is read-only.** A workspace admin may read every thread of an agent but
+ *   write into none but their own (M06 section 2), so the ask box is not offered on one; sending its
+ *   key would start a different thread, the admin's own, under the same name.
+ */
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ExternalLink, MessageSquarePlus, Send } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { asErrorBody, type ApiErrorBody } from "../../api/errors";
+import { newId } from "../../api/ids";
+import { walkPages } from "../../api/paging";
+import { RUN_POLL_MS, usePolledRun } from "../../api/poll";
+import { isRunOver, topLevelRun, type RunStatus } from "../../api/runs";
+import { useApi, useMe } from "../../api/react";
+import type { Run, Thread, ThreadMessage, ThreadPage } from "../../api/runs";
+import { Button } from "../../ds/components/button";
+import { Field, Form } from "../../ds/components/form";
+import { Textarea } from "../../ds/components/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
+import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { StructuredValue } from "../../ds/patterns/StructuredValue";
+import { useT } from "../../i18n";
+import { Link } from "../../shell/router";
+import { RunStatusBadge, failureOf } from "../m09/runStatus";
+import type { Agent } from "./agents";
+import { RUN_INPUT_FIELD } from "./TryAgent";
+import { TURNS_WAIT, holdsAnswerOf, useTurnsWait, writeHistory, type TurnsWait } from "./turnsWait";
+
+export { TURNS_WAIT, type TurnsWait };
+
+/** `listThreads` a page at a time: the newest first, older ones on request. */
+const THREADS_PAGE = 20;
+/** `listThreadMessages` pages; the whole history is read, oldest first. */
+const MESSAGES_PAGE = 200;
+
+export const threadsKey = (agentId: string) => ["threads", agentId] as const;
+export const threadMessagesKey = (threadId: string) => ["thread-messages", threadId] as const;
+
+/**
+ * How many times a turn's poll is started again after it stops without a terminal status, and the
+ * longest wait between two starts. `usePolledRun` already retries a transient failure for two
+ * minutes before it stops, so this bounds the whole wait at a few more minutes, never for ever.
+ */
+export const MAX_REPOLLS = 6;
+const MAX_REPOLL_DELAY_MS = 30_000;
+/** How many pages of conversations are read looking for one the address names (`?thread=`). */
+const MAX_SEEK_PAGES = 10;
+
+/** The picker's value for a conversation that has no thread yet. Thread ids are `thr_…`, so it cannot collide. */
+const UNSAVED = "new";
+
+/** Which conversation is on screen: its key, and its thread once it has one. */
+type Selection = { key: string; threadId: string | null };
+
+const freshChat = (): Selection => ({ key: newId(), threadId: null });
+
+/**
+ * The run a question started, polled until it ends. `onEnd` hears a **terminal** run, once; `onLost`
+ * hears a poll that stopped without one (a refusal, or the poll giving up), which is not an ending.
+ */
+function InFlightTurn({
+  runId,
+  pollMs,
+  checking,
+  onEnd,
+  onLost,
+}: {
+  runId: string;
+  pollMs: number;
+  checking: boolean;
+  onEnd: (run: Run) => void;
+  onLost: (error: ApiErrorBody | null) => void;
+}) {
+  const t = useT();
+  const { run, error, stopped, retrying } = usePolledRun(runId, { intervalMs: pollMs });
+  const settled = useRef(false);
+  useEffect(() => {
+    if (!stopped || settled.current) return;
+    settled.current = true;
+    if (run && isRunOver(run)) onEnd(run);
+    else onLost(error);
+  }, [stopped, run, error, onEnd, onLost]);
+  return (
+    <li data-testid="chat-in-flight" className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
+      <span role="status">{checking || retrying ? t("agents.chat.still_checking") : t("agents.chat.working")}</span>
+      {run && <RunStatusBadge status={run.status} />}
+      <Link href={`/runs/${encodeURIComponent(runId)}`} className="inline-flex items-center gap-1 text-accent underline-offset-4 hover:underline">
+        {t("agents.chat.open_run")}
+        <ExternalLink aria-hidden className="size-3.5" />
+      </Link>
+    </li>
+  );
+}
+
+/** A step a run took: the tool, what it was given, and whether it worked (`null` while no result is stored). */
+export interface ChatStep {
+  name: string;
+  input: unknown;
+  ok: boolean | null;
+}
+export type ChatEntry = { kind: "message"; role: "user" | "assistant"; text: string; key: string } | { kind: "steps"; steps: ChatStep[]; key: string };
+
+/**
+ * The history as the chat draws it: the person's messages and the agent's words, and for each
+ * question **one** entry for all the steps its run took, placed before the first words the agent
+ * said after its first step (words said before any step stay above it), or after everything when it
+ * said nothing after them. Tool results and messages with no text are never entries.
+ */
+export function chatEntries(history: readonly ThreadMessage[]): ChatEntry[] {
+  const out: ChatEntry[] = [];
+  // One question's stretch at a time: everything from a person's message to the next one.
+  let stretch: ThreadMessage[] = [];
+  const close = () => {
+    const steps: ChatStep[] = [];
+    const byCall = new Map<string, ChatStep>();
+    let place = -1; // where the one steps line goes: before the first words said after a step
+    const said: { at: number; m: ThreadMessage }[] = [];
+    stretch.forEach((m, i) => {
+      const before = steps.length;
+      for (const part of m.parts) {
+        if (part.type === "tool_call") {
+          const step: ChatStep = { name: part.name, input: part.arguments, ok: null };
+          byCall.set(part.id, step);
+          steps.push(step);
+        } else if (part.type === "tool_result") {
+          const step = byCall.get(part.tool_call_id);
+          if (step) step.ok = !part.is_error;
+        }
+      }
+      if (m.role === "assistant" && m.text.trim() !== "") {
+        // Steps already taken: the line goes before these words. Words that came with the first
+        // call (said, then called): after them.
+        if (place === -1 && before > 0) place = said.length;
+        else if (place === -1 && steps.length > 0) place = said.length + 1;
+        said.push({ at: i, m });
+      }
+    });
+    if (steps.length > 0 && place === -1) place = said.length;
+    said.forEach(({ m }, j) => {
+      if (j === place) out.push({ kind: "steps", steps, key: `steps-${m.seq}` });
+      out.push({ kind: "message", role: "assistant", text: m.text, key: `${m.seq}` });
+    });
+    if (steps.length > 0 && place === said.length) out.push({ kind: "steps", steps, key: `steps-end-${stretch[0]?.seq ?? 0}` });
+    stretch = [];
+  };
+  for (const m of history) {
+    if (m.role === "user") {
+      close();
+      if (m.text.trim() !== "") out.push({ kind: "message", role: "user", text: m.text, key: `${m.seq}` });
+      continue;
+    }
+    stretch.push(m);
+  }
+  close();
+  return out;
+}
+
+/** A reply that is a JSON object or list, parsed; anything else (prose, a bare number) is `undefined`. */
+export function structuredReply(text: string): unknown {
+  const trimmed = text.trim();
+  if (!/^[[{]/.test(trimmed)) return undefined;
+  try {
+    const value: unknown = JSON.parse(trimmed);
+    return value !== null && typeof value === "object" ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** What a step was given, in a few words: the address it read when it has one, else its input. */
+function stepTarget(input: unknown): string {
+  if (input && typeof input === "object" && !Array.isArray(input)) {
+    const record = input as Record<string, unknown>;
+    for (const key of ["url", "path", "query", "q"]) if (typeof record[key] === "string") return record[key] as string;
+  }
+  return input === undefined ? "" : JSON.stringify(input);
+}
+
+function StepsLine({ steps }: { steps: ChatStep[] }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const one = steps.every((s) => s.name === steps[0].name) ? steps[0].name : null;
+  // Words for a tool everybody's agents use; any other mix is counted as steps.
+  const summary = one === "web.fetch" ? t("agents.chat.steps_web_fetch", { count: steps.length }) : t("agents.chat.steps", { count: steps.length });
+  return (
+    <li data-testid="chat-steps" className="grid gap-1 text-xs text-fg-muted">
+      <div className="flex flex-wrap items-center gap-2">
+        <span>{summary}</span>
+        <span aria-hidden>·</span>
+        <Button variant="link" size="sm" className="h-auto px-0 text-xs" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)}>
+          {open ? t("agents.chat.steps_hide") : t("agents.chat.steps_show")}
+        </Button>
+      </div>
+      {open && (
+        <ol id={id} className="grid gap-1 rounded-md border border-border p-2">
+          {steps.map((step, i) => (
+            <li key={i} className="flex flex-wrap items-baseline gap-x-2 text-fg">
+              <code className="font-mono">{step.name}</code>
+              <span className="min-w-0 break-all text-fg-muted">{stepTarget(step.input)}</span>
+              <span>{step.ok === null ? t("agents.chat.step_pending") : step.ok ? t("agents.chat.step_ok") : t("agents.chat.step_failed")}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </li>
+  );
+}
+
+function Turn({ role, text }: { role: ThreadMessage["role"]; text: string }) {
+  const t = useT();
+  const structured = role === "assistant" ? structuredReply(text) : undefined;
+  return (
+    <li data-role={role} className={role === "user" ? "grid justify-items-end gap-0.5" : "grid gap-0.5"}>
+      <span className="text-xs font-medium text-fg-muted">{role === "user" ? t("agents.chat.you") : t("agents.chat.agent")}</span>
+      {structured !== undefined ? (
+        <div className="max-w-full rounded-lg border border-border px-3 py-2">
+          <StructuredValue value={structured} label={t("agents.chat.agent")} />
+        </div>
+      ) : (
+        <p
+          className={
+            role === "user"
+              ? "max-w-[85%] rounded-lg bg-surface-muted px-3 py-2 text-sm whitespace-pre-wrap text-fg"
+              : "max-w-[85%] rounded-lg border border-border px-3 py-2 text-sm whitespace-pre-wrap text-fg"
+          }
+        >
+          {text}
+        </p>
+      )}
+    </li>
+  );
+}
+
+export function Chat({
+  agent,
+  pollMs = RUN_POLL_MS,
+  openThreadId = null,
+  turnsWait = TURNS_WAIT,
+}: {
+  agent: Agent;
+  pollMs?: number;
+  openThreadId?: string | null;
+  turnsWait?: TurnsWait;
+}) {
+  const t = useT();
+  const { i18n } = useTranslation();
+  const client = useApi();
+  const queryClient = useQueryClient();
+  const me = useMe();
+
+  const threads = useInfiniteQuery({
+    queryKey: threadsKey(agent.id),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last: ThreadPage) => last.next_cursor ?? undefined,
+    queryFn: async ({ pageParam }): Promise<ThreadPage> => {
+      const { data, error } = await client.GET("/v1/agents/{agent_id}/threads", {
+        params: { path: { agent_id: agent.id }, query: { limit: THREADS_PAGE, cursor: pageParam } },
+      });
+      if (!data) throw error;
+      return data;
+    },
+  });
+  const threadList: Thread[] = threads.data?.pages.flatMap((p) => p.items) ?? [];
+
+  /**
+   * `null` until the person chooses. Then the conversation the address names (`?thread=`, from the
+   * run page's "Ask another question") if it can be found, otherwise the newest of the person's own,
+   * so opening the page — or reloading it — lands on the conversation they were having.
+   */
+  const [chosen, setChosen] = useState<Selection | null>(null);
+  const [blank] = useState(freshChat);
+  /**
+   * What opens by default, before the person chooses: the conversation the address names, or else
+   * the newest one **this person created** (an admin also sees other people's, newest first, so the
+   * first page may hold none of theirs). Either may be on a later page, so pages are read on, at
+   * most `MAX_SEEK_PAGES`, until it is found.
+   */
+  const target = openThreadId !== null ? threadList.find((th) => th.id === openThreadId) : threadList.find((th) => th.creator_user_id === me.user_id);
+  const seeking = chosen === null && target === undefined && threads.isSuccess && threads.hasNextPage && (threads.data?.pages.length ?? 0) < MAX_SEEK_PAGES;
+  const { fetchNextPage, isFetching } = threads;
+  const pagesRead = threads.data?.pages.length ?? 0;
+  useEffect(() => {
+    // Gated on *any* fetch of the list, not only a next page: a whole-list refetch (a remount, an
+    // invalidation) makes `fetchNextPage` a no-op while it runs, and an effect keyed on the next
+    // page alone would then never run again — the walk stalled after two pages that way.
+    if (seeking && !isFetching) void fetchNextPage({ cancelRefetch: false });
+  }, [seeking, isFetching, pagesRead, fetchNextPage]);
+  /**
+   * The address named a conversation that is not there (or not within the pages read). **Nothing
+   * else is opened in its place**: a question typed here would go to a conversation the person did
+   * not ask for. The picker and New chat stay, and the composer waits for one of them.
+   */
+  const missing = chosen === null && openThreadId !== null && threads.isSuccess && target === undefined && !seeking;
+  const selection: Selection = chosen ?? (target ? { key: target.thread_key, threadId: target.id } : blank);
+  /**
+   * Whether the conversation on screen is decided. Until the list has answered (and the default
+   * conversation has been looked for), the default is a guess, and a send would start a thread.
+   * A list that failed, or a named conversation that is missing, decides nothing: only an explicit
+   * choice does.
+   */
+  const decided = threads.isError ? chosen !== null : threads.isSuccess && !seeking && !missing;
+  // A new chat's thread exists once its first run has started; it is found by its key among the
+  // caller's own threads (another person's thread may carry the same key — keys are per creator).
+  const resolved = selection.threadId ?? threadList.find((th) => th.thread_key === selection.key && th.creator_user_id === me.user_id)?.id ?? null;
+  const thread = threadList.find((th) => th.id === resolved) ?? null;
+  const readOnly = thread !== null && thread.creator_user_id !== me.user_id;
+
+  const readMessages = async (threadId: string, signal?: AbortSignal): Promise<ThreadMessage[]> => {
+    const rows = await walkPages(async (cursor) => {
+      const { data, error } = await client.GET("/v1/threads/{thread_id}/messages", {
+        params: { path: { thread_id: threadId }, query: { limit: MESSAGES_PAGE, cursor } },
+        signal,
+      });
+      if (!data) throw error;
+      return data;
+    });
+    // The service answers in `seq` order; sorting again costs nothing and holds the rule even
+    // across a page boundary.
+    return [...rows].sort((a, b) => a.seq - b.seq);
+  };
+  const messages = useQuery({
+    queryKey: threadMessagesKey(resolved ?? ""),
+    enabled: resolved !== null,
+    queryFn: () => readMessages(resolved!),
+  });
+  /** The bounded wait for a succeeded run's turns, called off if the conversation on screen changes. */
+  const turns = useTurnsWait({
+    activeKey: selection.key,
+    read: readMessages,
+    store: (threadId, rows) => writeHistory(queryClient, threadMessagesKey(threadId), rows),
+    bound: turnsWait,
+  });
+
+  const [question, setQuestion] = useState("");
+  const [sending, setSending] = useState(false);
+  /** The turn being worked on; `attempt` restarts its poll, `checking` says a poll was lost. */
+  const [inFlight, setInFlight] = useState<{ runId: string; question: string; threadKey: string; attempt: number; checking: boolean } | null>(null);
+  const [error, setError] = useState<ApiErrorBody | null>(null);
+  /** How the last turn ended when it did not succeed: its status, and why when the run says. */
+  const [turnEnd, setTurnEnd] = useState<{ status: RunStatus; error: ApiErrorBody | null } | null>(null);
+  /** A turn whose ending could not be confirmed after every restart of its poll. */
+  const [unconfirmed, setUnconfirmed] = useState<string | null>(null);
+  /** A succeeded turn whose answer had not reached the history when the wait ran out. */
+  const [late, setLate] = useState<{ threadId: string; runId: string } | null>(null);
+  const repollTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** False once the screen is gone, so a wait for a run's turns stops reading. */
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      clearTimeout(repollTimer.current);
+    };
+  }, []);
+  /**
+   * The `Idempotency-Key` of the question pending in each conversation, by thread key: minted once
+   * and kept while the question stands, so a repeated press is the same run rather than a second one
+   * (as on try-an-agent). **One per conversation**, so a turn whose ending could not be confirmed
+   * keeps its key while the person talks elsewhere, and coming back to resend it resumes that run.
+   */
+  const asking = useRef(new Map<string, { question: string; key: string }>());
+
+  const version = agent.current_version ?? null;
+  const canAsk = version !== null && !readOnly && decided;
+  const busy = sending || inFlight !== null;
+
+  const choose = (next: Selection) => {
+    // The picker is disabled while a turn is in flight, so this clears nothing today; if that ever
+    // changes, the turn (and its wait, called off by the key change) stays with its conversation.
+    setInFlight(null);
+    setChosen(next);
+    setError(null);
+    setTurnEnd(null);
+    setUnconfirmed(null);
+    setLate(null);
+  };
+
+  const send = async () => {
+    if (!canAsk || busy || question.trim() === "") return;
+    setSending(true);
+    setError(null);
+    setTurnEnd(null);
+    setUnconfirmed(null);
+    setLate(null);
+    turns.cancel();
+    const threadKey = selection.key;
+    let pending = asking.current.get(threadKey);
+    if (pending?.question !== question) {
+      pending = { question, key: newId() };
+      asking.current.set(threadKey, pending);
+    }
+    try {
+      const { data: run, error: refused } = await client.POST("/v1/runs", {
+        // A header on the public route that the published document does not declare (oaf-api's
+        // `StartRunBody` note), so it goes as a plain request header rather than a typed parameter.
+        headers: { "Idempotency-Key": pending.key },
+        body: topLevelRun({
+          definition: { kind: "agent", id: agent.id, version },
+          input: { [RUN_INPUT_FIELD]: question },
+          thread_key: threadKey,
+          test: false,
+        }),
+      });
+      if (!run) throw refused;
+      // Pinned from here on: the conversation is this key's, even if it was the default selection.
+      setChosen({ key: threadKey, threadId: resolved });
+      setInFlight({ runId: run.id, question, threadKey, attempt: 0, checking: false });
+      // The run opened the thread; read the list so the new conversation can be found by its key.
+      void queryClient.invalidateQueries({ queryKey: threadsKey(agent.id) });
+    } catch (thrown) {
+      setError(asErrorBody(thrown));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  /** A poll stopped without a terminal status: not an ending. Poll again later, a bounded number of times. */
+  const onLost = (pollError: ApiErrorBody | null) => {
+    const current = inFlight;
+    if (!current) return;
+    if (current.attempt >= MAX_REPOLLS) {
+      // Out of patience, not out of the operation: the key stays, so sending the same message again
+      // answers with this same run rather than starting another.
+      setUnconfirmed(current.runId);
+      setError(pollError);
+      setInFlight(null);
+      return;
+    }
+    setInFlight({ ...current, checking: true });
+    clearTimeout(repollTimer.current);
+    repollTimer.current = setTimeout(
+      () => setInFlight((now) => (now && now.runId === current.runId ? { ...now, attempt: now.attempt + 1 } : now)),
+      Math.min(pollMs * 2 ** current.attempt, MAX_REPOLL_DELAY_MS),
+    );
+  };
+
+  const onEnd = async (run: Run) => {
+    const threadId = run.thread_id ?? resolved;
+    const sent = inFlight;
+    const threadsRead = queryClient.invalidateQueries({ queryKey: threadsKey(agent.id) });
+    if (run.status === "succeeded" && threadId) {
+      // M09 marks the run succeeded and then appends its turns, so one read can come back without
+      // them. Read until the answer is there, bounded, before letting go of the in-flight turn, so
+      // the question does not vanish and reappear between the two.
+      const outcome = await turns.wait(threadId, run.id, sent?.threadKey ?? selection.key);
+      // Called off (another conversation, or the screen went): this turn changes nothing on screen.
+      if (outcome === "cancelled" || !mounted.current) return;
+      if (outcome === "late") setLate({ threadId, runId: run.id });
+      // A new chat's thread is found in the list by its key; give that read a moment, never longer.
+      await Promise.race([threadsRead.catch(() => undefined), new Promise((resolve) => setTimeout(resolve, turnsWait.pollMs))]);
+      if (!mounted.current) return;
+    } else {
+      // A run that did not succeed appended nothing, so there is nothing to wait for.
+      await Promise.all([threadsRead, threadId ? queryClient.invalidateQueries({ queryKey: threadMessagesKey(threadId) }) : Promise.resolve()]);
+    }
+    // The run has ended either way, so the key is spent: sending the same words again is a new
+    // operation. Keeping it after a failure would have the service replay the failed run rather
+    // than start another.
+    if (sent) asking.current.delete(sent.threadKey);
+    // The box is cleared only if it still holds what was sent: words typed while the agent worked
+    // are the person's next message, not something to throw away.
+    if (run.status === "succeeded") setQuestion((now) => (sent && now === sent.question ? "" : now));
+    else setTurnEnd({ status: run.status, error: failureOf(run) });
+    setInFlight(null);
+  };
+
+  const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
+  const label = (th: Thread) =>
+    t(th.creator_user_id === me.user_id ? "agents.chat.started" : "agents.chat.started_other", { time: date.format(new Date(th.created_at)) });
+  const history = resolved === null ? [] : (messages.data ?? []);
+  // Shown until the history holds the late answer (a reload, or any later read, brings it).
+  const lateShown = late !== null && late.threadId === resolved && !holdsAnswerOf(messages.data, late.runId);
+  const refusal = threads.isError ? asErrorBody(threads.error) : messages.isError ? asErrorBody(messages.error) : null;
+
+  return (
+    <section aria-label={t("agents.page.chat")} className="grid gap-3">
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="grid gap-1">
+          <span id="chat-conversation" className="text-sm text-fg-muted">
+            {t("agents.chat.conversation")}
+          </span>
+          <Select
+            value={missing ? "" : (resolved ?? UNSAVED)}
+            disabled={busy}
+            onValueChange={(v) => {
+              const picked = threadList.find((th) => th.id === v);
+              if (picked) choose({ key: picked.thread_key, threadId: picked.id });
+            }}
+          >
+            <SelectTrigger aria-labelledby="chat-conversation" className="w-72">
+              <SelectValue placeholder={t("agents.chat.choose")} />
+            </SelectTrigger>
+            <SelectContent>
+              {resolved === null && !missing && <SelectItem value={UNSAVED}>{t("agents.chat.unsaved")}</SelectItem>}
+              {threadList.map((th) => (
+                <SelectItem key={th.id} value={th.id}>
+                  {label(th)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {threads.hasNextPage && (
+          <Button variant="ghost" size="sm" disabled={threads.isFetchingNextPage} onClick={() => void threads.fetchNextPage()}>
+            {t("agents.chat.more")}
+          </Button>
+        )}
+        <Button variant="secondary" className="ml-auto" disabled={busy || threads.isPending} onClick={() => choose(freshChat())}>
+          <MessageSquarePlus aria-hidden />
+          {t("agents.chat.new_chat")}
+        </Button>
+      </div>
+
+      {refusal && <ApiErrorMessage error={refusal} />}
+      {missing && (
+        <p role="alert" data-testid="chat-missing" className="rounded-md border border-danger bg-surface px-3 py-2 text-sm text-danger">
+          {t("agents.chat.not_found")}
+        </p>
+      )}
+
+      <div className="rounded-lg border border-border bg-surface p-4">
+        {history.length === 0 && inFlight === null ? (
+          <p className="text-sm text-fg-muted">{t("agents.chat.empty")}</p>
+        ) : (
+          <ol aria-label={t("agents.chat.history")} className="grid gap-3">
+            {chatEntries(history).map((entry) => (entry.kind === "steps" ? <StepsLine key={entry.key} steps={entry.steps} /> : <Turn key={entry.key} role={entry.role} text={entry.text} />))}
+            {inFlight && (
+              <>
+                <Turn role="user" text={inFlight.question} />
+                <InFlightTurn
+                  key={`${inFlight.runId}:${inFlight.attempt}`}
+                  runId={inFlight.runId}
+                  pollMs={pollMs}
+                  checking={inFlight.checking}
+                  onEnd={(run) => void onEnd(run)}
+                  onLost={onLost}
+                />
+              </>
+            )}
+          </ol>
+        )}
+      </div>
+
+      {turnEnd && (
+        <div data-testid="chat-turn-end" className="grid gap-1">
+          {turnEnd.error && <ApiErrorMessage error={turnEnd.error} />}
+          <p className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
+            <RunStatusBadge status={turnEnd.status} />
+            {t("agents.chat.not_added")}
+          </p>
+        </div>
+      )}
+      {lateShown && (
+        <p data-testid="chat-turns-late" className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
+          {t("agents.chat.turns_late")}
+          <Button variant="secondary" size="sm" disabled={messages.isFetching} onClick={() => void messages.refetch()}>
+            {t("agents.chat.reload")}
+          </Button>
+        </p>
+      )}
+      {unconfirmed && (
+        <p data-testid="chat-unconfirmed" className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
+          {t("agents.chat.unconfirmed")}
+          <Link href={`/runs/${encodeURIComponent(unconfirmed)}`} className="text-accent underline-offset-4 hover:underline">
+            {t("agents.chat.open_run")}
+          </Link>
+        </p>
+      )}
+      {error && <ApiErrorMessage error={error} />}
+
+      {version === null ? (
+        <p className="text-sm text-fg-muted">{t("agents.chat.not_published")}</p>
+      ) : readOnly ? (
+        <p className="text-sm text-fg-muted">{t("agents.chat.read_only")}</p>
+      ) : (
+        <Form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send();
+          }}
+        >
+          <Field label={t("agents.chat.message")}>
+            {(p) => <Textarea {...p} value={question} disabled={!decided} onChange={(e) => setQuestion(e.target.value)} />}
+          </Field>
+          <Button type="submit" className="w-fit" disabled={!decided || busy || question.trim() === ""}>
+            <Send aria-hidden />
+            {sending ? t("agents.chat.sending") : t("agents.chat.send")}
+          </Button>
+        </Form>
+      )}
+    </section>
+  );
+}

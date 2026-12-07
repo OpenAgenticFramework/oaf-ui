@@ -1,0 +1,1435 @@
+[
+ {
+  "slug": "trigger.manual",
+  "version": 1,
+  "group": "trigger",
+  "step": "platform",
+  "default_mode": "all_items",
+  "modes": [
+   "all_items"
+  ],
+  "inputs": [],
+  "outputs": [
+   "main"
+  ],
+  "settings_schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "input_schema": {
+     "type": "object"
+    }
+   }
+  },
+  "label_key": "node_kind.trigger.manual",
+  "deprecated": false
+ },
+ {
+  "slug": "trigger.webhook",
+  "version": 1,
+  "group": "trigger",
+  "step": "platform",
+  "default_mode": "all_items",
+  "modes": [
+   "all_items"
+  ],
+  "inputs": [],
+  "outputs": [
+   "main"
+  ],
+  "settings_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "auth_mode": {
+     "default": "signature",
+     "enum": [
+      "signature",
+      "header_key"
+     ],
+     "title": "Auth Mode",
+     "type": "string"
+    },
+    "response_mode": {
+     "default": "at_once",
+     "enum": [
+      "at_once",
+      "with_result"
+     ],
+     "title": "Response Mode",
+     "type": "string"
+    },
+    "timeout_s": {
+     "default": 30,
+     "maximum": 120,
+     "minimum": 1,
+     "title": "Timeout S",
+     "type": "integer"
+    }
+   },
+   "type": "object"
+  },
+  "label_key": "node_kind.trigger.webhook",
+  "deprecated": false
+ },
+ {
+  "slug": "trigger.schedule",
+  "version": 1,
+  "group": "trigger",
+  "step": "platform",
+  "default_mode": "all_items",
+  "modes": [
+   "all_items"
+  ],
+  "inputs": [],
+  "outputs": [
+   "main"
+  ],
+  "settings_schema": {
+   "additionalProperties": false,
+   "description": "Cron or a plain interval, **always with a time zone**, plus the missed-run policy.",
+   "properties": {
+    "time_zone": {
+     "title": "Time Zone",
+     "type": "string"
+    },
+    "missed": {
+     "default": "run_once",
+     "enum": [
+      "run_once",
+      "skip"
+     ],
+     "title": "Missed",
+     "type": "string"
+    },
+    "cron": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Cron"
+    },
+    "every_minutes": {
+     "anyOf": [
+      {
+       "maximum": 10080,
+       "minimum": 1,
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Every Minutes"
+    },
+    "daily_at": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Daily At"
+    }
+   },
+   "required": [
+    "time_zone"
+   ],
+   "type": "object"
+  },
+  "label_key": "node_kind.trigger.schedule",
+  "deprecated": false
+ },
+ {
+  "slug": "trigger.watcher",
+  "version": 1,
+  "group": "trigger",
+  "step": "platform",
+  "default_mode": "all_items",
+  "modes": [
+   "all_items"
+  ],
+  "inputs": [],
+  "outputs": [
+   "main"
+  ],
+  "settings_schema": {
+   "$defs": {
+    "ConnectorWatcher": {
+     "additionalProperties": false,
+     "description": "A watcher over a connection (phase 4, P4S-30). ``params``: Gmail ``{query?}`` (default\n``in:inbox``), IMAP ``{mailbox = \"INBOX\"}``, GitHub ``{repository, labels?}``. The item key is\nthe message id or the issue number. All three poll on ``interval_s``.",
+     "properties": {
+      "kind": {
+       "enum": [
+        "gmail.new_message",
+        "imap.new_message",
+        "github.new_issue"
+       ],
+       "title": "Kind",
+       "type": "string"
+      },
+      "params": {
+       "additionalProperties": true,
+       "title": "Params",
+       "type": "object"
+      }
+     },
+     "required": [
+      "kind"
+     ],
+     "title": "ConnectorWatcher",
+     "type": "object"
+    }
+   },
+   "additionalProperties": false,
+   "properties": {
+    "source": {
+     "anyOf": [
+      {
+       "enum": [
+        "rss",
+        "http_poll"
+       ],
+       "type": "string"
+      },
+      {
+       "$ref": "#/$defs/ConnectorWatcher"
+      }
+     ],
+     "title": "Source"
+    },
+    "url": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Url"
+    },
+    "connection_id": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Connection Id"
+    },
+    "interval_s": {
+     "default": 60,
+     "minimum": 60,
+     "title": "Interval S",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "source"
+   ],
+   "type": "object"
+  },
+  "label_key": "node_kind.trigger.watcher",
+  "deprecated": false
+ },
+ {
+  "slug": "trigger.email",
+  "version": 1,
+  "group": "trigger",
+  "step": "platform",
+  "default_mode": "all_items",
+  "modes": [
+   "all_items"
+  ],
+  "inputs": [],
+  "outputs": [
+   "main"
+  ],
+  "settings_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "sender_allowlist": {
+     "anyOf": [
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "title": "Sender Allowlist"
+    }
+   },
+   "type": "object"
+  },
+  "label_key": "node_kind.trigger.email",
+  "deprecated": false
+ },
+ {
+  "slug": "trigger.api",
+  "version": 1,
+  "group": "trigger",
+  "step": "platform",
+  "default_mode": "all_items",
+  "modes": [
+   "all_items"
+  ],
+  "inputs": [],
+  "outputs": [
+   "main"
+  ],
+  "settings_schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "input_schema": {
+     "type": "object"
+    }
+   }
+  },
+  "label_key": "node_kind.trigger.api",
+  "deprecated": false
+ },
+ {
+  "slug": "trigger.workflow",
+  "version": 1,
+  "group": "trigger",
+  "step": "platform",
+  "default_mode": "all_items",
+  "modes": [
+   "all_items"
+  ],
+  "inputs": [],
+  "outputs": [
+   "main"
+  ],
+  "settings_schema": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "input_schema": {
+     "type": "object"
+    }
+   }
+  },
+  "label_key": "node_kind.trigger.workflow",
+  "deprecated": false
+ },
+ {
+  "slug": "agent.published",
+  "version": 1,
+  "group": "agent",
+  "step": "platform",
+  "default_mode": "per_item",
+  "modes": [
+   "per_item",
+   "all_items"
+  ],
+  "inputs": [
+   "main"
+  ],
+  "outputs": [
+   "main"
+  ],
+  "settings_schema": {
+   "type": "object",
+   "required": [
+    "agent_id"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "agent_id": {
+     "type": "string",
+     "minLength": 1
+    },
+    "thread_key": {
+     "type": "string",
+     "maxLength": 4096
+    }
+   }
+  },
+  "label_key": "node_kind.agent.published",
+  "deprecated": false
+ },
+ {
+  "slug": "agent.quick",
+  "version": 1,
+  "group": "agent",
+  "step": "platform",
+  "default_mode": "per_item",
+  "modes": [
+   "per_item",
+   "all_items"
+  ],
+  "inputs": [
+   "main"
+  ],
+  "outputs": [
+   "main"
+  ],
+  "settings_schema": {
+   "type": "object",
+   "required": [
+    "quick_agent"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "quick_agent": {
+     "type": "object"
+    }
+   }
+  },
+  "label_key": "node_kind.agent.quick",
+  "deprecated": false
+ },
+ {
+  "slug": "logic.if",
+  "version": 1,
+  "group": "logic",
+  "step": "platform",
+  "default_mode": "per_item",
+  "modes": [
+   "per_item"
+  ],
+  "inputs": [
+   "main"
+  ],
+  "outputs": [
+   "true",
+   "false"
+  ],
+  "settings_schema": {
+   "type": "object",
+   "required": [
+    "condition"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "condition": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 4096
+    }
+   }
+  },
+  "label_key": "node_kind.logic.if",
+  "deprecated": false
+ },
+ {
+  "slug": "logic.switch",
+  "version": 1,
+  "group": "logic",
+  "step": "platform",
+  "default_mode": "per_item",
+  "modes": [
+   "per_item"
+  ],
+  "inputs": [
+   "main"
+  ],
+  "outputs": [
+   "case_<n>",
+   "default"
+  ],
+  "settings_schema": {
+   "type": "object",
+   "required": [
+    "cases"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "cases": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+     },
+     "minItems": 1,
+     "maxItems": 20
+    }
+   }
+  },
+  "label_key": "node_kind.logic.switch",
+  "deprecated": false
+ },
+ {
+  "slug": "logic.loop",
+  "version": 1,
+  "group": "logic",
+  "step": "platform",
+  "default_mode": "all_items",
+  "modes": [
+   "all_items"
+  ],
+  "inputs": [
+   "main",
+   "loop_back"
+  ],
+  "outputs": [
+   "body",
+   "done"
+  ],
+  "settings_schema": {
+   "type": "object",
+   "required": [],
+   "additionalProperties": false,
+   "properties": {}
+  },
+  "label_key": "node_kind.logic.loop",
+  "deprecated": false
+ },
+ {
+  "slug": "logic.merge",
+  "version": 1,
+  "group": "logic",
+  "step": "platform",
+  "default_mode": "all_items",
+  "modes": [
+   "all_items"
+  ],
+  "inputs": [
+   "in_<n>"
+  ],
+  "outputs": [
+   "main"
+  ],
+  "settings_schema": {
+   "type": "object",
+   "required": [
+    "inputs"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "inputs": {
+     "type": "integer",
+     "minimum": 2,
+     "maximum": 10
+    }
+   }
+  },
+  "label_key": "node_kind.logic.merge",
+  "deprecated": false
+ },
+ {
+  "slug": "logic.wait",
+  "version": 1,
+  "group": "logic",
+  "step": "platform",
+  "default_mode": "all_items",
+  "modes": [
+   "all_items"
+  ],
+  "inputs": [
+   "main"
+  ],
+  "outputs": [
+   "main"
+  ],
+  "settings_schema": {
+   "type": "object",
+   "required": [],
+   "additionalProperties": false,
+   "properties": {
+    "until": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 4096
+    },
+    "for_s": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 2592000
+    },
+    "event_key": {
+     "type": "string",
+     "maxLength": 4096,
+     "minLength": 1
+    }
+   },
+   "oneOf": [
+    {
+     "required": [
+      "until"
+     ]
+    },
+    {
+     "required": [
+      "for_s"
+     ]
+    },
+    {
+     "required": [
+      "event_key"
+     ]
+    }
+   ]
+  },
+  "label_key": "node_kind.logic.wait",
+  "deprecated": false
+ },
+ {
+  "slug": "logic.subworkflow",
+  "version": 1,
+  "group": "logic",
+  "step": "platform",
+  "default_mode": "all_items",
+  "modes": [
+   "all_items"
+  ],
+  "inputs": [
+   "main"
+  ],
+  "outputs": [
+   "main"
+  ],
+  "settings_schema": {
+   "type": "object",
+   "required": [
+    "workflow_id"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "workflow_id": {
+     "type": "string",
+     "minLength": 1
+    },
+    "awaited": {
+     "type": "boolean",
+     "default": true
+    }
+   }
+  },
+  "label_key": "node_kind.logic.subworkflow",
+  "deprecated": false
+ },
+ {
+  "slug": "logic.stop_error",
+  "version": 1,
+  "group": "logic",
+  "step": "platform",
+  "default_mode": "all_items",
+  "modes": [
+   "all_items"
+  ],
+  "inputs": [
+   "main"
+  ],
+  "outputs": [],
+  "settings_schema": {
+   "type": "object",
+   "required": [
+    "message"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "message": {
+     "type": "string",
+     "maxLength": 4096
+    }
+   }
+  },
+  "label_key": "node_kind.logic.stop_error",
+  "deprecated": false
+ },
+ {
+  "slug": "data.set",
+  "version": 1,
+  "group": "data",
+  "step": "box",
+  "default_mode": "per_item",
+  "modes": [
+   "per_item"
+  ],
+  "inputs": [
+   "main"
+  ],
+  "outputs": [
+   "main"
+  ],
+  "settings_schema": {
+   "type": "object",
+   "required": [
+    "fields"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "fields": {
+     "type": "object",
+     "required": [
+      "fields"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "fields": {
+       "type": "object",
+       "maxProperties": 200,
+       "propertyNames": {
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+       },
+       "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4096
+       }
+      }
+     }
+    }
+   }
+  },
+  "label_key": "node_kind.data.set",
+  "deprecated": false
+ },
+ {
+  "slug": "data.map",
+  "version": 1,
+  "group": "data",
+  "step": "box",
+  "default_mode": "per_item",
+  "modes": [
+   "per_item"
+  ],
+  "inputs": [
+   "main"
+  ],
+  "outputs": [
+   "main"
+  ],
+  "settings_schema": {
+   "type": "object",
+   "required": [
+    "fields"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "fields": {
+     "type": "object",
+     "required": [
+      "fields"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "fields": {
+       "type": "object",
+       "maxProperties": 200,
+       "propertyNames": {
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+       },
+       "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4096
+       }
+      }
+     }
+    }
+   }
+  },
+  "label_key": "node_kind.data.map",
+  "deprecated": false
+ },
+ {
+  "slug": "data.filter",
+  "version": 1,
+  "group": "data",
+  "step": "box",
+  "default_mode": "per_item",
+  "modes": [
+   "per_item"
+  ],
+  "inputs": [
+   "main"
+  ],
+  "outputs": [
+   "main"
+  ],
+  "settings_schema": {
+   "type": "object",
+   "required": [
+    "keep"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "keep": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 4096
+    }
+   }
+  },
+  "label_key": "node_kind.data.filter",
+  "deprecated": false
+ },
+ {
+  "slug": "data.sort",
+  "version": 1,
+  "group": "data",
+  "step": "box",
+  "default_mode": "all_items",
+  "modes": [
+   "all_items"
+  ],
+  "inputs": [
+   "main"
+  ],
+  "outputs": [
+   "main"
+  ],
+  "settings_schema": {
+   "type": "object",
+   "required": [
+    "key"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "key": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 4096
+    },
+    "order": {
+     "enum": [
+      "asc",
+      "desc"
+     ],
+     "default": "asc"
+    }
+   }
+  },
+  "label_key": "node_kind.data.sort",
+  "deprecated": false
+ },
+ {
+  "slug": "data.aggregate",
+  "version": 1,
+  "group": "data",
+  "step": "box",
+  "default_mode": "all_items",
+  "modes": [
+   "all_items"
+  ],
+  "inputs": [
+   "main"
+  ],
+  "outputs": [
+   "main"
+  ],
+  "settings_schema": {
+   "type": "object",
+   "required": [
+    "op"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "op": {
+     "enum": [
+      "count",
+      "sum",
+      "min",
+      "max",
+      "list"
+     ]
+    },
+    "value": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 4096
+    },
+    "group_by": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 4096
+    }
+   }
+  },
+  "label_key": "node_kind.data.aggregate",
+  "deprecated": false
+ },
+ {
+  "slug": "data.code",
+  "version": 1,
+  "group": "data",
+  "step": "box",
+  "default_mode": "per_item",
+  "modes": [
+   "per_item",
+   "all_items"
+  ],
+  "inputs": [
+   "main"
+  ],
+  "outputs": [
+   "main"
+  ],
+  "settings_schema": {
+   "type": "object",
+   "required": [
+    "source"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "source": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 65536
+    },
+    "timeout_s": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 300,
+     "default": 30
+    }
+   }
+  },
+  "label_key": "node_kind.data.code",
+  "deprecated": false
+ },
+ {
+  "slug": "tool.call",
+  "version": 1,
+  "group": "tool",
+  "step": "box",
+  "default_mode": "per_item",
+  "modes": [
+   "per_item",
+   "all_items"
+  ],
+  "inputs": [
+   "main"
+  ],
+  "outputs": [
+   "main"
+  ],
+  "settings_schema": {
+   "type": "object",
+   "required": [
+    "tool",
+    "args"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "tool": {
+     "type": "object",
+     "required": [
+      "tool_id",
+      "schema_version"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "package": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "tool_id": {
+       "type": "string",
+       "minLength": 1
+      },
+      "schema_version": {
+       "type": "integer",
+       "minimum": 1
+      }
+     }
+    },
+    "connection_id": {
+     "type": "string",
+     "minLength": 1
+    },
+    "args": {
+     "type": "object",
+     "required": [
+      "fields"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "fields": {
+       "type": "object",
+       "maxProperties": 200,
+       "propertyNames": {
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+       },
+       "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4096
+       }
+      }
+     }
+    },
+    "approval_off": {
+     "type": "boolean",
+     "default": false
+    },
+    "safe_after_untrusted": {
+     "type": "boolean",
+     "default": false
+    }
+   }
+  },
+  "label_key": "node_kind.tool.call",
+  "deprecated": false
+ },
+ {
+  "slug": "human.approval",
+  "version": 1,
+  "group": "human",
+  "step": "platform",
+  "default_mode": "all_items",
+  "modes": [
+   "per_item",
+   "all_items"
+  ],
+  "inputs": [
+   "main"
+  ],
+  "outputs": [
+   "approved",
+   "rejected"
+  ],
+  "settings_schema": {
+   "type": "object",
+   "required": [
+    "subject"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "subject": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "description": {
+     "type": "string",
+     "maxLength": 4096
+    },
+    "recipients": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "uniqueItems": true
+    },
+    "deadline_s": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "deadline": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 4096
+    },
+    "deadline_outcome": {
+     "enum": [
+      "reject",
+      "fail_run",
+      "approve"
+     ]
+    }
+   },
+   "dependentRequired": {
+    "deadline_s": [
+     "deadline_outcome"
+    ],
+    "deadline": [
+     "deadline_outcome"
+    ]
+   },
+   "not": {
+    "required": [
+     "deadline_s",
+     "deadline"
+    ]
+   }
+  },
+  "label_key": "node_kind.human.approval",
+  "deprecated": false
+ },
+ {
+  "slug": "human.form",
+  "version": 1,
+  "group": "human",
+  "step": "platform",
+  "default_mode": "all_items",
+  "modes": [
+   "per_item",
+   "all_items"
+  ],
+  "inputs": [
+   "main"
+  ],
+  "outputs": [
+   "submitted",
+   "rejected"
+  ],
+  "settings_schema": {
+   "type": "object",
+   "required": [
+    "subject",
+    "form_schema"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "subject": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "description": {
+     "type": "string",
+     "maxLength": 4096
+    },
+    "recipients": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "uniqueItems": true
+    },
+    "deadline_s": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "deadline": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 4096
+    },
+    "deadline_outcome": {
+     "enum": [
+      "reject",
+      "fail_run",
+      "approve"
+     ]
+    },
+    "form_schema": {
+     "type": "object"
+    }
+   },
+   "dependentRequired": {
+    "deadline_s": [
+     "deadline_outcome"
+    ],
+    "deadline": [
+     "deadline_outcome"
+    ]
+   },
+   "not": {
+    "required": [
+     "deadline_s",
+     "deadline"
+    ]
+   }
+  },
+  "label_key": "node_kind.human.form",
+  "deprecated": false
+ },
+ {
+  "slug": "output.respond_webhook",
+  "version": 1,
+  "group": "output",
+  "step": "platform",
+  "default_mode": "all_items",
+  "modes": [
+   "all_items"
+  ],
+  "inputs": [
+   "main"
+  ],
+  "outputs": [
+   "main"
+  ],
+  "settings_schema": {
+   "type": "object",
+   "required": [],
+   "additionalProperties": false,
+   "properties": {
+    "status": {
+     "type": "integer",
+     "minimum": 100,
+     "maximum": 599,
+     "default": 200
+    },
+    "headers": {
+     "type": "object",
+     "propertyNames": {
+      "enum": [
+       "Content-Type",
+       "Cache-Control"
+      ]
+     },
+     "additionalProperties": {
+      "type": "string"
+     }
+    },
+    "body": {
+     "oneOf": [
+      {
+       "type": "object",
+       "required": [
+        "fields"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "fields": {
+         "type": "object",
+         "maxProperties": 200,
+         "propertyNames": {
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+         },
+         "additionalProperties": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+         }
+        }
+       }
+      },
+      {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 4096
+      }
+     ]
+    }
+   }
+  },
+  "label_key": "node_kind.output.respond_webhook",
+  "deprecated": false
+ },
+ {
+  "slug": "output.webhook",
+  "version": 1,
+  "group": "output",
+  "step": "box",
+  "default_mode": "per_item",
+  "modes": [
+   "per_item",
+   "all_items"
+  ],
+  "inputs": [
+   "main"
+  ],
+  "outputs": [
+   "main"
+  ],
+  "settings_schema": {
+   "type": "object",
+   "required": [
+    "url"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "url": {
+     "type": "string",
+     "maxLength": 4096,
+     "minLength": 1
+    },
+    "connection_id": {
+     "type": "string",
+     "minLength": 1
+    },
+    "body": {
+     "type": "object",
+     "required": [
+      "fields"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "fields": {
+       "type": "object",
+       "maxProperties": 200,
+       "propertyNames": {
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+       },
+       "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4096
+       }
+      }
+     }
+    }
+   }
+  },
+  "label_key": "node_kind.output.webhook",
+  "deprecated": false
+ },
+ {
+  "slug": "output.write_file",
+  "version": 1,
+  "group": "output",
+  "step": "box",
+  "default_mode": "per_item",
+  "modes": [
+   "per_item",
+   "all_items"
+  ],
+  "inputs": [
+   "main"
+  ],
+  "outputs": [
+   "main"
+  ],
+  "settings_schema": {
+   "type": "object",
+   "required": [
+    "name",
+    "content_type",
+    "content"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "type": "string",
+     "maxLength": 4096
+    },
+    "content_type": {
+     "type": "string",
+     "minLength": 1
+    },
+    "content": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 4096
+    }
+   }
+  },
+  "label_key": "node_kind.output.write_file",
+  "deprecated": false
+ },
+ {
+  "slug": "output.artifact",
+  "version": 1,
+  "group": "output",
+  "step": "box",
+  "default_mode": "per_item",
+  "modes": [
+   "per_item",
+   "all_items"
+  ],
+  "inputs": [
+   "main"
+  ],
+  "outputs": [
+   "main"
+  ],
+  "settings_schema": {
+   "type": "object",
+   "required": [
+    "name",
+    "content_type",
+    "content"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "type": "string",
+     "maxLength": 4096
+    },
+    "content_type": {
+     "type": "string",
+     "minLength": 1
+    },
+    "content": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 4096
+    }
+   }
+  },
+  "label_key": "node_kind.output.artifact",
+  "deprecated": false
+ },
+ {
+  "slug": "output.message",
+  "version": 1,
+  "group": "output",
+  "step": "box",
+  "default_mode": "per_item",
+  "modes": [
+   "per_item",
+   "all_items"
+  ],
+  "inputs": [
+   "main"
+  ],
+  "outputs": [
+   "main"
+  ],
+  "settings_schema": {
+   "type": "object",
+   "required": [
+    "tool",
+    "to",
+    "subject",
+    "body"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "tool": {
+     "type": "object",
+     "required": [
+      "tool_id",
+      "schema_version"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "package": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "tool_id": {
+       "type": "string",
+       "minLength": 1
+      },
+      "schema_version": {
+       "type": "integer",
+       "minimum": 1
+      }
+     }
+    },
+    "connection_id": {
+     "type": "string",
+     "minLength": 1
+    },
+    "to": {
+     "type": "string",
+     "maxLength": 4096,
+     "minLength": 1
+    },
+    "subject": {
+     "type": "string",
+     "maxLength": 4096
+    },
+    "body": {
+     "type": "string",
+     "maxLength": 4096
+    }
+   }
+  },
+  "label_key": "node_kind.output.message",
+  "deprecated": false
+ }
+]

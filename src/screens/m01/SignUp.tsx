@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * Create an account with a password (`signUp`), and accept an invitation — which is the same
+ * operation with the token from the invitation link, so there is no second screen for it.
+ *
+ * `signUp` answers **202 and no credential**: the account exists and is unverified, and what
+ * happens next depends on whether this install can send email. `verification: "not_configured"` is
+ * shown as what it is rather than as "check your email", which on such an install would be a
+ * sentence nobody could act on.
+ */
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useApi } from "../../api/react";
+import type { ApiErrorBody } from "../../api/errors";
+import { Button } from "../../ds/components/button";
+import { Field, Form } from "../../ds/components/form";
+import { Input } from "../../ds/components/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
+import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { LANGUAGES, useT, type Language } from "../../i18n";
+import { asErrorBody, SignedOutFrame, SignInLink, useLinkToken } from "./signed-out";
+
+type Sent = { verification: "sent" | "not_configured"; email: string };
+
+export default function SignUp() {
+  const t = useT();
+  const { i18n } = useTranslation();
+  const client = useApi();
+  const invitation = useLinkToken("invitation_token");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [language, setLanguage] = useState<Language>(i18n.language === "es" ? "es" : "en");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiErrorBody | null>(null);
+  const [sent, setSent] = useState<Sent | null>(null);
+
+  const submit = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const { data, error: refused } = await client.POST("/v1/auth/sign-up", {
+        body: { name, email, password, language, invitation_token: invitation },
+      });
+      if (!data) throw refused;
+      setSent({ verification: data.verification, email });
+    } catch (thrown) {
+      setError(asErrorBody(thrown));
+    } finally {
+      // Every path, including one that threw before any answer arrived: an attempt that is over
+      // must not leave the password in a field on a screen somebody walks away from.
+      setPassword("");
+      setBusy(false);
+    }
+  };
+
+  if (sent) {
+    const key = sent.verification === "sent" ? "sent" : "not_configured";
+    return (
+      <SignedOutFrame title={t(`auth.sign_up.${key}_title`)}>
+        <p className="text-sm text-fg-muted">{t(`auth.sign_up.${key}_body`, { email: sent.email })}</p>
+        <SignInLink />
+      </SignedOutFrame>
+    );
+  }
+
+  return (
+    <SignedOutFrame title={t(invitation ? "auth.sign_up.invited_title" : "auth.sign_up.title")}>
+      {error && <ApiErrorMessage error={error} />}
+      <Form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!busy && name && email && password) void submit();
+        }}
+      >
+        <Field label={t("auth.sign_up.name")}>
+          {(p) => <Input {...p} autoComplete="name" autoFocus value={name} onChange={(e) => setName(e.target.value)} />}
+        </Field>
+        <Field label={t("auth.sign_up.email")}>
+          {(p) => (
+            <Input {...p} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          )}
+        </Field>
+        <Field label={t("auth.sign_up.password")} description={t("auth.sign_up.password_hint")}>
+          {(p) => (
+            <Input
+              {...p}
+              type="password"
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          )}
+        </Field>
+        <Field label={t("auth.sign_up.language")}>
+          {(p) => (
+            <Select value={language} onValueChange={(v) => setLanguage(v as Language)}>
+              <SelectTrigger id={p.id} aria-describedby={p["aria-describedby"]}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {LANGUAGES.map((lang) => (
+                  <SelectItem key={lang} value={lang} lang={lang}>
+                    {t(`shell.language_${lang}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </Field>
+        <Button type="submit" disabled={busy}>
+          {t("auth.sign_up.submit")}
+        </Button>
+      </Form>
+      <p className="text-sm text-fg-muted">
+        {t("auth.sign_up.have_account")} <SignInLink labelKey="auth.sign_up.sign_in" />
+      </p>
+    </SignedOutFrame>
+  );
+}

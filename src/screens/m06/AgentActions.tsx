@@ -1,0 +1,197 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * **The agent's lifecycle actions** (one lifecycle: draft → published → its next version, changed
+ * by Edit next version while the live one serves, OpenAgenticFramework#597):
+ *
+ * - **Unpublish** (`stopAgent`; the button said "Stop" until OpenAgenticFramework#593, which read like
+ *   halting a run): the agent is a draft again and its entry points go off; running runs
+ *   finish unless the person also asks to cancel them. Versions that published workflows pin keep
+ *   working for them.
+ * - **Copy** (`copyAgent`): a new draft of this person's, opened at once; the original is untouched.
+ * - **Delete** (`deleteAgent`): refused with `agent.referenced` while anything pins one of its
+ *   versions, and the dialog then lists what does.
+ *
+ * Each is asked in a dialog, shows a refusal by its key inside the dialog, and leaves the dialog open
+ * until it succeeds or is closed. Publish is the profile's own button (the tests panel's publish
+ * dialog, oaf-ui#18, replaces it).
+ */
+import { useQueryClient } from "@tanstack/react-query";
+import { Copy, CircleStop, Trash2 } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { asErrorBody, type ApiErrorBody } from "../../api/errors";
+import { useApi } from "../../api/react";
+import { Button } from "../../ds/components/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../../ds/components/dialog";
+import { Field } from "../../ds/components/form";
+import { Input } from "../../ds/components/input";
+import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { useT } from "../../i18n";
+import { navigate } from "../../shell/router";
+import type { Agent } from "./agents";
+
+type Referrer = { kind: string; id: string; version: number };
+
+function referrersOf(error: ApiErrorBody | null): Referrer[] {
+  const list = error?.error.code === "agent.referenced" ? error.error.details?.referrers : undefined;
+  return Array.isArray(list) ? (list as Referrer[]) : [];
+}
+
+function ActionDialog(props: {
+  trigger(open: () => void): ReactNode;
+  title: string;
+  description: string;
+  confirm: string;
+  danger?: boolean;
+  disabled?: boolean;
+  onConfirm(): Promise<ApiErrorBody | null>;
+  children?: ReactNode;
+  onOpen?(): void;
+}) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiErrorBody | null>(null);
+  const referrers = referrersOf(error);
+  return (
+    <>
+      {props.trigger(() => {
+        setError(null);
+        props.onOpen?.();
+        setOpen(true);
+      })}
+      {open && (
+        <Dialog open onOpenChange={(isOpen) => !isOpen && !busy && setOpen(false)}>
+          <DialogContent>
+            <DialogTitle>{props.title}</DialogTitle>
+            <DialogDescription>{props.description}</DialogDescription>
+            {props.children}
+            {error && <ApiErrorMessage error={error} />}
+            {referrers.length > 0 && (
+              <ul aria-label={t("agents.profile.referrers")} className="grid gap-1 text-sm">
+                {referrers.map((r) => (
+                  <li key={`${r.kind}:${r.id}:${r.version}`}>{t("agents.profile.referrer", { kind: r.kind, id: r.id, version: r.version })}</li>
+                ))}
+              </ul>
+            )}
+            <DialogFooter>
+              <Button variant="secondary" onClick={() => setOpen(false)} disabled={busy}>
+                {t("ds.cancel")}
+              </Button>
+              <Button
+                variant={props.danger ? "danger" : "primary"}
+                disabled={busy || props.disabled}
+                onClick={async () => {
+                  setBusy(true);
+                  setError(null);
+                  const refused = await props.onConfirm();
+                  setBusy(false);
+                  if (refused) setError(refused);
+                  else setOpen(false);
+                }}
+              >
+                {props.confirm}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+export function StopAgent({ agent, onStopped }: { agent: Agent; onStopped(): Promise<void> }) {
+  const t = useT();
+  const client = useApi();
+  const [cancelRunning, setCancelRunning] = useState(false);
+  return (
+    <ActionDialog
+      trigger={(open) => (
+        <Button size="sm" variant="secondary" onClick={open}>
+          <CircleStop aria-hidden />
+          {t("agents.profile.stop")}
+        </Button>
+      )}
+      onOpen={() => setCancelRunning(false)}
+      title={t("agents.profile.stop_title", { name: agent.name })}
+      description={t("agents.profile.stop_body")}
+      confirm={t("agents.profile.stop")}
+      onConfirm={async () => {
+        const { data, error } = await client.POST("/v1/agents/{agent_id}/stop", {
+          params: { path: { agent_id: agent.id } },
+          body: { cancel_running: cancelRunning },
+        });
+        if (!data) return asErrorBody(error);
+        await onStopped();
+        return null;
+      }}
+    >
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" className="size-4 accent-accent" checked={cancelRunning} onChange={(e) => setCancelRunning(e.target.checked)} />
+        {t("agents.profile.stop_cancel_running")}
+      </label>
+    </ActionDialog>
+  );
+}
+
+export function CopyAgent({ agent }: { agent: Agent }) {
+  const t = useT();
+  const client = useApi();
+  const queryClient = useQueryClient();
+  const [name, setName] = useState("");
+  return (
+    <ActionDialog
+      trigger={(open) => (
+        <Button size="sm" variant="secondary" onClick={open}>
+          <Copy aria-hidden />
+          {t("agents.profile.copy")}
+        </Button>
+      )}
+      onOpen={() => setName(t("agents.profile.copy_default_name", { name: agent.name }))}
+      title={t("agents.profile.copy_title")}
+      description={t("agents.profile.copy_body")}
+      confirm={t("agents.profile.copy")}
+      disabled={name.trim() === ""}
+      onConfirm={async () => {
+        const { data, error } = await client.POST("/v1/agents/{agent_id}/copy", {
+          params: { path: { agent_id: agent.id } },
+          body: { name: name.trim().slice(0, 120) },
+        });
+        if (!data) return asErrorBody(error);
+        void queryClient.invalidateQueries({ queryKey: ["agents"] });
+        navigate(`/agents/${encodeURIComponent(data.id)}`);
+        return null;
+      }}
+    >
+      <Field label={t("agents.profile.copy_name")}>{(p) => <Input {...p} value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />}</Field>
+    </ActionDialog>
+  );
+}
+
+export function DeleteAgent({ agent }: { agent: Agent }) {
+  const t = useT();
+  const client = useApi();
+  const queryClient = useQueryClient();
+  return (
+    <ActionDialog
+      trigger={(open) => (
+        <Button size="sm" variant="ghost" onClick={open}>
+          <Trash2 aria-hidden />
+          {t("agents.profile.delete")}
+        </Button>
+      )}
+      danger
+      title={t("agents.profile.delete_title", { name: agent.name })}
+      description={t("agents.profile.delete_body")}
+      confirm={t("agents.profile.delete")}
+      onConfirm={async () => {
+        const { response, error } = await client.DELETE("/v1/agents/{agent_id}", { params: { path: { agent_id: agent.id } } });
+        if (response.status !== 204) return asErrorBody(error);
+        void queryClient.invalidateQueries({ queryKey: ["agents"] });
+        navigate("/agents");
+        return null;
+      }}
+    />
+  );
+}

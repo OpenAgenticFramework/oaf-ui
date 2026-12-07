@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * The workspace's model settings (OpenAgenticFramework#592) in a real browser, against `FakeApi`
+ * through the development harness, one test per "Done when" item of the issue.
+ *
+ * `?model_defaults` gives the install four models: `model-3` cannot use tools and `model-4` is an
+ * embedding model. The new-agent default is `model-1`, the fallback order `model-2`, the embedding
+ * default `model-4`, and "Pinned bot" is a published agent on `model-2` of its own.
+ * `window.__oafAssistantRunModel()` is the model the newest assistant run started with (the run's
+ * `model_name` on the service), and `window.__oafAgentModel(name)` an agent's own model.
+ */
+import { expect, test, type Page } from "@playwright/test";
+import { axe, settled } from "./helpers";
+
+const HARNESS = "/ds-gallery.html";
+const MODEL = (n: number) => `model-${n} (Anthropic)`;
+const ref = (n: number) => expect.objectContaining({ model_name: `model-${n}` });
+
+async function visit(page: Page, query = "", theme: "light" | "dark" = "light") {
+  await page.goto(`${HARNESS}?screens&assistant=ready&onboarded&agent_builder&model_defaults&theme=${theme}${query}&at=${encodeURIComponent("/settings")}`);
+  await expect(models(page)).toBeVisible();
+}
+
+const models = (page: Page) => page.locator("#main").getByRole("region", { name: "Models" });
+const runModel = (page: Page) => page.evaluate(() => (window as unknown as { __oafAssistantRunModel(): unknown }).__oafAssistantRunModel());
+const agentModel = (page: Page, name: string) => page.evaluate((n) => (window as unknown as { __oafAgentModel(name: string): unknown }).__oafAgentModel(n), name);
+
+async function choose(page: Page, label: string, option: string) {
+  await models(page).getByRole("combobox", { name: label }).click();
+  await page.getByRole("option", { name: option, exact: true }).click();
+}
+
+async function save(page: Page) {
+  await models(page).getByRole("button", { name: "Save models" }).click();
+  await expect(models(page).getByRole("status")).toHaveText("Saved.");
+}
+
+/**
+ * Moves inside the page as a link does. A reload would start a new `FakeApi` and lose what was saved,
+ * so the settings and what is checked after them have to share one page load.
+ */
+async function goInApp(page: Page, path: string) {
+  await page.evaluate((to) => {
+    window.history.pushState(null, "", to);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }, path);
+}
+
+/** Starts the agent builder from its own page, as a person would after changing the settings. */
+async function build(page: Page) {
+  await goInApp(page, "/agents/build");
+  const main = page.locator("#main");
+  await main.getByLabel("What should the agent do?").fill("Answer questions about our refund policy.");
+  await main.getByRole("button", { name: "Start building" }).click();
+  await expect(main.getByTestId("split-panes")).toBeVisible();
+}
+
+test("an owner changes the assistant's model, and the next assistant run uses it", async ({ page }) => {
+  await visit(page);
+  // Only models that can use tools: model-3 (no tools) and model-4 (embeddings) are not offered.
+  await models(page).getByRole("combobox", { name: "The assistant's model" }).click();
+  await expect(page.getByRole("option")).toHaveText([MODEL(1), MODEL(2)]);
+  await page.getByRole("option", { name: MODEL(2) }).click();
+  await save(page);
+
+  await build(page);
+  await expect.poll(() => runModel(page)).toEqual(ref(2));
+});
+
+test("an owner changes the new-agent model, and an agent the assistant creates carries it", async ({ page }) => {
+  await visit(page);
+  await choose(page, "The model for new agents", MODEL(3));
+  await save(page);
+
+  await build(page);
+  await expect.poll(() => agentModel(page, "Answer questions about our refund policy")).toEqual(ref(3));
+});
+
+test("a member without provider.manage sees the values and no controls", async ({ page }) => {
+  await visit(page, "&role=builder");
+  const section = models(page);
+  await expect(section.getByText("The assistant's model")).toBeVisible();
+  await expect(section.getByText(MODEL(1))).toHaveCount(2);
+  await expect(section.getByText(MODEL(2))).toBeVisible();
+  await expect(section.getByText(MODEL(4))).toBeVisible();
+  await expect(section.getByRole("combobox")).toHaveCount(0);
+  await expect(section.getByRole("button")).toHaveCount(0);
+  await expect(section.getByText("Only an admin or the owner can change these.")).toBeVisible();
+});
+
+test("the agent's own model on AI & Tools is unchanged by any of this", async ({ page }) => {
+  await visit(page);
+  await choose(page, "The assistant's model", MODEL(1));
+  await choose(page, "The model for new agents", MODEL(3));
+  await models(page).getByRole("button", { name: `Remove ${MODEL(2)} from the fallback order` }).click();
+  await save(page);
+  expect(await agentModel(page, "Pinned bot")).toEqual(ref(2));
+
+  // And the agent's own page still shows its own model on AI & Tools.
+  await goInApp(page, "/agents");
+  await page.locator("#main").getByRole("link", { name: "Pinned bot" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Pinned bot" })).toBeVisible();
+  await page.getByRole("tab", { name: "AI & Tools" }).click();
+  await expect(page.locator("#main").getByText("model-2").first()).toBeVisible();
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`the models section is axe-clean in the ${theme} theme, for an owner and a member`, async ({ page }) => {
+    for (const role of ["", "&role=builder"]) {
+      // Signed in, the theme is the person's stored choice, which `?theme=` sets.
+      await visit(page, role, theme);
+      await expect(page.locator("html")).toHaveClass(theme === "dark" ? /dark/ : /^(?!.*dark).*$/);
+      await settled(page);
+      expect(await axe(page, "#main")).toEqual([]);
+    }
+  });
+}

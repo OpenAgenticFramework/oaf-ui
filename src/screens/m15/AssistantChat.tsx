@@ -1,0 +1,475 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * **One conversation with the assistant** (M15 section 3; design 7.3): its turns, one line per tool
+ * call it made, and the box to answer in. Home shows it after onboarding; the builder's split view
+ * (oaf-ui#20) puts it in its left half.
+ *
+ * - **The memory is the service's.** A message is `sendAssistantMessage` (the run's next input); the
+ *   screen never writes turns. It reads them with `listAssistantTurns`, ordered by `seq`, and reads
+ *   again every second, for a bounded time, while the conversation itself says an answer is due:
+ *   the message just sent is not stored yet, or the person's last message has no reply after it.
+ * - **A conversation is private to its user.** The service lets a workspace admin read somebody
+ *   else's and never write in it (M15 section 3), so the answer box is offered only to the
+ *   conversation's own user; anybody else reading it is told whose it is not, and that only they
+ *   can write. `listRoles` without `assistant.converse` gets no box either.
+ * - **Tool calls are detail on demand.** Outside a builder each one is a line in words ("Created the
+ *   agent", never the tool's id: `toolLabel`) with its arguments one click away; a technical reader
+ *   sees the arguments open by default (M15 rule 3, through `DetailOnDemand`).
+ * - **In a builder the chat holds the conversation, and the log holds the steps**
+ *   (OpenAgenticFramework#600). With `onShowSteps`, a turn's tool calls are not chat entries: what
+ *   the assistant did with one input (a message, or an approval) is one line ("12 steps · Show") that
+ *   brings the builder's log into view, placed before the reply it led to.
+ * - **The platform's approval signal is not the person's message.** An approval reaches the run as
+ *   the input `{"approved_action_id": …}`, stored as a user turn; it reads as a small line, "You
+ *   approved: <the request>", never as a "You" bubble holding JSON (`approvalOf`). An action nobody
+ *   was asked about (`answered_by_kind = "setting"`) reads "Approved automatically", with the rule
+ *   that approved it when the builder's events name it (OpenAgenticFramework#611, `approvalRules`).
+ * - A closed conversation (its run ended) says so and offers a new one. While an answer is awaited
+ *   the conversation itself is read too, so a run that fails says "The assistant stopped" and why,
+ *   instead of the working line for good (oaf-api#599, `AssistantStopped`).
+ */
+import { useIsMutating, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Send } from "lucide-react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { asErrorBody, type ApiErrorBody } from "../../api/errors";
+import { useApi, useMe, useMyActions } from "../../api/react";
+import { Button } from "../../ds/components/button";
+import { Field, Form } from "../../ds/components/form";
+import { Textarea } from "../../ds/components/input";
+import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { DetailOnDemand } from "../../ds/patterns/DetailOnDemand";
+import { StickyScroll } from "../../ds/patterns/StickyScroll";
+import { useT } from "../../i18n";
+import { useCardTitle } from "./cardTitle";
+import { AssistantStopped, useConversationEnd } from "./AssistantStopped";
+import type { ModelFailure } from "./modelFailure";
+import { toolLabel } from "./assistantTools";
+import {
+  ASSISTANT_CONVERSE,
+  PROFILE_KEY,
+  approvalOf,
+  buildSwitchKey,
+  dropUnstored,
+  forgetSuggestionPrefill,
+  holds,
+  isSpoken,
+  lastUserSeq,
+  latestSeq,
+  readingOrder,
+  rememberUnstored,
+  suggestionPrefillOf,
+  textOf,
+  turnsKey,
+  unstoredOf,
+  useTurns,
+  type Conversation,
+  type Turn,
+} from "./assistant";
+
+/** How long the screen reads every second for an answer before it says the assistant is taking a while. */
+export const ANSWER_WAIT_MS = 120_000;
+/**
+ * After that, it still reads, less often, until this long after the send (or the mount): a long
+ * multi-tool turn stores nothing until it ends (oaf-ui#123), and its answer should show without the
+ * person doing anything. The conversation is read alongside, so a run that ends stops the reads.
+ */
+export const ANSWER_GIVE_UP_MS = 15 * 60_000;
+export const ANSWER_SLOW_POLL_MS = 5_000;
+
+/** Whether `turns` hold something the assistant said after the person's message numbered `seq`. */
+export function answeredAfter(turns: readonly Turn[], seq: number): boolean {
+  return turns.some((turn) => turn.seq > seq && turn.message.role === "assistant" && isSpoken(turn));
+}
+
+/** Whether `held` says an answer is due: the message `sent` is not stored yet, or the person's last
+ * message has no reply after it. */
+export function awaitsAnswer(held: readonly Turn[] | undefined, sent: { text: string; after: number } | undefined): boolean {
+  if (!held) return false;
+  const last = lastUserSeq(held);
+  return (sent && !holds(held, sent)) || (last !== null && !answeredAfter(held, last));
+}
+
+export function AssistantChat({
+  conversation,
+  onNew,
+  draft,
+  onShowSteps,
+  approvalRules,
+  besideSend,
+  modelFailure,
+  built,
+  waitingForYou,
+}: {
+  conversation: Conversation;
+  onNew?: () => void;
+  /**
+   * A message to put in the box for the person to read and send (Undo's "Ask the assistant to change
+   * it"). A new `key` puts it there again; it is never sent on the person's behalf.
+   */
+  draft?: { text: string; key: number };
+  /**
+   * The builders' log shows the steps: given, the chat counts each stretch of the assistant's work
+   * in one line whose "Show" calls this, instead of a line per tool call.
+   */
+  onShowSteps?: () => void;
+  /** Which rule approved each action nobody was asked about, from the run's events (`approvalRulesOf`). */
+  approvalRules?: ReadonlyMap<string, string>;
+  /** What sits beside Send, on the same row: the builders' per-build switch (#610). */
+  besideSend?: ReactNode;
+  /** Why the run's model call failed, from the events a builder polls (#704, `modelFailureOf`). */
+  modelFailure?: ModelFailure | null;
+  /**
+   * What the conversation is about by now: `null` nothing yet, `undefined` not known. A builder that
+   * knows gives it, and a conversation that stopped at its model call offers Try again (#704).
+   */
+  built?: { kind: "agent" | "workflow"; id: string } | null;
+  /**
+   * The builders' line for the requests the run waits on (`WaitingForYou`), given while there is one.
+   * It stands in place of "working" and "taking a while": the run goes no further until it is answered.
+   */
+  waitingForYou?: ReactNode;
+}) {
+  const t = useT();
+  const client = useApi();
+  const queryClient = useQueryClient();
+  const me = useMe();
+  const mayConverse = useMyActions().has(ASSISTANT_CONVERSE);
+  // The build's switch being written (#610): Send waits for it, so the next turn runs under it.
+  const switching = useIsMutating({ mutationKey: buildSwitchKey(conversation.id) }) > 0;
+  const own = conversation.user_id === me.user_id;
+  /**
+   * The message last sent, from this screen or from the builder's start page, and the highest turn
+   * `seq` held when it left, until that message is stored. It is shown as sent meanwhile.
+   */
+  const [sent, setSent] = useState(() => unstoredOf(conversation.id));
+  /** The bounds on waiting, from this mount (a reload resumes) or from the last send. */
+  const [startedAt, setStartedAt] = useState(() => Date.now());
+  const until = startedAt + ANSWER_WAIT_MS;
+  const giveUpAt = startedAt + ANSWER_GIVE_UP_MS;
+  // The time a person took to answer is not the assistant's: the bounds start over once they have.
+  const heldByPerson = Boolean(waitingForYou);
+  useEffect(() => {
+    if (!heldByPerson) return;
+    return () => setStartedAt(Date.now());
+  }, [heldByPerson]);
+  const [refusedClosed, setClosed] = useState(conversation.state === "closed");
+  // A suggestion's request Build this left for this conversation, prefilled and not sent (#569).
+  const [text, setText] = useState(() => suggestionPrefillOf(conversation.id) ?? "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiErrorBody | null>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  // A new draft replaces what is in the box, during render (not in an effect), and then takes focus.
+  const [seenDraft, setSeenDraft] = useState<number | undefined>(undefined);
+  if (draft && draft.key !== seenDraft) {
+    setSeenDraft(draft.key);
+    setText(draft.text);
+  }
+  useEffect(() => {
+    if (seenDraft !== undefined) box.current?.focus();
+  }, [seenDraft]);
+
+  // The conversation is read while this screen waits on an answer (the turns held now say whether
+  // one is due), under the same bound.
+  const end = useConversationEnd(
+    conversation,
+    (readAt) => !refusedClosed && readAt <= giveUpAt && awaitsAnswer(queryClient.getQueryData<Turn[]>(turnsKey(conversation.id)), sent),
+  );
+  const closed = refusedClosed || end.ended;
+
+  /**
+   * Waiting is read **from the conversation**, not from what this screen remembers: the message
+   * just sent is not stored yet, or the person's last message has no answer after it. So a reload,
+   * or another tab's message, resumes the reads.
+   */
+  const awaiting = (held: readonly Turn[] | undefined) => !closed && awaitsAnswer(held, sent);
+  const pending = (held: readonly Turn[] | undefined, readAt: number) => awaiting(held) && readAt <= until;
+  // Every second at first; then every few seconds, saying it is taking a while; then not at all.
+  const turns = useTurns(conversation.id, (held, readAt) => awaiting(held) && (readAt <= until || (readAt <= giveUpAt && ANSWER_SLOW_POLL_MS)));
+  const items = turns.data ?? [];
+  const waiting = pending(turns.data, turns.dataUpdatedAt);
+  const slow = awaiting(turns.data) && turns.dataUpdatedAt > until;
+  // The message sent, until it is stored: shown at once, as the person wrote it.
+  const isHeld = sent !== undefined && holds(items, sent);
+  useEffect(() => {
+    if (isHeld) dropUnstored(conversation.id);
+  }, [isHeld, conversation.id]);
+  const unsent = sent && !closed && !holds(items, sent) ? sent.text : null;
+  // Shown where it was sent: above every turn stored after it, the steps it set off included.
+  const shown = readingOrder(items);
+  const cut = shown.filter((turn) => turn.seq <= (sent?.after ?? 1e9)).length;
+  const stepsBefore = stepLines(shown);
+  // A message still in flight holds the box, for as long as it is read for: a second one sent then
+  // would have nothing stored to be read against, and the first would drop out of sight.
+  // What the person asked last: the message not stored yet, or their last stored one (never an approval).
+  const lastAsked = sent && !holds(items, sent) ? sent.text : (items.filter((turn) => turn.message.role === "user" && approvalOf(turn) === null).map(textOf).filter((said) => said.trim() !== "").at(-1) ?? null);
+  // Counted from the send, not from this mount: a reload must not hold the box for that long again.
+  const inFlight = unsent && sent && turns.dataUpdatedAt <= sent.at + ANSWER_GIVE_UP_MS;
+
+  const send = async () => {
+    const message = text.trim();
+    if (message === "" || busy || switching) return;
+    setBusy(true);
+    setError(null);
+    // Read before sending: the baseline is what the screen held when the message left.
+    const after = latestSeq(turns.data);
+    // Kept from here, so a reload while the send is in flight still has it; a refusal drops it.
+    const at = Date.now();
+    rememberUnstored(conversation.id, message, after, at);
+    try {
+      const { data, error: refused } = await client.POST("/v1/assistant/conversations/{conversation_id}/messages", {
+        params: { path: { conversation_id: conversation.id } },
+        body: { text: message },
+      });
+      if (!data) throw refused;
+      setText("");
+      if (suggestionPrefillOf(conversation.id) !== undefined) {
+        // The first message of a conversation Build this opened: the suggestion is built, so Home
+        // stops offering it (M15, OpenAgenticFramework#569). A failed clear leaves it offered.
+        forgetSuggestionPrefill(conversation.id);
+        void client
+          .PUT("/v1/assistant/profile", { body: { question_asked: false, suggestion: null } })
+          .then(() => queryClient.invalidateQueries({ queryKey: PROFILE_KEY }))
+          .catch(() => undefined);
+      }
+      setSent({ text: message, after, at });
+      setStartedAt(at);
+      await queryClient.invalidateQueries({ queryKey: turnsKey(conversation.id) });
+    } catch (thrown) {
+      const refusal = asErrorBody(thrown);
+      dropUnstored(conversation.id);
+      // What was typed stays: a refusal should cost a correction, not a retype.
+      setError(refusal);
+      if (refusal.error.code === "assistant.conversation_closed") setClosed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section aria-label={t("assistant.chat.history")} className={onShowSteps ? "flex h-full min-h-0 flex-col gap-3" : "grid gap-3"}>
+      {turns.isError && <ApiErrorMessage error={asErrorBody(turns.error)} />}
+      <History scroll={!!onShowSteps} count={shown.length + (unsent ? 1 : 0)}>
+      {items.length === 0 && unsent === null && !turns.isPending ? (
+        // A change conversation is about something that exists (#643): its words load with the builder.
+        <p className="text-sm text-fg-muted">{t(conversation.mode.startsWith("change_") ? "builder_words.empty_change" : "assistant.chat.empty")}</p>
+      ) : (
+        <ol aria-label={t("assistant.chat.history")} className="grid grid-cols-1 gap-3">
+          {shown.map((turn, i) => (
+            <Fragment key={turn.seq}>
+              {i === cut && unsent && <TurnView turn={{ seq: 0, message: { role: "user", parts: [{ type: "text", text: unsent }] } } as Turn} sent />}
+              {onShowSteps && stepsBefore.get(i) !== undefined && <StepsLine count={stepsBefore.get(i)!} onShow={onShowSteps} />}
+              <TurnView turn={turn} steps={onShowSteps ? "log" : "inline"} approvalRules={approvalRules} />
+            </Fragment>
+          ))}
+          {onShowSteps && stepsBefore.get(shown.length) !== undefined && <StepsLine count={stepsBefore.get(shown.length)!} onShow={onShowSteps} />}
+          {cut === shown.length && unsent && <TurnView turn={{ seq: 0, message: { role: "user", parts: [{ type: "text", text: unsent }] } } as Turn} sent />}
+        </ol>
+      )}
+      {!closed && waitingForYou}
+      {waiting && !heldByPerson && (
+        <p role="status" className="text-sm text-fg-muted">
+          {t("assistant.chat.thinking")}
+        </p>
+      )}
+      {slow && !heldByPerson && (
+        <p role="status" className="text-sm text-fg-muted">
+          {t("assistant.chat.slow")}
+        </p>
+      )}
+      </History>
+      {error && <ApiErrorMessage error={error} />}
+
+      {!own ? (
+        <p className="text-sm text-fg-muted">{t("assistant.chat.read_only")}</p>
+      ) : !mayConverse ? (
+        <p className="text-sm text-fg-muted">{t("assistant.chat.not_allowed")}</p>
+      ) : closed ? (
+        <AssistantStopped end={end} onNew={onNew} reason={modelFailure} retry={built === undefined || lastAsked === null ? null : { conversation, text: lastAsked, target: built }} />
+      ) : (
+        <Form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send();
+          }}
+        >
+          <Field label={t("assistant.chat.message")}>{(p) => <Textarea {...p} ref={box} value={text} onChange={(e) => setText(e.target.value)} maxLength={20_000} />}</Field>
+          <div className="flex flex-wrap items-center gap-4">
+            <Button type="submit" className="w-fit" disabled={busy || waiting || inFlight || switching || text.trim() === ""}>
+              <Send aria-hidden />
+              {busy ? t("assistant.chat.sending") : t("assistant.chat.send")}
+            </Button>
+            {besideSend}
+          </div>
+        </Form>
+      )}
+    </section>
+  );
+}
+
+/**
+ * In a builder the history scrolls inside its panel and sticks to the newest message, with the
+ * answer box always below it (OpenAgenticFramework#600); elsewhere it is part of the page.
+ */
+function History({ scroll, count, children }: { scroll: boolean; count: number; children: ReactNode }) {
+  const t = useT();
+  if (!scroll) return <>{children}</>;
+  return (
+    <StickyScroll count={count} label={t("assistant.chat.messages_scroll")} newLabel={t("assistant.chat.new_messages")}>
+      <div className="grid grid-cols-1 gap-3 pr-1">{children}</div>
+    </StickyScroll>
+  );
+}
+
+const callCount = (turn: Turn) => (turn.message.role === "assistant" ? turn.message.parts.filter((p) => p.type === "tool_call").length : 0);
+
+/**
+ * Where each stretch's one steps line goes, as `index in shown -> how many steps`: a stretch is what
+ * the run did with one input, between two user turns (a message, or an approval), and its line
+ * sits before the first thing the assistant said in it, or after its last step when it said nothing
+ * yet (index `shown.length` is the end of the list).
+ */
+export function stepLines(shown: readonly Turn[]): Map<number, number> {
+  const at = new Map<number, number>();
+  let start = 0;
+  const close = (end: number) => {
+    const stretch = shown.slice(start, end);
+    const count = stretch.reduce((n, turn) => n + callCount(turn), 0);
+    if (count === 0) return;
+    // The reply the steps led to: the first thing said from the first step on, not a word before it.
+    const firstStep = stretch.findIndex((turn) => callCount(turn) > 0);
+    const after = stretch.slice(firstStep).findIndex((turn) => turn.message.role === "assistant" && textOf(turn).trim() !== "");
+    const firstSaid = after === -1 ? -1 : firstStep + after;
+    let place = firstSaid === -1 ? end : start + firstSaid;
+    // After the last step when nothing is said yet: just after the last turn holding a call.
+    if (firstSaid === -1) for (let i = end - 1; i >= start; i--) if (callCount(shown[i]) > 0) { place = i + 1; break; }
+    at.set(place, count);
+  };
+  shown.forEach((turn, i) => {
+    if (turn.message.role === "user") {
+      close(i);
+      start = i + 1;
+    }
+  });
+  close(shown.length);
+  return at;
+}
+
+function StepsLine({ count, onShow }: { count: number; onShow(): void }) {
+  const t = useT();
+  return (
+    <li data-testid="assistant-steps" className="flex items-center gap-2 text-xs text-fg-muted">
+      <span>{t("assistant.chat.steps", { count })}</span>
+      <span aria-hidden>·</span>
+      <Button variant="link" size="sm" className="h-auto px-0 text-xs" onClick={onShow} aria-label={t("assistant.chat.steps_show_label", { count })}>
+        {t("assistant.chat.steps_show")}
+      </Button>
+    </li>
+  );
+}
+
+/**
+ * The platform's approval input: "You approved: <the request>", read from the pending action; while
+ * that read is out, or when it fails, it says only "A request was approved" (who answered is unknown). Only when the service answers that no such
+ * pending action exists is the turn not taken for one, and it shows as it was stored (`fallback`).
+ */
+function ApprovalLine({ actionId, fallback, rule }: { actionId: string; fallback: ReactNode; rule?: string }) {
+  const t = useT();
+  const client = useApi();
+  const action = useQuery({
+    queryKey: ["pending-action", actionId],
+    queryFn: async () => {
+      const { data, error } = await client.GET("/v1/pending-actions/{action_id}", { params: { path: { action_id: actionId } } });
+      if (!data) throw error;
+      return data;
+    },
+    staleTime: Infinity,
+    retry: false,
+  });
+  // In the person's language where the request is a known one (OpenAgenticFramework#654).
+  const subject = useCardTitle(action.data);
+  // Who answered (OpenAgenticFramework#611): only a person's answer is "You approved". The served
+  // schema predates `setting`, so the kind is read as a plain string.
+  const answeredBy: string | null | undefined = action.data?.answered_by_kind;
+  const automatic = answeredBy === "setting" || rule !== undefined;
+  // "You approved" only once the action says a person answered: while it loads, or when it cannot
+  // be read, who answered is not known and the line says only that something was approved.
+  const person = answeredBy !== undefined && answeredBy !== null && answeredBy !== "setting";
+  // Only "there is no such pending action" means the turn was not an approval; any other failure
+  // (the network, a permission) is still an approval whose subject could not be read.
+  if (action.isError && asErrorBody(action.error).error.code === "pending_action.not_found") return fallback;
+  return (
+    <li data-role="system" data-testid="assistant-approval" className="text-center text-xs text-fg-muted">
+      {automatic ? automaticLine(t, rule, subject) : person && subject ? t("assistant.chat.approved", { subject }) : t("assistant.chat.approved_unknown")}
+    </li>
+  );
+}
+
+/** The keys of the automatic approval lines, by the rule the run's event names. */
+const AUTOMATIC_KEYS: Record<string, string> = {
+  act_without_asking: "assistant.chat.approved_setting",
+  first_build: "assistant.chat.approved_first_build",
+  build_without_asking: "assistant.chat.approved_build_without_asking",
+  change_without_asking: "assistant.chat.approved_change_without_asking",
+};
+
+/** "Approved automatically (<the rule>): <the request>"; without a known rule, without the bracket. */
+function automaticLine(t: ReturnType<typeof useT>, rule: string | undefined, subject: string | undefined): string {
+  if (!subject) return t("assistant.chat.approved_auto_generic");
+  return t((rule !== undefined && AUTOMATIC_KEYS[rule]) || "assistant.chat.approved_auto", { subject });
+}
+
+/**
+ * One stored message: what was said, and one line per tool call (tool results are not shown). `sent`
+ * marks the person's message shown as sent, before the turn that holds it is stored (oaf-ui#123).
+ */
+function TurnView({
+  turn,
+  sent,
+  steps = "inline",
+  approvalRules,
+}: {
+  turn: Turn;
+  sent?: boolean;
+  steps?: "inline" | "log";
+  approvalRules?: ReadonlyMap<string, string>;
+}) {
+  const role = turn.message.role;
+  if (role !== "user" && role !== "assistant") return null;
+  const said = textOf(turn);
+  const approved = approvalOf(turn);
+  if (approved !== null)
+    return <ApprovalLine actionId={approved} rule={approvalRules?.get(approved)} fallback={<Bubble role="user" said={said} sent={sent} calls={[]} />} />;
+  // In a builder the steps are the log's; the chat's line for them is `StepsLine`.
+  const calls = steps === "log" ? [] : turn.message.parts.flatMap((p) => (p.type === "tool_call" ? [p] : []));
+  if (said.trim() === "" && calls.length === 0) return null;
+  return <Bubble role={role} said={said} sent={sent} calls={calls} />;
+}
+
+type ToolCallPart = Extract<Turn["message"]["parts"][number], { type: "tool_call" }>;
+
+function Bubble({ role, said, sent, calls }: { role: "user" | "assistant"; said: string; sent?: boolean; calls: ToolCallPart[] }) {
+  const t = useT();
+  return (
+    <li data-role={role} data-testid={sent && "assistant-sent"} className={role === "user" ? "grid min-w-0 grid-cols-1 justify-items-end gap-1" : "grid min-w-0 grid-cols-1 gap-1"}>
+      <span className="text-xs font-medium text-fg-muted">{role === "user" ? t("assistant.chat.you") : t("assistant.chat.assistant")}</span>
+      {calls.map((call) => (
+        <div key={call.id} data-testid="assistant-tool-call" className="max-w-[85%] min-w-0 text-sm wrap-break-word text-fg-muted">
+          <DetailOnDemand summary={<span>{toolLabel(call.name, t)}</span>} raw={call.arguments} />
+        </div>
+      ))}
+      {said.trim() !== "" && (
+        <p
+          className={
+            role === "user"
+              ? "max-w-[85%] rounded-lg bg-surface-muted px-3 py-2 text-sm wrap-break-word whitespace-pre-wrap text-fg"
+              : "max-w-[85%] rounded-lg border border-border px-3 py-2 text-sm wrap-break-word whitespace-pre-wrap text-fg"
+          }
+        >
+          {said}
+        </p>
+      )}
+    </li>
+  );
+}

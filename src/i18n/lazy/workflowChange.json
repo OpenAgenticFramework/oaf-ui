@@ -1,0 +1,46 @@
+{
+  "en": {
+    "workflows": {
+      "editor": {
+        "unpublished_changes": "Published, with unpublished changes",
+        "viewing_published": "This workflow is published and its live version keeps serving. Choose Edit next version to change it; your changes go live only when you publish them.",
+        "editing_next": "You're editing the next version. The live version keeps serving until you publish it.",
+        "edit_next_version": "Edit next version"
+      },
+      "actions": {
+        "stop": "Unpublish",
+        "stop_title": "Unpublish {name}?",
+        "stop_body": "It becomes a draft again and its triggers turn off. Runs in progress finish unless you cancel them. Its versions are kept.",
+        "stop_cancel_running": "Also cancel runs in progress"
+      }
+    },
+    "errors": {
+      "workflow": {
+        "not_published": "This workflow is not published.",
+        "version_not_found": "That version of the workflow was not found."
+      }
+    }
+  },
+  "es": {
+    "workflows": {
+      "editor": {
+        "unpublished_changes": "Publicado, con cambios sin publicar",
+        "viewing_published": "Este flujo de trabajo está publicado y su versión activa sigue funcionando. Elige Editar la próxima versión para cambiarlo; tus cambios entran en uso solo cuando los publicas.",
+        "editing_next": "Estás editando la próxima versión. La versión activa sigue funcionando hasta que la publiques.",
+        "edit_next_version": "Editar la próxima versión"
+      },
+      "actions": {
+        "stop": "Despublicar",
+        "stop_title": "¿Despublicar {name}?",
+        "stop_body": "Vuelve a ser un borrador y sus disparadores se apagan. Las ejecuciones en curso terminan a menos que las canceles. Sus versiones se conservan.",
+        "stop_cancel_running": "Cancelar también las ejecuciones en curso"
+      }
+    },
+    "errors": {
+      "workflow": {
+        "not_published": "Este flujo de trabajo no está publicado.",
+        "version_not_found": "No se encontró esa versión del flujo de trabajo."
+      }
+    }
+  }
+}

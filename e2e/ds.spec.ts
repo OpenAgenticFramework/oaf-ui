@@ -1,0 +1,174 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+import { expect, test, type Page } from "@playwright/test";
+import { AXE_SWEEP_BUDGET_MS, axe, settled } from "./helpers";
+
+const GALLERY = "/ds-gallery.html";
+
+async function open(page: Page, query = "") {
+  await page.goto(`${GALLERY}${query}`);
+  await expect(page.getByRole("combobox", { name: "Workspace" })).toBeVisible();
+}
+
+for (const theme of ["light", "dark"] as const) {
+  test(`test_every_component_passes_axe (${theme})`, async ({ page }) => {
+    test.setTimeout(AXE_SWEEP_BUDGET_MS);
+    await open(page, `?theme=${theme}`);
+    await expect(page.locator("html")).toHaveClass(theme === "dark" ? /dark/ : /^(?!.*dark).*$/);
+    await settled(page);
+    expect(await axe(page)).toEqual([]);
+    // Open overlays are checked too.
+    await page.getByRole("button", { name: "Open dialog" }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await settled(page);
+    expect(await axe(page, '[role="dialog"]')).toEqual([]);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Open actions" }).click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    await settled(page);
+    expect(await axe(page, '[role="menu"]')).toEqual([]);
+  });
+}
+
+test("test_every_screen_passes_axe", async ({ page }) => {
+  test.setTimeout(180_000);
+  for (const theme of ["light", "dark"]) {
+    for (const path of ["/", "/agents", "/workflows", "/runs", "/connections", "/templates", "/settings", "/buyers"]) {
+      await page.goto(`${GALLERY}?screens&path=${encodeURIComponent(path)}&publisher=1&theme=${theme}`);
+      await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+      // The stored theme is applied in an effect after the person loads, so the navigation can be up
+      // while the page is still in the other theme; a scan then measures one theme's text against
+      // the other's background, mid-transition.
+      await expect(page.locator("html")).toHaveClass(theme === "dark" ? /dark/ : /^(?!.*dark).*$/);
+      await settled(page);
+      expect(await axe(page), `${theme} ${path}`).toEqual([]);
+    }
+  }
+});
+
+test("test_every_component_keyboard_walk", async ({ page }) => {
+  await open(page);
+  // The first Tab reaches the skip link, which moves focus to the content.
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
+
+  // Dialog: opens with Enter, traps focus, closes with Escape and gives focus back.
+  const dialogButton = page.getByRole("button", { name: "Open dialog" });
+  await dialogButton.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Rename agent" });
+  await expect(dialog).toBeVisible();
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press("Tab");
+    expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+  }
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(dialogButton).toBeFocused();
+
+  // Menu: Enter opens, arrows move, Enter picks, a disabled item is skipped.
+  const menuButton = page.getByRole("button", { name: "Open actions" });
+  await menuButton.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Copy" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "Rename" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "Rename" })).toBeFocused(); // Archive is disabled: skipped
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("menu-choice")).toHaveText("Menu: rename");
+  await expect(menuButton).toBeFocused();
+
+  // Popover: Enter opens, Escape closes.
+  const popButton = page.getByRole("button", { name: "Open popover" });
+  await popButton.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Popover content.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("Popover content.")).toBeHidden();
+
+  // Tooltip shows on keyboard focus.
+  await page.getByRole("button", { name: "Hover me" }).focus();
+  await expect(page.getByRole("tooltip")).toContainText("Runs the agent once");
+
+  // Tabs: arrows move between tabs and show their panels.
+  await page.getByRole("tab", { name: "Overview" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "Runs" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tabpanel")).toHaveText("Runs panel.");
+
+  // Select: opens from the keyboard, arrows choose, Enter commits.
+  const fruit = page.getByRole("combobox", { name: "Fruit" });
+  await fruit.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("listbox")).toBeVisible();
+  // The open list puts focus on the current option; wait for it so the arrow is not lost.
+  await expect(page.getByRole("option", { name: "Apple" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("option", { name: "Pear" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(fruit).toHaveText("Pear");
+
+  // Detail on demand toggles with the keyboard.
+  const details = page.getByRole("button", { name: "Show details" });
+  await details.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText('"state": "done"')).toBeVisible();
+
+  // Toast: a button press announces it; its close button is reachable.
+  await page.getByRole("button", { name: "Show toast" }).focus();
+  await page.keyboard.press("Enter");
+  // Radix also copies the text into a live region for screen readers; check the visible toast.
+  await expect(page.getByRole("listitem").filter({ hasText: "Your changes are live." })).toBeVisible();
+
+  // The shell's own menus and the workspace switcher are keyboard-operable too.
+  await page.getByRole("button", { name: "Theme" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitemradio", { name: "Dark" })).toBeVisible();
+  await page.keyboard.press("Escape");
+});
+
+test("test_animation_off_under_prefers_reduced_motion", async ({ page }) => {
+  const spinner = () => page.locator('[data-state="running"] svg').first();
+  await open(page);
+  expect(await spinner().evaluate((el) => getComputedStyle(el).animationName)).not.toBe("none");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  await expect(spinner()).toBeVisible();
+  expect(await spinner().evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
+  // Transitions are cut too.
+  const button = page.getByRole("button", { name: "Primary" });
+  const duration = await button.evaluate((el) => parseFloat(getComputedStyle(el).transitionDuration));
+  expect(duration).toBeLessThan(0.01);
+});
+
+test("shell_usable_on_tablet_and_readable_on_phone", async ({ page }) => {
+  const noSideScroll = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await open(page);
+  const sidebar = page.getByRole("navigation", { name: "Main" });
+  await expect(sidebar).toBeVisible();
+  await expect(sidebar.getByRole("link", { name: "Runs" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Workspace" })).toBeVisible();
+  expect(await noSideScroll()).toBe(true);
+  expect(await axe(page)).toEqual([]);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await expect(page.getByRole("button", { name: "Open menu" })).toBeVisible();
+  expect(await noSideScroll()).toBe(true);
+  await expect(page.getByRole("heading", { name: "Design system" })).toBeInViewport();
+  // The navigation opens from the menu button and its links work.
+  await page.getByRole("button", { name: "Open menu" }).click();
+  const drawer = page.getByRole("dialog");
+  await drawer.getByRole("link", { name: "Runs" }).click();
+  await expect(drawer).toBeHidden();
+  await expect(page).toHaveURL(/\/runs/);
+  // Text stays readable: nothing under 12px.
+  const smallest = await page.evaluate(() =>
+    Math.min(...[...document.querySelectorAll("body *")].filter((e) => e.childNodes.length && (e as HTMLElement).innerText?.trim()).map((e) => parseFloat(getComputedStyle(e).fontSize))),
+  );
+  expect(smallest).toBeGreaterThanOrEqual(12);
+});

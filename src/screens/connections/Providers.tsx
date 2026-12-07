@@ -1,0 +1,268 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * The AI providers of a workspace (M04 section 3): what is configured, whether each key works, and
+ * the four things that can be done to one — test it, replace its key, rename it, remove it.
+ *
+ * **No key is ever on this screen.** `listProviders` and `getProvider` return `has_key` and a status
+ * and neither the key nor its handle, so there is nothing here to hide; the write-only form is in
+ * `ProviderForm`. A provider's state is shown as an icon *and* a label, never by colour alone.
+ *
+ * **What is offered is a hint, not the permission check.** `listRoles` says which actions a role
+ * grants, so a role that cannot manage providers is not shown controls it cannot use; a share or a
+ * team can allow more than the role does, and the server decides every call either way — so every
+ * refusal is still shown by its `message_key`.
+ */
+import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
+import { CircleAlert, CircleDashed, CircleCheck, KeyRound, MoreHorizontal, Pencil, Plus, TestTube, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useApi, useMyActions } from "../../api/react";
+import { asErrorBody, type ApiErrorBody } from "../../api/errors";
+import { Button } from "../../ds/components/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../../ds/components/dialog";
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "../../ds/components/menu";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
+import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Badge, type BadgeTone } from "../../ds/patterns/Badge";
+import { EmptyState } from "../../ds/patterns/EmptyState";
+import { useT } from "../../i18n";
+import { ConnectionsFrame } from "./ConnectionsFrame";
+import { PROVIDERS_KEY, ProviderForm, type Provider, type SaveNotice } from "./ProviderForm";
+
+const MANAGE = "provider.manage";
+/** `listProviders` allows 100 a page; the cap bounds the walk rather than trusting the cursor. */
+const PAGE = 100;
+const MAX_PAGES = 10;
+
+type Dialogue = { kind: "create" } | { kind: "edit" | "key" | "remove"; provider: Provider };
+
+export default function Providers() {
+  const t = useT();
+  const client = useApi();
+  const queryClient = useQueryClient();
+  const actions = useMyActions();
+  const providers = useSuspenseQuery({
+    queryKey: PROVIDERS_KEY,
+    queryFn: async () => {
+      const items: Provider[] = [];
+      let cursor: string | undefined;
+      for (let page = 0; page < MAX_PAGES; page++) {
+        const { data, error } = await client.GET("/v1/providers", { params: { query: { limit: PAGE, cursor } } });
+        if (!data) throw error;
+        items.push(...data.items);
+        cursor = data.next_cursor ?? undefined;
+        if (!cursor) break;
+      }
+      return items;
+    },
+  }).data;
+
+  const [open, setOpen] = useState<Dialogue | null>(null);
+  const [notice, setNotice] = useState<SaveNotice | null>(null);
+  const [error, setError] = useState<ApiErrorBody | null>(null);
+  const mayManage = actions.has(MANAGE);
+
+  const finish = (saved: SaveNotice) => {
+    setOpen(null);
+    setError(null);
+    setNotice(saved);
+  };
+
+  const test = async (provider: Provider) => {
+    setError(null);
+    setNotice(null);
+    try {
+      const { data, error: refused } = await client.POST("/v1/providers/{provider_id}/test", {
+        params: { path: { provider_id: provider.id } },
+      });
+      if (!data) throw refused;
+      await queryClient.invalidateQueries({ queryKey: PROVIDERS_KEY });
+      setNotice(
+        data.ok
+          ? { key: "connections.providers.tested_ok", vars: { name: provider.name, count: data.models_found } }
+          : { key: "connections.providers.tested_failed", vars: { name: provider.name } },
+      );
+    } catch (thrown) {
+      setError(asErrorBody(thrown));
+    }
+  };
+
+  return (
+    <ConnectionsFrame current="providers">
+      {/* The page is the navigation's "Connections"; AI providers are one section of it. */}
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="mr-auto text-base font-semibold text-fg">{t("connections.providers.title")}</h2>
+        {mayManage && (
+          <Button onClick={() => setOpen({ kind: "create" })}>
+            <Plus aria-hidden />
+            {t("connections.providers.add")}
+          </Button>
+        )}
+      </div>
+      {/* Announced where it happened, and it stays on screen: a notice that fades is a notice the
+          person who looked away never had. */}
+      <p role="status" className="text-sm text-fg-muted empty:hidden">
+        {notice ? t(notice.key, notice.vars) : ""}
+      </p>
+      {error && <ApiErrorMessage error={error} />}
+
+      {providers.length === 0 ? (
+        <EmptyState titleKey="connections.providers.empty_title" bodyKey="connections.providers.body" offerAssistant />
+      ) : (
+        <Table>
+          <TableCaption>{t("connections.providers.caption")}</TableCaption>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t("connections.providers.column_name")}</TableHead>
+              <TableHead>{t("connections.providers.column_kind")}</TableHead>
+              <TableHead>{t("connections.providers.column_status")}</TableHead>
+              <TableHead>{t("connections.providers.column_address")}</TableHead>
+              <TableHead>{t("connections.providers.column_tested")}</TableHead>
+              {mayManage && <TableHead className="sr-only">{t("connections.providers.actions", { name: "" })}</TableHead>}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {providers.map((provider) => (
+              <TableRow key={provider.id}>
+                <TableCell className="font-medium">{provider.name}</TableCell>
+                <TableCell>{t(`connections.provider_form.kind_${provider.kind}`)}</TableCell>
+                <TableCell>
+                  <KeyState provider={provider} />
+                </TableCell>
+                <TableCell className="font-mono text-xs break-all">{provider.base_url ?? ""}</TableCell>
+                <TableCell>
+                  <LastTested at={provider.last_tested_at} />
+                </TableCell>
+                {mayManage && (
+                  <TableCell className="text-right">
+                    <Menu>
+                      <MenuTrigger asChild>
+                        <Button variant="ghost" size="icon" aria-label={t("connections.providers.actions", { name: provider.name })}>
+                          <MoreHorizontal aria-hidden />
+                        </Button>
+                      </MenuTrigger>
+                      <MenuContent align="end">
+                        <MenuItem onSelect={() => void test(provider)}>
+                          <TestTube aria-hidden />
+                          {t("connections.providers.test")}
+                        </MenuItem>
+                        {provider.has_key && (
+                          <MenuItem onSelect={() => setOpen({ kind: "key", provider })}>
+                            <KeyRound aria-hidden />
+                            {t("connections.providers.replace_key")}
+                          </MenuItem>
+                        )}
+                        <MenuItem onSelect={() => setOpen({ kind: "edit", provider })}>
+                          <Pencil aria-hidden />
+                          {t("connections.providers.edit")}
+                        </MenuItem>
+                        <MenuSeparator />
+                        <MenuItem onSelect={() => setOpen({ kind: "remove", provider })}>
+                          <Trash2 aria-hidden />
+                          {t("connections.providers.remove")}
+                        </MenuItem>
+                      </MenuContent>
+                    </Menu>
+                  </TableCell>
+                )}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+
+      {/* Mounted only while open, so a key typed into a form that was cancelled does not survive it. */}
+      {open !== null && open.kind !== "remove" && (
+        <Dialog open onOpenChange={(isOpen) => !isOpen && setOpen(null)}>
+          <DialogContent>
+            <ProviderForm
+              mode={open.kind}
+              provider={open.kind === "create" ? undefined : open.provider}
+              onDone={finish}
+              onCancel={() => setOpen(null)}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
+      {open?.kind === "remove" && (
+        <RemoveDialog
+          provider={open.provider}
+          onClose={() => setOpen(null)}
+          onRemoved={(name) => finish({ key: "connections.providers.removed", vars: { name } })}
+        />
+      )}
+    </ConnectionsFrame>
+  );
+}
+
+/** Icon plus label: what is known about this provider's key, never colour alone. */
+function KeyState({ provider }: { provider: Provider }) {
+  const t = useT();
+  if (!provider.has_key) {
+    return (
+      <Badge tone="neutral" icon={CircleDashed}>
+        {t("connections.providers.status_no_key")}
+      </Badge>
+    );
+  }
+  const tone: BadgeTone = provider.status === "ok" ? "ok" : provider.status === "failing" ? "danger" : "neutral";
+  const icon = provider.status === "ok" ? CircleCheck : provider.status === "failing" ? CircleAlert : CircleDashed;
+  return (
+    <Badge tone={tone} icon={icon}>
+      {t(`connections.providers.status_${provider.status}`)}
+    </Badge>
+  );
+}
+
+function LastTested({ at }: { at: string | null }) {
+  const t = useT();
+  const { i18n } = useTranslation();
+  if (!at) return <span className="text-fg-muted">{t("connections.providers.never_tested")}</span>;
+  return <time dateTime={at}>{new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(new Date(at))}</time>;
+}
+
+/** Removing destroys the key, so it is asked rather than assumed, and a refusal keeps the ask open. */
+function RemoveDialog({ provider, onClose, onRemoved }: { provider: Provider; onClose(): void; onRemoved(name: string): void }) {
+  const t = useT();
+  const client = useApi();
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiErrorBody | null>(null);
+
+  const remove = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const { error: refused, response } = await client.DELETE("/v1/providers/{provider_id}", {
+        params: { path: { provider_id: provider.id } },
+      });
+      if (!response.ok) throw refused;
+      await queryClient.invalidateQueries({ queryKey: PROVIDERS_KEY });
+      onRemoved(provider.name);
+    } catch (thrown) {
+      setError(asErrorBody(thrown));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={(isOpen) => !isOpen && onClose()}>
+      <DialogContent>
+        <DialogTitle>{t("connections.providers.remove_title", { name: provider.name })}</DialogTitle>
+        <DialogDescription>{t("connections.providers.remove_body")}</DialogDescription>
+        {error && <ApiErrorMessage error={error} />}
+        <DialogFooter>
+          <Button variant="secondary" onClick={onClose}>
+            {t("ds.cancel")}
+          </Button>
+          <Button variant="danger" disabled={busy} onClick={() => void remove()}>
+            {t("connections.providers.remove_submit")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

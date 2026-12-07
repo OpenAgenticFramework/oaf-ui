@@ -1,0 +1,66 @@
+{
+  "en": {
+    "builder_words": {
+      "empty_change": "Tell the assistant what to change.",
+      "ran_test": "Ran a test",
+      "input_fields": "Input fields",
+      "field_required": "required",
+      "field_default": "default {value}",
+      "type": {
+        "string": "text",
+        "number": "number",
+        "integer": "whole number",
+        "boolean": "yes or no",
+        "array": "list",
+        "object": "group of fields"
+      },
+      "change_title": "Change {name} (published)",
+      "change_body": "It changes: {fields}. Approve to write this to its next version; reject to refuse it.",
+      "widens": "{field} (widens what it can do or reach)",
+      "details": "Show details",
+      "earlier_changes_one": "{count} earlier change",
+      "earlier_changes_other": "{count} earlier changes",
+      "ask_them": "Ask the assistant to change them",
+      "ask_them_message": "Someone changed these after you did, so they can't be undone: {what}. Please change them back for me, keeping their edits where you can.",
+      "cards_waiting_one": "{count} request waiting for you",
+      "cards_waiting_other": "{count} requests waiting for you",
+      "card_title": {
+        "test": "Test {name}",
+        "publish": "Publish {name}",
+        "change": "Change {name}"
+      }
+    }
+  },
+  "es": {
+    "builder_words": {
+      "empty_change": "Dile al asistente qué cambiar.",
+      "ran_test": "Ejecutó una prueba",
+      "input_fields": "Campos de entrada",
+      "field_required": "obligatorio",
+      "field_default": "predeterminado {value}",
+      "type": {
+        "string": "texto",
+        "number": "número",
+        "integer": "número entero",
+        "boolean": "sí o no",
+        "array": "lista",
+        "object": "grupo de campos"
+      },
+      "change_title": "Cambiar {name} (publicado)",
+      "change_body": "Cambia: {fields}. Aprueba para escribirlo en su próxima versión; rechaza para negarlo.",
+      "widens": "{field} (amplía lo que puede hacer o alcanzar)",
+      "details": "Mostrar detalles",
+      "earlier_changes_one": "{count} cambio anterior",
+      "earlier_changes_other": "{count} cambios anteriores",
+      "ask_them": "Pide al asistente que los cambie",
+      "ask_them_message": "Alguien los cambió después de ti, así que no se pueden deshacer: {what}. Por favor, vuelve a cambiarlos, manteniendo sus ediciones donde puedas.",
+      "cards_waiting_one": "{count} solicitud esperando tu respuesta",
+      "cards_waiting_other": "{count} solicitudes esperando tu respuesta",
+      "card_title": {
+        "test": "Probar {name}",
+        "publish": "Publicar {name}",
+        "change": "Cambiar {name}"
+      }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "en": {
+    "waiting_for_you": {
+      "line": "Waiting for you:",
+      "connection": "Connect an account",
+      "hint": "The assistant reads a new message only after you answer. To ask it something else first, reject the request."
+    }
+  },
+  "es": {
+    "waiting_for_you": {
+      "line": "Esperando por ti:",
+      "connection": "Conecta una cuenta",
+      "hint": "El asistente lee un mensaje nuevo solo después de que respondas. Para pedirle otra cosa antes, rechaza la solicitud."
+    }
+  }
+}

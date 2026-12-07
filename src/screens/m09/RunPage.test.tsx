@@ -1,0 +1,400 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+import { screen, waitFor, within } from "@testing-library/react";
+import { expect, test } from "vitest";
+import { FAKE_PULL_REQUEST, FAKE_RUN_ANSWER, FAKE_RUN_FAILURE_CODE, FAKE_TOOLS_ANSWER, FakeApi } from "../../api/fake";
+import { i18n } from "../../i18n";
+import { renderSignedIn } from "../harness";
+import RunPage from "./RunPage";
+
+/** Fast enough for a test, and the same code path the screen runs at one second. */
+const POLL = 5;
+
+/**
+ * Every state the run badge went through, newest last, as `<status>/<the words on the badge>`.
+ *
+ * Recorded as it happens rather than asserted at three moments. A `waitFor` that checks for one
+ * status and then reads the next line is a race the test loses whenever the run moves on between the
+ * two — and it loses it *silently*, by passing on the state that happened to be there. Watching the
+ * document instead is what makes "in this order, without a reload" a claim rather than a hope.
+ */
+function watchStatus(): { seen: string[]; stop(): void } {
+  const seen: string[] = [];
+  const record = () => {
+    const holder = document.querySelector("[data-run-status]");
+    const badge = holder?.querySelector("[data-state]");
+    if (!holder || !badge) return;
+    const entry = `${holder.getAttribute("data-run-status")}/${badge.textContent}`;
+    if (seen.at(-1) !== entry) seen.push(entry);
+  };
+  const observer = new MutationObserver(record);
+  observer.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+  return { seen, stop: () => observer.disconnect() };
+}
+
+test("test_ask_agent_and_see_answer_live", async () => {
+  const fake = new FakeApi();
+  fake.publishAgent({ name: "Trial agent" });
+  const runId = fake.plantRun();
+  const watch = watchStatus();
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+
+  const status = () => screen.getByTestId("run-status");
+  await waitFor(() => expect(status()).toHaveTextContent("Done"));
+  watch.stop();
+
+  // The states arrived in the order a run passes through them, with no reload in between. `queued`
+  // and `starting` are both "Waiting" on the six-state badge, which is why the status is recorded
+  // beside the words: the sequence a person sees and the sequence the service reported, together.
+  expect(watch.seen).toEqual(["queued/Waiting", "running/Running", "succeeded/Done"]);
+
+  // The timeline kept every step, oldest first, and the answer is on screen.
+  const rows = within(screen.getByRole("list", { name: "What happened" })).getAllByRole("listitem");
+  expect(rows.map((r) => r.textContent)).toEqual([
+    expect.stringContaining("Queued"),
+    expect.stringContaining("Starting"),
+    expect.stringContaining("Running in a sealed box"),
+    expect.stringContaining("The engine started"),
+    expect.stringContaining("An answer was produced"),
+    expect.stringContaining("The engine finished"),
+    expect.stringContaining("Finished"),
+  ]);
+  expect(within(screen.getByRole("region", { name: "Answer" })).getByText(FAKE_RUN_ANSWER)).toBeVisible();
+
+  // It polled forward from the cursor it held rather than re-reading the whole stream, and it stopped
+  // once the run had ended. (Which read carries which cursor is not asserted: `StrictMode` mounts the
+  // effect twice, so the first cursor-less read happens more than once by design.)
+  const reads = fake.requestsTo(`/v1/runs/${runId}/events`);
+  expect(reads[0].query.get("after")).toBeNull();
+  expect(reads.map((r) => r.query.get("after"))).toContain("1.1");
+  const settled = reads.length;
+  await new Promise((r) => setTimeout(r, POLL * 8));
+  expect(fake.requestsTo(`/v1/runs/${runId}/events`).length).toBe(settled);
+});
+
+test("test_run_failure_shows_reason", async () => {
+  const fake = new FakeApi();
+  fake.publishAgent({ name: "Trial agent" });
+  const runId = fake.plantRun({ outcome: "failed" });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Failed"));
+  // By its code, through the catalogue — never by parsing a message the service sent, and not
+  // against a copy of the words either: a second copy of the sentence here is a copy that goes
+  // stale, and the test that fails is then the one reporting a wording change as a screen defect.
+  // What this asserts is that the reason reached the screen as its code and came back translated.
+  const alert = await screen.findByRole("alert");
+  expect(within(alert).getByText(i18n.getFixedT("en")(`errors.${FAKE_RUN_FAILURE_CODE}`))).toBeVisible();
+  expect(screen.queryByRole("region", { name: "Answer" })).toBeNull();
+});
+
+test("a failure reason with no translation falls back to the unknown-key text, with the run named", async () => {
+  const fake = new FakeApi();
+  const runId = fake.plantRun({ outcome: "failed" });
+  // The service may name a reason this build has never heard of; it must still be reportable.
+  fake.runs.get(runId)!.script.at(-1)!.events.find((e) => e.type === "run.run.failed")!.payload.reason = "run.something_new";
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+
+  const alert = await screen.findByRole("alert");
+  expect(within(alert).getByText(`Something went wrong. Reference: ${runId}`)).toBeVisible();
+});
+
+test("a run that is not there is reported by its code, and nothing keeps polling", async () => {
+  const fake = new FakeApi();
+  await renderSignedIn(fake, () => <RunPage runId="run_missing" pollMs={POLL} />);
+
+  const alert = await screen.findByRole("alert");
+  expect(within(alert).getByText("The run was not found.")).toBeVisible();
+  const settled = fake.requestsTo("/v1/runs/run_missing/events").length;
+  await new Promise((r) => setTimeout(r, POLL * 8));
+  expect(fake.requestsTo("/v1/runs/run_missing/events").length).toBe(settled);
+});
+
+test("a page of events answered twice puts each event on the timeline once", async () => {
+  const fake = new FakeApi();
+  const runId = fake.plantRun();
+  // One batch is handed over a second time, as a retried request or a replayed response would be:
+  // the same events, with the same ids. Without that, nothing in this suite distinguishes a
+  // timeline that appends blindly from one that knows what it has already shown.
+  let previous: string | null = null;
+  let replayed = false;
+  const inner = fake.fetch;
+  Object.defineProperty(fake, "fetch", {
+    configurable: true,
+    value: async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const request = input instanceof Request ? input : new Request(input, init);
+      const isEvents = request.url.includes("/events");
+      if (isEvents && previous !== null && !replayed) {
+        replayed = true;
+        return new Response(previous, { status: 200, headers: { "content-type": "application/json" } });
+      }
+      const response = await inner(input, init);
+      if (isEvents) previous = await response.clone().text();
+      return response;
+    },
+  });
+
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
+  expect(replayed).toBe(true);
+
+  // Seven events happened, so the timeline has seven rows however many times they were delivered.
+  const rows = within(screen.getByRole("list", { name: "What happened" })).getAllByRole("listitem");
+  expect(rows).toHaveLength(7);
+});
+
+test("test_a_failure_s_free_text_message_never_reaches_the_timeline", async () => {
+  const fake = new FakeApi();
+  const runId = fake.plantRun({ outcome: "failed" });
+  // A provider's reply can arrive in an engine's `message`, credential and all. The row shows the
+  // event's **code** through the catalogue; the message is not ours to display (rule 10).
+  const engineFailure = fake.runs.get(runId)!.script.at(-1)!.events.find((e) => e.type === "run.engine.failed")!;
+  engineFailure.payload.message = "Authorization: Bearer sk-live-leaked-0987654321";
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Failed"));
+  const timeline = screen.getByRole("list", { name: "What happened" });
+  expect(within(timeline).getByText("The engine stopped")).toBeVisible();
+  // The code, read through the catalogue — and nowhere on the page the message it came with.
+  expect(timeline.textContent).toContain("The provider could not be reached");
+  expect(document.body.textContent).not.toContain("sk-live-leaked-0987654321");
+});
+
+test("an answer is shown as soon as the run produces it, before the run has ended", async () => {
+  const fake = new FakeApi();
+  const runId = fake.plantRun();
+  // The script stops at the event that carries the answer, so the run stays `running`: whatever this
+  // test sees on screen, it saw before any terminal status existed to read.
+  const script = fake.runs.get(runId)!.script;
+  script.length = script.findIndex((step) => step.events.some((e) => e.type === "run.output.produced")) + 1;
+  const { unmount } = await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+
+  expect(await screen.findByText(FAKE_RUN_ANSWER)).toBeVisible();
+  expect(screen.getByTestId("run-status")).toHaveAttribute("data-run-status", "running");
+  unmount();
+});
+
+test("while the poll is retrying the page says it is reconnecting, and stops saying so after recovery", async () => {
+  const fake = new FakeApi();
+  const runId = fake.plantRun();
+  // Several in a row, backing off 5, 10, 20, 40 ms: long enough for the notice to be seen.
+  for (let i = 0; i < 5; i++) fake.failNext("GET", `/v1/runs/${runId}/events`, 503, "platform.database_unreachable");
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+
+  expect(await screen.findByText("Reconnecting…")).toBeVisible();
+  await waitFor(() => expect(screen.queryByText("Reconnecting…")).toBeNull());
+});
+
+/** The `run.tool_call.completed` events of a planted tools run, to plant hostile values in. */
+function toolEvents(fake: FakeApi, runId: string) {
+  return fake.runs
+    .get(runId)!
+    .script.flatMap((step) => step.events)
+    .filter((e) => e.type === "run.tool_call.completed");
+}
+
+test("test_run_shows_tool_rows_and_pr_link", async () => {
+  const fake = new FakeApi();
+  const runId = fake.plantRun({ outcome: "tools" });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
+
+  const timeline = screen.getByRole("list", { name: "What happened" });
+  const toolRows = within(timeline)
+    .getAllByRole("listitem")
+    .filter((row) => within(row).queryByTestId("tool-name"));
+  // One row per call, in order: name, path for files.*, and the state as icon plus words.
+  expect(
+    toolRows.map((row) => ({
+      tool: within(row).getByTestId("tool-name").textContent,
+      path: within(row).queryByTestId("tool-path")?.textContent ?? null,
+      state: row.querySelector("[data-state]")?.getAttribute("data-state"),
+      label: row.querySelector("[data-state]")?.textContent,
+    })),
+  ).toEqual([
+    { tool: "files.list", path: ".", state: "done", label: "Done" },
+    { tool: "files.read", path: "../outside.txt", state: "failed", label: "Failed" },
+    { tool: "files.write", path: "HELLO.md", state: "done", label: "Done" },
+    { tool: "git.open_pull_request", path: null, state: "done", label: "Done" },
+  ]);
+  for (const row of toolRows) expect(row).toHaveTextContent("A tool ran");
+  // The failed call is read by its code through the catalogue; the message the agent got is not shown.
+  expect(toolRows[1]).toHaveTextContent("That path is outside the run's workspace.");
+  expect(document.body.textContent).not.toContain("path escapes the checkout");
+
+  // oaf-ui#52: the model call has words, and names the model the way the engine row does.
+  const llmRows = within(timeline).getAllByText("The model answered");
+  expect(llmRows).toHaveLength(3);
+  expect(llmRows[0].parentElement).toHaveTextContent("model-1");
+  expect(timeline.textContent).not.toContain("run.");
+  expect(within(timeline).getByText("Outside content was read")).toBeVisible();
+
+  // The Answer panel: the answer, and a link to the pull request that opens away from this page.
+  const panel = screen.getByRole("region", { name: "Answer" });
+  expect(within(panel).getByText(FAKE_TOOLS_ANSWER)).toBeVisible();
+  const link = within(panel).getByRole("link", { name: `Pull request #${FAKE_PULL_REQUEST.number}` });
+  expect(link).toHaveAttribute("href", FAKE_PULL_REQUEST.url);
+  expect(link).toHaveAttribute("target", "_blank");
+  expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  expect(panel).toHaveTextContent(`Branch ${FAKE_PULL_REQUEST.branch}`);
+});
+
+test("the pull request link and tool rows read in Spanish", async () => {
+  const fake = new FakeApi();
+  const runId = fake.plantRun({ outcome: "tools" });
+  await i18n.changeLanguage("es");
+  try {
+    await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+    await waitFor(() => expect(screen.getByTestId("run-status")).toHaveAttribute("data-run-status", "succeeded"));
+    expect(screen.getByRole("link", { name: `Solicitud de cambios #${FAKE_PULL_REQUEST.number}` })).toBeVisible();
+    expect(screen.getAllByText("El modelo respondió")).toHaveLength(3);
+    expect(screen.getAllByText("Se usó una herramienta")).toHaveLength(4);
+    // In the timeline, and in the agent trace's tool row too (oaf-ui#16).
+    const timeline = screen.getByRole("list", { name: "Qué pasó" });
+    expect(within(timeline).getByText("Esa ruta está fuera del espacio de trabajo de la ejecución.")).toBeVisible();
+    expect(within(screen.getByRole("list", { name: "Pasos" })).getByText("Esa ruta está fuera del espacio de trabajo de la ejecución.")).toBeVisible();
+  } finally {
+    await i18n.changeLanguage("en");
+  }
+});
+
+test("test_repository_text_is_rendered_as_text_never_html", async () => {
+  const fake = new FakeApi();
+  const runId = fake.plantRun({ outcome: "tools" });
+  // A path, a branch and an answer are all things a repository (or the agent reading one) chose.
+  const markup = '<img src=x onerror="window.__pwned=1">';
+  const [list] = toolEvents(fake, runId);
+  (list.payload.input as Record<string, unknown>).path = markup;
+  for (const step of fake.runs.get(runId)!.script) {
+    for (const e of step.events) {
+      if (e.type !== "run.output.produced") continue;
+      e.payload.answer = `<b>bold</b>${markup}`;
+      (e.payload.data as { pull_request: Record<string, unknown> }).pull_request.branch = markup;
+    }
+  }
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
+
+  expect(screen.getAllByTestId("tool-path")[0].textContent).toBe(markup);
+  expect(screen.getByRole("region", { name: "Answer" })).toHaveTextContent(`Branch ${markup}`);
+  expect(document.querySelector("img")).toBeNull();
+  expect(document.querySelector("b")).toBeNull();
+  expect((window as unknown as { __pwned?: number }).__pwned).toBeUndefined();
+});
+
+test("test_a_pull_request_url_that_is_not_http_is_never_a_link", async () => {
+  for (const url of ["javascript:alert(document.domain)", "data:text/html,<script>alert(1)</script>", "/runs/run_1"]) {
+    const fake = new FakeApi();
+    const runId = fake.plantRun({ outcome: "tools" });
+    for (const step of fake.runs.get(runId)!.script) {
+      for (const e of step.events) {
+        if (e.type === "run.output.produced") (e.payload.data as { pull_request: Record<string, unknown> }).pull_request.url = url;
+      }
+    }
+    const { unmount } = await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+    await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
+    // The answer still shows; the link does not, and no element anywhere carries the address.
+    const panel = screen.getByRole("region", { name: "Answer" });
+    expect(within(panel).getByText(FAKE_TOOLS_ANSWER)).toBeVisible();
+    expect(within(panel).queryByRole("link")).toBeNull();
+    expect(document.querySelector(`[href="${CSS.escape(url)}"]`), url).toBeNull();
+    expect(document.body.innerHTML).not.toContain(url.slice(0, 12));
+    unmount();
+  }
+});
+
+test("a pull request with no answer text still gets its panel", async () => {
+  const fake = new FakeApi();
+  const runId = fake.plantRun({ outcome: "tools" });
+  for (const step of fake.runs.get(runId)!.script) {
+    for (const e of step.events) if (e.type === "run.output.produced") delete e.payload.answer;
+  }
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
+  expect(within(screen.getByRole("region", { name: "Answer" })).getByRole("link")).toHaveAttribute("href", FAKE_PULL_REQUEST.url);
+  expect(screen.queryByText("This run ended without an answer.")).toBeNull();
+});
+
+test("test_unknown_tool_error_reads_the_tool_failed_with_a_filtered_code", async () => {
+  const fake = new FakeApi();
+  const runId = fake.plantRun({ outcome: "tools" });
+  const refused = toolEvents(fake, runId).find((e) => e.payload.error)!;
+  const code = `tool.brand_new <b>x</b> ${"z".repeat(80)}`;
+  refused.payload.error = { code, message: "for the agent only" };
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
+
+  const row = screen.getByTestId("tool-error-code").closest("li")!;
+  expect(row).toHaveTextContent("The tool failed");
+  const shown = screen.getByTestId("tool-error-code").textContent!;
+  expect(shown).toMatch(/^[A-Za-z0-9._-]{1,64}$/);
+  expect(shown.startsWith("tool.brand_newbxb")).toBe(true);
+  expect(document.querySelector("li b")).toBeNull();
+  expect(document.body.textContent).not.toContain("for the agent only");
+});
+
+test("an earlier output's pull request is not shown once a later output names none", async () => {
+  const fake = new FakeApi();
+  const runId = fake.plantRun({ outcome: "tools" });
+  const script = fake.runs.get(runId)!.script;
+  // A second output, after the one with the pull request, that carries none.
+  script.at(-1)!.events.unshift({ type: "run.output.produced", payload: { answer: "Never mind.", file_ids: [] } });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
+  const panel = screen.getByRole("region", { name: "Answer" });
+  expect(within(panel).getByText("Never mind.")).toBeVisible();
+  expect(within(panel).queryByRole("link")).toBeNull();
+});
+
+test("test_run_page_links_to_its_agent_by_name", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot" });
+  const runId = fake.plantRun({ agentId: agent.id });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  const link = await screen.findByTestId("run-agent-link");
+  await waitFor(() => expect(link).toHaveTextContent("Agent: Support bot"));
+  expect(link).toHaveAttribute("href", `/agents/${agent.id}`);
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
+  // "Ask another question" leads to the agent's chat, where the next question is asked.
+  screen.getByRole("button", { name: "Ask another question" }).click();
+  expect(window.location.pathname).toBe(`/agents/${agent.id}`);
+});
+
+test("test_ask_another_question_carries_the_runs_thread", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot", memory: true });
+  const thread = fake.plantThread(agent.id, "k1");
+  const runId = fake.plantRun({ agentId: agent.id, threadId: thread.id });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
+  screen.getByRole("button", { name: "Ask another question" }).click();
+  expect(window.location.pathname).toBe(`/agents/${agent.id}`);
+  expect(new URLSearchParams(window.location.search).get("thread")).toBe(thread.id);
+  window.history.pushState(null, "", "/");
+});
+
+test.each([
+  ["en", "What happened", "Asked for an approval"],
+  ["es", "Qué pasó", "Pidió una aprobación"],
+] as const)("a waiting run's timeline names the approval it asked for, never the raw event type (%s)", async (lang, timelineName, words) => {
+  const fake = new FakeApi();
+  const { runId } = fake.plantWaitingRun();
+  await i18n.changeLanguage(lang);
+  try {
+    await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+    const timeline = await screen.findByRole("list", { name: timelineName });
+    await waitFor(() => expect(within(timeline).getByText(words)).toBeVisible());
+    expect(timeline).not.toHaveTextContent("run.pending_action.created");
+  } finally {
+    await i18n.changeLanguage("en");
+  }
+});
+
+test("a diagnostic run offers no 'Ask another question': it asked none", async () => {
+  const fake = new FakeApi();
+  const runId = fake.plantRun({ diagnostic: true });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveAttribute("data-run-status", "succeeded"));
+  expect(screen.queryByRole("button", { name: "Ask another question" })).toBeNull();
+});

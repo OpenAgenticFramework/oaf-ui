@@ -1,0 +1,181 @@
+name: Test
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+    # Drafts: required jobs fail at once and the rest skip; `ready_for_review` starts the run
+    # that counts, and `converted_to_draft` stops an earlier green result standing for the head.
+    types: [ opened, synchronize, reopened, ready_for_review, converted_to_draft ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Whether this change is documentation-only (OpenAgenticFramework#698). The job below reads the
+  # answer and skips on a documentation-only PULL REQUEST; on a push to main and on a dispatch it
+  # runs whatever the answer says, so main always gets the full run.
+  #
+  # The rules are in scripts/ci_docs_only.py, guarded by scripts/ci-docs-only.test.ts. Every way of
+  # not knowing -- no range, a base without the script, a failed diff, an empty diff, an error --
+  # answers `false`. A FAILURE of this job does not skip anything either: `test`'s `if:` starts
+  # with `!cancelled()`, so a failed or cancelled `changes` still lets it run, and an empty output
+  # is not `'true'`. Without both of those a failed `changes` would SKIP the required `test`, and
+  # GitHub counts a skipped required check as passing -- an untested change would be mergeable.
+  #
+  # It is duplicated in image.yml, and that is the whole of the duplication: a job cannot depend on
+  # a job in another workflow file, and the two expensive jobs live in two files.
+  changes:
+    name: Documentation-only change
+    # Hosted, never the heavy host: the decision must not queue behind the work it decides about.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      docs_only: ${{ steps.decide.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0   # the merge base of the range must be reachable
+
+      # Pull request: the base against the head. Push: the push range. Dispatch: no range, so the
+      # answer is `false`. Values pass through env, never into the script text.
+      #
+      # The classifier is taken from the BASE revision, never from the checkout: the checkout is
+      # the pull request's tree, and a pull request that could edit the classifier could skip its
+      # own tests. On a push the base is the before-sha. A base without the script (no range, an
+      # all-zero before-sha, or a base older than this change) answers `false`.
+      - name: Decide
+        id: decide
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && github.event.before || '' }}
+          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.event_name == 'push' && github.sha || '' }}
+        run: |
+          cls="$RUNNER_TEMP/ci_docs_only.py"
+          rm -f "$cls"
+          if [ -z "$BASE" ] || ! git show "$BASE:scripts/ci_docs_only.py" > "$cls" 2>/dev/null; then
+            echo "heavy  <no classifier at the base revision '$BASE': cannot tell, so run>"
+            echo "docs_only=false"
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          python3 -I "$cls" "$BASE" "$HEAD"
+
+  test:
+    name: test
+    needs: changes
+    # A pull request from a fork must not run on a self-hosted runner. The runner is a
+    # persistent machine shared with other work, so whatever executes on it can reach what
+    # is already there -- a fresh container would not. Same clause the glue repository's
+    # heavy jobs carry (OpenAgenticFramework#822).
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.docs_only != 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    # Stays on the runner host: the Playwright run takes ~13 min there for three browsers and ~40 min on a
+    # two-core hosted runner. The image build and the light checks run hosted. Pull requests and
+    # pushes run Chromium only; Firefox and WebKit run nightly (nightly.yml).
+    runs-on: [self-hosted, heavy]
+    steps:
+      # Required check: a skip would count as passing, so on a draft it fails here, before
+      # any work. Marking the pull request ready starts the run that counts.
+      - name: A draft runs this check when it is marked ready
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft }}
+        run: |
+          echo "This pull request is a draft. test runs when it is marked ready for review."
+          exit 1
+      # A cancelled job stops the docker client, not the end-to-end container. One left running kept
+      # writing into the next job's checkout on this runner (its dev server's dependency cache was then
+      # linted) and took that job's CPU. Remove any container an earlier job left in this workspace.
+      - name: Remove an end-to-end container left in this workspace
+        run: |
+          stale=$(docker ps -aq --filter "label=oaf-ui-e2e-workspace=${{ github.workspace }}")
+          if [ -n "$stale" ]; then docker rm -f $stale; fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # setup-node runs FIRST, before pnpm is installed, and that order is load-bearing.
+      # action-setup v6 probes `node --version` on PATH and silently forces its standalone
+      # mode when it finds older than 22.13, whatever the `standalone` input says. The hosts
+      # carry /usr/bin/node 18.19.1, so with pnpm first the probe saw 18, standalone turned
+      # itself on, and the @pnpm/exe postinstall died under node 18 (`paths[0] ... Received
+      # undefined`) before pnpm existed — every later step then exited 127. Putting node 22
+      # on PATH first keeps the plain-pnpm path, which needs no postinstall.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      # pnpm goes in this job's own temp folder, not the default ~/setup-pnpm: every runner on a host
+      # shares that home folder, and two jobs starting together cleared it under each other
+      # (ENOTEMPTY, then `pnpm: command not found`).
+      #
+      # The store cache lives here rather than on setup-node, because setup-node's `cache: pnpm`
+      # has to run `pnpm store path` and so cannot come before pnpm exists. The version still
+      # comes from one place: `packageManager` in package.json, which this action reads.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          dest: ${{ runner.temp }}/setup-pnpm
+          cache: true
+      - run: pnpm install --frozen-lockfile
+      # Every check runs and reports, even after an earlier one fails.
+      - if: ${{ (!cancelled()) && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
+        run: pnpm typecheck
+      - if: ${{ (!cancelled()) && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
+        run: pnpm lint
+      - if: ${{ (!cancelled()) && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
+        run: pnpm test
+      - if: ${{ (!cancelled()) && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
+        run: pnpm check:contrast
+      - if: ${{ (!cancelled()) && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
+        run: pnpm check:licences
+      # The attribution file is generated from the production dependency tree, so a
+      # dependency change that nobody regenerates it for makes it silently incomplete --
+      # and every runtime licence here but 0BSD requires the notice be retained.
+      - if: ${{ (!cancelled()) && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
+        run: pnpm check:notices
+      - if: ${{ (!cancelled()) && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
+        run: pnpm check:catalogue-words
+      # Linux is case-sensitive, so this job is the one place the check cannot catch itself
+      # failing locally. It runs here so a colliding pair can never reach main (oaf-ui#177).
+      - if: ${{ (!cancelled()) && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
+        run: pnpm check:module-case
+      - if: ${{ (!cancelled()) && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
+        run: pnpm build
+      - if: ${{ (!cancelled()) && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
+        run: pnpm check:bundle-size
+      # The built bundle against the CSP nginx serves (oaf-ui#188): an inline script fails here, not in a browser.
+      - if: ${{ (!cancelled()) && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
+        run: pnpm check:csp
+      # nginx.conf in the runtime image: a missing chunk is a 404 and the page is never kept stale (oaf-ui#126).
+      - name: Web server answers
+        if: ${{ (!cancelled()) && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
+        run: sh scripts/check-nginx.sh "oaf-probe-ui-nginx-${{ github.run_id }}-${{ github.run_attempt }}"
+      - name: End-to-end and axe (Chromium)
+        if: ${{ (!cancelled()) && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
+        # Playwright's own image carries the browsers and their system libraries. It runs as the
+        # runner's user so the workspace stays removable.
+        # The container is named and labelled for this workspace; see the first step and the next one.
+        run: |
+          docker run --rm --ipc=host -u "$(id -u):$(id -g)" -e HOME=/tmp -e CI=1 -e E2E_BROWSERS=chromium \
+            --name "oaf-ui-e2e-${{ github.run_id }}-${{ github.run_attempt }}" \
+            --label "oaf-ui-e2e-workspace=${{ github.workspace }}" \
+            -v "$PWD":/work -w /work mcr.microsoft.com/playwright:v1.64.1-noble \
+            node_modules/.bin/playwright test
+      - name: Stop the end-to-end container
+        if: ${{ (always()) && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
+        run: docker rm -f "oaf-ui-e2e-${{ github.run_id }}-${{ github.run_attempt }}" 2>/dev/null || true
+      # The layout screenshots at 1920, 1366 and 1024 (e2e/builder-layout.spec.ts), kept on every run.
+      - if: ${{ (!cancelled()) && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: layout-screenshots
+          path: test-results/builder-layout-*/*.png
+          if-no-files-found: ignore
+          retention-days: 7
+      - if: ${{ (failure()) && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7

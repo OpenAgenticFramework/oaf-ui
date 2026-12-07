@@ -1,0 +1,210 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * The provider connections screen in a real browser (oaf-ui#6), against `FakeApi` through the
+ * development harness.
+ *
+ * **Why the fake and not the stack.** The plan's step 4 asks for these paths against `docker compose
+ * up`. `createProvider` tests the key against the provider's own address (it answers 201 and stores
+ * the provider as `failing` when the key is refused) — so a run against the stack needs a live credential for
+ * Anthropic or OpenAI and outbound reach to it. A suite whose result depends on somebody's paid key
+ * is a suite that reports the key, not the screen. What is proven here is the screen, the browser's
+ * own form behaviour, and axe.
+ *
+ * **Where the wire-level claim actually lives.** The plan's key assertion is that no network
+ * *response* carries the pasted key. In this harness `FakeApi` answers inside the page, so those
+ * bodies never become responses Playwright can observe; what `page.on("response")` sees here is the
+ * development server's own modules. That half is covered — a key written into a source file would
+ * fail it — and the service half is measured in `src/screens/connections/Providers.test.tsx`, which
+ * wraps the fake's transport and reads the body of every response the client received. A mutation
+ * that echoes the key from `createProvider` fails that test and passes everything in this file.
+ *
+ * Secrets, model defaults and spend limits are not here: they were trimmed out of oaf-ui#6 by the
+ * factory-first classification, and their specs land with them.
+ */
+import { expect, test, type Page } from "@playwright/test";
+import { AXE_SWEEP_BUDGET_MS, axe, inTheme, settled } from "./helpers";
+
+const HARNESS = "/ds-gallery.html";
+/** Deliberately a value no source file contains, so finding it anywhere means the screen leaked it. */
+const KEY = "sk-e2e-pasted-7f3c9a21-never-echo";
+
+async function visit(page: Page, query = "") {
+  await page.goto(`${HARNESS}?screens&path=%2Fconnections${query}`);
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+}
+
+test("the providers are listed with what is known about each key", async ({ page }) => {
+  await visit(page, "&providers&theme=light");
+  await expect(page.getByRole("heading", { name: "AI providers" })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Anthropic prod/ })).toContainText("Key works");
+  await expect(page.getByRole("row", { name: /OpenAI spare/ })).toContainText("Key refused");
+  const ollama = page.getByRole("row", { name: /Local Ollama/ });
+  await expect(ollama).toContainText("No key needed");
+  await expect(ollama).toContainText("http://localhost:11434");
+  // Colour is never the only carrier: every state has its own icon beside its own words.
+  await expect(page.getByRole("row", { name: /Anthropic prod/ }).locator("[data-icon]")).toHaveCount(1);
+});
+
+test("add_provider_key_tested_and_never_shown_again", async ({ page }) => {
+  const bodies: string[] = [];
+  page.on("response", (response) => {
+    void response
+      .text()
+      .then((text) => bodies.push(text))
+      .catch(() => {
+        // A redirect or a body already consumed carries nothing to check.
+      });
+  });
+  await visit(page, "&theme=light");
+
+  await page.getByRole("button", { name: "Add a provider" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Name").fill("Anthropic prod");
+  await dialog.getByLabel("API key").fill(KEY);
+  await dialog.getByRole("button", { name: "Add provider" }).click();
+
+  // It was stored and tested, and the screen says what the test found.
+  await expect(page.getByRole("status")).toContainText("Anthropic prod is added. Its key works and 3 models were found.");
+  await expect(page.getByRole("row", { name: /Anthropic prod/ })).toContainText("Key works");
+
+  // And the key is gone: not on the page, not in the address, not in either storage, and in none of
+  // the responses this browser received.
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByLabel("API key")).toHaveCount(0);
+  expect(await page.content()).not.toContain(KEY);
+  expect(new URL(page.url()).href).not.toContain(KEY);
+  const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
+  expect(stored).not.toContain(KEY);
+  expect(bodies.filter((b) => b.includes(KEY))).toEqual([]);
+});
+
+test("a key the provider refuses is added as failing, and the notice says so", async ({ page }) => {
+  await visit(page, `&reject=${encodeURIComponent(KEY)}`);
+  await page.getByRole("button", { name: "Add a provider" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Name").fill("Wrong key");
+  await dialog.getByLabel("API key").fill(KEY);
+  await dialog.getByRole("button", { name: "Add provider" }).click();
+
+  await expect(page.getByText(/Wrong key is added, but the provider refused the key\./)).toBeVisible();
+  await expect(page.getByRole("row", { name: /Wrong key/ })).toContainText("Key refused");
+});
+
+test("the form asks for an address only for the kinds addressed by one", async ({ page }) => {
+  await visit(page);
+  await page.getByRole("button", { name: "Add a provider" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Address")).toHaveCount(0);
+
+  await dialog.getByRole("combobox", { name: "Provider" }).click();
+  await page.getByRole("option", { name: "Ollama" }).click();
+  await expect(dialog.getByLabel("Address")).toBeVisible();
+  await expect(dialog.getByLabel("API key")).toHaveCount(0);
+  await expect(dialog.getByText("This provider needs no key.")).toBeVisible();
+  // Bedrock cannot have a key stored for it until M10 signs SigV4, so it is not offered at all.
+  await dialog.getByRole("combobox", { name: "Provider" }).click();
+  await expect(page.getByRole("option", { name: "AWS Bedrock" })).toHaveCount(0);
+});
+
+test("the replace-key form opens empty, and a replaced key is not shown either", async ({ page }) => {
+  await visit(page, "&providers");
+  await page.getByRole("button", { name: "Actions for Anthropic prod" }).click();
+  await page.getByRole("menuitem", { name: "Replace the key" }).click();
+  const dialog = page.getByRole("dialog");
+  // A value field is never filled from the server.
+  await expect(dialog.getByLabel("API key")).toHaveValue("");
+
+  await dialog.getByLabel("API key").fill(KEY);
+  await dialog.getByRole("button", { name: "Replace the key" }).click();
+  await expect(page.getByRole("status")).toContainText("The key for Anthropic prod is replaced");
+  expect(await page.content()).not.toContain(KEY);
+});
+
+test("a provider is tested, renamed and removed from its own actions", async ({ page }) => {
+  await visit(page, "&providers");
+
+  await page.getByRole("button", { name: "Actions for OpenAI spare" }).click();
+  await page.getByRole("menuitem", { name: "Test the key" }).click();
+  await expect(page.getByRole("status")).toContainText("OpenAI spare answered, and 3 models were found.");
+  await expect(page.getByRole("row", { name: /OpenAI spare/ })).toContainText("Key works");
+
+  await page.getByRole("button", { name: "Actions for OpenAI spare" }).click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
+  const edit = page.getByRole("dialog");
+  // Editing is not a door to the key.
+  await expect(edit.getByLabel("API key")).toHaveCount(0);
+  await edit.getByLabel("Name").fill("OpenAI billing");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("row", { name: /OpenAI billing/ })).toBeVisible();
+
+  await page.getByRole("button", { name: "Actions for OpenAI billing" }).click();
+  await page.getByRole("menuitem", { name: "Remove" }).click();
+  const remove = page.getByRole("dialog");
+  await expect(remove).toContainText("Remove OpenAI billing?");
+  await remove.getByRole("button", { name: "Remove this provider" }).click();
+  await expect(page.getByRole("row", { name: /OpenAI billing/ })).toHaveCount(0);
+});
+
+test("a provider with no key is offered a test, and no key replacement", async ({ page }) => {
+  await visit(page, "&providers");
+  await page.getByRole("button", { name: "Actions for Local Ollama" }).click();
+  await expect(page.getByRole("menuitem", { name: "Edit" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Test the key" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Replace the key" })).toHaveCount(0);
+});
+
+test("a role whose grant does not manage providers sees the list and no way to change it", async ({ page }) => {
+  await visit(page, "&providers&role=viewer");
+  await expect(page.getByRole("row", { name: /Anthropic prod/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add a provider" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Actions for Anthropic prod" })).toHaveCount(0);
+});
+
+test("the add form is usable from the keyboard alone", async ({ page }) => {
+  await visit(page);
+  await page.getByRole("button", { name: "Add a provider" }).focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Name")).toBeFocused();
+  await page.keyboard.type("From the keyboard");
+  await dialog.getByLabel("API key").focus();
+  await page.keyboard.type(KEY);
+  // Enter in a text field submits the form.
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("row", { name: /From the keyboard/ })).toBeVisible();
+  expect(await page.content()).not.toContain(KEY);
+});
+
+// One test per theme, not one test over both: the two halves share nothing, and as a single test
+// they shared a budget they outgrew — see `AXE_SWEEP_BUDGET_MS`, and oaf-ui#75 for the measurement.
+for (const theme of ["light", "dark"] as const) {
+  test(`test_every_screen_passes_axe (connections, ${theme})`, async ({ page }) => {
+    test.setTimeout(AXE_SWEEP_BUDGET_MS);
+    await visit(page, `&providers&theme=${theme}`);
+    await expect(page.getByRole("heading", { name: "AI providers" })).toBeVisible();
+    await inTheme(page, theme);
+    await settled(page);
+    expect(await axe(page), `${theme} /connections`).toEqual([]);
+
+    for (const open of ["Add a provider", "Replace the key", "Remove"] as const) {
+      if (open === "Add a provider") await page.getByRole("button", { name: open }).click();
+      else {
+        await page.getByRole("button", { name: "Actions for Anthropic prod" }).click();
+        await page.getByRole("menuitem", { name: open }).click();
+      }
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await settled(page);
+      expect(await axe(page, '[role="dialog"]'), `${theme} /connections ${open}`).toEqual([]);
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    }
+
+    // The empty state is a screen of its own.
+    await visit(page, `&theme=${theme}`);
+    await inTheme(page, theme);
+    await settled(page);
+    expect(await axe(page), `${theme} /connections empty`).toEqual([]);
+  });
+}

@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * **Operator console → Maintenance: the isolation check** (M17 section 3, P2-9b).
+ *
+ * The same `runRunnerCheck` setup step 6 runs, offered to the operator afterwards — after a change
+ * to the Docker host, a firewall rule or the box image, this is how they find out whether runs are
+ * still isolated without reinstalling anything.
+ *
+ * **After setup it changes no step** (phase 2 plan ruling G22). The service records step 6 only
+ * while setup is open, so nothing here invalidates the setup status or claims to have moved the
+ * install along.
+ *
+ * **There is no read.** `runRunnerCheck` is the only operation: no result is stored, so until
+ * somebody runs one there is nothing to show, and that is the empty state rather than an error.
+ * It starts containers, so it is never run on arrival.
+ */
+import { Button } from "../../ds/components/button";
+import { useT } from "../../i18n";
+import { RunnerCheckResult, useRunnerCheck } from "../shared/runnerCheck";
+
+export function RunnerCheck() {
+  const t = useT();
+  const check = useRunnerCheck();
+  const ran = check.report !== null || check.error !== null;
+  return (
+    <section className="grid gap-4 rounded-lg border border-border bg-surface p-4" aria-labelledby="runner-check-title">
+      <h2 id="runner-check-title" className="text-base font-semibold">
+        {t("operator.runner_check.title")}
+      </h2>
+      <p className="text-sm text-fg-muted">{t("operator.runner_check.intro")}</p>
+      {!ran && !check.busy && <p className="text-sm text-fg-muted">{t("operator.runner_check.not_run")}</p>}
+      {check.busy && <p className="text-sm text-fg-muted">{t("runner.check.takes_time")}</p>}
+      <RunnerCheckResult report={check.report} error={check.error} />
+      <Button className="w-fit" variant="secondary" disabled={check.busy} onClick={() => void check.run()}>
+        {check.busy ? t("runner.check.checking") : ran ? t("runner.check.run_again") : t("runner.check.run")}
+      </Button>
+    </section>
+  );
+}

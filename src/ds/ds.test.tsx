@@ -1,0 +1,258 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import axe from "axe-core";
+import { readFileSync } from "node:fs";
+import { I18nextProvider } from "react-i18next";
+import { describe, expect, test, vi } from "vitest";
+import { Providers } from "../App";
+import { asErrorBody } from "../api/errors";
+import { FakeApi } from "../api/fake";
+import { SessionHolder } from "../api/session";
+import { Gallery } from "../dev/Gallery";
+import { createI18n } from "../i18n";
+import { AppShell } from "../shell/AppShell";
+import { contrastRatio, parseTokens, RUN_NODE_STATES } from "./contrast";
+import { ApiErrorMessage, Badge, EmptyState, StatusBadge } from "./patterns";
+
+async function renderShell(fake = new FakeApi(), children: React.ReactNode = <Gallery />) {
+  const session = new SessionHolder({ baseUrl: fake.baseUrl, fetch: fake.fetch, channel: null });
+  await session.resume();
+  const view = render(
+    <Providers session={session}>
+      <AppShell>{children}</AppShell>
+    </Providers>,
+  );
+  await screen.findByRole("navigation", { name: "Main" });
+  return { fake, session, view };
+}
+
+function mockMedia(matches: Record<string, boolean>) {
+  vi.spyOn(window, "matchMedia").mockImplementation(
+    (query: string) =>
+      ({
+        matches: matches[query] ?? false,
+        media: query,
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      }) as MediaQueryList,
+  );
+}
+
+describe("design system", () => {
+  test("test_every_component_passes_axe", async () => {
+    const { view } = await renderShell();
+    // jsdom cannot compute colours; contrast is checked by the token script and in the browser suite.
+    const result = await axe.run(view.container, { rules: { "color-contrast": { enabled: false } } });
+    expect(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(", ")}`)).toEqual([]);
+  });
+
+  test("test_state_shown_with_icon_and_label_not_colour_alone", () => {
+    render(
+      <div>
+        {RUN_NODE_STATES.map((s) => (
+          <StatusBadge key={s} state={s} />
+        ))}
+      </div>,
+    );
+    const labels = ["Waiting", "Running", "Done", "Failed", "Skipped", "Waiting for a person"];
+    for (const [i, state] of RUN_NODE_STATES.entries()) {
+      const badge = document.querySelector(`[data-state="${state}"]`)!;
+      expect(badge.querySelector("svg[data-icon]"), state).not.toBeNull();
+      expect(badge.textContent).toBe(labels[i]);
+    }
+    // Six distinct icons, so two states never differ by colour alone.
+    const icons = RUN_NODE_STATES.map((s) => {
+      const cls = document.querySelector(`[data-state="${s}"] svg`)!.getAttribute("class") ?? "";
+      return /\blucide-(?!icon\b)[a-z0-9-]+/.exec(cls)?.[0]; // the icon's own name, not presentation classes
+    });
+    expect(icons.every(Boolean)).toBe(true);
+    expect(new Set(icons).size).toBe(6);
+  });
+
+  test("test_skipped_state_dims_fill_not_border", () => {
+    render(<StatusBadge state="skipped" />);
+    const badge = document.querySelector('[data-state="skipped"]')!;
+    expect(badge.className).toContain("border-status-skipped");
+    expect(badge.className).toContain("bg-status-skipped-bg");
+    expect(badge.className).not.toMatch(/opacity-/);
+    const tokens = parseTokens(readFileSync("src/ds/tokens.css", "utf8"));
+    for (const theme of ["light", "dark"] as const) {
+      const t = tokens[theme];
+      // Dimmed: the fill all but disappears into the surfaces it sits on, while its border and its
+      // text keep full strength (3:1 and 4.5:1).
+      for (const bg of ["page", "surface"]) expect(contrastRatio(t["status-skipped-bg"], t[bg]), `${theme} fill on ${bg}`).toBeLessThan(1.1);
+      expect(contrastRatio(t["status-skipped"], t.page)).toBeGreaterThanOrEqual(3);
+      expect(contrastRatio(t["status-skipped-fg"], t["status-skipped-bg"])).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  test("test_api_error_shown_by_message_key_in_both_languages", async () => {
+    const body = (key: string) => ({
+      error: { code: key, message: "RAW SERVER TEXT", message_key: `errors.${key}`, details: {}, request_id: "req_42" },
+    });
+    for (const [lang, known, unknown] of [
+      ["en", "You do not have permission to do this.", "Something went wrong. Reference: req_42"],
+      ["es", "No tienes permiso para hacer esto.", "Algo salió mal. Referencia: req_42"],
+    ] as const) {
+      const i18n = createI18n(lang);
+      const view = render(
+        <I18nextProvider i18n={i18n}>
+          <ApiErrorMessage error={body("auth.forbidden")} />
+          <ApiErrorMessage error={body("made.up_code")} />
+        </I18nextProvider>,
+      );
+      const alerts = screen.getAllByRole("alert");
+      expect(alerts[0]).toHaveTextContent(known);
+      expect(alerts[1]).toHaveTextContent(unknown);
+      expect(view.container.textContent).not.toContain("RAW SERVER TEXT");
+      // The request id of a known error is one click away.
+      await userEvent.click(within(alerts[0]).getByRole("button"));
+      expect(alerts[0]).toHaveTextContent("req_42");
+      view.unmount();
+    }
+  });
+
+  test("test_api_error_without_a_request_id_says_so_instead_of_a_placeholder", () => {
+    // oaf-ui#110: a failure inside the page (here, the TypeError a missing `crypto.randomUUID`
+    // throws) reaches the screen through `asErrorBody` with no request id at all. It showed the
+    // literal "Reference: {request_id}".
+    const thrown = asErrorBody(new TypeError("crypto.randomUUID is not a function"));
+    expect(thrown.error.request_id).toBe("");
+    const emptyKnown = { error: { ...thrown.error, message_key: "errors.auth.forbidden" } };
+    for (const [lang, text] of [
+      ["en", "Something went wrong, and there is no reference for it."],
+      ["es", "Algo salió mal y no hay referencia para este error."],
+    ] as const) {
+      const i18n = createI18n(lang);
+      const view = render(
+        <I18nextProvider i18n={i18n}>
+          <ApiErrorMessage error={thrown} />
+          <ApiErrorMessage error={emptyKnown} />
+        </I18nextProvider>,
+      );
+      const alerts = screen.getAllByRole("alert");
+      expect(alerts[0]).toHaveTextContent(text);
+      expect(view.container.textContent).not.toMatch(/[{}]/);
+      // A known error with no id offers no reference to show.
+      expect(within(alerts[1]).queryByRole("button")).toBeNull();
+      view.unmount();
+    }
+  });
+
+  test("test_badges_keep_their_own_width_in_any_parent", () => {
+    // A grid or flex-column parent stretches its children unless they set a width. jsdom draws no
+    // layout, so what is measurable here is that both badges carry the width that stops the stretch
+    // (the browser check measures the drawn width on the workspace screen).
+    render(
+      <div className="grid gap-1.5">
+        <Badge tone="ok">Active</Badge>
+        <StatusBadge state="running" />
+      </div>,
+    );
+    for (const badge of [screen.getByText("Active"), screen.getByText("Running").closest("[data-state]")!]) {
+      expect(badge).toHaveClass("w-fit", "justify-self-start");
+    }
+  });
+
+  test("test_empty_state_offers_assistant", async () => {
+    const onAsk = vi.fn();
+    render(<EmptyState titleKey="pages.agents.title" bodyKey="pages.agents.body" offerAssistant onAskAssistant={onAsk} />);
+    expect(screen.getByRole("heading", { name: "No agents yet" })).toBeVisible();
+    expect(screen.getByText("Describe what you want and I'll build it, or start a new agent yourself.")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Ask the assistant" }));
+    expect(onAsk).toHaveBeenCalledTimes(1);
+  });
+
+  test("test_theme_light_dark_system_and_stored_per_user", async () => {
+    mockMedia({ "(prefers-color-scheme: dark)": true });
+    const fake = new FakeApi();
+    fake.me.theme = "light";
+    await renderShell(fake, <p>page</p>);
+    // The user's stored choice wins over the system.
+    await waitFor(() => expect(document.documentElement).not.toHaveClass("dark"));
+    const user = userEvent.setup();
+    const choose = async (name: string) => {
+      await user.click(screen.getByRole("button", { name: "Theme" }));
+      await user.click(await screen.findByRole("menuitemradio", { name }));
+    };
+    await choose("Dark");
+    await waitFor(() => expect(document.documentElement).toHaveClass("dark"));
+    await waitFor(() => expect(fake.requestsTo("/v1/me", "PATCH").at(-1)?.body).toEqual({ theme: "dark" }));
+    await choose("Light");
+    await waitFor(() => expect(document.documentElement).not.toHaveClass("dark"));
+    await choose("Follow the system");
+    await waitFor(() => expect(document.documentElement).toHaveClass("dark")); // the system is dark here
+    await waitFor(() => expect(fake.me.theme).toBe("system"));
+  });
+
+  test("test_buyers_nav_shown_only_for_publisher_workspace", async () => {
+    const { view } = await renderShell(new FakeApi({ publisher: false }), <p>page</p>);
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual([
+      "Home", "Agents", "Workflows", "Runs", "Connections", "Templates", "Settings",
+    ]);
+    view.unmount();
+    await renderShell(new FakeApi({ publisher: true }), <p>page</p>);
+    expect(within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Buyers" })).toBeVisible();
+  });
+
+  test("switching workspace reloads it, and Buyers follows the new workspace", async () => {
+    const fake = new FakeApi({ publisher: true });
+    await renderShell(fake, <p>page</p>);
+    expect(screen.getByRole("link", { name: "Buyers" })).toBeVisible();
+    const before = fake.requestsTo("/v1/tenant").length;
+    await act(async () => {
+      // Drive the switch the way the switcher does.
+      await userEvent.click(screen.getByRole("combobox", { name: "Workspace" }));
+    });
+    await userEvent.click(await screen.findByRole("option", { name: "Beta Labs" }));
+    await waitFor(() => expect(fake.requestsTo("/v1/auth/switch")).toHaveLength(1));
+    await waitFor(() => expect(fake.requestsTo("/v1/tenant").length).toBeGreaterThan(before));
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Buyers" })).toBeNull());
+  });
+});
+
+describe("shell resilience", () => {
+  test("a refusal while the shell loads asks for the code, then the shell appears", async () => {
+    const fake = new FakeApi();
+    fake.failNext("GET", "/v1/tenant", 403, "auth.step_up_required");
+    const session = new SessionHolder({ baseUrl: fake.baseUrl, fetch: fake.fetch, channel: null });
+    await session.resume();
+    render(
+      <Providers session={session}>
+        <AppShell>
+          <p>page</p>
+        </AppShell>
+      </Providers>,
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Confirm it's you" });
+    await userEvent.type(within(dialog).getByLabelText("Code"), "123456");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Confirm" }));
+    expect(await screen.findByRole("navigation", { name: "Main" })).toBeVisible();
+  });
+
+  test("a failed load shows the error by key and recovers on retry", async () => {
+    const fake = new FakeApi();
+    fake.failNext("GET", "/v1/tenant", 500, "platform.internal");
+    const session = new SessionHolder({ baseUrl: fake.baseUrl, fetch: fake.fetch, channel: null });
+    await session.resume();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    render(
+      <Providers session={session}>
+        <AppShell>
+          <p>page</p>
+        </AppShell>
+      </Providers>,
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong on our side. Try again shortly.");
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("navigation", { name: "Main" })).toBeVisible();
+  });
+});

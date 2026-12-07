@@ -1,0 +1,338 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * **A workflow run, node by node** (oaf-ui#26, phase 4 Task 7): what each node of the graph is doing,
+ * read from the run's events, and what `listRunSteps` adds about each step.
+ *
+ * Everything here is derived from M09's `run.step.*` events (contract section 4, *Emitted*). Only
+ * `run.step.started` and `run.step.skipped` name the node; `run.step.succeeded` and `run.step.failed`
+ * name the step, so the step's node is remembered from the event that started it. A node never
+ * mentioned is **waiting**. A node with a step running is **running**; with every step ended it is
+ * **done**, unless one of its steps failed with no retry left, which makes it **failed** for good. A
+ * failure with `will_retry` leaves it running: the next attempt is the same `step_id`.
+ *
+ * **Done means the server says so** (`resolveNodes`). A node that runs once per item has a step per
+ * item activation, and one item succeeding says nothing about the others, so a per-item node whose
+ * attempts have all ended is still **running (n of m)** until the server says the node finished: its
+ * step row with no item index is done, a node after it in the graph started or was skipped (the run's
+ * frontier moved past it), or the run succeeded.
+ *
+ * **Waiting for a person.** An approval or form node is a platform step (P4S-15): it starts, and the
+ * run then waits (`run.run.waiting` with `pending_action_id`). Only the node whose step owns the
+ * pending action is waiting for a person: the event's own `node_id` or `step_id` when it carries one,
+ * otherwise the action's `step_id` (`getPendingAction`). Any other node with a step open stays running,
+ * and so does every node while the owner is not known. `run.run.resumed` ends the wait. A wait with no
+ * pending action (a timer) is not a person.
+ *
+ * **When the run ends with a step still open** (the run failed, timed out or was cancelled while a node
+ * was running), that node does not keep spinning for ever: it is failed when the run failed or timed
+ * out, and skipped when the run was cancelled — the same judgement `runStatus.STATE_OF` makes for a run.
+ */
+import type { RunNodeState } from "../../ds/patterns/StatusBadge";
+import type { RunEvent } from "../../api/runs";
+
+/** One activation of a node over one item (or all of them), and how it went. */
+export interface StepAttempt {
+  stepId: string;
+  /** `null` for a step over all items at once. */
+  itemIndex: number | null;
+  attempt: number;
+  state: "running" | "done" | "failed";
+  startedAt: string;
+  endedAt: string | null;
+  durationMs: number | null;
+  tokens: number | null;
+  /** The failure's code (`step.*` or a tool's). */
+  errorCode: string | null;
+  /** The failure's own words, shown as text beside the code (OpenAgenticFramework#652). */
+  errorMessage: string | null;
+  willRetry: boolean;
+  /** The items the step received (`run.step.started` `input`), `undefined` when the event had none. */
+  input: unknown;
+  /** What it sent out, by port (`run.step.succeeded` `output`), `undefined` until it succeeded. */
+  output: unknown;
+}
+
+export interface NodeRun {
+  nodeId: string;
+  state: RunNodeState;
+  attempts: StepAttempt[];
+  /** `run.log.appended` lines of this node's steps, oldest first. Empty for a summary-only run. */
+  logs: { time: string; line: string }[];
+  /** Why the node was skipped (`no_items`, `branch_not_taken`, `upstream_skipped`, `already_responded`). */
+  skipReason: string | null;
+}
+
+export interface WorkflowRunModel {
+  /** By node id, only the nodes the events mentioned. */
+  nodes: ReadonlyMap<string, NodeRun>;
+  /** The node of each step id seen. */
+  nodeOfStep: ReadonlyMap<string, string>;
+  /** The pending action the run is waiting on, and what the event said owns it, while it waits. */
+  waiting: { actionId: string; stepId: string | null; nodeId: string | null } | null;
+}
+
+const str = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
+const int = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+
+function errorCodeOf(error: unknown): string | null {
+  if (typeof error === "string") return str(error);
+  if (error && typeof error === "object") return str((error as { code?: unknown }).code);
+  return null;
+}
+
+function errorMessageOf(error: unknown): string | null {
+  if (error && typeof error === "object") return str((error as { message?: unknown }).message);
+  return null;
+}
+
+/** A payload field as data to show: what the event carried, with a by-reference port beside it. */
+function dataOf(value: unknown, ref: unknown): unknown {
+  if (ref === undefined || ref === null) return value === null ? undefined : value;
+  return value === undefined || value === null ? { ref } : { items: value, ref };
+}
+
+function nodeRun(nodes: Map<string, NodeRun>, nodeId: string): NodeRun {
+  let row = nodes.get(nodeId);
+  if (!row) {
+    row = { nodeId, state: "waiting", attempts: [], logs: [], skipReason: null };
+    nodes.set(nodeId, row);
+  }
+  return row;
+}
+
+/** A node's state from its attempts, once something about it changed. Failed and skipped stick. */
+function settle(row: NodeRun): void {
+  if (row.state === "failed" || row.state === "skipped") return;
+  // A failure about to be retried is still running: its next attempt is the same step.
+  if (row.attempts.some((a) => a.state === "running" || (a.state === "failed" && a.willRetry && latest(row, a.stepId) === a))) row.state = "running";
+  else if (row.attempts.some((a) => a.state === "failed" && !a.willRetry)) row.state = "failed";
+  else if (row.attempts.length > 0) row.state = "done";
+}
+
+/** The latest attempt of `stepId` in `row`. */
+function latest(row: NodeRun, stepId: string): StepAttempt | undefined {
+  for (let i = row.attempts.length - 1; i >= 0; i--) if (row.attempts[i].stepId === stepId) return row.attempts[i];
+  return undefined;
+}
+
+/** Every node's run so far, from the run's events in stream order. */
+export function workflowRunModel(events: readonly RunEvent[]): WorkflowRunModel {
+  const nodes = new Map<string, NodeRun>();
+  const nodeOfStep = new Map<string, string>();
+  let waiting: WorkflowRunModel["waiting"] = null;
+  for (const event of events) {
+    const p = (event.payload ?? {}) as Record<string, unknown>;
+    const stepId = str(p.step_id);
+    switch (event.type) {
+      case "run.step.started": {
+        const nodeId = str(p.node_id);
+        if (!stepId || !nodeId) break;
+        nodeOfStep.set(stepId, nodeId);
+        const row = nodeRun(nodes, nodeId);
+        row.attempts.push({
+          stepId,
+          itemIndex: int(p.item_index),
+          attempt: int(p.attempt) ?? 1,
+          state: "running",
+          startedAt: event.time,
+          endedAt: null,
+          durationMs: null,
+          tokens: null,
+          errorCode: null,
+          errorMessage: null,
+          willRetry: false,
+          input: dataOf(p.input, p.input_ref),
+          output: undefined,
+        });
+        settle(row);
+        break;
+      }
+      case "run.step.succeeded":
+      case "run.step.failed": {
+        const nodeId = stepId ? nodeOfStep.get(stepId) : undefined;
+        if (!stepId || !nodeId) break;
+        const row = nodeRun(nodes, nodeId);
+        const attempt = latest(row, stepId);
+        if (!attempt) break;
+        attempt.endedAt = event.time;
+        if (event.type === "run.step.succeeded") {
+          attempt.state = "done";
+          attempt.durationMs = int(p.duration_ms);
+          attempt.tokens = int(p.tokens);
+          attempt.output = dataOf(p.output, p.output_refs);
+        } else {
+          attempt.state = "failed";
+          attempt.errorCode = errorCodeOf(p.error);
+          attempt.errorMessage = errorMessageOf(p.error);
+          attempt.willRetry = p.will_retry === true;
+          if (!attempt.willRetry) row.state = "failed";
+        }
+        settle(row);
+        break;
+      }
+      case "run.step.skipped": {
+        const nodeId = str(p.node_id);
+        if (!nodeId) break;
+        if (stepId) nodeOfStep.set(stepId, nodeId);
+        const row = nodeRun(nodes, nodeId);
+        row.state = "skipped";
+        row.skipReason = str(p.reason);
+        break;
+      }
+      case "run.run.waiting": {
+        const actionId = str(p.pending_action_id);
+        waiting = actionId ? { actionId, stepId: str(p.step_id), nodeId: str(p.node_id) } : null;
+        break;
+      }
+      case "run.run.resumed": {
+        waiting = null;
+        break;
+      }
+      case "run.run.failed":
+      case "run.run.timed_out":
+      case "run.run.cancelled": {
+        const end: RunNodeState = event.type === "run.run.cancelled" ? "skipped" : "failed";
+        waiting = null;
+        for (const row of nodes.values()) {
+          if (row.state !== "running") continue;
+          for (const a of row.attempts) if (a.state === "running") a.state = "failed";
+          row.state = end;
+        }
+        break;
+      }
+      case "run.log.appended": {
+        const nodeId = stepId ? nodeOfStep.get(stepId) : undefined;
+        const line = typeof p.line === "string" ? p.line : null;
+        if (!nodeId || line === null) break;
+        nodeRun(nodes, nodeId).logs.push({ time: event.time, line });
+        break;
+      }
+    }
+  }
+  return { nodes, nodeOfStep, waiting };
+}
+
+/** What the view shows for one node: its state, the request it waits on, and its items so far. */
+export interface NodeView {
+  state: RunNodeState;
+  /** Set only on the node whose step owns the pending action the run waits on. */
+  pendingActionId: string | null;
+  /** A per-item node not yet confirmed finished: items ended well of items known. */
+  progress: { done: number; total: number } | null;
+}
+
+const WAITING_VIEW: NodeView = Object.freeze({ state: "waiting", pendingActionId: null, progress: null }) as NodeView;
+const DONE_STATUSES: ReadonlySet<string> = new Set(["succeeded", "done"]);
+
+export interface ResolveInput {
+  /** Every node of the graph (or every node the events named, when there is no graph). */
+  nodeIds: readonly string[];
+  edges: readonly { from_node: string; to_node: string }[];
+  /** `listRunSteps` rows, when read. */
+  steps: readonly StepRow[] | undefined;
+  /** The run's status: a succeeded run finished every node it reached. */
+  runSucceeded: boolean;
+  /** The step that owns the pending action, read from the action when the event did not name it. */
+  actionStepId: string | null;
+}
+
+/** The node that owns the pending action the run waits on, or `null` while it is not known. */
+export function waitingNode(model: WorkflowRunModel, actionStepId: string | null): string | null {
+  const w = model.waiting;
+  if (!w) return null;
+  if (w.nodeId) return w.nodeId;
+  const step = w.stepId ?? actionStepId;
+  return step ? (model.nodeOfStep.get(step) ?? null) : null;
+}
+
+/** Each node's view, from the events and what the server says about its steps (see the head). */
+export function resolveNodes(model: WorkflowRunModel, input: ResolveInput): Record<string, NodeView> {
+  const after = new Map<string, string[]>();
+  for (const e of input.edges) after.set(e.from_node, [...(after.get(e.from_node) ?? []), e.to_node]);
+  const owner = waitingNode(model, input.actionStepId);
+  const out: Record<string, NodeView> = {};
+  for (const id of input.nodeIds) {
+    const row = model.nodes.get(id);
+    if (!row) {
+      out[id] = WAITING_VIEW;
+      continue;
+    }
+    let state = row.state;
+    let progress: NodeView["progress"] = null;
+    const perItem = row.attempts.some((a) => a.itemIndex !== null);
+    if (perItem && (state === "running" || state === "done")) {
+      const rows = (input.steps ?? []).filter((r) => r.nodeId === id);
+      const confirmed =
+        input.runSucceeded ||
+        (after.get(id) ?? []).some((next) => model.nodes.has(next)) ||
+        rows.some((r) => r.itemIndex === null && r.status !== null && DONE_STATUSES.has(r.status));
+      if (!confirmed) {
+        const latest = new Map<number, StepAttempt>();
+        for (const a of row.attempts) if (a.itemIndex !== null) latest.set(a.itemIndex, a);
+        const items = new Set<number>(latest.keys());
+        for (const r of rows) if (r.itemIndex !== null) items.add(r.itemIndex);
+        state = "running";
+        progress = { done: [...latest.values()].filter((a) => a.state === "done").length, total: items.size };
+      }
+    }
+    const waits = owner === id && state === "running" && row.attempts.some((a) => a.endedAt === null);
+    out[id] = { state: waits ? "waiting_for_person" : state, pendingActionId: waits ? model.waiting!.actionId : null, progress };
+  }
+  return out;
+}
+
+/** Each node's state for the canvas, from the views. */
+export function nodeStates(views: Readonly<Record<string, NodeView>>): Record<string, RunNodeState> {
+  const out: Record<string, RunNodeState> = {};
+  for (const [id, v] of Object.entries(views)) out[id] = v.state;
+  return out;
+}
+
+/** A node's totals across its attempts: first start, last end, tokens and retries. */
+export function nodeTotals(row: NodeRun | undefined): { startedAt: string | null; endedAt: string | null; tokens: number | null; retries: number } {
+  if (!row || row.attempts.length === 0) return { startedAt: null, endedAt: null, tokens: null, retries: 0 };
+  const startedAt = row.attempts[0].startedAt;
+  const open = row.attempts.some((a) => a.endedAt === null);
+  const endedAt = open ? null : row.attempts.reduce<string | null>((m, a) => (a.endedAt !== null && (m === null || a.endedAt > m) ? a.endedAt : m), null);
+  const counted = row.attempts.filter((a) => a.tokens !== null);
+  const tokens = counted.length ? counted.reduce((s, a) => s + (a.tokens ?? 0), 0) : null;
+  const retries = row.attempts.filter((a) => a.attempt > 1).length;
+  return { startedAt, endedAt, tokens, retries };
+}
+
+/**
+ * One row of `listRunSteps`, read by the field names of M09 section 1's `steps` table.
+ *
+ * oaf-api's document declares the items as open objects (no kernel `Step` model yet), so each field is
+ * read for what it is and anything else is ignored; a field that is missing or of another type reads
+ * as absent rather than as a value this screen made up.
+ */
+export interface StepRow {
+  stepId: string | null;
+  nodeId: string | null;
+  itemIndex: number | null;
+  attempt: number | null;
+  status: string | null;
+  input: unknown;
+  output: unknown;
+  hasInput: boolean;
+  hasOutput: boolean;
+  errorCode: string | null;
+}
+
+export function stepRowOf(raw: Record<string, unknown>): StepRow {
+  return {
+    stepId: str(raw.step_id) ?? str(raw.id),
+    nodeId: str(raw.node_id),
+    itemIndex: int(raw.item_index),
+    attempt: int(raw.attempt),
+    status: str(raw.status),
+    input: raw.input,
+    output: raw.output,
+    hasInput: raw.input !== undefined && raw.input !== null,
+    hasOutput: raw.output !== undefined && raw.output !== null,
+    errorCode: errorCodeOf(raw.error),
+  };
+}

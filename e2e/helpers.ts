@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * What the browser specs share. Not collected as a suite: Playwright only picks up `*.spec.ts`.
+ */
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page } from "@playwright/test";
+
+export const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+/**
+ * Scans the page, or only an open modal layer: while a modal is open the rest is hidden on purpose.
+ *
+ * The node's own summary is included — a `color-contrast` violation without its ratio sends the
+ * reader back to CI for another run, which is exactly what happened the first time this fired.
+ */
+export async function axe(page: Page, include?: string): Promise<string[]> {
+  const builder = new AxeBuilder({ page }).withTags(WCAG);
+  if (include) builder.include(include);
+  const result = await builder.analyze();
+  return result.violations.map(
+    (v) => `${v.id}: ${v.nodes.map((n) => `${n.target.join(" ")} [${(n.failureSummary ?? "").replace(/\s+/g, " ").trim()}]`).join(" | ")}`,
+  );
+}
+
+/** How long nothing finite may be animating before a page counts as settled. */
+const QUIET_MS = 300;
+
+/**
+ * Waits until nothing that is *going to* finish drawing is still drawing, **before any axe scan.**
+ *
+ * A dialog fades and zooms in, so a scan that starts with the overlay half drawn measures the text
+ * against a blend of two backgrounds and reports a contrast violation on every label in it — with
+ * foreground and background colours that appear in no token, which is the tell. WebKit lost that
+ * race where Chromium and Firefox won it, which was the whole of the difference between green on
+ * one browser and red on another. `getAnimations` is the browser's own answer to "is it finished",
+ * in all three.
+ *
+ * **The endless ones are excluded, and that is not a detail.** The running-state spinner animates
+ * for as long as it is on screen, so a wait for *no* running animation could never end on the
+ * gallery — a poll that is indistinguishable from one patiently working. An infinite iteration
+ * count means "this is its steady state", so it counts as settled. The explicit timeout is the
+ * second bound: if something finite really never finishes, this says so instead of hanging.
+ *
+ * **One idle instant is not settled.** A line that fades in again on each re-read (the agent
+ * builder's "Filled in by the assistant") can be between two fades when it is asked, and the scan
+ * then starts in the next one. So nothing may run for `QUIET_MS` in a row. A re-read still on its
+ * way is not an animation: a test that knows one is coming waits for what it draws first.
+ */
+export async function settled(page: Page): Promise<void> {
+  await page.waitForFunction(
+    ({ quiet, asked }) => {
+      // Kept on the page between the polls of this one call, and started over by the next call.
+      const held = window as unknown as { __oafQuiet?: { asked: string; since: number | null } };
+      if (held.__oafQuiet?.asked !== asked) held.__oafQuiet = { asked, since: null };
+      const idle = document.getAnimations().every((a) => {
+        if (a.playState !== "running") return true;
+        return a.effect?.getTiming().iterations === Infinity;
+      });
+      if (!idle) held.__oafQuiet.since = null;
+      else held.__oafQuiet.since ??= performance.now();
+      return held.__oafQuiet.since !== null && performance.now() - held.__oafQuiet.since >= quiet;
+    },
+    { quiet: QUIET_MS, asked: crypto.randomUUID() },
+    { timeout: 5_000 },
+  );
+}
+
+/**
+ * Puts the browser in `theme` and waits for the page to be drawn in it.
+ *
+ * **Both halves of this are a defect CI found and a developer machine could not.** `?theme=` only
+ * reaches the application through the signed-in person's stored choice (`useStoredTheme`, the
+ * shell's), so on a signed-out screen it does nothing at all and the "dark" pass was scanning the
+ * light theme a second time. Before sign-in the theme follows the system, which is what
+ * `emulateMedia` sets — the documented path rather than a prop added for a test.
+ *
+ * And the class is applied in an effect, so it arrives after the heading does. Scanning without
+ * waiting for it measured one theme's text against the other theme's background, which reports a
+ * contrast violation on every piece of text.
+ */
+export async function inTheme(page: Page, theme: "light" | "dark"): Promise<void> {
+  await page.emulateMedia({ colorScheme: theme });
+  await expect(page.locator("html")).toHaveClass(theme === "dark" ? /dark/ : /^(?!.*dark).*$/);
+}
+
+/**
+ * The budget a **multi-screen axe sweep** gets, instead of Playwright's 30-second default.
+ *
+ * **The default is sized for one interaction, and these tests are not one interaction.** A sweep
+ * loads the harness several times — each load is ~100 module requests to the one development server
+ * every worker shares — and runs an axe scan on each screen and each open overlay. Measured with 16
+ * workers over three browsers on a 10-core host (which is what a shared runner under another job's
+ * load looks like): `connections` took 27.8s, 28.8s and then **33.1s twice, over the 30-second
+ * default**, where Chromium took 12–16s for the same work. Firefox is about twice Chromium on axe,
+ * so Firefox is where a sweep runs out of budget first — which is the whole of why this looked like
+ * a browser-specific defect. Nothing was invisible and no scan found a violation: the page snapshot
+ * on both failures shows the screen fully drawn.
+ *
+ * So the number is not patience bought to make a red test green. It is the measurement these sweeps
+ * were always owed, and `runs`, `agents`, `ds` and `operator2` had already each bought their own ad
+ * hoc version of it (90s to 240s) for the same reason. It stays a real bound: ~5× the worst
+ * measured sweep, so a sweep that genuinely hangs still fails rather than running forever.
+ *
+ * **It is not a substitute for keeping a sweep small.** A sweep that loops over both themes is two
+ * independent sweeps sharing one budget; split it into one test per theme (`setup.spec.ts` already
+ * does) and each half gets its own budget and its own worker.
+ */
+export const AXE_SWEEP_BUDGET_MS = 90_000;
+
+/**
+ * Opens the workflow page's list of steps (the outline), which starts closed behind its button, as a
+ * person does. A list already open (the choice is remembered) is left open.
+ */
+export async function showSteps(page: Page): Promise<void> {
+  const toggle = page.getByRole("button", { name: /^(Show steps as a list|Hide the list of steps)$/ });
+  await expect(toggle).toBeVisible();
+  if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+}

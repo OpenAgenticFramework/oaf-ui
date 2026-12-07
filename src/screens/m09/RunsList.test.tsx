@@ -1,0 +1,132 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, test } from "vitest";
+import { FakeApi } from "../../api/fake";
+import { renderSignedIn } from "../harness";
+import RunsList, { RUNS_PAGE } from "./RunsList";
+
+function rows() {
+  return within(screen.getByRole("table", { name: "Runs" })).getAllByRole("row").slice(1);
+}
+
+/** Picks `option` from a Radix select, which is a listbox of options rather than a `<select>`. */
+async function choose(user: ReturnType<typeof userEvent.setup>, name: string, option: string) {
+  await user.click(screen.getByRole("combobox", { name }));
+  await user.click(await screen.findByRole("option", { name: option }));
+}
+
+test("test_runs_list_shows_status_agent_and_start_resolving_each_agent_once", async () => {
+  const fake = new FakeApi();
+  const support = fake.publishAgent({ name: "Support bot" });
+  const billing = fake.publishAgent({ name: "Billing helper" });
+  const first = fake.plantRun({ agentId: support.id });
+  fake.plantRun({ agentId: billing.id, outcome: "failed" });
+  fake.plantRun({ agentId: support.id });
+  fake.plantRun({ agentId: support.id });
+  await renderSignedIn(fake, () => <RunsList />);
+
+  await waitFor(() => expect(rows()).toHaveLength(4));
+  // Newest first, and each agent by its name once `getAgent` has answered.
+  await waitFor(() => expect(screen.getAllByTestId("run-agent").map((c) => c.textContent)).toEqual(["Support bot", "Support bot", "Billing helper", "Support bot"]));
+  // One read per distinct agent, however many runs name it (StrictMode mounts twice; the cache holds).
+  expect(fake.requestsTo(`/v1/agents/${support.id}`, "GET")).toHaveLength(1);
+  expect(fake.requestsTo(`/v1/agents/${billing.id}`, "GET")).toHaveLength(1);
+
+  const last = rows()[3];
+  expect(within(last).getByRole("link", { name: first })).toBeVisible();
+  expect(last.querySelector("[data-run-status]")?.getAttribute("data-run-status")).toBe("queued");
+  expect(within(last).getByText("Waiting")).toBeVisible();
+  expect(last.querySelector("time")?.getAttribute("dateTime")).toBe(fake.runs.get(first)!.run.started_at);
+
+  // The row leads to the run.
+  await userEvent.setup().click(within(last).getByRole("link", { name: first }));
+  expect(window.location.pathname).toBe(`/runs/${first}`);
+});
+
+test("test_runs_list_filters_by_status_through_the_service", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot" });
+  fake.plantRun({ agentId: agent.id });
+  const failed = fake.plantRun({ agentId: agent.id, outcome: "failed" });
+  // Play the failing run to its end, so its status is `failed` in the list.
+  fake.runs.get(failed)!.position = fake.runs.get(failed)!.script.length;
+  await renderSignedIn(fake, () => <RunsList />);
+  const user = userEvent.setup();
+  await waitFor(() => expect(rows()).toHaveLength(2));
+
+  await choose(user, "Status", "Failed");
+  await waitFor(() => expect(rows()).toHaveLength(1));
+  expect(within(rows()[0]).getByRole("link", { name: failed })).toBeVisible();
+  expect(fake.requestsTo("/v1/runs", "GET").at(-1)!.query.get("status")).toBe("failed");
+
+  // A filter that matches nothing says so, rather than showing the empty workspace's teaching.
+  await choose(user, "Status", "Cancelled");
+  expect(await screen.findByRole("heading", { name: "No runs match" })).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "No runs yet" })).toBeNull();
+});
+
+test("test_runs_list_pages_with_the_service_cursor", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot" });
+  const ids = Array.from({ length: RUNS_PAGE + 3 }, () => fake.plantRun({ agentId: agent.id }));
+  await renderSignedIn(fake, () => <RunsList />);
+  const user = userEvent.setup();
+  await waitFor(() => expect(rows()).toHaveLength(RUNS_PAGE));
+
+  await user.click(screen.getByRole("button", { name: "Next page" }));
+  await waitFor(() => expect(rows()).toHaveLength(3));
+  // The oldest three, newest first.
+  expect(rows().map((r) => within(r).getAllByRole("link")[0].textContent)).toEqual([ids[2], ids[1], ids[0]]);
+  expect(fake.requestsTo("/v1/runs", "GET").at(-1)!.query.get("cursor")).toBe(`rcur_${RUNS_PAGE}`);
+  await user.click(screen.getByRole("button", { name: "Previous page" }));
+  await waitFor(() => expect(rows()).toHaveLength(RUNS_PAGE));
+});
+
+test("test_runs_list_empty_state_teaches", async () => {
+  const fake = new FakeApi();
+  await renderSignedIn(fake, () => <RunsList />);
+  expect(await screen.findByRole("heading", { name: "No runs yet" })).toBeVisible();
+  // The page keeps its own title above the empty state.
+  expect(screen.getByRole("heading", { level: 1, name: "Runs" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Read more" })).toHaveAttribute("href", expect.stringMatching(/\/help\/runs\.md$/));
+});
+
+test("filter_runs_by_time_through_the_service", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot" });
+  // The fake's clock starts days back; one run started a minute ago is the only recent one.
+  fake.plantRun({ agentId: agent.id });
+  const recent = fake.plantRun({ agentId: agent.id, startedAt: new Date(Date.now() - 60_000).toISOString() });
+  await renderSignedIn(fake, () => <RunsList />);
+  const user = userEvent.setup();
+  await waitFor(() => expect(rows()).toHaveLength(2));
+
+  const before = Date.now();
+  await choose(user, "Started", "In the last hour");
+  await waitFor(() => expect(rows()).toHaveLength(1));
+  expect(within(rows()[0]).getByRole("link", { name: recent })).toBeVisible();
+  // The bound is an hour back from when it was chosen, sent as the service's `started_after`.
+  const since = Date.parse(fake.requestsTo("/v1/runs", "GET").at(-1)!.query.get("started_after")!);
+  expect(before - 3600_000 - since).toBeLessThanOrEqual(0);
+  expect(Date.now() - 3600_000 - since).toBeGreaterThanOrEqual(0);
+
+  // Back to any time sends no bound at all.
+  await choose(user, "Started", "Any time");
+  await waitFor(() => expect(rows()).toHaveLength(2));
+  expect(fake.requestsTo("/v1/runs", "GET").at(-1)!.query.get("started_after")).toBeNull();
+});
+
+test("a time filter that matches nothing says so, not the empty workspace's teaching", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot" });
+  fake.plantRun({ agentId: agent.id });
+  await renderSignedIn(fake, () => <RunsList />);
+  const user = userEvent.setup();
+  await waitFor(() => expect(rows()).toHaveLength(1));
+  await choose(user, "Started", "In the last hour");
+  expect(await screen.findByRole("heading", { name: "No runs match" })).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "No runs yet" })).toBeNull();
+});

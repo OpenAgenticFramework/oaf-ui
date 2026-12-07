@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, test } from "vitest";
+import { FakeApi } from "../../api/fake";
+import { i18n } from "../../i18n";
+import { PendingActionPage } from "../m09/PendingActions";
+import { renderSignedIn } from "../harness";
+
+const SCHEMA = { type: "object", properties: {}, additionalProperties: false, "x-oaf-connection-kind": "gmail" };
+
+function ask(fake: FakeApi, kind = "gmail"): string {
+  return fake.plantPendingAction({ kind: "form", subject: "Connect an account: gmail", description: "To read the mail.", run_id: "run_1", created_by_kind: "run", created_by_run: "run_1", form_schema: { ...SCHEMA, "x-oaf-connection-kind": kind } });
+}
+
+const answers = (fake: FakeApi) => fake.requests.filter((r) => r.method === "POST" && /\/pending-actions\//.test(r.path)).map((r) => r.path.split("/").at(-1));
+const statusOf = (fake: FakeApi, id: string) => fake.pendingActions.find((a) => a.id === id)?.status;
+
+function connect(fake: FakeApi, status: "ok" | "untested"): void {
+  fake.connections.connections.push({ ...fake.connections.connections[0], id: "conn_planted", kind: "gmail", name: "Mail", status });
+}
+
+test("a connection request shows the account set-up and no approve or submit, and answers nothing by itself", async () => {
+  const fake = new FakeApi();
+  const id = ask(fake);
+  await renderSignedIn(fake, () => <PendingActionPage actionId={id} />);
+  const setup = await screen.findByTestId("inline-connection-setup");
+  expect(within(setup).getByRole("heading", { name: "Connect an account" })).toBeInTheDocument();
+  expect(within(setup).getByText("To read the mail.")).toBeInTheDocument();
+  await within(setup).findByRole("button", { name: "Sign in" });
+  expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Submit" })).toBeNull();
+  expect(answers(fake)).toEqual([]);
+});
+
+test("saying it is connected when it is not keeps the request open and says so", async () => {
+  const fake = new FakeApi();
+  const id = ask(fake);
+  await renderSignedIn(fake, () => <PendingActionPage actionId={id} />);
+  await userEvent.click(await screen.findByRole("button", { name: "I already connected it" }));
+  expect(await screen.findByTestId("connection-not-connected")).toHaveTextContent("not connected yet");
+  expect(statusOf(fake, id)).toBe("open");
+  expect(screen.getByTestId("inline-connection-setup")).toBeInTheDocument();
+});
+
+test("once the account is connected, saying so approves it", async () => {
+  const fake = new FakeApi();
+  connect(fake, "ok");
+  const id = ask(fake);
+  await renderSignedIn(fake, () => <PendingActionPage actionId={id} />);
+  await userEvent.click(await screen.findByRole("button", { name: "I already connected it" }));
+  await waitFor(() => expect(statusOf(fake, id)).toBe("approved"));
+  await waitFor(() => expect(screen.queryByTestId("inline-connection-setup")).toBeNull());
+});
+
+test("Not now rejects it", async () => {
+  const fake = new FakeApi();
+  const id = ask(fake);
+  await renderSignedIn(fake, () => <PendingActionPage actionId={id} />);
+  await userEvent.click(await screen.findByRole("button", { name: "Not now" }));
+  await waitFor(() => expect(statusOf(fake, id)).toBe("rejected"));
+  expect(answers(fake)).toEqual(["reject"]);
+});
+
+test("what the operator must set up first is said up front, in Spanish too", async () => {
+  const fake = new FakeApi();
+  fake.connections.kindSetup.gmail = ["oauth_app", "public_https_address"];
+  const id = ask(fake);
+  await renderSignedIn(fake, () => <PendingActionPage actionId={id} />);
+  const note = await screen.findByTestId("connection-setup-needed");
+  expect(note).toHaveTextContent("cannot be connected here yet");
+  expect(within(note).getAllByRole("listitem")).toHaveLength(2);
+  expect(note).toHaveTextContent("OAuth app");
+  expect(note).toHaveTextContent("public https address");
+  try {
+    await i18n.changeLanguage("es");
+    expect(await screen.findByText("Esta cuenta aún no se puede conectar aquí")).toBeInTheDocument();
+    expect(note).toHaveTextContent("dirección https pública");
+  } finally {
+    await i18n.changeLanguage("en");
+  }
+});
+
+test("a kind that needs nothing says nothing", async () => {
+  const fake = new FakeApi();
+  const id = ask(fake);
+  await renderSignedIn(fake, () => <PendingActionPage actionId={id} />);
+  await screen.findByRole("button", { name: "Sign in" });
+  expect(screen.queryByTestId("connection-setup-needed")).toBeNull();
+});
+
+test("connecting the account is the answer: the request is approved with no second card", async () => {
+  const fake = new FakeApi();
+  const id = ask(fake, "http_api_key");
+  await renderSignedIn(fake, () => <PendingActionPage actionId={id} />);
+  await userEvent.type(await screen.findByLabelText("Address"), "https://billing.example.test");
+  await userEvent.type(screen.getByLabelText("API key"), "key-planted");
+  await userEvent.click(screen.getByRole("button", { name: "Save and continue" }));
+  expect(statusOf(fake, id)).toBe("open");
+  await userEvent.click(await screen.findByRole("button", { name: "Test" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Done" }));
+  await waitFor(() => expect(statusOf(fake, id)).toBe("approved"));
+  expect(answers(fake)).toEqual(["approve"]);
+});

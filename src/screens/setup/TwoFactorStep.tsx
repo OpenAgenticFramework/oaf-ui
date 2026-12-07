@@ -1,0 +1,171 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * Step 2, second half: enrol the installation operator in two-factor verification.
+ *
+ * **It is not optional here.** Two-factor is required for the installation operator (design 6.1),
+ * and the step is complete only when `require_operator(recent_second_factor=True)` passes — so
+ * until the code is confirmed this session can reach `getCurrentUser`, this pair, `logout` and
+ * `getSetupStatus`, and nothing else. There is therefore nowhere else to go from this screen, and
+ * no "later" to offer.
+ *
+ * `confirmTwoFactorEnrollment` records the factor's time on the session's family exactly as a
+ * successful step-up does, so the operator operations of step 3 pass straight afterwards without a
+ * second prompt (M01 section 2 *Operator two-factor*).
+ *
+ * **The secret is shown as text, not as a QR code.** No QR library is in this repository's licence
+ * allowlist yet, and a secret that can be read, selected and typed is usable by somebody on a
+ * screen reader or a keyboard — which a canvas of squares is not. The `otpauth://` link is offered
+ * beside it for an authenticator that registers the scheme.
+ */
+import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { ME_KEY, useApi, useMe } from "../../api/react";
+import { asErrorBody, type ApiErrorBody } from "../../api/errors";
+import { Button } from "../../ds/components/button";
+import { Field, Form, Label } from "../../ds/components/form";
+import { Input } from "../../ds/components/input";
+import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { useT } from "../../i18n";
+import { useCompleteStep } from "./setup";
+
+interface Enrolment {
+  enrollment_id: string;
+  otpauth_uri: string;
+}
+
+export default function TwoFactorStep() {
+  const me = useMe();
+  // Already enrolled while step 2 is still pending — a reload between confirming the code and the
+  // step being recorded. There is nothing to enrol: `startTwoFactorEnrollment` would be refused
+  // `auth.two_factor_already_enrolled`, and asking for another code would be asking twice for work
+  // that is done. So the step is recorded instead, and nothing is created a second time.
+  if (me.two_factor_enrolled) return <AlreadyEnrolled />;
+  return <Enrol />;
+}
+
+function AlreadyEnrolled() {
+  const t = useT();
+  const completeStep = useCompleteStep();
+  const [error, setError] = useState<ApiErrorBody | null>(null);
+  const recorded = useRef(false);
+  useEffect(() => {
+    if (recorded.current) return;
+    recorded.current = true;
+    void completeStep(2, "done").catch((thrown: unknown) => setError(asErrorBody(thrown)));
+  }, [completeStep]);
+  return (
+    <>
+      <h2 className="text-lg font-semibold">{t("setup.two_factor.title")}</h2>
+      <p className="text-sm text-fg-muted">{t("setup.two_factor.already")}</p>
+      {error && <ApiErrorMessage error={error} />}
+    </>
+  );
+}
+
+function Enrol() {
+  const t = useT();
+  const client = useApi();
+  const me = useMe();
+  const queryClient = useQueryClient();
+  const completeStep = useCompleteStep();
+  const [enrolment, setEnrolment] = useState<Enrolment | null>(null);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiErrorBody | null>(null);
+  const started = useRef(false);
+
+  // Started once, on arrival: a second call would hand out a second secret and leave the person
+  // holding the one their authenticator no longer matches. The ref is what makes a second pass in
+  // StrictMode harmless.
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    void (async () => {
+      try {
+        const { data, error: refused } = await client.POST("/v1/me/two-factor");
+        if (!data) throw refused;
+        setEnrolment(data);
+      } catch (thrown) {
+        setError(asErrorBody(thrown));
+      }
+    })();
+  }, [client]);
+
+  const confirm = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const { response, error: refused } = await client.POST("/v1/me/two-factor/confirmation", {
+        body: { enrollment_id: enrolment!.enrollment_id, code: code.trim() },
+      });
+      if (!response.ok) throw refused;
+      // Enrolled: `two_factor_enrolled` has changed, and so has what this session may call.
+      await queryClient.invalidateQueries({ queryKey: ME_KEY });
+      await completeStep(2, "done");
+    } catch (thrown) {
+      setError(asErrorBody(thrown));
+      setCode("");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const secret = secretOf(enrolment?.otpauth_uri);
+
+  return (
+    <>
+      <h2 className="text-lg font-semibold">{t("setup.two_factor.title")}</h2>
+      <p className="text-sm text-fg-muted">{t("setup.two_factor.body")}</p>
+      <p className="text-sm text-fg-muted">{t("setup.two_factor.required")}</p>
+      {error && <ApiErrorMessage error={error} />}
+      {enrolment === null ? (
+        !error && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>
+      ) : (
+        <>
+          <div className="grid gap-1.5">
+            <Label>{t("setup.two_factor.secret")}</Label>
+            <p className="break-all rounded-md border border-border bg-surface-muted px-3 py-2 font-mono text-sm text-fg select-all">{secret}</p>
+            <p className="text-xs text-fg-muted">{t("setup.two_factor.secret_hint", { account: me.email })}</p>
+            <a href={enrolment.otpauth_uri} className="w-fit text-sm text-accent underline underline-offset-4">
+              {t("setup.two_factor.open_app")}
+            </a>
+          </div>
+          <Form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!busy && code.trim()) void confirm();
+            }}
+          >
+            <Field label={t("setup.two_factor.code")}>
+              {(p) => (
+                <Input {...p} value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" autoFocus />
+              )}
+            </Field>
+            <Button type="submit" disabled={busy || !code.trim()}>
+              {t("setup.two_factor.submit")}
+            </Button>
+          </Form>
+        </>
+      )}
+    </>
+  );
+}
+
+/**
+ * The shared secret out of the `otpauth://` URI, for somebody typing it in by hand.
+ *
+ * Parsed rather than assumed: the URI is the authenticator's own format and the secret is one
+ * parameter of it. A URI this cannot parse yields nothing rather than a plausible-looking string —
+ * the link beside it still works, and a wrong secret typed into an authenticator is a locked
+ * account to recover from.
+ */
+function secretOf(uri: string | undefined): string {
+  if (!uri) return "";
+  try {
+    return new URL(uri).searchParams.get("secret") ?? "";
+  } catch {
+    return "";
+  }
+}

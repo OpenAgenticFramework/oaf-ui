@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * The workflow run's timeline, under the canvas, as a list (oaf-ui#26): every event in stream order, and
+ * for a step event the node it belongs to, as a button that opens that node's panel. It is the second
+ * way to follow a run — in time rather than in space — and a keyboard path to every node that ran.
+ * Each row carries the same detail the plain timeline does (`eventDetail`): a log line's text, the
+ * reason a run or a box stopped (OpenAgenticFramework#652).
+ */
+import { useTranslation } from "react-i18next";
+import type { RunEvent } from "../../api/runs";
+import { Button } from "../../ds/components/button";
+import { useT } from "../../i18n";
+import { eventDetail, eventKey } from "./events";
+import type { WorkflowRunModel } from "./workflowRun";
+
+function nodeOf(event: RunEvent, model: WorkflowRunModel): string | null {
+  const p = (event.payload ?? {}) as Record<string, unknown>;
+  if (typeof p.node_id === "string" && p.node_id !== "") return p.node_id;
+  if (typeof p.step_id === "string") return model.nodeOfStep.get(p.step_id) ?? null;
+  return null;
+}
+
+export function RunTimeline({ events, model, onOpenNode }: { events: readonly RunEvent[]; model: WorkflowRunModel; onOpenNode(nodeId: string): void }) {
+  const t = useT();
+  const { i18n } = useTranslation();
+  const time = new Intl.DateTimeFormat(i18n.language, { timeStyle: "medium" });
+  return (
+    <section className="grid gap-2 rounded-lg border border-border bg-surface p-4">
+      <h2 className="text-base font-semibold text-fg">{t("runs.run.timeline")}</h2>
+      {events.length === 0 ? (
+        <p className="text-sm text-fg-muted">{t("runs.run.waiting_for_events")}</p>
+      ) : (
+        <ol aria-label={t("runs.run.timeline")} data-testid="workflow-timeline" className="grid gap-1.5">
+          {events.map((event) => {
+            const key = eventKey(event.type);
+            const node = nodeOf(event, model);
+            const detail = eventDetail(event);
+            return (
+              <li key={event.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-border pb-1.5 last:border-0 last:pb-0">
+                <time dateTime={event.time} className="font-mono text-xs text-fg-muted">
+                  {time.format(new Date(event.time))}
+                </time>
+                <span className="text-sm text-fg">{i18n.exists(key) ? t(key) : event.type}</span>
+                {node !== null && (
+                  <Button variant="link" size="sm" className="h-auto px-0 font-mono" aria-label={t("runs.workflow.open_step", { name: node })} onClick={() => onOpenNode(node)}>
+                    {node}
+                  </Button>
+                )}
+                {/* A log line, or the reason a box stopped, as it came; a code through the catalogue. */}
+                {detail && (
+                  <span data-testid="timeline-detail" className="text-sm break-all whitespace-pre-wrap text-fg-muted">
+                    {detail.kind === "code" && i18n.exists(`errors.${detail.value}`) ? t(`errors.${detail.value}`) : detail.value}
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </section>
+  );
+}

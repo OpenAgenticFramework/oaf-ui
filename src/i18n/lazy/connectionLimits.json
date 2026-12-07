@@ -1,0 +1,64 @@
+{
+  "en": {
+    "connection_limits": {
+      "title": "What it may be used for",
+      "body": "A workflow step or an agent's tool can only make the requests listed here, exactly as they are written. MCP servers and imported APIs use their own lists.",
+      "empty": "No workflow step or agent can use this key yet: add the requests it may make.",
+      "no_route": "A workflow step or an agent cannot use a connection with a user and password yet. Use an API key or a bearer token instead.",
+      "row_settings": "Settings",
+      "badge": "No requests allowed yet",
+      "ready": "{name} is saved, but no workflow step or agent can use it yet. Open its settings and add the requests it may make.",
+      "list": "Allowed requests",
+      "with_query": "May carry: {keys}",
+      "remove": "Remove {request}",
+      "method": "Method",
+      "path": "Path",
+      "path_hint": "One exact path under the connection's address, such as /v1/items.",
+      "query": "Query names (optional)",
+      "query_hint": "What may follow the “?”, separated by commas, such as page, limit.",
+      "add": "Add this request",
+      "save": "Save the requests",
+      "saved": "The requests {name} may make are saved.",
+      "unsaved": "Not saved yet.",
+      "problem": {
+        "path_start": "Start the path with “/”. The address is the connection's own.",
+        "path_form": "Write one plain path: no “?”, “%”, braces, spaces, “..” or “/” at the end.",
+        "already": "This request is already in the list.",
+        "too_many": "A connection takes at most 50 requests.",
+        "query_form": "A query name is letters, digits, “_”, “.” or “-”.",
+        "query_many": "A request takes at most 20 query names."
+      }
+    }
+  },
+  "es": {
+    "connection_limits": {
+      "title": "Para qué se puede usar",
+      "body": "Un paso de un flujo de trabajo o una herramienta de un agente solo puede hacer las peticiones de esta lista, tal como están escritas. Los servidores MCP y las API importadas usan sus propias listas.",
+      "empty": "Ningún paso de un flujo de trabajo ni agente puede usar esta clave todavía: añade las peticiones que puede hacer.",
+      "no_route": "Un paso de un flujo de trabajo o un agente aún no puede usar una conexión con usuario y contraseña. Usa una clave de API o un token.",
+      "row_settings": "Ajustes",
+      "badge": "Sin peticiones permitidas",
+      "ready": "{name} está guardada, pero ningún paso de un flujo de trabajo ni agente puede usarla todavía. Abre sus ajustes y añade las peticiones que puede hacer.",
+      "list": "Peticiones permitidas",
+      "with_query": "Puede llevar: {keys}",
+      "remove": "Quitar {request}",
+      "method": "Método",
+      "path": "Ruta",
+      "path_hint": "Una ruta exacta bajo la dirección de la conexión, como /v1/items.",
+      "query": "Nombres de la consulta (opcional)",
+      "query_hint": "Lo que puede ir detrás de «?», separado por comas, como page, limit.",
+      "add": "Añadir esta petición",
+      "save": "Guardar las peticiones",
+      "saved": "Las peticiones que {name} puede hacer están guardadas.",
+      "unsaved": "Aún no está guardado.",
+      "problem": {
+        "path_start": "Empieza la ruta con «/». La dirección es la de la conexión.",
+        "path_form": "Escribe una ruta simple: sin «?», «%», llaves, espacios, «..» ni «/» al final.",
+        "already": "Esta petición ya está en la lista.",
+        "too_many": "Una conexión admite como máximo 50 peticiones.",
+        "query_form": "Un nombre de consulta lleva letras, números, «_», «.» o «-».",
+        "query_many": "Una petición admite como máximo 20 nombres de consulta."
+      }
+    }
+  }
+}
