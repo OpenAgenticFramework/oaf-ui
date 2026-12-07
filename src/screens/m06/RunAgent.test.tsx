@@ -2,8 +2,8 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * The agent page's Run button (OpenAgenticFramework#593): a published agent with no declared input runs
- * at once with no input and the page links to the run; a declared input is a form that refuses to start
+ * The agent page's Run button (OpenAgenticFramework#593): a published agent with no declared input
+ * offers a free-text Message, sent as `input.message`, and says so when it will run with none; a declared input is a form that refuses to start
  * until its required fields are filled; a role without `agent.run` sees no button; and the service's
  * refusal of an input is shown by its message key.
  */
@@ -29,18 +29,45 @@ const FEED = {
   required: ["topic"],
 };
 
-test("a_published_agent_with_no_declared_input_runs_at_once_with_no_input_and_links_to_the_run", async () => {
+test("an_agent_with_no_declared_input_offers_a_message_and_sends_it_as_the_runs_input", async () => {
   const fake = new FakeApi();
-  const agent = fake.publishAgent({ name: "Digest bot" });
+  const agent = fake.publishAgent({ name: "Website to CSV" });
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
-  await userEvent.setup().click(await runButton());
+  const user = userEvent.setup();
+  await user.click(await runButton());
+  const dialog = await screen.findByRole("dialog", { name: "Run Website to CSV" });
+  expect(fake.requestsTo("/v1/runs", "POST")).toHaveLength(0);
+  await user.type(within(dialog).getByLabelText("Message"), "https://news.ycombinator.com");
+  await user.click(within(dialog).getByRole("button", { name: "Start the run" }));
   expect(await screen.findByTestId("run-started")).toHaveTextContent("The run has started.");
   expect(screen.queryByRole("dialog")).toBeNull();
   const [start] = fake.requestsTo("/v1/runs", "POST");
-  expect(start.body).toEqual({ definition: { kind: "agent", id: agent.id, version: 1 }, test: false });
+  expect(start.body).toEqual({
+    definition: { kind: "agent", id: agent.id, version: 1 },
+    input: { message: "https://news.ycombinator.com" },
+    test: false,
+  });
   expect(start.headers.get("idempotency-key")).toBeTruthy();
   const link = screen.getByRole("link", { name: "Open the run" });
   expect(link.getAttribute("href")).toMatch(/^\/runs\/run_/);
+});
+
+test("an_empty_message_says_the_agent_runs_with_no_input_and_sends_none", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Digest bot" });
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  const user = userEvent.setup();
+  await user.click(await runButton());
+  const dialog = await screen.findByRole("dialog", { name: "Run Digest bot" });
+  const field = within(dialog).getByLabelText("Message");
+  expect(field).toHaveAccessibleDescription("Empty, the agent runs with no input.");
+  await user.type(field, "x");
+  expect(field).not.toHaveAccessibleDescription("Empty, the agent runs with no input.");
+  await user.clear(field);
+  await user.click(within(dialog).getByRole("button", { name: "Start the run" }));
+  expect(await screen.findByTestId("run-started")).toBeVisible();
+  const [start] = fake.requestsTo("/v1/runs", "POST");
+  expect(start.body).toEqual({ definition: { kind: "agent", id: agent.id, version: 1 }, test: false });
 });
 
 test("a_declared_input_is_a_form_that_refuses_to_start_until_its_required_fields_are_filled", async () => {

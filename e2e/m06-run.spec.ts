@@ -6,9 +6,10 @@
  * `FakeApi` through the development harness.
  *
  * `?run` plants "Digest bot" (declares no input) and "Feed reader" (asks for a required topic, an
- * optional whole-number count and a yes/no switch). A run with no declared input starts at once with no
- * input at all; a declared input opens a form built from it that refuses to start until the required
- * field is filled. A viewer, whose role cannot run agents, is offered no Run button.
+ * optional whole-number count and a yes/no switch). An agent with no declared input offers a free-text
+ * Message, sent as `input.message`, and sends no input when it is left empty; a declared input opens a
+ * form built from it that refuses to start until the required field is filled. A viewer, whose role
+ * cannot run agents, is offered no Run button.
  */
 import { expect, test, type Page } from "@playwright/test";
 import { axe, inTheme } from "./helpers";
@@ -24,14 +25,17 @@ async function openAgent(page: Page, name: string, query = "") {
 
 const starts = (page: Page) => page.evaluate(() => (window as unknown as { __oafRunStarts(): Record<string, unknown>[] }).__oafRunStarts());
 
-test("an_agent_with_no_declared_input_runs_at_once_and_links_to_the_run", async ({ page }) => {
+test("an_agent_with_no_declared_input_offers_a_message_and_links_to_the_run", async ({ page }) => {
   await openAgent(page, "Digest bot");
   await page.getByRole("button", { name: "Run", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Run Digest bot" });
+  await expect(dialog.getByText("Empty, the agent runs with no input.")).toBeVisible();
+  await dialog.getByLabel("Message").fill("Today's top stories");
+  await dialog.getByRole("button", { name: "Start the run" }).click();
   await expect(page.getByTestId("run-started")).toContainText("The run has started.");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   const [sent] = await starts(page);
-  expect(sent).toMatchObject({ definition: { kind: "agent", version: 1 }, test: false });
-  expect(sent).not.toHaveProperty("input");
+  expect(sent).toMatchObject({ definition: { kind: "agent", version: 1 }, input: { message: "Today's top stories" }, test: false });
   await page.getByRole("link", { name: "Open the run" }).click();
   await expect(page).toHaveURL(/\/runs\/run_/);
 });
