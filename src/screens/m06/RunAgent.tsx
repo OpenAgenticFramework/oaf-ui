@@ -5,8 +5,9 @@
  * **Run a published agent** (OpenAgenticFramework#593; M09 `startRun`, M06 *Amendments (2026-11-27,
  * OpenAgenticFramework#593)*).
  *
- * - An agent that declares no input (no `input_schema`, or one that asks for no field) **runs at once**
- *   with no input: one click starts the run and the page links to it.
+ * - An agent that declares no input (no `input_schema`, or one that asks for no field) opens a dialog
+ *   with one free-text **Message**, sent as `input.message` as Test and Try send it. Left empty, the
+ *   run starts with no input, and the dialog says so before it starts.
  * - An agent that declares one opens a small form built from it (`SchemaForm`), and the run does not
  *   start until every required field is filled. The service checks the input against the schema again
  *   and its refusal (`request.validation`) is shown as it comes back.
@@ -17,8 +18,8 @@
  *
  * Shown only to a role with `agent.run` (the profile decides); the service decides every call anyway.
  *
- * `inputSchema` comes from `declaredInput`: until oaf-api serves `input_schema` every agent reads as
- * declaring none, so the button runs it at once; the form appears as soon as the API sends one.
+ * `inputSchema` comes from `declaredInput`: while input schemas are off every agent reads as declaring
+ * none, so the Message is the only way to give it something to work on.
  */
 import { Play } from "lucide-react";
 import { useRef, useState } from "react";
@@ -28,13 +29,15 @@ import { useApi } from "../../api/react";
 import { topLevelRun } from "../../api/runs";
 import { Button } from "../../ds/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../../ds/components/dialog";
-import { Form } from "../../ds/components/form";
+import { Field, Form } from "../../ds/components/form";
+import { Textarea } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { SchemaForm } from "../../ds/patterns/SchemaForm";
 import { fieldsOf, initialValues, readValues, type FieldProblem, type FieldValues, type JsonSchema } from "../../ds/patterns/schemaFormModel";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import type { Agent } from "./agents";
+import { RUN_INPUT_FIELD } from "./TryAgent";
 
 export function RunAgent({
   agent,
@@ -53,6 +56,7 @@ export function RunAgent({
   const fields = fieldsOf(inputSchema);
   const [open, setOpen] = useState(false);
   const [values, setValues] = useState<FieldValues>({});
+  const [message, setMessage] = useState("");
   const [problems, setProblems] = useState<Record<string, FieldProblem>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
@@ -70,7 +74,7 @@ export function RunAgent({
         headers: { "Idempotency-Key": attempt.current.key },
         body: topLevelRun({
           definition: { kind: "agent", id: agent.id, version },
-          // No input at all for an agent that declares none (M06 #593 point 2), not an empty message.
+          // No input at all when nothing was given (M06 #593 point 2), not an empty message.
           ...(input === undefined ? {} : { input }),
           test: false,
         }),
@@ -91,6 +95,11 @@ export function RunAgent({
   };
 
   const submit = async () => {
+    if (fields.length === 0) {
+      const given = message.trim() === "" ? undefined : { [RUN_INPUT_FIELD]: message };
+      if (await start(given)) setOpen(false);
+      return;
+    }
     const read = readValues(fields, values);
     setProblems(read.problems);
     if (Object.keys(read.problems).length > 0) return;
@@ -104,10 +113,7 @@ export function RunAgent({
         disabled={busy || !ready}
         onClick={() => {
           setStarted(null);
-          if (fields.length === 0) {
-            void start(undefined);
-            return;
-          }
+          setMessage("");
           setValues(initialValues(fields, inputSchema));
           setProblems({});
           setError(null);
@@ -134,7 +140,7 @@ export function RunAgent({
         <Dialog open onOpenChange={(isOpen) => !isOpen && !busy && setOpen(false)}>
           <DialogContent>
             <DialogTitle>{t("agents.profile.run_title", { name: agent.name })}</DialogTitle>
-            <DialogDescription>{t("agents.profile.run_body")}</DialogDescription>
+            <DialogDescription>{t(fields.length === 0 ? "agents.profile.run_body_message" : "agents.profile.run_body")}</DialogDescription>
             <Form
               id="run-agent-form"
               onSubmit={(e) => {
@@ -142,7 +148,13 @@ export function RunAgent({
                 void submit();
               }}
             >
-              <SchemaForm fields={fields} values={values} problems={problems} onChange={setValues} disabled={busy} />
+              {fields.length === 0 ? (
+                <Field label={t("agents.profile.run_message")} description={message.trim() === "" ? t("agents.profile.run_no_input") : undefined}>
+                  {(p) => <Textarea {...p} rows={3} value={message} disabled={busy} onChange={(e) => setMessage(e.target.value)} />}
+                </Field>
+              ) : (
+                <SchemaForm fields={fields} values={values} problems={problems} onChange={setValues} disabled={busy} />
+              )}
             </Form>
             {error && <ApiErrorMessage error={error} />}
             <DialogFooter>
