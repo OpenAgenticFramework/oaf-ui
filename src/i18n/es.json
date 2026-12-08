@@ -1518,6 +1518,7 @@
       "waiting_for_events": "Esperando los primeros eventos…",
       "reconnecting": "Reconectando…",
       "answer": "Respuesta",
+      "empty_output": "Sin resultado",
       "no_answer": "Esta ejecución terminó sin respuesta.",
       "try_again": "Hacer otra pregunta",
       "pull_request": "Solicitud de cambios #{number}",
@@ -1661,6 +1662,7 @@
     "artifacts": {
       "title": "Archivos",
       "none": "Esta ejecución no produjo archivos.",
+      "empty_file": "Archivo vacío",
       "download": "Descargar",
       "download_named": "Descargar {name}",
       "load_more": "Mostrar más archivos",

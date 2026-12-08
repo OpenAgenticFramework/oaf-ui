@@ -105,6 +105,12 @@ function FileRow({ file, status, over }: { file: FileMeta; status?: RunStatus; o
           {file.name}
         </span>
         <span className="text-xs text-fg-muted">{size.format(file.size / 1000)}</span>
+        {/* A saved file with no content: the run wrote it, but it holds nothing. */}
+        {file.state === "stored" && file.size === 0 && (
+          <span data-testid="artifact-empty" className="text-xs font-medium text-fg">
+            {t("runs.artifacts.empty_file")}
+          </span>
+        )}
         {file.state === "stored" ? (
           <Button
             variant="secondary"

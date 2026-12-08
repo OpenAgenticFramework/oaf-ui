@@ -30,7 +30,7 @@
  * state, a panel per node, and the timeline under it by node (oaf-ui#26). It loads lazily, since it
  * carries the canvas.
  */
-import { ArrowLeft, ExternalLink, GitPullRequest, Hand, MessageCircle } from "lucide-react";
+import { ArrowLeft, CircleSlash, ExternalLink, GitPullRequest, Hand, MessageCircle } from "lucide-react";
 import { Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import { RUN_POLL_MS, usePolledRun } from "../../api/poll";
@@ -45,6 +45,7 @@ import { Link, navigate } from "../../shell/router";
 import { useAgent } from "../m06/agents";
 import { AgentTrace } from "./AgentTrace";
 import { CancelRun } from "./CancelRun";
+import { ranEmpty } from "./emptyOutput";
 import { RunArtifacts } from "./RunArtifacts";
 import { RunDetails } from "./RunDetails";
 import { STATE_OF, failureOf } from "./runStatus";
@@ -156,7 +157,9 @@ export default function RunPage({ runId, pollMs = RUN_POLL_MS }: { runId: string
   const { run, events, error, stopped, retrying } = usePolledRun(runId, { intervalMs: pollMs });
   const failure = run ? failureOf(run, events) : null;
   const answer = answerOf(run, events);
-  const structured = answer === null ? structuredOf(run, events) : undefined;
+  // Said beside "Done" once the run has ended: a run can succeed and produce nothing.
+  const empty = run !== undefined && stopped && ranEmpty(run);
+  const structured = answer === null && !empty ? structuredOf(run, events) : undefined;
   const pullRequest = pullRequestOf(run, events);
   const time = new Intl.DateTimeFormat(i18n.language, { timeStyle: "medium" });
   // A waiting run's open pending action, asked of the service whenever the status changes: it is what
@@ -178,6 +181,11 @@ export default function RunPage({ runId, pollMs = RUN_POLL_MS }: { runId: string
                   <StatusBadge state="waiting" icon={MessageCircle} label={t("runs.conversation.badge")} />
                 ) : (
                   <StatusBadge state={STATE_OF[run.status]} />
+                )}
+                {empty && (
+                  <span data-testid="run-empty-output">
+                    <StatusBadge state="skipped" icon={CircleSlash} label={t("runs.run.empty_output")} />
+                  </span>
                 )}
               </span>
               <CancelRun run={run} />
@@ -248,7 +256,7 @@ export default function RunPage({ runId, pollMs = RUN_POLL_MS }: { runId: string
           )}
         </section>
       )}
-      {answer === null && pullRequest === null && structured === undefined && stopped && run?.status === "succeeded" && <p className="text-sm text-fg-muted">{t("runs.run.no_answer")}</p>}
+      {!empty && answer === null && pullRequest === null && structured === undefined && stopped && run?.status === "succeeded" && <p className="text-sm text-fg-muted">{t("runs.run.no_answer")}</p>}
 
       {/* An agent run's steps (P3-5f) and its usage, above the raw timeline every run keeps. */}
       {run?.definition.kind === "agent" && <AgentTrace run={run} events={events} pollMs={pollMs} />}
