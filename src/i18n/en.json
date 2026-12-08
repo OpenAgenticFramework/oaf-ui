@@ -339,7 +339,7 @@
       "assistant": "The assistant's model",
       "assistant_help": "The model the assistant builds with. Only models that can use tools are listed.",
       "new_agent": "The model for new agents",
-      "new_agent_help": "The model a new agent starts with. Each agent can change it under AI & Tools.",
+      "new_agent_help": "The model a new agent starts with. A smaller, cheaper model is usually enough. With no default, new agents use the assistant's model. Each agent can change it under AI & Tools.",
       "no_default": "No default",
       "fallback": "Fallback order",
       "fallback_help": "If a model can't answer, these are tried in this order.",
@@ -2239,7 +2239,9 @@
       "model": "Model",
       "choose": "Choose a model",
       "save": "Use this model",
-      "none": "None of your providers has a model that can use tools. Add a provider that does."
+      "none": "None of your providers has a model that can use tools. Add a provider that does.",
+      "small_warning": "This model may be too small to build workflows reliably. We recommend a larger model such as {model}.",
+      "agents_note": "The agents it builds use the model for new agents in Settings, so they can use a smaller, cheaper one. Until that is set, they use this model."
     },
     "onboarding": {
       "title": "Let's get you started",

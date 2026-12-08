@@ -826,6 +826,11 @@ export class FakeApi {
 
   /** How many models a successful key test reports. */
   modelsFound = 3;
+  /** The names a provider's models are listed by, in this order; `null` is `model-1` … `model-<modelsFound>`. */
+  modelNames: string[] | null = null;
+  private listedModelNames(): string[] {
+    return this.modelNames ?? Array.from({ length: this.modelsFound }, (_, i) => `model-${i + 1}`);
+  }
 
   // ---- M04 catalogue and defaults, M15 meta assistant -----------------------------------------
   /** `getModelDefaults`: nothing chosen until somebody chooses (M04 section 1). */
@@ -2528,8 +2533,8 @@ export class FakeApi {
     // `listProviderModels`: the catalogue M04 last read from this provider. A provider whose key was
     // refused has none, which is the same count its key test reports — one source, not two.
     if (models && req.method === "GET") {
-      const count = this.isRejected(this.providerKeys.get(id)) ? 0 : this.modelsFound;
-      const items: FakeModel[] = Array.from({ length: count }, (_, i) => ({ model_name: `model-${i + 1}`, provider_id: id }));
+      const names = this.isRejected(this.providerKeys.get(id)) ? [] : this.listedModelNames();
+      const items: FakeModel[] = names.map((model_name) => ({ model_name, provider_id: id }));
       return json({ items, next_cursor: null });
     }
     if (one && req.method === "PATCH") {
@@ -2612,7 +2617,7 @@ export class FakeApi {
     return {
       ...provider,
       test: { ok, models_found: ok ? this.modelsFound : 0, error_code: failure, tested_at: provider.last_tested_at },
-      models: Array.from({ length: ok ? this.modelsFound : 0 }, (_, i) => ({ model_name: `model-${i + 1}`, provider_id: provider.id })),
+      models: (ok ? this.listedModelNames() : []).map((model_name) => ({ model_name, provider_id: provider.id })),
     };
   }
 
@@ -4215,8 +4220,7 @@ export class FakeApi {
     return this.providers
       .filter((p) => p.status === "ok")
       .flatMap((p) =>
-        Array.from({ length: this.modelsFound }, (_, i) => {
-          const name = `model-${i + 1}`;
+        this.listedModelNames().map((name) => {
           const embeddings = this.embeddingModels.has(name);
           return { model_name: name, provider_id: p.id, capabilities: { tools: !embeddings && !this.modelsWithoutTools.has(name) && !this.providersWithoutTools.has(p.id), embeddings, images: false, long_context: false, structured_output_native: false, reasoning_modes: [] } };
         }),

@@ -339,7 +339,7 @@
       "assistant": "El modelo del asistente",
       "assistant_help": "El modelo con el que construye el asistente. Solo se muestran modelos que pueden usar herramientas.",
       "new_agent": "El modelo para agentes nuevos",
-      "new_agent_help": "El modelo con el que empieza un agente nuevo. Cada agente puede cambiarlo en IA y herramientas.",
+      "new_agent_help": "El modelo con el que empieza un agente nuevo. Un modelo más pequeño y barato suele bastar. Sin modelo predeterminado, los agentes nuevos usan el modelo del asistente. Cada agente puede cambiarlo en IA y herramientas.",
       "no_default": "Sin modelo predeterminado",
       "fallback": "Orden de respaldo",
       "fallback_help": "Si un modelo no puede responder, se prueban estos en este orden.",
@@ -2239,7 +2239,9 @@
       "model": "Modelo",
       "choose": "Elige un modelo",
       "save": "Usar este modelo",
-      "none": "Ninguno de tus proveedores tiene un modelo que pueda usar herramientas. Agrega uno que sí lo tenga."
+      "none": "Ninguno de tus proveedores tiene un modelo que pueda usar herramientas. Agrega uno que sí lo tenga.",
+      "small_warning": "Este modelo puede ser demasiado pequeño para construir flujos de forma confiable. Recomendamos un modelo más grande, como {model}.",
+      "agents_note": "Los agentes que construye usan el modelo para agentes nuevos de Configuración, así que pueden usar uno más pequeño y barato. Mientras no esté definido, usan este modelo."
     },
     "onboarding": {
       "title": "Empecemos",

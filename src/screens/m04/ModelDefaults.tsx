@@ -33,6 +33,7 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { DETAILS_CLASS, DETAILS_ROW_CLASS } from "../../ds/patterns/Details";
 import { useT } from "../../i18n";
 import { STATUS_KEY } from "../m15/assistant";
+import { BuilderModelWarning } from "../m15/BuilderModelWarning";
 import { MODEL_DEFAULTS_KEY, modelOptionsQuery, sameModel, type ModelOptions, type ModelRef } from "./modelOptions";
 
 type Defaults = components["schemas"]["ModelDefaults"];
@@ -230,6 +231,7 @@ function ModelsForm({ defaults, any }: { defaults: Defaults; any: ModelOptions }
           />
         )}
       </Field>
+      <BuilderModelWarning model={assistant?.model_name} />
       <Field label={t("settings.models.new_agent")} description={t("settings.models.new_agent_help")}>
         {(p) => (
           <ModelSelect
