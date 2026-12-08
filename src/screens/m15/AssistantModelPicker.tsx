@@ -26,7 +26,7 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
 import { MODEL_DEFAULTS_KEY, modelOptionsQuery, sortedByName } from "../m04/modelOptions";
 import { STATUS_KEY, type ModelRef } from "./assistant";
-import { BuilderModelWarning } from "./BuilderModelWarning";
+import { BuilderModelWarning, RecommendedLabel } from "./BuilderModelWarning";
 import { isRecommendedBuilderModel } from "./builderModel";
 
 export function AssistantModelPicker({ current, prefer }: { current?: ModelRef; /** A provider just added: selected once its models are listed. */ prefer?: string }) {
@@ -120,7 +120,7 @@ export function AssistantModelPicker({ current, prefer }: { current?: ModelRef; 
           </Select>
         )}
       </Field>
-      <Field label={t("assistant.model_picker.model")}>
+      <Field label={t("assistant.model_picker.model")} description={t("assistant.model_picker.help")}>
         {(p) => (
           <Select
             value={modelName}
@@ -137,6 +137,7 @@ export function AssistantModelPicker({ current, prefer }: { current?: ModelRef; 
               {offered.map((m) => (
                 <SelectItem key={m.model_name} value={m.model_name}>
                   {m.model_name}
+                  <RecommendedLabel model={m.model_name} />
                 </SelectItem>
               ))}
             </SelectContent>

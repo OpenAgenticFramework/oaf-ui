@@ -337,7 +337,7 @@
       "title": "Models",
       "intro": "The models this workspace uses unless an agent sets its own. An agent that already has a model keeps it.",
       "assistant": "The assistant's model",
-      "assistant_help": "The model the assistant builds with. Only models that can use tools are listed.",
+      "assistant_help": "The model the assistant builds with. Building workflows needs a larger model; pick one marked Recommended for building. Only models that can use tools are listed.",
       "new_agent": "The model for new agents",
       "new_agent_help": "The model a new agent starts with. A smaller, cheaper model is usually enough. With no default, new agents use the assistant's model. Each agent can change it under AI & Tools.",
       "no_default": "No default",
@@ -2240,8 +2240,10 @@
       "choose": "Choose a model",
       "save": "Use this model",
       "none": "None of your providers has a model that can use tools. Add a provider that does.",
-      "small_warning": "This model may be too small to build workflows reliably. We recommend a larger model such as {model}.",
-      "agents_note": "The agents it builds use the model for new agents in Settings, so they can use a smaller, cheaper one. Until that is set, they use this model."
+      "help": "Building workflows needs a larger model. Agents you build can use cheaper ones.",
+      "recommended": "Recommended for building",
+      "small_warning": "This model may be too small to build workflows reliably. Pick one marked Recommended for building, such as {model}.",
+      "agents_note": "New agents use the model for new agents in Settings. Until that is set, they use this one."
     },
     "onboarding": {
       "title": "Let's get you started",

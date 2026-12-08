@@ -21,6 +21,8 @@ afterEach(() => window.history.pushState(null, "", "/"));
 
 const LISTED = ["zeta-large", "Alpha-2", "model-10", "beta", "model-2", "anthropic/claude-sonnet-5.5"];
 const SORTED = ["Alpha-2", "anthropic/claude-sonnet-5.5", "beta", "model-2", "model-10", "zeta-large"];
+/** The builder's selectors mark the recommended model, in place: the order is still by name. */
+const MARKED = (m: string) => (m === "anthropic/claude-sonnet-5.5" ? `${m}Recommended for building` : m);
 
 function fakeWithModels(): FakeApi {
   const fake = new FakeApi();
@@ -48,7 +50,7 @@ test("the assistant's picker on Home lists providers and models by name", async 
   await renderSignedIn(fake, () => <Home />);
   expect(await screen.findByRole("heading", { name: "Choose the assistant's model" })).toBeVisible();
   expect(await options(user, screen.getByRole("combobox", { name: "Provider" }))).toEqual(["Acme", "zulu"]);
-  expect(await options(user, screen.getByRole("combobox", { name: "Model" }))).toEqual(SORTED);
+  expect(await options(user, screen.getByRole("combobox", { name: "Model" }))).toEqual(SORTED.map(MARKED));
 });
 
 test("the workspace's model settings list models by name", async () => {
@@ -62,7 +64,7 @@ test("the workspace's model settings list models by name", async () => {
   const section = await screen.findByRole("region", { name: "Models" });
   const name = fake.providers[0].name;
   const expected = SORTED.map((m) => `${m} (${name})`);
-  expect(await options(user, await within(section).findByRole("combobox", { name: "The assistant's model" }))).toEqual(expected);
+  expect(await options(user, await within(section).findByRole("combobox", { name: "The assistant's model" }))).toEqual(SORTED.map((m) => (MARKED(m) === m ? `${m} (${name})` : `${m} (${name})Recommended for building`)));
   expect(await options(user, within(section).getByRole("combobox", { name: "The model for new agents" }))).toEqual(["No default", ...expected]);
 });
 

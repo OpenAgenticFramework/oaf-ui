@@ -31,11 +31,18 @@ test("the Home picker suggests the recommended model and warns about a small one
   // Suggested even though it is not first by name, and no warning for it.
   expect(screen.getByRole("combobox", { name: "Model" })).toHaveTextContent("anthropic/claude-sonnet-5.5");
   expect(screen.queryByText(/may be too small/)).toBeNull();
-  expect(screen.getByText(/The agents it builds use the model for new agents in Settings/)).toBeVisible();
+  expect(screen.getByText("Building workflows needs a larger model. Agents you build can use cheaper ones.")).toBeVisible();
+  expect(screen.getByText(/New agents use the model for new agents in Settings/)).toBeVisible();
+
+  // Only the recommended model is marked, and the list stays in name order.
+  await user.click(screen.getByRole("combobox", { name: "Model" }));
+  const shown = (await screen.findAllByRole("option")).map((o) => o.textContent);
+  expect(shown).toEqual(["anthropic/claude-sonnet-5.5Recommended for building", "gpt-4.1", "gpt-4.1-mini"]);
+  await user.keyboard("{Escape}");
 
   // A small one is warned about, and can still be chosen.
   await user.click(screen.getByRole("combobox", { name: "Model" }));
   await user.click(await screen.findByRole("option", { name: "gpt-4.1-mini" }));
-  expect(screen.getByRole("note")).toHaveTextContent("This model may be too small to build workflows reliably. We recommend a larger model such as anthropic/claude-sonnet-5.5.");
+  expect(screen.getByRole("note")).toHaveTextContent("This model may be too small to build workflows reliably. Pick one marked Recommended for building, such as anthropic/claude-sonnet-5.5.");
   expect(screen.getByRole("button", { name: "Use this model" })).toBeEnabled();
 });
