@@ -25,6 +25,7 @@ import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { useProviderModels, useProviders } from "./catalogue";
 import { EngineSettings } from "./EngineSettings";
+import { sortedByName } from "../m04/modelOptions";
 import { TargetConnections } from "../m05/TargetConnections";
 import { HttpConnectionSetting } from "./HttpConnectionSetting";
 import { LimitsSection } from "./LimitsSection";
@@ -89,7 +90,7 @@ export function AiAndToolsTab(props: ProfileTabProps) {
                     <SelectValue placeholder={t("ds.select.placeholder")} />
                   </SelectTrigger>
                   <SelectContent>
-                    {(providers.data ?? []).map((provider) => (
+                    {sortedByName(providers.data ?? [], (provider) => provider.name).map((provider) => (
                       <SelectItem key={provider.id} value={provider.id}>
                         {provider.name}
                       </SelectItem>
@@ -101,7 +102,7 @@ export function AiAndToolsTab(props: ProfileTabProps) {
             <ModelSelect
               providerId={providerId}
               value={values.model?.model_name ?? ""}
-              names={(models.data ?? []).map((m) => m.model_name)}
+              names={sortedByName((models.data ?? []).map((m) => m.model_name), (name) => name)}
               onChange={(name) => providerId && setValues((v) => ({ ...v, model: { provider_id: providerId, model_name: name } }))}
             />
           </div>

@@ -24,8 +24,10 @@ import { Field, Form } from "../../ds/components/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
-import { MODEL_DEFAULTS_KEY, modelOptionsQuery } from "../m04/modelOptions";
+import { MODEL_DEFAULTS_KEY, modelOptionsQuery, sortedByName } from "../m04/modelOptions";
 import { STATUS_KEY, type ModelRef } from "./assistant";
+import { BuilderModelWarning, RecommendedLabel } from "./BuilderModelWarning";
+import { isRecommendedBuilderModel } from "./builderModel";
 
 export function AssistantModelPicker({ current, prefer }: { current?: ModelRef; /** A provider just added: selected once its models are listed. */ prefer?: string }) {
   const t = useT();
@@ -33,7 +35,8 @@ export function AssistantModelPicker({ current, prefer }: { current?: ModelRef; 
   const queryClient = useQueryClient();
   const { data: options, isFetching } = useSuspenseQuery(modelOptionsQuery(client, "tools"));
 
-  const providerIds = [...new Set(options.models.map((m) => m.provider_id))];
+  // Providers by the name shown; the models come sorted by name from `modelOptionsQuery`.
+  const providerIds = sortedByName([...new Set(options.models.map((m) => m.provider_id))], (id) => options.names.get(id) ?? id);
   // **What is selected is worked out on every render, not frozen at mount** (oaf-ui#120). The
   // picker can mount on a cached list that is about to be read again (a provider was just added
   // while it was away), so a choice fixed at mount pointed at a provider the fresh list no longer
@@ -45,9 +48,11 @@ export function AssistantModelPicker({ current, prefer }: { current?: ModelRef; 
   const listed = (id: string | null | undefined): id is string => !!id && providerIds.includes(id);
   const providerId = listed(pickedProvider) ? pickedProvider : listed(prefer) ? prefer : listed(current?.provider_id) ? current.provider_id : (providerIds[0] ?? "");
   const offered = options.models.filter((m) => m.provider_id === providerId);
-  // The first offered model is chosen to begin with: one click to accept, and the choice is still
-  // the person's — nothing is written until they press the button.
-  const modelName = pickedModel && offered.some((m) => m.model_name === pickedModel) ? pickedModel : (offered[0]?.model_name ?? "");
+  // A recommended builder model is chosen to begin with when the provider offers one, else the first
+  // offered: one click to accept, and the choice is still the person's — nothing is written until
+  // they press the button.
+  const suggested = offered.find((m) => isRecommendedBuilderModel(m.model_name)) ?? offered[0];
+  const modelName = pickedModel && offered.some((m) => m.model_name === pickedModel) ? pickedModel : (suggested?.model_name ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
 
@@ -115,7 +120,7 @@ export function AssistantModelPicker({ current, prefer }: { current?: ModelRef; 
           </Select>
         )}
       </Field>
-      <Field label={t("assistant.model_picker.model")}>
+      <Field label={t("assistant.model_picker.model")} description={t("assistant.model_picker.help")}>
         {(p) => (
           <Select
             value={modelName}
@@ -132,12 +137,15 @@ export function AssistantModelPicker({ current, prefer }: { current?: ModelRef; 
               {offered.map((m) => (
                 <SelectItem key={m.model_name} value={m.model_name}>
                   {m.model_name}
+                  <RecommendedLabel model={m.model_name} />
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         )}
       </Field>
+      <BuilderModelWarning model={modelName} />
+      <p className="text-sm text-fg-muted">{t("assistant.model_picker.agents_note")}</p>
       <Button type="submit" className="w-fit" disabled={busy || !modelName}>
         {t("assistant.model_picker.save")}
       </Button>

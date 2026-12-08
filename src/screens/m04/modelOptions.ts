@@ -60,10 +60,22 @@ export function modelOptionsQuery(client: ApiClient, capability: Capability | nu
         cursor = listed.data.next_cursor ?? undefined;
         if (!cursor) break;
       }
+      models.sort((a, b) => byName(a.model_name, b.model_name) || byName(names.get(a.provider_id) ?? a.provider_id, names.get(b.provider_id) ?? b.provider_id));
       return { models, names };
     },
   };
 }
+
+/**
+ * How every model and provider list in the UI is ordered: by the name shown, ignoring case, with
+ * numbers compared as numbers (`model-2` before `model-10`). A list in the provider's own order put
+ * the model somebody wanted anywhere in hundreds.
+ */
+const collator = new Intl.Collator("en", { sensitivity: "base", numeric: true });
+export const byName = (a: string, b: string) => collator.compare(a, b);
+
+/** A copy of `items` ordered by `byName` on the name each shows. */
+export const sortedByName = <T,>(items: readonly T[], name: (item: T) => string): T[] => [...items].sort((a, b) => byName(name(a), name(b)));
 
 export const sameModel = (a: ModelRef | null | undefined, b: ModelRef | null | undefined) =>
   (!a && !b) || (!!a && !!b && a.provider_id === b.provider_id && a.model_name === b.model_name);

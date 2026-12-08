@@ -35,6 +35,7 @@ import { EmptyState } from "../../ds/patterns/EmptyState";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { navigate } from "../../shell/router";
+import { sortedByName } from "../m04/modelOptions";
 
 /** `listProviders` and `listProviderModels` both take the kernel's page params (1..200). */
 const PAGE = 100;
@@ -233,7 +234,7 @@ export default function TryAgent() {
                 <SelectValue placeholder={t("ds.select.placeholder")} />
               </SelectTrigger>
               <SelectContent>
-                {providers.map((provider) => (
+                {sortedByName(providers, (provider) => provider.name).map((provider) => (
                   <SelectItem key={provider.id} value={provider.id}>
                     {provider.name}
                   </SelectItem>
@@ -249,7 +250,7 @@ export default function TryAgent() {
                 <SelectValue placeholder={t("ds.select.placeholder")} />
               </SelectTrigger>
               <SelectContent>
-                {(models.data ?? []).map((model) => (
+                {sortedByName(models.data ?? [], (model) => model.model_name).map((model) => (
                   <SelectItem key={model.model_name} value={model.model_name}>
                     {model.model_name}
                   </SelectItem>

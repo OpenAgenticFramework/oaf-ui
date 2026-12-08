@@ -337,9 +337,9 @@
       "title": "Modelos",
       "intro": "Los modelos que usa este espacio de trabajo salvo que un agente elija el suyo. Un agente que ya tiene modelo lo conserva.",
       "assistant": "El modelo del asistente",
-      "assistant_help": "El modelo con el que construye el asistente. Solo se muestran modelos que pueden usar herramientas.",
+      "assistant_help": "El modelo con el que construye el asistente. Construir flujos necesita un modelo más grande; elige uno marcado como Recomendado para construir. Solo se muestran modelos que pueden usar herramientas.",
       "new_agent": "El modelo para agentes nuevos",
-      "new_agent_help": "El modelo con el que empieza un agente nuevo. Cada agente puede cambiarlo en IA y herramientas.",
+      "new_agent_help": "El modelo con el que empieza un agente nuevo. Un modelo más pequeño y barato suele bastar. Sin modelo predeterminado, los agentes nuevos usan el modelo del asistente. Cada agente puede cambiarlo en IA y herramientas.",
       "no_default": "Sin modelo predeterminado",
       "fallback": "Orden de respaldo",
       "fallback_help": "Si un modelo no puede responder, se prueban estos en este orden.",
@@ -2239,7 +2239,11 @@
       "model": "Modelo",
       "choose": "Elige un modelo",
       "save": "Usar este modelo",
-      "none": "Ninguno de tus proveedores tiene un modelo que pueda usar herramientas. Agrega uno que sí lo tenga."
+      "none": "Ninguno de tus proveedores tiene un modelo que pueda usar herramientas. Agrega uno que sí lo tenga.",
+      "help": "Construir flujos necesita un modelo más grande. Los agentes que construyes pueden usar modelos más baratos.",
+      "recommended": "Recomendado para construir",
+      "small_warning": "Este modelo puede ser demasiado pequeño para construir flujos de forma confiable. Elige uno marcado como Recomendado para construir, como {model}.",
+      "agents_note": "Los agentes nuevos usan el modelo para agentes nuevos de Configuración. Mientras no esté definido, usan este."
     },
     "onboarding": {
       "title": "Empecemos",

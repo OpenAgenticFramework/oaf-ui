@@ -33,6 +33,7 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { DETAILS_CLASS, DETAILS_ROW_CLASS } from "../../ds/patterns/Details";
 import { useT } from "../../i18n";
 import { STATUS_KEY } from "../m15/assistant";
+import { BuilderModelWarning, RecommendedLabel } from "../m15/BuilderModelWarning";
 import { MODEL_DEFAULTS_KEY, modelOptionsQuery, sameModel, type ModelOptions, type ModelRef } from "./modelOptions";
 
 type Defaults = components["schemas"]["ModelDefaults"];
@@ -226,10 +227,12 @@ function ModelsForm({ defaults, any }: { defaults: Defaults; any: ModelOptions }
             models={withCurrent(tools.data?.models ?? [], assistant)}
             label={label}
             placeholder={t("settings.models.not_set")}
+            builder
             onChange={edit(setAssistant)}
           />
         )}
       </Field>
+      <BuilderModelWarning model={assistant?.model_name} />
       <Field label={t("settings.models.new_agent")} description={t("settings.models.new_agent_help")}>
         {(p) => (
           <ModelSelect
@@ -316,6 +319,8 @@ function ModelSelect(props: {
   placeholder: string;
   /** When given, the choice may be "no default" (`null`). */
   noDefault?: string;
+  /** The assistant's model: recommended builder models are marked. */
+  builder?: boolean;
   onChange(m: ModelRef | null): void;
 }) {
   const value = props.value ? encode(props.value) : props.noDefault ? NO_DEFAULT : "";
@@ -329,6 +334,7 @@ function ModelSelect(props: {
         {props.models.map((m) => (
           <SelectItem key={encode(m)} value={encode(m)}>
             {props.label(m)}
+            {props.builder && <RecommendedLabel model={m.model_name} />}
           </SelectItem>
         ))}
       </SelectContent>
