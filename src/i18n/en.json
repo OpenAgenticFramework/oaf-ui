@@ -1518,6 +1518,7 @@
       "waiting_for_events": "Waiting for the first events…",
       "reconnecting": "Reconnecting…",
       "answer": "Answer",
+      "empty_output": "No output",
       "no_answer": "This run ended without an answer.",
       "try_again": "Ask another question",
       "pull_request": "Pull request #{number}",
@@ -1661,6 +1662,7 @@
     "artifacts": {
       "title": "Files",
       "none": "This run produced no files.",
+      "empty_file": "Empty file",
       "download": "Download",
       "download_named": "Download {name}",
       "load_more": "Show more files",
