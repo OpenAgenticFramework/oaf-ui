@@ -20,6 +20,33 @@ test("large and recommended models are not small", () => {
   expect(isRecommendedBuilderModel("claude-sonnet-5-5")).toBe(true);
 });
 
+test("a measured Haiku is recommended while an older Haiku stays small", () => {
+  expect(isRecommendedBuilderModel("anthropic/claude-haiku-5.5")).toBe(true);
+  expect(isLikelySmallModel("anthropic/claude-haiku-5.5")).toBe(false);
+  expect(isLikelySmallModel("anthropic/claude-3.5-haiku")).toBe(true);
+  expect(RECOMMENDED_BUILDER_MODELS[0]).toBe("anthropic/claude-haiku-5.5");
+});
+
+test("the picker suggests the most preferred recommended model, not the first by name", async () => {
+  const fake = new FakeApi();
+  fake.modelNames = ["anthropic/claude-sonnet-5.5", "google/gemini-3.5-flash", "openai/gpt-5.4", "anthropic/claude-haiku-5.5"];
+  fake.addProvider({ kind: "openrouter", name: "OpenRouter", status: "ok", last_tested_at: new Date().toISOString() });
+  fake.modelDefaults = { assistant_model: null, new_agent_model: null, fallback_order: [], embedding_model: null };
+  await renderSignedIn(fake, () => <Home />);
+  expect(await screen.findByRole("heading", { name: "Choose the assistant's model" })).toBeVisible();
+  expect(screen.getByRole("combobox", { name: "Model" })).toHaveTextContent("anthropic/claude-haiku-5.5");
+});
+
+test("without Haiku the next recommended model is suggested", async () => {
+  const fake = new FakeApi();
+  fake.modelNames = ["openai/gpt-5.4", "google/gemini-3.5-flash", "anthropic/claude-sonnet-5.5"];
+  fake.addProvider({ kind: "openrouter", name: "OpenRouter", status: "ok", last_tested_at: new Date().toISOString() });
+  fake.modelDefaults = { assistant_model: null, new_agent_model: null, fallback_order: [], embedding_model: null };
+  await renderSignedIn(fake, () => <Home />);
+  expect(await screen.findByRole("heading", { name: "Choose the assistant's model" })).toBeVisible();
+  expect(screen.getByRole("combobox", { name: "Model" })).toHaveTextContent("anthropic/claude-sonnet-5.5");
+});
+
 test("the Home picker suggests the recommended model and warns about a small one", async () => {
   const fake = new FakeApi();
   fake.modelNames = ["gpt-4.1-mini", "anthropic/claude-sonnet-5.5", "gpt-4.1"];
@@ -43,6 +70,6 @@ test("the Home picker suggests the recommended model and warns about a small one
   // A small one is warned about, and can still be chosen.
   await user.click(screen.getByRole("combobox", { name: "Model" }));
   await user.click(await screen.findByRole("option", { name: "gpt-4.1-mini" }));
-  expect(screen.getByRole("note")).toHaveTextContent("This model may be too small to build workflows reliably. Pick one marked Recommended for building, such as anthropic/claude-sonnet-5.5.");
+  expect(screen.getByRole("note")).toHaveTextContent("This model may be too small to build workflows reliably. Pick one marked Recommended for building, such as anthropic/claude-haiku-5.5.");
   expect(screen.getByRole("button", { name: "Use this model" })).toBeEnabled();
 });

@@ -26,8 +26,11 @@ const MAX_SMALL_BILLIONS = 14;
 /** A name without its vendor prefix, lower case, dots as dashes: `anthropic/x-5.5` and `x-5-5` meet. */
 const bare = (name: string) => (name.split("/").pop() ?? name).toLowerCase().replace(/\./g, "-");
 
+/** Whether two names are the same model, with or without a vendor prefix. */
+export const sameModel = (a: string, b: string) => bare(a) === bare(b);
+
 export function isRecommendedBuilderModel(name: string): boolean {
-  return RECOMMENDED_BUILDER_MODELS.some((r) => bare(r) === bare(name));
+  return RECOMMENDED_BUILDER_MODELS.some((r) => sameModel(r, name));
 }
 
 export function isLikelySmallModel(name: string): boolean {

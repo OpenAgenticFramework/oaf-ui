@@ -27,7 +27,7 @@ import { useT } from "../../i18n";
 import { MODEL_DEFAULTS_KEY, modelOptionsQuery, sortedByName } from "../m04/modelOptions";
 import { STATUS_KEY, type ModelRef } from "./assistant";
 import { BuilderModelWarning, RecommendedLabel } from "./BuilderModelWarning";
-import { isRecommendedBuilderModel } from "./builderModel";
+import { RECOMMENDED_BUILDER_MODELS, sameModel } from "./builderModel";
 
 export function AssistantModelPicker({ current, prefer }: { current?: ModelRef; /** A provider just added: selected once its models are listed. */ prefer?: string }) {
   const t = useT();
@@ -48,10 +48,10 @@ export function AssistantModelPicker({ current, prefer }: { current?: ModelRef; 
   const listed = (id: string | null | undefined): id is string => !!id && providerIds.includes(id);
   const providerId = listed(pickedProvider) ? pickedProvider : listed(prefer) ? prefer : listed(current?.provider_id) ? current.provider_id : (providerIds[0] ?? "");
   const offered = options.models.filter((m) => m.provider_id === providerId);
-  // A recommended builder model is chosen to begin with when the provider offers one, else the first
-  // offered: one click to accept, and the choice is still the person's — nothing is written until
-  // they press the button.
-  const suggested = offered.find((m) => isRecommendedBuilderModel(m.model_name)) ?? offered[0];
+  // The most preferred recommended builder model the provider offers is chosen to begin with, else
+  // the first offered: one click to accept, and the choice is still the person's — nothing is written
+  // until they press the button.
+  const suggested = RECOMMENDED_BUILDER_MODELS.map((r) => offered.find((m) => sameModel(m.model_name, r))).find(Boolean) ?? offered[0];
   const modelName = pickedModel && offered.some((m) => m.model_name === pickedModel) ? pickedModel : (suggested?.model_name ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
