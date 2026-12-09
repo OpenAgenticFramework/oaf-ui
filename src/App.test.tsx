@@ -80,6 +80,29 @@ test("an invite link opened signed out reaches the sign-up form with the invite"
   await waitFor(() => expect(window.location.hash).toBe(""));
 });
 
+test("the verification link as oaf-api mails it confirms the address", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  fake.issueVerificationToken("vt_mailed");
+  window.history.replaceState(null, "", "/auth/verify-email#token=vt_mailed");
+
+  renderScreen(fake, (session) => <Routes session={session} apiBaseUrl={fake.baseUrl} />);
+
+  expect(await screen.findByText("Your email is confirmed")).toBeVisible();
+  expect(fake.requestsTo("/v1/auth/email-verification")).toHaveLength(1);
+  await waitFor(() => expect(window.location.hash).toBe(""));
+});
+
+test("the reset link as oaf-api mails it reaches the new-password form", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  fake.issueResetToken("rt_mailed");
+  window.history.replaceState(null, "", "/auth/reset-password#token=rt_mailed");
+
+  renderScreen(fake, (session) => <Routes session={session} apiBaseUrl={fake.baseUrl} />);
+
+  expect(await screen.findByLabelText("New password")).toBeVisible();
+  await waitFor(() => expect(window.location.hash).toBe(""));
+});
+
 test("an invite link opened signed in joins the workspace", async () => {
   const fake = new FakeApi();
   fake.invitationRows.push({ invitation_id: "inv_r", email: fake.me.email, role: "viewer", team_ids: [], state: "pending", expires_at: "2026-12-15T09:00:00.000Z", token: "tok_r" });
