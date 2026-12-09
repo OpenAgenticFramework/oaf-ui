@@ -55,7 +55,7 @@ export default function SignUpPolicy() {
       <p className="text-sm text-fg-muted">{t("operator.sign_up.intro")}</p>
       {policy.isError && <ApiErrorMessage error={asErrorBody(policy.error)} />}
       {!policy.isError && !(policy.data && policy.isFetchedAfterMount) && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
-      {policy.data && policy.isFetchedAfterMount && <PolicyForm initial={policy.data} />}
+      {policy.data && policy.isFetchedAfterMount && !policy.isError && <PolicyForm initial={policy.data} />}
     </Page>
   );
 }

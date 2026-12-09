@@ -52,6 +52,20 @@ test("a policy changed elsewhere since it was last read is what the form starts 
   expect(screen.getByLabelText("Allowed email domains")).toHaveValue("example.com");
 });
 
+test("when the fresh read fails, the cached policy is not offered for editing", async () => {
+  const fake = operator();
+  const first = await renderSignedIn(fake, () => <SignUpPolicy />);
+  expect(await screen.findByRole("radio", { name: "Only people with an invite" })).toBeChecked();
+  first.unmount();
+
+  fake.failNext("GET", "/v1/operator/sign-up-policy", 503, "platform.unavailable");
+  await renderSignedIn(fake, () => <SignUpPolicy />);
+
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(screen.queryByRole("radio", { name: "Only people with an invite" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+});
+
 test("the choices cannot change while a save is on its way", async () => {
   const fake = operator();
   await renderSignedIn(fake, () => <SignUpPolicy />);
