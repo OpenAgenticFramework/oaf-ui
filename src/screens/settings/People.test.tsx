@@ -145,6 +145,19 @@ test("a link that was taken back is no longer offered", async () => {
   await waitFor(() => expect(within(section).queryByRole("textbox", { name: "Invite link" })).toBeNull());
 });
 
+test("the link stays on screen when the list refresh after inviting fails", async () => {
+  const fake = admin();
+  fake.verificationDelivery = "not_configured";
+  await renderSignedIn(fake, () => <People />);
+  expect(await screen.findByText("Nobody is waiting to join.")).toBeVisible();
+  fake.failNext("GET", "/v1/invitations", 500, "internal.error");
+
+  const section = await invite(userEvent.setup(), "nina@example.test");
+  await waitFor(() => expect(fake.requestsTo("/v1/invitations").filter((r) => r.method === "GET")).toHaveLength(2));
+
+  expect(await within(section).findByRole("textbox", { name: "Invite link" })).toBeVisible();
+});
+
 test("a failed second invite leaves the first link on screen", async () => {
   const fake = admin();
   fake.verificationDelivery = "not_configured";

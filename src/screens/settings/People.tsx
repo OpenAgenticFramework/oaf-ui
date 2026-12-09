@@ -44,6 +44,8 @@ const PAGE = 100;
 export default function People() {
   const t = useT();
   const me = useMe();
+  // Invites taken back on this page; a link to one of them is no longer offered.
+  const [takenBack, setTakenBack] = useState<readonly string[]>([]);
   if (!mayInvite(me.role)) {
     return (
       <Page className="gap-6">
@@ -57,13 +59,13 @@ export default function People() {
       <PageHeader title={t("settings.people.title")} />
       <p className="text-sm text-fg-muted">{t("settings.people.intro")}</p>
       {/* Keyed on the membership, so a link made in one workspace is not left on screen in another. */}
-      <InviteForm key={me.membership_id} myRole={me.role as Role} />
-      <PendingInvites />
+      <InviteForm key={me.membership_id} myRole={me.role as Role} takenBack={takenBack} />
+      <PendingInvites onTakenBack={(id) => setTakenBack((ids) => [...ids, id])} />
     </Page>
   );
 }
 
-function InviteForm({ myRole }: { myRole: Role }) {
+function InviteForm({ myRole, takenBack }: { myRole: Role; takenBack: readonly string[] }) {
   const t = useT();
   const client = useApi();
   const queryClient = useQueryClient();
@@ -124,7 +126,7 @@ function InviteForm({ myRole }: { myRole: Role }) {
           {t("settings.people.send")}
         </Button>
       </Form>
-      {made && <Made invitation={made} />}
+      {made && !takenBack.includes(made.invitation_id) && <Made invitation={made} />}
     </section>
   );
 }
@@ -133,9 +135,6 @@ function InviteForm({ myRole }: { myRole: Role }) {
 function Made({ invitation }: { invitation: Invitation }) {
   const t = useT();
   const [copied, copy] = useCopy();
-  const pending = usePendingInvites();
-  // Once taken back, the link no longer works, so it is not offered.
-  if (pending.data && !pending.data.some((p) => p.invitation_id === invitation.invitation_id)) return null;
   if (!invitation.link) {
     return (
       <p role="status" className="text-sm text-fg">
@@ -173,7 +172,7 @@ function usePendingInvites() {
   });
 }
 
-function PendingInvites() {
+function PendingInvites({ onTakenBack }: { onTakenBack(id: string): void }) {
   const t = useT();
   const [revoking, setRevoking] = useState<Invitation | null>(null);
   const invites = usePendingInvites();
@@ -214,12 +213,12 @@ function PendingInvites() {
           </TableBody>
         </Table>
       )}
-      {revoking && <ConfirmRevoke invitation={revoking} onClose={() => setRevoking(null)} />}
+      {revoking && <ConfirmRevoke invitation={revoking} onTakenBack={onTakenBack} onClose={() => setRevoking(null)} />}
     </section>
   );
 }
 
-function ConfirmRevoke({ invitation, onClose }: { invitation: Invitation; onClose(): void }) {
+function ConfirmRevoke({ invitation, onTakenBack, onClose }: { invitation: Invitation; onTakenBack(id: string): void; onClose(): void }) {
   const t = useT();
   const client = useApi();
   const queryClient = useQueryClient();
@@ -234,6 +233,7 @@ function ConfirmRevoke({ invitation, onClose }: { invitation: Invitation; onClos
         params: { path: { invitation_id: invitation.invitation_id } },
       });
       if (!response.ok) throw refused;
+      onTakenBack(invitation.invitation_id);
       await queryClient.invalidateQueries({ queryKey: INVITATIONS_KEY });
       onClose();
     } catch (thrown) {
