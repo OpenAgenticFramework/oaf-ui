@@ -52,7 +52,7 @@ import { STATE_OF, failureOf } from "./runStatus";
 import { conversationPath, isConversationRun, useConversationOf, useOpenAction } from "./conversationRun";
 import { UsageTotals } from "./UsageTotals";
 import { ExplainButton } from "../m15/ExplainPanel";
-import { eventDetail, eventKey, pullRequestOf, quotableCode, toolRowOf } from "./events";
+import { closedToolStarts, eventDetail, eventKey, pullRequestOf, quotableCode, toolRowOf } from "./events";
 import { lazyRoute } from "../../lazyRoute";
 
 const WorkflowRunView = lazyRoute(() => import("./WorkflowRunView"));
@@ -161,6 +161,7 @@ export default function RunPage({ runId, pollMs = RUN_POLL_MS }: { runId: string
   const empty = run !== undefined && stopped && ranEmpty(run);
   const structured = answer === null && !empty ? structuredOf(run, events) : undefined;
   const pullRequest = pullRequestOf(run, events);
+  const closed = closedToolStarts(events);
   const time = new Intl.DateTimeFormat(i18n.language, { timeStyle: "medium" });
   // A waiting run's open pending action, asked of the service whenever the status changes: it is what
   // tells a conversation between messages from a run waiting on a person (OpenAgenticFramework#594).
@@ -307,7 +308,9 @@ export default function RunPage({ runId, pollMs = RUN_POLL_MS }: { runId: string
                             {tool.path}
                           </span>
                         )}
-                        <StatusBadge state={tool.state} />
+                        {/* A start row is a moment: it says "Running" only while its call is open
+                            and the run is still going. Once the call ends, its own row carries the result. */}
+                        {(tool.state !== "running" || (!closed.has(event.id) && run !== undefined && !isRunOver(run))) && <StatusBadge state={tool.state} />}
                         {/* A code this build knows reads through the catalogue. Any other failure
                             reads "The tool failed", with the code (filtered and capped) as a reference. */}
                         {tool.state === "failed" &&

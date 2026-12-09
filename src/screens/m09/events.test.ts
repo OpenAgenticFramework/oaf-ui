@@ -6,7 +6,7 @@ import type { Run, RunEvent } from "../../api/runs";
 import { translate } from "../../i18n";
 import en from "../../i18n/en.json";
 import es from "../../i18n/es.json";
-import { EVENT_LABEL, M09_EVENT_TYPES, MAX_CODE_SHOWN, MAX_PATH_SHOWN, eventKey, pullRequestOf, quotableCode, safeHttpUrl, toolRowOf } from "./events";
+import { EVENT_LABEL, M09_EVENT_TYPES, MAX_CODE_SHOWN, MAX_PATH_SHOWN, eventKey, pullRequestOf, quotableCode, safeHttpUrl, toolRowOf, closedToolStarts } from "./events";
 
 function event(type: string, payload: Record<string, unknown>): RunEvent {
   return { id: `evt_${type}`, type, payload, time: "2026-11-11T10:00:00Z", run_id: "run_1", seq: 1, epoch: 1 } as unknown as RunEvent;
@@ -175,4 +175,27 @@ test("test_an_unknown_error_code_is_filtered_and_capped", () => {
   expect(quotableCode("tool.x <img src=x> ghp_ABC/def+==")).toBe("tool.ximgsrcxghp_ABCdef");
   expect(quotableCode("a".repeat(100))).toHaveLength(MAX_CODE_SHOWN);
   expect(quotableCode("<>/ +")).toBeNull();
+});
+
+test("a start row is closed by the completed event of the same call, oldest first", () => {
+  const at = (id: string, type: string, payload: Record<string, unknown>) => ({ ...event(type, payload), id }) as RunEvent;
+  const events = [
+    at("s1", "run.tool_call.started", { tool_id: "rss.read" }),
+    at("c1", "run.tool_call.completed", { tool_id: "rss.read", output: {} }),
+    at("s2", "run.tool_call.started", { tool_id: "rss.read" }),
+    at("s3", "run.tool_call.started", { tool_id: "web.fetch" }),
+    at("c2", "run.tool_call.completed", { tool_id: "rss.read", error: { code: "x" } }),
+  ];
+  // s3 has no completed event yet, so it is the only one still open.
+  expect([...closedToolStarts(events)].sort()).toEqual(["s1", "s2"]);
+});
+
+test("a completed event closes only the start with the same ledger key", () => {
+  const at = (id: string, type: string, payload: Record<string, unknown>) => ({ ...event(type, payload), id }) as RunEvent;
+  const events = [
+    at("a", "run.tool_call.started", { tool_id: "files.write", ledger_key: "k1" }),
+    at("b", "run.tool_call.started", { tool_id: "files.write", ledger_key: "k2" }),
+    at("cb", "run.tool_call.completed", { tool_id: "files.write", ledger_key: "k2" }),
+  ];
+  expect([...closedToolStarts(events)]).toEqual(["b"]);
 });
