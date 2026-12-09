@@ -49,6 +49,21 @@ test("an invite sent to someone else is refused for the person signed in", async
   expect(fake.invitationRows[0].state).toBe("pending");
 });
 
+test("when accepting fails for a moment, Try again uses the same invite without the link", async () => {
+  const fake = withInvite("pending");
+  fake.failNext("POST", "/v1/invitations/acceptance", 503, "platform.unavailable");
+  window.history.replaceState(null, "", "/auth/invitation#token=tok_inv_9");
+  await renderSignedIn(fake, () => <AcceptInvitation />);
+
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(fake.invitationRows[0].state).toBe("pending");
+  expect(window.location.hash).toBe("");
+  await userEvent.setup().click(screen.getByRole("button", { name: "Try again" }));
+
+  expect(await screen.findByRole("status")).toHaveTextContent("You have joined the workspace.");
+  expect(fake.invitationRows[0].state).toBe("accepted");
+});
+
 test("an invite that was taken back says so", async () => {
   const fake = withInvite("revoked");
   window.history.replaceState(null, "", "/auth/invitation#token=tok_inv_9");

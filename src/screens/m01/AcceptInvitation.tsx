@@ -6,11 +6,12 @@
  * the link `createInvitation` hands out. Signed out, the same address is the sign-up form with the
  * token (`SignUp`), which is how a new person joins.
  *
- * The token is spent once, on arrival, and then taken out of the address bar. Joined, the person is
+ * The token is spent once, on arrival, and then taken out of the address bar. It stays in memory, so a
+ * failed attempt can be tried again from the page. Joined, the person is
  * moved into the workspace they joined, which is what following an invite means.
  */
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { MEMBERSHIPS_KEY, useApi, useSession } from "../../api/react";
 import { Button } from "../../ds/components/button";
@@ -30,26 +31,41 @@ export default function AcceptInvitation() {
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const started = useRef(false);
 
+  // Kept in memory once read: the address bar no longer holds it, so a failed attempt can be tried
+  // again from here without the original link.
+  const accept = useCallback(async () => {
+    if (token === null) return;
+    setError(null);
+    try {
+      const { data, error: refused } = await client.POST("/v1/invitations/acceptance", { body: { token } });
+      if (!data) throw refused;
+      await queryClient.invalidateQueries({ queryKey: MEMBERSHIPS_KEY });
+      setMembership(data.membership_id);
+    } catch (thrown) {
+      setError(asErrorBody(thrown));
+    }
+  }, [client, queryClient, token]);
+
   useEffect(() => {
     if (token === null || started.current) return;
     started.current = true;
-    void (async () => {
-      try {
-        const { data, error: refused } = await client.POST("/v1/invitations/acceptance", { body: { token } });
-        if (!data) throw refused;
-        await queryClient.invalidateQueries({ queryKey: MEMBERSHIPS_KEY });
-        setMembership(data.membership_id);
-      } catch (thrown) {
-        setError(asErrorBody(thrown));
-      }
-    })();
-  }, [client, queryClient, token]);
+    void accept();
+  }, [accept, token]);
 
   return (
     <Page className="gap-4">
       <PageHeader title={t("auth.invitation.title")} />
       {token === null && <p className="text-sm text-fg-muted">{t("auth.invitation.no_token")}</p>}
-      {error && <ApiErrorMessage error={error} />}
+      {error && (
+        <>
+          <ApiErrorMessage error={error} />
+          {!membership && (
+            <Button variant="secondary" className="w-fit" onClick={() => void accept()}>
+              {t("auth.invitation.retry")}
+            </Button>
+          )}
+        </>
+      )}
       {token !== null && !error && !membership && <p className="text-sm text-fg-muted">{t("auth.invitation.working")}</p>}
       {membership && (
         <>

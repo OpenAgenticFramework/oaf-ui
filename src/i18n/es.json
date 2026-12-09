@@ -79,7 +79,8 @@
       "working": "Un momento…",
       "joined": "Te uniste al espacio de trabajo.",
       "go": "Continuar",
-      "no_token": "Abre el enlace de invitación que te enviaron."
+      "no_token": "Abre el enlace de invitación que te enviaron.",
+      "retry": "Intentar de nuevo"
     }
   },
   "health": {

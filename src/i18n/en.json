@@ -79,7 +79,8 @@
       "working": "One moment…",
       "joined": "You have joined the workspace.",
       "go": "Continue",
-      "no_token": "Open the invite link you were sent."
+      "no_token": "Open the invite link you were sent.",
+      "retry": "Try again"
     }
   },
   "health": {

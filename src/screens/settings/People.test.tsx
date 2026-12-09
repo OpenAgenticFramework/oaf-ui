@@ -7,6 +7,7 @@ import { expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderScreen, renderSignedIn } from "../harness";
 import SignUp from "../m01/SignUp";
+import VerifyEmail from "../m01/VerifyEmail";
 import People from "./People";
 
 function admin(): FakeApi {
@@ -117,4 +118,30 @@ test("the link an admin copies opens the sign-up form, and signing up sends its 
 
   await waitFor(() => expect(invited.signUps).toHaveLength(1));
   expect(invited.signUps[0].invitation_token).toBe("tok_inv_1");
+  // Still waiting until the address is confirmed; confirming it accepts the invite.
+  expect(invited.invitationRows[0].state).toBe("pending");
+  invited.issueVerificationToken("vt_nina", "nina@example.test");
+  window.history.replaceState(null, "", "/verify-email#token=vt_nina");
+  renderScreen(invited, () => <VerifyEmail />);
+  expect(await screen.findByText("Your email is confirmed")).toBeVisible();
+  expect(invited.invitationRows[0].state).toBe("accepted");
+});
+
+test("an invite taken back between sign-up and confirming the address is not accepted", async () => {
+  const fake = admin();
+  fake.invitationRows.push({ invitation_id: "inv_7", email: "pia@example.test", role: "viewer", team_ids: [], state: "pending", expires_at: "2026-12-15T09:00:00.000Z", token: "tok_inv_7" });
+  fake.accounts.set("pia@example.test", { password: "a long enough password", name: "Pia", verified: false, invitation_token: "tok_inv_7" });
+  await renderSignedIn(fake, () => <People />);
+  const user = userEvent.setup();
+
+  // A planted row with no matching entry in the sign-up token list can still be taken back.
+  await user.click(await screen.findByRole("button", { name: "Take back the invite for pia@example.test" }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Take back" }));
+  await waitFor(() => expect(fake.invitationRows[0].state).toBe("revoked"));
+
+  fake.issueVerificationToken("vt_pia", "pia@example.test");
+  window.history.replaceState(null, "", "/verify-email#token=vt_pia");
+  renderScreen(fake, () => <VerifyEmail />);
+  expect(await screen.findByText("Your email is confirmed")).toBeVisible();
+  expect(fake.invitationRows[0].state).toBe("revoked");
 });

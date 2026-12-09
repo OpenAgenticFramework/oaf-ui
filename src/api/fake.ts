@@ -709,7 +709,7 @@ export class FakeApi {
     * password it was created with — which a single `password` field could not express, and which
     * made a sign-up-then-sign-in test impossible to write honestly.
     */
-  readonly accounts = new Map<string, { password: string; name: string; verified: boolean }>();
+  readonly accounts = new Map<string, { password: string; name: string; verified: boolean; invitation_token?: string }>();
   /** Emails whose password login stops for a second factor instead of minting a token. */
   readonly secondFactorEmails = new Set<string>();
   /** What the next sign-up answers: `sent`, or `not_configured` on an install with no email. */
@@ -1831,7 +1831,7 @@ export class FakeApi {
           if (body.password.length < 12) return errorResponse(422, "auth.weak_password");
           if (body.invitation_token) this.invitations.get(body.invitation_token)!.used = true;
           // The account exists and is **unverified**: 202 is not a session and not an admission.
-          this.accounts.set(body.email, { password: body.password, name: body.name, verified: false });
+          this.accounts.set(body.email, { password: body.password, name: body.name, verified: false, invitation_token: body.invitation_token ?? undefined });
           this.signUps.push(body);
           // 202: the account exists and is unverified. No token and no cookie are issued here.
           return json({ verification: this.verificationDelivery }, 202);
@@ -1845,6 +1845,10 @@ export class FakeApi {
           // Confirming the address is what admits the account, so it has to change its state here
           // rather than only spend the token.
           if (account) account.verified = true;
+          // An invite used at sign-up is accepted here, as the service does, unless it was taken
+          // back in between: then the address is still confirmed and nobody joins.
+          const row = account?.invitation_token ? this.invitationRows.find((r) => r.token === account.invitation_token) : undefined;
+          if (row?.state === "pending") row.state = "accepted";
           return json({ workspace: { membership_id: this.me.membership_id, state: "active" } });
         }
         case "POST /v1/auth/invitations": // not published; here so an unknown auth path still 404s
@@ -3954,7 +3958,8 @@ export class FakeApi {
       const row = this.invitationRows.find((r) => r.invitation_id === one[1]);
       if (!row || row.state !== "pending") return errorResponse(400, "auth.invitation_invalid");
       row.state = "revoked";
-      this.invitations.get(row.token)!.used = true;
+      const planted = this.invitations.get(row.token);
+      if (planted) planted.used = true;
       return new Response(null, { status: 204 });
     }
     return null;
