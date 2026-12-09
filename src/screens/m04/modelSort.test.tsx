@@ -2,9 +2,11 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * Every model selector lists models, and providers, by the name shown, ignoring case: the assistant's
- * picker on Home, the workspace's model settings, an agent's AI & Tools tab and Try an agent. The
- * fake lists them out of order on purpose, so a selector that kept the service's order fails here.
+ * Every model selector lists providers by name and models grouped by maker (the part before `/`),
+ * groups and models by name, models with no maker last: the assistant's picker on Home, the
+ * workspace's model settings, an agent's AI & Tools tab and Try an agent. The builder's selectors put
+ * recommended models in their own group on top. The fake lists them out of order on purpose, so a
+ * selector that kept the service's order fails here.
  */
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -21,8 +23,8 @@ afterEach(() => window.history.pushState(null, "", "/"));
 
 const LISTED = ["zeta-large", "Alpha-2", "model-10", "beta", "model-2", "anthropic/claude-sonnet-5.5"];
 const SORTED = ["Alpha-2", "anthropic/claude-sonnet-5.5", "beta", "model-2", "model-10", "zeta-large"];
-/** The builder's selectors mark the recommended model, in place: the order is still by name. */
-const MARKED = (m: string) => (m === "anthropic/claude-sonnet-5.5" ? `${m}Recommended for building` : m);
+/** In a selector: the one model with a maker first (its group), then the rest under "Other". */
+const GROUPED = ["anthropic/claude-sonnet-5.5", "Alpha-2", "beta", "model-2", "model-10", "zeta-large"];
 
 function fakeWithModels(): FakeApi {
   const fake = new FakeApi();
@@ -39,6 +41,15 @@ async function options(user: ReturnType<typeof userEvent.setup>, combobox: HTMLE
   return shown;
 }
 
+/** The headings of the open list's groups, in order. */
+async function headings(user: ReturnType<typeof userEvent.setup>, combobox: HTMLElement): Promise<(string | null)[]> {
+  await user.click(combobox);
+  await screen.findAllByRole("option");
+  const shown = screen.getAllByRole("group").map((g) => document.getElementById(g.getAttribute("aria-labelledby") ?? "")?.textContent ?? null);
+  await user.keyboard("{Escape}");
+  return shown;
+}
+
 test("byName ignores case and compares numbers as numbers", () => {
   expect([...LISTED].sort(byName)).toEqual(SORTED);
 });
@@ -50,7 +61,8 @@ test("the assistant's picker on Home lists providers and models by name", async 
   await renderSignedIn(fake, () => <Home />);
   expect(await screen.findByRole("heading", { name: "Choose the assistant's model" })).toBeVisible();
   expect(await options(user, screen.getByRole("combobox", { name: "Provider" }))).toEqual(["Acme", "zulu"]);
-  expect(await options(user, screen.getByRole("combobox", { name: "Model" }))).toEqual(SORTED.map(MARKED));
+  expect(await options(user, screen.getByRole("combobox", { name: "Model" }))).toEqual(GROUPED);
+  expect(await headings(user, screen.getByRole("combobox", { name: "Model" }))).toEqual(["Recommended for building", "Other"]);
 });
 
 test("the workspace's model settings list models by name", async () => {
@@ -63,9 +75,12 @@ test("the workspace's model settings list models by name", async () => {
   await renderSignedIn(fake, () => <Workspace />);
   const section = await screen.findByRole("region", { name: "Models" });
   const name = fake.providers[0].name;
-  const expected = SORTED.map((m) => `${m} (${name})`);
-  expect(await options(user, await within(section).findByRole("combobox", { name: "The assistant's model" }))).toEqual(SORTED.map((m) => (MARKED(m) === m ? `${m} (${name})` : `${m} (${name})Recommended for building`)));
+  const expected = GROUPED.map((m) => `${m} (${name})`);
+  const assistant = await within(section).findByRole("combobox", { name: "The assistant's model" });
+  expect(await options(user, assistant)).toEqual(expected);
+  expect(await headings(user, assistant)).toEqual(["Recommended for building", `${name} · Other`]);
   expect(await options(user, within(section).getByRole("combobox", { name: "The model for new agents" }))).toEqual(["No default", ...expected]);
+  expect(await headings(user, within(section).getByRole("combobox", { name: "The model for new agents" }))).toEqual([`${name} · anthropic`, `${name} · Other`]);
 });
 
 test("an agent's AI & Tools tab lists providers and models by name", async () => {
@@ -79,7 +94,7 @@ test("an agent's AI & Tools tab lists providers and models by name", async () =>
   expect(await options(user, await screen.findByRole("combobox", { name: "Provider" }))).toEqual(["Acme", "zulu"]);
   await user.click(screen.getByRole("combobox", { name: "Provider" }));
   await user.click(await screen.findByRole("option", { name: "zulu" }));
-  expect(await options(user, screen.getByRole("combobox", { name: "Model" }))).toEqual(SORTED);
+  expect(await options(user, screen.getByRole("combobox", { name: "Model" }))).toEqual(GROUPED);
 });
 
 test("Try an agent lists providers and models by name", async () => {
@@ -90,5 +105,22 @@ test("Try an agent lists providers and models by name", async () => {
   expect(await options(user, screen.getByRole("combobox", { name: "Provider" }))).toEqual(["Acme", "zulu"]);
   await user.click(screen.getByRole("combobox", { name: "Provider" }));
   await user.click(await screen.findByRole("option", { name: "zulu" }));
-  expect(await options(user, screen.getByRole("combobox", { name: "Model" }))).toEqual(SORTED);
+  expect(await options(user, screen.getByRole("combobox", { name: "Model" }))).toEqual(GROUPED);
+});
+
+test("a long model list opens with a search box that narrows it and keeps the choice", async () => {
+  const fake = fakeWithModels();
+  fake.modelNames = [...LISTED, ...Array.from({ length: 20 }, (_, i) => `openai/gpt-test-${i}`)];
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <TryAgent />);
+  await screen.findByRole("heading", { name: "Try an agent" });
+  await user.click(screen.getByRole("combobox", { name: "Provider" }));
+  await user.click(await screen.findByRole("option", { name: "zulu" }));
+  await user.click(screen.getByRole("combobox", { name: "Model" }));
+  await user.type(await screen.findByRole("textbox", { name: "Search models" }), "sonnet");
+  const shown = screen.getAllByRole("option").map((o) => o.textContent);
+  // The search narrows the list; a model already chosen would stay listed so the select can show it.
+  expect(shown).toContain("anthropic/claude-sonnet-5.5");
+  expect(shown.some((n) => n?.startsWith("openai/"))).toBe(false);
+  expect(shown.length).toBeLessThanOrEqual(2);
 });

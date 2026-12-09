@@ -200,6 +200,36 @@ export function toolRowOf(event: RunEvent): ToolRow | null {
 }
 
 /**
+ * The `run.tool_call.started` events that a later `run.tool_call.completed` closes.
+ *
+ * Each started row in the timeline is a moment, not a live call: once the matching completed event
+ * is in, that row must stop saying "Running", or a finished run reads as one still at work. A
+ * completed event closes the oldest open start of the same tool (and the same ledger key, when
+ * both carry one), in event order.
+ */
+export function closedToolStarts(events: readonly RunEvent[]): Set<string> {
+  const open: { id: string; toolId: string; key: string | null }[] = [];
+  const closed = new Set<string>();
+  for (const event of events) {
+    if (event.type !== "run.tool_call.started" && event.type !== "run.tool_call.completed") continue;
+    const payload = event.payload as Record<string, unknown>;
+    const toolId = typeof payload.tool_id === "string" ? payload.tool_id : null;
+    if (toolId === null) continue;
+    const key = typeof payload.ledger_key === "string" ? payload.ledger_key : null;
+    if (event.type === "run.tool_call.started") {
+      open.push({ id: event.id, toolId, key });
+      continue;
+    }
+    const at = open.findIndex((s) => s.toolId === toolId && (key === null || s.key === null || s.key === key));
+    if (at >= 0) {
+      closed.add(open[at].id);
+      open.splice(at, 1);
+    }
+  }
+  return closed;
+}
+
+/**
  * An absolute `http:` or `https:` address, or nothing.
  *
  * The address is the forge's answer as the box reported it, so it is untrusted: a `javascript:` or

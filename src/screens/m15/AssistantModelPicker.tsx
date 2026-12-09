@@ -26,8 +26,9 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
 import { MODEL_DEFAULTS_KEY, modelOptionsQuery, sortedByName } from "../m04/modelOptions";
 import { STATUS_KEY, type ModelRef } from "./assistant";
-import { BuilderModelWarning, RecommendedLabel } from "./BuilderModelWarning";
-import { RECOMMENDED_BUILDER_MODELS, sameModel } from "./builderModel";
+import { BuilderModelWarning } from "./BuilderModelWarning";
+import { ModelListContent } from "../m04/ModelListContent";
+import { RECOMMENDED_BUILDER_MODELS, isRecommendedBuilderModel, sameModel } from "./builderModel";
 
 export function AssistantModelPicker({ current, prefer }: { current?: ModelRef; /** A provider just added: selected once its models are listed. */ prefer?: string }) {
   const t = useT();
@@ -133,14 +134,7 @@ export function AssistantModelPicker({ current, prefer }: { current?: ModelRef; 
             <SelectTrigger id={p.id} aria-describedby={p["aria-describedby"]}>
               <SelectValue placeholder={t("assistant.model_picker.choose")} />
             </SelectTrigger>
-            <SelectContent>
-              {offered.map((m) => (
-                <SelectItem key={m.model_name} value={m.model_name}>
-                  {m.model_name}
-                  <RecommendedLabel model={m.model_name} />
-                </SelectItem>
-              ))}
-            </SelectContent>
+            <ModelListContent items={offered.map((m) => ({ value: m.model_name, name: m.model_name }))} selected={modelName} isRecommended={isRecommendedBuilderModel} />
           </Select>
         )}
       </Field>

@@ -67,3 +67,8 @@ export function SelectItem({ className, children, ...props }: ComponentProps<typ
     </SelectPrimitive.Item>
   );
 }
+
+/** A group's heading inside a select's list. Not choosable. */
+export function SelectLabel({ className, ...props }: ComponentProps<typeof SelectPrimitive.Label>) {
+  return <SelectPrimitive.Label className={cn("px-2 pt-2 pb-1 text-xs font-semibold text-fg-muted", className)} {...props} />;
+}

@@ -1021,6 +1021,12 @@
       "no": "No",
       "none": "Ninguno",
       "json": "Ver el JSON"
+    },
+    "model_list": {
+      "search": "Buscar modelos",
+      "no_match": "Ningún modelo coincide",
+      "recommended": "Recomendado para construir",
+      "other": "Otros"
     }
   },
   "setup": {

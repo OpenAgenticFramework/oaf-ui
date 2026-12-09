@@ -36,6 +36,9 @@ import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { navigate } from "../../shell/router";
 import { sortedByName } from "../m04/modelOptions";
+import { ModelListContent } from "../m04/ModelListContent";
+import { RUN_INPUT_FIELD } from "./runInput";
+import { modelsKey, PROVIDERS_KEY } from "./catalogue";
 
 /** `listProviders` and `listProviderModels` both take the kernel's page params (1..200). */
 const PAGE = 100;
@@ -48,17 +51,7 @@ const MAX_PAGES = 10;
  */
 const MODEL_PAGES = WALK_MAX_PAGES;
 
-export const PROVIDERS_KEY = ["providers"] as const;
-export const modelsKey = (providerId: string) => ["provider-models", providerId] as const;
 
-/**
- * The field a one-shot agent run's question travels in.
- *
- * `startRun`'s `input` is an open map (`dict[str, Any]` in M09's contract), and this is the one shape
- * on this screen that no contract, ADR or kernel model pins down. It is named once, here, so the day
- * the end-to-end demo settles it there is a single line to change rather than a search.
- */
-export const RUN_INPUT_FIELD = "message";
 
 type Published = { agentId: string; version: number; name: string };
 
@@ -249,13 +242,7 @@ export default function TryAgent() {
               <SelectTrigger id={p.id} aria-describedby={p["aria-describedby"]} aria-invalid={p["aria-invalid"]}>
                 <SelectValue placeholder={t("ds.select.placeholder")} />
               </SelectTrigger>
-              <SelectContent>
-                {sortedByName(models.data ?? [], (model) => model.model_name).map((model) => (
-                  <SelectItem key={model.model_name} value={model.model_name}>
-                    {model.model_name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
+              <ModelListContent items={(models.data ?? []).map((model) => ({ value: model.model_name, name: model.model_name }))} selected={modelName} />
             </Select>
           )}
         </Field>

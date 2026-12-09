@@ -29,7 +29,6 @@ import { TRIGGERS_TAB } from "./screens/m06/TriggersAndApiTab";
 import { TESTS_TAB } from "./screens/m06/TestsPanel";
 import AgentsList from "./screens/m06/AgentsList";
 import { TechnicalLevelProvider } from "./screens/m15/TechnicalLevelProvider";
-import TryAgent from "./screens/m06/TryAgent";
 import PendingActions, { PendingActionPage } from "./screens/m09/PendingActions";
 import RunPage from "./screens/m09/RunPage";
 import RunSettings from "./screens/m09/RunSettings";
@@ -70,6 +69,7 @@ const WorkflowBuilder = lazyRoute(loadWorkflowBuilder);
 // static VALUE import was enough to undo that -- `TestsPanel` took `AGENT_EDIT` from the screen --
 // so the shared actions live in `./screens/m06/profile`. A type-only import never mattered here.
 const AgentProfile = lazyRoute(() => import("./screens/m06/AgentProfile"));
+const TryAgent = lazyRoute(() => import("./screens/m06/TryAgent"));
 const Connections = lazyRoute(() => import("./screens/m05/Connections"));
 // Invites and the sign-up policy (oaf-ui#28): opened rarely, so not part of every first download.
 const People = lazyRoute(() => import("./screens/settings/People"));

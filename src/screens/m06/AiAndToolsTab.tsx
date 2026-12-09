@@ -26,6 +26,7 @@ import { Link } from "../../shell/router";
 import { useProviderModels, useProviders } from "./catalogue";
 import { EngineSettings } from "./EngineSettings";
 import { sortedByName } from "../m04/modelOptions";
+import { ModelListContent } from "../m04/ModelListContent";
 import { TargetConnections } from "../m05/TargetConnections";
 import { HttpConnectionSetting } from "./HttpConnectionSetting";
 import { LimitsSection } from "./LimitsSection";
@@ -189,13 +190,7 @@ function ModelSelect(props: { providerId: string | null; value: string; names: s
           <SelectTrigger id={p.id} aria-describedby={p["aria-describedby"]} aria-invalid={p["aria-invalid"]}>
             <SelectValue placeholder={t("ds.select.placeholder")} />
           </SelectTrigger>
-          <SelectContent>
-            {props.names.map((name) => (
-              <SelectItem key={name} value={name}>
-                {name}
-              </SelectItem>
-            ))}
-          </SelectContent>
+          <ModelListContent items={props.names.map((name) => ({ value: name, name }))} selected={props.value} />
         </Select>
       )}
     </Field>
