@@ -145,6 +145,20 @@ export const CALLBACK_PATH = "/auth/callback";
 /** The paths a signed-out visitor may reach. Anything else shows the sign-in screen. */
 export const SIGNED_OUT_PATHS = ["/sign-in", "/sign-up", "/verify-email", "/reset-password", CALLBACK_PATH] as const;
 
+/**
+ * The paths oaf-api puts in its emails (M01: `<UI origin>/auth/verify-email#token=…` and
+ * `/auth/reset-password#token=…`), read as the screens that use them. Without this a mailed link
+ * opened the sign-in form and the token was never spent.
+ */
+const EMAILED_PATHS: Record<string, string> = {
+  "/auth/verify-email": "/verify-email",
+  "/auth/reset-password": "/reset-password",
+};
+
+export function routePath(path: string): string {
+  return EMAILED_PATHS[path] ?? path;
+}
+
 function SignedOutRoutes({ path, notice }: { path: string; notice?: ApiErrorBody }) {
   if (path === "/sign-up") return <SignUp />;
   // The link an invite carries (oaf-ui#28): signed out, it is the sign-up form with its token.
@@ -178,7 +192,7 @@ function CallbackRoute({ login, signedIn }: { login: FragmentLogin; signedIn: bo
 
 export function Routes({ session, apiBaseUrl }: { session: SessionHolder; apiBaseUrl: string }) {
   const t = useT();
-  const path = usePath();
+  const path = routePath(usePath());
   const [booted, setBooted] = useState(false);
   const [login, setLogin] = useState<FragmentLogin>({ outcome: "no_code" });
   /** What the signed-out screens have to tell the person: a session that ended, or a login that failed. */
