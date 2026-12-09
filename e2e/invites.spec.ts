@@ -34,6 +34,7 @@ test("an admin invites someone and gets a link that opens this UI's invite page"
   const link = page.getByRole("textbox", { name: "Invite link" });
   await expect(link).toHaveValue(/\/auth\/invitation#token=/);
   expect(new URL(await link.inputValue()).origin).toBe(new URL(page.url()).origin);
+  await expect(page.getByRole("textbox", { name: "Invite code" })).toHaveValue(/^[0-9A-Z]{4}-[0-9A-Z]{4}$/);
   await expect(page.getByRole("region", { name: "Waiting to join" }).getByRole("cell", { name: "nina@example.test", exact: true })).toBeVisible();
 });
 
@@ -50,7 +51,7 @@ for (const theme of ["light", "dark"] as const) {
     await visitPeople(page, `&theme=${theme}`);
     await page.getByLabel("Email").fill("nina@example.test");
     await page.getByRole("button", { name: "Send invite" }).click();
-    await expect(page.getByRole("textbox", { name: "Invite link" })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Invite code" })).toBeVisible();
     await inTheme(page, theme);
     await settled(page);
     expect(await axe(page), `${theme} /settings/people`).toEqual([]);

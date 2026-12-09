@@ -829,6 +829,7 @@
                 "type": "null"
               }
             ],
+            "description": "The input the agent declares: a JSON Schema whose top level is an object, or `null` for an agent that needs none. **An installation may have input schemas turned off, and then a non-null value is refused with `agent.setting_unsupported` whose `details.reason` is `installation_setting_off` and whose `details.flag` names the setting its operator turns on.** That refusal is the installation's, not the engine's: it names no engine, and picking another engine does not lift it. The same code with no `details.reason` only rules this out: it is either the engine's own refusal or a stored value the platform cannot read.",
             "title": "Input Schema"
           },
           "long_lived": {
@@ -2676,6 +2677,32 @@
         "title": "AssertionResult",
         "type": "object"
       },
+      "AssignTo": {
+        "additionalProperties": false,
+        "description": "One agent or workflow of ``createConnection``'s ``assign_to``: the kernel's\n``AssignmentTarget``, bounded as the stored row is.",
+        "properties": {
+          "target_id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Target Id",
+            "type": "string"
+          },
+          "target_kind": {
+            "enum": [
+              "agent",
+              "workflow"
+            ],
+            "title": "Target Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target_kind",
+          "target_id"
+        ],
+        "title": "AssignTo",
+        "type": "object"
+      },
       "AssistantBuild": {
         "description": "One build in progress: its draft, or ``waiting`` on the person with nothing created yet.",
         "properties": {
@@ -2752,6 +2779,18 @@
               }
             ],
             "title": "Changed By"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
           }
         },
         "title": "AssistantSettings",
@@ -4301,9 +4340,10 @@
         "type": "object"
       },
       "ConnectionTest": {
-        "description": "``testConnection``'s answer when the test passed. A failed test is\n``connection.test_failed``, whatever made it fail (R18).",
+        "description": "``testConnection``'s answer when nothing failed. A failed test is\n``connection.test_failed``, whatever made it fail (R18).\n\n``ok`` is true only when the key was checked and accepted. When the service answered the test\nrequest without the key as well, nothing says the key works: ``ok`` is false and\n``reason_code`` is ``key_not_checked`` (OpenAgenticFramework#757).",
         "properties": {
           "ok": {
+            "description": "True only when the service accepted the key on the test request.",
             "title": "Ok",
             "type": "boolean"
           },
@@ -4316,6 +4356,7 @@
                 "type": "null"
               }
             ],
+            "description": "null when the key was checked and accepted; `key_not_checked` when the service answered the test request without the key too, so the key was not checked.",
             "title": "Reason Code"
           }
         },
@@ -4670,6 +4711,21 @@
         "additionalProperties": false,
         "description": "``createConnection``'s body. ``team_id`` (team sharing) is deferred, so it is not accepted\nhere rather than accepted and ignored.",
         "properties": {
+          "assign_to": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AssignTo"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assign To"
+          },
           "kind": {
             "maxLength": 60,
             "minLength": 1,
@@ -6887,6 +6943,30 @@
         "title": "InstallationVersion",
         "type": "object"
       },
+      "InvitationCodeRequest": {
+        "description": "The one-time code `createInvitation` returns on an install with no email delivery, typed at\nthe invited person's first sign-in with the email and password they signed up with. It\nverifies the email and accepts the invitation as the verification link would. Accepted\ncase-insensitively, with or without the dash.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "password": {
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password",
+          "code"
+        ],
+        "title": "InvitationCodeRequest",
+        "type": "object"
+      },
       "InvitationPage": {
         "description": "``listInvitations``'s response. Named for the same reason as ``MemberPage``.",
         "properties": {
@@ -6917,6 +6997,17 @@
       },
       "InvitationView": {
         "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
           "email": {
             "title": "Email",
             "type": "string"
@@ -12012,6 +12103,154 @@
           "model"
         ],
         "title": "Ready",
+        "type": "object"
+      },
+      "RecipeIndexEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "title"
+        ],
+        "title": "RecipeIndexEntry",
+        "type": "object"
+      },
+      "RecipeKind": {
+        "additionalProperties": false,
+        "description": "A kind a recipe names, with the catalogue's own description of it (``None``: the kind\nstates none).",
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "description"
+        ],
+        "title": "RecipeKind",
+        "type": "object"
+      },
+      "RecipeMatch": {
+        "additionalProperties": false,
+        "description": "One answered recipe: the recipe, and its kinds as the installed catalogue describes them.",
+        "properties": {
+          "example": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkflowGraph"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/RecipeKind"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "limits": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Limits",
+            "type": "array"
+          },
+          "node_kinds": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Node Kinds",
+            "type": "array"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "tools": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tools",
+            "type": "array"
+          },
+          "use_when": {
+            "title": "Use When",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "use_when",
+          "node_kinds",
+          "kinds",
+          "tools",
+          "steps",
+          "limits",
+          "example"
+        ],
+        "title": "RecipeMatch",
+        "type": "object"
+      },
+      "RecipeSearch": {
+        "additionalProperties": false,
+        "description": "``listRecipes``'s answer: the matches, best first, and every recipe's slug and title.",
+        "properties": {
+          "index": {
+            "items": {
+              "$ref": "#/components/schemas/RecipeIndexEntry"
+            },
+            "title": "Index",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RecipeMatch"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "index"
+        ],
+        "title": "RecipeSearch",
         "type": "object"
       },
       "RecoveryBody": {
@@ -22915,6 +23154,54 @@
         "summary": "confirmEmailVerification"
       }
     },
+    "/v1/auth/invitation-code": {
+      "post": {
+        "operationId": "confirmInvitationCode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvitationCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailVerificationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it."
+          }
+        },
+        "summary": "confirmInvitationCode"
+      }
+    },
     "/v1/auth/login/complete": {
       "post": {
         "operationId": "completeLogin",
@@ -24607,6 +24894,153 @@
           }
         },
         "summary": "List Connection Assignments",
+        "tags": [
+          "tools"
+        ]
+      }
+    },
+    "/v1/connections/{connection_id}/assignments/{target_kind}/{target_id}": {
+      "delete": {
+        "description": "Stop one agent or workflow using a restricted connection, from its next call (item 5).\nAs ``assignConnection``, and nothing on the target. Idempotent.",
+        "operationId": "unassignConnection",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "maxLength": 80,
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "target_kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "agent",
+                "workflow"
+              ],
+              "title": "Target Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "maxLength": 80,
+              "minLength": 1,
+              "title": "Target Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it."
+          }
+        },
+        "summary": "Unassign Connection",
+        "tags": [
+          "tools"
+        ]
+      },
+      "put": {
+        "description": "Let one agent or workflow use a restricted connection (OpenAgenticFramework#671 item\n7, release 2): a signed-in person, the connection's creator or a workspace admin, who may\nedit the target. Idempotent: an assignment that exists is answered as it is.",
+        "operationId": "assignConnection",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "maxLength": 80,
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "target_kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "agent",
+                "workflow"
+              ],
+              "title": "Target Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "target_id",
+            "required": true,
+            "schema": {
+              "maxLength": 80,
+              "minLength": 1,
+              "title": "Target Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionAssignment"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it."
+          }
+        },
+        "summary": "Assign Connection",
         "tags": [
           "tools"
         ]
@@ -31185,6 +31619,73 @@
         ]
       }
     },
+    "/v1/recipes": {
+      "get": {
+        "description": "Recipes for a task in plain words: which node kinds and tools to combine, the steps in\norder, the limits and a minimal example, best first; ``index`` lists every recipe\n(OpenAgenticFramework#743).",
+        "operationId": "listRecipes",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 3,
+              "maximum": 10,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeSearch"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it."
+          }
+        },
+        "summary": "List Recipes",
+        "tags": [
+          "workflows"
+        ]
+      }
+    },
     "/v1/requested-support-grants": {
       "get": {
         "operationId": "listRequestedSupportGrants",
@@ -35269,7 +35770,7 @@
             "description": "Successful Response",
             "headers": {
               "ETag": {
-                "description": "The draft revision and the edit lock. Send it back as `If-Match` on a write (only its revision is compared there).",
+                "description": "The draft revision, the edit lock and the latest test. Send it back as `If-Match` on a write (only its revision is compared there).",
                 "schema": {
                   "type": "string"
                 }
@@ -35392,7 +35893,7 @@
             "description": "Successful Response",
             "headers": {
               "ETag": {
-                "description": "The draft revision and the edit lock. Send it back as `If-Match` on a write (only its revision is compared there).",
+                "description": "The draft revision, the edit lock and the latest test. Send it back as `If-Match` on a write (only its revision is compared there).",
                 "schema": {
                   "type": "string"
                 }
@@ -35403,7 +35904,7 @@
             "description": "The workflow has not changed since the revision in `If-None-Match`.",
             "headers": {
               "ETag": {
-                "description": "The draft revision and the edit lock. Send it back as `If-Match` on a write (only its revision is compared there).",
+                "description": "The draft revision, the edit lock and the latest test. Send it back as `If-Match` on a write (only its revision is compared there).",
                 "schema": {
                   "type": "string"
                 }
@@ -35506,7 +36007,7 @@
             "description": "Successful Response",
             "headers": {
               "ETag": {
-                "description": "The draft revision and the edit lock. Send it back as `If-Match` on a write (only its revision is compared there).",
+                "description": "The draft revision, the edit lock and the latest test. Send it back as `If-Match` on a write (only its revision is compared there).",
                 "schema": {
                   "type": "string"
                 }
@@ -35578,7 +36079,7 @@
             "description": "Successful Response",
             "headers": {
               "ETag": {
-                "description": "The draft revision and the edit lock. Send it back as `If-Match` on a write (only its revision is compared there).",
+                "description": "The draft revision, the edit lock and the latest test. Send it back as `If-Match` on a write (only its revision is compared there).",
                 "schema": {
                   "type": "string"
                 }
@@ -35988,7 +36489,7 @@
             "description": "Successful Response",
             "headers": {
               "ETag": {
-                "description": "The draft revision and the edit lock. Send it back as `If-Match` on a write (only its revision is compared there).",
+                "description": "The draft revision, the edit lock and the latest test. Send it back as `If-Match` on a write (only its revision is compared there).",
                 "schema": {
                   "type": "string"
                 }
@@ -36360,7 +36861,7 @@
             "description": "Successful Response",
             "headers": {
               "ETag": {
-                "description": "The draft revision and the edit lock. Send it back as `If-Match` on a write (only its revision is compared there).",
+                "description": "The draft revision, the edit lock and the latest test. Send it back as `If-Match` on a write (only its revision is compared there).",
                 "schema": {
                   "type": "string"
                 }

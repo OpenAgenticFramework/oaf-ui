@@ -1057,6 +1057,9 @@ export class FakeApi {
     token: string;
     /** The workspace the invite is for; a planted row may leave it out. */
     workspace_name?: string;
+    /** The one-time code made when the server cannot send email, and wrong tries against it. */
+    code?: string;
+    code_guesses?: number;
   }[] = [];
   /** The sign-up domains `getSignUpPolicy` answers with; the mode is `signInOptions.sign_up`. */
   signUpDomains: string[] = [];
@@ -1858,6 +1861,28 @@ export class FakeApi {
           }
           if (account?.invitation_token) return json({ workspace: null, invitation_error: "auth.invitation_invalid" });
           return json({ workspace: { membership_id: this.me.membership_id, state: "active" } });
+        }
+        case "POST /v1/auth/invitation-code": {
+          // confirmInvitationCode: one refusal for every miss, a try counted only once the password
+          // matched, five wrong tries and the code is spent; then the address is confirmed and the
+          // invite accepted, as the emailed link would.
+          const body = req.body as { email: string; password: string; code: string };
+          const refuse = () => errorResponse(400, "auth.invitation_code_invalid");
+          if (this.verificationDelivery !== "not_configured") return refuse();
+          const account = this.accounts.get(body.email);
+          if (!account || account.verified || account.password !== body.password || !account.invitation_token) return refuse();
+          const row = this.invitationRows.find((r) => r.token === account.invitation_token);
+          if (!row?.code) return refuse();
+          row.code_guesses = (row.code_guesses ?? 0) + 1;
+          if (row.code_guesses > 5) return refuse();
+          const typed = body.code.toUpperCase().replace(/[\s-]/g, "");
+          if (typed !== row.code.replace("-", "")) return refuse();
+          account.verified = true;
+          if (row.state === "pending" && Date.parse(row.expires_at) > this.clockAt) {
+            this.acceptInvitationRow(row);
+            return json({});
+          }
+          return json({ invitation_error: "auth.invitation_invalid" });
         }
         case "POST /v1/auth/invitations": // not published; here so an unknown auth path still 404s
           return errorResponse(404, "request.not_found");
@@ -3965,10 +3990,12 @@ export class FakeApi {
       const id = `inv_${this.invitationRows.length + 1}`;
       const token = `tok_${id}`;
       const workspace_name = this.tenants[this.me.membership_id]?.name;
-      const row = { invitation_id: id, email, role, team_ids: body?.team_ids ?? [], state: "pending" as const, expires_at: new Date(this.clockAt + 7 * 86_400_000).toISOString(), token, workspace_name };
+      const noEmail = this.verificationDelivery === "not_configured";
+      const code = noEmail ? `K7P2-${String(this.invitationRows.length + 1).padStart(4, "0")}` : undefined;
+      const row = { invitation_id: id, email, role, team_ids: body?.team_ids ?? [], state: "pending" as const, expires_at: new Date(this.clockAt + 7 * 86_400_000).toISOString(), token, workspace_name, code, code_guesses: 0 };
       this.invitationRows.push(row);
       this.invitations.set(token, { email, used: false });
-      return json({ ...invitationView(row), link: this.verificationDelivery === "not_configured" ? `/auth/invitation#token=${token}` : null }, 201);
+      return json({ ...invitationView(row), link: noEmail ? `/auth/invitation#token=${token}` : null, code: code ?? null }, 201);
     }
     const one = /^\/v1\/invitations\/([^/]+)$/.exec(path);
     if (one && req.method === "DELETE") {

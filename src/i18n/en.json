@@ -14,7 +14,11 @@
       "with_google": "Continue with Google",
       "with_microsoft": "Continue with Microsoft",
       "with_oidc": "Continue with single sign-on",
-      "or": "or, with your password"
+      "or": "or, with your password",
+      "code_title": "Got an invite code?",
+      "code_body": "If the person who invited you gave you a code, enter it to confirm your email.",
+      "code_label": "Invite code",
+      "code_submit": "Confirm and sign in"
     },
     "second_factor": {
       "title": "Enter your verification code",
@@ -403,7 +407,10 @@
       "revoke_title": "Take back this invite?",
       "revoke_body": "The link sent to {email} will stop working.",
       "keep": "Keep it",
-      "card_body": "Invite people to this workspace and see who is still invited."
+      "card_body": "Invite people to this workspace and see who is still invited.",
+      "code_label": "Invite code",
+      "code_body": "They type this code the first time they sign in. Send it a different way than the link, for example in a chat message.",
+      "copy_code": "Copy code"
     }
   },
   "connections": {
@@ -689,7 +696,8 @@
       "weak_password": "Choose a longer password.",
       "already_member": "This person is already a member of the workspace.",
       "role_too_high": "You cannot give a role higher than your own.",
-      "team_not_found": "Team not found."
+      "team_not_found": "Team not found.",
+      "invitation_code_invalid": "That code did not work. Check the email, password and code, or ask for a new invite."
     },
     "git": {
       "checkout_failed": "The repository could not be checked out for the run.",

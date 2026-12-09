@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderScreen, renderSignedIn } from "../harness";
+import SignIn from "../m01/SignIn";
 import SignUp from "../m01/SignUp";
 import VerifyEmail from "../m01/VerifyEmail";
 import People from "./People";
@@ -33,6 +34,9 @@ test("on a server with no email the admin gets the whole invite link to pass on"
 
   const link = await within(section).findByRole("textbox", { name: "Invite link" });
   expect(link).toHaveValue(`${window.location.origin}/auth/invitation#token=tok_inv_1`);
+  // And the code to pass on with it, for confirming the address at first sign-in.
+  expect(within(section).getByRole("textbox", { name: "Invite code" })).toHaveValue("K7P2-0001");
+  expect(within(section).getByText(/Send it a different way than the link/)).toBeVisible();
   expect(fake.requestsTo("/v1/invitations", "POST")[0].body).toEqual({ email: "nina@example.test", role: "builder" });
   // And the person now waits in the list.
   const pending = screen.getByRole("region", { name: "Waiting to join" });
@@ -48,6 +52,7 @@ test("on a server that sends email the admin is told it went, and no link is sho
 
   expect(await within(section).findByRole("status")).toHaveTextContent("Invite sent to nina@example.test.");
   expect(within(section).queryByRole("textbox", { name: "Invite link" })).toBeNull();
+  expect(within(section).queryByRole("textbox", { name: "Invite code" })).toBeNull();
 });
 
 test("an admin cannot pick a role above their own", async () => {
@@ -129,6 +134,103 @@ test("the link an admin copies opens the sign-up form, and signing up sends its 
   expect(invited.invitationRows[0].state).toBe("accepted");
   // And she is now a member of the workspace the admin invited her to.
   expect(invited.memberships.find((m) => m.membership_id === "mem_inv_1")).toMatchObject({ workspace_name: "Acme", role: "builder", state: "active" });
+});
+
+/** Invite on a no-email server, sign up from the link, and answer the code the admin was shown. */
+async function invitedAndSignedUp(): Promise<{ fake: FakeApi; code: string; user: ReturnType<typeof userEvent.setup> }> {
+  const fake = admin();
+  fake.verificationDelivery = "not_configured";
+  fake.signInOptions = { methods: ["password"], sign_up: "invite_only" };
+  const admins = await renderSignedIn(fake, () => <People />);
+  const user = userEvent.setup();
+  const section = await invite(user, "nina@example.test");
+  const link = new URL(((await within(section).findByRole("textbox", { name: "Invite link" })) as HTMLInputElement).value);
+  const code = (within(section).getByRole("textbox", { name: "Invite code" }) as HTMLInputElement).value;
+  admins.unmount();
+  window.history.replaceState(null, "", `${link.pathname}${link.hash}`);
+  const form = renderScreen(fake, () => <SignUp tokenName="token" />);
+  await user.type(await screen.findByLabelText("Your name"), "Nina");
+  await user.type(screen.getByLabelText("Email"), "nina@example.test");
+  await user.click(screen.getByLabelText("Password"));
+  await user.paste("a long enough password");
+  await user.click(screen.getByLabelText("Confirm password"));
+  await user.paste("a long enough password");
+  await user.click(screen.getByRole("button", { name: "Create account" }));
+  await waitFor(() => expect(fake.signUps).toHaveLength(1));
+  form.unmount();
+  return { fake, code, user };
+}
+
+async function signInAs(user: ReturnType<typeof userEvent.setup>, fake: FakeApi, password: string) {
+  window.history.replaceState(null, "", "/sign-in");
+  renderScreen(fake, () => <SignIn />);
+  await user.type(await screen.findByLabelText("Email"), "nina@example.test");
+  await user.type(screen.getByLabelText("Password"), password);
+  await user.click(screen.getByRole("button", { name: "Sign in" }));
+}
+
+test("on a server with no email, the code the admin passed on confirms the address at first sign-in", async () => {
+  const { fake, code, user } = await invitedAndSignedUp();
+  await signInAs(user, fake, "a long enough password");
+
+  // The first try is refused as unconfirmed, and the code field is offered beside it.
+  expect(await screen.findByRole("alert")).toHaveTextContent("Confirm your email address first.");
+  await user.type(screen.getByLabelText("Invite code"), code.toLowerCase().replace("-", ""));
+  await user.click(screen.getByRole("button", { name: "Confirm and sign in" }));
+
+  // Signed in for real: the page went home, which only a held session does.
+  await waitFor(() => expect(window.location.pathname).toBe("/"));
+  expect(fake.me.email).toBe("nina@example.test");
+  expect(fake.requestsTo("/v1/auth/invitation-code")[0].body).toEqual({ email: "nina@example.test", password: "a long enough password", code: code.toLowerCase().replace("-", "") });
+  expect(fake.invitationRows[0].state).toBe("accepted");
+  expect(fake.memberships.find((m) => m.membership_id === "mem_inv_1")).toMatchObject({ role: "builder", state: "active" });
+});
+
+test("when signing in fails right after the code worked, the password is not left in the form", async () => {
+  const { fake, code, user } = await invitedAndSignedUp();
+  await signInAs(user, fake, "a long enough password");
+  await user.type(await screen.findByLabelText("Invite code"), code);
+  fake.failNext("POST", "/v1/auth/login/password", 503, "platform.unavailable");
+  await user.click(screen.getByRole("button", { name: "Confirm and sign in" }));
+
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(fake.accounts.get("nina@example.test")?.verified).toBe(true);
+  expect(screen.getByLabelText("Password")).toHaveValue("");
+});
+
+test("a wrong invite code is refused and nobody joins", async () => {
+  const { fake, user } = await invitedAndSignedUp();
+  await signInAs(user, fake, "a long enough password");
+
+  await user.type(await screen.findByLabelText("Invite code"), "AAAA-AAAA");
+  await user.click(screen.getByRole("button", { name: "Confirm and sign in" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("That code did not work.");
+  // The password stays for another try at the code.
+  expect(screen.getByLabelText("Password")).toHaveValue("a long enough password");
+  expect(fake.invitationRows[0].state).toBe("pending");
+  expect(fake.accounts.get("nina@example.test")?.verified).toBe(false);
+});
+
+test("a wrong password never offers the code field", async () => {
+  const { fake, user } = await invitedAndSignedUp();
+  await signInAs(user, fake, "not her password at all");
+
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(screen.queryByLabelText("Invite code")).toBeNull();
+});
+
+test("a code for an invite taken back confirms the address and says nobody joined", async () => {
+  const { fake, code, user } = await invitedAndSignedUp();
+  fake.invitationRows[0].state = "revoked";
+  await signInAs(user, fake, "a long enough password");
+
+  await user.type(await screen.findByLabelText("Invite code"), code);
+  await user.click(screen.getByRole("button", { name: "Confirm and sign in" }));
+
+  expect(await screen.findByRole("status")).toHaveTextContent("The invite could no longer be used");
+  expect(fake.accounts.get("nina@example.test")?.verified).toBe(true);
+  expect(fake.memberships.find((m) => m.membership_id === "mem_inv_1")).toBeUndefined();
 });
 
 test("a link that was taken back is no longer offered", async () => {

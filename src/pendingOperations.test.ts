@@ -17,14 +17,7 @@ import ts from "typescript";
 import { expect, test } from "vitest";
 
 /** `"METHOD /v1/path"` → why a reachable screen may call it although the API does not publish it. */
-const ALLOWED: Record<string, string> = {
-  // OpenAgenticFramework#671 slice 1c (oaf-api#710). Offered only when a connection's view says
-  // `may_assign`, which only an API carrying these two answers true: against the pinned one every
-  // connection is unrestricted, the page says so, and neither is reachable. Both go when the pin
-  // moves to oaf-api#710's merge.
-  "PUT /v1/connections/{connection_id}/assignments/{target_kind}/{target_id}": "oaf-api#710: offered only on may_assign, which the pinned API never answers",
-  "DELETE /v1/connections/{connection_id}/assignments/{target_kind}/{target_id}": "oaf-api#710: offered only on may_assign, which the pinned API never answers",
-};
+const ALLOWED: Record<string, string> = {};
 
 const VERBS = ["GET", "PUT", "POST", "PATCH", "DELETE"];
 
