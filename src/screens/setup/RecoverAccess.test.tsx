@@ -82,6 +82,22 @@ test("a refused recovery link says so and gives the command for a new one", asyn
   expect(screen.getByRole("link", { name: "Sign in" })).toBeVisible();
 });
 
+test("the email field says whose email to use, and a wrong one says the link is used up", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  fake.printRecoveryLink();
+  atRecoveryLink();
+  renderScreen(fake, () => <SetupWizard />);
+
+  await screen.findByRole("heading", { name: "Recover operator access" });
+  expect(screen.getByText(en.setup.recovery.email_hint)).toBeVisible();
+  const user = await fillForm("someone-else@example.com", NEW_PASSWORD);
+  await user.click(screen.getByRole("button", { name: "Reset password and continue" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(en.setup.recovery.wrong_email);
+  expect(screen.getByText("oaf-admin setup-link")).toBeVisible();
+  expect(screen.queryByLabelText("New password")).toBeNull();
+});
+
 test("the password is not reset while the two passwords differ", async () => {
   const fake = new FakeApi({ signedIn: false });
   fake.printRecoveryLink();

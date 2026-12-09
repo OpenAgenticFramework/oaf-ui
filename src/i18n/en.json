@@ -1115,6 +1115,8 @@
       "title": "Recover operator access",
       "body": "Set a new password for this server's operator. Every session of that account is signed out, and two-factor verification has to be set up again.",
       "email": "Operator's email",
+      "email_hint": "Use the email of this server's operator: the account that finished setup. A wrong email uses up this link.",
+      "wrong_email": "No operator has that email, so this link is now used up. Print a new link and use the email of the account that finished setup.",
       "password": "New password",
       "submit": "Reset password and continue",
       "new_link": "Run this command on the server to print a new link."
