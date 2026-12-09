@@ -9,6 +9,11 @@
  * visitor can read, and the server's to give. **The password form is drawn whatever it says**,
  * including when the read fails: that read is advisory, and a moment's trouble must not take away
  * the one door that works on every installation.
+ *
+ * **An unconfirmed address can be confirmed here with an invite code** (`confirmInvitationCode`). On
+ * a server that cannot send email, the admin who invited the person passes on a one-time code; the
+ * first sign-in answers `auth.email_not_verified`, and the code field appears beside it. The
+ * password is kept for that one step, because the code is checked together with it.
  */
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -60,6 +65,7 @@ export function useSignInOptions() {
 
 export default function SignIn({ notice }: { notice?: ApiErrorBody }) {
   const t = useT();
+  const client = useApi();
   const session = useSessionHolder();
   const options = useSignInOptions();
   const [email, setEmail] = useState("");
@@ -69,6 +75,11 @@ export default function SignIn({ notice }: { notice?: ApiErrorBody }) {
   /** The attempt stopped for a second factor: the challenge screen answers it, in place of this one. */
   const [secondFactor, setSecondFactor] = useState(false);
   const [tried, setTried] = useState(false);
+  const [code, setCode] = useState("");
+  /** The address is not confirmed yet: the invite code field is offered. */
+  const [unconfirmed, setUnconfirmed] = useState(false);
+  /** The code confirmed the address but the invite itself could no longer be used. */
+  const [inviteRefused, setInviteRefused] = useState(false);
   const providers = REDIRECT_PROVIDERS.filter((provider) => options.data?.methods.includes(provider));
 
   // A notice from the root (a session that ended) stands until the person tries again, and is
@@ -90,7 +101,37 @@ export default function SignIn({ notice }: { notice?: ApiErrorBody }) {
       // they went to instead.
       else if (result === "signed_in") navigate("/");
     } catch (thrown) {
+      const body = asErrorBody(thrown);
+      const notConfirmed = body.error.code === "auth.email_not_verified";
+      // Kept only for the code step, which checks it again with the code.
+      if (!notConfirmed) setPassword("");
+      setUnconfirmed(notConfirmed);
+      setError(body);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirmWithCode = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const { data, error: refused } = await client.POST("/v1/auth/invitation-code", { body: { email, password, code } });
+      if (!data) throw refused;
+      setUnconfirmed(false);
+      setCode("");
+      if (data.invitation_error) {
+        // The address is confirmed, but the invite could no longer be used: say so, and sign-in is
+        // left to the person rather than landing them in no workspace.
+        setPassword("");
+        setInviteRefused(true);
+        return;
+      }
+      const result = await session.signInWithPassword(email, password);
       setPassword("");
+      if (result === "second_factor") setSecondFactor(true);
+      else if (result === "signed_in") navigate("/");
+    } catch (thrown) {
       setError(asErrorBody(thrown));
     } finally {
       setBusy(false);
@@ -119,6 +160,11 @@ export default function SignIn({ notice }: { notice?: ApiErrorBody }) {
   return (
     <SignedOutFrame title={t("auth.sign_in.title")}>
       {shown && <ApiErrorMessage error={shown} />}
+      {inviteRefused && (
+        <p role="status" className="text-sm text-fg">
+          {t("auth.verify.invite_refused_body")}
+        </p>
+      )}
       {providers.length > 0 && (
         <div className="grid gap-2">
           {providers.map((provider) => (
@@ -162,6 +208,26 @@ export default function SignIn({ notice }: { notice?: ApiErrorBody }) {
           {t("auth.sign_in.submit")}
         </Button>
       </Form>
+      {unconfirmed && (
+        <Form
+          aria-labelledby="sign-in-code"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!busy && code.trim() && password) void confirmWithCode();
+          }}
+        >
+          <h2 id="sign-in-code" className="text-base font-semibold">
+            {t("auth.sign_in.code_title")}
+          </h2>
+          <p className="text-sm text-fg-muted">{t("auth.sign_in.code_body")}</p>
+          <Field label={t("auth.sign_in.code_label")}>
+            {(p) => <Input {...p} autoComplete="one-time-code" spellCheck={false} className="font-mono" value={code} onChange={(e) => setCode(e.target.value)} />}
+          </Field>
+          <Button type="submit" disabled={busy || !code.trim() || !password}>
+            {t("auth.sign_in.code_submit")}
+          </Button>
+        </Form>
+      )}
       <Link href="/reset-password" className="w-fit text-sm text-accent underline underline-offset-4">
         {t("auth.sign_in.forgot")}
       </Link>

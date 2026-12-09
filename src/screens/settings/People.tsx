@@ -11,7 +11,8 @@
  *
  * **The link is shown only when the server cannot send email.** That is when the service returns
  * it, and then the admin has to pass it on themselves. It is shown once, with a copy button, because
- * the list never carries it again.
+ * the list never carries it again. Beside it is a one-time code: email cannot confirm the person's
+ * address on such a server, so they type the code at their first sign-in instead.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy } from "lucide-react";
@@ -154,6 +155,7 @@ function Made({ invitation }: { invitation: Invitation }) {
           {copied ? t("settings.people.copied") : t("settings.people.copy")}
         </Button>
       </div>
+      {invitation.code && <InviteCode code={invitation.code} />}
       <p className="text-xs text-fg-muted">{t("settings.people.link_once")}</p>
     </div>
   );
@@ -170,6 +172,24 @@ function usePendingInvites() {
         return data;
       }),
   });
+}
+
+/** The one-time code the invited person types at their first sign-in, on a server without email. */
+function InviteCode({ code }: { code: string }) {
+  const t = useT();
+  const [copied, copy] = useCopy();
+  return (
+    <div className="grid gap-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <Input readOnly aria-label={t("settings.people.code_label")} value={code} className="font-mono sm:w-40" onFocus={(e) => e.target.select()} />
+        <Button variant="secondary" onClick={() => void copy(code)}>
+          <Copy aria-hidden />
+          {copied ? t("settings.people.copied") : t("settings.people.copy_code")}
+        </Button>
+      </div>
+      <p className="text-sm text-fg">{t("settings.people.code_body")}</p>
+    </div>
+  );
 }
 
 function PendingInvites({ onTakenBack }: { onTakenBack(id: string): void }) {

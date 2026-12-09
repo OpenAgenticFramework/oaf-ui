@@ -1081,6 +1081,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/invitation-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** confirmInvitationCode */
+        post: operations["confirmInvitationCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/login/complete": {
         parameters: {
             query?: never;
@@ -1540,6 +1557,33 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/connections/{connection_id}/assignments/{target_kind}/{target_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Assign Connection
+         * @description Let one agent or workflow use a restricted connection (OpenAgenticFramework#671 item
+         *     7, release 2): a signed-in person, the connection's creator or a workspace admin, who may
+         *     edit the target. Idempotent: an assignment that exists is answered as it is.
+         */
+        put: operations["assignConnection"];
+        post?: never;
+        /**
+         * Unassign Connection
+         * @description Stop one agent or workflow using a restricted connection, from its next call (item 5).
+         *     As ``assignConnection``, and nothing on the target. Idempotent.
+         */
+        delete: operations["unassignConnection"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3209,6 +3253,28 @@ export interface paths {
         put?: never;
         /** Test Provider */
         post: operations["testProvider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recipes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Recipes
+         * @description Recipes for a task in plain words: which node kinds and tools to combine, the steps in
+         *     order, the limits and a minimal example, best first; ``index`` lists every recipe
+         *     (OpenAgenticFramework#743).
+         */
+        get: operations["listRecipes"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4902,7 +4968,10 @@ export interface components {
              * @description seconds
              */
             idle_pause?: number | null;
-            /** Input Schema */
+            /**
+             * Input Schema
+             * @description The input the agent declares: a JSON Schema whose top level is an object, or `null` for an agent that needs none. **An installation may have input schemas turned off, and then a non-null value is refused with `agent.setting_unsupported` whose `details.reason` is `installation_setting_off` and whose `details.flag` names the setting its operator turns on.** That refusal is the installation's, not the engine's: it names no engine, and picking another engine does not lift it. The same code with no `details.reason` only rules this out: it is either the engine's own refusal or a stored value the platform cannot read.
+             */
             input_schema?: {
                 [key: string]: unknown;
             } | null;
@@ -5731,6 +5800,20 @@ export interface components {
             reason_key?: ("testformat.field_mismatch" | "testformat.text_missing" | "testformat.schema_mismatch" | "testformat.reviewer_failed" | "testformat.reviewer_unavailable") | null;
         };
         /**
+         * AssignTo
+         * @description One agent or workflow of ``createConnection``'s ``assign_to``: the kernel's
+         *     ``AssignmentTarget``, bounded as the stored row is.
+         */
+        AssignTo: {
+            /** Target Id */
+            target_id: string;
+            /**
+             * Target Kind
+             * @enum {string}
+             */
+            target_kind: "agent" | "workflow";
+        };
+        /**
          * AssistantBuild
          * @description One build in progress: its draft, or ``waiting`` on the person with nothing created yet.
          */
@@ -5766,6 +5849,8 @@ export interface components {
             changed_at?: string | null;
             /** Changed By */
             changed_by?: string | null;
+            /** Ends At */
+            ends_at?: string | null;
         };
         /**
          * AssistantSettingsIn
@@ -6470,13 +6555,23 @@ export interface components {
         };
         /**
          * ConnectionTest
-         * @description ``testConnection``'s answer when the test passed. A failed test is
+         * @description ``testConnection``'s answer when nothing failed. A failed test is
          *     ``connection.test_failed``, whatever made it fail (R18).
+         *
+         *     ``ok`` is true only when the key was checked and accepted. When the service answered the test
+         *     request without the key as well, nothing says the key works: ``ok`` is false and
+         *     ``reason_code`` is ``key_not_checked`` (OpenAgenticFramework#757).
          */
         ConnectionTest: {
-            /** Ok */
+            /**
+             * Ok
+             * @description True only when the service accepted the key on the test request.
+             */
             ok: boolean;
-            /** Reason Code */
+            /**
+             * Reason Code
+             * @description null when the key was checked and accepted; `key_not_checked` when the service answered the test request without the key too, so the key was not checked.
+             */
             reason_code: string | null;
         };
         /**
@@ -6639,6 +6734,8 @@ export interface components {
          *     here rather than accepted and ignored.
          */
         CreateConnectionRequest: {
+            /** Assign To */
+            assign_to?: components["schemas"]["AssignTo"][] | null;
             /** Kind */
             kind: string;
             /** Name */
@@ -7551,6 +7648,21 @@ export interface components {
             latest?: string | null;
         };
         /**
+         * InvitationCodeRequest
+         * @description The one-time code `createInvitation` returns on an install with no email delivery, typed at
+         *     the invited person's first sign-in with the email and password they signed up with. It
+         *     verifies the email and accepts the invitation as the verification link would. Accepted
+         *     case-insensitively, with or without the dash.
+         */
+        InvitationCodeRequest: {
+            /** Code */
+            code: string;
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
+        };
+        /**
          * InvitationPage
          * @description ``listInvitations``'s response. Named for the same reason as ``MemberPage``.
          */
@@ -7562,6 +7674,8 @@ export interface components {
         };
         /** InvitationView */
         InvitationView: {
+            /** Code */
+            code?: string | null;
             /** Email */
             email: string;
             /**
@@ -9591,6 +9705,57 @@ export interface components {
              * @enum {string}
              */
             state: "ready";
+        };
+        /** RecipeIndexEntry */
+        RecipeIndexEntry: {
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * RecipeKind
+         * @description A kind a recipe names, with the catalogue's own description of it (``None``: the kind
+         *     states none).
+         */
+        RecipeKind: {
+            /** Description */
+            description: string | null;
+            /** Slug */
+            slug: string;
+        };
+        /**
+         * RecipeMatch
+         * @description One answered recipe: the recipe, and its kinds as the installed catalogue describes them.
+         */
+        RecipeMatch: {
+            example: components["schemas"]["WorkflowGraph"] | null;
+            /** Kinds */
+            kinds: components["schemas"]["RecipeKind"][];
+            /** Limits */
+            limits: string[];
+            /** Node Kinds */
+            node_kinds: string[];
+            /** Slug */
+            slug: string;
+            /** Steps */
+            steps: string[];
+            /** Title */
+            title: string;
+            /** Tools */
+            tools: string[];
+            /** Use When */
+            use_when: string;
+        };
+        /**
+         * RecipeSearch
+         * @description ``listRecipes``'s answer: the matches, best first, and every recipe's slug and title.
+         */
+        RecipeSearch: {
+            /** Index */
+            index: components["schemas"]["RecipeIndexEntry"][];
+            /** Items */
+            items: components["schemas"]["RecipeMatch"][];
         };
         /** RecoveryBody */
         RecoveryBody: {
@@ -15022,6 +15187,48 @@ export interface operations {
             };
         };
     };
+    confirmInvitationCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailVerificationResponse"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     completeLogin: {
         parameters: {
             query?: never;
@@ -16211,6 +16418,88 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ConnectionAssignmentPage"];
                 };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    assignConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                target_kind: "agent" | "workflow";
+                target_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionAssignment"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    unassignConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+                target_kind: "agent" | "workflow";
+                target_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
             422: {
@@ -20925,6 +21214,47 @@ export interface operations {
             };
         };
     };
+    listRecipes: {
+        parameters: {
+            query: {
+                q: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeSearch"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     listRequestedSupportGrants: {
         parameters: {
             query?: {
@@ -23568,7 +23898,7 @@ export interface operations {
             /** @description Successful Response */
             201: {
                 headers: {
-                    /** @description The draft revision and the edit lock. Send it back as `If-Match` on a write (only its revision is compared there). */
+                    /** @description The draft revision, the edit lock and the latest test. Send it back as `If-Match` on a write (only its revision is compared there). */
                     ETag?: string;
                     [name: string]: unknown;
                 };
@@ -23612,7 +23942,7 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
-                    /** @description The draft revision and the edit lock. Send it back as `If-Match` on a write (only its revision is compared there). */
+                    /** @description The draft revision, the edit lock and the latest test. Send it back as `If-Match` on a write (only its revision is compared there). */
                     ETag?: string;
                     [name: string]: unknown;
                 };
@@ -23623,7 +23953,7 @@ export interface operations {
             /** @description The workflow has not changed since the revision in `If-None-Match`. */
             304: {
                 headers: {
-                    /** @description The draft revision and the edit lock. Send it back as `If-Match` on a write (only its revision is compared there). */
+                    /** @description The draft revision, the edit lock and the latest test. Send it back as `If-Match` on a write (only its revision is compared there). */
                     ETag?: string;
                     [name: string]: unknown;
                 };
@@ -23708,7 +24038,7 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
-                    /** @description The draft revision and the edit lock. Send it back as `If-Match` on a write (only its revision is compared there). */
+                    /** @description The draft revision, the edit lock and the latest test. Send it back as `If-Match` on a write (only its revision is compared there). */
                     ETag?: string;
                     [name: string]: unknown;
                 };
@@ -23754,7 +24084,7 @@ export interface operations {
             /** @description Successful Response */
             201: {
                 headers: {
-                    /** @description The draft revision and the edit lock. Send it back as `If-Match` on a write (only its revision is compared there). */
+                    /** @description The draft revision, the edit lock and the latest test. Send it back as `If-Match` on a write (only its revision is compared there). */
                     ETag?: string;
                     [name: string]: unknown;
                 };
@@ -24044,7 +24374,7 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
-                    /** @description The draft revision and the edit lock. Send it back as `If-Match` on a write (only its revision is compared there). */
+                    /** @description The draft revision, the edit lock and the latest test. Send it back as `If-Match` on a write (only its revision is compared there). */
                     ETag?: string;
                     [name: string]: unknown;
                 };
@@ -24264,7 +24594,7 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
-                    /** @description The draft revision and the edit lock. Send it back as `If-Match` on a write (only its revision is compared there). */
+                    /** @description The draft revision, the edit lock and the latest test. Send it back as `If-Match` on a write (only its revision is compared there). */
                     ETag?: string;
                     [name: string]: unknown;
                 };

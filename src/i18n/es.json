@@ -14,7 +14,11 @@
       "with_google": "Continuar con Google",
       "with_microsoft": "Continuar con Microsoft",
       "with_oidc": "Continuar con el inicio de sesión único",
-      "or": "o, con tu contraseña"
+      "or": "o, con tu contraseña",
+      "code_title": "¿Tienes un código de invitación?",
+      "code_body": "Si quien te invitó te dio un código, escríbelo para confirmar tu correo.",
+      "code_label": "Código de invitación",
+      "code_submit": "Confirmar e iniciar sesión"
     },
     "second_factor": {
       "title": "Escribe tu código de verificación",
@@ -403,7 +407,10 @@
       "revoke_title": "¿Retirar esta invitación?",
       "revoke_body": "El enlace enviado a {email} dejará de funcionar.",
       "keep": "Mantenerla",
-      "card_body": "Invita personas a este espacio de trabajo y ve quién tiene una invitación pendiente."
+      "card_body": "Invita personas a este espacio de trabajo y ve quién tiene una invitación pendiente.",
+      "code_label": "Código de invitación",
+      "code_body": "Escribirá este código la primera vez que inicie sesión. Envíalo por otra vía distinta al enlace, por ejemplo en un mensaje de chat.",
+      "copy_code": "Copiar código"
     }
   },
   "connections": {
@@ -689,7 +696,8 @@
       "weak_password": "Elige una contraseña más larga.",
       "already_member": "Esta persona ya es miembro del espacio de trabajo.",
       "role_too_high": "No puedes asignar un rol más alto que el tuyo.",
-      "team_not_found": "No se encontró el equipo."
+      "team_not_found": "No se encontró el equipo.",
+      "invitation_code_invalid": "Ese código no funcionó. Revisa el correo, la contraseña y el código, o pide una nueva invitación."
     },
     "git": {
       "checkout_failed": "No se pudo obtener el repositorio para la ejecución.",
