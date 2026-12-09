@@ -39,7 +39,8 @@
       "not_configured_title": "Pide a tu administrador que confirme tu cuenta",
       "not_configured_body": "Este servidor no envía correos, así que nadie puede enviarte un enlace. Tu administrador puede confirmar {email} por ti.",
       "have_account": "¿Ya tienes una cuenta?",
-      "sign_in": "Iniciar sesión"
+      "sign_in": "Iniciar sesión",
+      "have_account_invited": "¿Ya tienes una cuenta? Inicia sesión y vuelve a abrir el enlace de invitación."
     },
     "verify": {
       "title": "Confirmando tu correo",

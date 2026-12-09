@@ -98,7 +98,7 @@ function PolicyForm({ initial }: { initial: components["schemas"]["SignUpPolicy"
           if (!busy) void save();
         }}
       >
-        <fieldset className="grid gap-2">
+        <fieldset className="grid gap-2" disabled={busy}>
           <legend className="sr-only">{t("operator.sign_up.who_title")}</legend>
           {(["invite_only", "open"] as const).map((m) => (
             <div key={m} className="flex items-start gap-2">
@@ -125,6 +125,7 @@ function PolicyForm({ initial }: { initial: components["schemas"]["SignUpPolicy"
             <textarea
               {...p}
               rows={3}
+              disabled={busy}
               spellCheck={false}
               className="w-full rounded-md border border-border bg-surface px-3 py-2 font-mono text-sm text-fg sm:w-96"
               value={domains}

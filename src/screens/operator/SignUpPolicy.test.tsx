@@ -37,6 +37,26 @@ test("the operator opens sign-up to two domains, and the server then says sign-u
   expect(fake.signInOptions.sign_up).toBe("open");
 });
 
+test("the choices cannot change while a save is on its way", async () => {
+  const fake = operator();
+  await renderSignedIn(fake, () => <SignUpPolicy />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("radio", { name: "Anyone" }));
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  fake.on("PUT", "/v1/operator/sign-up-policy", async (req) => {
+    await held;
+    return fake.answerUnheld(req);
+  });
+  await user.click(screen.getByRole("button", { name: "Save" }));
+
+  await waitFor(() => expect(screen.getByRole("radio", { name: "Only people with an invite" })).toBeDisabled());
+  expect(screen.getByLabelText("Allowed email domains")).toBeDisabled();
+  release();
+  expect(await screen.findByRole("status")).toHaveTextContent("Saved.");
+  expect(screen.getByRole("radio", { name: "Only people with an invite" })).toBeEnabled();
+});
+
 test("a domain the server refuses is shown in its words and nothing changes", async () => {
   const fake = operator();
   await renderSignedIn(fake, () => <SignUpPolicy />);

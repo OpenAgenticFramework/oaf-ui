@@ -8,7 +8,7 @@ import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import AcceptInvitation from "./AcceptInvitation";
 
-function withInvite(state: "pending" | "revoked", email?: string): FakeApi {
+function withInvite(state: "pending" | "revoked", email?: string, expires_at = "2026-12-15T09:00:00.000Z"): FakeApi {
   const fake = new FakeApi();
   fake.invitationRows.push({
     invitation_id: "inv_9",
@@ -17,7 +17,7 @@ function withInvite(state: "pending" | "revoked", email?: string): FakeApi {
     role: "builder",
     team_ids: [],
     state,
-    expires_at: "2026-12-15T09:00:00.000Z",
+    expires_at,
     token: "tok_inv_9",
   });
   return fake;
@@ -62,6 +62,15 @@ test("when accepting fails for a moment, Try again uses the same invite without 
 
   expect(await screen.findByRole("status")).toHaveTextContent("You have joined the workspace.");
   expect(fake.invitationRows[0].state).toBe("accepted");
+});
+
+test("an invite past its expiry is refused as expired", async () => {
+  const fake = withInvite("pending", undefined, "2026-11-01T09:00:00.000Z");
+  window.history.replaceState(null, "", "/auth/invitation#token=tok_inv_9");
+  await renderSignedIn(fake, () => <AcceptInvitation />);
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("This invitation has expired. Ask for a new one.");
+  expect(fake.invitationRows[0].state).toBe("pending");
 });
 
 test("an invite that was taken back says so", async () => {

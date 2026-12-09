@@ -135,7 +135,7 @@ export default function SignUp({ tokenName = "invitation_token" }: { tokenName?:
         </Button>
       </Form>
       <p className="text-sm text-fg-muted">
-        {t("auth.sign_up.have_account")} <SignInLink labelKey="auth.sign_up.sign_in" />
+        {t(invitation ? "auth.sign_up.have_account_invited" : "auth.sign_up.have_account")} <SignInLink labelKey="auth.sign_up.sign_in" />
       </p>
     </SignedOutFrame>
   );

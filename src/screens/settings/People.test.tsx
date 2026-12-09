@@ -101,13 +101,15 @@ test("the link an admin copies opens the sign-up form, and signing up sends its 
   const link = new URL(((await within(section).findByRole("textbox", { name: "Invite link" })) as HTMLInputElement).value);
   admins.unmount();
 
-  // The invited person opens it in their own browser, signed out.
+  // The invited person opens it in their own browser, signed out. Someone who already has an
+  // account is told how to use the invite.
   window.history.replaceState(null, "", `${link.pathname}${link.hash}`);
   // Same fake, so the invite the admin made is the one the sign-up presents. Not resumed: signed out.
   const invited = fake;
   renderScreen(invited, () => <SignUp tokenName="token" />);
   expect(window.location.hash).toBe("");
   expect(await screen.findByRole("heading", { name: "Accept your invitation" })).toBeVisible();
+  expect(screen.getByText(/Sign in, then open the invite link again\./)).toBeVisible();
   await user.type(screen.getByLabelText("Your name"), "Ana");
   await user.type(screen.getByLabelText("Email"), "nina@example.test");
   await user.click(screen.getByLabelText("Password"));

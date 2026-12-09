@@ -39,7 +39,8 @@
       "not_configured_title": "Ask your administrator to confirm your account",
       "not_configured_body": "This server does not send email, so nobody can email you a link. Your administrator can confirm {email} for you.",
       "have_account": "Already have an account?",
-      "sign_in": "Sign in"
+      "sign_in": "Sign in",
+      "have_account_invited": "Already have an account? Sign in, then open the invite link again."
     },
     "verify": {
       "title": "Confirming your email",

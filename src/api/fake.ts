@@ -3916,6 +3916,7 @@ export class FakeApi {
       const token = (req.body as { token?: string } | undefined)?.token ?? "";
       const row = this.invitationRows.find((r) => r.token === token);
       if (!row || row.state !== "pending") return errorResponse(400, "auth.invitation_invalid");
+      if (Date.parse(row.expires_at) <= this.clockAt) return errorResponse(400, "auth.invitation_expired");
       if (row.email.toLowerCase() !== this.me.email.toLowerCase()) return errorResponse(400, "auth.invitation_email_mismatch");
       row.state = "accepted";
       const planted = this.invitations.get(row.token);
@@ -3948,7 +3949,7 @@ export class FakeApi {
       const id = `inv_${this.invitationRows.length + 1}`;
       const token = `tok_${id}`;
       const workspace_name = this.tenants[this.me.membership_id]?.name;
-      const row = { invitation_id: id, email, role, team_ids: body?.team_ids ?? [], state: "pending" as const, expires_at: "2026-12-15T09:00:00.000Z", token, workspace_name };
+      const row = { invitation_id: id, email, role, team_ids: body?.team_ids ?? [], state: "pending" as const, expires_at: new Date(this.clockAt + 7 * 86_400_000).toISOString(), token, workspace_name };
       this.invitationRows.push(row);
       this.invitations.set(token, { email, used: false });
       return json({ ...invitationView(row), link: this.verificationDelivery === "not_configured" ? `/auth/invitation#token=${token}` : null }, 201);
