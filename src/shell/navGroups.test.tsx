@@ -8,6 +8,7 @@ import { Providers, ShellRoutes } from "../App";
 import { FakeApi } from "../api/fake";
 import { SessionHolder } from "../api/session";
 import { AppShell } from "./AppShell";
+import { activeItem, navItems } from "./nav";
 
 async function shell(fake: FakeApi, path: string) {
   window.history.replaceState(null, "", path);
@@ -70,4 +71,12 @@ test("on the People page only People is marked current, not Settings as well", a
   const nav = (await screen.findAllByRole("navigation", { name: "Main" }))[0];
   expect(await within(nav).findByRole("link", { name: "People" })).toHaveAttribute("aria-current", "page");
   expect(within(nav).getByRole("link", { name: "Settings" })).not.toHaveAttribute("aria-current");
+});
+
+test("the longest matching path is the current entry, whatever the order", () => {
+  const items = navItems(false, false, true);
+  const settingsFirst = [...items].sort((a, b) => (a.id === "settings" ? -1 : b.id === "settings" ? 1 : 0));
+  expect(activeItem(settingsFirst, "/settings/people")?.id).toBe("people");
+  expect(activeItem(settingsFirst, "/settings")?.id).toBe("settings");
+  expect(activeItem(settingsFirst, "/agents/a1")?.id).toBe("agents");
 });
