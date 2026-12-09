@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * Settings → People and Operator → Sign-up (oaf-ui#28) in a real browser, against `FakeApi` through
+ * the development harness: the invite link an admin passes on, and the sign-up policy, plus axe in
+ * both themes.
+ */
+import { expect, test, type Page } from "@playwright/test";
+import { axe, inTheme, settled } from "./helpers";
+
+const HARNESS = "/ds-gallery.html";
+const CODE = "123456";
+
+async function visitPeople(page: Page, query = "") {
+  await page.goto(`${HARNESS}?screens&role=admin&no_email&at=${encodeURIComponent("/settings/people")}${query}`);
+  await expect(page.getByRole("heading", { name: "People", level: 1 })).toBeVisible();
+}
+
+async function visitSignUp(page: Page, query = "") {
+  await page.goto(`${HARNESS}?screens&operator&at=${encodeURIComponent("/operator/sign-up")}${query}`);
+  const dialog = page.getByRole("dialog", { name: "Confirm it's you" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel("Code").fill(CODE);
+  await dialog.getByRole("button", { name: "Confirm" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Sign-up", level: 1 })).toBeVisible();
+}
+
+test("an admin invites someone and gets a link that opens this UI's invite page", async ({ page }) => {
+  await visitPeople(page, "&theme=light");
+  await page.getByLabel("Email").fill("nina@example.test");
+  await page.getByRole("button", { name: "Send invite" }).click();
+  const link = page.getByRole("textbox", { name: "Invite link" });
+  await expect(link).toHaveValue(/\/auth\/invitation#token=/);
+  expect(new URL(await link.inputValue()).origin).toBe(new URL(page.url()).origin);
+  await expect(page.getByRole("region", { name: "Waiting to join" }).getByRole("cell", { name: "nina@example.test", exact: true })).toBeVisible();
+});
+
+test("the operator switches sign-up to open and saves", async ({ page }) => {
+  await visitSignUp(page, "&theme=light");
+  await page.getByRole("radio", { name: "Anyone" }).check();
+  await page.getByLabel("Allowed email domains").fill("example.com");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("status")).toHaveText("Saved.");
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`test_every_screen_passes_axe (invites, ${theme})`, async ({ page }) => {
+    await visitPeople(page, `&theme=${theme}`);
+    await page.getByLabel("Email").fill("nina@example.test");
+    await page.getByRole("button", { name: "Send invite" }).click();
+    await expect(page.getByRole("textbox", { name: "Invite link" })).toBeVisible();
+    await inTheme(page, theme);
+    await settled(page);
+    expect(await axe(page), `${theme} /settings/people`).toEqual([]);
+
+    await page.getByRole("button", { name: "Take back the invite for nina@example.test" }).click();
+    await expect(page.getByRole("dialog", { name: "Take back this invite?" })).toBeVisible();
+    await settled(page);
+    expect(await axe(page, "[role=dialog]"), `${theme} take back dialog`).toEqual([]);
+
+    await visitSignUp(page, `&theme=${theme}`);
+    await inTheme(page, theme);
+    await settled(page);
+    expect(await axe(page), `${theme} /operator/sign-up`).toEqual([]);
+  });
+}

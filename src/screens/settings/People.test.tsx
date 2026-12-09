@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, test } from "vitest";
+import { FakeApi } from "../../api/fake";
+import { renderScreen, renderSignedIn } from "../harness";
+import SignUp from "../m01/SignUp";
+import People from "./People";
+
+function admin(): FakeApi {
+  const fake = new FakeApi();
+  fake.me = { ...fake.me, role: "admin" };
+  return fake;
+}
+
+async function invite(user: ReturnType<typeof userEvent.setup>, email: string) {
+  const section = await screen.findByRole("region", { name: "Invite someone" });
+  await user.type(within(section).getByLabelText("Email"), email);
+  await user.click(within(section).getByRole("button", { name: "Send invite" }));
+  return section;
+}
+
+test("on a server with no email the admin gets the whole invite link to pass on", async () => {
+  const fake = admin();
+  fake.verificationDelivery = "not_configured";
+  await renderSignedIn(fake, () => <People />);
+  const user = userEvent.setup();
+
+  const section = await invite(user, "nina@example.test");
+
+  const link = await within(section).findByRole("textbox", { name: "Invite link" });
+  expect(link).toHaveValue(`${window.location.origin}/auth/invitation#token=tok_inv_1`);
+  expect(fake.requestsTo("/v1/invitations", "POST")[0].body).toEqual({ email: "nina@example.test", role: "builder" });
+  // And the person now waits in the list.
+  const pending = screen.getByRole("region", { name: "Waiting to join" });
+  expect(await within(pending).findByRole("cell", { name: "nina@example.test" })).toBeVisible();
+});
+
+test("on a server that sends email the admin is told it went, and no link is shown", async () => {
+  const fake = admin();
+  await renderSignedIn(fake, () => <People />);
+  const user = userEvent.setup();
+
+  const section = await invite(user, "nina@example.test");
+
+  expect(await within(section).findByRole("status")).toHaveTextContent("Invite sent to nina@example.test.");
+  expect(within(section).queryByRole("textbox", { name: "Invite link" })).toBeNull();
+});
+
+test("an admin cannot pick a role above their own", async () => {
+  const fake = admin();
+  await renderSignedIn(fake, () => <People />);
+  const user = userEvent.setup();
+
+  await user.click(await screen.findByRole("combobox", { name: "Role" }));
+  const offered = (await screen.findAllByRole("option")).map((o) => o.textContent);
+  expect(offered).toEqual(["Viewer", "Operator", "Builder", "Admin"]);
+});
+
+test("somebody who is not an admin is told so and nothing is read", async () => {
+  const fake = new FakeApi();
+  fake.me = { ...fake.me, role: "builder" };
+  await renderSignedIn(fake, () => <People />);
+
+  expect(await screen.findByText("Only admins and owners can invite people.")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Send invite" })).toBeNull();
+  expect(fake.requestsTo("/v1/invitations", "GET")).toHaveLength(0);
+});
+
+test("taking an invite back asks first, then the link stops working", async () => {
+  const fake = admin();
+  fake.verificationDelivery = "not_configured";
+  await renderSignedIn(fake, () => <People />);
+  const user = userEvent.setup();
+  await invite(user, "nina@example.test");
+  await invite(user, "omar@example.test");
+
+  await user.click(await screen.findByRole("button", { name: "Take back the invite for nina@example.test" }));
+  const dialog = await screen.findByRole("dialog", { name: "Take back this invite?" });
+  expect(fake.invitationRows[0].state).toBe("pending");
+  await user.click(within(dialog).getByRole("button", { name: "Take back" }));
+
+  await waitFor(() => expect(fake.invitationRows[0].state).toBe("revoked"));
+  const pending = screen.getByRole("region", { name: "Waiting to join" });
+  await waitFor(() => expect(within(pending).queryByRole("cell", { name: "nina@example.test" })).toBeNull());
+  // Only that one: the other invite is untouched.
+  expect(within(pending).getByRole("cell", { name: "omar@example.test" })).toBeVisible();
+  expect(fake.invitationRows[1].state).toBe("pending");
+});
+
+test("the link an admin copies opens the sign-up form, and signing up sends its token", async () => {
+  const fake = admin();
+  fake.verificationDelivery = "not_configured";
+  fake.signInOptions = { methods: ["password"], sign_up: "invite_only" };
+  const admins = await renderSignedIn(fake, () => <People />);
+  const user = userEvent.setup();
+  const section = await invite(user, "nina@example.test");
+  const link = new URL(((await within(section).findByRole("textbox", { name: "Invite link" })) as HTMLInputElement).value);
+  admins.unmount();
+
+  // The invited person opens it in their own browser, signed out.
+  window.history.replaceState(null, "", `${link.pathname}${link.hash}`);
+  // Same fake, so the invite the admin made is the one the sign-up presents. Not resumed: signed out.
+  const invited = fake;
+  renderScreen(invited, () => <SignUp tokenName="token" />);
+  expect(window.location.hash).toBe("");
+  expect(await screen.findByRole("heading", { name: "Accept your invitation" })).toBeVisible();
+  await user.type(screen.getByLabelText("Your name"), "Ana");
+  await user.type(screen.getByLabelText("Email"), "nina@example.test");
+  await user.click(screen.getByLabelText("Password"));
+  await user.paste("a long enough password");
+  await user.click(screen.getByLabelText("Confirm password"));
+  await user.paste("a long enough password");
+  await user.click(screen.getByRole("button", { name: "Create account" }));
+
+  await waitFor(() => expect(invited.signUps).toHaveLength(1));
+  expect(invited.signUps[0].invitation_token).toBe("tok_inv_1");
+});

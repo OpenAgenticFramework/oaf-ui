@@ -363,6 +363,11 @@ const THREAD_KEY = /^[A-Za-z0-9._:-]{1,120}$/;
  * `next_cursor` names the next offset while anything is left, and is `null` on the last page. A
  * cursor this fake did not mint is `request.bad_cursor`, as the service refuses one.
  */
+/** An invitation as the service shows it: everything but the token. */
+function invitationView(r: { invitation_id: string; email: string; role: string; team_ids: string[]; state: string; expires_at: string }) {
+  return { invitation_id: r.invitation_id, email: r.email, role: r.role, team_ids: r.team_ids, state: r.state, expires_at: r.expires_at };
+}
+
 function pageOf<T>(items: T[], req: RecordedRequest, prefix: string): Response {
   const raw = req.query.get("limit");
   const limit = raw === null ? 50 : Number(raw);
@@ -1040,6 +1045,19 @@ export class FakeApi {
   issueResetToken(token: string, email = this.me.email): void {
     this.resetTokens.set(token, email);
   }
+
+  /** Invitations as `createInvitation` made them, in the order they were made (`listInvitations`). */
+  readonly invitationRows: {
+    invitation_id: string;
+    email: string;
+    role: "owner" | "admin" | "builder" | "operator" | "viewer";
+    team_ids: string[];
+    state: "pending" | "accepted" | "revoked" | "expired";
+    expires_at: string;
+    token: string;
+  }[] = [];
+  /** The sign-up domains `getSignUpPolicy` answers with; the mode is `signInOptions.sign_up`. */
+  signUpDomains: string[] = [];
 
   /** Plants an invitation, optionally bound to the address it was sent to. */
   issueInvitation(token: string, email: string | null = null): void {
@@ -1963,6 +1981,9 @@ export class FakeApi {
 
     const pendingRoute = this.routePendingActions(req, p);
     if (pendingRoute) return pendingRoute;
+
+    const invitationRoute = this.routeInvitations(req, p);
+    if (invitationRoute) return invitationRoute;
 
     const settingsRoute = this.routeRunSettings(req, p);
     if (settingsRoute) return settingsRoute;
@@ -3859,6 +3880,71 @@ export class FakeApi {
           ]
         : [{ status: "failed", events: [answered, { type: "run.run.failed", payload: { reason: "pending_action.rejected" } }] }];
     state.script = [...state.script.slice(0, state.position), ...rest];
+  }
+
+  // ---- M01 invitations and the sign-up policy ------------------------------------------------------
+
+  /**
+   * `createInvitation`, `listInvitations`, `revokeInvitation` and `acceptInvitation` (admins and
+   * owners only, `auth.forbidden` otherwise; no role above the caller's, `auth.role_too_high`), and
+   * the operator's `getSignUpPolicy` / `updateSignUpPolicy`, whose gate is `routeSetup`'s. The link
+   * comes back only when the install sends no email, as the service does. A created invitation is
+   * also planted in `invitations`, so `signUp` with its token behaves as it would for a real one.
+   */
+  private routeInvitations(req: RecordedRequest, path: string): Response | null {
+    const call = `${req.method} ${path}`;
+    if (call === "GET /v1/operator/sign-up-policy") return json({ signup_mode: this.signInOptions.sign_up, signup_email_domains: this.signUpDomains });
+    if (call === "PUT /v1/operator/sign-up-policy") {
+      const body = req.body as { signup_mode?: unknown; signup_email_domains?: unknown } | undefined;
+      const mode = body?.signup_mode;
+      const domains = body?.signup_email_domains;
+      if ((mode !== "open" && mode !== "invite_only") || !Array.isArray(domains)) return errorResponse(422, "request.validation");
+      if (domains.some((d) => typeof d !== "string" || !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d))) return errorResponse(422, "request.validation", {}, { field: "signup_email_domains" });
+      this.signInOptions = { ...this.signInOptions, sign_up: mode };
+      this.signUpDomains = [...(domains as string[])];
+      return json({ signup_mode: mode, signup_email_domains: this.signUpDomains });
+    }
+    if (call === "POST /v1/invitations/acceptance") {
+      const token = (req.body as { token?: string } | undefined)?.token ?? "";
+      const row = this.invitationRows.find((r) => r.token === token);
+      if (!row || row.state !== "pending") return errorResponse(400, "auth.invitation_invalid");
+      row.state = "accepted";
+      return json({ membership_id: `mem_${row.invitation_id}` });
+    }
+    if (path !== "/v1/invitations" && !path.startsWith("/v1/invitations/")) return null;
+    const isAdmin = this.me.role === "admin" || this.me.role === "owner";
+    if (!isAdmin) return errorResponse(403, "auth.forbidden");
+    if (call === "GET /v1/invitations") {
+      const state = req.query.get("state");
+      const rows = this.invitationRows
+        .filter((r) => state === null || r.state === state)
+        .map((r) => ({ ...invitationView(r), link: null }));
+      return pageOf(rows, req, "icur");
+    }
+    if (call === "POST /v1/invitations") {
+      const body = req.body as { email?: string; role?: string; team_ids?: string[] } | undefined;
+      const email = (body?.email ?? "").trim();
+      const order = ["viewer", "operator", "builder", "admin", "owner"];
+      const role = body?.role as (typeof this.invitationRows)[number]["role"];
+      if (!email.includes("@") || !order.includes(role)) return errorResponse(422, "request.validation");
+      if (order.indexOf(role) > order.indexOf(this.me.role)) return errorResponse(403, "auth.role_too_high");
+      if (email.toLowerCase() === this.me.email.toLowerCase()) return errorResponse(409, "auth.already_member");
+      const id = `inv_${this.invitationRows.length + 1}`;
+      const token = `tok_${id}`;
+      const row = { invitation_id: id, email, role, team_ids: body?.team_ids ?? [], state: "pending" as const, expires_at: "2026-12-15T09:00:00.000Z", token };
+      this.invitationRows.push(row);
+      this.invitations.set(token, { email, used: false });
+      return json({ ...invitationView(row), link: this.verificationDelivery === "not_configured" ? `/auth/invitation#token=${token}` : null }, 201);
+    }
+    const one = /^\/v1\/invitations\/([^/]+)$/.exec(path);
+    if (one && req.method === "DELETE") {
+      const row = this.invitationRows.find((r) => r.invitation_id === one[1]);
+      if (!row || row.state !== "pending") return errorResponse(400, "auth.invitation_invalid");
+      row.state = "revoked";
+      this.invitations.get(row.token)!.used = true;
+      return new Response(null, { status: 204 });
+    }
+    return null;
   }
 
   // ---- M09 run settings and the operator's run caps ----------------------------------------------

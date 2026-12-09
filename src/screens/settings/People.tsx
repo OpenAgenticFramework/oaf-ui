@@ -1,0 +1,256 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * **Settings → People** (oaf-ui#28; M01 `createInvitation`, `listInvitations`, `revokeInvitation`):
+ * invite someone by email and role, see who is still invited, and take an invite back.
+ *
+ * Only admins and owners may invite (the service refuses anyone else with `auth.forbidden`), and
+ * nobody can hand out a role above their own (`auth.role_too_high`), so the role list offers only
+ * those. The refusals are still the service's to make and are shown as it words them.
+ *
+ * **The link is shown only when the server cannot send email.** That is when the service returns
+ * it, and then the admin has to pass it on themselves. It is shown once, with a copy button, because
+ * the list never carries it again.
+ */
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Copy } from "lucide-react";
+import { useState } from "react";
+import { asErrorBody, type ApiErrorBody } from "../../api/errors";
+import { walkPages } from "../../api/paging";
+import { useApi, useMe } from "../../api/react";
+import type { components } from "../../api/schema";
+import { Button } from "../../ds/components/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../../ds/components/dialog";
+import { Field, Form, Label } from "../../ds/components/form";
+import { Input } from "../../ds/components/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
+import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Page, PageHeader } from "../../ds/patterns/Page";
+import { useCopy } from "../../ds/patterns/SecretOnce";
+import { useT } from "../../i18n";
+import { mayInvite } from "./mayInvite";
+
+type Invitation = components["schemas"]["InvitationView"];
+type Role = Invitation["role"];
+
+/** Lowest to highest, as the service orders them. */
+const ROLE_ORDER: readonly Role[] = ["viewer", "operator", "builder", "admin", "owner"];
+const INVITATIONS_KEY = ["invitations", "pending"] as const;
+const PAGE = 100;
+
+
+export default function People() {
+  const t = useT();
+  const me = useMe();
+  if (!mayInvite(me.role)) {
+    return (
+      <Page className="gap-6">
+        <PageHeader title={t("settings.people.title")} />
+        <p className="text-sm text-fg-muted">{t("settings.people.admins_only")}</p>
+      </Page>
+    );
+  }
+  return (
+    <Page className="gap-6">
+      <PageHeader title={t("settings.people.title")} />
+      <p className="text-sm text-fg-muted">{t("settings.people.intro")}</p>
+      <InviteForm myRole={me.role as Role} />
+      <PendingInvites />
+    </Page>
+  );
+}
+
+function InviteForm({ myRole }: { myRole: Role }) {
+  const t = useT();
+  const client = useApi();
+  const queryClient = useQueryClient();
+  const roles = ROLE_ORDER.slice(0, ROLE_ORDER.indexOf(myRole) + 1);
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState<Role>("builder");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiErrorBody | null>(null);
+  const [made, setMade] = useState<Invitation | null>(null);
+
+  const send = async () => {
+    setBusy(true);
+    setError(null);
+    setMade(null);
+    try {
+      const { data, error: refused } = await client.POST("/v1/invitations", { body: { email: email.trim(), role } });
+      if (!data) throw refused;
+      setMade(data);
+      setEmail("");
+      await queryClient.invalidateQueries({ queryKey: INVITATIONS_KEY });
+    } catch (thrown) {
+      setError(asErrorBody(thrown));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="grid gap-3 rounded-lg border border-border bg-surface p-4" aria-labelledby="people-invite">
+      <h2 id="people-invite" className="text-base font-semibold">
+        {t("settings.people.invite_title")}
+      </h2>
+      {error && <ApiErrorMessage error={error} />}
+      <Form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!busy && email.trim()) void send();
+        }}
+      >
+        <Field label={t("settings.people.email")}>
+          {(p) => <Input {...p} type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} />}
+        </Field>
+        <div className="grid gap-1.5">
+          <Label id="people-role-label">{t("settings.people.role")}</Label>
+          <Select value={role} onValueChange={(v) => setRole(v as Role)}>
+            <SelectTrigger aria-labelledby="people-role-label" className="w-full sm:w-60">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {roles.map((r) => (
+                <SelectItem key={r} value={r}>
+                  {t(`settings.people.role_${r}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <Button type="submit" className="w-fit" disabled={busy || !email.trim()}>
+          {t("settings.people.send")}
+        </Button>
+      </Form>
+      {made && <Made invitation={made} />}
+    </section>
+  );
+}
+
+/** What the person who invited needs next: nothing, or the link to pass on themselves. */
+function Made({ invitation }: { invitation: Invitation }) {
+  const t = useT();
+  const [copied, copy] = useCopy();
+  if (!invitation.link) {
+    return (
+      <p role="status" className="text-sm text-fg">
+        {t("settings.people.sent", { email: invitation.email })}
+      </p>
+    );
+  }
+  // The service answers a path; the person receiving it needs the whole address of this UI.
+  const link = new URL(invitation.link, window.location.origin).toString();
+  return (
+    <div role="status" className="grid gap-2">
+      <p className="text-sm text-fg">{t("settings.people.link_body", { email: invitation.email })}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Input readOnly aria-label={t("settings.people.link_label")} value={link} className="font-mono sm:w-[32rem]" onFocus={(e) => e.target.select()} />
+        <Button variant="secondary" onClick={() => void copy(link)}>
+          <Copy aria-hidden />
+          {copied ? t("settings.people.copied") : t("settings.people.copy")}
+        </Button>
+      </div>
+      <p className="text-xs text-fg-muted">{t("settings.people.link_once")}</p>
+    </div>
+  );
+}
+
+function PendingInvites() {
+  const t = useT();
+  const client = useApi();
+  const [revoking, setRevoking] = useState<Invitation | null>(null);
+  const invites = useQuery({
+    queryKey: INVITATIONS_KEY,
+    queryFn: () =>
+      walkPages(async (cursor) => {
+        const { data, error } = await client.GET("/v1/invitations", { params: { query: { state: "pending", limit: PAGE, cursor } } });
+        if (!data) throw error;
+        return data;
+      }),
+  });
+
+  return (
+    <section className="grid gap-3 rounded-lg border border-border bg-surface p-4" aria-labelledby="people-pending">
+      <h2 id="people-pending" className="text-base font-semibold">
+        {t("settings.people.pending_title")}
+      </h2>
+      {invites.isError && <ApiErrorMessage error={asErrorBody(invites.error)} />}
+      {invites.isPending && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
+      {invites.data && invites.data.length === 0 && <p className="text-sm text-fg-muted">{t("settings.people.pending_none")}</p>}
+      {invites.data && invites.data.length > 0 && (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t("settings.people.email")}</TableHead>
+              <TableHead>{t("settings.people.role")}</TableHead>
+              <TableHead>{t("settings.people.expires")}</TableHead>
+              <TableHead>
+                <span className="sr-only">{t("settings.people.actions")}</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {invites.data.map((inv) => (
+              <TableRow key={inv.invitation_id}>
+                <TableCell>{inv.email}</TableCell>
+                <TableCell>{t(`settings.people.role_${inv.role}`)}</TableCell>
+                <TableCell>{new Date(inv.expires_at).toLocaleDateString()}</TableCell>
+                <TableCell className="text-right">
+                  <Button variant="secondary" onClick={() => setRevoking(inv)} aria-label={t("settings.people.revoke_named", { email: inv.email })}>
+                    {t("settings.people.revoke")}
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+      {revoking && <ConfirmRevoke invitation={revoking} onClose={() => setRevoking(null)} />}
+    </section>
+  );
+}
+
+function ConfirmRevoke({ invitation, onClose }: { invitation: Invitation; onClose(): void }) {
+  const t = useT();
+  const client = useApi();
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiErrorBody | null>(null);
+
+  const revoke = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const { response, error: refused } = await client.DELETE("/v1/invitations/{invitation_id}", {
+        params: { path: { invitation_id: invitation.invitation_id } },
+      });
+      if (!response.ok) throw refused;
+      await queryClient.invalidateQueries({ queryKey: INVITATIONS_KEY });
+      onClose();
+    } catch (thrown) {
+      setError(asErrorBody(thrown));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={(isOpen) => !isOpen && !busy && onClose()}>
+      <DialogContent>
+        <DialogTitle>{t("settings.people.revoke_title")}</DialogTitle>
+        <DialogDescription>{t("settings.people.revoke_body", { email: invitation.email })}</DialogDescription>
+        {error && <ApiErrorMessage error={error} />}
+        <DialogFooter>
+          <Button variant="secondary" onClick={onClose} disabled={busy}>
+            {t("settings.people.keep")}
+          </Button>
+          <Button variant="danger" onClick={() => void revoke()} disabled={busy}>
+            {t("settings.people.revoke")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -71,6 +71,10 @@ const WorkflowBuilder = lazyRoute(loadWorkflowBuilder);
 // so the shared actions live in `./screens/m06/profile`. A type-only import never mattered here.
 const AgentProfile = lazyRoute(() => import("./screens/m06/AgentProfile"));
 const Connections = lazyRoute(() => import("./screens/m05/Connections"));
+// Invites and the sign-up policy (oaf-ui#28): opened rarely, so not part of every first download.
+const People = lazyRoute(() => import("./screens/settings/People"));
+const SignUpPolicy = lazyRoute(() => import("./screens/operator/SignUpPolicy"));
+const AcceptInvitation = lazyRoute(() => import("./screens/m01/AcceptInvitation"));
 const TrustPolicy = lazyRoute(() => import("./screens/operator/TrustPolicy"));
 // The agent builder's split view (oaf-ui#20) loads when first opened, like the workflow builder.
 const AgentBuilder = lazyRoute(loadAgentBuilder);
@@ -143,6 +147,8 @@ export const SIGNED_OUT_PATHS = ["/sign-in", "/sign-up", "/verify-email", "/rese
 
 function SignedOutRoutes({ path, notice }: { path: string; notice?: ApiErrorBody }) {
   if (path === "/sign-up") return <SignUp />;
+  // The link an invite carries (oaf-ui#28): signed out, it is the sign-up form with its token.
+  if (path === "/auth/invitation") return <SignUp tokenName="token" />;
   if (path === "/verify-email") return <VerifyEmail />;
   if (path === "/reset-password") return <ResetPassword />;
   return <SignIn notice={notice} />;
@@ -334,6 +340,10 @@ function SignedInPage({ path }: { path: string }) {
   if (path === "/settings") return <Workspace />;
   // Settings → Runs (oaf-ui#10): how long ended runs are kept.
   if (path === "/settings/runs") return <RunSettings />;
+  // Settings → People (oaf-ui#28): invite people and take invites back, for admins and owners.
+  if (path === "/settings/people") return <People />;
+  // An invite link opened while signed in joins the workspace it is for.
+  if (path === "/auth/invitation") return <AcceptInvitation />;
   // Settings → Alerts (P2-10c), for whoever holds `alert.read` (admins and up). Anybody else gets
   // the workspace settings the address sits under, and the alert reads never start.
   if (path === "/settings/alerts") return <SettingsAlerts />;
@@ -391,6 +401,8 @@ function SignedInPage({ path }: { path: string }) {
   if (path === "/operator/notifications" && me.is_operator) return <TelegramUnavailable />;
   // Operator console → Trust policy (Phase 3 Task 2g): the roots extension signatures are checked against.
   if (path === "/operator/trust" && me.is_operator) return <TrustPolicy />;
+  // Operator console → Sign-up (oaf-ui#28): who may create an account on this server.
+  if (path === "/operator/sign-up" && me.is_operator) return <SignUpPolicy />;
   // Verification and reset work the same signed in as signed out — both call operations that need
   // no session — so following one of those links lands on the screen that does the work rather
   // than on a home page that silently drops it.
