@@ -1977,7 +1977,8 @@ export class FakeApi {
     //
     // The fake enforces it because the wizard's behaviour depends on it: a fake that let this
     // session read `/v1/tenant` would hide a step-2 screen that reaches for the shell's data.
-    if (!this.me.two_factor_enrolled && !FIRST_ADMIN_ALLOWED.has(`${req.method} ${p}`)) {
+    // It holds the operator only: anybody else may use the product without two-factor.
+    if (this.me.is_operator && !this.me.two_factor_enrolled && !FIRST_ADMIN_ALLOWED.has(`${req.method} ${p}`)) {
       return errorResponse(403, "auth.two_factor_enrolment_required");
     }
 
@@ -2045,6 +2046,9 @@ export class FakeApi {
 
     const pendingRoute = this.routePendingActions(req, p);
     if (pendingRoute) return pendingRoute;
+
+    const passwordRoute = this.routePasswords(req, p);
+    if (passwordRoute) return passwordRoute;
 
     const invitationRoute = this.routeInvitations(req, p);
     if (invitationRoute) return invitationRoute;
@@ -4036,6 +4040,44 @@ export class FakeApi {
     this.tenants[membership] = { id: `ten_${row.invitation_id}`, name, state: "active", kind: "standard", is_publisher: false, has_parent: false, purge_after: null };
     return membership;
   }
+
+  /** Password changes received (`changePassword`), so a test can assert what was sent. */
+  readonly passwordChanges: { current_password: string; new_password: string; code?: string | null }[] = [];
+
+  /**
+   * `changePassword` and `createPasswordResetLink` (M01 section 3). The reset link is returned only
+   * on an install with no email, as `createInvitation`'s is; the target must rank below the caller.
+   */
+  private routePasswords(req: RecordedRequest, path: string): Response | null {
+    const call = `${req.method} ${path}`;
+    if (call === "POST /v1/me/password") {
+      const body = (req.body ?? {}) as { current_password?: string; new_password?: string; code?: string | null };
+      this.passwordChanges.push({ current_password: body.current_password ?? "", new_password: body.new_password ?? "", code: body.code });
+      const account = this.accounts.get(this.me.email);
+      if (!account || body.current_password !== account.password) return errorResponse(400, "auth.current_password_invalid");
+      if ((body.new_password ?? "").length < 12) return errorResponse(400, "auth.weak_password");
+      if (this.me.two_factor_enrolled && body.code !== FAKE_STEP_UP_CODE) return errorResponse(401, "auth.second_factor_invalid");
+      account.password = body.new_password ?? "";
+      return new Response(null, { status: 204 });
+    }
+    const reset = /^\/v1\/members\/([^/]+)\/password-reset-link$/.exec(path);
+    if (reset && req.method === "POST") {
+      const order = ["viewer", "operator", "builder", "admin", "owner"];
+      if (this.me.role !== "admin" && this.me.role !== "owner") return errorResponse(403, "auth.forbidden");
+      const target = this.members.find((m) => m.membership_id === reset[1]);
+      if (!target) return errorResponse(404, "auth.membership_not_found");
+      if (order.indexOf(target.role) >= order.indexOf(this.me.role)) return errorResponse(403, "auth.role_too_high");
+      if (this.resetRefused.has(target.membership_id)) return errorResponse(403, "auth.reset_link_not_allowed");
+      const token = `rst_${target.membership_id}`;
+      this.resetTokens.set(token, target.email);
+      const noEmail = this.verificationDelivery === "not_configured";
+      return json({ link: noEmail ? `/auth/reset-password#token=${token}` : null, sent: !noEmail });
+    }
+    return null;
+  }
+
+  /** Members whose reset the service refuses (`auth.reset_link_not_allowed`: two-factor, another workspace). */
+  readonly resetRefused = new Set<string>();
 
   private routeInvitations(req: RecordedRequest, path: string): Response | null {
     const call = `${req.method} ${path}`;

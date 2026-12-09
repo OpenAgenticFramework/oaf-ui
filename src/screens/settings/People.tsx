@@ -13,6 +13,10 @@
  * it, and then the admin has to pass it on themselves. It is shown once, with a copy button, because
  * the list never carries it again. Beside it is a one-time code: email cannot confirm the person's
  * address on such a server, so they type the code at their first sign-in instead.
+ *
+ * **Members** lists who is in the workspace, with **Reset password** for anyone ranked below the
+ * caller (`createPasswordResetLink`): the service emails a one-time link, or, on a server with no
+ * email, hands the link back to pass on, as it does for an invite.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy } from "lucide-react";
@@ -31,14 +35,21 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useCopy } from "../../ds/patterns/SecretOnce";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import words from "../../i18n/lazy/password.json";
 import { mayInvite } from "./mayInvite";
 
+addCatalogue(words);
+
 type Invitation = components["schemas"]["InvitationView"];
+type Member = components["schemas"]["Member"];
+type ResetLink = components["schemas"]["ResetLinkView"];
 type Role = Invitation["role"];
 
 /** Lowest to highest, as the service orders them. */
 const ROLE_ORDER: readonly Role[] = ["viewer", "operator", "builder", "admin", "owner"];
 const INVITATIONS_KEY = ["invitations", "pending"] as const;
+const MEMBERS_KEY = ["members", "people"] as const;
 const PAGE = 100;
 
 
@@ -62,6 +73,7 @@ export default function People() {
       {/* Keyed on the membership, so a link made in one workspace is not left on screen in another. */}
       <InviteForm key={me.membership_id} myRole={me.role as Role} takenBack={takenBack} />
       <PendingInvites onTakenBack={(id) => setTakenBack((ids) => [...ids, id])} />
+      <Members key={`members-${me.membership_id}`} myRole={me.role as Role} myMembership={me.membership_id} />
     </Page>
   );
 }
@@ -276,6 +288,136 @@ function ConfirmRevoke({ invitation, onTakenBack, onClose }: { invitation: Invit
           <Button variant="danger" onClick={() => void revoke()} disabled={busy}>
             {t("settings.people.revoke")}
           </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Everybody in the workspace, with a password reset for those ranked below the caller. */
+function Members({ myRole, myMembership }: { myRole: Role; myMembership: string }) {
+  const t = useT();
+  const client = useApi();
+  const [resetting, setResetting] = useState<Member | null>(null);
+  const members = useQuery({
+    queryKey: MEMBERS_KEY,
+    queryFn: () =>
+      walkPages(async (cursor) => {
+        const { data, error } = await client.GET("/v1/members", { params: { query: { limit: PAGE, cursor } } });
+        if (!data) throw error;
+        return data;
+      }),
+  });
+  const others = members.data?.filter((m) => m.membership_id !== myMembership) ?? [];
+  const below = (role: Role) => ROLE_ORDER.indexOf(role) < ROLE_ORDER.indexOf(myRole);
+
+  return (
+    <section className="grid gap-3 rounded-lg border border-border bg-surface p-4" aria-labelledby="people-members">
+      <h2 id="people-members" className="text-base font-semibold">
+        {t("password.reset.members_title")}
+      </h2>
+      {members.isError && <ApiErrorMessage error={asErrorBody(members.error)} />}
+      {members.isPending && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
+      {members.data && others.length === 0 && <p className="text-sm text-fg-muted">{t("password.reset.members_none")}</p>}
+      {others.length > 0 && (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t("password.reset.name")}</TableHead>
+              <TableHead>{t("settings.people.email")}</TableHead>
+              <TableHead>{t("settings.people.role")}</TableHead>
+              <TableHead>
+                <span className="sr-only">{t("settings.people.actions")}</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {others.map((m) => (
+              <TableRow key={m.membership_id}>
+                <TableCell>{m.name}</TableCell>
+                <TableCell>{m.email}</TableCell>
+                <TableCell>{t(`settings.people.role_${m.role}`)}</TableCell>
+                <TableCell className="text-right">
+                  {below(m.role) && (
+                    <Button variant="secondary" onClick={() => setResetting(m)} aria-label={t("password.reset.button_named", { email: m.email })}>
+                      {t("password.reset.button")}
+                    </Button>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+      {resetting && <ResetPassword member={resetting} onClose={() => setResetting(null)} />}
+    </section>
+  );
+}
+
+/** Confirm, then show what came back: "emailed", or the link to pass on. */
+function ResetPassword({ member, onClose }: { member: Member; onClose(): void }) {
+  const t = useT();
+  const client = useApi();
+  const [copied, copy] = useCopy();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiErrorBody | null>(null);
+  const [made, setMade] = useState<ResetLink | null>(null);
+
+  const reset = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const { data, error: refused } = await client.POST("/v1/members/{membership_id}/password-reset-link", {
+        params: { path: { membership_id: member.membership_id } },
+      });
+      if (!data) throw refused;
+      setMade(data);
+    } catch (thrown) {
+      setError(asErrorBody(thrown));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // The service answers a path; the person receiving it needs the whole address of this UI.
+  const link = made?.link ? new URL(made.link, window.location.origin).toString() : null;
+  return (
+    <Dialog open onOpenChange={(isOpen) => !isOpen && !busy && onClose()}>
+      <DialogContent>
+        <DialogTitle>{t("password.reset.title", { email: member.email })}</DialogTitle>
+        {!made && <DialogDescription>{t("password.reset.body")}</DialogDescription>}
+        {error && <ApiErrorMessage error={error} />}
+        {made && !link && (
+          <p role="status" className="text-sm text-fg">
+            {t("password.reset.sent", { email: member.email })}
+          </p>
+        )}
+        {link && (
+          <div role="status" className="grid gap-2">
+            <p className="text-sm text-fg">{t("password.reset.link_body", { email: member.email })}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Input readOnly aria-label={t("password.reset.link_label")} value={link} className="font-mono" onFocus={(e) => e.target.select()} />
+              <Button variant="secondary" onClick={() => void copy(link)}>
+                <Copy aria-hidden />
+                {copied ? t("settings.people.copied") : t("settings.people.copy")}
+              </Button>
+            </div>
+            <p className="text-xs text-fg-muted">{t("password.reset.link_once")}</p>
+          </div>
+        )}
+        <DialogFooter>
+          {made ? (
+            <Button onClick={onClose}>{t("password.reset.close")}</Button>
+          ) : (
+            <>
+              <Button variant="secondary" onClick={onClose} disabled={busy}>
+                {t("password.reset.cancel")}
+              </Button>
+              <Button onClick={() => void reset()} disabled={busy}>
+                {t("password.reset.confirm")}
+              </Button>
+            </>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

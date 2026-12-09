@@ -2189,6 +2189,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** changePassword */
+        post: operations["changePassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/two-factor": {
         parameters: {
             query?: never;
@@ -9172,6 +9189,18 @@ export interface components {
             publisher: string;
             /** Root Fingerprint */
             root_fingerprint: string;
+        };
+        /**
+         * PasswordChange
+         * @description The current password, the new one, and a current code when the user has two-factor.
+         */
+        PasswordChange: {
+            /** Code */
+            code?: string | null;
+            /** Current Password */
+            current_password: string;
+            /** New Password */
+            new_password: string;
         };
         /** PasswordLoginRequest */
         PasswordLoginRequest: {
@@ -18187,6 +18216,46 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["NotificationChannel"];
                 };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    changePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
             422: {
