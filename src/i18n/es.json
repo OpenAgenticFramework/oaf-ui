@@ -116,7 +116,11 @@
     "maintenance": "Mantenimiento",
     "run_limits": "Límites de ejecución",
     "trust_policy": "Política de confianza",
-    "sign_up": "Registro"
+    "sign_up": "Registro",
+    "people": "Personas",
+    "group_workspace": "Espacio de trabajo",
+    "group_admin": "Administración",
+    "group_server": "Servidor"
   },
   "shell": {
     "skip_to_content": "Ir al contenido",

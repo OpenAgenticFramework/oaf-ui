@@ -193,10 +193,11 @@ describe("design system", () => {
   });
 
   test("test_buyers_nav_shown_only_for_publisher_workspace", async () => {
+    // The fake's person is an owner, so the Admin group carries People too.
     const { view } = await renderShell(new FakeApi({ publisher: false }), <p>page</p>);
     const nav = screen.getByRole("navigation", { name: "Main" });
     expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual([
-      "Home", "Agents", "Workflows", "Runs", "Connections", "Templates", "Settings",
+      "Home", "Agents", "Workflows", "Runs", "Connections", "Templates", "People", "Settings",
     ]);
     view.unmount();
     await renderShell(new FakeApi({ publisher: true }), <p>page</p>);

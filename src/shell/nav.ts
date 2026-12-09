@@ -1,21 +1,35 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-import { Activity, Bot, Building2, FileStack, Gauge, Home, PlayCircle, Plug, RadioTower, Settings, ShieldCheck, UserPlus, Workflow, Wrench, type LucideIcon } from "lucide-react";
+import { Activity, Bot, Building2, FileStack, Gauge, Home, PlayCircle, Plug, RadioTower, Settings, ShieldCheck, UserPlus, Users, Workflow, Wrench, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
-  id: "home" | "agents" | "workflows" | "runs" | "connections" | "templates" | "settings" | "buyers" | "health" | "telemetry" | "maintenance" | "run_limits" | "trust_policy" | "sign_up";
+  id: "home" | "agents" | "workflows" | "runs" | "connections" | "templates" | "settings" | "buyers" | "health" | "telemetry" | "maintenance" | "run_limits" | "trust_policy" | "sign_up" | "people";
   path: string;
   icon: LucideIcon;
 }
 
+/** The side menu's groups, each under its own heading. */
+export interface NavGroup {
+  id: "workspace" | "admin" | "server";
+  items: NavItem[];
+}
+
 /**
- * Design 6.14: the main navigation. Buyers appears only for a publisher workspace, and the operator
- * console's entries (Platform health, Telemetry, Maintenance, Run limits, Trust policy, Sign-up) only for the installation operator (the API refuses everybody else anyway;
- * hiding the entry keeps a link that can only be refused out of everybody else's way).
+ * Design 6.14: the main navigation, in three groups so what only some people can use is set apart
+ * from the everyday pages.
+ *
+ * - **Workspace:** the everyday pages, for everyone.
+ * - **Admin**, for a workspace's admins and owners: People (inviting), Buyers on a publisher
+ *   workspace, and Settings. Somebody who is not an admin keeps Settings (and Buyers) at the end of
+ *   Workspace instead, with no Admin heading over pages that are mostly not theirs.
+ * - **Server**, for the installation operator only: the operator console (the API refuses everybody
+ *   else anyway; hiding the entries keeps a link that can only be refused out of everybody else's way).
+ *
+ * A group with nothing in it is left out, heading and all.
  */
-export function navItems(isPublisher: boolean, isOperator = false): NavItem[] {
-  const items: NavItem[] = [
+export function navGroups(isPublisher: boolean, isOperator = false, isAdmin = false): NavGroup[] {
+  const workspace: NavItem[] = [
     { id: "home", path: "/", icon: Home },
     { id: "agents", path: "/agents", icon: Bot },
     { id: "workflows", path: "/workflows", icon: Workflow },
@@ -23,19 +37,38 @@ export function navItems(isPublisher: boolean, isOperator = false): NavItem[] {
     { id: "connections", path: "/connections", icon: Plug },
     { id: "templates", path: "/templates", icon: FileStack },
   ];
-  if (isPublisher) items.push({ id: "buyers", path: "/buyers", icon: Building2 });
-  items.push({ id: "settings", path: "/settings", icon: Settings });
+  const manage: NavItem[] = [];
+  if (isAdmin) manage.push({ id: "people", path: "/settings/people", icon: Users });
+  if (isPublisher) manage.push({ id: "buyers", path: "/buyers", icon: Building2 });
+  manage.push({ id: "settings", path: "/settings", icon: Settings });
+  const groups: NavGroup[] = isAdmin ? [{ id: "workspace", items: workspace }, { id: "admin", items: manage }] : [{ id: "workspace", items: [...workspace, ...manage] }];
   if (isOperator) {
-    items.push(
-      { id: "health", path: "/operator/health", icon: Activity },
-      { id: "telemetry", path: "/operator/telemetry", icon: RadioTower },
-      { id: "maintenance", path: "/operator/maintenance", icon: Wrench },
-      { id: "run_limits", path: "/operator/run-limits", icon: Gauge },
-      { id: "trust_policy", path: "/operator/trust", icon: ShieldCheck },
-      { id: "sign_up", path: "/operator/sign-up", icon: UserPlus },
-    );
+    groups.push({
+      id: "server",
+      items: [
+        { id: "health", path: "/operator/health", icon: Activity },
+        { id: "telemetry", path: "/operator/telemetry", icon: RadioTower },
+        { id: "maintenance", path: "/operator/maintenance", icon: Wrench },
+        { id: "run_limits", path: "/operator/run-limits", icon: Gauge },
+        { id: "trust_policy", path: "/operator/trust", icon: ShieldCheck },
+        { id: "sign_up", path: "/operator/sign-up", icon: UserPlus },
+      ],
+    });
   }
-  return items;
+  return groups;
+}
+
+/** Every entry, in menu order, for whoever needs the list rather than the groups. */
+export function navItems(isPublisher: boolean, isOperator = false, isAdmin = false): NavItem[] {
+  return navGroups(isPublisher, isOperator, isAdmin).flatMap((g) => g.items);
+}
+
+/**
+ * The one entry `path` belongs to: the longest matching path wins, so /settings/people lights
+ * People and not Settings as well.
+ */
+export function activeItem(items: readonly NavItem[], path: string): NavItem | undefined {
+  return items.filter((item) => isActive(item, path)).sort((a, b) => b.path.length - a.path.length)[0];
 }
 
 export function isActive(item: NavItem, path: string): boolean {
