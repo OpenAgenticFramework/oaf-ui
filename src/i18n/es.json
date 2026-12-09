@@ -18,7 +18,8 @@
       "code_title": "¿Tienes un código de invitación?",
       "code_body": "Si quien te invitó te dio un código, escríbelo para confirmar tu correo.",
       "code_label": "Código de invitación",
-      "code_submit": "Confirmar e iniciar sesión"
+      "code_submit": "Confirmar e iniciar sesión",
+      "invite_only": "El registro es solo por invitación. Pide una invitación a un administrador."
     },
     "second_factor": {
       "title": "Escribe tu código de verificación",

@@ -233,6 +233,8 @@ export default function SignIn({ notice }: { notice?: ApiErrorBody }) {
       <Link href="/reset-password" className="w-fit text-sm text-accent underline underline-offset-4">
         {t("auth.sign_in.forgot")}
       </Link>
+      {/* Said only when the server says so: a failed read is not knowing, and stays quiet. */}
+      {options.data?.sign_up === "invite_only" && <p className="text-sm text-fg-muted">{t("auth.sign_in.invite_only")}</p>}
       {options.data?.sign_up === "open" && (
         <p className="text-sm text-fg-muted">
           {t("auth.sign_in.no_account")}{" "}

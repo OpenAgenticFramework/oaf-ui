@@ -209,6 +209,7 @@ test("and does not offer it on an invitation-only server", async () => {
   const open = new FakeApi({ signedIn: false });
   const first = renderScreen(open, () => <SignIn />);
   expect(await screen.findByRole("link", { name: "Create an account" })).toBeVisible();
+  expect(screen.queryByText(/Sign-up is by invitation only/)).toBeNull();
   first.unmount();
 
   const invite = new FakeApi({ signedIn: false });
@@ -217,6 +218,8 @@ test("and does not offer it on an invitation-only server", async () => {
   await waitFor(() => expect(invite.requestsTo("/v1/auth/sign-in-options")).toHaveLength(1));
   await waitFor(() => expect(screen.getByRole("button", { name: "Sign in" })).toBeVisible());
   expect(screen.queryByRole("link", { name: "Create an account" })).toBeNull();
+  // In its place, the page says why there is no link.
+  expect(screen.getByText("Sign-up is by invitation only. Ask an admin for an invite.")).toBeVisible();
 });
 
 test("a sign-in-options failure hides the link without being stored as the answer", async () => {
@@ -229,6 +232,7 @@ test("a sign-in-options failure hides the link without being stored as the answe
   // Not knowing looks like invitation-only, and signing in still works. What must not happen is
   // the failure being kept as configuration: the next mount asks again.
   expect(screen.queryByRole("link", { name: "Create an account" })).toBeNull();
+  expect(screen.queryByText(/Sign-up is by invitation only/)).toBeNull();
   unmount();
 
   renderScreen(fake, () => <SignIn />);
