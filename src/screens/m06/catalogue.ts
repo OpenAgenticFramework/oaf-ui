@@ -10,7 +10,10 @@ import { useQuery } from "@tanstack/react-query";
 import { MAX_PAGES as WALK_MAX_PAGES, walkPages } from "../../api/paging";
 import { useApi } from "../../api/react";
 import type { components } from "../../api/schema";
-import { modelsKey, PROVIDERS_KEY } from "./TryAgent";
+
+// Query keys shared with Try an agent, kept here so that screen can load on demand.
+export const PROVIDERS_KEY = ["providers"] as const;
+export const modelsKey = (providerId: string) => ["provider-models", providerId] as const;
 
 export type ToolSummary = components["schemas"]["ToolSummary"];
 export type Member = components["schemas"]["Member"];

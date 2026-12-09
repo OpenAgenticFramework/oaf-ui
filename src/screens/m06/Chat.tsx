@@ -66,7 +66,7 @@ import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { RunStatusBadge, failureOf } from "../m09/runStatus";
 import type { Agent } from "./agents";
-import { RUN_INPUT_FIELD } from "./TryAgent";
+import { RUN_INPUT_FIELD } from "./runInput";
 import { TURNS_WAIT, holdsAnswerOf, useTurnsWait, writeHistory, type TurnsWait } from "./turnsWait";
 
 export { TURNS_WAIT, type TurnsWait };

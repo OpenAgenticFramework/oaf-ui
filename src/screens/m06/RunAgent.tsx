@@ -37,7 +37,7 @@ import { fieldsOf, initialValues, readValues, type FieldProblem, type FieldValue
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import type { Agent } from "./agents";
-import { RUN_INPUT_FIELD } from "./TryAgent";
+import { RUN_INPUT_FIELD } from "./runInput";
 
 export function RunAgent({
   agent,
