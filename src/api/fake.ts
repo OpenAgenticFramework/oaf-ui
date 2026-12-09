@@ -1055,6 +1055,8 @@ export class FakeApi {
     state: "pending" | "accepted" | "revoked" | "expired";
     expires_at: string;
     token: string;
+    /** The workspace the invite is for; a planted row may leave it out. */
+    workspace_name?: string;
   }[] = [];
   /** The sign-up domains `getSignUpPolicy` answers with; the mode is `signInOptions.sign_up`. */
   signUpDomains: string[] = [];
@@ -1822,6 +1824,8 @@ export class FakeApi {
               return errorResponse(400, "auth.invitation_email_mismatch");
           } else if (this.signInOptions.sign_up === "invite_only") {
             return errorResponse(403, "auth.signup_closed");
+          } else if (this.signUpDomains.length > 0 && !this.signUpDomains.includes(body.email.split("@").pop()!.toLowerCase())) {
+            return errorResponse(403, "auth.signup_domain_not_allowed");
           }
           if (this.accounts.has(body.email)) return errorResponse(409, "auth.email_taken");
           if (body.password.length < 12) return errorResponse(422, "auth.weak_password");
@@ -3908,8 +3912,16 @@ export class FakeApi {
       const token = (req.body as { token?: string } | undefined)?.token ?? "";
       const row = this.invitationRows.find((r) => r.token === token);
       if (!row || row.state !== "pending") return errorResponse(400, "auth.invitation_invalid");
+      if (row.email.toLowerCase() !== this.me.email.toLowerCase()) return errorResponse(400, "auth.invitation_email_mismatch");
       row.state = "accepted";
-      return json({ membership_id: `mem_${row.invitation_id}` });
+      const planted = this.invitations.get(row.token);
+      if (planted) planted.used = true;
+      // The person is now a member of that workspace, so switching to it works as it would.
+      const membership = `mem_${row.invitation_id}`;
+      const name = row.workspace_name ?? "Invited workspace";
+      this.memberships = [...this.memberships, { membership_id: membership, workspace_name: name, role: row.role, state: "active" }];
+      this.tenants[membership] = { id: `ten_${row.invitation_id}`, name, state: "active", kind: "standard", is_publisher: false, has_parent: false, purge_after: null };
+      return json({ membership_id: membership });
     }
     if (path !== "/v1/invitations" && !path.startsWith("/v1/invitations/")) return null;
     const isAdmin = this.me.role === "admin" || this.me.role === "owner";
@@ -3931,7 +3943,8 @@ export class FakeApi {
       if (email.toLowerCase() === this.me.email.toLowerCase()) return errorResponse(409, "auth.already_member");
       const id = `inv_${this.invitationRows.length + 1}`;
       const token = `tok_${id}`;
-      const row = { invitation_id: id, email, role, team_ids: body?.team_ids ?? [], state: "pending" as const, expires_at: "2026-12-15T09:00:00.000Z", token };
+      const workspace_name = this.tenants[this.me.membership_id]?.name;
+      const row = { invitation_id: id, email, role, team_ids: body?.team_ids ?? [], state: "pending" as const, expires_at: "2026-12-15T09:00:00.000Z", token, workspace_name };
       this.invitationRows.push(row);
       this.invitations.set(token, { email, used: false });
       return json({ ...invitationView(row), link: this.verificationDelivery === "not_configured" ? `/auth/invitation#token=${token}` : null }, 201);

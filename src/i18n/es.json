@@ -399,7 +399,8 @@
       "revoke_named": "Retirar la invitación de {email}",
       "revoke_title": "¿Retirar esta invitación?",
       "revoke_body": "El enlace enviado a {email} dejará de funcionar.",
-      "keep": "Mantenerla"
+      "keep": "Mantenerla",
+      "card_body": "Invita personas a este espacio de trabajo y ve quién tiene una invitación pendiente."
     }
   },
   "connections": {

@@ -87,7 +87,7 @@ export default function Workspace() {
               {t("settings.people.link")}
             </Link>
           </h2>
-          <p className="text-sm text-fg-muted">{t("settings.people.link_body")}</p>
+          <p className="text-sm text-fg-muted">{t("settings.people.card_body")}</p>
         </section>
       )}
 

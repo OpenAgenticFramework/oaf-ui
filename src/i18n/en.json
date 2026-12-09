@@ -399,7 +399,8 @@
       "revoke_named": "Take back the invite for {email}",
       "revoke_title": "Take back this invite?",
       "revoke_body": "The link sent to {email} will stop working.",
-      "keep": "Keep it"
+      "keep": "Keep it",
+      "card_body": "Invite people to this workspace and see who is still invited."
     }
   },
   "connections": {

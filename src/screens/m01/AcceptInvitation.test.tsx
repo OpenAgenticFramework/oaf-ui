@@ -2,16 +2,18 @@
 // Copyright 2026 AInvirion - Xpertians
 
 import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import AcceptInvitation from "./AcceptInvitation";
 
-function withInvite(state: "pending" | "revoked"): FakeApi {
+function withInvite(state: "pending" | "revoked", email?: string): FakeApi {
   const fake = new FakeApi();
   fake.invitationRows.push({
     invitation_id: "inv_9",
-    email: fake.me.email,
+    email: email ?? fake.me.email,
+    workspace_name: "Gamma Works",
     role: "builder",
     team_ids: [],
     state,
@@ -30,6 +32,21 @@ test("a signed-in person who opens an invite link joins, once, and the token lea
   expect(fake.requestsTo("/v1/invitations/acceptance", "POST").map((r) => r.body)).toEqual([{ token: "tok_inv_9" }]);
   expect(fake.invitationRows[0].state).toBe("accepted");
   expect(window.location.hash).toBe("");
+
+  // Continue moves the person into the workspace they joined.
+  await userEvent.setup().click(screen.getByRole("button", { name: "Continue" }));
+  await waitFor(() => expect(fake.me.membership_id).toBe("mem_inv_9"));
+  expect(fake.requestsTo("/v1/auth/switch", "POST").map((r) => r.body)).toEqual([{ membership_id: "mem_inv_9" }]);
+  expect(window.location.pathname).toBe("/");
+});
+
+test("an invite sent to someone else is refused for the person signed in", async () => {
+  const fake = withInvite("pending", "someone.else@example.test");
+  window.history.replaceState(null, "", "/auth/invitation#token=tok_inv_9");
+  await renderSignedIn(fake, () => <AcceptInvitation />);
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("This invitation was sent to a different email address.");
+  expect(fake.invitationRows[0].state).toBe("pending");
 });
 
 test("an invite that was taken back says so", async () => {

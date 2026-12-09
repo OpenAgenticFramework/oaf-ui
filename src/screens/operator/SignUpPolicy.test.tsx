@@ -5,7 +5,8 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
-import { renderSignedIn } from "../harness";
+import { renderScreen, renderSignedIn } from "../harness";
+import SignUp from "../m01/SignUp";
 import SignUpPolicy, { parseDomains } from "./SignUpPolicy";
 
 function operator(): FakeApi {
@@ -49,6 +50,37 @@ test("a domain the server refuses is shown in its words and nothing changes", as
   expect(screen.queryByRole("status")).toBeNull();
   await waitFor(() => expect(fake.requestsTo("/v1/operator/sign-up-policy", "PUT")).toHaveLength(1));
   expect(fake.signInOptions.sign_up).toBe("invite_only");
+});
+
+test("once limited to a domain, sign-up from another domain is refused and from that one goes through", async () => {
+  const fake = operator();
+  const page = await renderSignedIn(fake, () => <SignUpPolicy />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("radio", { name: "Anyone" }));
+  await user.type(screen.getByLabelText("Allowed email domains"), "example.com");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  await screen.findByRole("status");
+  page.unmount();
+
+  window.history.replaceState(null, "", "/sign-up");
+  renderScreen(fake, () => <SignUp />);
+  const fill = async (email: string) => {
+    await user.clear(await screen.findByLabelText("Your name"));
+    await user.type(screen.getByLabelText("Your name"), "Omar");
+    await user.clear(screen.getByLabelText("Email"));
+    await user.type(screen.getByLabelText("Email"), email);
+    await user.click(screen.getByLabelText("Password"));
+    await user.paste("a long enough password");
+    await user.click(screen.getByLabelText("Confirm password"));
+    await user.paste("a long enough password");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+  };
+  await fill("omar@other.test");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Sign-up is not open to this email domain.");
+  expect(fake.signUps).toHaveLength(0);
+
+  await fill("omar@example.com");
+  await waitFor(() => expect(fake.signUps).toHaveLength(1));
 });
 
 test("domains are split on commas and lines, lowercased, and not repeated", () => {
