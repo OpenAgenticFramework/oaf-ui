@@ -158,6 +158,22 @@ test("the link stays on screen when the list refresh after inviting fails", asyn
   expect(await within(section).findByRole("textbox", { name: "Invite link" })).toBeVisible();
 });
 
+test("the email field is locked while an invite is on its way", async () => {
+  const fake = admin();
+  await renderSignedIn(fake, () => <People />);
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  fake.on("POST", "/v1/invitations", async (req) => {
+    await held;
+    return fake.answerUnheld(req);
+  });
+  const section = await invite(userEvent.setup(), "nina@example.test");
+
+  await waitFor(() => expect(within(section).getByLabelText("Email")).toBeDisabled());
+  release();
+  await waitFor(() => expect(within(section).getByLabelText("Email")).toBeEnabled());
+});
+
 test("a failed second invite leaves the first link on screen", async () => {
   const fake = admin();
   fake.verificationDelivery = "not_configured";

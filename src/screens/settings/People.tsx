@@ -105,7 +105,7 @@ function InviteForm({ myRole, takenBack }: { myRole: Role; takenBack: readonly s
         }}
       >
         <Field label={t("settings.people.email")}>
-          {(p) => <Input {...p} type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} />}
+          {(p) => <Input {...p} type="email" autoComplete="off" disabled={busy} value={email} onChange={(e) => setEmail(e.target.value)} />}
         </Field>
         <div className="grid gap-1.5">
           <Label id="people-role-label">{t("settings.people.role")}</Label>
