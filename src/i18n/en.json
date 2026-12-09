@@ -1111,6 +1111,14 @@
       "title": "This server is already set up",
       "body": "Setup has been finished, so this link no longer does anything. Sign in instead."
     },
+    "recovery": {
+      "title": "Recover operator access",
+      "body": "Set a new password for this server's operator. Every session of that account is signed out, and two-factor verification has to be set up again.",
+      "email": "Operator's email",
+      "password": "New password",
+      "submit": "Reset password and continue",
+      "new_link": "Run this command on the server to print a new link."
+    },
     "link_missing": {
       "title": "Open the setup link",
       "body": "This page needs the one-time setup link this server printed when it started. Look for it in the server's log, or run this command on the server to print a new one.",

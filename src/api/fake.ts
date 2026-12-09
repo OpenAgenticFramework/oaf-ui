@@ -388,6 +388,8 @@ export const FAKE_PASSWORD = "correct horse battery staple";
  * `auth.setup_already_done`, and `finishSetup` spends it.
  */
 export const FAKE_SETUP_TOKEN = "stp_fake_first_run_token";
+/** A recovery link, as `oaf-admin setup-link` prints once setup is finished. */
+export const FAKE_RECOVERY_TOKEN = "stp_fake_recovery_token";
 
 /** Stand-ins for provider keys restored from a snapshot, which never holds the keys themselves. */
 const STORED_STAND_IN = "restored-key";
@@ -942,6 +944,8 @@ export class FakeApi {
   /** The live first-run setup link's token; `null` once spent or once setup is finished. */
   setupToken: string | null = null;
   setupCompletedAt: string | null = "2026-11-01T09:00:00.000Z";
+  /** The live recovery link's token (`printRecoveryLink`); `null` once spent. */
+  recoveryToken: string | null = null;
   /** The UI origin `createFirstAdmin` recorded, so a test can assert it was written under the link. */
   recordedUiOrigin: string | null = null;
   /** Whether any user exists, which is what `auth.setup_already_done` is refused on (ruled 2026-10-31). */
@@ -1773,6 +1777,7 @@ export class FakeApi {
     // credential at all, and the first admin, which presents the setup link instead of one.
     if (req.method === "GET" && p === "/v1/setup") return json(this.setupStatus());
     if (req.method === "POST" && p === "/v1/setup/admin") return this.createFirstAdmin(req);
+    if (req.method === "POST" && p === "/v1/setup/recovery") return this.recoverOperatorAccess(req);
 
     if (p.startsWith("/v1/auth/")) {
       const guard = this.authGuard(req);
@@ -2104,6 +2109,41 @@ export class FakeApi {
     const code = `hoc_${this.tokenSeq + 1}`;
     this.loginCodes.set(code, body.verifier_hash);
     return json({ handoff_code: code }, 201);
+  }
+
+  /**
+   * A finished install whose operator is `me`, with a recovery link printed for them, as
+   * `oaf-admin setup-link` does once setup is finished.
+   */
+  printRecoveryLink(token = FAKE_RECOVERY_TOKEN): void {
+    this.recoveryToken = token;
+    this.me = { ...this.me, is_operator: true, role: "owner", two_factor_enrolled: true };
+    this.accounts.set(this.me.email, { password: FAKE_PASSWORD, name: this.me.name, verified: true });
+  }
+
+  /**
+   * `recoverOperatorAccess`, in the service's order: the link (a recovery one, setup finished), the
+   * body, and only then the address — which spends the link even when it names nobody, so one link
+   * answers "is this the operator" once. A reset revokes every session and removes the enrolment.
+   */
+  private recoverOperatorAccess(req: RecordedRequest): Response {
+    const link = this.setupLink(req);
+    if (link === null || link !== this.recoveryToken || this.setupCompletedAt === null) return errorResponse(401, "setup.token_invalid");
+    const body = req.body as { email?: string; password?: string; verifier_hash?: string };
+    if (!body.email || !body.verifier_hash) return errorResponse(422, "request.validation");
+    const badHash = badVerifierHash(body.verifier_hash);
+    if (badHash) return badHash;
+    if ((body.password ?? "").length < 12) return errorResponse(422, "auth.weak_password");
+    this.recoveryToken = null;
+    if (!this.me.is_operator || body.email !== this.me.email) return errorResponse(404, "auth.user_not_found");
+    this.accounts.set(body.email, { password: body.password!, name: this.me.name, verified: true });
+    this.me = { ...this.me, two_factor_enrolled: false };
+    this.liveTokens.clear();
+    this.refreshCookie = false;
+    this.stepUpDone = false;
+    const code = `hoc_${this.tokenSeq + 1}`;
+    this.loginCodes.set(code, body.verifier_hash);
+    return json({ handoff_code: code });
   }
 
   /**

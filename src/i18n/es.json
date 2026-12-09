@@ -1111,6 +1111,14 @@
       "title": "Este servidor ya está configurado",
       "body": "La configuración ya terminó, así que este enlace no hace nada. Inicia sesión en su lugar."
     },
+    "recovery": {
+      "title": "Recuperar el acceso del operador",
+      "body": "Define una nueva contraseña para el operador de este servidor. Se cierran todas las sesiones de esa cuenta y hay que volver a configurar la verificación en dos pasos.",
+      "email": "Correo del operador",
+      "password": "Nueva contraseña",
+      "submit": "Restablecer la contraseña y continuar",
+      "new_link": "Ejecuta este comando en el servidor para obtener un enlace nuevo."
+    },
     "link_missing": {
       "title": "Abre el enlace de configuración",
       "body": "Esta página necesita el enlace de configuración de un solo uso que este servidor imprimió al iniciarse. Búscalo en el registro del servidor, o ejecuta este comando en el servidor para imprimir uno nuevo.",

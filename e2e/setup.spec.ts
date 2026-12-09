@@ -336,12 +336,19 @@ test("a spent or missing link is said plainly rather than shown as a form", asyn
   await expect(page.getByLabel("Your name")).toHaveCount(0);
 });
 
-test("a finished install says so, and takes the spent link out of the address", async ({ page }) => {
+test("a link opened on a finished install offers recovery, and leaves the address", async ({ page }) => {
   // `?setup` absent: the harness's default installation is one whose setup is finished.
   await page.goto(`${HARNESS}?signedout&at=${encodeURIComponent(`/setup#token=${LINK}`)}`);
+  await expect(page.getByRole("heading", { name: "Recover operator access" })).toBeVisible();
+  await expect(page.getByLabel("New password")).toBeVisible();
+  await expect.poll(() => new URL(page.url()).hash).toBe("");
+  expect(await axe(page)).toEqual([]);
+});
+
+test("a finished install opened without a link says so", async ({ page }) => {
+  await page.goto(`${HARNESS}?signedout&at=${encodeURIComponent("/setup")}`);
   await expect(page.getByRole("heading", { name: "This server is already set up" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
-  await expect.poll(() => new URL(page.url()).hash).toBe("");
 });
 
 test("the setup link leaves the address as soon as it is read, and goes into no later request", async ({ page }) => {

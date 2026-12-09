@@ -28,6 +28,7 @@ import { Link, navigate } from "../../shell/router";
 import FirstAdmin from "./FirstAdmin";
 import MasterKeyStep from "./MasterKeyStep";
 import ProviderStep from "./ProviderStep";
+import RecoverAccess, { RecoveryTwoFactor } from "./RecoverAccess";
 import RunnerStep from "./RunnerStep";
 import SignInStep from "./SignInStep";
 import TwoFactorStep from "./TwoFactorStep";
@@ -83,7 +84,7 @@ function Wizard({ token }: { token: string | null }) {
   // The finish's refusal outlives the finish screen: when it sends the person back to step 6, the
   // step is drawn with the words of the refusal that put it there (see `FinishStep`).
   const [finishRefusal, setFinishRefusal] = useState<ApiErrorBody | null>(null);
-  if (!status.open) return <SetupClosed />;
+  if (!status.open) return <Finished token={token} />;
   const place = placeOf(status);
   return (
     <SetupFrame place={place} states={stateByStep(status)}>
@@ -219,7 +220,24 @@ function FinishStep({ onRefused }: { onRefused: (refusal: ApiErrorBody | null) =
 }
 
 /**
- * Setup is already finished. Somebody is holding a link that has done its job, so say that rather
+ * Setup is finished. A link opened now is a recovery link (`oaf-admin setup-link` prints one after
+ * setup), and an operator signed in without two-factor is one who just used it: their session is
+ * good for enrolment and nothing else, so enrolment is what they get.
+ */
+function Finished({ token }: { token: string | null }) {
+  const state = useSessionState();
+  if (state === "signed_in") return <FinishedSignedIn token={token} />;
+  return token === null ? <SetupClosed /> : <RecoverAccess token={token} />;
+}
+
+function FinishedSignedIn({ token }: { token: string | null }) {
+  const me = useMe();
+  if (me.is_operator && !me.two_factor_enrolled) return <RecoveryTwoFactor />;
+  return token === null ? <SetupClosed /> : <RecoverAccess token={token} />;
+}
+
+/**
+ * Setup is already finished and there is no link. Somebody is holding a link that has done its job, so say that rather
  * than show a form whose every submit would be refused `setup.already_completed`.
  */
 function SetupClosed() {
