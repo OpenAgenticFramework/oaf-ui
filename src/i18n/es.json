@@ -39,7 +39,8 @@
       "not_configured_title": "Pide a tu administrador que confirme tu cuenta",
       "not_configured_body": "Este servidor no envía correos, así que nadie puede enviarte un enlace. Tu administrador puede confirmar {email} por ti.",
       "have_account": "¿Ya tienes una cuenta?",
-      "sign_in": "Iniciar sesión"
+      "sign_in": "Iniciar sesión",
+      "have_account_invited": "¿Ya tienes una cuenta? Inicia sesión y vuelve a abrir el enlace de invitación."
     },
     "verify": {
       "title": "Confirmando tu correo",
@@ -49,7 +50,8 @@
       "done_title": "Se confirmó tu correo",
       "done_body": "Ya puedes iniciar sesión.",
       "invited_body": "Puedes iniciar sesión en el espacio de trabajo que te invitó",
-      "sign_in": "Iniciar sesión"
+      "sign_in": "Iniciar sesión",
+      "invite_refused_body": "La invitación ya no se podía usar, así que no te has unido a ningún espacio de trabajo. Pide una nueva invitación a quien te invitó."
     },
     "reset": {
       "request_title": "Restablece tu contraseña",
@@ -73,6 +75,14 @@
       "language": "Idioma",
       "save": "Guardar",
       "saved": "Guardado"
+    },
+    "invitation": {
+      "title": "Uniéndote al espacio de trabajo",
+      "working": "Un momento…",
+      "joined": "Te uniste al espacio de trabajo.",
+      "go": "Continuar",
+      "no_token": "Abre el enlace de invitación que te enviaron.",
+      "retry": "Intentar de nuevo"
     }
   },
   "health": {
@@ -100,7 +110,8 @@
     "telemetry": "Telemetría",
     "maintenance": "Mantenimiento",
     "run_limits": "Límites de ejecución",
-    "trust_policy": "Política de confianza"
+    "trust_policy": "Política de confianza",
+    "sign_up": "Registro"
   },
   "shell": {
     "skip_to_content": "Ir al contenido",
@@ -362,6 +373,37 @@
       "save": "Guardar modelos",
       "saved": "Guardado.",
       "ask_admin": "Solo un administrador o el propietario puede cambiarlos."
+    },
+    "people": {
+      "title": "Personas",
+      "link": "Personas",
+      "link_body": "Este servidor no envía correos. Envía tú este enlace a {email}.",
+      "intro": "Invita a alguien por correo. Recibirá un enlace para crear su cuenta y unirse a este espacio de trabajo.",
+      "admins_only": "Solo los administradores y propietarios pueden invitar personas.",
+      "invite_title": "Invitar a alguien",
+      "email": "Correo electrónico",
+      "role": "Rol",
+      "send": "Enviar invitación",
+      "role_owner": "Propietario",
+      "role_admin": "Administrador",
+      "role_builder": "Creador",
+      "role_operator": "Operador",
+      "role_viewer": "Lector",
+      "sent": "Invitación enviada a {email}.",
+      "link_label": "Enlace de invitación",
+      "copy": "Copiar enlace",
+      "copied": "Copiado",
+      "link_once": "El enlace se muestra solo ahora. Si lo pierdes, retira la invitación y envía otra.",
+      "pending_title": "Pendientes de unirse",
+      "pending_none": "Nadie está pendiente de unirse.",
+      "expires": "Vence",
+      "actions": "Acciones",
+      "revoke": "Retirar",
+      "revoke_named": "Retirar la invitación de {email}",
+      "revoke_title": "¿Retirar esta invitación?",
+      "revoke_body": "El enlace enviado a {email} dejará de funcionar.",
+      "keep": "Mantenerla",
+      "card_body": "Invita personas a este espacio de trabajo y ve quién tiene una invitación pendiente."
     }
   },
   "connections": {
@@ -644,7 +686,10 @@
       "unauthenticated": "Debes iniciar sesión para hacer esto.",
       "user_not_found": "No hay ninguna cuenta con ese correo.",
       "verifier_mismatch": "No se pudo completar ese inicio de sesión en este navegador. Vuelve a empezar.",
-      "weak_password": "Elige una contraseña más larga."
+      "weak_password": "Elige una contraseña más larga.",
+      "already_member": "Esta persona ya es miembro del espacio de trabajo.",
+      "role_too_high": "No puedes asignar un rol más alto que el tuyo.",
+      "team_not_found": "No se encontró el equipo."
     },
     "git": {
       "checkout_failed": "No se pudo obtener el repositorio para la ejecución.",
@@ -1990,6 +2035,19 @@
       "pinned": "{name} está fijada.",
       "unpin": "Dejar de fijar {name}",
       "unpinned": "{name} ya no está fijada."
+    },
+    "sign_up": {
+      "title": "Registro",
+      "intro": "Elige quién puede crear una cuenta en este servidor.",
+      "who_title": "Quién puede registrarse",
+      "mode_invite_only": "Solo personas con invitación",
+      "mode_invite_only_body": "Los administradores invitan personas desde Configuración, Personas.",
+      "mode_open": "Cualquiera",
+      "mode_open_body": "Cualquiera que pueda abrir esta página puede crear una cuenta. Limítalo a los dominios de tu correo abajo.",
+      "domains": "Dominios de correo permitidos",
+      "domains_hint": "Uno por línea, como example.com. Déjalo vacío para permitir todos los dominios. Las invitaciones sirven para cualquier dirección.",
+      "save": "Guardar",
+      "saved": "Guardado."
     }
   },
   "upgrade_check": {

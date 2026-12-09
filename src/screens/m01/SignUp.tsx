@@ -24,11 +24,15 @@ import { asErrorBody, SignedOutFrame, SignInLink, useLinkToken } from "./signed-
 
 type Sent = { verification: "sent" | "not_configured"; email: string };
 
-export default function SignUp() {
+/**
+ * `tokenName` is where the invitation sits in the link: `invitation_token` on `/sign-up`, and `token`
+ * on `/auth/invitation`, the address `createInvitation` hands out.
+ */
+export default function SignUp({ tokenName = "invitation_token" }: { tokenName?: string } = {}) {
   const t = useT();
   const { i18n } = useTranslation();
   const client = useApi();
-  const invitation = useLinkToken("invitation_token");
+  const invitation = useLinkToken(tokenName);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -131,7 +135,7 @@ export default function SignUp() {
         </Button>
       </Form>
       <p className="text-sm text-fg-muted">
-        {t("auth.sign_up.have_account")} <SignInLink labelKey="auth.sign_up.sign_in" />
+        {t(invitation ? "auth.sign_up.have_account_invited" : "auth.sign_up.have_account")} <SignInLink labelKey="auth.sign_up.sign_in" />
       </p>
     </SignedOutFrame>
   );

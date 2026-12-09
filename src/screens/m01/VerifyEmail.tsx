@@ -18,7 +18,7 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
 import { asErrorBody, SignedOutFrame, SignInLink, useLinkToken } from "./signed-out";
 
-type Outcome = { kind: "own" } | { kind: "invited" } | { kind: "refused"; error: ApiErrorBody };
+type Outcome = { kind: "own" } | { kind: "invited" } | { kind: "invite_refused" } | { kind: "refused"; error: ApiErrorBody };
 
 export default function VerifyEmail() {
   const t = useT();
@@ -34,7 +34,7 @@ export default function VerifyEmail() {
       try {
         const { data, error } = await client.POST("/v1/auth/email-verification", { body: { token } });
         if (!data) throw error;
-        setOutcome({ kind: data.workspace ? "own" : "invited" });
+        setOutcome({ kind: data.invitation_error ? "invite_refused" : data.workspace ? "own" : "invited" });
       } catch (thrown) {
         setOutcome({ kind: "refused", error: asErrorBody(thrown) });
       }
@@ -63,7 +63,11 @@ export default function VerifyEmail() {
     return (
       <SignedOutFrame title={t("auth.verify.done_title")}>
         <p className="text-sm text-fg-muted">
-          {outcome.kind === "invited" ? t("auth.verify.invited_body") : t("auth.verify.done_body")}
+          {outcome.kind === "invite_refused"
+            ? t("auth.verify.invite_refused_body")
+            : outcome.kind === "invited"
+              ? t("auth.verify.invited_body")
+              : t("auth.verify.done_body")}
         </p>
         <SignInLink />
       </SignedOutFrame>

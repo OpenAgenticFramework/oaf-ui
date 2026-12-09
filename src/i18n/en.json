@@ -39,7 +39,8 @@
       "not_configured_title": "Ask your administrator to confirm your account",
       "not_configured_body": "This server does not send email, so nobody can email you a link. Your administrator can confirm {email} for you.",
       "have_account": "Already have an account?",
-      "sign_in": "Sign in"
+      "sign_in": "Sign in",
+      "have_account_invited": "Already have an account? Sign in, then open the invite link again."
     },
     "verify": {
       "title": "Confirming your email",
@@ -49,7 +50,8 @@
       "done_title": "Your email is confirmed",
       "done_body": "You can sign in now.",
       "invited_body": "You can sign in to the workspace that invited you",
-      "sign_in": "Sign in"
+      "sign_in": "Sign in",
+      "invite_refused_body": "The invite could no longer be used, so you have not joined a workspace. Ask the person who invited you for a new invite."
     },
     "reset": {
       "request_title": "Reset your password",
@@ -73,6 +75,14 @@
       "language": "Language",
       "save": "Save",
       "saved": "Saved"
+    },
+    "invitation": {
+      "title": "Joining the workspace",
+      "working": "One moment…",
+      "joined": "You have joined the workspace.",
+      "go": "Continue",
+      "no_token": "Open the invite link you were sent.",
+      "retry": "Try again"
     }
   },
   "health": {
@@ -100,7 +110,8 @@
     "telemetry": "Telemetry",
     "maintenance": "Maintenance",
     "run_limits": "Run limits",
-    "trust_policy": "Trust policy"
+    "trust_policy": "Trust policy",
+    "sign_up": "Sign-up"
   },
   "shell": {
     "skip_to_content": "Skip to content",
@@ -362,6 +373,37 @@
       "save": "Save models",
       "saved": "Saved.",
       "ask_admin": "Only an admin or the owner can change these."
+    },
+    "people": {
+      "title": "People",
+      "link": "People",
+      "link_body": "This server does not send email. Send this link to {email} yourself.",
+      "intro": "Invite someone by email. They get a link to create their account and join this workspace.",
+      "admins_only": "Only admins and owners can invite people.",
+      "invite_title": "Invite someone",
+      "email": "Email",
+      "role": "Role",
+      "send": "Send invite",
+      "role_owner": "Owner",
+      "role_admin": "Admin",
+      "role_builder": "Builder",
+      "role_operator": "Operator",
+      "role_viewer": "Viewer",
+      "sent": "Invite sent to {email}.",
+      "link_label": "Invite link",
+      "copy": "Copy link",
+      "copied": "Copied",
+      "link_once": "The link is shown only now. If you lose it, take the invite back and send a new one.",
+      "pending_title": "Waiting to join",
+      "pending_none": "Nobody is waiting to join.",
+      "expires": "Expires",
+      "actions": "Actions",
+      "revoke": "Take back",
+      "revoke_named": "Take back the invite for {email}",
+      "revoke_title": "Take back this invite?",
+      "revoke_body": "The link sent to {email} will stop working.",
+      "keep": "Keep it",
+      "card_body": "Invite people to this workspace and see who is still invited."
     }
   },
   "connections": {
@@ -644,7 +686,10 @@
       "unauthenticated": "You need to sign in to do this.",
       "user_not_found": "There is no account with that email.",
       "verifier_mismatch": "That sign-in could not be completed in this browser. Start again.",
-      "weak_password": "Choose a longer password."
+      "weak_password": "Choose a longer password.",
+      "already_member": "This person is already a member of the workspace.",
+      "role_too_high": "You cannot give a role higher than your own.",
+      "team_not_found": "Team not found."
     },
     "git": {
       "checkout_failed": "The repository could not be checked out for the run.",
@@ -1990,6 +2035,19 @@
       "pinned": "{name} is pinned.",
       "unpin": "Unpin {name}",
       "unpinned": "{name} is unpinned."
+    },
+    "sign_up": {
+      "title": "Sign-up",
+      "intro": "Choose who can create an account on this server.",
+      "who_title": "Who can sign up",
+      "mode_invite_only": "Only people with an invite",
+      "mode_invite_only_body": "Admins invite people from Settings, People.",
+      "mode_open": "Anyone",
+      "mode_open_body": "Anyone who can open this page can create an account. Limit it to your email domains below.",
+      "domains": "Allowed email domains",
+      "domains_hint": "One per line, like example.com. Leave empty to allow every domain. Invites work for any address.",
+      "save": "Save",
+      "saved": "Saved."
     }
   },
   "upgrade_check": {

@@ -110,3 +110,19 @@ test("a suspended workspace says so", async () => {
   expect(screen.getByText("Suspended")).toBeVisible();
   expect(screen.getByText(/still sign in, read and export/)).toBeVisible();
 });
+
+test("admins and owners get a People card that says what it is for; others do not", async () => {
+  const fake = new FakeApi();
+  fake.me = { ...fake.me, role: "admin" };
+  const admin = await renderSignedIn(fake, () => <Workspace />);
+  const card = await screen.findByRole("region", { name: "People" });
+  expect(card).toHaveTextContent("Invite people to this workspace and see who is still invited.");
+  expect(card.textContent).not.toContain("{");
+  admin.unmount();
+
+  const builder = new FakeApi();
+  builder.me = { ...builder.me, role: "builder" };
+  await renderSignedIn(builder, () => <Workspace />);
+  await screen.findByRole("heading", { name: "Workspace settings" });
+  expect(screen.queryByRole("region", { name: "People" })).toBeNull();
+});

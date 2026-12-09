@@ -25,7 +25,7 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { TENANT_KEY, useApi, useCurrentTenant, useMyActions, type CurrentTenant } from "../../api/react";
+import { TENANT_KEY, useApi, useCurrentTenant, useMe, useMyActions, type CurrentTenant } from "../../api/react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { Button } from "../../ds/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../../ds/components/dialog";
@@ -38,6 +38,7 @@ import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { NOTIFICATION_SETTINGS_MANAGE } from "../m13/ChatAdapterSettings";
 import { USAGE_READ } from "../m13/Usage";
+import { mayInvite } from "./mayInvite";
 import { ModelDefaults } from "../m04/ModelDefaults";
 import { PROVIDER_MANAGE } from "../m15/assistant";
 import { ActWithoutAskingSetting, ASSISTANT_SETTINGS_MANAGE } from "../m15/actWithoutAsking";
@@ -53,6 +54,7 @@ export default function Workspace() {
   const t = useT();
   const tenant = useCurrentTenant();
   const actions = useMyActions();
+  const me = useMe();
   const [confirming, setConfirming] = useState(false);
 
   if (tenant.state === "deleted") return <Deleted tenant={tenant} />;
@@ -77,6 +79,17 @@ export default function Workspace() {
       </section>
 
       {actions.has(PROVIDER_READ) && <ModelDefaults mayManage={actions.has(PROVIDER_MANAGE)} />}
+
+      {mayInvite(me.role) && (
+        <section className="grid gap-1 rounded-lg border border-border bg-surface p-4" aria-labelledby="workspace-people">
+          <h2 id="workspace-people" className="text-base font-semibold">
+            <Link href="/settings/people" className="text-accent underline-offset-4 hover:underline">
+              {t("settings.people.link")}
+            </Link>
+          </h2>
+          <p className="text-sm text-fg-muted">{t("settings.people.card_body")}</p>
+        </section>
+      )}
 
       <section className="grid gap-1 rounded-lg border border-border bg-surface p-4" aria-labelledby="workspace-runs">
         <h2 id="workspace-runs" className="text-base font-semibold">
