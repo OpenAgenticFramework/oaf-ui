@@ -127,8 +127,10 @@ export default function SignIn({ notice }: { notice?: ApiErrorBody }) {
         setInviteRefused(true);
         return;
       }
-      const result = await session.signInWithPassword(email, password);
+      // The code is spent and its field gone: from here the password is not kept, whatever happens.
+      const signingIn = session.signInWithPassword(email, password);
       setPassword("");
+      const result = await signingIn;
       if (result === "second_factor") setSecondFactor(true);
       else if (result === "signed_in") navigate("/");
     } catch (thrown) {

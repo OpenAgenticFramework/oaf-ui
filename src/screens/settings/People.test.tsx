@@ -186,6 +186,18 @@ test("on a server with no email, the code the admin passed on confirms the addre
   expect(fake.memberships.find((m) => m.membership_id === "mem_inv_1")).toMatchObject({ role: "builder", state: "active" });
 });
 
+test("when signing in fails right after the code worked, the password is not left in the form", async () => {
+  const { fake, code, user } = await invitedAndSignedUp();
+  await signInAs(user, fake, "a long enough password");
+  await user.type(await screen.findByLabelText("Invite code"), code);
+  fake.failNext("POST", "/v1/auth/login/password", 503, "platform.unavailable");
+  await user.click(screen.getByRole("button", { name: "Confirm and sign in" }));
+
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(fake.accounts.get("nina@example.test")?.verified).toBe(true);
+  expect(screen.getByLabelText("Password")).toHaveValue("");
+});
+
 test("a wrong invite code is refused and nobody joins", async () => {
   const { fake, user } = await invitedAndSignedUp();
   await signInAs(user, fake, "a long enough password");
@@ -194,6 +206,8 @@ test("a wrong invite code is refused and nobody joins", async () => {
   await user.click(screen.getByRole("button", { name: "Confirm and sign in" }));
 
   expect(await screen.findByRole("alert")).toHaveTextContent("That code did not work.");
+  // The password stays for another try at the code.
+  expect(screen.getByLabelText("Password")).toHaveValue("a long enough password");
   expect(fake.invitationRows[0].state).toBe("pending");
   expect(fake.accounts.get("nina@example.test")?.verified).toBe(false);
 });
