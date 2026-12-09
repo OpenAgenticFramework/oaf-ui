@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
-import { useMemo } from "react";
+import { useMemo, type ReactElement } from "react";
 import { encode } from "uqr";
 
 /**
@@ -10,7 +10,7 @@ import { encode } from "uqr";
  * new is needed from the content security policy. Black on white whatever the theme (the `qr` tokens), with the
  * four-module quiet border scanners expect: a QR code in dark-mode colours does not scan.
  */
-export default function QrCode({ value, label }: { value: string; label: string }) {
+export default function QrCode({ value, label }: { value: string; label: string }): ReactElement | null {
   const qr = useMemo(() => encode(value, { border: 4 }), [value]);
   const path = useMemo(() => {
     const parts: string[] = [];

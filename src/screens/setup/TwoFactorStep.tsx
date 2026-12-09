@@ -31,8 +31,10 @@ import { useT } from "../../i18n";
 import { lazyRoute } from "../../lazyRoute";
 import { useCompleteStep } from "./setup";
 
-// Loaded with this step only, so the QR encoder is not part of every page's first download.
-const QrCode = lazyRoute(() => import("./QrCode"));
+// Loaded with this step only, so the QR encoder is not part of every page's first download. If the
+// file cannot be loaded the QR is left out: the key and the link below still enrol, and a reload or
+// an error page here would cost the person the secret they may already have half typed.
+const QrCode = lazyRoute(() => import("./QrCode").catch(() => ({ default: () => null })));
 
 interface Enrolment {
   enrollment_id: string;

@@ -266,9 +266,10 @@ test("enrolment is asked for once, and the step is recorded only after the code 
 });
 
 /**
- * What a phone camera would read from the drawn QR code. The squares are read back out of the SVG
- * and handed to an independent decoder, so this checks the picture on the screen, not the library
- * that made it. A path in any other shape throws rather than decoding a partial picture.
+ * What a scanner reads from the squares drawn in the SVG. They are read back out of the path and
+ * handed to an independent decoder, so this checks the drawn matrix, not the library that made it.
+ * Colours are checked separately by the caller. A path in any other shape throws rather than
+ * decoding a partial picture.
  */
 function scanQr(svg: Element): string | null {
   const size = Number(svg.getAttribute("viewBox")!.split(" ")[2]);
@@ -308,6 +309,9 @@ test("the setup key is shown as a QR code that scans to the same enrolment, and 
   expect(scanQr(qr)).toBe(
     `otpauth://totp/OpenAgenticFramework:${encodeURIComponent(fake.me.email)}?secret=JBSWY3DPEHPK3PXP&issuer=OpenAgenticFramework&algorithm=SHA1&digits=6&period=30`,
   );
+  // Dark squares on a light ground, from the tokens that stay the same in both themes.
+  expect(qr.querySelector("path")).toHaveClass("fill-qr-dark");
+  expect(qr.querySelector("rect")).toHaveClass("fill-qr-light");
   // The typed key stays, for a screen reader or a keyboard.
   expect(screen.getByText("JBSWY3DPEHPK3PXP")).toBeVisible();
 });
