@@ -26,6 +26,8 @@
   --color-danger: var(--oaf-danger);
   --color-danger-hover: var(--oaf-danger-hover);
   --color-danger-fg: var(--oaf-danger-fg);
+  --color-qr-light: var(--oaf-qr-light);
+  --color-qr-dark: var(--oaf-qr-dark);
   --color-focus: var(--oaf-focus);
   --color-overlay: var(--oaf-overlay);
   --color-status-waiting: var(--oaf-status-waiting);

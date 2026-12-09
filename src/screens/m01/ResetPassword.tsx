@@ -26,6 +26,7 @@ export default function ResetPassword() {
   const token = useLinkToken("token");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const [done, setDone] = useState<{ kind: "requested"; email: string } | { kind: "changed" } | null>(null);
@@ -70,6 +71,7 @@ export default function ResetPassword() {
       if (body.error.code === "auth.token_invalid" || body.error.code === "auth.token_expired") setSpent(true);
     } finally {
       setPassword("");
+      setConfirmPassword("");
       setBusy(false);
     }
   };
@@ -123,7 +125,7 @@ export default function ResetPassword() {
         <Form
           onSubmit={(e) => {
             e.preventDefault();
-            if (!busy && password) void confirm();
+            if (!busy && password && password === confirmPassword) void confirm();
           }}
         >
           <Field label={t("auth.reset.new_password")} description={t("auth.sign_up.password_hint")}>
@@ -138,7 +140,21 @@ export default function ResetPassword() {
               />
             )}
           </Field>
-          <Button type="submit" disabled={busy}>
+          <Field
+            label={t("auth.sign_up.password_confirm")}
+            error={confirmPassword && confirmPassword !== password ? t("auth.sign_up.password_mismatch") : undefined}
+          >
+            {(p) => (
+              <Input
+                {...p}
+                type="password"
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+              />
+            )}
+          </Field>
+          <Button type="submit" disabled={busy || password !== confirmPassword}>
             {t("auth.reset.new_submit")}
           </Button>
         </Form>

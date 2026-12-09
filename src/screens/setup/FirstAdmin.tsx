@@ -35,6 +35,7 @@ export default function FirstAdmin({ token }: { token: string | null }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [workspace, setWorkspace] = useState("");
   const [language, setLanguage] = useState<Language>(i18n.language === "es" ? "es" : "en");
   const [busy, setBusy] = useState(false);
@@ -72,6 +73,7 @@ export default function FirstAdmin({ token }: { token: string | null }) {
       // Whatever happened, the password does not stay in a field on a screen somebody walks away
       // from — including the path that threw before any answer came back.
       setPassword("");
+      setConfirmPassword("");
       setBusy(false);
     }
   };
@@ -90,7 +92,7 @@ export default function FirstAdmin({ token }: { token: string | null }) {
       <Form
         onSubmit={(e) => {
           e.preventDefault();
-          if (!busy && name && email && password) void submit();
+          if (!busy && name && email && password && password === confirmPassword) void submit();
         }}
       >
         <Field label={t("setup.admin.name")}>
@@ -102,6 +104,20 @@ export default function FirstAdmin({ token }: { token: string | null }) {
         <Field label={t("setup.admin.password")} description={t("setup.admin.password_hint")}>
           {(p) => (
             <Input {...p} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          )}
+        </Field>
+        <Field
+          label={t("auth.sign_up.password_confirm")}
+          error={confirmPassword && confirmPassword !== password ? t("auth.sign_up.password_mismatch") : undefined}
+        >
+          {(p) => (
+            <Input
+              {...p}
+              type="password"
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+            />
           )}
         </Field>
         <Field label={t("setup.admin.workspace")} description={t("setup.admin.workspace_hint")}>
@@ -123,7 +139,7 @@ export default function FirstAdmin({ token }: { token: string | null }) {
             </Select>
           )}
         </Field>
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" disabled={busy || password !== confirmPassword}>
           {t("setup.admin.submit")}
         </Button>
       </Form>

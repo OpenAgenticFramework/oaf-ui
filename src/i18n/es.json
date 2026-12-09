@@ -30,6 +30,8 @@
       "email": "Correo electrónico",
       "password": "Contraseña",
       "password_hint": "Al menos 12 caracteres.",
+      "password_confirm": "Confirma la contraseña",
+      "password_mismatch": "Las contraseñas no coinciden.",
       "language": "Idioma",
       "submit": "Crear cuenta",
       "sent_title": "Revisa tu correo",
@@ -1002,7 +1004,8 @@
       "required": "Quien opera un servidor debe usar la verificación en dos pasos, así que este paso no se puede omitir.",
       "already": "Esta cuenta ya tiene la verificación en dos pasos. Seguimos con el siguiente paso.",
       "secret": "Clave de configuración",
-      "secret_hint": "Escribe esta clave en tu aplicación de autenticación para la cuenta {account}.",
+      "secret_hint": "Escanea el código QR con tu aplicación de autenticación, o escribe esta clave en ella para la cuenta {account}.",
+      "qr": "Código QR para tu aplicación de autenticación",
       "open_app": "Abrir en una aplicación de autenticación",
       "code": "Código de la aplicación",
       "submit": "Confirmar y continuar"

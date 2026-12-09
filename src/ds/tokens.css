@@ -59,6 +59,10 @@
   --oaf-duration-normal: 200ms;
   --oaf-ease-out: cubic-bezier(0.2, 0, 0, 1);
 
+  /* QR codes stay black on white in every theme: scanners read dark squares on a light ground. */
+  --oaf-qr-light: #ffffff;
+  --oaf-qr-dark: #000000;
+
   color-scheme: light;
 }
 
@@ -99,6 +103,10 @@
   --oaf-status-waiting_for_person: #60a5fa;
   --oaf-status-waiting_for_person-bg: #0c1a33;
   --oaf-status-waiting_for_person-fg: #93c5fd;
+
+  /* The same in the dark theme on purpose: a QR code with light squares on dark does not scan. */
+  --oaf-qr-light: #ffffff;
+  --oaf-qr-dark: #000000;
 
   --oaf-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
   --oaf-shadow-md: 0 4px 12px rgb(0 0 0 / 0.5);

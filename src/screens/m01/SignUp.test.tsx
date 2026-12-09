@@ -17,6 +17,8 @@ async function fill(fake: FakeApi, opts: { email?: string; password?: string } =
   await user.type(await screen.findByLabelText("Your name"), "Ana Pérez");
   await user.type(screen.getByLabelText("Email"), opts.email ?? "new@example.test");
   await user.type(screen.getByLabelText("Password"), opts.password ?? GOOD_PASSWORD);
+  await user.click(screen.getByLabelText("Confirm password"));
+  await user.paste(opts.password ?? GOOD_PASSWORD);
   await user.click(screen.getByRole("button", { name: "Create account" }));
   return rendered;
 }
@@ -37,6 +39,26 @@ test("the language sent is the one the person is reading, not a guess", async ()
   await fill(fake);
   await waitFor(() => expect(fake.signUps).toHaveLength(1));
   expect(fake.signUps[0].language).toBe("en");
+});
+
+test("a second password that differs stops the sign-up and says why", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  renderScreen(fake, () => <SignUp />);
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText("Your name"), "Ana Pérez");
+  await user.type(screen.getByLabelText("Email"), "new@example.test");
+  await user.type(screen.getByLabelText("Password"), GOOD_PASSWORD);
+  await user.type(screen.getByLabelText("Confirm password"), "a long enough passwort{Enter}");
+
+  expect(screen.getByLabelText("Confirm password")).toHaveAccessibleDescription("The passwords do not match.");
+  expect(screen.getByRole("button", { name: "Create account" })).toBeDisabled();
+  expect(fake.signUps).toHaveLength(0);
+
+  await user.clear(screen.getByLabelText("Confirm password"));
+  await user.click(screen.getByLabelText("Confirm password"));
+  await user.paste(GOOD_PASSWORD);
+  await user.click(screen.getByRole("button", { name: "Create account" }));
+  await waitFor(() => expect(fake.signUps).toHaveLength(1));
 });
 
 test("an install with no email delivery says what to do instead", async () => {
@@ -127,6 +149,7 @@ test("the password is gone from the form even when the call never answered", asy
   // on a screen somebody may walk away from.
   expect(await screen.findByRole("alert")).toBeVisible();
   expect(screen.getByLabelText("Password")).toHaveValue("");
+  expect(screen.getByLabelText("Confirm password")).toHaveValue("");
   expect(document.body.innerHTML).not.toContain(GOOD_PASSWORD);
 });
 

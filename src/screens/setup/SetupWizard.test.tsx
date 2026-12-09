@@ -12,6 +12,7 @@
  */
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import jsQR from "jsqr";
 import { beforeEach, expect, test } from "vitest";
 import { Routes } from "../../App";
 import { FAKE_SETUP_TOKEN, FAKE_STEP_UP_CODE, FakeApi } from "../../api/fake";
@@ -67,6 +68,8 @@ test("test_first_admin_login_ends_through_handoff_code_not_a_cookie_from_setup",
   await user.type(screen.getByLabelText("Your name"), "Ada Lovelace");
   await user.type(screen.getByLabelText("Your email"), "ada@example.test");
   await user.type(screen.getByLabelText("Password"), PASSWORD);
+  await user.click(screen.getByLabelText("Confirm password"));
+  await user.paste(PASSWORD);
   await user.type(screen.getByLabelText("Workspace name"), "Analytical Engine");
   await user.click(screen.getByRole("button", { name: "Create account and continue" }));
 
@@ -118,6 +121,8 @@ test("the link leaves the address bar on arrival, and only the setup call carrie
   await user.type(screen.getByLabelText("Your name"), "Ada Lovelace");
   await user.type(screen.getByLabelText("Your email"), "ada@example.test");
   await user.type(screen.getByLabelText("Password"), PASSWORD);
+  await user.click(screen.getByLabelText("Confirm password"));
+  await user.paste(PASSWORD);
   await user.click(screen.getByRole("button", { name: "Create account and continue" }));
   await waitFor(() => expect(session.token).not.toBeNull());
 
@@ -168,12 +173,14 @@ test("a failed sign-in after the first admin is created still leads to enrolment
   await fill(screen.getByLabelText("Your name"), "Ada Lovelace");
   await fill(screen.getByLabelText("Your email"), "ada@example.test");
   await fill(screen.getByLabelText("Password"), PASSWORD);
+  await fill(screen.getByLabelText("Confirm password"), PASSWORD);
   await user.click(screen.getByRole("button", { name: "Create account and continue" }));
   await screen.findByRole("alert");
   expect(session.state).toBe("signed_out");
 
   // Trying again is refused — the account exists — and the refusal offers the way in.
   await fill(screen.getByLabelText("Password"), PASSWORD);
+  await fill(screen.getByLabelText("Confirm password"), PASSWORD);
   await user.click(screen.getByRole("button", { name: "Create account and continue" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(en.errors.auth.setup_already_done);
   await user.click(screen.getByRole("link", { name: "Sign in" }));
@@ -222,6 +229,8 @@ test("a spent link is refused and the wizard shows the service's own words", asy
   await user.type(screen.getByLabelText("Your name"), "Ada Lovelace");
   await user.type(screen.getByLabelText("Your email"), "ada@example.test");
   await user.type(screen.getByLabelText("Password"), PASSWORD);
+  await user.click(screen.getByLabelText("Confirm password"));
+  await user.paste(PASSWORD);
   await user.click(screen.getByRole("button", { name: "Create account and continue" }));
 
   expect(await screen.findByRole("alert")).toHaveTextContent("This setup link is not valid or was already used.");
@@ -254,6 +263,79 @@ test("enrolment is asked for once, and the step is recorded only after the code 
   await waitFor(() => expect(fake.setupSteps[2]).toBe("done"));
   // And on, with the step the server now reports.
   expect(await screen.findByTestId("setup-step")).toHaveTextContent("Master key and backup");
+});
+
+/**
+ * What a phone camera would read from the drawn QR code. The squares are read back out of the SVG
+ * and handed to an independent decoder, so this checks the picture on the screen, not the library
+ * that made it. A path in any other shape throws rather than decoding a partial picture.
+ */
+function scanQr(svg: Element): string | null {
+  const size = Number(svg.getAttribute("viewBox")!.split(" ")[2]);
+  const d = svg.querySelector("path")!.getAttribute("d")!;
+  const cell = /M(\d+) (\d+)h1v1h-1z/y;
+  const dark = new Set<string>();
+  for (let i = 0; i < d.length; ) {
+    cell.lastIndex = i;
+    const m = cell.exec(d);
+    if (!m) throw new Error(`unexpected QR path at ${i}: ${d.slice(i, i + 20)}`);
+    dark.add(`${m[1]},${m[2]}`);
+    i = cell.lastIndex;
+  }
+  const scale = 8;
+  const px = size * scale;
+  const rgba = new Uint8ClampedArray(px * px * 4);
+  for (let y = 0; y < px; y++) {
+    for (let x = 0; x < px; x++) {
+      const v = dark.has(`${Math.floor(x / scale)},${Math.floor(y / scale)}`) ? 0 : 255;
+      rgba.set([v, v, v, 255], (y * px + x) * 4);
+    }
+  }
+  return jsQR(rgba, px, px)?.data ?? null;
+}
+
+test("the setup key is shown as a QR code that scans to the same enrolment, and as text", async () => {
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 1 });
+  fake.me = { ...fake.me, is_operator: true, two_factor_enrolled: false };
+  fake.setupSteps[1] = "done";
+  fake.refreshCookie = true;
+  await renderSignedIn(fake, () => <SetupWizard />);
+
+  const qr = await screen.findByRole("img", { name: "QR code for your authenticator app" });
+  const enrolment = fake.requestsTo("/v1/me/two-factor", "POST");
+  expect(enrolment).toHaveLength(1);
+  expect(scanQr(qr)).toBe(
+    `otpauth://totp/OpenAgenticFramework:${encodeURIComponent(fake.me.email)}?secret=JBSWY3DPEHPK3PXP&issuer=OpenAgenticFramework&algorithm=SHA1&digits=6&period=30`,
+  );
+  // The typed key stays, for a screen reader or a keyboard.
+  expect(screen.getByText("JBSWY3DPEHPK3PXP")).toBeVisible();
+});
+
+test("the first account is not created while the two passwords differ", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  fake.openFirstRun({ through: 1 });
+  atSetupLink();
+  const { session } = renderScreen(fake, () => <SetupWizard />);
+  const user = userEvent.setup();
+
+  await screen.findByRole("heading", { name: "Create the first account" });
+  await user.type(screen.getByLabelText("Your name"), "Ada Lovelace");
+  await user.type(screen.getByLabelText("Your email"), "ada@example.test");
+  await user.type(screen.getByLabelText("Password"), PASSWORD);
+  await user.type(screen.getByLabelText("Confirm password"), `${PASSWORD}x`);
+  expect(screen.getByText("The passwords do not match.")).toBeVisible();
+  const submit = screen.getByRole("button", { name: "Create account and continue" });
+  expect(submit).toBeDisabled();
+  // Enter in the field submits the form too, and must not get past the check either.
+  await user.type(screen.getByLabelText("Confirm password"), "{Enter}");
+  expect(fake.requestsTo("/v1/setup/admin", "POST")).toHaveLength(0);
+
+  await user.type(screen.getByLabelText("Confirm password"), "{Backspace}");
+  expect(screen.queryByText("The passwords do not match.")).toBeNull();
+  await user.click(submit);
+  await waitFor(() => expect(session.token).not.toBeNull());
+  expect(fake.requestsTo("/v1/setup/admin", "POST")).toHaveLength(1);
 });
 
 test("the master key is created, the warning is said first, and downloading is not confirming", async () => {
