@@ -23,7 +23,8 @@ import { ReadErrorBoundary } from "../ds/patterns/ErrorBoundary";
 import { cn } from "../ds/cn";
 import { useStoredTheme, useTheme, type ThemeChoice } from "../ds/theme";
 import { LANGUAGES, useT, type Language } from "../i18n";
-import { isActive, navItems } from "./nav";
+import { mayInvite } from "../screens/settings/mayInvite";
+import { activeItem, navGroups } from "./nav";
 import { Link, navigate, usePath } from "./router";
 
 export function AppShell(props: { children: ReactNode }) {
@@ -71,36 +72,50 @@ function ShellFrame({ children }: { children: ReactNode }) {
   const path = usePath();
   const { me, tenant } = useSession();
   const [navOpen, setNavOpen] = useState(false);
-  const items = navItems(tenant.is_publisher, me.is_operator);
+  const groups = navGroups(tenant.is_publisher, me.is_operator, mayInvite(me.role));
+  const current = activeItem(groups.flatMap((g) => g.items), path);
   const { setLanguage } = usePersistedPreferences(me);
 
   // `rail`: the side menu below 1280px is a column of icons (OpenAgenticFramework#654), so the
   // builder's panels keep the width; each label stays the link's accessible name and its tooltip.
+  // Each group under its heading; on the icon rail the heading is kept for screen readers and a
+  // rule shows where one group ends. A lone group needs no heading.
   const nav = (onNavigate?: () => void, rail = false) => (
-    <ul className="grid gap-1">
-      {items.map((item) => {
-        const active = isActive(item, path);
-        const label = t(`nav.${item.id}`);
-        return (
-          <li key={item.id}>
-            <Link
-              href={item.path}
-              onClick={onNavigate}
-              aria-current={active ? "page" : undefined}
-              title={rail ? label : undefined}
-              className={cn(
-                "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium",
-                rail && "max-xl:justify-center max-xl:px-0",
-                active ? "bg-accent-subtle text-fg" : "text-fg-muted hover:bg-surface-muted hover:text-fg",
-              )}
-            >
-              <item.icon aria-hidden className="size-4 shrink-0" />
-              <span className={rail ? "max-xl:sr-only" : undefined}>{label}</span>
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
+    <div className="grid gap-4">
+      {groups.map((group, index) => (
+        <div key={group.id} className={cn("grid gap-1", index > 0 && rail && "max-xl:border-t max-xl:border-border max-xl:pt-4")}>
+          {groups.length > 1 && (
+            <h2 id={`nav-group-${group.id}${rail ? "-rail" : ""}`} className={cn("px-3 text-xs font-semibold tracking-wide text-fg-muted uppercase", rail && "max-xl:sr-only")}>
+              {t(`nav.group_${group.id}`)}
+            </h2>
+          )}
+          <ul className="grid gap-1" aria-labelledby={groups.length > 1 ? `nav-group-${group.id}${rail ? "-rail" : ""}` : undefined}>
+            {group.items.map((item) => {
+              const active = item === current;
+              const label = t(`nav.${item.id}`);
+              return (
+                <li key={item.id}>
+                  <Link
+                    href={item.path}
+                    onClick={onNavigate}
+                    aria-current={active ? "page" : undefined}
+                    title={rail ? label : undefined}
+                    className={cn(
+                      "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium",
+                      rail && "max-xl:justify-center max-xl:px-0",
+                      active ? "bg-accent-subtle text-fg" : "text-fg-muted hover:bg-surface-muted hover:text-fg",
+                    )}
+                  >
+                    <item.icon aria-hidden className="size-4 shrink-0" />
+                    <span className={rail ? "max-xl:sr-only" : undefined}>{label}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </div>
   );
 
   return (

@@ -116,7 +116,11 @@
     "maintenance": "Maintenance",
     "run_limits": "Run limits",
     "trust_policy": "Trust policy",
-    "sign_up": "Sign-up"
+    "sign_up": "Sign-up",
+    "people": "People",
+    "group_workspace": "Workspace",
+    "group_admin": "Admin",
+    "group_server": "Server"
   },
   "shell": {
     "skip_to_content": "Skip to content",

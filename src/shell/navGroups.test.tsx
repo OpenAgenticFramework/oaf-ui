@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+import { render, screen, within } from "@testing-library/react";
+import { StrictMode, Suspense } from "react";
+import { expect, test } from "vitest";
+import { Providers, ShellRoutes } from "../App";
+import { FakeApi } from "../api/fake";
+import { SessionHolder } from "../api/session";
+import { AppShell } from "./AppShell";
+
+async function shell(fake: FakeApi, path: string) {
+  window.history.replaceState(null, "", path);
+  const session = new SessionHolder({ baseUrl: fake.baseUrl, fetch: fake.fetch, channel: null });
+  expect(await session.resume()).toBe(true);
+  render(
+    <StrictMode>
+      <Providers session={session}>
+        <Suspense fallback={null}>
+          <AppShell>
+            <ShellRoutes path={path} />
+          </AppShell>
+        </Suspense>
+      </Providers>
+    </StrictMode>,
+  );
+}
+
+/** The side menu as headings and their links, read from the wide (rail) copy. */
+async function menu(): Promise<Record<string, string[]>> {
+  const nav = (await screen.findAllByRole("navigation", { name: "Main" }))[0];
+  await within(nav).findByRole("link", { name: "Home" });
+  const lists = within(nav).getAllByRole("list");
+  const out: Record<string, string[]> = {};
+  for (const list of lists) {
+    const name = list.getAttribute("aria-labelledby") ? (document.getElementById(list.getAttribute("aria-labelledby")!)?.textContent ?? "") : "";
+    out[name] = within(list)
+      .getAllByRole("link")
+      .map((a) => a.textContent ?? "");
+  }
+  return out;
+}
+
+test("an operator who is an admin sees Workspace, Admin and Server, each under its heading", async () => {
+  const fake = new FakeApi();
+  fake.me = { ...fake.me, role: "owner", is_operator: true };
+  await shell(fake, "/agents");
+
+  expect(await menu()).toEqual({
+    Workspace: ["Home", "Agents", "Workflows", "Runs", "Connections", "Templates"],
+    Admin: ["People", "Settings"],
+    Server: ["Platform health", "Telemetry", "Maintenance", "Run limits", "Trust policy", "Sign-up"],
+  });
+});
+
+test("somebody who is not an admin gets one list with no headings, Settings at its end and no People", async () => {
+  const fake = new FakeApi();
+  fake.me = { ...fake.me, role: "builder", is_operator: false };
+  await shell(fake, "/agents");
+
+  expect(await menu()).toEqual({ "": ["Home", "Agents", "Workflows", "Runs", "Connections", "Templates", "Settings"] });
+  expect(screen.queryByRole("heading", { name: "Admin" })).toBeNull();
+});
+
+test("on the People page only People is marked current, not Settings as well", async () => {
+  const fake = new FakeApi();
+  fake.me = { ...fake.me, role: "admin", is_operator: false };
+  await shell(fake, "/settings/people");
+
+  const nav = (await screen.findAllByRole("navigation", { name: "Main" }))[0];
+  expect(await within(nav).findByRole("link", { name: "People" })).toHaveAttribute("aria-current", "page");
+  expect(within(nav).getByRole("link", { name: "Settings" })).not.toHaveAttribute("aria-current");
+});

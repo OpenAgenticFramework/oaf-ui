@@ -47,7 +47,7 @@ import Workspace from "./screens/settings/Workspace";
 import SetupWizard from "./screens/setup/SetupWizard";
 import { takeSetupToken } from "./screens/setup/setup";
 import { AppShell } from "./shell/AppShell";
-import { isActive, navItems } from "./shell/nav";
+import { activeItem, navItems } from "./shell/nav";
 import { PlaceholderPage } from "./shell/pages";
 import { redirect, usePath } from "./shell/router";
 import { lazyRoute } from "./lazyRoute";
@@ -412,7 +412,7 @@ function SignedInPage({ path }: { path: string }) {
   if (path === "/reset-password") return <ResetPassword />;
 
   const items = navItems(tenant.is_publisher, me.is_operator);
-  const item = items.find((i) => isActive(i, redirected ? "/" : path)) ?? items[0];
+  const item = activeItem(items, redirected ? "/" : path) ?? items[0];
   // Home (M15, phase 3) is the assistant's place, and where every path that is not one of this
   // person's entries falls through to.
   if (item.id === "home") return <Home />;
