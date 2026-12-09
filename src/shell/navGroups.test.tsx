@@ -52,7 +52,7 @@ test("an operator who is an admin sees Workspace, Admin and Server, each under i
   expect(await menu()).toEqual({
     Workspace: ["Home", "Agents", "Workflows", "Runs", "Connections", "Templates"],
     Admin: ["People", "Settings"],
-    Server: ["Platform health", "Telemetry", "Maintenance", "Run limits", "Trust policy", "Sign-up"],
+    Server: ["Platform health", "Telemetry", "Maintenance", "Run limits", "Trust policy", "Sign-up", "Email"],
   });
 });
 

@@ -409,6 +409,18 @@ function passphraseDigest(passphrase: string): string {
   return `fnv1a:${hash.toString(16)}`;
 }
 
+/** M13's email delivery view, with the failure count oaf-api reports beside it. */
+export interface FakeEmailDelivery {
+  configured: boolean;
+  from_address: string | null;
+  host: string | null;
+  port: number | null;
+  tls: "starttls" | "implicit" | "none" | null;
+  last_test_ok: boolean | null;
+  failed_last_day: number;
+  last_failure: { template: string; reason: string; queued_at: string } | null;
+}
+
 export function errorResponse(
   status: number,
   code: string,
@@ -999,6 +1011,12 @@ export class FakeApi {
   };
   /** The one telemetry settings row: created disabled with no endpoint, as M13's migration does. */
   telemetry: FakeTelemetrySettings = { enabled: false, endpoint: null, protocol: null };
+  /** The installation's email delivery (M13 `getEmailDelivery`): off until an operator sets it. */
+  emailDelivery: FakeEmailDelivery = { configured: false, from_address: null, host: null, port: null, tls: null, last_test_ok: null, failed_last_day: 0, last_failure: null };
+  /** The SMTP password last saved, kept here only so a test can see it went in the body. */
+  emailPassword: string | null = null;
+  /** When set, `testEmailDelivery` fails with this reason word, as oaf-api's `details.reason`. */
+  emailTestFailure: string | null = null;
   /** This workspace's alert rules and raised alerts (M13 `AlertRules`), oldest first. */
   alertRules: FakeAlertRule[] = [];
   alerts: FakeAlert[] = [];
@@ -2236,6 +2254,9 @@ export class FakeApi {
     if (call === "GET /v1/operator/health") return json(this.platformHealth);
     if (call === "GET /v1/operator/telemetry") return json(this.telemetry);
     if (call === "PUT /v1/operator/telemetry") return this.updateTelemetry(req);
+    if (call === "GET /v1/operator/email-delivery") return json(this.emailDelivery);
+    if (call === "PUT /v1/operator/email-delivery") return this.updateEmailDelivery(req);
+    if (call === "POST /v1/operator/email-delivery/test") return this.testEmailDelivery(req);
 
     const step = /^\/v1\/setup\/steps\/(\d+)$/.exec(path);
     if (req.method === "POST" && step) return this.completeSetupStep(Number(step[1]), req);
@@ -2356,6 +2377,34 @@ export class FakeApi {
    * user, password, query or fragment is refused the same way; turning export on names both the
    * endpoint and the protocol.
    */
+  private updateEmailDelivery(req: RecordedRequest): Response {
+    const body = (req.body ?? {}) as { host?: unknown; port?: unknown; tls?: unknown; from_address?: unknown; credential?: { username?: unknown; password?: unknown } };
+    const invalid = (details: Record<string, unknown> = {}) => errorResponse(400, "notify.email_settings_invalid", {}, details);
+    const { host, port, tls, from_address: from, credential } = body;
+    if (typeof host !== "string" || !/^[A-Za-z0-9.-]+$/.test(host)) return invalid();
+    if (typeof port !== "number" || port < 1 || port > 65535) return invalid();
+    if (tls !== "starttls" && tls !== "implicit" && tls !== "none") return invalid();
+    if (typeof from !== "string" || !/^[^@\s]+@[A-Za-z0-9.-]+$/.test(from)) return invalid();
+    if (!credential || typeof credential.username !== "string" || typeof credential.password !== "string" || !credential.password) return invalid();
+    // oaf-api admits plaintext only for a host on the install's own networks.
+    if (tls === "none" && !/^(10\.|192\.168\.|127\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) return invalid({ reason: "plaintext_needs_private_address" });
+    this.emailPassword = credential.password;
+    this.emailDelivery = { ...this.emailDelivery, configured: true, host, port, tls, from_address: from, last_test_ok: null };
+    return json(this.emailDelivery);
+  }
+
+  private testEmailDelivery(req: RecordedRequest): Response {
+    const to = (req.body as { to?: unknown } | undefined)?.to;
+    if (typeof to !== "string") return errorResponse(422, "request.validation");
+    if (!this.emailDelivery.configured) return errorResponse(409, "notify.email_settings_invalid");
+    if (this.emailTestFailure) {
+      this.emailDelivery = { ...this.emailDelivery, last_test_ok: false };
+      return errorResponse(502, "notify.email_delivery_failed", {}, { reason: this.emailTestFailure });
+    }
+    this.emailDelivery = { ...this.emailDelivery, last_test_ok: true };
+    return json({ ok: true });
+  }
+
   private updateTelemetry(req: RecordedRequest): Response {
     const body = req.body as Record<string, unknown> | null;
     const invalid = () => errorResponse(400, "telemetry.settings_invalid");
