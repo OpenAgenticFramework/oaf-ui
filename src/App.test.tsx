@@ -12,7 +12,8 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import { StrictMode, Suspense } from "react";
 import { expect, test } from "vitest";
-import { PREFETCHED_ROUTES, prefetchRoutes, Providers, ShellRoutes } from "./App";
+import { PREFETCHED_ROUTES, prefetchRoutes, Providers, Routes, ShellRoutes } from "./App";
+import { renderScreen } from "./screens/harness";
 import { FakeApi } from "./api/fake";
 import { SessionHolder } from "./api/session";
 
@@ -66,6 +67,28 @@ test("a sign-up link followed while signed in goes home and still takes the toke
   expect(screen.queryByRole("button", { name: "Create account" })).toBeNull();
   await waitFor(() => expect(window.location.hash).toBe(""));
   expect(fake.requestsTo("/v1/auth/sign-up")).toHaveLength(0);
+});
+
+test("an invite link opened signed out reaches the sign-up form with the invite", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  fake.issueInvitation("tok_route");
+  window.history.replaceState(null, "", "/auth/invitation#token=tok_route");
+
+  renderScreen(fake, (session) => <Routes session={session} apiBaseUrl={fake.baseUrl} />);
+
+  expect(await screen.findByRole("heading", { name: "Accept your invitation" })).toBeVisible();
+  await waitFor(() => expect(window.location.hash).toBe(""));
+});
+
+test("an invite link opened signed in joins the workspace", async () => {
+  const fake = new FakeApi();
+  fake.invitationRows.push({ invitation_id: "inv_r", email: fake.me.email, role: "viewer", team_ids: [], state: "pending", expires_at: "2026-12-15T09:00:00.000Z", token: "tok_r" });
+  window.history.replaceState(null, "", "/auth/invitation#token=tok_r");
+
+  await signedIn(fake, "/auth/invitation");
+
+  expect(await screen.findByText("You have joined the workspace.")).toBeVisible();
+  expect(fake.invitationRows[0].state).toBe("accepted");
 });
 
 test("an area still to come is headed by its own name above its empty state", async () => {
