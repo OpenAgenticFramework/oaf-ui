@@ -162,6 +162,7 @@ async function invitedAndSignedUp(): Promise<{ fake: FakeApi; code: string; user
 }
 
 async function signInAs(user: ReturnType<typeof userEvent.setup>, fake: FakeApi, password: string) {
+  window.history.replaceState(null, "", "/sign-in");
   renderScreen(fake, () => <SignIn />);
   await user.type(await screen.findByLabelText("Email"), "nina@example.test");
   await user.type(screen.getByLabelText("Password"), password);
@@ -177,7 +178,9 @@ test("on a server with no email, the code the admin passed on confirms the addre
   await user.type(screen.getByLabelText("Invite code"), code.toLowerCase().replace("-", ""));
   await user.click(screen.getByRole("button", { name: "Confirm and sign in" }));
 
-  await waitFor(() => expect(fake.me.email).toBe("nina@example.test"));
+  // Signed in for real: the page went home, which only a held session does.
+  await waitFor(() => expect(window.location.pathname).toBe("/"));
+  expect(fake.me.email).toBe("nina@example.test");
   expect(fake.requestsTo("/v1/auth/invitation-code")[0].body).toEqual({ email: "nina@example.test", password: "a long enough password", code: code.toLowerCase().replace("-", "") });
   expect(fake.invitationRows[0].state).toBe("accepted");
   expect(fake.memberships.find((m) => m.membership_id === "mem_inv_1")).toMatchObject({ role: "builder", state: "active" });
