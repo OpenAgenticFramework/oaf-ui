@@ -56,7 +56,8 @@ export default function People() {
     <Page className="gap-6">
       <PageHeader title={t("settings.people.title")} />
       <p className="text-sm text-fg-muted">{t("settings.people.intro")}</p>
-      <InviteForm myRole={me.role as Role} />
+      {/* Keyed on the membership, so a link made in one workspace is not left on screen in another. */}
+      <InviteForm key={me.membership_id} myRole={me.role as Role} />
       <PendingInvites />
     </Page>
   );
@@ -132,6 +133,9 @@ function InviteForm({ myRole }: { myRole: Role }) {
 function Made({ invitation }: { invitation: Invitation }) {
   const t = useT();
   const [copied, copy] = useCopy();
+  const pending = usePendingInvites();
+  // Once taken back, the link no longer works, so it is not offered.
+  if (pending.data && !pending.data.some((p) => p.invitation_id === invitation.invitation_id)) return null;
   if (!invitation.link) {
     return (
       <p role="status" className="text-sm text-fg">
@@ -156,11 +160,9 @@ function Made({ invitation }: { invitation: Invitation }) {
   );
 }
 
-function PendingInvites() {
-  const t = useT();
+function usePendingInvites() {
   const client = useApi();
-  const [revoking, setRevoking] = useState<Invitation | null>(null);
-  const invites = useQuery({
+  return useQuery({
     queryKey: INVITATIONS_KEY,
     queryFn: () =>
       walkPages(async (cursor) => {
@@ -169,6 +171,12 @@ function PendingInvites() {
         return data;
       }),
   });
+}
+
+function PendingInvites() {
+  const t = useT();
+  const [revoking, setRevoking] = useState<Invitation | null>(null);
+  const invites = usePendingInvites();
 
   return (
     <section className="grid gap-3 rounded-lg border border-border bg-surface p-4" aria-labelledby="people-pending">

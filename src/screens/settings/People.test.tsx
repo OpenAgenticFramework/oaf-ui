@@ -131,6 +131,20 @@ test("the link an admin copies opens the sign-up form, and signing up sends its 
   expect(invited.memberships.find((m) => m.membership_id === "mem_inv_1")).toMatchObject({ workspace_name: "Acme", role: "builder", state: "active" });
 });
 
+test("a link that was taken back is no longer offered", async () => {
+  const fake = admin();
+  fake.verificationDelivery = "not_configured";
+  await renderSignedIn(fake, () => <People />);
+  const user = userEvent.setup();
+  const section = await invite(user, "nina@example.test");
+  expect(await within(section).findByRole("textbox", { name: "Invite link" })).toBeVisible();
+
+  await user.click(await screen.findByRole("button", { name: "Take back the invite for nina@example.test" }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Take back" }));
+
+  await waitFor(() => expect(within(section).queryByRole("textbox", { name: "Invite link" })).toBeNull());
+});
+
 test("a failed second invite leaves the first link on screen", async () => {
   const fake = admin();
   fake.verificationDelivery = "not_configured";
