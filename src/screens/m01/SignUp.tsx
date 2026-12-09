@@ -32,6 +32,7 @@ export default function SignUp() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [language, setLanguage] = useState<Language>(i18n.language === "es" ? "es" : "en");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
@@ -52,6 +53,7 @@ export default function SignUp() {
       // Every path, including one that threw before any answer arrived: an attempt that is over
       // must not leave the password in a field on a screen somebody walks away from.
       setPassword("");
+      setConfirmPassword("");
       setBusy(false);
     }
   };
@@ -72,7 +74,7 @@ export default function SignUp() {
       <Form
         onSubmit={(e) => {
           e.preventDefault();
-          if (!busy && name && email && password) void submit();
+          if (!busy && name && email && password && password === confirmPassword) void submit();
         }}
       >
         <Field label={t("auth.sign_up.name")}>
@@ -94,6 +96,20 @@ export default function SignUp() {
             />
           )}
         </Field>
+        <Field
+          label={t("auth.sign_up.password_confirm")}
+          error={confirmPassword && confirmPassword !== password ? t("auth.sign_up.password_mismatch") : undefined}
+        >
+          {(p) => (
+            <Input
+              {...p}
+              type="password"
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+            />
+          )}
+        </Field>
         <Field label={t("auth.sign_up.language")}>
           {(p) => (
             <Select value={language} onValueChange={(v) => setLanguage(v as Language)}>
@@ -110,7 +126,7 @@ export default function SignUp() {
             </Select>
           )}
         </Field>
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" disabled={busy || password !== confirmPassword}>
           {t("auth.sign_up.submit")}
         </Button>
       </Form>

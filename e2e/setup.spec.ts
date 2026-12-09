@@ -69,7 +69,8 @@ async function createFirstAdmin(page: Page) {
   await expect(page.getByRole("heading", { name: "Create the first account" })).toBeVisible();
   await page.getByLabel("Your name").fill(ADMIN.name);
   await page.getByLabel("Your email").fill(ADMIN.email);
-  await page.getByLabel("Password").fill(ADMIN.password);
+  await page.getByLabel("Password", { exact: true }).fill(ADMIN.password);
+  await page.getByLabel("Confirm password").fill(ADMIN.password);
   await page.getByLabel("Workspace name").fill("Analytical Engine");
   await page.getByRole("button", { name: "Create account and continue" }).click();
 }
@@ -368,6 +369,8 @@ test("every setup step is usable from the keyboard alone", async ({ page }) => {
   await page.keyboard.type(ADMIN.name);
   await page.keyboard.press("Tab");
   await page.keyboard.type(ADMIN.email);
+  await page.keyboard.press("Tab");
+  await page.keyboard.type(ADMIN.password);
   await page.keyboard.press("Tab");
   await page.keyboard.type(ADMIN.password);
   // Enter submits the form from inside a field, as a form should.

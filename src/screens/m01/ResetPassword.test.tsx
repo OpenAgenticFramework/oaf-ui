@@ -10,6 +10,21 @@ import ResetPassword from "./ResetPassword";
 
 const NEW_PASSWORD = "a brand new password";
 
+test("a new password typed differently the second time is not sent", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  fake.issueResetToken("rt_mismatch");
+  window.history.replaceState(null, "", "/reset-password#token=rt_mismatch");
+  renderScreen(fake, () => <ResetPassword />);
+  const user = userEvent.setup();
+
+  await user.type(await screen.findByLabelText("New password"), NEW_PASSWORD);
+  await user.type(screen.getByLabelText("Confirm password"), "a brand new passwort{Enter}");
+  expect(screen.getByText("The passwords do not match.")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Change password" })).toBeDisabled();
+  expect(screen.queryByText("Your password is changed")).toBeNull();
+  expect(fake.requests.filter((r) => r.path === "/v1/auth/password-reset/confirm")).toHaveLength(0);
+});
+
 test("asks for the address and then says the same thing whether or not it exists", async () => {
   const fake = new FakeApi({ signedIn: false });
   window.history.replaceState(null, "", "/reset-password");
@@ -34,6 +49,8 @@ test("sets the new password from the token in the link, and the new one then wor
   const user = userEvent.setup();
 
   await user.type(await screen.findByLabelText("New password"), NEW_PASSWORD);
+  await user.click(screen.getByLabelText("Confirm password"));
+  await user.paste(NEW_PASSWORD);
   await user.click(screen.getByRole("button", { name: "Change password" }));
 
   expect(await screen.findByText("Your password is changed")).toBeVisible();
@@ -50,6 +67,8 @@ test("the old password stops working, which is the half a 204 does not prove", a
   const user = userEvent.setup();
 
   await user.type(await screen.findByLabelText("New password"), NEW_PASSWORD);
+  await user.click(screen.getByLabelText("Confirm password"));
+  await user.paste(NEW_PASSWORD);
   await user.click(screen.getByRole("button", { name: "Change password" }));
   expect(await screen.findByText("Your password is changed")).toBeVisible();
 
@@ -65,6 +84,8 @@ test("a spent link says so and does not offer the form again", async () => {
   const user = userEvent.setup();
 
   await user.type(await screen.findByLabelText("New password"), NEW_PASSWORD);
+  await user.click(screen.getByLabelText("Confirm password"));
+  await user.paste(NEW_PASSWORD);
   await user.click(screen.getByRole("button", { name: "Change password" }));
 
   expect(await screen.findByRole("alert")).toHaveTextContent("This link is not valid.");
@@ -93,6 +114,7 @@ test("a refusal about the password, not the link, leaves the form to try again",
   const user = userEvent.setup();
 
   await user.type(await screen.findByLabelText("New password"), "short");
+  await user.type(screen.getByLabelText("Confirm password"), "short");
   await user.click(screen.getByRole("button", { name: "Change password" }));
 
   expect(await screen.findByRole("alert")).toHaveTextContent("Choose a longer password.");
@@ -138,6 +160,8 @@ test("the new password is in the confirm body and in nothing else", async () => 
   const user = userEvent.setup();
 
   await user.type(await screen.findByLabelText("New password"), NEW_PASSWORD);
+  await user.click(screen.getByLabelText("Confirm password"));
+  await user.paste(NEW_PASSWORD);
   await user.click(screen.getByRole("button", { name: "Change password" }));
   expect(await screen.findByText("Your password is changed")).toBeVisible();
 

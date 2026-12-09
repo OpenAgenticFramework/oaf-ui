@@ -30,6 +30,8 @@
       "email": "Email",
       "password": "Password",
       "password_hint": "At least 12 characters.",
+      "password_confirm": "Confirm password",
+      "password_mismatch": "The passwords do not match.",
       "language": "Language",
       "submit": "Create account",
       "sent_title": "Check your email",
@@ -1002,7 +1004,8 @@
       "required": "The operator of a server must use two-factor verification, so this step cannot be skipped.",
       "already": "Two-factor verification is already set up on this account. Continuing.",
       "secret": "Setup key",
-      "secret_hint": "Type this key into your authenticator app for the account {account}.",
+      "secret_hint": "Scan the QR code with your authenticator app, or type this key into it for the account {account}.",
+      "qr": "QR code for your authenticator app",
       "open_app": "Open in an authenticator app",
       "code": "Code from the app",
       "submit": "Confirm and continue"

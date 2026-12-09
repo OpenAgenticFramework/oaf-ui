@@ -151,7 +151,8 @@ test("sign_up_then_verify_from_the_link", async ({ page }) => {
   await visit(page, "verification_token=vt_e2e&at=/sign-up");
   await page.getByLabel("Your name").fill("Nueva Persona");
   await page.getByLabel("Email").fill("nueva@example.test");
-  await page.getByLabel("Password").fill(LONG_PASSWORD);
+  await page.getByLabel("Password", { exact: true }).fill(LONG_PASSWORD);
+  await page.getByLabel("Confirm password").fill(LONG_PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByText("Check your email")).toBeVisible();
 
@@ -169,7 +170,8 @@ test("accept_invitation_from_copied_link_when_email_not_configured", async ({ pa
 
   await page.getByLabel("Your name").fill("Invitada");
   await page.getByLabel("Email").fill("invitada@example.test");
-  await page.getByLabel("Password").fill(LONG_PASSWORD);
+  await page.getByLabel("Password", { exact: true }).fill(LONG_PASSWORD);
+  await page.getByLabel("Confirm password").fill(LONG_PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
 
   // On an install that sends no email, "check your email" would be a sentence nobody can act on.
@@ -185,6 +187,7 @@ test("reset_password_from_copied_link", async ({ page }) => {
 
   await visit(page, "reset_token=rt_e2e&at=/reset-password%23token=rt_e2e");
   await page.getByLabel("New password").fill("a different long password");
+  await page.getByLabel("Confirm password").fill("a different long password");
   await page.getByRole("button", { name: "Change password" }).click();
   await expect(page.getByText("Your password is changed")).toBeVisible();
   expect(new URL(page.url()).hash).toBe("");

@@ -14,12 +14,12 @@
  * successful step-up does, so the operator operations of step 3 pass straight afterwards without a
  * second prompt (M01 section 2 *Operator two-factor*).
  *
- * **The secret is shown as text, not as a QR code.** No QR library is in this repository's licence
- * allowlist yet, and a secret that can be read, selected and typed is usable by somebody on a
- * screen reader or a keyboard — which a canvas of squares is not. The `otpauth://` link is offered
- * beside it for an authenticator that registers the scheme.
+ * **The secret is shown as a QR code and as text.** The QR code is the quick path for a phone. The
+ * text stays, because a key that can be read, selected and typed works for somebody on a screen
+ * reader or a keyboard, and a picture of squares does not. The `otpauth://` link is offered too, for
+ * an authenticator that registers the scheme.
  */
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ME_KEY, useApi, useMe } from "../../api/react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -28,7 +28,13 @@ import { Field, Form, Label } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
+import { lazyRoute } from "../../lazyRoute";
 import { useCompleteStep } from "./setup";
+
+// Loaded with this step only, so the QR encoder is not part of every page's first download. If the
+// file cannot be loaded the QR is left out: the key and the link below still enrol, and a reload or
+// an error page here would cost the person the secret they may already have half typed.
+const QrCode = lazyRoute(() => import("./QrCode").catch(() => ({ default: () => null })));
 
 interface Enrolment {
   enrollment_id: string;
@@ -125,6 +131,9 @@ function Enrol() {
       ) : (
         <>
           <div className="grid gap-1.5">
+            <Suspense fallback={<div className="h-48 w-48" />}>
+              <QrCode value={enrolment.otpauth_uri} label={t("setup.two_factor.qr")} />
+            </Suspense>
             <Label>{t("setup.two_factor.secret")}</Label>
             <p className="break-all rounded-md border border-border bg-surface-muted px-3 py-2 font-mono text-sm text-fg select-all">{secret}</p>
             <p className="text-xs text-fg-muted">{t("setup.two_factor.secret_hint", { account: me.email })}</p>
@@ -169,3 +178,4 @@ function secretOf(uri: string | undefined): string {
     return "";
   }
 }
+
