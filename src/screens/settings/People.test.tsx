@@ -127,6 +127,43 @@ test("the link an admin copies opens the sign-up form, and signing up sends its 
   renderScreen(invited, () => <VerifyEmail />);
   expect(await screen.findByText("Your email is confirmed")).toBeVisible();
   expect(invited.invitationRows[0].state).toBe("accepted");
+  // And she is now a member of the workspace the admin invited her to.
+  expect(invited.memberships.find((m) => m.membership_id === "mem_inv_1")).toMatchObject({ workspace_name: "Acme", role: "builder", state: "active" });
+});
+
+test("a failed second invite leaves the first link on screen", async () => {
+  const fake = admin();
+  fake.verificationDelivery = "not_configured";
+  await renderSignedIn(fake, () => <People />);
+  const user = userEvent.setup();
+  const section = await invite(user, "nina@example.test");
+  const first = (await within(section).findByRole("textbox", { name: "Invite link" })) as HTMLInputElement;
+  const firstLink = first.value;
+
+  fake.failNext("POST", "/v1/invitations", 503, "platform.unavailable");
+  await invite(user, "omar@example.test");
+
+  expect(await within(section).findByRole("alert")).toBeVisible();
+  expect(within(section).getByRole("textbox", { name: "Invite link" })).toHaveValue(firstLink);
+});
+
+test("an expired invite cannot be used to sign up", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  fake.invitationRows.push({ invitation_id: "inv_8", email: "lia@example.test", role: "viewer", team_ids: [], state: "pending", expires_at: "2026-11-01T09:00:00.000Z", token: "tok_inv_8" });
+  fake.issueInvitation("tok_inv_8", "lia@example.test");
+  window.history.replaceState(null, "", "/auth/invitation#token=tok_inv_8");
+  renderScreen(fake, () => <SignUp tokenName="token" />);
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText("Your name"), "Lia");
+  await user.type(screen.getByLabelText("Email"), "lia@example.test");
+  await user.click(screen.getByLabelText("Password"));
+  await user.paste("a long enough password");
+  await user.click(screen.getByLabelText("Confirm password"));
+  await user.paste("a long enough password");
+  await user.click(screen.getByRole("button", { name: "Create account" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("This invitation has expired. Ask for a new one.");
+  expect(fake.signUps).toHaveLength(0);
 });
 
 test("an invite taken back between sign-up and confirming the address is not accepted", async () => {

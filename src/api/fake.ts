@@ -1820,6 +1820,8 @@ export class FakeApi {
             // An invitation has to exist, be unspent, and be the one sent to this address.
             const invitation = this.invitations.get(body.invitation_token);
             if (!invitation || invitation.used) return errorResponse(400, "auth.invitation_invalid");
+            const row = this.invitationRows.find((r) => r.token === body.invitation_token);
+            if (row && Date.parse(row.expires_at) <= this.clockAt) return errorResponse(400, "auth.invitation_expired");
             if (invitation.email !== null && invitation.email !== body.email)
               return errorResponse(400, "auth.invitation_email_mismatch");
           } else if (this.signInOptions.sign_up === "invite_only") {
@@ -1848,7 +1850,7 @@ export class FakeApi {
           // An invite used at sign-up is accepted here, as the service does, unless it was taken
           // back in between: then the address is still confirmed and nobody joins.
           const row = account?.invitation_token ? this.invitationRows.find((r) => r.token === account.invitation_token) : undefined;
-          if (row?.state === "pending") row.state = "accepted";
+          if (row?.state === "pending") return json({ workspace: { membership_id: this.acceptInvitationRow(row), state: "active" } });
           return json({ workspace: { membership_id: this.me.membership_id, state: "active" } });
         }
         case "POST /v1/auth/invitations": // not published; here so an unknown auth path still 404s
@@ -3899,6 +3901,22 @@ export class FakeApi {
    * comes back only when the install sends no email, as the service does. A created invitation is
    * also planted in `invitations`, so `signUp` with its token behaves as it would for a real one.
    */
+  /**
+   * Accepting an invite, wherever it happens (`acceptInvitation`, or confirming the address of an
+   * account that signed up with it): the row is spent and the person becomes a member of that
+   * workspace, so switching to it works as it would. Answers the new membership.
+   */
+  private acceptInvitationRow(row: (typeof this.invitationRows)[number]): string {
+    row.state = "accepted";
+    const planted = this.invitations.get(row.token);
+    if (planted) planted.used = true;
+    const membership = `mem_${row.invitation_id}`;
+    const name = row.workspace_name ?? "Invited workspace";
+    this.memberships = [...this.memberships, { membership_id: membership, workspace_name: name, role: row.role, state: "active" }];
+    this.tenants[membership] = { id: `ten_${row.invitation_id}`, name, state: "active", kind: "standard", is_publisher: false, has_parent: false, purge_after: null };
+    return membership;
+  }
+
   private routeInvitations(req: RecordedRequest, path: string): Response | null {
     const call = `${req.method} ${path}`;
     if (call === "GET /v1/operator/sign-up-policy") return json({ signup_mode: this.signInOptions.sign_up, signup_email_domains: this.signUpDomains });
@@ -3918,15 +3936,7 @@ export class FakeApi {
       if (!row || row.state !== "pending") return errorResponse(400, "auth.invitation_invalid");
       if (Date.parse(row.expires_at) <= this.clockAt) return errorResponse(400, "auth.invitation_expired");
       if (row.email.toLowerCase() !== this.me.email.toLowerCase()) return errorResponse(400, "auth.invitation_email_mismatch");
-      row.state = "accepted";
-      const planted = this.invitations.get(row.token);
-      if (planted) planted.used = true;
-      // The person is now a member of that workspace, so switching to it works as it would.
-      const membership = `mem_${row.invitation_id}`;
-      const name = row.workspace_name ?? "Invited workspace";
-      this.memberships = [...this.memberships, { membership_id: membership, workspace_name: name, role: row.role, state: "active" }];
-      this.tenants[membership] = { id: `ten_${row.invitation_id}`, name, state: "active", kind: "standard", is_publisher: false, has_parent: false, purge_after: null };
-      return json({ membership_id: membership });
+      return json({ membership_id: this.acceptInvitationRow(row) });
     }
     if (path !== "/v1/invitations" && !path.startsWith("/v1/invitations/")) return null;
     const isAdmin = this.me.role === "admin" || this.me.role === "owner";

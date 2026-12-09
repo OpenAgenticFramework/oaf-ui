@@ -76,7 +76,6 @@ function InviteForm({ myRole }: { myRole: Role }) {
   const send = async () => {
     setBusy(true);
     setError(null);
-    setMade(null);
     try {
       const { data, error: refused } = await client.POST("/v1/invitations", { body: { email: email.trim(), role } });
       if (!data) throw refused;
