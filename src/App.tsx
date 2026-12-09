@@ -45,7 +45,7 @@ import Usage, { USAGE_READ } from "./screens/m13/Usage";
 import AlertRules, { ALERT_READ } from "./screens/settings/AlertRules";
 import Workspace from "./screens/settings/Workspace";
 import SetupWizard from "./screens/setup/SetupWizard";
-import { takeSetupToken, useSetupStatus } from "./screens/setup/setup";
+import { takeSetupToken } from "./screens/setup/setup";
 import { AppShell } from "./shell/AppShell";
 import { isActive, navItems } from "./shell/nav";
 import { PlaceholderPage } from "./shell/pages";
@@ -275,20 +275,22 @@ function EnrolmentGate({ children }: { children: ReactNode }) {
 
 function MeGate({ children }: { children: ReactNode }) {
   const me = useMe();
-  // Enrolled, or not the installation operator: the first-admin exception does not apply, and the
-  // setup status is not read at all — an enrolled person never waits on it.
+  // Enrolled, or not the installation operator: the first-admin exception does not apply.
   if (me.two_factor_enrolled || !me.is_operator) return children;
-  return <SetupGate>{children}</SetupGate>;
+  return <SetupGate />;
 }
 
-function SetupGate({ children }: { children: ReactNode }) {
+/**
+ * An operator without two-factor is either the first admin mid-setup or an operator who just reset
+ * their password with a recovery link. Either way the session is good for enrolment only, and
+ * `/setup` is where enrolment is, open or finished.
+ */
+function SetupGate() {
   const t = useT();
-  const open = useSetupStatus().open;
   useEffect(() => {
-    if (open) redirect("/setup");
-  }, [open]);
-  if (open) return <p className="p-8 text-fg-muted">{t("shell.loading")}</p>;
-  return children;
+    redirect("/setup");
+  }, []);
+  return <p className="p-8 text-fg-muted">{t("shell.loading")}</p>;
 }
 
 function SettingsAlerts() {

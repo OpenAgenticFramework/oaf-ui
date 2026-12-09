@@ -785,14 +785,15 @@ test("the finish re-reads the status on arrival instead of trusting the cached o
   expect(fake.requestsTo("/v1/setup/runner-check", "POST")).toHaveLength(0);
 });
 
-test("a finished install says so rather than offering a form every submit would be refused", async () => {
+test("a finished install never offers the first-account form; a link opened there is for recovery", async () => {
   const fake = new FakeApi({ signedIn: false });
   atSetupLink();
   renderScreen(fake, () => <SetupWizard />);
 
-  expect(await screen.findByRole("heading", { name: "This server is already set up" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Recover operator access" })).toBeVisible();
+  expect(screen.queryByLabelText("Your name")).toBeNull();
   expect(screen.getByRole("link", { name: "Sign in" })).toBeVisible();
-  // The spent link is out of the address bar.
+  // The link is out of the address bar.
   await waitFor(() => expect(window.location.hash).toBe(""));
 });
 

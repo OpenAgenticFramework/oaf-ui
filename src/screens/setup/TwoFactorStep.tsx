@@ -41,8 +41,13 @@ interface Enrolment {
   otpauth_uri: string;
 }
 
-export default function TwoFactorStep() {
+/**
+ * `onEnrolled` replaces recording step 2, for the one caller that enrols after setup is finished:
+ * operator recovery, where the step is long done and there is nothing to record.
+ */
+export default function TwoFactorStep({ onEnrolled }: { onEnrolled?: () => void } = {}) {
   const me = useMe();
+  if (onEnrolled) return <Enrol onEnrolled={onEnrolled} />;
   // Already enrolled while step 2 is still pending — a reload between confirming the code and the
   // step being recorded. There is nothing to enrol: `startTwoFactorEnrollment` would be refused
   // `auth.two_factor_already_enrolled`, and asking for another code would be asking twice for work
@@ -70,7 +75,7 @@ function AlreadyEnrolled() {
   );
 }
 
-function Enrol() {
+function Enrol({ onEnrolled }: { onEnrolled?: () => void }) {
   const t = useT();
   const client = useApi();
   const me = useMe();
@@ -107,6 +112,10 @@ function Enrol() {
         body: { enrollment_id: enrolment!.enrollment_id, code: code.trim() },
       });
       if (!response.ok) throw refused;
+      if (onEnrolled) {
+        onEnrolled();
+        return;
+      }
       // Enrolled: `two_factor_enrolled` has changed, and so has what this session may call.
       await queryClient.invalidateQueries({ queryKey: ME_KEY });
       await completeStep(2, "done");
