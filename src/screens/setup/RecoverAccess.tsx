@@ -76,7 +76,7 @@ export default function RecoverAccess({ token }: { token: string }) {
           if (!busy && email && password && password === confirmPassword) void submit();
         }}
       >
-        <Field label={t("setup.recovery.email")}>
+        <Field label={t("setup.recovery.email")} description={t("setup.recovery.email_hint")}>
           {(p) => <Input {...p} type="email" autoComplete="email" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />}
         </Field>
         <Field label={t("setup.recovery.password")} description={t("setup.admin.password_hint")}>
@@ -131,7 +131,13 @@ function LinkRefused({ error }: { error: ApiErrorBody }) {
   const t = useT();
   return (
     <RecoveryFrame>
-      <ApiErrorMessage error={error} />
+      {error.error.code === "auth.user_not_found" ? (
+        <p role="alert" className="text-sm text-danger">
+          {t("setup.recovery.wrong_email")}
+        </p>
+      ) : (
+        <ApiErrorMessage error={error} />
+      )}
       <p className="text-sm text-fg-muted">{t("setup.recovery.new_link")}</p>
       <pre className="overflow-x-auto rounded-md border border-border bg-surface-muted px-3 py-2 font-mono text-xs text-fg">
         {t("setup.link_missing.command")}

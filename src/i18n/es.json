@@ -1115,6 +1115,8 @@
       "title": "Recuperar el acceso del operador",
       "body": "Define una nueva contraseña para el operador de este servidor. Se cierran todas las sesiones de esa cuenta y hay que volver a configurar la verificación en dos pasos.",
       "email": "Correo del operador",
+      "email_hint": "Usa el correo del operador de este servidor: la cuenta que terminó la configuración. Un correo equivocado gasta este enlace.",
+      "wrong_email": "Ningún operador tiene ese correo, así que este enlace ya se gastó. Imprime un enlace nuevo y usa el correo de la cuenta que terminó la configuración.",
       "password": "Nueva contraseña",
       "submit": "Restablecer la contraseña y continuar",
       "new_link": "Ejecuta este comando en el servidor para obtener un enlace nuevo."
