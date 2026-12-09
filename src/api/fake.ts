@@ -1850,7 +1850,13 @@ export class FakeApi {
           // An invite used at sign-up is accepted here, as the service does, unless it was taken
           // back in between: then the address is still confirmed and nobody joins.
           const row = account?.invitation_token ? this.invitationRows.find((r) => r.token === account.invitation_token) : undefined;
-          if (row?.state === "pending") return json({ workspace: { membership_id: this.acceptInvitationRow(row), state: "active" } });
+          // As the contract has it: an invited account gets no workspace of its own, and an invite
+          // refused at this point still confirms the address and says why.
+          if (row?.state === "pending") {
+            this.acceptInvitationRow(row);
+            return json({ workspace: null });
+          }
+          if (account?.invitation_token) return json({ workspace: null, invitation_error: "auth.invitation_invalid" });
           return json({ workspace: { membership_id: this.me.membership_id, state: "active" } });
         }
         case "POST /v1/auth/invitations": // not published; here so an unknown auth path still 404s

@@ -50,7 +50,8 @@
       "done_title": "Se confirmó tu correo",
       "done_body": "Ya puedes iniciar sesión.",
       "invited_body": "Puedes iniciar sesión en el espacio de trabajo que te invitó",
-      "sign_in": "Iniciar sesión"
+      "sign_in": "Iniciar sesión",
+      "invite_refused_body": "La invitación ya no se podía usar, así que no te has unido a ningún espacio de trabajo. Pide una nueva invitación a quien te invitó."
     },
     "reset": {
       "request_title": "Restablece tu contraseña",

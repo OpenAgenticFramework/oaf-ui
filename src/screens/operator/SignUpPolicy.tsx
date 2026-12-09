@@ -45,14 +45,17 @@ export default function SignUpPolicy() {
       if (!data) throw error;
       return data;
     },
+    // The form copies what it is shown once, so it waits for a fresh read and is not refreshed under
+    // the operator's edits: saving a cached copy could undo a change another operator made.
+    refetchOnWindowFocus: false,
   });
   return (
     <Page className="gap-6">
       <PageHeader title={t("operator.sign_up.title")} />
       <p className="text-sm text-fg-muted">{t("operator.sign_up.intro")}</p>
       {policy.isError && <ApiErrorMessage error={asErrorBody(policy.error)} />}
-      {policy.isPending && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
-      {policy.data && <PolicyForm initial={policy.data} />}
+      {!policy.isError && !(policy.data && policy.isFetchedAfterMount) && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
+      {policy.data && policy.isFetchedAfterMount && <PolicyForm initial={policy.data} />}
     </Page>
   );
 }

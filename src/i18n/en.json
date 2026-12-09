@@ -50,7 +50,8 @@
       "done_title": "Your email is confirmed",
       "done_body": "You can sign in now.",
       "invited_body": "You can sign in to the workspace that invited you",
-      "sign_in": "Sign in"
+      "sign_in": "Sign in",
+      "invite_refused_body": "The invite could no longer be used, so you have not joined a workspace. Ask the person who invited you for a new invite."
     },
     "reset": {
       "request_title": "Reset your password",

@@ -37,6 +37,21 @@ test("the operator opens sign-up to two domains, and the server then says sign-u
   expect(fake.signInOptions.sign_up).toBe("open");
 });
 
+test("a policy changed elsewhere since it was last read is what the form starts from", async () => {
+  const fake = operator();
+  const first = await renderSignedIn(fake, () => <SignUpPolicy />);
+  expect(await screen.findByRole("radio", { name: "Only people with an invite" })).toBeChecked();
+  first.unmount();
+
+  // Another operator opens sign-up; the cached copy still says invite-only.
+  fake.signInOptions.sign_up = "open";
+  fake.signUpDomains = ["example.com"];
+  await renderSignedIn(fake, () => <SignUpPolicy />);
+
+  expect(await screen.findByRole("radio", { name: "Anyone" })).toBeChecked();
+  expect(screen.getByLabelText("Allowed email domains")).toHaveValue("example.com");
+});
+
 test("the choices cannot change while a save is on its way", async () => {
   const fake = operator();
   await renderSignedIn(fake, () => <SignUpPolicy />);

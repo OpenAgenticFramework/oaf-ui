@@ -184,5 +184,6 @@ test("an invite taken back between sign-up and confirming the address is not acc
   window.history.replaceState(null, "", "/verify-email#token=vt_pia");
   renderScreen(fake, () => <VerifyEmail />);
   expect(await screen.findByText("Your email is confirmed")).toBeVisible();
+  expect(screen.getByText(/The invite could no longer be used, so you have not joined a workspace\./)).toBeVisible();
   expect(fake.invitationRows[0].state).toBe("revoked");
 });
