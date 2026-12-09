@@ -137,7 +137,9 @@ test("an invite taken back between sign-up and confirming the address is not acc
   // A planted row with no matching entry in the sign-up token list can still be taken back.
   await user.click(await screen.findByRole("button", { name: "Take back the invite for pia@example.test" }));
   await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Take back" }));
-  await waitFor(() => expect(fake.invitationRows[0].state).toBe("revoked"));
+  // The dialog closes only on a clean answer, not on an error after the row changed.
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(fake.invitationRows[0].state).toBe("revoked");
 
   fake.issueVerificationToken("vt_pia", "pia@example.test");
   window.history.replaceState(null, "", "/verify-email#token=vt_pia");
