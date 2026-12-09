@@ -28,12 +28,14 @@ import { useApi } from "../../api/react";
 import type { components } from "../../api/schema";
 import { Button } from "../../ds/components/button";
 import { Field, Form } from "../../ds/components/form";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
+import { Select, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { DETAILS_CLASS, DETAILS_ROW_CLASS } from "../../ds/patterns/Details";
 import { useT } from "../../i18n";
 import { STATUS_KEY } from "../m15/assistant";
-import { BuilderModelWarning, RecommendedLabel } from "../m15/BuilderModelWarning";
+import { BuilderModelWarning } from "../m15/BuilderModelWarning";
+import { isRecommendedBuilderModel } from "../m15/builderModel";
+import { ModelListContent } from "./ModelListContent";
 import { MODEL_DEFAULTS_KEY, modelOptionsQuery, sameModel, type ModelOptions, type ModelRef } from "./modelOptions";
 
 type Defaults = components["schemas"]["ModelDefaults"];
@@ -140,6 +142,7 @@ function ModelsForm({ defaults, any }: { defaults: Defaults; any: ModelOptions }
   const tools = useQuery(modelOptionsQuery(client, "tools"));
   const embeddings = useQuery({ ...modelOptionsQuery(client, "embeddings"), enabled: !!defaults.embedding_model });
   const label = useLabel(any.names);
+  const providerName = (m: ModelRef) => any.names.get(m.provider_id) ?? m.provider_id;
 
   // **Only what the person edits is state; everything else is the latest read.** A form that copied
   // the defaults at mount would send them back on the next save, over a change another screen or
@@ -226,6 +229,7 @@ function ModelsForm({ defaults, any }: { defaults: Defaults; any: ModelOptions }
             value={assistant}
             models={withCurrent(tools.data?.models ?? [], assistant)}
             label={label}
+            provider={providerName}
             placeholder={t("settings.models.not_set")}
             builder
             onChange={edit(setAssistant)}
@@ -240,6 +244,7 @@ function ModelsForm({ defaults, any }: { defaults: Defaults; any: ModelOptions }
             value={newAgent}
             models={withCurrent(any.models, newAgent)}
             label={label}
+            provider={providerName}
             placeholder={t("settings.models.not_set")}
             noDefault={t("settings.models.no_default")}
             onChange={edit(setNewAgent)}
@@ -275,7 +280,7 @@ function ModelsForm({ defaults, any }: { defaults: Defaults; any: ModelOptions }
         {addable.length > 0 && (
           <div className="flex flex-wrap items-end gap-2">
             <Field label={t("settings.models.fallback_add_label")} className="min-w-0 flex-1">
-              {(p) => <ModelSelect control={p} value={adding ? decode(adding) : null} models={addable} label={label} placeholder={t("settings.models.choose")} onChange={(m) => setAdding(m ? encode(m) : "")} />}
+              {(p) => <ModelSelect control={p} value={adding ? decode(adding) : null} models={addable} label={label} provider={providerName} placeholder={t("settings.models.choose")} onChange={(m) => setAdding(m ? encode(m) : "")} />}
             </Field>
             <Button
               variant="secondary"
@@ -293,7 +298,7 @@ function ModelsForm({ defaults, any }: { defaults: Defaults; any: ModelOptions }
 
       {defaults.embedding_model && (
         <Field label={t("settings.models.embedding")} description={t("settings.models.embedding_help")}>
-          {(p) => <ModelSelect control={p} value={embedding} models={withCurrent(embeddings.data?.models ?? [], embedding)} label={label} placeholder={t("settings.models.not_set")} onChange={edit(setEmbedding)} />}
+          {(p) => <ModelSelect control={p} value={embedding} models={withCurrent(embeddings.data?.models ?? [], embedding)} label={label} provider={providerName} placeholder={t("settings.models.not_set")} onChange={edit(setEmbedding)} />}
         </Field>
       )}
 
@@ -316,6 +321,8 @@ function ModelSelect(props: {
   value: ModelRef | null;
   models: ModelRef[];
   label: (m: ModelRef) => string;
+  /** The provider's name, for the group headings. */
+  provider: (m: ModelRef) => string;
   placeholder: string;
   /** When given, the choice may be "no default" (`null`). */
   noDefault?: string;
@@ -329,15 +336,12 @@ function ModelSelect(props: {
       <SelectTrigger id={props.control.id} aria-describedby={props.control["aria-describedby"]} className="w-full sm:w-96">
         <SelectValue placeholder={props.placeholder} />
       </SelectTrigger>
-      <SelectContent>
-        {props.noDefault && <SelectItem value={NO_DEFAULT}>{props.noDefault}</SelectItem>}
-        {props.models.map((m) => (
-          <SelectItem key={encode(m)} value={encode(m)}>
-            {props.label(m)}
-            {props.builder && <RecommendedLabel model={m.model_name} />}
-          </SelectItem>
-        ))}
-      </SelectContent>
+      <ModelListContent
+        items={props.models.map((m) => ({ value: encode(m), name: m.model_name, context: props.provider(m), text: props.label(m) }))}
+        selected={value}
+        isRecommended={props.builder ? isRecommendedBuilderModel : undefined}
+        before={props.noDefault && <SelectItem value={NO_DEFAULT}>{props.noDefault}</SelectItem>}
+      />
     </Select>
   );
 }

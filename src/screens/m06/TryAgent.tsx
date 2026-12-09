@@ -36,6 +36,7 @@ import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { navigate } from "../../shell/router";
 import { sortedByName } from "../m04/modelOptions";
+import { ModelListContent } from "../m04/ModelListContent";
 
 /** `listProviders` and `listProviderModels` both take the kernel's page params (1..200). */
 const PAGE = 100;
@@ -249,13 +250,7 @@ export default function TryAgent() {
               <SelectTrigger id={p.id} aria-describedby={p["aria-describedby"]} aria-invalid={p["aria-invalid"]}>
                 <SelectValue placeholder={t("ds.select.placeholder")} />
               </SelectTrigger>
-              <SelectContent>
-                {sortedByName(models.data ?? [], (model) => model.model_name).map((model) => (
-                  <SelectItem key={model.model_name} value={model.model_name}>
-                    {model.model_name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
+              <ModelListContent items={(models.data ?? []).map((model) => ({ value: model.model_name, name: model.model_name }))} selected={modelName} />
             </Select>
           )}
         </Field>

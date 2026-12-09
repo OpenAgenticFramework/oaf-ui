@@ -61,10 +61,11 @@ test("the Home picker suggests the recommended model and warns about a small one
   expect(screen.getByText("Building workflows needs a larger model. Agents you build can use cheaper ones.")).toBeVisible();
   expect(screen.getByText(/New agents use the model for new agents in Settings/)).toBeVisible();
 
-  // Only the recommended model is marked, and the list stays in name order.
+  // The recommended model sits in its own group on top; the rest follow by name.
   await user.click(screen.getByRole("combobox", { name: "Model" }));
   const shown = (await screen.findAllByRole("option")).map((o) => o.textContent);
-  expect(shown).toEqual(["anthropic/claude-sonnet-5.5Recommended for building", "gpt-4.1", "gpt-4.1-mini"]);
+  expect(shown).toEqual(["anthropic/claude-sonnet-5.5", "gpt-4.1", "gpt-4.1-mini"]);
+  expect(screen.getByRole("group", { name: "Recommended for building" })).toHaveTextContent("anthropic/claude-sonnet-5.5");
   await user.keyboard("{Escape}");
 
   // A small one is warned about, and can still be chosen.
