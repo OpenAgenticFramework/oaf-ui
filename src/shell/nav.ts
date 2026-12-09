@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-import { Activity, Bot, Building2, FileStack, Gauge, Home, PlayCircle, Plug, RadioTower, Settings, ShieldCheck, UserPlus, Users, Workflow, Wrench, type LucideIcon } from "lucide-react";
+import { Activity, Bot, Building2, FileStack, Gauge, Home, Mail, PlayCircle, Plug, RadioTower, Settings, ShieldCheck, UserPlus, Users, Workflow, Wrench, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
-  id: "home" | "agents" | "workflows" | "runs" | "connections" | "templates" | "settings" | "buyers" | "health" | "telemetry" | "maintenance" | "run_limits" | "trust_policy" | "sign_up" | "people";
+  id: "home" | "agents" | "workflows" | "runs" | "connections" | "templates" | "settings" | "buyers" | "health" | "telemetry" | "maintenance" | "run_limits" | "trust_policy" | "sign_up" | "email" | "people";
   path: string;
   icon: LucideIcon;
 }
@@ -52,6 +52,7 @@ export function navGroups(isPublisher: boolean, isOperator = false, isAdmin = fa
         { id: "run_limits", path: "/operator/run-limits", icon: Gauge },
         { id: "trust_policy", path: "/operator/trust", icon: ShieldCheck },
         { id: "sign_up", path: "/operator/sign-up", icon: UserPlus },
+        { id: "email", path: "/operator/email", icon: Mail },
       ],
     });
   }

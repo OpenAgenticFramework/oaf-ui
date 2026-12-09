@@ -117,6 +117,7 @@
     "run_limits": "Límites de ejecución",
     "trust_policy": "Política de confianza",
     "sign_up": "Registro",
+    "email": "Correo",
     "people": "Personas",
     "group_workspace": "Espacio de trabajo",
     "group_admin": "Administración",
@@ -919,7 +920,9 @@
       "channel_not_found": "Ese canal ya no existe.",
       "verification_failed": "Ese código no es correcto. Revísalo e inténtalo de nuevo.",
       "verification_expired": "Ese código ya no se puede usar. Quita el canal y agrégalo de nuevo para recibir otro.",
-      "chat_settings_invalid": "El servicio de chat rechazó esta configuración. Revisa la dirección y el token; una dirección nueva necesita un token nuevo."
+      "chat_settings_invalid": "El servicio de chat rechazó esta configuración. Revisa la dirección y el token; una dirección nueva necesita un token nuevo.",
+      "email_settings_invalid": "Esta configuración de correo no está completa o no se acepta. Revisa el servidor, el puerto, la seguridad y la dirección.",
+      "email_delivery_failed": "No se pudo enviar el correo de prueba. Revisa la configuración e inténtalo de nuevo."
     },
     "workflow_test": {
       "not_found": "No se encontró la prueba."

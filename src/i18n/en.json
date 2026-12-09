@@ -117,6 +117,7 @@
     "run_limits": "Run limits",
     "trust_policy": "Trust policy",
     "sign_up": "Sign-up",
+    "email": "Email",
     "people": "People",
     "group_workspace": "Workspace",
     "group_admin": "Admin",
@@ -919,7 +920,9 @@
       "channel_not_found": "That channel no longer exists.",
       "verification_failed": "That code is not right. Check it and try again.",
       "verification_expired": "That code can no longer be used. Remove the channel and add it again to get a new one.",
-      "chat_settings_invalid": "The chat service refused these settings. Check the address and the token; a new address needs a new token."
+      "chat_settings_invalid": "The chat service refused these settings. Check the address and the token; a new address needs a new token.",
+      "email_settings_invalid": "These email settings are not complete or not accepted. Check the server, port, security and address.",
+      "email_delivery_failed": "The test email could not be sent. Check the settings and try again."
     },
     "workflow_test": {
       "not_found": "Test not found."
