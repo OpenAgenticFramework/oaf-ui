@@ -34,7 +34,9 @@ async function menu(): Promise<Record<string, string[]>> {
   const lists = within(nav).getAllByRole("list");
   const out: Record<string, string[]> = {};
   for (const list of lists) {
-    const name = list.getAttribute("aria-labelledby") ? (document.getElementById(list.getAttribute("aria-labelledby")!)?.textContent ?? "") : "";
+    // The heading, when there is one, is the element just before its list.
+    const heading = list.previousElementSibling;
+    const name = heading?.tagName === "H2" ? (heading.textContent ?? "") : "";
     out[name] = within(list)
       .getAllByRole("link")
       .map((a) => a.textContent ?? "");

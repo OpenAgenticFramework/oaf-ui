@@ -85,11 +85,12 @@ function ShellFrame({ children }: { children: ReactNode }) {
       {groups.map((group, index) => (
         <div key={group.id} className={cn("grid gap-1", index > 0 && rail && "max-xl:border-t max-xl:border-border max-xl:pt-4")}>
           {groups.length > 1 && (
-            <h2 id={`nav-group-${group.id}${rail ? "-rail" : ""}`} className={cn("px-3 text-xs font-semibold tracking-wide text-fg-muted uppercase", rail && "max-xl:sr-only")}>
+            <h2 className={cn("px-3 text-xs font-semibold tracking-wide text-fg-muted uppercase", rail && "max-xl:sr-only")}>
               {t(`nav.group_${group.id}`)}
             </h2>
           )}
-          <ul className="grid gap-1" aria-labelledby={groups.length > 1 ? `nav-group-${group.id}${rail ? "-rail" : ""}` : undefined}>
+          {/* Not labelled by the heading: "Workspace" is already the workspace switcher's label. */}
+          <ul className="grid gap-1">
             {group.items.map((item) => {
               const active = item === current;
               const label = t(`nav.${item.id}`);
