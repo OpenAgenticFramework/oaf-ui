@@ -6,6 +6,10 @@
  * version and when, newest first, with the live one marked. While a version is live, any other can be
  * made live again (`rollbackWorkflow`) and the live one can reconnect its triggers (a roll back to
  * itself); see `LiveVersion.tsx`. The draft is untouched either way.
+ *
+ * Any version can also be moved to the current release (`migrateWorkflowGeneration`,
+ * OpenAgenticFramework#35) by a role with the publish action: a new version is made from it and
+ * becomes live, and it keeps running unchanged.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId } from "react";
@@ -17,6 +21,8 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
 import { useMemberNames } from "../m06/catalogue";
 import { LiveBadge, LiveVersionAction } from "../shared/LiveVersion";
+import { MigrateVersionAction } from "../shared/MigrateVersionAction";
+import type { MigrateOutcome } from "../shared/MigrateGeneration";
 import { PagerControls, usePager } from "../shared/Pager";
 import { WORKFLOW_PUBLISH, workflowKey, workflowVersionsKey, type Workflow } from "./workflows";
 
@@ -31,7 +37,8 @@ export function WorkflowVersions({ workflow }: { workflow: Pick<Workflow, "id" |
   const pager = usePager(workflow.id);
   const names = useMemberNames(true);
   const live = workflow.state === "published" ? workflow.published_version : null;
-  const mayRollBack = useMyActions().has(WORKFLOW_PUBLISH) && live !== null;
+  const mayPublish = useMyActions().has(WORKFLOW_PUBLISH);
+  const mayRollBack = mayPublish && live !== null;
   const versions = useQuery({
     queryKey: [...workflowVersionsKey(workflow.id), pager.cursor],
     queryFn: async () => {
@@ -48,6 +55,23 @@ export function WorkflowVersions({ workflow }: { workflow: Pick<Workflow, "id" |
     await queryClient.invalidateQueries({ queryKey: workflowKey(workflow.id) });
     void queryClient.invalidateQueries({ queryKey: ["workflows"] });
     return null;
+  };
+  /** `migrateWorkflowGeneration` with the workflow's ETag as it is now, as publish sends it. */
+  const migrate = async (version: number, reason: string | null): Promise<MigrateOutcome> => {
+    const at = { params: { path: { workflow_id: workflow.id } } };
+    const fresh = await client.GET("/v1/workflows/{workflow_id}", at);
+    if (!fresh.data) return { refused: asErrorBody(fresh.error) };
+    const { data, error } = await client.POST("/v1/workflows/{workflow_id}/versions/{version}/migrate", {
+      params: { path: { workflow_id: workflow.id, version }, header: { "if-match": fresh.response.headers.get("etag") ?? "" } },
+      body: reason === null ? {} : { override_failing_tests: { reason } },
+    });
+    if (!data) return { refused: asErrorBody(error) };
+    return { version: data.version };
+  };
+  const afterMigrate = () => {
+    void queryClient.invalidateQueries({ queryKey: workflowVersionsKey(workflow.id) });
+    void queryClient.invalidateQueries({ queryKey: workflowKey(workflow.id) });
+    void queryClient.invalidateQueries({ queryKey: ["workflows"] });
   };
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
   const items = versions.data?.items;
@@ -84,7 +108,12 @@ export function WorkflowVersions({ workflow }: { workflow: Pick<Workflow, "id" |
                 <TableCell>
                   <time dateTime={row.published_at}>{date.format(new Date(row.published_at))}</time>
                 </TableCell>
-                <TableCell>{mayRollBack && <LiveVersionAction version={row.version} isLive={row.version === live} rollback={rollback} />}</TableCell>
+                <TableCell>
+                  <div className="flex flex-wrap items-start gap-2">
+                    {mayRollBack && <LiveVersionAction version={row.version} isLive={row.version === live} rollback={rollback} />}
+                    {mayPublish && <MigrateVersionAction version={row.version} migrate={(reason) => migrate(row.version, reason)} onClosed={afterMigrate} />}
+                  </div>
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>

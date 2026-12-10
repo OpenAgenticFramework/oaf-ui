@@ -75,6 +75,30 @@ export const FAKE_NODE_KINDS = catalogue as unknown as NodeKind[];
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
+/**
+ * A target's tests on a migration candidate, as the service runs them (OpenAgenticFramework#35):
+ * the first call starts them and is refused with `tests_started`; every call while they run is
+ * refused with `tests_pending`, override or not; once `done`, a failing test refuses unless an override
+ * gives a reason, and no failing test lets the migration through.
+ */
+export interface MigrationTests {
+  tests: string[];
+  failing: string[];
+  state: "not_run" | "running" | "done";
+}
+
+/** The `*.tests_failed` details `tests` answers a migration with, or `null` to let it through. */
+export function migrationTestsRefusal(tests: MigrationTests | null, reason: string | null): Record<string, unknown> | null {
+  if (!tests || tests.tests.length === 0) return null;
+  if (tests.state === "not_run") {
+    tests.state = "running";
+    return { failing_tests: [...tests.tests], snapshot_id: "tsnap_migration", tests_started: true };
+  }
+  if (tests.state === "running") return { failing_tests: [...tests.tests], snapshot_id: "tsnap_migration", tests_pending: true };
+  if (tests.failing.length > 0 && !reason) return { failing_tests: [...tests.failing], snapshot_id: "tsnap_migration" };
+  return null;
+}
+
 export class FakeWorkflows {
   readonly rows: Omit<FakeWorkflow, "lock" | "problems">[] = [];
   readonly locks = new Map<string, Lock>();
@@ -89,6 +113,14 @@ export class FakeWorkflows {
   /** The last `stopWorkflow` and `rollbackWorkflow` answered, for a test to read. */
   lastStop: { workflowId: string; cancelRunning: boolean } | null = null;
   lastRollback: { workflowId: string; version: number } | null = null;
+  /**
+   * `migrateWorkflowGeneration` (OpenAgenticFramework#35): a refusal every migration answers with
+   * (never lifted by an override), the workflow's tests on the candidate (`MigrationTests`), and
+   * the last migration accepted.
+   */
+  migrationRefusal: { status: number; code: string; details?: Record<string, unknown> } | null = null;
+  migrationTests: MigrationTests | null = null;
+  lastMigration: { workflowId: string; version: number; made: number; reason: string | null } | null = null;
   /** Every graph a draft save accepted, by workflow id, oldest first. */
   readonly saves = new Map<string, WorkflowGraph[]>();
   kinds: NodeKind[] = clone(FAKE_NODE_KINDS);
@@ -313,6 +345,8 @@ export class FakeWorkflows {
       const found = this.snapshots.get(snap[2]);
       return found && found.workflow_id === snap[1] && this.row(snap[1]) ? h.json(found) : h.error(404, "workflow.snapshot_not_found");
     }
+    const migrate = /^\/v1\/workflows\/([^/]+)\/versions\/(\d+)\/migrate$/.exec(path);
+    if (migrate && req.method === "POST") return this.migrate(req, migrate[1], Number(migrate[2]));
     const m = /^\/v1\/workflows\/([^/]+)(\/(copy|stop|rollback|lock|lock\/takeover|versions)|\/versions\/(\d+))?$/.exec(path);
     if (!m) return null;
     const id = m[1];
@@ -424,5 +458,41 @@ export class FakeWorkflows {
       return found ? h.json(found) : h.error(404, "workflow.version_not_found");
     }
     return null;
+  }
+
+  /**
+   * `migrateWorkflowGeneration`: the publish role, the ETag, then the planted refusal; otherwise the
+   * source version is copied as the next version and made live, as the service makes it.
+   */
+  private migrate(req: WorkflowRequest, id: string, version: number): Response {
+    const h = this.host;
+    const row = this.row(id);
+    if (!row) return h.error(404, "workflow.not_found");
+    if (!this.can("workflow.publish")) return h.error(403, "auth.forbidden");
+    const sent = TAG.exec(req.headers.get("if-match")?.trim() ?? "");
+    if (!sent || Number(sent[1]) !== row.revision) return h.error(412, "workflow.stale_draft");
+    const source = this.versions.get(id)?.find((v) => v.version === version);
+    if (!source) return h.error(404, "workflow.version_not_found");
+    const reason = (req.body as { override_failing_tests?: { reason?: string } } | undefined)?.override_failing_tests?.reason ?? null;
+    const refusal = this.migrationRefusal;
+    if (refusal) return h.error(refusal.status, refusal.code, refusal.details ?? {});
+    const tests = migrationTestsRefusal(this.migrationTests, reason);
+    if (tests) return h.error(409, "workflow.tests_failed", tests);
+    const number = (this.versions.get(id)?.at(-1)?.version ?? 0) + 1;
+    const made: FakeWorkflowVersion = {
+      ...clone(source),
+      version: number,
+      published_by: h.userId(),
+      published_at: h.clock(),
+      tests_overridden: reason !== null,
+      frozen: { ...clone(source.frozen), version: number, content_hash: `sha256:${id}:${number}`, release_generation: `sha256:${"b".repeat(64)}` },
+    };
+    this.versions.set(id, [...(this.versions.get(id) ?? []), made]);
+    row.state = "published";
+    row.published_version = number;
+    row.last_live_version = number;
+    this.bump(row);
+    this.lastMigration = { workflowId: id, version, made: number, reason };
+    return h.json(made, 201);
   }
 }

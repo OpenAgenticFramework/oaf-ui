@@ -1,0 +1,70 @@
+{
+  "en": {
+    "migrate_generation": {
+      "title": "Move version {version} to the current release?",
+      "body": "This makes a new version from version {version} that uses the engine and platform tools of the release this server runs now. It becomes the live version. Version {version} is not changed and keeps running for anything that still uses it. If something it uses is not in the current release, nothing is made and you see what is missing.",
+      "confirm": "Move to the current release",
+      "done": "Version {version} was made from version {source} on the current release. It is live now.",
+      "missing_title": "Nothing was made. These are missing in the current release:",
+      "missing": {
+        "engine": "The engine {name} is not in this release.",
+        "setting": "The engine in this release does not support the setting {name}.",
+        "package": "The tool package {name} is not in this release.",
+        "tool": "The tool {name} is not in this release.",
+        "quick_agent": "The quick agent in step {name} uses a setting the engine in this release does not support.",
+        "other": "{name} is missing in this release."
+      },
+      "tests_title": "The tests did not pass on the current release",
+      "tests_body": "The tests ran against the new version and some failed, so nothing was made. You can still make it, with a reason that is kept with the version.",
+      "failing_tests": "Failing tests",
+      "move_anyway": "Move anyway",
+      "override_reason": "Why move anyway?",
+      "override_reason_hint": "Required. It is kept in the audit log with the failing tests.",
+      "override_reason_required": "Give a reason to move anyway.",
+      "tests_running": "The tests are running on the current release. Try again in a minute to see if they passed.",
+      "try_again": "Try again"
+    },
+    "errors": {
+      "agent": {
+        "migration_refused": "This agent cannot move to that release: something it uses is missing there."
+      },
+      "workflow": {
+        "migration_refused": "This workflow cannot move to that release: something it uses is missing there."
+      }
+    }
+  },
+  "es": {
+    "migrate_generation": {
+      "title": "¿Pasar la versión {version} a la versión actual de la plataforma?",
+      "body": "Esto crea una versión nueva a partir de la versión {version}, con el motor y las herramientas de la plataforma que este servidor usa ahora. La nueva pasa a ser la versión activa. La versión {version} no cambia y sigue funcionando para todo lo que todavía la usa. Si algo que usa no está en la versión actual, no se crea nada y ves lo que falta.",
+      "confirm": "Pasar a la versión actual",
+      "done": "La versión {version} se creó a partir de la versión {source} en la versión actual de la plataforma. Ya está activa.",
+      "missing_title": "No se creó nada. Esto falta en la versión actual:",
+      "missing": {
+        "engine": "El motor {name} no está en esta versión.",
+        "setting": "El motor de esta versión no admite el ajuste {name}.",
+        "package": "El paquete de herramientas {name} no está en esta versión.",
+        "tool": "La herramienta {name} no está en esta versión.",
+        "quick_agent": "El agente rápido del paso {name} usa un ajuste que el motor de esta versión no admite.",
+        "other": "{name} falta en esta versión."
+      },
+      "tests_title": "Las pruebas no pasaron en la versión actual",
+      "tests_body": "Las pruebas se ejecutaron con la versión nueva y algunas fallaron, así que no se creó nada. Aún puedes crearla, con un motivo que se guarda con la versión.",
+      "failing_tests": "Pruebas que fallan",
+      "move_anyway": "Pasar de todos modos",
+      "override_reason": "¿Por qué pasar de todos modos?",
+      "override_reason_hint": "Obligatorio. Se guarda en el registro de auditoría con las pruebas que fallan.",
+      "override_reason_required": "Indica un motivo para pasar de todos modos.",
+      "tests_running": "Las pruebas se están ejecutando en la versión actual. Vuelve a intentarlo en un minuto para ver si pasaron.",
+      "try_again": "Intentar de nuevo"
+    },
+    "errors": {
+      "agent": {
+        "migration_refused": "Este agente no puede pasar a esa versión: falta algo que usa."
+      },
+      "workflow": {
+        "migration_refused": "Este flujo de trabajo no puede pasar a esa versión: falta algo que usa."
+      }
+    }
+  }
+}

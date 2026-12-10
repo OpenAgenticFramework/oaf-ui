@@ -13,6 +13,11 @@
  * made live again (`rollbackAgent`) and the live one can reconnect its entry points (a roll back to
  * itself); see `LiveVersion.tsx`.
  *
+ * **Any version can be moved to the current release** (OpenAgenticFramework#35,
+ * `migrateAgentGeneration`) by a role with `agent.publish`: a new version is made from it and becomes
+ * live, and it keeps running unchanged. The open version shows the release generation its definition
+ * was frozen against, when it has one.
+ *
  * Loaded with the tab, not the first page (`check:bundle-size`).
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -26,7 +31,9 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { DetailOnDemand } from "../../ds/patterns/DetailOnDemand";
 import { DETAILS_CLASS, DETAILS_ROW_CLASS } from "../../ds/patterns/Details";
 import { useT } from "../../i18n";
+import type { MigrateOutcome } from "../shared/MigrateGeneration";
 import { LiveBadge, LiveVersionAction } from "../shared/LiveVersion";
+import { MigrateVersionAction, shortGeneration } from "../shared/MigrateVersionAction";
 import { PagerControls, usePager } from "../shared/Pager";
 import type { Agent } from "./agents";
 import { useAgentVersion } from "./agentVersion";
@@ -53,13 +60,36 @@ export default function VersionsPanel({
   const queryClient = useQueryClient();
   const agentId = agent.id;
   const live = agent.state === "published" ? (agent.current_version ?? null) : null;
-  const mayRollBack = useMyActions().has(AGENT_PUBLISH) && live !== null;
+  const mayPublish = useMyActions().has(AGENT_PUBLISH);
+  const mayRollBack = mayPublish && live !== null;
   const rollback = async (version: number) => {
     const { data, error } = await client.POST("/v1/agents/{agent_id}/rollback", { params: { path: { agent_id: agentId } }, body: { version } });
     if (!data) return asErrorBody(error);
     void queryClient.invalidateQueries({ queryKey: ["agents"] });
     await onLiveChanged?.();
     return null;
+  };
+  /** The agent's test names, read only when a migration names failing tests. */
+  const testNames = async (): Promise<ReadonlyMap<string, string>> => {
+    const { data } = await client.GET("/v1/agents/{agent_id}/tests", { params: { path: { agent_id: agentId }, query: { limit: 200 } } });
+    return new Map((data?.items ?? []).map((test) => [test.id, test.name]));
+  };
+  /** `migrateAgentGeneration` with the agent's ETag as it is now, as publish sends it. */
+  const migrate = async (version: number, reason: string | null): Promise<MigrateOutcome> => {
+    const at = { params: { path: { agent_id: agentId } } };
+    const fresh = await client.GET("/v1/agents/{agent_id}", at);
+    if (!fresh.data) return { refused: asErrorBody(fresh.error) };
+    const { data, error } = await client.POST("/v1/agents/{agent_id}/versions/{version}/migrate", {
+      params: { path: { agent_id: agentId, version }, header: { "if-match": fresh.response.headers.get("etag") ?? "" } },
+      body: reason === null ? {} : { override_failing_tests: { reason } },
+    });
+    if (!data) return { refused: asErrorBody(error) };
+    return { version: data.version };
+  };
+  const afterMigrate = () => {
+    void queryClient.invalidateQueries({ queryKey: versionsKey(agentId) });
+    void queryClient.invalidateQueries({ queryKey: ["agents"] });
+    void onLiveChanged?.();
   };
   const pager = usePager(agentId);
   const [open, setOpen] = useState<number | null>(null);
@@ -118,6 +148,9 @@ export default function VersionsPanel({
                         : t("agents.profile.view_version", { version: row.version })}
                     </Button>
                     {mayRollBack && <LiveVersionAction version={row.version} isLive={row.version === live} rollback={rollback} />}
+                    {mayPublish && (
+                      <MigrateVersionAction version={row.version} migrate={(reason) => migrate(row.version, reason)} testNames={testNames} onClosed={afterMigrate} />
+                    )}
                   </div>
                 </TableCell>
               </TableRow>
@@ -137,6 +170,7 @@ function VersionDetail({ agentId, version }: { agentId: string; version: number 
   if (detail.isError) return <ApiErrorMessage error={asErrorBody(detail.error)} />;
   if (!detail.data) return <p className="text-sm text-fg-muted">{t("shell.loading")}</p>;
   const d = detail.data.definition;
+  const generation = d.release_generation ?? null;
   return (
     <section aria-label={t("agents.profile.version_n", { version })} className="grid gap-3 rounded-lg border border-border bg-surface p-4">
       <DetailOnDemand
@@ -154,6 +188,14 @@ function VersionDetail({ agentId, version }: { agentId: string; version: number 
               <dt className="text-fg-muted">{t("agents.profile.tools")}</dt>
               <dd>{d.tools.length === 0 ? t("agents.profile.none") : d.tools.map((tool) => tool.pin.tool_id).join(", ")}</dd>
             </div>
+            {generation && (
+              <div className={DETAILS_ROW_CLASS}>
+                <dt className="text-fg-muted">{t("versions.generation")}</dt>
+                <dd className="font-mono text-xs" title={generation}>
+                  {shortGeneration(generation)}
+                </dd>
+              </div>
+            )}
           </dl>
         }
         raw={d}

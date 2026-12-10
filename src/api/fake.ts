@@ -11,7 +11,7 @@ import { FakeConnections, type FakeTarget } from "./fake.connections";
 import { FakeNotifications, NOTIFICATION_SETTINGS_MANAGE } from "./fake.notifications";
 import { FakeWorkflowAssistant } from "./fake.workflowAssistant";
 import { FakeWorkflowSamples } from "./fake.workflowSamples";
-import { FakeWorkflows } from "./fake.workflows";
+import { FakeWorkflows, migrationTestsRefusal, type MigrationTests } from "./fake.workflows";
 import type { ScriptEntry } from "./fake.workflowRuns";
 import { checkValue } from "../screens/m08/schemaCheck";
 import { newId } from "./ids";
@@ -87,6 +87,8 @@ export type FakeTrigger = Schemas["Trigger"];
 export type FakeTool = Schemas["ToolSummary"];
 export type FakeMember = Schemas["Member"];
 export type FakeAgentVersion = Schemas["AgentVersion"];
+/** The generation a migrated version is frozen against in this fake (OpenAgenticFramework#35). */
+export const FAKE_CURRENT_GENERATION = `sha256:${"a".repeat(64)}`;
 export type FakeConversation = Schemas["Conversation"];
 export type FakeTurn = Schemas["Turn"];
 export type FakeOnboardingProfile = Schemas["OnboardingProfile"];
@@ -809,6 +811,14 @@ export class FakeApi {
   private readonly agentFrozenDrafts = new Map<string, Map<number, string>>();
   /** The last `rollbackAgent` answered, for a test to read. */
   lastAgentRollback: { agentId: string; version: number } | null = null;
+  /**
+   * `migrateAgentGeneration` (OpenAgenticFramework#35): a refusal every migration answers with
+   * (never lifted by an override), the agent's tests on the candidate (`MigrationTests`), and the
+   * last migration accepted.
+   */
+  agentMigrationRefusal: { status: number; code: string; details?: Record<string, unknown> } | null = null;
+  agentMigrationTests: MigrationTests | null = null;
+  lastAgentMigration: { agentId: string; version: number; made: number; reason: string | null } | null = null;
   /** What pins one of an agent's versions (`agent.referenced`'s `details.referrers`). */
   readonly agentReferrers = new Map<string, { kind: string; id: string; version: number }[]>();
   /** `getAgentNewerVersions` per agent: child agents with a newer published version. */
@@ -2826,6 +2836,8 @@ export class FakeApi {
       return json(this.agentView(row), 201, { etag: this.agentRevisions.get(row.id)! });
     }
 
+    const migrate = /^\/v1\/agents\/([^/]+)\/versions\/(\d+)\/migrate$/.exec(path);
+    if (migrate && req.method === "POST") return this.migrateAgent(req, migrate[1], Number(migrate[2]));
     const m = /^\/v1\/agents\/([^/]+)(\/(publish|stop|rollback|copy|lock|lock\/takeover|versions|newer-versions)|\/versions\/(\d+))?$/.exec(path);
     if (!m) return null;
     const id = m[1];
@@ -3005,6 +3017,37 @@ export class FakeApi {
   }
 
   /** Freezes `agent`'s draft as its next version and makes it live (`publishAgent`). */
+  /**
+   * `migrateAgentGeneration`: the publish role, the ETag, then the planted refusal; otherwise the
+   * source version's definition becomes the next version, live, frozen against "the current
+   * generation" (a fixed digest here).
+   */
+  private migrateAgent(req: RecordedRequest, id: string, version: number): Response {
+    const agent = this.agents.find((a) => a.id === id);
+    if (!agent) return errorResponse(404, "agent.not_found");
+    if (!ROLE_ACTIONS[this.me.role].includes("agent.publish")) return errorResponse(403, "auth.forbidden");
+    const stale = this.staleDraft(req, id);
+    if (stale) return stale;
+    const source = this.agentVersions.get(id)?.find((v) => v.version === version);
+    if (!source) return errorResponse(404, "agent.version_not_found");
+    const reason = (req.body as { override_failing_tests?: { reason?: string } } | undefined)?.override_failing_tests?.reason ?? null;
+    const refusal = this.agentMigrationRefusal;
+    if (refusal) return errorResponse(refusal.status, refusal.code, {}, refusal.details ?? {});
+    const tests = migrationTestsRefusal(this.agentMigrationTests, reason);
+    if (tests) return errorResponse(409, "agent.tests_failed", {}, tests);
+    const number = (this.agentVersions.get(id)?.at(-1)?.version ?? 0) + 1;
+    const made = { ...structuredClone(source), version: number, created_at: this.clock(), created_by: this.me.user_id };
+    made.definition.release_generation = FAKE_CURRENT_GENERATION;
+    this.agentVersions.set(id, [...(this.agentVersions.get(id) ?? []), made]);
+    agent.state = "published";
+    agent.current_version = number;
+    agent.last_live_version = number;
+    agent.updated_at = this.clock();
+    this.bumpRevision(agent);
+    this.lastAgentMigration = { agentId: id, version, made: number, reason };
+    return json(made, 201, { etag: this.agentRevisions.get(id)! });
+  }
+
   private freezeVersion(agent: FakeAgent): Schemas["AgentVersion"] {
     const number = (this.agentVersions.get(agent.id)?.at(-1)?.version ?? 0) + 1;
     const model = agent.model ?? { provider_id: this.providers[0]?.id ?? "prv_1", model_name: "model-1" };
