@@ -94,11 +94,15 @@ test("every signed-in page has the same width", async ({ page }) => {
   }
   const seen = JSON.stringify(Object.fromEntries(widths));
   expect(new Set(widths.values()), seen).toHaveProperty("size", 1);
-  // And that one width is the page width, not merely a shared one: 56rem (`max-w-4xl`), which the
-  // 1280px screen less the 14rem sidebar and the main column's padding has room for. Equal widths
-  // alone would also pass with no cap at all, every page then as wide as the main column.
+  // And that one width is the whole work area: the main column's width less its padding. A page
+  // that still caps itself (the old `max-w-4xl`, 56rem) is narrower than that and fails here.
+  const area = await page.locator("#main").evaluate((el) => {
+    const style = getComputedStyle(el);
+    return Math.round(el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
+  });
   const rem = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
-  expect([...widths.values()][0], seen).toBe(56 * rem);
+  expect(area, seen).toBeGreaterThan(56 * rem);
+  expect([...widths.values()][0], seen).toBe(area);
 });
 
 test("the workspace state badge is as wide as its label, not the card", async ({ page }) => {
