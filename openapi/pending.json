@@ -3,7 +3,7 @@
   "info": {
     "title": "Operations oaf-api does not yet publish",
     "version": "0.0.0-pending",
-    "description": "Operations oaf-api's published document (openapi/v1.json, the ref in openapi/SOURCE) does not carry yet, transcribed from their contracts: M13's notification-channel and chat-adapter operations (Task 5d, oaf-api#63). Also M08's pinned samples, workflow tests and expression preview and check (oaf-api#59, oaf-api#60). ErrorBody and ErrorResponse are copies of the published schemas, so these operations answer the same types. Also M15's assistant settings (getAssistantSettings, updateAssistantSettings; OpenAgenticFramework#572). Delete each entry the day the pin carries it. Also M15's per-build switch (updateAssistantConversationSettings) and the Conversation it answers, with build_without_asking (OpenAgenticFramework#591). Also M06's and M08's roll back (rollbackAgent, rollbackWorkflow) and the three fields Agent and Workflow gain for changing a published target (LiveVersionFields; OpenAgenticFramework#597, oaf-api#631). Also M05's assignConnection and unassignConnection and the ConnectionAssignment they answer (OpenAgenticFramework#671 slice 1c, oaf-api#710), copied from that pull request's document."
+    "description": "Operations oaf-api's published document (openapi/v1.json, the ref in openapi/SOURCE) does not carry yet, transcribed from their contracts: M13's notification-channel and chat-adapter operations (Task 5d, oaf-api#63). Also M08's pinned samples, workflow tests and expression preview and check (oaf-api#59, oaf-api#60). ErrorBody and ErrorResponse are copies of the published schemas, so these operations answer the same types. Also M15's assistant settings (getAssistantSettings, updateAssistantSettings; OpenAgenticFramework#572). Delete each entry the day the pin carries it. Also M15's per-build switch (updateAssistantConversationSettings) and the Conversation it answers, with build_without_asking (OpenAgenticFramework#591). Also M06's and M08's roll back (rollbackAgent, rollbackWorkflow) and the three fields Agent and Workflow gain for changing a published target (LiveVersionFields; OpenAgenticFramework#597, oaf-api#631). Also M05's assignConnection and unassignConnection and the ConnectionAssignment they answer (OpenAgenticFramework#671 slice 1c, oaf-api#710), copied from that pull request's document. Also M06's and M08's migration of a published version to a newer release generation (migrateAgentGeneration, migrateWorkflowGeneration), and the request they take (OpenAgenticFramework#35). The answer is the published AgentVersion or WorkflowVersion; the generation is in its frozen definition (`definition.release_generation`, `frozen.release_generation`)."
   },
   "paths": {
     "/v1/me/notification-channels": {
@@ -1566,6 +1566,184 @@
           "tools"
         ]
       }
+    },
+    "/v1/agents/{agent_id}/versions/{version}/migrate": {
+      "post": {
+        "description": "Make a new version from a published one, frozen against a newer release generation (the current one when `target_generation` is omitted). All or nothing: `agent.migration_refused` (409) with `details.missing`, every gap as `{kind, name, detail}`, and nothing created. The source version keeps running. Checked against `agent.publish`. When the target has tests, the first call starts them on a candidate and answers `*.tests_failed` with `details.tests_started: true`; a later call answers with the outcome. `*.locked` (409) while another person holds the edit lock.",
+        "operationId": "migrateAgentGeneration",
+        "summary": "migrateAgentGeneration",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_id",
+            "required": true,
+            "schema": {
+              "maxLength": 80,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The ETag of the agent, as for publish."
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MigrateGenerationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigratedAgentVersion"
+                }
+              }
+            },
+            "description": "The new version, frozen against the target generation.",
+            "headers": {
+              "ETag": {
+                "description": "The draft revision. Send it back as `If-Match` on a write.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it."
+          }
+        },
+        "tags": [
+          "agents"
+        ]
+      }
+    },
+    "/v1/workflows/{workflow_id}/versions/{version}/migrate": {
+      "post": {
+        "description": "The workflow half of migrateAgentGeneration: `workflow.migration_refused` (409) adds the `quick_agent` kind, named by node id. Checked against `workflow.publish`. When the target has tests, the first call starts them on a candidate and answers `*.tests_failed` with `details.tests_started: true`; a later call answers with the outcome. `*.locked` (409) while another person holds the edit lock.",
+        "operationId": "migrateWorkflowGeneration",
+        "summary": "migrateWorkflowGeneration",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "maxLength": 80,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The ETag of the workflow, as for publish."
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MigrateGenerationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigratedWorkflowVersion"
+                }
+              }
+            },
+            "description": "The new version, frozen against the target generation.",
+            "headers": {
+              "ETag": {
+                "description": "The draft revision. Send it back as `If-Match` on a write.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it."
+          }
+        },
+        "tags": [
+          "workflows"
+        ]
+      }
     }
   },
   "components": {
@@ -2760,6 +2938,76 @@
         ],
         "title": "ConnectionAssignment",
         "type": "object"
+      },
+      "MigrateGenerationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "target_generation": {
+            "type": "string",
+            "description": "A stored generation newer than the source version's; omitted, the current one."
+          },
+          "override_failing_tests": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              }
+            }
+          },
+          "approved_action_id": {
+            "type": "string"
+          }
+        }
+      },
+      "MigratedAgentVersion": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "agent_id",
+          "version",
+          "created_by",
+          "created_at"
+        ],
+        "properties": {
+          "agent_id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "created_by": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "The published AgentVersion: only the fields this client reads are listed."
+      },
+      "MigratedWorkflowVersion": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "workflow_id",
+          "version"
+        ],
+        "properties": {
+          "workflow_id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "description": "The published WorkflowVersion: only the fields this client reads are listed."
       }
     }
   }

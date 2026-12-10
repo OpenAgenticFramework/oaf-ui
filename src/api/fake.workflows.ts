@@ -89,6 +89,12 @@ export class FakeWorkflows {
   /** The last `stopWorkflow` and `rollbackWorkflow` answered, for a test to read. */
   lastStop: { workflowId: string; cancelRunning: boolean } | null = null;
   lastRollback: { workflowId: string; version: number } | null = null;
+  /**
+   * `migrateWorkflowGeneration` (OpenAgenticFramework#35): a refusal every migration answers with
+   * (a `*.tests_failed` one is lifted by an override reason), and the last migration accepted.
+   */
+  migrationRefusal: { status: number; code: string; details?: Record<string, unknown> } | null = null;
+  lastMigration: { workflowId: string; version: number; made: number; reason: string | null } | null = null;
   /** Every graph a draft save accepted, by workflow id, oldest first. */
   readonly saves = new Map<string, WorkflowGraph[]>();
   kinds: NodeKind[] = clone(FAKE_NODE_KINDS);
@@ -313,6 +319,8 @@ export class FakeWorkflows {
       const found = this.snapshots.get(snap[2]);
       return found && found.workflow_id === snap[1] && this.row(snap[1]) ? h.json(found) : h.error(404, "workflow.snapshot_not_found");
     }
+    const migrate = /^\/v1\/workflows\/([^/]+)\/versions\/(\d+)\/migrate$/.exec(path);
+    if (migrate && req.method === "POST") return this.migrate(req, migrate[1], Number(migrate[2]));
     const m = /^\/v1\/workflows\/([^/]+)(\/(copy|stop|rollback|lock|lock\/takeover|versions)|\/versions\/(\d+))?$/.exec(path);
     if (!m) return null;
     const id = m[1];
@@ -424,5 +432,40 @@ export class FakeWorkflows {
       return found ? h.json(found) : h.error(404, "workflow.version_not_found");
     }
     return null;
+  }
+
+  /**
+   * `migrateWorkflowGeneration`: the publish role, the ETag, then the planted refusal; otherwise the
+   * source version is copied as the next version and made live, as the service makes it.
+   */
+  private migrate(req: WorkflowRequest, id: string, version: number): Response {
+    const h = this.host;
+    const row = this.row(id);
+    if (!row) return h.error(404, "workflow.not_found");
+    if (!this.can("workflow.publish")) return h.error(403, "auth.forbidden");
+    const sent = TAG.exec(req.headers.get("if-match")?.trim() ?? "");
+    if (!sent || Number(sent[1]) !== row.revision) return h.error(412, "workflow.stale_draft");
+    const source = this.versions.get(id)?.find((v) => v.version === version);
+    if (!source) return h.error(404, "workflow.version_not_found");
+    const reason = (req.body as { override_failing_tests?: { reason?: string } } | undefined)?.override_failing_tests?.reason ?? null;
+    const refusal = this.migrationRefusal;
+    if (refusal && !(refusal.code.endsWith(".tests_failed") && reason && !refusal.details?.tests_started)) return h.error(refusal.status, refusal.code, refusal.details ?? {});
+    const number = (this.versions.get(id)?.at(-1)?.version ?? 0) + 1;
+    const made: FakeWorkflowVersion = {
+      ...clone(source),
+      version: number,
+      published_by: h.userId(),
+      published_at: h.clock(),
+      tests_overridden: reason !== null,
+      // `release_generation` is not in the pinned document's `FrozenWorkflow` yet (OpenAgenticFramework#34).
+      frozen: { ...clone(source.frozen), version: number, content_hash: `sha256:${id}:${number}`, ...({ release_generation: `sha256:${"b".repeat(64)}` } as object) },
+    };
+    this.versions.set(id, [...(this.versions.get(id) ?? []), made]);
+    row.state = "published";
+    row.published_version = number;
+    row.last_live_version = number;
+    this.bump(row);
+    this.lastMigration = { workflowId: id, version, made: number, reason };
+    return h.json(made, 201);
   }
 }

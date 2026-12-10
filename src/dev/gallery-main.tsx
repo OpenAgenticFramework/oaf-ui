@@ -74,6 +74,16 @@ for (const value of params.getAll("reject")) fake.rejectedKeys.add(value);
 // `/runs/run_1` can be opened on its own — the axe scan of that screen should not depend on getting
 // a form right first. Order matters: a run planted after `?run_fails` is a failing one.
 // `?run_tools` makes every run slice 2's: tool calls, one of them failing, and a pull request.
+// `?migration_refused`: every move to the current release (OpenAgenticFramework#35) is refused with
+// two missing pieces, so the refusal can be seen in a browser.
+if (params.has("migration_refused")) {
+  const missing = [
+    { kind: "setting", name: "engine_settings.conversation", detail: "minimal 0.4.0" },
+    { kind: "tool", name: "email.send", detail: "schema version 2" },
+  ];
+  fake.agentMigrationRefusal = { status: 409, code: "agent.migration_refused", details: { missing } };
+  fake.workflows.migrationRefusal = { status: 409, code: "workflow.migration_refused", details: { missing: [{ kind: "quick_agent", name: "classify" }, missing[1]] } };
+}
 if (params.has("run_fails")) fake.runOutcome = "failed";
 if (params.has("run_tools")) fake.runOutcome = "tools";
 // `?run_summary_only` plants it as a summary-only run, and `?run_held` keeps every run where it is

@@ -415,6 +415,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/agents/{agent_id}/versions/{version}/migrate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * migrateAgentGeneration
+         * @description Make a new version from a published one, frozen against a newer release generation (the current one when `target_generation` is omitted). All or nothing: `agent.migration_refused` (409) with `details.missing`, every gap as `{kind, name, detail}`, and nothing created. The source version keeps running. Checked against `agent.publish`. When the target has tests, the first call starts them on a candidate and answers `*.tests_failed` with `details.tests_started: true`; a later call answers with the outcome. `*.locked` (409) while another person holds the edit lock.
+         */
+        post: operations["migrateAgentGeneration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{workflow_id}/versions/{version}/migrate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * migrateWorkflowGeneration
+         * @description The workflow half of migrateAgentGeneration: `workflow.migration_refused` (409) adds the `quick_agent` kind, named by node id. Checked against `workflow.publish`. When the target has tests, the first call starts them on a candidate and answers `*.tests_failed` with `details.tests_started: true`; a later call answers with the outcome. `*.locked` (409) while another person holds the edit lock.
+         */
+        post: operations["migrateWorkflowGeneration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -795,6 +835,31 @@ export interface components {
              * @enum {string}
              */
             target_kind: "agent" | "workflow";
+        };
+        MigrateGenerationRequest: {
+            /** @description A stored generation newer than the source version's; omitted, the current one. */
+            target_generation?: string;
+            override_failing_tests?: {
+                reason: string;
+            };
+            approved_action_id?: string;
+        };
+        /** @description The published AgentVersion: only the fields this client reads are listed. */
+        MigratedAgentVersion: {
+            agent_id: string;
+            version: number;
+            created_by: string;
+            /** Format: date-time */
+            created_at: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description The published WorkflowVersion: only the fields this client reads are listed. */
+        MigratedWorkflowVersion: {
+            workflow_id: string;
+            version: number;
+        } & {
+            [key: string]: unknown;
         };
     };
     responses: never;
@@ -1910,6 +1975,106 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    migrateAgentGeneration: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag of the agent, as for publish. */
+                "if-match": string;
+            };
+            path: {
+                agent_id: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MigrateGenerationRequest"];
+            };
+        };
+        responses: {
+            /** @description The new version, frozen against the target generation. */
+            201: {
+                headers: {
+                    /** @description The draft revision. Send it back as `If-Match` on a write. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MigratedAgentVersion"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    migrateWorkflowGeneration: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag of the workflow, as for publish. */
+                "if-match": string;
+            };
+            path: {
+                workflow_id: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MigrateGenerationRequest"];
+            };
+        };
+        responses: {
+            /** @description The new version, frozen against the target generation. */
+            201: {
+                headers: {
+                    /** @description The draft revision. Send it back as `If-Match` on a write. */
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MigratedWorkflowVersion"];
+                };
             };
             /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
             422: {

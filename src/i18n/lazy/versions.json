@@ -14,7 +14,9 @@
       "make_live_title": "Make version {version} live?",
       "make_live_body": "New runs and its entry points use this version from now on. Runs in progress finish on the version they started on. The draft is not changed.",
       "reconnect": "Reconnect entry points",
-      "reconnected": "The entry points are connected to the live version again."
+      "reconnected": "The entry points are connected to the live version again.",
+      "move_to_current": "Move to the current release",
+      "generation": "Release generation"
     }
   },
   "es": {
@@ -32,7 +34,9 @@
       "make_live_title": "¿Activar la versión {version}?",
       "make_live_body": "Desde ahora, las nuevas ejecuciones y sus puntos de entrada usan esta versión. Las ejecuciones en curso terminan en la versión con la que empezaron. El borrador no cambia.",
       "reconnect": "Reconectar los puntos de entrada",
-      "reconnected": "Los puntos de entrada vuelven a estar conectados a la versión activa."
+      "reconnected": "Los puntos de entrada vuelven a estar conectados a la versión activa.",
+      "move_to_current": "Pasar a la versión actual",
+      "generation": "Generación de la versión"
     }
   }
 }
