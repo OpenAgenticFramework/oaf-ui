@@ -65,11 +65,12 @@ test("a provider added from the model step is selected and its models are offere
   await main(page).getByRole("button", { name: "Add provider" }).click();
 
   await expect(main(page).getByRole("heading", { name: "Choose the assistant's model" })).toBeVisible();
-  // Without touching Provider: it names the provider just added, and Model offers its models.
-  await expect(main(page).getByRole("combobox", { name: "Provider" })).toHaveText("OpenRouter");
+  // Without touching anything: a model of the provider just added is selected, and the one list
+  // offers its models, each with its provider.
+  await expect(main(page).getByRole("combobox", { name: "Model" })).toHaveText("model-1 (OpenRouter)");
   await main(page).getByRole("combobox", { name: "Model" }).click();
-  await expect(page.getByRole("option")).toHaveText(["model-1", "model-2", "model-3"]);
-  await page.getByRole("option", { name: "model-1" }).click();
+  await expect(page.getByRole("option")).toHaveText(["model-1 (OpenRouter)", "model-2 (OpenRouter)", "model-3 (OpenRouter)"]);
+  await page.getByRole("option", { name: "model-1 (OpenRouter)" }).click();
   await main(page).getByRole("button", { name: "Use this model" }).click();
   await expect(main(page).getByText(QUESTIONS[0])).toBeVisible();
 });
