@@ -524,6 +524,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/agents/{agent_id}/versions/{version}/migrate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Migrate Agent Generation
+         * @description A new version made from published version ``version``, frozen against a newer
+         *     release generation (the current one by default), all or nothing
+         *     (OpenAgenticFramework#35). The old version keeps running. A refusal for missing
+         *     pieces is ``agent.migration_refused`` naming each. Answers with the new ``ETag``.
+         */
+        post: operations["migrateAgentGeneration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/alert-rules": {
         parameters: {
             query?: never;
@@ -4777,6 +4800,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/workflows/{workflow_id}/versions/{version}/migrate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Migrate Workflow Generation
+         * @description A new version made from published version ``version``, frozen against a newer
+         *     release generation (the current one by default), all or nothing
+         *     (OpenAgenticFramework#35). The old version keeps running. A refusal for missing
+         *     pieces is ``workflow.migration_refused`` naming each.
+         */
+        post: operations["migrateWorkflowGeneration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7557,6 +7603,8 @@ export interface components {
             output_schema?: {
                 [key: string]: unknown;
             } | null;
+            /** Release Generation */
+            release_generation?: string | null;
             /**
              * Runner Labels
              * @default []
@@ -7604,6 +7652,8 @@ export interface components {
             quick_agent_engines?: {
                 [key: string]: string;
             };
+            /** Release Generation */
+            release_generation?: string | null;
             settings: components["schemas"]["WorkflowSettings"];
             /** Test Snapshot Id */
             test_snapshot_id: string | null;
@@ -8451,6 +8501,33 @@ export interface components {
              * @enum {string}
              */
             role: "system" | "user" | "assistant" | "tool";
+        };
+        /**
+         * MigrateAgentGenerationRequest
+         * @description ``migrateAgentGeneration``'s optional body (OpenAgenticFramework#35): the generation to move
+         *     to (the current one when omitted), and ``override_failing_tests`` as ``publishAgent`` takes it.
+         *     ``approved_action_id`` is accepted for the contract's shape; no assistant run is admitted.
+         */
+        MigrateAgentGenerationRequest: {
+            /** Approved Action Id */
+            approved_action_id?: string | null;
+            override_failing_tests?: components["schemas"]["OverrideFailingAgentTests"] | null;
+            /** Target Generation */
+            target_generation?: string | null;
+        };
+        /**
+         * MigrateWorkflowGenerationRequest
+         * @description ``migrateWorkflowGeneration``'s optional body (OpenAgenticFramework#35): the generation to
+         *     move to (the current one when omitted) and ``override_failing_tests`` as ``publishWorkflow``
+         *     takes it. ``approved_action_id`` is accepted for the contract's shape; no assistant run is
+         *     admitted.
+         */
+        MigrateWorkflowGenerationRequest: {
+            /** Approved Action Id */
+            approved_action_id?: string | null;
+            override_failing_tests?: components["schemas"]["OverrideFailingTests"] | null;
+            /** Target Generation */
+            target_generation?: string | null;
         };
         /**
          * ModelCannotUseTools
@@ -13993,6 +14070,55 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentVersion"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    migrateAgentGeneration: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-match"?: string | null;
+            };
+            path: {
+                agent_id: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["MigrateAgentGenerationRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    /** @description The draft revision. Send it back as `If-Match` on a write. */
+                    ETag?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -25614,6 +25740,53 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowVersion"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    migrateWorkflowGeneration: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-match"?: string | null;
+            };
+            path: {
+                workflow_id: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["MigrateWorkflowGenerationRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };

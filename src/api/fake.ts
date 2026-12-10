@@ -3037,8 +3037,7 @@ export class FakeApi {
     if (tests) return errorResponse(409, "agent.tests_failed", {}, tests);
     const number = (this.agentVersions.get(id)?.at(-1)?.version ?? 0) + 1;
     const made = { ...structuredClone(source), version: number, created_at: this.clock(), created_by: this.me.user_id };
-    // Not in the pinned document's `FrozenAgent` yet (OpenAgenticFramework#34).
-    (made.definition as { release_generation?: string }).release_generation = FAKE_CURRENT_GENERATION;
+    made.definition.release_generation = FAKE_CURRENT_GENERATION;
     this.agentVersions.set(id, [...(this.agentVersions.get(id) ?? []), made]);
     agent.state = "published";
     agent.current_version = number;

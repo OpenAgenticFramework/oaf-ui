@@ -170,8 +170,7 @@ function VersionDetail({ agentId, version }: { agentId: string; version: number 
   if (detail.isError) return <ApiErrorMessage error={asErrorBody(detail.error)} />;
   if (!detail.data) return <p className="text-sm text-fg-muted">{t("shell.loading")}</p>;
   const d = detail.data.definition;
-  // `FrozenAgent.release_generation` is not in the pinned document yet (OpenAgenticFramework#34).
-  const generation = (d as { release_generation?: string | null }).release_generation ?? null;
+  const generation = d.release_generation ?? null;
   return (
     <section aria-label={t("agents.profile.version_n", { version })} className="grid gap-3 rounded-lg border border-border bg-surface p-4">
       <DetailOnDemand

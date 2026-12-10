@@ -17,12 +17,7 @@ import ts from "typescript";
 import { expect, test } from "vitest";
 
 /** `"METHOD /v1/path"` → why a reachable screen may call it although the API does not publish it. */
-const ALLOWED: Record<string, string> = {
-  // OpenAgenticFramework#35: published by the oaf-api pull request that adds the two migrations.
-  // Re-pin `openapi/v1.json` to it once merged; this entry and the two in pending.json go then.
-  "POST /v1/agents/{agent_id}/versions/{version}/migrate": "oaf-api migrateAgentGeneration, OpenAgenticFramework#35",
-  "POST /v1/workflows/{workflow_id}/versions/{version}/migrate": "oaf-api migrateWorkflowGeneration, OpenAgenticFramework#35",
-};
+const ALLOWED: Record<string, string> = {};
 
 const VERBS = ["GET", "PUT", "POST", "PATCH", "DELETE"];
 

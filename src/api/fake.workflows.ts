@@ -485,8 +485,7 @@ export class FakeWorkflows {
       published_by: h.userId(),
       published_at: h.clock(),
       tests_overridden: reason !== null,
-      // `release_generation` is not in the pinned document's `FrozenWorkflow` yet (OpenAgenticFramework#34).
-      frozen: { ...clone(source.frozen), version: number, content_hash: `sha256:${id}:${number}`, ...({ release_generation: `sha256:${"b".repeat(64)}` } as object) },
+      frozen: { ...clone(source.frozen), version: number, content_hash: `sha256:${id}:${number}`, release_generation: `sha256:${"b".repeat(64)}` },
     };
     this.versions.set(id, [...(this.versions.get(id) ?? []), made]);
     row.state = "published";
