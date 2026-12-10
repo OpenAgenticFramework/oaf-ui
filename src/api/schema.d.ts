@@ -2562,6 +2562,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/operator/directory/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List User Directory */
+        get: operations["listUserDirectory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/directory/workspaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Workspace Directory */
+        get: operations["listWorkspaceDirectory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/operator/egress-allowlist": {
         parameters: {
             query?: never;
@@ -7032,6 +7066,24 @@ export interface components {
             secret_id?: string | null;
             /** Tls */
             tls?: ("starttls" | "implicit" | "none") | null;
+        };
+        /** DirectoryMembership */
+        DirectoryMembership: {
+            /** Role */
+            role: string;
+            /** Workspace Id */
+            workspace_id: string;
+            /** Workspace Name */
+            workspace_name: string | null;
+        };
+        /** DirectoryPerson */
+        DirectoryPerson: {
+            /** Email */
+            email: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
         };
         /**
          * DraftExample
@@ -11812,6 +11864,35 @@ export interface components {
             /** Unknown Usage Calls */
             unknown_usage_calls: number;
         };
+        /** UserDirectoryEntry */
+        UserDirectoryEntry: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Email */
+            email: string;
+            /** Id */
+            id: string;
+            /** Last Sign In At */
+            last_sign_in_at: string | null;
+            /** Name */
+            name: string;
+            /** State */
+            state: string;
+            /** Two Factor Enrolled */
+            two_factor_enrolled: boolean;
+            /** Workspaces */
+            workspaces: components["schemas"]["DirectoryMembership"][];
+        };
+        /** UserDirectoryPage */
+        UserDirectoryPage: {
+            /** Items */
+            items: components["schemas"]["UserDirectoryEntry"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
         Value: boolean | number | string | components["schemas"]["Value"][] | {
             [key: string]: components["schemas"]["Value"];
         } | null;
@@ -12311,6 +12392,36 @@ export interface components {
              * @enum {string}
              */
             mode: "anyone" | "operator";
+        };
+        /** WorkspaceDirectoryEntry */
+        WorkspaceDirectoryEntry: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Member Count */
+            member_count: number;
+            /** Name */
+            name: string;
+            /** Owners */
+            owners: components["schemas"]["DirectoryPerson"][];
+            /** State */
+            state: string;
+        };
+        /**
+         * WorkspaceDirectoryPage
+         * @description Named, as M2's pages are: a generic alias would be ``Page_...`` in the document.
+         */
+        WorkspaceDirectoryPage: {
+            /** Items */
+            items: components["schemas"]["WorkspaceDirectoryEntry"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
         };
         /**
          * WorkspaceRunCap
@@ -19398,6 +19509,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditRecordPage"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listUserDirectory: {
+        parameters: {
+            query?: {
+                /** @description Part of a name (or, for users, an email). */
+                search?: string | null;
+                /** @description Page size, 1-200. */
+                limit?: number;
+                /** @description Opaque cursor from `next_cursor`. */
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDirectoryPage"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listWorkspaceDirectory: {
+        parameters: {
+            query?: {
+                /** @description Part of a name (or, for users, an email). */
+                search?: string | null;
+                /** @description Page size, 1-200. */
+                limit?: number;
+                /** @description Opaque cursor from `next_cursor`. */
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceDirectoryPage"];
                 };
             };
             /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */

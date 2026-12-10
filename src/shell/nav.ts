@@ -4,7 +4,7 @@
 import { Activity, Bot, Building2, FileStack, Gauge, Home, Mail, PlayCircle, Plug, RadioTower, Settings, ShieldCheck, UserPlus, Users, Workflow, Wrench, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
-  id: "home" | "agents" | "workflows" | "runs" | "connections" | "templates" | "settings" | "buyers" | "health" | "telemetry" | "maintenance" | "run_limits" | "trust_policy" | "sign_up" | "email" | "people" | "invite";
+  id: "home" | "agents" | "workflows" | "runs" | "connections" | "templates" | "settings" | "buyers" | "health" | "telemetry" | "maintenance" | "run_limits" | "trust_policy" | "sign_up" | "email" | "people" | "invite" | "all_workspaces" | "all_users";
   path: string;
   icon: LucideIcon;
 }
@@ -50,6 +50,8 @@ export function navGroups(isPublisher: boolean, isOperator = false, isAdmin = fa
     groups.push({
       id: "server",
       items: [
+        { id: "all_workspaces", path: "/operator/workspaces", icon: Building2 },
+        { id: "all_users", path: "/operator/users", icon: Users },
         { id: "health", path: "/operator/health", icon: Activity },
         { id: "telemetry", path: "/operator/telemetry", icon: RadioTower },
         { id: "maintenance", path: "/operator/maintenance", icon: Wrench },

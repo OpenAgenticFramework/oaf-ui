@@ -1,0 +1,98 @@
+{
+  "en": {
+    "directory": {
+      "workspaces": {
+        "title": "Workspaces",
+        "intro": "Every workspace on this server, with how many people are in it and who owns it.",
+        "search": "Search workspaces by name",
+        "empty": "There are no workspaces yet.",
+        "name": "Name",
+        "state": "State",
+        "members": "Members",
+        "owners": "Owners",
+        "created": "Created",
+        "no_owner": "No owner"
+      },
+      "users": {
+        "title": "Users",
+        "intro": "Every account on this server, the workspaces each person is in and their role there.",
+        "search": "Search users by name or email",
+        "empty": "There are no accounts yet.",
+        "name": "Name",
+        "state": "State",
+        "two_factor": "Two-factor",
+        "two_factor_on": "On",
+        "two_factor_off": "Off",
+        "workspaces": "Workspaces",
+        "last_sign_in": "Last sign-in",
+        "never": "Not on record",
+        "no_workspace": "None",
+        "unknown_workspace": "A workspace no longer listed"
+      },
+      "state": {
+        "active": "Active",
+        "suspended": "Suspended",
+        "deleted": "Deleted",
+        "disabled": "Disabled",
+        "unverified": "Email not confirmed"
+      },
+      "role": {
+        "owner": "Owner",
+        "admin": "Admin",
+        "builder": "Builder",
+        "operator": "Operator",
+        "viewer": "Viewer"
+      },
+      "no_match": "Nothing matches that search.",
+      "more": "Show more"
+    }
+  },
+  "es": {
+    "directory": {
+      "workspaces": {
+        "title": "Espacios de trabajo",
+        "intro": "Todos los espacios de trabajo de este servidor, cuántas personas tiene cada uno y quién es su propietario.",
+        "search": "Buscar espacios de trabajo por nombre",
+        "empty": "Todavía no hay espacios de trabajo.",
+        "name": "Nombre",
+        "state": "Estado",
+        "members": "Miembros",
+        "owners": "Propietarios",
+        "created": "Creado",
+        "no_owner": "Sin propietario"
+      },
+      "users": {
+        "title": "Usuarios",
+        "intro": "Todas las cuentas de este servidor, los espacios de trabajo de cada persona y su rol en ellos.",
+        "search": "Buscar usuarios por nombre o correo",
+        "empty": "Todavía no hay cuentas.",
+        "name": "Nombre",
+        "state": "Estado",
+        "two_factor": "Doble factor",
+        "two_factor_on": "Activado",
+        "two_factor_off": "Desactivado",
+        "workspaces": "Espacios de trabajo",
+        "last_sign_in": "Último inicio de sesión",
+        "never": "Sin registro",
+        "no_workspace": "Ninguno",
+        "unknown_workspace": "Un espacio de trabajo que ya no aparece"
+      },
+      "state": {
+        "active": "Activo",
+        "suspended": "Suspendido",
+        "deleted": "Eliminado",
+        "disabled": "Desactivado",
+        "unverified": "Correo sin confirmar"
+      },
+      "role": {
+        "owner": "Propietario",
+        "admin": "Administrador",
+        "builder": "Creador",
+        "operator": "Operador",
+        "viewer": "Lector"
+      },
+      "no_match": "Nada coincide con esa búsqueda.",
+      "more": "Mostrar más"
+    }
+  }
+}
