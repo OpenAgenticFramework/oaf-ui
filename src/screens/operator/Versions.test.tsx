@@ -6,7 +6,7 @@ import { expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import PlatformHealth from "./PlatformHealth";
-import { statusOf, withOwnReport } from "./Versions";
+import { runningText, statusOf, withOwnReport } from "./Versions";
 
 const API_DIGEST = "ghcr.io/x/oaf-api@sha256:" + "a".repeat(64);
 const RUNNER_DIGEST = "ghcr.io/x/oaf-runner@sha256:" + "b".repeat(64);
@@ -42,12 +42,14 @@ test("versions_show_the_release_pins_and_only_what_a_piece_reports_as_running", 
   expect(await screen.findByText("Release 2026.12.7")).toBeVisible();
   expect(await screen.findByRole("columnheader", { name: "Release pin" })).toBeVisible();
   expect(row("api")).toHaveTextContent("Matches the release");
-  expect(row("api")).toHaveTextContent("8a39a00");
+  // Running reads like the pin: version+short commit.
+  expect(within(row("api")).getAllByRole("cell")[2]).toHaveTextContent(/^0\.8\.7\+8a39a00$/);
   // The runner's pin is in the pin column only: its running cell says Not reported, never 0.0.1.
   const runnerCells = within(row("runner")).getAllByRole("cell");
   expect(runnerCells[1]).toHaveTextContent("0.0.1+2599981");
-  expect(runnerCells[2]).toHaveTextContent("Not reported");
-  expect(runnerCells[2]).not.toHaveTextContent("0.0.1");
+  // A dash for Running; Not reported is said once, in Status.
+  expect(runnerCells[2]).toHaveTextContent(/^—$/);
+  expect(runnerCells[3]).toHaveTextContent("Not reported");
 });
 
 test("versions_show_the_differs_mark_the_service_sends", async () => {
@@ -80,4 +82,11 @@ test("the ui row is filled from the bundle's own commit, compared like the servi
   expect(statusOf("0.2.14+d6", null, "d62100d" + "1".repeat(33))).toBe("differs");
   expect(statusOf("0.8.7", "0.8.7", null)).toBe("matches");
   expect(statusOf("0.8.7", "0.8.5", null)).toBe("differs");
+});
+
+test("a report is written like a pin, or as the half that was reported", () => {
+  expect(runningText("0.8.7", "1da1f52" + "0".repeat(33))).toBe("0.8.7+1da1f52");
+  expect(runningText(null, "50cc787" + "0".repeat(33))).toBe("50cc787");
+  expect(runningText("0.8.7", null)).toBe("0.8.7");
+  expect(runningText(null, null)).toBe("—");
 });
