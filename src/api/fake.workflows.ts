@@ -78,7 +78,7 @@ const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 /**
  * A target's tests on a migration candidate, as the service runs them (OpenAgenticFramework#35):
  * the first call starts them and is refused with `tests_started`; every call while they run is
- * refused the same way, override or not; once `done`, a failing test refuses unless an override
+ * refused with `tests_pending`, override or not; once `done`, a failing test refuses unless an override
  * gives a reason, and no failing test lets the migration through.
  */
 export interface MigrationTests {
@@ -90,10 +90,11 @@ export interface MigrationTests {
 /** The `*.tests_failed` details `tests` answers a migration with, or `null` to let it through. */
 export function migrationTestsRefusal(tests: MigrationTests | null, reason: string | null): Record<string, unknown> | null {
   if (!tests || tests.tests.length === 0) return null;
-  if (tests.state !== "done") {
+  if (tests.state === "not_run") {
     tests.state = "running";
     return { failing_tests: [...tests.tests], snapshot_id: "tsnap_migration", tests_started: true };
   }
+  if (tests.state === "running") return { failing_tests: [...tests.tests], snapshot_id: "tsnap_migration", tests_pending: true };
   if (tests.failing.length > 0 && !reason) return { failing_tests: [...tests.failing], snapshot_id: "tsnap_migration" };
   return null;
 }

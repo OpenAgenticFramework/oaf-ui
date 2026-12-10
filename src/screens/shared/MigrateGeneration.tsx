@@ -14,10 +14,11 @@
  * - **Refused for missing pieces** (`*.migration_refused`): the service ran every check before it
  *   answered, so `details.missing` lists every gap, and each is said in words by its `kind`. Nothing
  *   was made.
- * - **Tests running** (`*.tests_failed` with `details.tests_started`): the first call on a target with
- *   tests starts them on a candidate of the new version. That is not a failure: the dialog says they
+ * - **Tests running** (`*.tests_failed` with `details.tests_started` or `details.tests_pending`): the
+ *   first call on a target with tests starts them on a candidate of the new version, and later calls
+ *   say they are still pending. That is not a failure: the dialog says they
  *   are running and offers to try again, which reads their outcome.
- * - **Tests failed** (`*.tests_failed` without `tests_started`): the tests ran against the new
+ * - **Tests failed** (`*.tests_failed` without either): the tests ran against the new
  *   definition and some failed. As for publish, the person may go ahead with a reason, which is kept
  *   with the failing test ids.
  *
@@ -75,10 +76,14 @@ export function failingOf(error: ApiErrorBody | null): string[] | null {
   return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string") : [];
 }
 
-/** Whether a `*.tests_failed` refusal says the tests were only just started on the candidate. */
+/**
+ * Whether a `*.tests_failed` refusal says the candidate's tests have no outcome yet: `tests_started` on
+ * the call that started them, `tests_pending` on any call while they still run.
+ */
 export function testsStartedOf(error: ApiErrorBody | null): boolean {
   if (!error || !TESTS_FAILED.has(error.error.code)) return false;
-  return (error.error.details as Record<string, unknown> | undefined)?.tests_started === true;
+  const details = error.error.details as Record<string, unknown> | undefined;
+  return details?.tests_started === true || details?.tests_pending === true;
 }
 
 /** What a migrate call answers: the new version's number, or the refusal. */

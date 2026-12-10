@@ -109,10 +109,12 @@ test("tests_started_reads_as_running_and_failing_tests_can_then_be_overridden_wi
   expect(screen.queryByRole("list", { name: "Failing tests" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Move anyway" })).toBeNull();
 
-  // Still running: tried again, still running, nothing made.
+  // Still running: tried again, the answer is tests_pending, read the same way, nothing made.
   await user.click(screen.getByRole("button", { name: "Try again" }));
   await waitFor(() => expect(calls()).toHaveLength(2));
   expect(await screen.findByText(running)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Move anyway" })).toBeNull();
+  expect(screen.queryByRole("list", { name: "Failing tests" })).toBeNull();
   expect(fake.agentVersions.get(agent.id)).toHaveLength(1);
 
   // They finished and one failed: now the override is offered.
@@ -135,10 +137,12 @@ test("tests_started_reads_as_running_and_failing_tests_can_then_be_overridden_wi
 
 test("the_fake_honours_an_override_only_once_the_tests_have_outcomes_and_some_failed", () => {
   const tests: MigrationTests = { tests: ["tst_1"], failing: ["tst_1"], state: "not_run" };
-  // Never run, or still running: refused as started, whatever the reason.
+  // Never run: started. Still running: pending. Either way refused, whatever the reason.
   expect(migrationTestsRefusal(tests, "a reason")).toMatchObject({ tests_started: true });
   expect(tests.state).toBe("running");
-  expect(migrationTestsRefusal(tests, "a reason")).toMatchObject({ tests_started: true });
+  const pending = migrationTestsRefusal(tests, "a reason");
+  expect(pending).toMatchObject({ tests_pending: true });
+  expect(pending).not.toHaveProperty("tests_started");
   // Done with a failure: refused without a reason, through with one.
   tests.state = "done";
   expect(migrationTestsRefusal(tests, null)).toEqual({ failing_tests: ["tst_1"], snapshot_id: "tsnap_migration" });
@@ -236,6 +240,7 @@ test("only_the_two_refusals_it_understands_are_read_as_gaps_or_failing_tests", (
   expect(failingOf(body("workflow.tests_failed", { failing_tests: ["a", 1] }))).toEqual(["a"]);
   expect(testsStartedOf(body("agent.tests_failed", { failing_tests: [], tests_started: true }))).toBe(true);
   expect(testsStartedOf(body("agent.tests_failed", { failing_tests: ["a"] }))).toBe(false);
+  expect(testsStartedOf(body("workflow.tests_failed", { failing_tests: ["a"], tests_pending: true }))).toBe(true);
   expect(testsStartedOf(body("agent.migration_refused", { tests_started: true }))).toBe(false);
   // Exact codes only: one that merely ends alike is some other refusal.
   expect(missingOf(body("knowledge.migration_refused", { missing: [{ kind: "tool", name: "x" }] }))).toBeNull();
