@@ -143,7 +143,7 @@ export default function WorkflowBuilder({ conversationId, pollMs, pendingPollMs,
     },
   });
   return (
-    <Page className="max-w-none">
+    <Page>
       <Link href="/workflows" className="inline-flex w-fit items-center gap-1.5 text-sm text-accent underline-offset-4 hover:underline">
         <ArrowLeft aria-hidden className="size-4" />
         {t("workflows.editor.back")}

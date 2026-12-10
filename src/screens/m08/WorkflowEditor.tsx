@@ -201,7 +201,7 @@ export default function WorkflowEditor({
   const reread = () => queryClient.invalidateQueries({ queryKey: workflowKey(workflowId) });
 
   return (
-    <Page className="max-w-none">
+    <Page>
       {embedding ? (
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="min-w-0 text-lg font-semibold wrap-anywhere text-fg">{workflow.name}</h2>

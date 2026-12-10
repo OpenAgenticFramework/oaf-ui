@@ -23,8 +23,8 @@
  *   thinking…" for good (oaf-api#599).
  */
 import { useQueryClient } from "@tanstack/react-query";
-import { Bot, Workflow } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { Bot, Sparkles, Workflow } from "lucide-react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useMe, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
@@ -32,6 +32,8 @@ import { Field, Form } from "../../ds/components/form";
 import { Textarea } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import words from "../../i18n/lazy/buildChoice.json";
 import { navigate } from "../../shell/router";
 import { WORKFLOW_EDIT } from "../m08/workflows";
 import { AssistantStopped, useConversationEnd } from "./AssistantStopped";
@@ -55,6 +57,10 @@ import {
   type OnboardingSuggestion,
   type Turn,
 } from "./assistant";
+
+// The choice cards' descriptions load with this screen, not with the first page (`check:bundle-size`).
+addCatalogue(words);
+
 
 const PROFILE_POLL_MS = 2000;
 
@@ -366,6 +372,19 @@ export function BuildChoice({ onStarted }: { onStarted(conversation: Conversatio
     }
   };
 
+  if (!offered) {
+    return (
+      <BuildHero
+        mayBuild={mayBuild}
+        mayBuildWorkflow={mayBuildWorkflow}
+        busy={busy}
+        error={error}
+        onAgent={() => void buildAgent()}
+        onWorkflow={() => navigate(BUILD_WORKFLOW_PATH)}
+      />
+    );
+  }
+
   return (
     <div className="grid gap-6">
       {error && <ApiErrorMessage error={error} />}
@@ -394,6 +413,81 @@ export function BuildChoice({ onStarted }: { onStarted(conversation: Conversatio
         {!mayBuild && <p className="text-sm text-fg-muted">{t("assistant.onboarding.agent_not_allowed")}</p>}
       </section>
     </div>
+  );
+}
+
+/**
+ * The choice of what to build when nothing is suggested: a centred title beside a soft mark, and one
+ * large card per kind. **A card starts its build at once** (no select-then-Continue step), so it keeps
+ * the name and the action the button had: its accessible name is still "Build an agent" or "Build a
+ * workflow" (`aria-label`), and the line under it is its description, not part of the name.
+ */
+function BuildHero({
+  mayBuild,
+  mayBuildWorkflow,
+  busy,
+  error,
+  onAgent,
+  onWorkflow,
+}: {
+  mayBuild: boolean;
+  mayBuildWorkflow: boolean;
+  busy: boolean;
+  error: ApiErrorBody | null;
+  onAgent(): void;
+  onWorkflow(): void;
+}) {
+  const t = useT();
+  const agentBody = useId();
+  const workflowBody = useId();
+  return (
+    <section aria-labelledby="build-choice-title" className="mx-auto grid w-full max-w-4xl gap-10 py-6">
+      <div className="flex flex-col items-center gap-6 text-center sm:flex-row sm:justify-center sm:text-left">
+        <div aria-hidden className="relative grid size-28 shrink-0 place-items-center">
+          <div className="absolute inset-0 rounded-full bg-accent-subtle blur-xl" />
+          <div className="relative grid size-24 place-items-center rounded-full border border-border bg-surface">
+            <Sparkles className="size-8 text-accent" />
+          </div>
+        </div>
+        <div className="grid max-w-md gap-2">
+          <h2 id="build-choice-title" className="text-2xl font-semibold text-fg">
+            {t("assistant.onboarding.done_title")}
+          </h2>
+          <p className="text-fg-muted">{t("assistant.onboarding.done_body")}</p>
+        </div>
+      </div>
+      {error && <ApiErrorMessage error={error} />}
+      <div className="grid gap-4 sm:grid-cols-2">
+        {mayBuild && (
+          <ChoiceCard icon={<Bot aria-hidden className="size-6" />} label={t("assistant.onboarding.build_agent")} body={t("assistant.build_choice.agent_body")} bodyId={agentBody} disabled={busy} onClick={onAgent} />
+        )}
+        {mayBuildWorkflow && (
+          <ChoiceCard icon={<Workflow aria-hidden className="size-6" />} label={t("assistant.onboarding.build_workflow")} body={t("assistant.build_choice.workflow_body")} bodyId={workflowBody} disabled={busy} onClick={onWorkflow} />
+        )}
+      </div>
+      {!mayBuild && <p className="text-center text-sm text-fg-muted">{t("assistant.onboarding.agent_not_allowed")}</p>}
+    </section>
+  );
+}
+
+function ChoiceCard({ icon, label, body, bodyId, disabled, onClick }: { icon: ReactNode; label: string; body: string; bodyId: string; disabled: boolean; onClick(): void }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-describedby={bodyId}
+      disabled={disabled}
+      onClick={onClick}
+      className="group flex items-center gap-4 rounded-lg border border-border bg-surface p-5 text-left transition-colors hover:border-accent hover:bg-accent-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60"
+    >
+      <span className="grid size-12 shrink-0 place-items-center rounded-md bg-accent-subtle text-accent">{icon}</span>
+      <span className="grid gap-1">
+        <span className="font-semibold text-fg">{label}</span>
+        <span id={bodyId} className="text-sm text-fg-muted">
+          {body}
+        </span>
+      </span>
+    </button>
   );
 }
 

@@ -1,0 +1,18 @@
+{
+  "en": {
+    "assistant": {
+      "build_choice": {
+        "agent_body": "Tell the assistant what you need. It sets up the agent with you and tests it.",
+        "workflow_body": "Describe the steps. The assistant connects them into a workflow you can run."
+      }
+    }
+  },
+  "es": {
+    "assistant": {
+      "build_choice": {
+        "agent_body": "Dile al asistente lo que necesitas. Prepara el agente contigo y lo prueba.",
+        "workflow_body": "Describe los pasos. El asistente los une en un flujo de trabajo que puedes ejecutar."
+      }
+    }
+  }
+}
