@@ -332,3 +332,38 @@ test("an invite taken back between sign-up and confirming the address is not acc
   expect(screen.getByText(/The invite could no longer be used, so you have not joined a workspace\./)).toBeVisible();
   expect(fake.invitationRows[0].state).toBe("revoked");
 });
+
+test("an invite whose email was not delivered says why, and Send again replaces it", async () => {
+  const fake = admin();
+  const expires = new Date(Date.now() + 86_400_000).toISOString();
+  // The server gave up on Nina's email; Omar's is fine.
+  fake.invitationRows.push(
+    { invitation_id: "inv_1", email: "nina@example.test", role: "builder", team_ids: [], state: "pending", expires_at: expires, token: "tok_inv_1", delivery_error: "smtp_refused" },
+    { invitation_id: "inv_2", email: "omar@example.test", role: "builder", team_ids: [], state: "pending", expires_at: expires, token: "tok_inv_2" },
+  );
+  fake.issueInvitation("tok_inv_1", "nina@example.test");
+  fake.issueInvitation("tok_inv_2", "omar@example.test");
+  await renderSignedIn(fake, () => <People />);
+  const user = userEvent.setup();
+  const pending = await screen.findByRole("region", { name: "Waiting to join" });
+  const nina = (await within(pending).findByText("nina@example.test")).closest("tr")!;
+  expect(within(nina as HTMLElement).getByText("Not delivered: the server refused the sender or the recipient.")).toBeVisible();
+  const omar = within(pending).getByText("omar@example.test").closest("tr")!;
+  expect(within(omar as HTMLElement).queryByText(/Not delivered/)).toBeNull();
+  expect(within(omar as HTMLElement).queryByRole("button", { name: /Send the invite/ })).toBeNull();
+
+  // On a server that has since turned email off, the new invite comes back as a link and code.
+  fake.verificationDelivery = "not_configured";
+  await user.click(within(nina as HTMLElement).getByRole("button", { name: "Send the invite to nina@example.test again" }));
+
+  expect(await within(pending).findByRole("textbox", { name: "Invite link" })).toHaveValue(`${window.location.origin}/auth/invitation#token=tok_inv_3`);
+  expect(within(pending).getByRole("textbox", { name: "Invite code" })).toBeVisible();
+  expect(fake.requestsTo("/v1/invitations/inv_1", "DELETE")).toHaveLength(1);
+  expect(fake.requestsTo("/v1/invitations", "POST").at(-1)!.body).toEqual({ email: "nina@example.test", role: "builder" });
+  expect(fake.invitationRows.map((r) => [r.email, r.state])).toEqual([
+    ["nina@example.test", "revoked"],
+    ["omar@example.test", "pending"],
+    ["nina@example.test", "pending"],
+  ]);
+});
+

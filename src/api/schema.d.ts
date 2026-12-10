@@ -7805,6 +7805,8 @@ export interface components {
         InvitationView: {
             /** Code */
             code?: string | null;
+            /** Delivery Error */
+            delivery_error?: string | null;
             /** Email */
             email: string;
             /**
