@@ -73,6 +73,7 @@ const TryAgent = lazyRoute(() => import("./screens/m06/TryAgent"));
 const Connections = lazyRoute(() => import("./screens/m05/Connections"));
 // Invites and the sign-up policy (oaf-ui#28): opened rarely, so not part of every first download.
 const People = lazyRoute(() => import("./screens/settings/People"));
+const ChangePassword = lazyRoute(() => import("./screens/m01/ChangePassword"));
 const SignUpPolicy = lazyRoute(() => import("./screens/operator/SignUpPolicy"));
 // Operator console → Email: opened rarely, so it loads with its route.
 const EmailDelivery = lazyRoute(() => import("./screens/operator/EmailDelivery"));
@@ -351,6 +352,7 @@ function SignedInPage({ path }: { path: string }) {
   }, [redirected]);
 
   if (path === "/account") return <Profile />;
+  if (path === "/account/password") return <ChangePassword />;
   // Account → My notifications (Task 7d): the person's own Mattermost channels.
   if (path === "/account/notifications") return <NotificationChannels />;
   // The areas whose screens have landed. The rest still answer with their placeholder, which is

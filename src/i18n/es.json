@@ -79,7 +79,9 @@
       "email": "Correo electrónico",
       "language": "Idioma",
       "save": "Guardar",
-      "saved": "Guardado"
+      "saved": "Guardado",
+      "password_title": "Cambiar contraseña",
+      "password_summary": "Cambia la contraseña con la que inicias sesión."
     },
     "invitation": {
       "title": "Uniéndote al espacio de trabajo",

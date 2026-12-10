@@ -2189,6 +2189,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** changePassword */
+        post: operations["changePassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/two-factor": {
         parameters: {
             query?: never;
@@ -7006,20 +7023,43 @@ export interface components {
          * EmailDeliveryView
          * @description What the operator may see. Never the credential, and never the secret's id, which is of no
          *     use to a reader. ``last_test_ok`` is ``None`` when nobody has tested the setting yet.
+         *     ``failed_last_day`` counts messages given up on after their last attempt in the last 24 hours,
+         *     and ``last_failure`` is the newest of them at any time, so a dropped mail is not silent.
          */
         EmailDeliveryView: {
             /** Configured */
             configured: boolean;
+            /**
+             * Failed Last Day
+             * @default 0
+             */
+            failed_last_day: number;
             /** From Address */
             from_address: string | null;
             /** Host */
             host?: string | null;
+            last_failure?: components["schemas"]["EmailFailure"] | null;
             /** Last Test Ok */
             last_test_ok: boolean | null;
             /** Port */
             port?: number | null;
             /** Tls */
             tls?: ("starttls" | "implicit" | "none") | null;
+        };
+        /**
+         * EmailFailure
+         * @description The newest message given up on: which kind of mail and why, never the address.
+         */
+        EmailFailure: {
+            /**
+             * Queued At
+             * Format: date-time
+             */
+            queued_at: string;
+            /** Reason */
+            reason: string;
+            /** Template */
+            template: string;
         };
         /** EmailSpec */
         EmailSpec: {
@@ -9172,6 +9212,18 @@ export interface components {
             publisher: string;
             /** Root Fingerprint */
             root_fingerprint: string;
+        };
+        /**
+         * PasswordChange
+         * @description The current password, the new one, and a current code when the user has two-factor.
+         */
+        PasswordChange: {
+            /** Code */
+            code?: string | null;
+            /** Current Password */
+            current_password: string;
+            /** New Password */
+            new_password: string;
         };
         /** PasswordLoginRequest */
         PasswordLoginRequest: {
@@ -18187,6 +18239,46 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["NotificationChannel"];
                 };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    changePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
             422: {

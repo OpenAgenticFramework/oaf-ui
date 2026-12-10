@@ -138,6 +138,14 @@ export default function Profile() {
           {saved && <p className="text-sm text-fg-muted">{t("auth.account.saved")}</p>}
         </div>
       </Form>
+      <section className="grid gap-1 rounded-lg border border-border bg-surface p-4" aria-labelledby="account-password">
+        <h2 id="account-password" className="text-base font-semibold">
+          <Link href="/account/password" className="text-accent underline-offset-4 hover:underline">
+            {t("auth.account.password_title")}
+          </Link>
+        </h2>
+        <p className="text-sm text-fg-muted">{t("auth.account.password_summary")}</p>
+      </section>
       <section className="grid gap-1 rounded-lg border border-border bg-surface p-4" aria-labelledby="account-notifications">
         <h2 id="account-notifications" className="text-base font-semibold">
           <Link href="/account/notifications" className="text-accent underline-offset-4 hover:underline">

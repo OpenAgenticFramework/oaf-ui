@@ -5462,11 +5462,16 @@
         "type": "object"
       },
       "EmailDeliveryView": {
-        "description": "What the operator may see. Never the credential, and never the secret's id, which is of no\nuse to a reader. ``last_test_ok`` is ``None`` when nobody has tested the setting yet.",
+        "description": "What the operator may see. Never the credential, and never the secret's id, which is of no\nuse to a reader. ``last_test_ok`` is ``None`` when nobody has tested the setting yet.\n``failed_last_day`` counts messages given up on after their last attempt in the last 24 hours,\nand ``last_failure`` is the newest of them at any time, so a dropped mail is not silent.",
         "properties": {
           "configured": {
             "title": "Configured",
             "type": "boolean"
+          },
+          "failed_last_day": {
+            "default": 0,
+            "title": "Failed Last Day",
+            "type": "integer"
           },
           "from_address": {
             "anyOf": [
@@ -5489,6 +5494,16 @@
               }
             ],
             "title": "Host"
+          },
+          "last_failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmailFailure"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "last_test_ok": {
             "anyOf": [
@@ -5535,6 +5550,31 @@
           "last_test_ok"
         ],
         "title": "EmailDeliveryView",
+        "type": "object"
+      },
+      "EmailFailure": {
+        "description": "The newest message given up on: which kind of mail and why, never the address.",
+        "properties": {
+          "queued_at": {
+            "format": "date-time",
+            "title": "Queued At",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "template": {
+            "title": "Template",
+            "type": "string"
+          }
+        },
+        "required": [
+          "template",
+          "reason",
+          "queued_at"
+        ],
+        "title": "EmailFailure",
         "type": "object"
       },
       "EmailSpec": {
@@ -10611,6 +10651,36 @@
           "root_fingerprint"
         ],
         "title": "PackageSigner",
+        "type": "object"
+      },
+      "PasswordChange": {
+        "description": "The current password, the new one, and a current code when the user has two-factor.",
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "current_password": {
+            "title": "Current Password",
+            "type": "string"
+          },
+          "new_password": {
+            "title": "New Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "PasswordChange",
         "type": "object"
       },
       "PasswordLoginRequest": {
@@ -27402,6 +27472,47 @@
         "tags": [
           "observability"
         ]
+      }
+    },
+    "/v1/me/password": {
+      "post": {
+        "operationId": "changePassword",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it."
+          }
+        },
+        "summary": "changePassword"
       }
     },
     "/v1/me/two-factor": {
