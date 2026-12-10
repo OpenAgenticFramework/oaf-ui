@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * The assistant's model can be changed from where it builds, to any provider's model, across more
+ * models than one page of `listModels` holds. A workspace with OpenRouter (hundreds of models) and
+ * a local Ollama had its Ollama models on no list anybody saw: the picker showed only before the
+ * assistant was set up, and opened on the current default's provider.
+ */
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, test } from "vitest";
+import { FakeApi } from "../../api/fake";
+import { renderSignedIn } from "../harness";
+import Home from "../home/Home";
+
+const TOOLS = { tools: true, embeddings: false, images: false, long_context: false, structured_output_native: false, reasoning_modes: [] };
+const OLLAMA = ["gemma4-e2b-ctx32k:latest", "llama3.1-8b-ctx32k:latest", "qwen3-8b-ctx32k:latest"];
+
+/** OpenRouter's 300 models, then Ollama's, served 200 to a page as the service pages them. */
+function fakeWithManyModels(role: "owner" | "builder" = "owner") {
+  const fake = new FakeApi();
+  fake.me = { ...fake.me, role };
+  // The fake's own catalogue decides the assistant's status; the list below is what the pickers read.
+  fake.modelNames = ["anthropic/claude-haiku-5.5", ...OLLAMA];
+  const openrouter = fake.addProvider({ kind: "openrouter", name: "OpenRouter", status: "ok", last_tested_at: new Date().toISOString() });
+  const ollama = fake.addProvider({ kind: "openai_compatible", name: "Ollama", base_url: "http://192.168.68.98:11434/v1", status: "ok", last_tested_at: new Date().toISOString() });
+  const names = ["anthropic/claude-haiku-5.5", ...Array.from({ length: 299 }, (_, i) => `maker-${i % 9}/model-${i}`)];
+  const all = [
+    ...names.map((model_name) => ({ provider_id: openrouter.id, model_name, capabilities: TOOLS })),
+    ...OLLAMA.map((model_name) => ({ provider_id: ollama.id, model_name, capabilities: TOOLS })),
+  ];
+  const pages: (string | null)[] = [];
+  fake.on(
+    "GET",
+    "/v1/models",
+    (req) => {
+      const limit = Number(req.query.get("limit") ?? 50);
+      const cursor = req.query.get("cursor");
+      pages.push(cursor);
+      const start = cursor ? Number(cursor) : 0;
+      const items = all.slice(start, start + limit);
+      const next = start + limit < all.length ? String(start + limit) : null;
+      return new Response(JSON.stringify({ items, next_cursor: next }), { headers: { "content-type": "application/json" } });
+    },
+    Infinity,
+  );
+  fake.modelDefaults = { ...fake.modelDefaults, assistant_model: { provider_id: openrouter.id, model_name: "anthropic/claude-haiku-5.5" } };
+  return { fake, ollama, pages };
+}
+
+test("the assistant's model is changed from Home to an Ollama model listed past the first page", async () => {
+  const { fake, ollama, pages } = fakeWithManyModels();
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Home />);
+
+  expect(await screen.findByText("The assistant builds with anthropic/claude-haiku-5.5 (OpenRouter).")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Change model" }));
+  const model = await screen.findByRole("combobox", { name: "Model" });
+  // Every page was read: the Ollama models are on the second.
+  await waitFor(() => expect(pages.filter((c) => c !== null).length).toBeGreaterThan(0));
+  await user.click(model);
+  const list = await screen.findByRole("listbox");
+  expect(within(list).getByRole("group", { name: "Ollama · Other" })).toBeVisible();
+  await user.type(within(list).getByRole("textbox", { name: "Search models" }), "llama3.1");
+  await user.click(within(list).getByRole("option", { name: "llama3.1-8b-ctx32k:latest (Ollama)" }));
+
+  // A small model is offered with the warning, not hidden, and can still be saved.
+  expect(screen.getByRole("note")).toHaveTextContent(/may be too small/);
+  await user.click(screen.getByRole("button", { name: "Use this model" }));
+  await waitFor(() => expect(fake.modelDefaults.assistant_model).toEqual({ provider_id: ollama.id, model_name: "llama3.1-8b-ctx32k:latest" }));
+  expect(await screen.findByText("The assistant builds with llama3.1-8b-ctx32k:latest (Ollama).")).toBeVisible();
+  expect(screen.queryByRole("combobox", { name: "Model" })).toBeNull();
+});
+
+test("without provider.manage the model is shown and there is no Change button", async () => {
+  const { fake } = fakeWithManyModels("builder");
+  await renderSignedIn(fake, () => <Home />);
+  expect(await screen.findByText("The assistant builds with anthropic/claude-haiku-5.5 (OpenRouter).")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Change model" })).toBeNull();
+});

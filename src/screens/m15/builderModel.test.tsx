@@ -20,6 +20,15 @@ test("large and recommended models are not small", () => {
   expect(isRecommendedBuilderModel("claude-sonnet-5-5")).toBe(true);
 });
 
+test("local models named by an effective parameter count are small too", () => {
+  expect(isLikelySmallModel("gemma4-e2b-ctx32k:latest")).toBe(true);
+  expect(isLikelySmallModel("gemma4:e4b")).toBe(true);
+  expect(isLikelySmallModel("llama3.1-8b-ctx32k:latest")).toBe(true);
+  expect(isLikelySmallModel("qwen3-coder:30b")).toBe(false);
+  // A word that only starts with `e` and ends in `b` is not a count.
+  expect(isLikelySmallModel("web-search-pro")).toBe(false);
+});
+
 test("a measured Haiku is recommended while an older Haiku stays small", () => {
   expect(isRecommendedBuilderModel("anthropic/claude-haiku-5.5")).toBe(true);
   expect(isLikelySmallModel("anthropic/claude-haiku-5.5")).toBe(false);
@@ -64,13 +73,13 @@ test("the Home picker suggests the recommended model and warns about a small one
   // The recommended model sits in its own group on top; the rest follow by name.
   await user.click(screen.getByRole("combobox", { name: "Model" }));
   const shown = (await screen.findAllByRole("option")).map((o) => o.textContent);
-  expect(shown).toEqual(["anthropic/claude-sonnet-5.5", "gpt-4.1", "gpt-4.1-mini"]);
+  expect(shown).toEqual(["anthropic/claude-sonnet-5.5 (OpenRouter)", "gpt-4.1 (OpenRouter)", "gpt-4.1-mini (OpenRouter)"]);
   expect(screen.getByRole("group", { name: "Recommended for building" })).toHaveTextContent("anthropic/claude-sonnet-5.5");
   await user.keyboard("{Escape}");
 
   // A small one is warned about, and can still be chosen.
   await user.click(screen.getByRole("combobox", { name: "Model" }));
-  await user.click(await screen.findByRole("option", { name: "gpt-4.1-mini" }));
+  await user.click(await screen.findByRole("option", { name: "gpt-4.1-mini (OpenRouter)" }));
   expect(screen.getByRole("note")).toHaveTextContent("This model may be too small to build workflows reliably. Pick one marked Recommended for building, such as anthropic/claude-haiku-5.5.");
   expect(screen.getByRole("button", { name: "Use this model" })).toBeEnabled();
 });

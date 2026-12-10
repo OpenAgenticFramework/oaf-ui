@@ -38,7 +38,8 @@ export function isLikelySmallModel(name: string): boolean {
   const lower = name.toLowerCase();
   const parts = lower.split(/[-_./:]/);
   if (parts.some((p) => SMALL_MARKERS.has(p))) return true;
-  // A parameter count is matched on the whole name, so "3.8b" survives the split on dots.
-  for (const m of lower.matchAll(/(?:^|[-_/:])(\d+(?:\.\d+)?)b(?=$|[-_./:])/g)) if (Number(m[1]) <= MAX_SMALL_BILLIONS) return true;
+  // A parameter count is matched on the whole name, so "3.8b" survives the split on dots. An `e`
+  // before it is an effective count (Gemma's `e2b`, `e4b`), as small as the plain one.
+  for (const m of lower.matchAll(/(?:^|[-_/:])e?(\d+(?:\.\d+)?)b(?=$|[-_./:])/g)) if (Number(m[1]) <= MAX_SMALL_BILLIONS) return true;
   return false;
 }

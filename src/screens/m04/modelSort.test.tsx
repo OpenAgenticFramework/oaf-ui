@@ -54,15 +54,22 @@ test("byName ignores case and compares numbers as numbers", () => {
   expect([...LISTED].sort(byName)).toEqual(SORTED);
 });
 
-test("the assistant's picker on Home lists providers and models by name", async () => {
+test("the assistant's picker on Home lists every provider's models in one list, by name", async () => {
   const fake = fakeWithModels();
   fake.modelDefaults = { assistant_model: null, new_agent_model: null, fallback_order: [], embedding_model: null };
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <Home />);
   expect(await screen.findByRole("heading", { name: "Choose the assistant's model" })).toBeVisible();
-  expect(await options(user, screen.getByRole("combobox", { name: "Provider" }))).toEqual(["Acme", "zulu"]);
-  expect(await options(user, screen.getByRole("combobox", { name: "Model" }))).toEqual(GROUPED);
-  expect(await headings(user, screen.getByRole("combobox", { name: "Model" }))).toEqual(["Recommended for building", "Other"]);
+  // No Provider box to switch first: both providers' models are in the one list.
+  expect(screen.queryByRole("combobox", { name: "Provider" })).toBeNull();
+  const rest = GROUPED.filter((m) => !m.includes("/"));
+  expect(await options(user, screen.getByRole("combobox", { name: "Model" }))).toEqual([
+    "anthropic/claude-sonnet-5.5 (Acme)",
+    "anthropic/claude-sonnet-5.5 (zulu)",
+    ...rest.map((m) => `${m} (Acme)`),
+    ...rest.map((m) => `${m} (zulu)`),
+  ]);
+  expect(await headings(user, screen.getByRole("combobox", { name: "Model" }))).toEqual(["Recommended for building", "Acme · Other", "zulu · Other"]);
 });
 
 test("the workspace's model settings list models by name", async () => {

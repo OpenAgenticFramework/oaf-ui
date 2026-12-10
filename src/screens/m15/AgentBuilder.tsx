@@ -34,6 +34,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { ReadErrorBoundary } from "../../ds/patterns/ErrorBoundary";
 import { Page, PageHeader } from "../../ds/patterns/Page";
+import { BuilderModelLine } from "./BuilderModelLine";
 import { SplitPanes } from "../../ds/patterns/SplitPanes";
 import { useT } from "../../i18n";
 import { useTranslation } from "react-i18next";
@@ -117,6 +118,7 @@ export function AgentBuildStart() {
   return (
     <Page>
       <PageHeader title={t("assistant.agent_builder.start_title")} />
+      <BuilderModelLine />
       <p className="text-sm text-fg-muted">{t("assistant.agent_builder.start_body")}</p>
       {error && <ApiErrorMessage error={error} />}
       {mayBuild ? (
@@ -179,6 +181,7 @@ export default function AgentBuilder({ conversationId, pollMs, pendingPollMs }: 
         {t("agents.page.back")}
       </Link>
       <PageHeader title={t("assistant.agent_builder.title")} />
+      <BuilderModelLine />
       <ActWithoutAskingBanner />
       {conversation.isError ? (
         <ApiErrorMessage error={asErrorBody(conversation.error)} />
