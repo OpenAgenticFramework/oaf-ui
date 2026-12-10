@@ -14,6 +14,11 @@
  * the list never carries it again. Beside it is a one-time code: email cannot confirm the person's
  * address on such a server, so they type the code at their first sign-in instead.
  *
+ * **An invite whose email was not delivered** says so in the list, with the reason the mail server
+ * gave (`delivery_error`), and offers **Send again**: the old invite is taken back and a new one sent
+ * to the same address and role. On a server with no email that new one comes back as a link and a
+ * code to pass on, as any invite does there.
+ *
  * **Members** lists who is in the workspace, with **Reset password** for anyone ranked below the
  * caller (`createPasswordResetLink`): the service emails a one-time link, or, on a server with no
  * email, hands the link back to pass on, as it does for an invite.
@@ -39,12 +44,16 @@ import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useCopy } from "../../ds/patterns/SecretOnce";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
+import deliveryWords from "../../i18n/lazy/emailDelivery.json";
 import words from "../../i18n/lazy/password.json";
 import workspaceWords from "../../i18n/lazy/workspaces.json";
 import { mayInvite } from "./mayInvite";
 
 addCatalogue(words);
 addCatalogue(workspaceWords);
+// The mail server's reasons, worded once for the operator's Email screen.
+addCatalogue(deliveryWords);
+const REASONS = new Set(Object.keys(deliveryWords.en.email_delivery.reason));
 
 type Invitation = components["schemas"]["InvitationView"];
 type Member = components["schemas"]["Member"];
@@ -213,8 +222,36 @@ function InviteCode({ code }: { code: string }) {
 
 function PendingInvites({ onTakenBack }: { onTakenBack(id: string): void }) {
   const t = useT();
+  const client = useApi();
+  const queryClient = useQueryClient();
   const [revoking, setRevoking] = useState<Invitation | null>(null);
+  const [resending, setResending] = useState<string | null>(null);
+  const [resent, setResent] = useState<Invitation | null>(null);
+  const [error, setError] = useState<ApiErrorBody | null>(null);
   const invites = usePendingInvites();
+
+  // Take the undelivered invite back and send a new one to the same address and role.
+  const resend = async (inv: Invitation) => {
+    setResending(inv.invitation_id);
+    setError(null);
+    setResent(null);
+    try {
+      const { response, error: refused } = await client.DELETE("/v1/invitations/{invitation_id}", {
+        params: { path: { invitation_id: inv.invitation_id } },
+      });
+      if (!response.ok) throw refused;
+      onTakenBack(inv.invitation_id);
+      const body = inv.team_ids.length > 0 ? { email: inv.email, role: inv.role, team_ids: inv.team_ids } : { email: inv.email, role: inv.role };
+      const { data, error: notMade } = await client.POST("/v1/invitations", { body });
+      if (!data) throw notMade;
+      setResent(data);
+    } catch (thrown) {
+      setError(asErrorBody(thrown));
+    } finally {
+      setResending(null);
+      await queryClient.invalidateQueries({ queryKey: INVITATIONS_KEY });
+    }
+  };
 
   return (
     <section className="grid gap-3 rounded-lg border border-border bg-surface p-4" aria-labelledby="people-pending">
@@ -222,6 +259,8 @@ function PendingInvites({ onTakenBack }: { onTakenBack(id: string): void }) {
         {t("settings.people.pending_title")}
       </h2>
       {invites.isError && <ApiErrorMessage error={asErrorBody(invites.error)} />}
+      {error && <ApiErrorMessage error={error} />}
+      {resent && <Made invitation={resent} />}
       {invites.isPending && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
       {invites.data && invites.data.length === 0 && <p className="text-sm text-fg-muted">{t("settings.people.pending_none")}</p>}
       {invites.data && invites.data.length > 0 && (
@@ -239,10 +278,30 @@ function PendingInvites({ onTakenBack }: { onTakenBack(id: string): void }) {
           <TableBody>
             {invites.data.map((inv) => (
               <TableRow key={inv.invitation_id}>
-                <TableCell>{inv.email}</TableCell>
+                <TableCell>
+                  {inv.email}
+                  {inv.delivery_error && (
+                    <p className="text-xs text-danger">
+                      {t("email_delivery.invite.not_delivered", {
+                        reason: t(`email_delivery.reason.${REASONS.has(inv.delivery_error) ? inv.delivery_error : "smtp_failed"}`),
+                      })}
+                    </p>
+                  )}
+                </TableCell>
                 <TableCell>{t(`settings.people.role_${inv.role}`)}</TableCell>
                 <TableCell>{new Date(inv.expires_at).toLocaleDateString()}</TableCell>
                 <TableCell className="text-right">
+                  {inv.delivery_error && (
+                    <Button
+                      variant="secondary"
+                      className="mr-2"
+                      disabled={resending !== null}
+                      onClick={() => void resend(inv)}
+                      aria-label={t("email_delivery.invite.resend_named", { email: inv.email })}
+                    >
+                      {t("email_delivery.invite.resend")}
+                    </Button>
+                  )}
                   <Button variant="secondary" onClick={() => setRevoking(inv)} aria-label={t("settings.people.revoke_named", { email: inv.email })}>
                     {t("settings.people.revoke")}
                   </Button>

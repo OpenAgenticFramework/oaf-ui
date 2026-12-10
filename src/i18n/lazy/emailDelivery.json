@@ -57,7 +57,12 @@
         "smtp_failed": "the server did not accept it",
         "plaintext_needs_private_address": "with no security the server must be on this install's own network"
       },
-      "failed_because": "Reason: {reason}."
+      "failed_because": "Reason: {reason}.",
+      "invite": {
+        "not_delivered": "Not delivered: {reason}.",
+        "resend": "Send again",
+        "resend_named": "Send the invite to {email} again"
+      }
     }
   },
   "es": {
@@ -118,7 +123,12 @@
         "smtp_failed": "el servidor no lo aceptó",
         "plaintext_needs_private_address": "sin seguridad el servidor debe estar en la red de esta instalación"
       },
-      "failed_because": "Motivo: {reason}."
+      "failed_because": "Motivo: {reason}.",
+      "invite": {
+        "not_delivered": "No se entregó: {reason}.",
+        "resend": "Enviar de nuevo",
+        "resend_named": "Enviar de nuevo la invitación a {email}"
+      }
     }
   }
 }

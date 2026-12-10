@@ -1099,6 +1099,8 @@ export class FakeApi {
     /** The one-time code made when the server cannot send email, and wrong tries against it. */
     code?: string;
     code_guesses?: number;
+    /** Set when the server gave up on the invite's email: the mail server's reason word. */
+    delivery_error?: string;
   }[] = [];
   /** The sign-up domains `getSignUpPolicy` answers with; the mode is `signInOptions.sign_up`. */
   signUpDomains: string[] = [];
@@ -4149,7 +4151,7 @@ export class FakeApi {
       const state = req.query.get("state");
       const rows = this.invitationRows
         .filter((r) => state === null || r.state === state)
-        .map((r) => ({ ...invitationView(r), link: null }));
+        .map((r) => ({ ...invitationView(r), link: null, ...(r.delivery_error ? { delivery_error: r.delivery_error } : {}) }));
       return pageOf(rows, req, "icur");
     }
     if (call === "POST /v1/invitations") {
