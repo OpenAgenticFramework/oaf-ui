@@ -1009,6 +1009,8 @@ export class FakeApi {
    * pending exactly as a failure does — a finish must never rest on a runner nobody can reach.
    */
   runnerUnavailable = false;
+  /** What `getInstallationVersion` answers (M17, amended 2026-12-10): no release list by default. */
+  installationVersion: components["schemas"]["InstallationVersion"] = { current: "0.0.0-fake", latest: null, changelog: null, release: null, pieces: [] };
   /**
    * What `getPlatformHealth` answers (M13 `PlatformHealth`). A part whose module could not be asked
    * is `null` (and `runners` is `{}`): "nobody reported", which is not zero.
@@ -2280,6 +2282,7 @@ export class FakeApi {
     }
     if (call === "POST /v1/setup/runner-check") return this.runRunnerCheck();
     if (call === "GET /v1/operator/health") return json(this.platformHealth);
+    if (call === "GET /v1/operator/version") return json(this.installationVersion);
     if (call === "GET /v1/operator/telemetry") return json(this.telemetry);
     if (call === "PUT /v1/operator/telemetry") return this.updateTelemetry(req);
     if (call === "GET /v1/operator/email-delivery") return json(this.emailDelivery);

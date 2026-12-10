@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * **Platform health → Versions** (contract M17, *Amendments (2026-12-10, image versions on Platform
+ * health)*): what the release pins for each piece, and what each running piece says about itself.
+ *
+ * **A pin is not a running version.** An image swapped by hand runs something the release does not
+ * name, so the pin column is headed *Release pin* and the running column shows only a piece's own
+ * report: the api's, from `getInstallationVersion`, and this UI's, from the commit baked into the
+ * bundle at build time. Every other piece says *Not reported*, never its pin.
+ *
+ * Loaded with the page, not with the first load (`check:bundle-size`).
+ */
+import { useQuery } from "@tanstack/react-query";
+import { CircleAlert, CircleCheck, CircleHelp } from "lucide-react";
+import { asErrorBody } from "../../api/errors";
+import { useApi } from "../../api/react";
+import type { components } from "../../api/schema";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
+import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Badge } from "../../ds/patterns/Badge";
+import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import words from "../../i18n/lazy/releaseVersions.json";
+
+addCatalogue(words);
+
+type Piece = components["schemas"]["VersionPiece"];
+type Status = Piece["status"];
+
+/** The commit this bundle was built from (`BUILD_COMMIT` at build time), or `null` for a local build. */
+export const UI_COMMIT: string | null = __OAF_UI_COMMIT__ === "dev" ? null : __OAF_UI_COMMIT__;
+
+/** The same rule as the service's: the pin's commit (after `+`) must start the reported commit. */
+export function statusOf(pinned: string, version: string | null, commit: string | null): Status {
+  if (version === null && commit === null) return "not_reported";
+  const plus = pinned.indexOf("+");
+  if (plus >= 0 && plus < pinned.length - 1) {
+    const pinnedCommit = pinned.slice(plus + 1).toLowerCase();
+    return commit !== null && commit.toLowerCase().startsWith(pinnedCommit) ? "matches" : "differs";
+  }
+  return version === pinned ? "matches" : "differs";
+}
+
+/** The service's pieces, with the UI's own row filled from this bundle's commit. */
+export function withOwnReport(pieces: Piece[], uiCommit: string | null): Piece[] {
+  return pieces.map((p) =>
+    p.name === "ui" && uiCommit !== null
+      ? { ...p, reported_version: null, reported_commit: uiCommit, status: statusOf(p.pinned_version, null, uiCommit) }
+      : p,
+  );
+}
+
+const short = (commit: string) => commit.slice(0, 7);
+const digestOf = (image: string) => {
+  const at = image.indexOf("@sha256:");
+  return at >= 0 ? `sha256:${image.slice(at + 8, at + 20)}` : image;
+};
+
+export default function Versions() {
+  const t = useT();
+  const client = useApi();
+  const query = useQuery({
+    queryKey: ["operator", "version"],
+    queryFn: async () => {
+      const { data, error } = await client.GET("/v1/operator/version");
+      if (!data) throw error;
+      return data;
+    },
+  });
+
+  return (
+    <section aria-labelledby="health-versions" className="grid gap-3 rounded-lg border border-border bg-surface p-4">
+      <div className="grid gap-1">
+        <h2 id="health-versions" className="text-base font-semibold">
+          {t("operator.versions.title")}
+        </h2>
+        {query.data?.release && <p className="text-sm text-fg-muted">{t("operator.versions.release", { release: query.data.release })}</p>}
+      </div>
+      {query.isPending ? (
+        <p className="text-sm text-fg-muted">{t("shell.loading")}</p>
+      ) : query.isError ? (
+        <ApiErrorMessage error={asErrorBody(query.error)} />
+      ) : (query.data.pieces ?? []).length === 0 ? (
+        <p className="text-sm text-fg-muted">{t("operator.versions.no_release")}</p>
+      ) : (
+        <>
+          <p className="text-sm text-fg-muted">{t("operator.versions.intro")}</p>
+          <Table aria-label={t("operator.versions.title")}>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t("operator.versions.piece")}</TableHead>
+                <TableHead>{t("operator.versions.pinned")}</TableHead>
+                <TableHead>{t("operator.versions.running")}</TableHead>
+                <TableHead>{t("operator.versions.status")}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {withOwnReport(query.data.pieces ?? [], UI_COMMIT).map((p) => (
+                <TableRow key={p.name} data-piece={p.name}>
+                  <TableCell className="font-medium">{p.name}</TableCell>
+                  <TableCell>
+                    <span className="grid">
+                      <span>{p.pinned_version}</span>
+                      <span className="font-mono text-xs text-fg-muted">{digestOf(p.pinned_image)}</span>
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    {p.status === "not_reported" ? (
+                      <span className="text-fg-muted">{t("operator.versions.not_reported")}</span>
+                    ) : (
+                      <span className="grid">
+                        {p.reported_version && <span>{p.reported_version}</span>}
+                        {p.reported_commit && <span className="font-mono text-xs text-fg-muted">{short(p.reported_commit)}</span>}
+                      </span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {p.status === "matches" ? (
+                      <Badge tone="ok" icon={CircleCheck}>
+                        {t("operator.versions.matches")}
+                      </Badge>
+                    ) : p.status === "differs" ? (
+                      <Badge tone="danger" icon={CircleAlert}>
+                        {t("operator.versions.differs")}
+                      </Badge>
+                    ) : (
+                      <Badge icon={CircleHelp}>{t("operator.versions.not_reported")}</Badge>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </>
+      )}
+    </section>
+  );
+}

@@ -7775,6 +7775,13 @@ export interface components {
             current: string;
             /** Latest */
             latest?: string | null;
+            /**
+             * Pieces
+             * @default []
+             */
+            pieces: components["schemas"]["VersionPiece"][];
+            /** Release */
+            release?: string | null;
         };
         /**
          * InvitationCodeRequest
@@ -11922,6 +11929,29 @@ export interface components {
             health: components["schemas"]["VaultHealth"];
             /** Master Keys */
             master_keys: components["schemas"]["MasterKeyInfo"][];
+        };
+        /**
+         * VersionPiece
+         * @description One piece of the release: what the release pins, and what the running piece reports about
+         *     itself (contract M17, 2026-12-10). ``reported_*`` are null when the piece cannot say; its pin is
+         *     never presented as running.
+         */
+        VersionPiece: {
+            /** Name */
+            name: string;
+            /** Pinned Image */
+            pinned_image: string;
+            /** Pinned Version */
+            pinned_version: string;
+            /** Reported Commit */
+            reported_commit?: string | null;
+            /** Reported Version */
+            reported_version?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "matches" | "differs" | "not_reported";
         };
         /** WatcherSpec */
         WatcherSpec: {
