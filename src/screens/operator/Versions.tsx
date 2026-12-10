@@ -32,24 +32,22 @@ type Status = Piece["status"];
 /** The commit this bundle was built from (`BUILD_COMMIT` at build time), or `null` for a local build. */
 export const UI_COMMIT: string | null = __OAF_UI_COMMIT__ === "dev" ? null : __OAF_UI_COMMIT__;
 
-/** The same rule as the service's: the pin's commit (after `+`) must start the reported commit. */
+/** The same rule as the service's: the pin's commit (after `+`, at least 7 characters, so it names
+ * one commit) must start the reported commit. */
 export function statusOf(pinned: string, version: string | null, commit: string | null): Status {
   if (version === null && commit === null) return "not_reported";
   const plus = pinned.indexOf("+");
   if (plus >= 0 && plus < pinned.length - 1) {
     const pinnedCommit = pinned.slice(plus + 1).toLowerCase();
-    return commit !== null && commit.toLowerCase().startsWith(pinnedCommit) ? "matches" : "differs";
+    return pinnedCommit.length >= 7 && commit !== null && commit.toLowerCase().startsWith(pinnedCommit) ? "matches" : "differs";
   }
   return version === pinned ? "matches" : "differs";
 }
 
-/** The service's pieces, with the UI's own row filled from this bundle's commit. */
+/** The service's pieces, with the UI's own row always answered by this bundle: its commit, or not
+ * reported for a local build. Whatever the service sent for `ui` is never shown as this UI's. */
 export function withOwnReport(pieces: Piece[], uiCommit: string | null): Piece[] {
-  return pieces.map((p) =>
-    p.name === "ui" && uiCommit !== null
-      ? { ...p, reported_version: null, reported_commit: uiCommit, status: statusOf(p.pinned_version, null, uiCommit) }
-      : p,
-  );
+  return pieces.map((p) => (p.name === "ui" ? { ...p, reported_version: null, reported_commit: uiCommit, status: statusOf(p.pinned_version, null, uiCommit) } : p));
 }
 
 const short = (commit: string) => commit.slice(0, 7);

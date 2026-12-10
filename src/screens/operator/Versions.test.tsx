@@ -50,7 +50,7 @@ test("versions_show_the_release_pins_and_only_what_a_piece_reports_as_running", 
   expect(runnerCells[2]).not.toHaveTextContent("0.0.1");
 });
 
-test("versions_mark_a_piece_that_differs_from_the_release", async () => {
+test("versions_show_the_differs_mark_the_service_sends", async () => {
   const fake = operatorFake();
   fake.installationVersion = {
     ...fake.installationVersion,
@@ -72,8 +72,12 @@ test("the ui row is filled from the bundle's own commit, compared like the servi
   const pieces = [{ name: "ui", pinned_version: "0.2.14+d62100d", pinned_image: "ghcr.io/x/oaf-ui@sha256:" + "c".repeat(64), reported_version: null, reported_commit: null, status: "not_reported" as const }];
   expect(withOwnReport(pieces, "d62100d" + "1".repeat(33))[0].status).toBe("matches");
   expect(withOwnReport(pieces, "378dec8" + "1".repeat(33))[0].status).toBe("differs");
-  // A local build knows no commit: the row stays not reported, never matched by its pin.
+  // A local build knows no commit: the row is not reported, never matched by its pin, and a report
+  // the service sent for ui is replaced, not shown as this bundle's.
   expect(withOwnReport(pieces, null)[0].status).toBe("not_reported");
+  const claimed = [{ ...pieces[0], reported_commit: "d62100d" + "1".repeat(33), status: "matches" as const }];
+  expect(withOwnReport(claimed, null)[0]).toMatchObject({ reported_commit: null, status: "not_reported" });
+  expect(statusOf("0.2.14+d6", null, "d62100d" + "1".repeat(33))).toBe("differs");
   expect(statusOf("0.8.7", "0.8.7", null)).toBe("matches");
   expect(statusOf("0.8.7", "0.8.5", null)).toBe("differs");
 });
