@@ -23,18 +23,32 @@ function withInvite(state: "pending" | "revoked", email?: string, expires_at = "
   return fake;
 }
 
-test("a signed-in person who opens an invite link joins, once, and the token leaves the address", async () => {
+async function join(fake: FakeApi) {
+  window.history.replaceState(null, "", "/auth/invitation#token=tok_inv_9");
+  await renderSignedIn(fake, () => <AcceptInvitation />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Join workspace" }));
+  return user;
+}
+
+test("a signed-in person who opens an invite link is offered to join, joins once, and the token leaves the address", async () => {
   const fake = withInvite("pending");
   window.history.replaceState(null, "", "/auth/invitation#token=tok_inv_9");
   await renderSignedIn(fake, () => <AcceptInvitation />);
 
-  expect(await screen.findByRole("status")).toHaveTextContent("You have joined the workspace.");
-  expect(fake.requestsTo("/v1/invitations/acceptance", "POST").map((r) => r.body)).toEqual([{ token: "tok_inv_9" }]);
-  expect(fake.invitationRows[0].state).toBe("accepted");
+  // Nothing is joined until the person says so.
+  expect(await screen.findByText("You have been invited to join a workspace.")).toBeVisible();
+  expect(fake.requestsTo("/v1/invitations/acceptance", "POST")).toEqual([]);
   expect(window.location.hash).toBe("");
 
-  // Continue moves the person into the workspace they joined.
-  await userEvent.setup().click(screen.getByRole("button", { name: "Continue" }));
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Join workspace" }));
+  expect(await screen.findByRole("status")).toHaveTextContent("You joined Gamma Works.");
+  expect(fake.requestsTo("/v1/invitations/acceptance", "POST").map((r) => r.body)).toEqual([{ token: "tok_inv_9" }]);
+  expect(fake.invitationRows[0].state).toBe("accepted");
+
+  // Open workspace moves the person into the workspace they joined.
+  await user.click(screen.getByRole("button", { name: "Open workspace" }));
   await waitFor(() => expect(fake.me.membership_id).toBe("mem_inv_9"));
   expect(fake.requestsTo("/v1/auth/switch", "POST").map((r) => r.body)).toEqual([{ membership_id: "mem_inv_9" }]);
   expect(window.location.pathname).toBe("/");
@@ -42,32 +56,29 @@ test("a signed-in person who opens an invite link joins, once, and the token lea
 
 test("an invite sent to someone else is refused for the person signed in", async () => {
   const fake = withInvite("pending", "someone.else@example.test");
-  window.history.replaceState(null, "", "/auth/invitation#token=tok_inv_9");
-  await renderSignedIn(fake, () => <AcceptInvitation />);
+  await join(fake);
 
   expect(await screen.findByRole("alert")).toHaveTextContent("This invitation was sent to a different email address.");
   expect(fake.invitationRows[0].state).toBe("pending");
 });
 
-test("when accepting fails for a moment, Try again uses the same invite without the link", async () => {
+test("when joining fails for a moment, Try again uses the same invite without the link", async () => {
   const fake = withInvite("pending");
   fake.failNext("POST", "/v1/invitations/acceptance", 503, "platform.unavailable");
-  window.history.replaceState(null, "", "/auth/invitation#token=tok_inv_9");
-  await renderSignedIn(fake, () => <AcceptInvitation />);
+  const user = await join(fake);
 
   expect(await screen.findByRole("alert")).toBeVisible();
   expect(fake.invitationRows[0].state).toBe("pending");
   expect(window.location.hash).toBe("");
-  await userEvent.setup().click(screen.getByRole("button", { name: "Try again" }));
+  await user.click(screen.getByRole("button", { name: "Try again" }));
 
-  expect(await screen.findByRole("status")).toHaveTextContent("You have joined the workspace.");
+  expect(await screen.findByRole("status")).toHaveTextContent("You joined Gamma Works.");
   expect(fake.invitationRows[0].state).toBe("accepted");
 });
 
 test("an invite past its expiry is refused as expired", async () => {
   const fake = withInvite("pending", undefined, "2026-11-01T09:00:00.000Z");
-  window.history.replaceState(null, "", "/auth/invitation#token=tok_inv_9");
-  await renderSignedIn(fake, () => <AcceptInvitation />);
+  await join(fake);
 
   expect(await screen.findByRole("alert")).toHaveTextContent("This invitation has expired. Ask for a new one.");
   expect(fake.invitationRows[0].state).toBe("pending");
@@ -75,9 +86,8 @@ test("an invite past its expiry is refused as expired", async () => {
 
 test("an invite that was taken back says so", async () => {
   const fake = withInvite("revoked");
-  window.history.replaceState(null, "", "/auth/invitation#token=tok_inv_9");
-  await renderSignedIn(fake, () => <AcceptInvitation />);
+  await join(fake);
 
   expect(await screen.findByRole("alert")).toHaveTextContent("This invitation is not valid.");
-  await waitFor(() => expect(screen.queryByRole("button", { name: "Continue" })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Open workspace" })).toBeNull());
 });

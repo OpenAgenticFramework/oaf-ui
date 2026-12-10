@@ -135,3 +135,18 @@ test("once limited to a domain, sign-up from another domain is refused and from 
 test("domains are split on commas and lines, lowercased, and not repeated", () => {
   expect(parseDomains(" A.com,b.org\n\na.com  c.net ")).toEqual(["a.com", "b.org", "c.net"]);
 });
+
+test("the operator keeps workspace creation to themselves, saved on its own", async () => {
+  const fake = operator();
+  await renderSignedIn(fake, () => <SignUpPolicy />);
+  const user = userEvent.setup();
+
+  expect(await screen.findByRole("radio", { name: "Anyone signed in" })).toBeChecked();
+  await user.click(screen.getByRole("radio", { name: "Only the server operator" }));
+  await user.click(screen.getByRole("button", { name: "Save who can create workspaces" }));
+
+  expect(await screen.findByRole("status")).toHaveTextContent("Saved.");
+  expect(fake.requestsTo("/v1/operator/workspace-creation", "PUT").map((r) => r.body)).toEqual([{ mode: "operator" }]);
+  expect(fake.workspaceCreation).toBe("operator");
+  expect(fake.requestsTo("/v1/operator/sign-up-policy", "PUT")).toEqual([]);
+});

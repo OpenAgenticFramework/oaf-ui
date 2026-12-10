@@ -1,0 +1,66 @@
+{
+  "en": {
+    "workspaces": {
+      "create": {
+        "title": "Create a workspace",
+        "body": "A new, empty workspace that you own. Your other workspaces stay as they are.",
+        "name": "Workspace name",
+        "submit": "Create workspace",
+        "cancel": "Cancel",
+        "setting_up": "{name} is being set up. It will appear in the workspace list in a moment."
+      },
+      "join": {
+        "invited": "You have been invited to join a workspace.",
+        "note": "Joining adds it to your workspace list. Your other workspaces stay as they are.",
+        "submit": "Join workspace",
+        "joined": "You joined {name}.",
+        "joined_unnamed": "You joined the workspace.",
+        "open": "Open workspace"
+      },
+      "invite": {
+        "title": "Invite people to {name}",
+        "button": "Invite people"
+      },
+      "policy": {
+        "title": "Who can create workspaces",
+        "intro": "People signed in to this server can create workspaces of their own. Sign-up is not affected: an invited person joins the workspace that invited them.",
+        "anyone": "Anyone signed in",
+        "operator": "Only the server operator",
+        "save": "Save who can create workspaces",
+        "saved": "Saved."
+      }
+    }
+  },
+  "es": {
+    "workspaces": {
+      "create": {
+        "title": "Crear un espacio de trabajo",
+        "body": "Un espacio de trabajo nuevo y vacío del que eres propietario. Tus otros espacios de trabajo no cambian.",
+        "name": "Nombre del espacio de trabajo",
+        "submit": "Crear espacio de trabajo",
+        "cancel": "Cancelar",
+        "setting_up": "{name} se está preparando. Aparecerá en la lista de espacios de trabajo en un momento."
+      },
+      "join": {
+        "invited": "Te invitaron a unirte a un espacio de trabajo.",
+        "note": "Al unirte, se agrega a tu lista de espacios de trabajo. Tus otros espacios de trabajo no cambian.",
+        "submit": "Unirme al espacio de trabajo",
+        "joined": "Te uniste a {name}.",
+        "joined_unnamed": "Te uniste al espacio de trabajo.",
+        "open": "Abrir el espacio de trabajo"
+      },
+      "invite": {
+        "title": "Invitar personas a {name}",
+        "button": "Invitar personas"
+      },
+      "policy": {
+        "title": "Quién puede crear espacios de trabajo",
+        "intro": "Las personas que iniciaron sesión en este servidor pueden crear sus propios espacios de trabajo. El registro no cambia: una persona invitada se une al espacio de trabajo que la invitó.",
+        "anyone": "Cualquier persona con sesión iniciada",
+        "operator": "Solo el operador del servidor",
+        "save": "Guardar quién puede crear espacios de trabajo",
+        "saved": "Guardado."
+      }
+    }
+  }
+}

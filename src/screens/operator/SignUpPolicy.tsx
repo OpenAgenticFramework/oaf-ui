@@ -8,6 +8,9 @@
  * The domains are bare and lowercase (`example.com`, no `*.`), and an open server with no domains
  * lets every address in, as the service rules it. Anything the service refuses is shown as it words
  * it; the page does not second-guess a domain beyond trimming and lowercasing what was typed.
+ *
+ * Below it, **who can create workspaces** once signed in (`getWorkspaceCreation`,
+ * `updateWorkspaceCreation`): anyone, or only the operator. Saved on its own.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -19,9 +22,15 @@ import { Field, Form, Label } from "../../ds/components/form";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import words from "../../i18n/lazy/workspaces.json";
+
+addCatalogue(words);
 
 type Mode = components["schemas"]["SignUpPolicy"]["signup_mode"];
 const POLICY_KEY = ["operator", "sign-up-policy"] as const;
+type CreationMode = components["schemas"]["WorkspaceCreation"]["mode"];
+const CREATION_KEY = ["operator", "workspace-creation"] as const;
 
 /** One domain a line or comma-separated, as typed; blanks dropped. */
 export function parseDomains(text: string): string[] {
@@ -56,6 +65,7 @@ export default function SignUpPolicy() {
       {policy.isError && <ApiErrorMessage error={asErrorBody(policy.error)} />}
       {!policy.isError && !(policy.data && policy.isFetchedAfterMount) && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
       {policy.data && policy.isFetchedAfterMount && !policy.isError && <PolicyForm initial={policy.data} />}
+      <WorkspaceCreation />
     </Page>
   );
 }
@@ -146,6 +156,92 @@ function PolicyForm({ initial }: { initial: components["schemas"]["SignUpPolicy"
         )}
         <Button type="submit" className="w-fit" disabled={busy}>
           {t("operator.sign_up.save")}
+        </Button>
+      </Form>
+    </section>
+  );
+}
+
+/** Who may create a workspace once signed in. Read fresh, as the sign-up policy is. */
+function WorkspaceCreation() {
+  const client = useApi();
+  const creation = useQuery({
+    queryKey: CREATION_KEY,
+    queryFn: async () => {
+      const { data, error } = await client.GET("/v1/operator/workspace-creation");
+      if (!data) throw error;
+      return data;
+    },
+    refetchOnWindowFocus: false,
+  });
+  if (creation.isError) return <ApiErrorMessage error={asErrorBody(creation.error)} />;
+  if (!(creation.data && creation.isFetchedAfterMount)) return null;
+  return <CreationForm initial={creation.data.mode} />;
+}
+
+function CreationForm({ initial }: { initial: CreationMode }) {
+  const t = useT();
+  const client = useApi();
+  const queryClient = useQueryClient();
+  const [mode, setMode] = useState<CreationMode>(initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiErrorBody | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    setSaved(false);
+    try {
+      const { data, error: refused } = await client.PUT("/v1/operator/workspace-creation", { body: { mode } });
+      if (!data) throw refused;
+      queryClient.setQueryData(CREATION_KEY, data);
+      setSaved(true);
+    } catch (thrown) {
+      setError(asErrorBody(thrown));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="grid gap-3 rounded-lg border border-border bg-surface p-4" aria-labelledby="workspace-creation">
+      <h2 id="workspace-creation" className="text-base font-semibold">
+        {t("workspaces.policy.title")}
+      </h2>
+      <p className="text-sm text-fg-muted">{t("workspaces.policy.intro")}</p>
+      {error && <ApiErrorMessage error={error} />}
+      <Form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!busy) void save();
+        }}
+      >
+        <fieldset className="grid gap-2" disabled={busy}>
+          <legend className="sr-only">{t("workspaces.policy.title")}</legend>
+          {(["anyone", "operator"] as const).map((m) => (
+            <div key={m} className="flex items-center gap-2">
+              <input
+                type="radio"
+                id={`workspace-creation-${m}`}
+                name="workspace-creation"
+                checked={mode === m}
+                onChange={() => {
+                  setMode(m);
+                  setSaved(false);
+                }}
+              />
+              <Label htmlFor={`workspace-creation-${m}`}>{t(`workspaces.policy.${m}`)}</Label>
+            </div>
+          ))}
+        </fieldset>
+        {saved && (
+          <p role="status" className="text-sm text-fg">
+            {t("workspaces.policy.saved")}
+          </p>
+        )}
+        <Button type="submit" className="w-fit" disabled={busy}>
+          {t("workspaces.policy.save")}
         </Button>
       </Form>
     </section>

@@ -2241,6 +2241,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/workspaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create My Workspace */
+        post: operations["createMyWorkspace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/members": {
         parameters: {
             query?: never;
@@ -2989,6 +3006,24 @@ export interface paths {
         /** Get Installation Version */
         get: operations["getInstallationVersion"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operator/workspace-creation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Workspace Creation */
+        get: operations["getWorkspaceCreation"];
+        /** Update Workspace Creation */
+        put: operations["updateWorkspaceCreation"];
         post?: never;
         delete?: never;
         options?: never;
@@ -6857,6 +6892,8 @@ export interface components {
              * @enum {string}
              */
             language: "en" | "es";
+            /** May Create Workspace */
+            may_create_workspace: boolean;
             /** Membership Id */
             membership_id: string;
             /** Name */
@@ -12248,6 +12285,32 @@ export interface components {
              * @enum {string}
              */
             state: "setting_up" | "active";
+        };
+        /**
+         * WorkspaceCreate
+         * @description ``createMyWorkspace``'s body. ``name`` is trimmed, then 1 to 200 characters; ``language``
+         *     is the workspace's default language, the caller's own when absent.
+         */
+        WorkspaceCreate: {
+            /** Language */
+            language?: ("en" | "es") | null;
+            /** Name */
+            name: string;
+        };
+        /**
+         * WorkspaceCreation
+         * @description ``getWorkspaceCreation``'s and ``updateWorkspaceCreation``'s body and response: who may
+         *     create a workspace once signed in. ``anyone`` (the default) lets every signed-in person create
+         *     one; ``operator`` keeps it to the installation operator. Sign-up is not affected: the sign-up
+         *     policy still decides who may make an account, and an account made by sign-up still gets its
+         *     own workspace unless it came through an invitation.
+         */
+        WorkspaceCreation: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "anyone" | "operator";
         };
         /**
          * WorkspaceRunCap
@@ -18409,6 +18472,48 @@ export interface operations {
             };
         };
     };
+    createMyWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyMembership"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     listMembers: {
         parameters: {
             query?: {
@@ -20443,6 +20548,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InstallationVersion"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getWorkspaceCreation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceCreation"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateWorkspaceCreation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkspaceCreation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceCreation"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */

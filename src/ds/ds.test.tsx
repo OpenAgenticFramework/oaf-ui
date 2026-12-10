@@ -197,7 +197,7 @@ describe("design system", () => {
     const { view } = await renderShell(new FakeApi({ publisher: false }), <p>page</p>);
     const nav = screen.getByRole("navigation", { name: "Main" });
     expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual([
-      "Home", "Agents", "Workflows", "Runs", "Connections", "Templates", "People", "Settings",
+      "Home", "Agents", "Workflows", "Runs", "Connections", "Templates", "People", "Invite people", "Settings",
     ]);
     view.unmount();
     await renderShell(new FakeApi({ publisher: true }), <p>page</p>);
@@ -217,6 +217,35 @@ describe("design system", () => {
     await waitFor(() => expect(fake.requestsTo("/v1/auth/switch")).toHaveLength(1));
     await waitFor(() => expect(fake.requestsTo("/v1/tenant").length).toBeGreaterThan(before));
     await waitFor(() => expect(screen.queryByRole("link", { name: "Buyers" })).toBeNull());
+  });
+});
+
+describe("creating a workspace", () => {
+  test("Create workspace in the switcher makes one the person owns and switches into it", async () => {
+    const fake = new FakeApi();
+    await renderShell(fake, <p>page</p>);
+    await act(async () => {
+      await userEvent.click(screen.getByRole("combobox", { name: "Workspace" }));
+    });
+    await userEvent.click(await screen.findByRole("option", { name: "Create workspace…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Create a workspace" });
+    await userEvent.type(within(dialog).getByLabelText("Workspace name"), "  Side Project ");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Create workspace" }));
+
+    await waitFor(() => expect(fake.requestsTo("/v1/me/workspaces", "POST").map((r) => r.body)).toEqual([{ name: "Side Project", language: "en" }]));
+    await waitFor(() => expect(fake.requestsTo("/v1/auth/switch", "POST").at(-1)?.body).toEqual({ membership_id: "mem_new_4" }));
+    expect(fake.memberships.at(-1)).toMatchObject({ workspace_name: "Side Project", role: "owner" });
+  });
+
+  test("when the operator keeps workspace creation, the switcher does not offer it", async () => {
+    const fake = new FakeApi();
+    fake.workspaceCreation = "operator";
+    await renderShell(fake, <p>page</p>);
+    await act(async () => {
+      await userEvent.click(screen.getByRole("combobox", { name: "Workspace" }));
+    });
+    expect(await screen.findByRole("option", { name: "Beta Labs" })).toBeVisible();
+    expect(screen.queryByRole("option", { name: "Create workspace…" })).toBeNull();
   });
 });
 

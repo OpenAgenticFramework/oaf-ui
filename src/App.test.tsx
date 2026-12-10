@@ -10,6 +10,7 @@
  * and leave its one-time token sitting in the address bar.
  */
 import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { StrictMode, Suspense } from "react";
 import { expect, test } from "vitest";
 import { PREFETCHED_ROUTES, prefetchRoutes, Providers, Routes, ShellRoutes } from "./App";
@@ -103,14 +104,15 @@ test("the reset link as oaf-api mails it reaches the new-password form", async (
   await waitFor(() => expect(window.location.hash).toBe(""));
 });
 
-test("an invite link opened signed in joins the workspace", async () => {
+test("an invite link opened signed in offers the workspace, and joins it when asked", async () => {
   const fake = new FakeApi();
   fake.invitationRows.push({ invitation_id: "inv_r", email: fake.me.email, role: "viewer", team_ids: [], state: "pending", expires_at: "2026-12-15T09:00:00.000Z", token: "tok_r" });
   window.history.replaceState(null, "", "/auth/invitation#token=tok_r");
 
   await signedIn(fake, "/auth/invitation");
 
-  expect(await screen.findByText("You have joined the workspace.")).toBeVisible();
+  await userEvent.click(await screen.findByRole("button", { name: "Join workspace" }));
+  expect(await screen.findByText("You joined Invited workspace.")).toBeVisible();
   expect(fake.invitationRows[0].state).toBe("accepted");
 });
 

@@ -44,7 +44,7 @@ test("an invited person is told there is no workspace of their own", async () =>
 
   renderScreen(fake, () => <VerifyEmail />);
 
-  expect(await screen.findByText("You can sign in to the workspace that invited you")).toBeVisible();
+  expect(await screen.findByText("You have joined the workspace that invited you. Sign in to open it.")).toBeVisible();
 });
 
 test("a used or expired link says so by the API's message, with nothing to retry", async () => {

@@ -1049,6 +1049,7 @@ export class FakeApi {
       membership_id: "mem_1",
       is_operator: false,
       two_factor_enrolled: true,
+      may_create_workspace: true,
     };
     this.accounts.set(this.me.email, { password: FAKE_PASSWORD, name: this.me.name, verified: true });
   }
@@ -1085,6 +1086,8 @@ export class FakeApi {
   }[] = [];
   /** The sign-up domains `getSignUpPolicy` answers with; the mode is `signInOptions.sign_up`. */
   signUpDomains: string[] = [];
+  /** The operator's workspace-creation setting (`getWorkspaceCreation`). */
+  workspaceCreation: "anyone" | "operator" = "anyone";
 
   /** Plants an invitation, optionally bound to the address it was sent to. */
   issueInvitation(token: string, email: string | null = null): void {
@@ -1986,13 +1989,16 @@ export class FakeApi {
     if (setupRoute) return setupRoute;
 
     if (req.method === "GET" && p === "/v1/me") {
-      return json({ ...this.me, membership_id: membershipId }, 200, { etag: `"me-${this.me.name}-${this.me.theme}"` });
+      // The operator's setting decides, as the service's `oaf.may_create_workspace()` does.
+      const mayCreate = this.me.may_create_workspace && (this.workspaceCreation === "anyone" || this.me.is_operator);
+      return json({ ...this.me, membership_id: membershipId, may_create_workspace: mayCreate }, 200, { etag: `"me-${this.me.name}-${this.me.theme}"` });
     }
     if (req.method === "PATCH" && p === "/v1/me") {
       this.me = { ...this.me, ...(req.body as Partial<FakeMe>) };
       return json(this.me);
     }
     if (req.method === "GET" && p === "/v1/me/memberships") return this.listMemberships(req);
+    if (req.method === "POST" && p === "/v1/me/workspaces") return this.createMyWorkspace(req);
     if (req.method === "GET" && p === "/v1/tenant") return json(this.tenants[membershipId]);
     if (req.method === "GET" && p === "/v1/roles") {
       return json(Object.entries(ROLE_ACTIONS).map(([role, actions]) => ({ role, actions })));
@@ -4041,6 +4047,19 @@ export class FakeApi {
     return membership;
   }
 
+  /** `createMyWorkspace`: a new workspace the caller owns, active at once (the fake keys nothing). */
+  private createMyWorkspace(req: RecordedRequest): Response {
+    if (this.workspaceCreation === "operator" && !this.me.is_operator) return errorResponse(403, "auth.operator_required");
+    const name = ((req.body as { name?: unknown } | undefined)?.name ?? "").toString().trim();
+    if (!name || name.length > 200) return errorResponse(422, "request.validation");
+    const n = this.memberships.length + 1;
+    const membership = `mem_new_${n}`;
+    const row: FakeMembership = { membership_id: membership, workspace_name: name, role: "owner", state: "active" };
+    this.memberships = [...this.memberships, row];
+    this.tenants[membership] = { id: `ten_new_${n}`, name, state: "active", kind: "standard", is_publisher: false, has_parent: false, purge_after: null };
+    return json(row, 201);
+  }
+
   /** Password changes received (`changePassword`), so a test can assert what was sent. */
   readonly passwordChanges: { current_password: string; new_password: string; code?: string | null }[] = [];
 
@@ -4081,6 +4100,13 @@ export class FakeApi {
 
   private routeInvitations(req: RecordedRequest, path: string): Response | null {
     const call = `${req.method} ${path}`;
+    if (call === "GET /v1/operator/workspace-creation") return json({ mode: this.workspaceCreation });
+    if (call === "PUT /v1/operator/workspace-creation") {
+      const mode = (req.body as { mode?: unknown } | undefined)?.mode;
+      if (mode !== "anyone" && mode !== "operator") return errorResponse(422, "request.validation");
+      this.workspaceCreation = mode;
+      return json({ mode });
+    }
     if (call === "GET /v1/operator/sign-up-policy") return json({ signup_mode: this.signInOptions.sign_up, signup_email_domains: this.signUpDomains });
     if (call === "PUT /v1/operator/sign-up-policy") {
       const body = req.body as { signup_mode?: unknown; signup_email_domains?: unknown } | undefined;

@@ -6,20 +6,31 @@
  * the link `createInvitation` hands out. Signed out, the same address is the sign-up form with the
  * token (`SignUp`), which is how a new person joins.
  *
- * The token is spent once, on arrival, and then taken out of the address bar. It stays in memory, so a
- * failed attempt can be tried again from the page. Joined, the person is
- * moved into the workspace they joined, which is what following an invite means.
+ * Nothing is joined on arrival: the person is offered the workspace and joins it with a button, so
+ * opening a link is never a decision made for them. The token is taken out of the address bar and
+ * kept in memory, so a failed attempt can be tried again from the page. Joining adds the workspace
+ * to the switcher and leaves the person's other workspaces as they were; "Open workspace" then
+ * moves them into it.
  */
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { MEMBERSHIPS_KEY, useApi, useSession } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import words from "../../i18n/lazy/workspaces.json";
 import { redirect } from "../../shell/router";
 import { useLinkToken } from "./signed-out";
+
+addCatalogue(words);
+
+interface Joined {
+  membership: string;
+  name: string | null;
+}
 
 export default function AcceptInvitation() {
   const t = useT();
@@ -27,60 +38,59 @@ export default function AcceptInvitation() {
   const queryClient = useQueryClient();
   const { switchTenant } = useSession();
   const token = useLinkToken("token");
-  const [membership, setMembership] = useState<string | null>(null);
+  const [joined, setJoined] = useState<Joined | null>(null);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
-  const started = useRef(false);
 
   // Kept in memory once read: the address bar no longer holds it, so a failed attempt can be tried
   // again from here without the original link.
   const accept = useCallback(async () => {
     if (token === null) return;
+    setBusy(true);
     setError(null);
     try {
       const { data, error: refused } = await client.POST("/v1/invitations/acceptance", { body: { token } });
       if (!data) throw refused;
       await queryClient.invalidateQueries({ queryKey: MEMBERSHIPS_KEY });
-      setMembership(data.membership_id);
+      // The workspace's name, from the person's own list: the acceptance answers the membership only.
+      const list = await client.GET("/v1/me/memberships", { params: { query: { limit: 100 } } });
+      const row = list.data?.items.find((m) => m.membership_id === data.membership_id);
+      setJoined({ membership: data.membership_id, name: row?.workspace_name ?? null });
     } catch (thrown) {
       setError(asErrorBody(thrown));
+    } finally {
+      setBusy(false);
     }
   }, [client, queryClient, token]);
-
-  useEffect(() => {
-    if (token === null || started.current) return;
-    started.current = true;
-    void accept();
-  }, [accept, token]);
 
   return (
     <Page className="gap-4">
       <PageHeader title={t("auth.invitation.title")} />
       {token === null && <p className="text-sm text-fg-muted">{t("auth.invitation.no_token")}</p>}
-      {error && (
+      {error && <ApiErrorMessage error={error} />}
+      {token !== null && !joined && (
         <>
-          <ApiErrorMessage error={error} />
-          {!membership && (
-            <Button variant="secondary" className="w-fit" onClick={() => void accept()}>
-              {t("auth.invitation.retry")}
-            </Button>
-          )}
+          <p className="text-sm text-fg">{t("workspaces.join.invited")}</p>
+          <p className="text-sm text-fg-muted">{t("workspaces.join.note")}</p>
+          <Button className="w-fit" disabled={busy} onClick={() => void accept()}>
+            {error ? t("auth.invitation.retry") : t("workspaces.join.submit")}
+          </Button>
         </>
       )}
-      {token !== null && !error && !membership && <p className="text-sm text-fg-muted">{t("auth.invitation.working")}</p>}
-      {membership && (
+      {joined && (
         <>
           <p role="status" className="text-sm text-fg">
-            {t("auth.invitation.joined")}
+            {joined.name ? t("workspaces.join.joined", { name: joined.name }) : t("workspaces.join.joined_unnamed")}
           </p>
           <Button
             className="w-fit"
             onClick={() =>
-              void switchTenant(membership)
+              void switchTenant(joined.membership)
                 .then(() => redirect("/"))
                 .catch((thrown: unknown) => setError(asErrorBody(thrown)))
             }
           >
-            {t("auth.invitation.go")}
+            {t("workspaces.join.open")}
           </Button>
         </>
       )}

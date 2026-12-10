@@ -4,7 +4,7 @@
 import { Activity, Bot, Building2, FileStack, Gauge, Home, Mail, PlayCircle, Plug, RadioTower, Settings, ShieldCheck, UserPlus, Users, Workflow, Wrench, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
-  id: "home" | "agents" | "workflows" | "runs" | "connections" | "templates" | "settings" | "buyers" | "health" | "telemetry" | "maintenance" | "run_limits" | "trust_policy" | "sign_up" | "email" | "people";
+  id: "home" | "agents" | "workflows" | "runs" | "connections" | "templates" | "settings" | "buyers" | "health" | "telemetry" | "maintenance" | "run_limits" | "trust_policy" | "sign_up" | "email" | "people" | "invite";
   path: string;
   icon: LucideIcon;
 }
@@ -20,7 +20,7 @@ export interface NavGroup {
  * from the everyday pages.
  *
  * - **Workspace:** the everyday pages, for everyone.
- * - **Admin**, for a workspace's admins and owners: People (inviting), Buyers on a publisher
+ * - **Admin**, for a workspace's admins and owners: People, Invite people (sharing the workspace), Buyers on a publisher
  *   workspace, and Settings. Somebody who is not an admin keeps Settings (and Buyers) at the end of
  *   Workspace instead, with no Admin heading over pages that are mostly not theirs.
  * - **Server**, for the installation operator only: the operator console (the API refuses everybody
@@ -38,7 +38,11 @@ export function navGroups(isPublisher: boolean, isOperator = false, isAdmin = fa
     { id: "templates", path: "/templates", icon: FileStack },
   ];
   const manage: NavItem[] = [];
-  if (isAdmin) manage.push({ id: "people", path: "/settings/people", icon: Users });
+  if (isAdmin) {
+    manage.push({ id: "people", path: "/settings/people", icon: Users });
+    // Sharing the workspace, put where an admin looks for it rather than only inside People.
+    manage.push({ id: "invite", path: "/settings/people/invite", icon: UserPlus });
+  }
   if (isPublisher) manage.push({ id: "buyers", path: "/buyers", icon: Building2 });
   manage.push({ id: "settings", path: "/settings", icon: Settings });
   const groups: NavGroup[] = isAdmin ? [{ id: "workspace", items: workspace }, { id: "admin", items: manage }] : [{ id: "workspace", items: [...workspace, ...manage] }];
