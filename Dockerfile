@@ -4,6 +4,9 @@ RUN corepack enable
 COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
+# The commit this bundle is built from, shown on Platform health (contract M17, 2026-12-10).
+ARG BUILD_COMMIT=dev
+ENV BUILD_COMMIT=${BUILD_COMMIT}
 RUN pnpm build && rm -rf dist/.vite  # the build manifest is for check:bundle-size, not for serving
 
 FROM nginx:1.27-alpine

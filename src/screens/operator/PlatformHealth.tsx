@@ -24,7 +24,7 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { CircleAlert, RefreshCw } from "lucide-react";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
@@ -34,6 +34,10 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT, type Translate } from "../../i18n";
 import { RunnerCheck } from "./RunnerCheck";
+import { lazyRoute } from "../../lazyRoute";
+
+// Loaded with this page, not with the first load (`check:bundle-size`).
+const Versions = lazyRoute(() => import("./Versions"));
 
 export type HealthReport = components["schemas"]["HealthReport"];
 
@@ -95,6 +99,9 @@ export default function PlatformHealth() {
       ) : (
         <Report report={query.data} />
       )}
+      <Suspense fallback={null}>
+        <Versions />
+      </Suspense>
       <RunnerCheck />
     </Page>
   );

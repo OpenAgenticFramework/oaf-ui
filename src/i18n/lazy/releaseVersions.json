@@ -1,0 +1,38 @@
+{
+  "en": {
+    "operator": {
+      "versions": {
+        "title": "Versions",
+        "release": "Release {release}",
+        "no_release": "This server was not told which release it was installed from, so there is nothing to compare.",
+        "intro": "Release pins are what the release names. Running is what each piece says about itself.",
+        "piece": "Piece",
+        "pinned": "Release pin",
+        "running": "Running",
+        "status": "Status",
+        "matches": "Matches the release",
+        "differs": "Differs from the release",
+        "not_reported": "Not reported",
+        "unavailable": "The versions could not be read."
+      }
+    }
+  },
+  "es": {
+    "operator": {
+      "versions": {
+        "title": "Versiones",
+        "release": "Versión {release}",
+        "no_release": "A este servidor no se le indicó desde qué versión se instaló, así que no hay nada que comparar.",
+        "intro": "Lo fijado es lo que nombra la versión. En ejecución es lo que cada pieza dice de sí misma.",
+        "piece": "Pieza",
+        "pinned": "Fijado en la versión",
+        "running": "En ejecución",
+        "status": "Estado",
+        "matches": "Coincide con la versión",
+        "differs": "Distinta de la versión",
+        "not_reported": "Sin informar",
+        "unavailable": "No se pudieron leer las versiones."
+      }
+    }
+  }
+}

@@ -12,6 +12,10 @@ import { cspPreview } from "./e2e/csp/server.ts";
 const cspE2e = process.env.OAF_CSP_E2E === "1";
 
 export default defineConfig({
+  // The commit the bundle is built from, for Platform health's Versions (contract M17, 2026-12-10).
+  // The image build passes it as BUILD_COMMIT; a local build says "dev", which the screen shows as
+  // not reported rather than as a commit.
+  define: { __OAF_UI_COMMIT__: JSON.stringify(process.env.BUILD_COMMIT || "dev") },
   plugins: [react(), tailwindcss(), ...(cspE2e ? [cspPreview(process.env.OAF_CSP_REPORT_FILE ?? "test-results/csp-reports.jsonl")] : [])],
   // scripts/bundle-size.ts reads the manifest to find what the first load fetches.
   build: {
