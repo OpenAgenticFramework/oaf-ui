@@ -2332,7 +2332,6 @@
       "ask_admin": "Pide a un administrador del espacio de trabajo que elija un modelo que pueda usar herramientas."
     },
     "model_picker": {
-      "provider": "Proveedor",
       "model": "Modelo",
       "choose": "Elige un modelo",
       "save": "Usar este modelo",
@@ -2595,6 +2594,11 @@
       "toggle": "Cambiar y publicar sin preguntar",
       "note": "Solo para esta conversación: cambia, prueba y publica sin preguntarte. Una prueba fallida sigue impidiendo publicar.",
       "on_note": "Activado para esta conversación."
+    },
+    "model_line": {
+      "builds_with": "El asistente construye con {model} ({provider}).",
+      "change": "Cambiar modelo",
+      "close": "Cerrar"
     }
   },
   "workflows": {

@@ -92,13 +92,13 @@ test("a provider added from the model step is selected and its models are offere
 
   expect(await screen.findByRole("heading", { name: "Choose the assistant's model" })).toBeVisible();
   const added = fake.providers.find((p) => p.name === "OpenRouter")!;
-  // The provider just added is the one selected, without touching Provider…
-  await waitFor(() => expect(screen.getByRole("combobox", { name: "Provider" })).toHaveTextContent("OpenRouter"));
-  // …and Model offers its models.
+  // A model of the provider just added is the one selected, without touching anything…
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "Model" })).toHaveTextContent("model-1 (OpenRouter)"));
+  // …and the one list offers its models, each with its provider.
   await user.click(screen.getByRole("combobox", { name: "Model" }));
   const offered = (await screen.findAllByRole("option")).map((o) => o.textContent);
-  expect(offered).toEqual(["model-1", "model-2", "model-3"]);
-  await user.click(screen.getByRole("option", { name: "model-2" }));
+  expect(offered).toEqual(["model-1 (OpenRouter)", "model-2 (OpenRouter)", "model-3 (OpenRouter)"]);
+  await user.click(screen.getByRole("option", { name: "model-2 (OpenRouter)" }));
   await user.click(screen.getByRole("button", { name: "Use this model" }));
   await waitFor(() => expect(fake.modelDefaults.assistant_model).toEqual({ provider_id: added.id, model_name: "model-2" }));
 });
@@ -121,7 +121,7 @@ test("while the models of a provider just added are read, the picker says it is 
   expect(screen.queryByText(/None of your providers/)).toBeNull();
   expect(screen.getByText("Loading…")).toBeVisible();
   release();
-  await waitFor(() => expect(screen.getByRole("combobox", { name: "Provider" })).toHaveTextContent("OpenRouter"));
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "Model" })).toHaveTextContent("(OpenRouter)"));
 });
 
 test("a role without provider.manage is told to ask an admin and shown no form", async () => {

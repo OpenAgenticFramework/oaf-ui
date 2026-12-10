@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * Which model the assistant builds with, and a way to change it, where the building happens.
+ *
+ * The picker used to appear only before the assistant was set up (no provider yet, or a model that
+ * cannot use tools). Afterwards the only place to change the model was the Models section of
+ * workspace settings, which nothing in the builder pointed to. So a workspace that added an Ollama
+ * provider later had no way, from the builder, to reach its models.
+ *
+ * Changing it needs `provider.manage`, like every other write of the model defaults. Anybody else
+ * sees the model and no button.
+ */
+import { useQuery } from "@tanstack/react-query";
+import { Suspense, useState } from "react";
+import { useApi, useMyActions } from "../../api/react";
+import { Button } from "../../ds/components/button";
+import { useT } from "../../i18n";
+import { MODEL_DEFAULTS_KEY, modelOptionsQuery } from "../m04/modelOptions";
+import { PROVIDER_MANAGE } from "./assistant";
+import { AssistantModelPicker } from "./AssistantModelPicker";
+import { BuilderModelWarning } from "./BuilderModelWarning";
+
+export function BuilderModelLine() {
+  const t = useT();
+  const client = useApi();
+  const mayManage = useMyActions().has(PROVIDER_MANAGE);
+  const [open, setOpen] = useState(false);
+  const defaults = useQuery({
+    queryKey: MODEL_DEFAULTS_KEY,
+    queryFn: async () => {
+      const { data, error } = await client.GET("/v1/model-defaults");
+      if (!data) throw error;
+      return data;
+    },
+  });
+  const options = useQuery(modelOptionsQuery(client, "tools"));
+  const names = options.data?.names;
+  const model = defaults.data?.assistant_model;
+  // Nothing to say until the default is read, and nothing when there is none: the place shows the
+  // provider form or the picker itself then. The provider's name is waited for too, so the line
+  // does not flash its id; a list that failed to load leaves the id rather than no line at all.
+  if (!model || options.isPending) return null;
+  const provider = names?.get(model.provider_id) ?? model.provider_id;
+  return (
+    <div className="grid gap-2">
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-fg-muted">
+        <span>{t("assistant.model_line.builds_with", { model: model.model_name, provider })}</span>
+        {mayManage && (
+          <Button type="button" variant="link" className="h-auto p-0" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+            {open ? t("assistant.model_line.close") : t("assistant.model_line.change")}
+          </Button>
+        )}
+      </p>
+      {!open && <BuilderModelWarning model={model.model_name} />}
+      {open && (
+        <div className="rounded-lg border border-border bg-surface p-4">
+          <Suspense fallback={<p className="text-sm text-fg-muted">{t("shell.loading")}</p>}>
+            <AssistantModelPicker current={model} onSaved={() => setOpen(false)} />
+          </Suspense>
+        </div>
+      )}
+    </div>
+  );
+}

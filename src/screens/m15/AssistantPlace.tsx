@@ -36,6 +36,7 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
 import { Link, navigate } from "../../shell/router";
 import AssistantNotInstalled, { useAssistantPackage } from "./AssistantNotInstalled";
+import { BuilderModelLine } from "./BuilderModelLine";
 import ModelCannotUseTools from "./ModelCannotUseTools";
 import OnboardingWizard, { BuildChoice, useOfferedSuggestion } from "./OnboardingWizard";
 import ProviderFormGate from "./ProviderFormGate";
@@ -51,7 +52,6 @@ export default function AssistantPlace() {
 }
 
 function ReadyPlace() {
-  const t = useT();
   const profile = useOnboardingProfile();
   // Whether the assistant's own package is here at all (OpenAgenticFramework#725). Read before the
   // wizard is rendered, so a release that cannot run the assistant does not start a conversation
@@ -61,6 +61,29 @@ function ReadyPlace() {
   const [choosing, setChoosing] = useState(false);
   // A conversation "Build an agent" opened is built in the agent builder, where its requests show.
   const started = (conversation: Conversation) => navigate(agentBuilderPath(conversation.id));
+  // Which model the assistant builds with, and a way to change it, above whatever the place shows.
+  return (
+    <div className="grid gap-4">
+      <BuilderModelLine />
+      <ReadyBody choosing={choosing} setChoosing={setChoosing} started={started} profile={profile} assistantPackage={assistantPackage} />
+    </div>
+  );
+}
+
+function ReadyBody({
+  choosing,
+  setChoosing,
+  started,
+  profile,
+  assistantPackage,
+}: {
+  choosing: boolean;
+  setChoosing(v: boolean): void;
+  started(conversation: Conversation): void;
+  profile: ReturnType<typeof useOnboardingProfile>;
+  assistantPackage: ReturnType<typeof useAssistantPackage>;
+}) {
+  const t = useT();
   if (choosing) return <BuildChoice onStarted={started} />;
   if (!profile.completed && !profile.skipped) {
     // `unreadable` keeps the wizard: a refused read of the package list says nothing about this

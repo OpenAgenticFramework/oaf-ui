@@ -2332,7 +2332,6 @@
       "ask_admin": "Ask a workspace admin to pick a model that can use tools."
     },
     "model_picker": {
-      "provider": "Provider",
       "model": "Model",
       "choose": "Choose a model",
       "save": "Use this model",
@@ -2595,6 +2594,11 @@
       "toggle": "Change and publish without asking",
       "note": "For this conversation only: changes, tests and publishes without asking you. A failed test still blocks publishing.",
       "on_note": "On for this conversation."
+    },
+    "model_line": {
+      "builds_with": "The assistant builds with {model} ({provider}).",
+      "change": "Change model",
+      "close": "Close"
     }
   },
   "workflows": {
