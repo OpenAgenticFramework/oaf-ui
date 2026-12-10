@@ -324,7 +324,7 @@ function DraftEditor(props: {
   onUnsaved(dirty: boolean): void;
   canEdit: boolean;
   embedding?: EditorEmbedding;
-  /** The page's action row, where Test run and Publish go; `null` draws them here instead. */
+  /** The page's action row, where Test run and Publish go; nothing is drawn until it exists. */
   actionsSlot?: HTMLElement | null;
 }) {
   const t = useT();
@@ -391,19 +391,20 @@ function DraftEditor(props: {
 
   return (
     <>
-      {/* Test and Publish sit with the page's actions, not only under the canvas (#643): in the
-          page's action row when it is there, so every button is in one row. */}
+      {/* Test and Publish sit with the page's actions, not only under the canvas (#643): at the end
+          of the page's one action row. Drawn only once that row exists (one tick after mount), never
+          inline first: moving them from inline into the portal would remount them and drop an open
+          test-run form or publish prompt. */}
       {!props.embedding &&
         props.canEdit &&
-        (() => {
-          const draftActions = (
-            <div className="flex flex-wrap items-start gap-2" data-testid="workflow-draft-actions">
-              <WorkflowTestRun workflow={props.workflow} sync={sync} />
-              <PublishWithTests workflow={props.workflow} sync={sync} ready className="" />
-            </div>
-          );
-          return props.actionsSlot ? createPortal(draftActions, props.actionsSlot) : draftActions;
-        })()}
+        props.actionsSlot &&
+        createPortal(
+          <div className="flex flex-wrap items-start gap-2" data-testid="workflow-draft-actions">
+            <WorkflowTestRun workflow={props.workflow} sync={sync} />
+            <PublishWithTests workflow={props.workflow} sync={sync} ready className="" />
+          </div>,
+          props.actionsSlot,
+        )}
       <SaveStatus status={draft.status} error={draft.error} onReload={() => setAttempt((n) => n + 1)} />
       {refusal && (
         <p role="alert" className="text-sm text-danger">

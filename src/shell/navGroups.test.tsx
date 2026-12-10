@@ -75,7 +75,7 @@ test("on the People page only People is marked current, not Settings as well", a
   expect(within(nav).getByRole("link", { name: "Settings" })).not.toHaveAttribute("aria-current");
 });
 
-test("the invite link still opens People on the invite form, with People marked current", async () => {
+test("the invite address still opens People on the invite form, with People marked current", async () => {
   const fake = new FakeApi();
   fake.me = { ...fake.me, role: "admin", is_operator: false };
   await shell(fake, "/settings/people/invite");
