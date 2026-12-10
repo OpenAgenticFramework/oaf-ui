@@ -11,6 +11,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { FAKE_CURRENT_GENERATION, FakeApi } from "../../api/fake";
+import { migrationTestsRefusal, type MigrationTests } from "../../api/fake.workflows";
 import { renderSignedIn } from "../harness";
 import VersionsPanel from "../m06/VersionsPanel";
 import { WorkflowVersions } from "../m08/WorkflowVersions";
@@ -96,18 +97,26 @@ test("tests_started_reads_as_running_and_failing_tests_can_then_be_overridden_wi
   const user = userEvent.setup();
   const fake = new FakeApi();
   const { agent, panel } = publishedAgent(fake);
-  // The first call starts the tests on a candidate: said as running, not as a failure.
-  fake.agentMigrationRefusal = { status: 409, code: "agent.tests_failed", details: { failing_tests: ["tst_1"], snapshot_id: "snap_1", tests_started: true } };
+  fake.agentMigrationTests = { tests: ["tst_1", "tst_2"], failing: ["tst_1"], state: "not_run" };
   await renderSignedIn(fake, panel);
+  const calls = () => fake.requestsTo(`/v1/agents/${agent.id}/versions/1/migrate`, "POST");
+  const running = "The tests are running on the current release. Try again in a minute to see if they passed.";
 
+  // The first call starts the tests on a candidate: said as running, not as a failure.
   await user.click(within(await row(1)).getByRole("button", { name: "Move to the current release" }));
   await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Move to the current release" }));
-  expect(await screen.findByText("The tests are running on the current release. Try again in a minute to see if they passed.")).toBeVisible();
+  expect(await screen.findByText(running)).toBeVisible();
   expect(screen.queryByRole("list", { name: "Failing tests" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Move anyway" })).toBeNull();
 
-  // Tried again once they finished, one failed: now the override is offered.
-  fake.agentMigrationRefusal = { status: 409, code: "agent.tests_failed", details: { failing_tests: ["tst_1"] } };
+  // Still running: tried again, still running, nothing made.
+  await user.click(screen.getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(calls()).toHaveLength(2));
+  expect(await screen.findByText(running)).toBeVisible();
+  expect(fake.agentVersions.get(agent.id)).toHaveLength(1);
+
+  // They finished and one failed: now the override is offered.
+  fake.agentMigrationTests.state = "done";
   await user.click(screen.getByRole("button", { name: "Try again" }));
   const dialog = await screen.findByRole("dialog", { name: "The tests did not pass on the current release" });
   expect(within(within(dialog).getByRole("list", { name: "Failing tests" })).getByText("tst_1")).toBeVisible();
@@ -115,14 +124,44 @@ test("tests_started_reads_as_running_and_failing_tests_can_then_be_overridden_wi
   // A reason is required before it goes ahead.
   await user.click(within(dialog).getByRole("button", { name: "Move anyway" }));
   expect(await within(dialog).findByText("Give a reason to move anyway.")).toBeVisible();
-  expect(fake.requestsTo(`/v1/agents/${agent.id}/versions/1/migrate`, "POST")).toHaveLength(2);
+  expect(calls()).toHaveLength(3);
 
   await user.type(within(dialog).getByLabelText("Why move anyway?"), "Known flaky check");
   await user.click(within(dialog).getByRole("button", { name: "Move anyway" }));
   expect(await within(dialog).findByText(/Version 2 was made from version 1/)).toBeVisible();
-  const sent = fake.requestsTo(`/v1/agents/${agent.id}/versions/1/migrate`, "POST");
-  expect(sent.at(-1)!.body).toEqual({ override_failing_tests: { reason: "Known flaky check" } });
+  expect(calls().at(-1)!.body).toEqual({ override_failing_tests: { reason: "Known flaky check" } });
   expect(fake.lastAgentMigration?.reason).toBe("Known flaky check");
+});
+
+test("the_fake_honours_an_override_only_once_the_tests_have_outcomes_and_some_failed", () => {
+  const tests: MigrationTests = { tests: ["tst_1"], failing: ["tst_1"], state: "not_run" };
+  // Never run, or still running: refused as started, whatever the reason.
+  expect(migrationTestsRefusal(tests, "a reason")).toMatchObject({ tests_started: true });
+  expect(tests.state).toBe("running");
+  expect(migrationTestsRefusal(tests, "a reason")).toMatchObject({ tests_started: true });
+  // Done with a failure: refused without a reason, through with one.
+  tests.state = "done";
+  expect(migrationTestsRefusal(tests, null)).toEqual({ failing_tests: ["tst_1"], snapshot_id: "tsnap_migration" });
+  expect(migrationTestsRefusal(tests, "a reason")).toBeNull();
+  // Done and all passed: through. No tests at all: through.
+  expect(migrationTestsRefusal({ tests: ["tst_1"], failing: [], state: "done" }, null)).toBeNull();
+  expect(migrationTestsRefusal({ tests: [], failing: [], state: "not_run" }, null)).toBeNull();
+});
+
+test("an_unrelated_refusal_whose_code_merely_ends_alike_is_shown_as_itself", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const { panel } = publishedAgent(fake);
+  fake.agentMigrationRefusal = { status: 409, code: "knowledge.migration_refused", details: { missing: [{ kind: "tool", name: "web.fetch" }] } };
+  await renderSignedIn(fake, panel);
+  await user.click(within(await row(1)).getByRole("button", { name: "Move to the current release" }));
+  const dialog = await screen.findByRole("dialog");
+  await user.click(within(dialog).getByRole("button", { name: "Move to the current release" }));
+  const alert = await within(dialog).findByRole("alert");
+  // Not read as missing pieces: the app's own text for a code it has no words for.
+  expect(within(dialog).queryByRole("list", { name: /These are missing/ })).toBeNull();
+  expect(alert).not.toHaveTextContent("web.fetch");
+  expect(alert).toHaveTextContent(/Something went wrong|reference/i);
 });
 
 test("another_persons_edit_lock_is_shown_by_its_key", async () => {
@@ -198,4 +237,8 @@ test("only_the_two_refusals_it_understands_are_read_as_gaps_or_failing_tests", (
   expect(testsStartedOf(body("agent.tests_failed", { failing_tests: [], tests_started: true }))).toBe(true);
   expect(testsStartedOf(body("agent.tests_failed", { failing_tests: ["a"] }))).toBe(false);
   expect(testsStartedOf(body("agent.migration_refused", { tests_started: true }))).toBe(false);
+  // Exact codes only: one that merely ends alike is some other refusal.
+  expect(missingOf(body("knowledge.migration_refused", { missing: [{ kind: "tool", name: "x" }] }))).toBeNull();
+  expect(failingOf(body("agent_test.tests_failed", { failing_tests: ["a"] }))).toBeNull();
+  expect(testsStartedOf(body("run.tests_failed", { tests_started: true }))).toBe(false);
 });

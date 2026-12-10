@@ -75,6 +75,29 @@ export const FAKE_NODE_KINDS = catalogue as unknown as NodeKind[];
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
+/**
+ * A target's tests on a migration candidate, as the service runs them (OpenAgenticFramework#35):
+ * the first call starts them and is refused with `tests_started`; every call while they run is
+ * refused the same way, override or not; once `done`, a failing test refuses unless an override
+ * gives a reason, and no failing test lets the migration through.
+ */
+export interface MigrationTests {
+  tests: string[];
+  failing: string[];
+  state: "not_run" | "running" | "done";
+}
+
+/** The `*.tests_failed` details `tests` answers a migration with, or `null` to let it through. */
+export function migrationTestsRefusal(tests: MigrationTests | null, reason: string | null): Record<string, unknown> | null {
+  if (!tests || tests.tests.length === 0) return null;
+  if (tests.state !== "done") {
+    tests.state = "running";
+    return { failing_tests: [...tests.tests], snapshot_id: "tsnap_migration", tests_started: true };
+  }
+  if (tests.failing.length > 0 && !reason) return { failing_tests: [...tests.failing], snapshot_id: "tsnap_migration" };
+  return null;
+}
+
 export class FakeWorkflows {
   readonly rows: Omit<FakeWorkflow, "lock" | "problems">[] = [];
   readonly locks = new Map<string, Lock>();
@@ -91,9 +114,11 @@ export class FakeWorkflows {
   lastRollback: { workflowId: string; version: number } | null = null;
   /**
    * `migrateWorkflowGeneration` (OpenAgenticFramework#35): a refusal every migration answers with
-   * (a `*.tests_failed` one is lifted by an override reason), and the last migration accepted.
+   * (never lifted by an override), the workflow's tests on the candidate (`MigrationTests`), and
+   * the last migration accepted.
    */
   migrationRefusal: { status: number; code: string; details?: Record<string, unknown> } | null = null;
+  migrationTests: MigrationTests | null = null;
   lastMigration: { workflowId: string; version: number; made: number; reason: string | null } | null = null;
   /** Every graph a draft save accepted, by workflow id, oldest first. */
   readonly saves = new Map<string, WorkflowGraph[]>();
@@ -449,7 +474,9 @@ export class FakeWorkflows {
     if (!source) return h.error(404, "workflow.version_not_found");
     const reason = (req.body as { override_failing_tests?: { reason?: string } } | undefined)?.override_failing_tests?.reason ?? null;
     const refusal = this.migrationRefusal;
-    if (refusal && !(refusal.code.endsWith(".tests_failed") && reason && !refusal.details?.tests_started)) return h.error(refusal.status, refusal.code, refusal.details ?? {});
+    if (refusal) return h.error(refusal.status, refusal.code, refusal.details ?? {});
+    const tests = migrationTestsRefusal(this.migrationTests, reason);
+    if (tests) return h.error(409, "workflow.tests_failed", tests);
     const number = (this.versions.get(id)?.at(-1)?.version ?? 0) + 1;
     const made: FakeWorkflowVersion = {
       ...clone(source),

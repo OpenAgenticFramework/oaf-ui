@@ -11,7 +11,7 @@ import { FakeConnections, type FakeTarget } from "./fake.connections";
 import { FakeNotifications, NOTIFICATION_SETTINGS_MANAGE } from "./fake.notifications";
 import { FakeWorkflowAssistant } from "./fake.workflowAssistant";
 import { FakeWorkflowSamples } from "./fake.workflowSamples";
-import { FakeWorkflows } from "./fake.workflows";
+import { FakeWorkflows, migrationTestsRefusal, type MigrationTests } from "./fake.workflows";
 import type { ScriptEntry } from "./fake.workflowRuns";
 import { checkValue } from "../screens/m08/schemaCheck";
 import { newId } from "./ids";
@@ -812,10 +812,12 @@ export class FakeApi {
   /** The last `rollbackAgent` answered, for a test to read. */
   lastAgentRollback: { agentId: string; version: number } | null = null;
   /**
-   * `migrateAgentGeneration` (OpenAgenticFramework#35): a refusal every migration answers with (a
-   * `*.tests_failed` one is lifted by an override reason), and the last migration accepted.
+   * `migrateAgentGeneration` (OpenAgenticFramework#35): a refusal every migration answers with
+   * (never lifted by an override), the agent's tests on the candidate (`MigrationTests`), and the
+   * last migration accepted.
    */
   agentMigrationRefusal: { status: number; code: string; details?: Record<string, unknown> } | null = null;
+  agentMigrationTests: MigrationTests | null = null;
   lastAgentMigration: { agentId: string; version: number; made: number; reason: string | null } | null = null;
   /** What pins one of an agent's versions (`agent.referenced`'s `details.referrers`). */
   readonly agentReferrers = new Map<string, { kind: string; id: string; version: number }[]>();
@@ -3030,7 +3032,9 @@ export class FakeApi {
     if (!source) return errorResponse(404, "agent.version_not_found");
     const reason = (req.body as { override_failing_tests?: { reason?: string } } | undefined)?.override_failing_tests?.reason ?? null;
     const refusal = this.agentMigrationRefusal;
-    if (refusal && !(refusal.code.endsWith(".tests_failed") && reason && !refusal.details?.tests_started)) return errorResponse(refusal.status, refusal.code, {}, refusal.details ?? {});
+    if (refusal) return errorResponse(refusal.status, refusal.code, {}, refusal.details ?? {});
+    const tests = migrationTestsRefusal(this.agentMigrationTests, reason);
+    if (tests) return errorResponse(409, "agent.tests_failed", {}, tests);
     const number = (this.agentVersions.get(id)?.at(-1)?.version ?? 0) + 1;
     const made = { ...structuredClone(source), version: number, created_at: this.clock(), created_by: this.me.user_id };
     // Not in the pinned document's `FrozenAgent` yet (OpenAgenticFramework#34).

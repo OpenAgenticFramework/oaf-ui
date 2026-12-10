@@ -49,11 +49,15 @@ export interface MissingPiece {
   detail?: string;
 }
 
+/** The two refusals this dialog reads, by their exact codes (M06 and M08 section 5). */
+const MIGRATION_REFUSED = new Set(["agent.migration_refused", "workflow.migration_refused"]);
+const TESTS_FAILED = new Set(["agent.tests_failed", "workflow.tests_failed"]);
+
 const KINDS = new Set(["engine", "setting", "package", "tool", "quick_agent"]);
 
 /** The gaps a `*.migration_refused` refusal lists, or `null` for any other answer. */
 export function missingOf(error: ApiErrorBody | null): MissingPiece[] | null {
-  if (!error || !error.error.code.endsWith(".migration_refused")) return null;
+  if (!error || !MIGRATION_REFUSED.has(error.error.code)) return null;
   const listed = (error.error.details as Record<string, unknown> | undefined)?.missing;
   if (!Array.isArray(listed)) return [];
   return listed.flatMap((item): MissingPiece[] => {
@@ -66,14 +70,14 @@ export function missingOf(error: ApiErrorBody | null): MissingPiece[] | null {
 
 /** The failing test ids a `*.tests_failed` refusal names, or `null` for any other answer. */
 export function failingOf(error: ApiErrorBody | null): string[] | null {
-  if (!error || !error.error.code.endsWith(".tests_failed")) return null;
+  if (!error || !TESTS_FAILED.has(error.error.code)) return null;
   const ids = (error.error.details as Record<string, unknown> | undefined)?.failing_tests;
   return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string") : [];
 }
 
 /** Whether a `*.tests_failed` refusal says the tests were only just started on the candidate. */
 export function testsStartedOf(error: ApiErrorBody | null): boolean {
-  if (!error || !error.error.code.endsWith(".tests_failed")) return false;
+  if (!error || !TESTS_FAILED.has(error.error.code)) return false;
   return (error.error.details as Record<string, unknown> | undefined)?.tests_started === true;
 }
 
