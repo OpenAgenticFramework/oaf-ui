@@ -36,6 +36,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, CheckCircle2, CircleAlert, FilePen, LoaderCircle, Pencil } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
 import { hasUnpublishedChanges } from "../../api/liveVersion";
@@ -152,6 +153,9 @@ export default function WorkflowEditor({
   // read-only: the read-only canvas shows the last saved revision, not what they were looking at.
   const [unsaved, setUnsaved] = useState(false);
   const [discarded, setDiscarded] = useState(false);
+  // Where the draft's Test run and Publish are drawn: the end of the page's one action row, so the
+  // page has a single row of buttons rather than two (the draft editor owns their state).
+  const [draftActionsSlot, setDraftActionsSlot] = useState<HTMLElement | null>(null);
   const isEditing = lock.state.kind === "editing";
   // Read-only, the builder's reload is a fresh read of the workflow (editing, `DraftEditor` does it).
   const reloadKey = embedding?.reloadKey;
@@ -261,11 +265,10 @@ export default function WorkflowEditor({
               <ChangeWithAssistantButton target={{ kind: "workflow", id: workflow.id }} />
               {published && actions.has(WORKFLOW_PUBLISH) && <StopWorkflow workflow={workflow} onStopped={reread} />}
               {canEdit && <CopyWorkflow workflow={workflow} />}
-              {actions.has(WORKFLOW_DELETE) && !heldByOther && (
-                <span className="ml-auto">
-                  <DeleteWorkflow workflow={workflow} />
-                </span>
-              )}
+              <span className="ml-auto flex flex-wrap items-start gap-2">
+                {actions.has(WORKFLOW_DELETE) && !heldByOther && <DeleteWorkflow workflow={workflow} />}
+                <span ref={setDraftActionsSlot} className="contents" />
+              </span>
             </>
           )}
         </div>
@@ -287,6 +290,7 @@ export default function WorkflowEditor({
           onUnsaved={setUnsaved}
           canEdit={canEdit}
           embedding={embedding}
+          actionsSlot={draftActionsSlot}
         />
       ) : (
         <Workspace
@@ -320,6 +324,8 @@ function DraftEditor(props: {
   onUnsaved(dirty: boolean): void;
   canEdit: boolean;
   embedding?: EditorEmbedding;
+  /** The page's action row, where Test run and Publish go; `null` draws them here instead. */
+  actionsSlot?: HTMLElement | null;
 }) {
   const t = useT();
   const client = useApi();
@@ -385,13 +391,19 @@ function DraftEditor(props: {
 
   return (
     <>
-      {/* Test and Publish sit with the page's actions, not only under the canvas (#643). */}
-      {!props.embedding && props.canEdit && (
-        <div className="flex flex-wrap items-start gap-4" data-testid="workflow-draft-actions">
-          <WorkflowTestRun workflow={props.workflow} sync={sync} />
-          <PublishWithTests workflow={props.workflow} sync={sync} ready className="" />
-        </div>
-      )}
+      {/* Test and Publish sit with the page's actions, not only under the canvas (#643): in the
+          page's action row when it is there, so every button is in one row. */}
+      {!props.embedding &&
+        props.canEdit &&
+        (() => {
+          const draftActions = (
+            <div className="flex flex-wrap items-start gap-2" data-testid="workflow-draft-actions">
+              <WorkflowTestRun workflow={props.workflow} sync={sync} />
+              <PublishWithTests workflow={props.workflow} sync={sync} ready className="" />
+            </div>
+          );
+          return props.actionsSlot ? createPortal(draftActions, props.actionsSlot) : draftActions;
+        })()}
       <SaveStatus status={draft.status} error={draft.error} onReload={() => setAttempt((n) => n + 1)} />
       {refusal && (
         <p role="alert" className="text-sm text-danger">
