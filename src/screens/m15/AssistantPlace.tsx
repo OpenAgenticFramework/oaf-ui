@@ -61,13 +61,7 @@ function ReadyPlace() {
   const [choosing, setChoosing] = useState(false);
   // A conversation "Build an agent" opened is built in the agent builder, where its requests show.
   const started = (conversation: Conversation) => navigate(agentBuilderPath(conversation.id));
-  // Which model the assistant builds with, and a way to change it, above whatever the place shows.
-  return (
-    <div className="grid gap-4">
-      <BuilderModelLine />
-      <ReadyBody choosing={choosing} setChoosing={setChoosing} started={started} profile={profile} assistantPackage={assistantPackage} />
-    </div>
-  );
+  return <ReadyBody choosing={choosing} setChoosing={setChoosing} started={started} profile={profile} assistantPackage={assistantPackage} />;
 }
 
 function ReadyBody({
@@ -115,7 +109,7 @@ function Latest({ onStarted, onNew }: { onStarted(conversation: Conversation): v
   // the open build (OpenAgenticFramework#569).
   const offered = useOfferedSuggestion();
   if (!latest) return <BuildChoice onStarted={onStarted} />;
-  if (!offered) return <Building build={latest} onNew={onNew} />;
+  if (!offered) return <Building build={latest} onNew={onNew} showModel />;
   return (
     <div className="grid gap-6">
       <BuildChoice onStarted={onStarted} />
@@ -124,8 +118,12 @@ function Latest({ onStarted, onNew }: { onStarted(conversation: Conversation): v
   );
 }
 
-/** The person's build in progress, named: back to it in the agent builder, Discard, or a new one. */
-function Building({ build, onNew }: { build: Build; onNew?(): void }) {
+/**
+ * The person's build in progress, named: back to it in the agent builder, Discard, or a new one.
+ * `showModel` puts the assistant's model under the buttons; off when the build choice above it
+ * already shows that line.
+ */
+function Building({ build, onNew, showModel = false }: { build: Build; onNew?(): void; showModel?: boolean }) {
   const t = useT();
   const { i18n } = useTranslation();
   const client = useApi();
@@ -185,6 +183,7 @@ function Building({ build, onNew }: { build: Build; onNew?(): void }) {
           </Button>
         )}
       </div>
+      {showModel && <BuilderModelLine />}
     </section>
   );
 }

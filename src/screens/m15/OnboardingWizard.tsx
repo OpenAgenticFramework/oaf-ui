@@ -36,6 +36,7 @@ import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/buildChoice.json";
 import { navigate } from "../../shell/router";
 import { WORKFLOW_EDIT } from "../m08/workflows";
+import { BuilderModelLine } from "./BuilderModelLine";
 import { AssistantStopped, useConversationEnd } from "./AssistantStopped";
 import SkipLink from "./SkipLink";
 import {
@@ -410,6 +411,7 @@ export function BuildChoice({ onStarted }: { onStarted(conversation: Conversatio
             </Button>
           )}
         </div>
+        <BuilderModelLine />
         {!mayBuild && <p className="text-sm text-fg-muted">{t("assistant.onboarding.agent_not_allowed")}</p>}
       </section>
     </div>
@@ -465,6 +467,7 @@ function BuildHero({
           <ChoiceCard icon={<Workflow aria-hidden className="size-6" />} label={t("assistant.onboarding.build_workflow")} body={t("assistant.build_choice.workflow_body")} bodyId={workflowBody} disabled={busy} onClick={onWorkflow} />
         )}
       </div>
+      <BuilderModelLine centered />
       {!mayBuild && <p className="text-center text-sm text-fg-muted">{t("assistant.onboarding.agent_not_allowed")}</p>}
     </section>
   );
