@@ -37,7 +37,8 @@ export type ChangeTarget = { kind: "agent" | "workflow"; id: string };
 /** The action that lets a person change the target by hand, as `listRoles` names it. */
 const EDIT_ACTION = { agent: "agent.edit", workflow: "workflow.edit" } as const;
 
-export default function ChangeWithAssistantButton({ target }: { target: ChangeTarget }) {
+/** `size` matches the row it sits in: the workflow page's buttons are full size, the agent page's small. */
+export default function ChangeWithAssistantButton({ target, size = "sm" }: { target: ChangeTarget; size?: "sm" | "md" }) {
   const t = useT();
   const client = useApi();
   const actions = useMyActions();
@@ -63,7 +64,7 @@ export default function ChangeWithAssistantButton({ target }: { target: ChangeTa
 
   return (
     <>
-      <Button variant="secondary" size="sm" onClick={() => void start()} disabled={busy}>
+      <Button variant="secondary" size={size} onClick={() => void start()} disabled={busy}>
         <Bot aria-hidden />
         {t("assistant.change_with.button")}
       </Button>

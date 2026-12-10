@@ -46,6 +46,8 @@ function fakeWithManyModels(role: "owner" | "builder" = "owner") {
     Infinity,
   );
   fake.modelDefaults = { ...fake.modelDefaults, assistant_model: { provider_id: openrouter.id, model_name: "anthropic/claude-haiku-5.5" } };
+  // Past onboarding, so Home shows the build choice the line sits under.
+  Object.assign(fake.onboardingProfile(), { completed: true });
   return { fake, ollama, pages };
 }
 
@@ -54,7 +56,12 @@ test("the assistant's model is changed from Home to an Ollama model listed past 
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <Home />);
 
-  expect(await screen.findByText("The assistant builds with anthropic/claude-haiku-5.5 (OpenRouter).")).toBeVisible();
+  const line = await screen.findByText("The assistant builds with anthropic/claude-haiku-5.5 (OpenRouter).");
+  expect(line).toBeVisible();
+  // Under the build cards, not above the page.
+  for (const card of ["Build an agent", "Build a workflow"]) {
+    expect(screen.getByRole("button", { name: card }).compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  }
   await user.click(screen.getByRole("button", { name: "Change model" }));
   const model = await screen.findByRole("combobox", { name: "Model" });
   // Every page was read: the Ollama models are on the second.

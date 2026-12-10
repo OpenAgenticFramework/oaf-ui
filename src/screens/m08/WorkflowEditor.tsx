@@ -153,7 +153,7 @@ export default function WorkflowEditor({
   // read-only: the read-only canvas shows the last saved revision, not what they were looking at.
   const [unsaved, setUnsaved] = useState(false);
   const [discarded, setDiscarded] = useState(false);
-  // Where the draft's Test run and Publish are drawn: the end of the page's one action row, so the
+  // Where the draft's Test run and Publish are drawn: the start of the page's one action row, so the
   // page has a single row of buttons rather than two (the draft editor owns their state).
   const [draftActionsSlot, setDraftActionsSlot] = useState<HTMLElement | null>(null);
   const isEditing = lock.state.kind === "editing";
@@ -254,7 +254,7 @@ export default function WorkflowEditor({
       {(!embedding || offerEdit) && (
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("workflows.editor.actions")}>
           {offerEdit && (
-            <Button size="sm" onClick={() => void lock.edit()}>
+            <Button onClick={() => void lock.edit()}>
               <Pencil aria-hidden />
               {t(published ? "workflows.editor.edit_next_version" : "workflows.editor.edit")}
             </Button>
@@ -262,13 +262,13 @@ export default function WorkflowEditor({
           {!embedding && (
             <>
               {published && <RunNow workflow={workflow} />}
-              <ChangeWithAssistantButton target={{ kind: "workflow", id: workflow.id }} />
+              {/* One row, together, in the order a person reaches for them: the draft's Test run
+                  and Publish, then changing and copying it, then Delete last. */}
+              <span ref={setDraftActionsSlot} className="contents" />
+              <ChangeWithAssistantButton target={{ kind: "workflow", id: workflow.id }} size="md" />
               {published && actions.has(WORKFLOW_PUBLISH) && <StopWorkflow workflow={workflow} onStopped={reread} />}
               {canEdit && <CopyWorkflow workflow={workflow} />}
-              <span className="ml-auto flex flex-wrap items-start gap-2">
-                {actions.has(WORKFLOW_DELETE) && !heldByOther && <DeleteWorkflow workflow={workflow} />}
-                <span ref={setDraftActionsSlot} className="contents" />
-              </span>
+              {actions.has(WORKFLOW_DELETE) && !heldByOther && <DeleteWorkflow workflow={workflow} />}
             </>
           )}
         </div>
@@ -391,7 +391,7 @@ function DraftEditor(props: {
 
   return (
     <>
-      {/* Test and Publish sit with the page's actions, not only under the canvas (#643): at the end
+      {/* Test and Publish sit with the page's actions, not only under the canvas (#643): at the start
           of the page's one action row. Drawn only once that row exists (one tick after mount), never
           inline first: moving them from inline into the portal would remount them and drop an open
           test-run form or publish prompt. */}
@@ -399,7 +399,7 @@ function DraftEditor(props: {
         props.canEdit &&
         props.actionsSlot &&
         createPortal(
-          <div className="flex flex-wrap items-start gap-2" data-testid="workflow-draft-actions">
+          <div className="flex flex-wrap items-center gap-2" data-testid="workflow-draft-actions">
             <WorkflowTestRun workflow={props.workflow} sync={sync} />
             <PublishWithTests workflow={props.workflow} sync={sync} ready className="" />
           </div>,

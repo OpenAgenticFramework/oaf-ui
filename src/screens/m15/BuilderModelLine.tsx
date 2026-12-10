@@ -9,6 +9,9 @@
  * workspace settings, which nothing in the builder pointed to. So a workspace that added an Ollama
  * provider later had no way, from the builder, to reach its models.
  *
+ * It sits under the build buttons, so it reads as a setting of what those buttons start. On Home's
+ * centred cards it is centred with them (`centered`).
+ *
  * Changing it needs `provider.manage`, like every other write of the model defaults. Anybody else
  * sees the model and no button.
  */
@@ -22,7 +25,7 @@ import { PROVIDER_MANAGE } from "./assistant";
 import { AssistantModelPicker } from "./AssistantModelPicker";
 import { BuilderModelWarning } from "./BuilderModelWarning";
 
-export function BuilderModelLine() {
+export function BuilderModelLine({ centered = false }: { centered?: boolean }) {
   const t = useT();
   const client = useApi();
   const mayManage = useMyActions().has(PROVIDER_MANAGE);
@@ -44,8 +47,8 @@ export function BuilderModelLine() {
   if (!model || options.isPending) return null;
   const provider = names?.get(model.provider_id) ?? model.provider_id;
   return (
-    <div className="grid gap-2">
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-fg-muted">
+    <div className={centered ? "grid justify-items-center gap-2 text-center" : "grid gap-2"}>
+      <p className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-fg-muted${centered ? " justify-center" : ""}`}>
         <span>{t("assistant.model_line.builds_with", { model: model.model_name, provider })}</span>
         {mayManage && (
           <Button type="button" variant="link" className="h-auto p-0" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
@@ -55,7 +58,7 @@ export function BuilderModelLine() {
       </p>
       {!open && <BuilderModelWarning model={model.model_name} />}
       {open && (
-        <div className="rounded-lg border border-border bg-surface p-4">
+        <div className="w-full rounded-lg border border-border bg-surface p-4 text-left">
           <Suspense fallback={<p className="text-sm text-fg-muted">{t("shell.loading")}</p>}>
             <AssistantModelPicker current={model} onSaved={() => setOpen(false)} />
           </Suspense>
