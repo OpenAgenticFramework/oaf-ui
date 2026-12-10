@@ -74,6 +74,7 @@ export default function SignUp({ tokenName = "invitation_token" }: { tokenName?:
 
   return (
     <SignedOutFrame title={t(invitation ? "auth.sign_up.invited_title" : "auth.sign_up.title")}>
+      {invitation && <p className="text-sm text-fg-muted">{t("auth.sign_up.invited_note")}</p>}
       {error && <ApiErrorMessage error={error} />}
       <Form
         onSubmit={(e) => {

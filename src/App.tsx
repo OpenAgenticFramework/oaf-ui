@@ -362,6 +362,8 @@ function SignedInPage({ path }: { path: string }) {
   if (path === "/settings/runs") return <RunSettings />;
   // Settings → People (oaf-ui#28): invite people and take invites back, for admins and owners.
   if (path === "/settings/people") return <People />;
+  // Admin → Invite people: the same screen, opened on the invite form.
+  if (path === "/settings/people/invite") return <People focusInvite />;
   // An invite link opened while signed in joins the workspace it is for.
   if (path === "/auth/invitation") return <AcceptInvitation />;
   // Settings → Alerts (P2-10c), for whoever holds `alert.read` (admins and up). Anybody else gets

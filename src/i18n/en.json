@@ -45,7 +45,8 @@
       "not_configured_body": "This server does not send email, so nobody can email you a link. Your administrator can confirm {email} for you.",
       "have_account": "Already have an account?",
       "sign_in": "Sign in",
-      "have_account_invited": "Already have an account? Sign in, then open the invite link again."
+      "have_account_invited": "Already have an account? Sign in, then open the invite link again.",
+      "invited_note": "You'll join the workspace that invited you. No new workspace is made for you."
     },
     "verify": {
       "title": "Confirming your email",
@@ -54,7 +55,7 @@
       "no_token_body": "This page needs the link from your confirmation email.",
       "done_title": "Your email is confirmed",
       "done_body": "You can sign in now.",
-      "invited_body": "You can sign in to the workspace that invited you",
+      "invited_body": "You have joined the workspace that invited you. Sign in to open it.",
       "sign_in": "Sign in",
       "invite_refused_body": "The invite could no longer be used, so you have not joined a workspace. Ask the person who invited you for a new invite."
     },
@@ -85,9 +86,6 @@
     },
     "invitation": {
       "title": "Joining the workspace",
-      "working": "One moment…",
-      "joined": "You have joined the workspace.",
-      "go": "Continue",
       "no_token": "Open the invite link you were sent.",
       "retry": "Try again"
     }
@@ -123,7 +121,8 @@
     "people": "People",
     "group_workspace": "Workspace",
     "group_admin": "Admin",
-    "group_server": "Server"
+    "group_server": "Server",
+    "invite": "Invite people"
   },
   "shell": {
     "skip_to_content": "Skip to content",
@@ -141,7 +140,8 @@
     "logout": "Sign out",
     "logout_everywhere": "Sign out everywhere",
     "loading": "Loading…",
-    "switch_failed": "Could not switch workspace."
+    "switch_failed": "Could not switch workspace.",
+    "create_workspace": "Create workspace…"
   },
   "pages": {
     "home": {

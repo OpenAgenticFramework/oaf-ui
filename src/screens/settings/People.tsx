@@ -17,13 +17,16 @@
  * **Members** lists who is in the workspace, with **Reset password** for anyone ranked below the
  * caller (`createPasswordResetLink`): the service emails a one-time link, or, on a server with no
  * email, hands the link back to pass on, as it does for an invite.
+ *
+ * **Admin → Invite people** (`/settings/people/invite`) opens this same screen on the invite form,
+ * titled with the workspace's name: sharing a workspace is inviting people to it.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy } from "lucide-react";
 import { useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { walkPages } from "../../api/paging";
-import { useApi, useMe } from "../../api/react";
+import { useApi, useMe, useMemberships } from "../../api/react";
 import type { components } from "../../api/schema";
 import { Button } from "../../ds/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../../ds/components/dialog";
@@ -37,9 +40,11 @@ import { useCopy } from "../../ds/patterns/SecretOnce";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/password.json";
+import workspaceWords from "../../i18n/lazy/workspaces.json";
 import { mayInvite } from "./mayInvite";
 
 addCatalogue(words);
+addCatalogue(workspaceWords);
 
 type Invitation = components["schemas"]["InvitationView"];
 type Member = components["schemas"]["Member"];
@@ -53,32 +58,34 @@ const MEMBERS_KEY = ["members", "people"] as const;
 const PAGE = 100;
 
 
-export default function People() {
+export default function People({ focusInvite = false }: { focusInvite?: boolean } = {}) {
   const t = useT();
   const me = useMe();
+  const workspace = useMemberships().find((m) => m.membership_id === me.membership_id)?.workspace_name;
+  const title = focusInvite && workspace ? t("workspaces.invite.title", { name: workspace }) : t("settings.people.title");
   // Invites taken back on this page; a link to one of them is no longer offered.
   const [takenBack, setTakenBack] = useState<readonly string[]>([]);
   if (!mayInvite(me.role)) {
     return (
       <Page className="gap-6">
-        <PageHeader title={t("settings.people.title")} />
+        <PageHeader title={title} />
         <p className="text-sm text-fg-muted">{t("settings.people.admins_only")}</p>
       </Page>
     );
   }
   return (
     <Page className="gap-6">
-      <PageHeader title={t("settings.people.title")} />
+      <PageHeader title={title} />
       <p className="text-sm text-fg-muted">{t("settings.people.intro")}</p>
       {/* Keyed on the membership, so a link made in one workspace is not left on screen in another. */}
-      <InviteForm key={me.membership_id} myRole={me.role as Role} takenBack={takenBack} />
+      <InviteForm key={me.membership_id} myRole={me.role as Role} takenBack={takenBack} focus={focusInvite} />
       <PendingInvites onTakenBack={(id) => setTakenBack((ids) => [...ids, id])} />
       <Members key={`members-${me.membership_id}`} myRole={me.role as Role} myMembership={me.membership_id} />
     </Page>
   );
 }
 
-function InviteForm({ myRole, takenBack }: { myRole: Role; takenBack: readonly string[] }) {
+function InviteForm({ myRole, takenBack, focus }: { myRole: Role; takenBack: readonly string[]; focus: boolean }) {
   const t = useT();
   const client = useApi();
   const queryClient = useQueryClient();
@@ -118,7 +125,7 @@ function InviteForm({ myRole, takenBack }: { myRole: Role; takenBack: readonly s
         }}
       >
         <Field label={t("settings.people.email")}>
-          {(p) => <Input {...p} type="email" autoComplete="off" disabled={busy} value={email} onChange={(e) => setEmail(e.target.value)} />}
+          {(p) => <Input {...p} type="email" autoComplete="off" autoFocus={focus} disabled={busy} value={email} onChange={(e) => setEmail(e.target.value)} />}
         </Field>
         <div className="grid gap-1.5">
           <Label id="people-role-label">{t("settings.people.role")}</Label>

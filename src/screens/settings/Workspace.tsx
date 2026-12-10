@@ -88,6 +88,10 @@ export default function Workspace() {
             </Link>
           </h2>
           <p className="text-sm text-fg-muted">{t("settings.people.card_body")}</p>
+          {/* Sharing the workspace: straight to the invite form. */}
+          <Button asChild variant="secondary" className="mt-2 w-fit">
+            <Link href="/settings/people/invite">{t("nav.invite")}</Link>
+          </Button>
         </section>
       )}
 

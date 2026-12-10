@@ -45,7 +45,8 @@
       "not_configured_body": "Este servidor no envía correos, así que nadie puede enviarte un enlace. Tu administrador puede confirmar {email} por ti.",
       "have_account": "¿Ya tienes una cuenta?",
       "sign_in": "Iniciar sesión",
-      "have_account_invited": "¿Ya tienes una cuenta? Inicia sesión y vuelve a abrir el enlace de invitación."
+      "have_account_invited": "¿Ya tienes una cuenta? Inicia sesión y vuelve a abrir el enlace de invitación.",
+      "invited_note": "Te unirás al espacio de trabajo que te invitó. No se crea un espacio de trabajo nuevo para ti."
     },
     "verify": {
       "title": "Confirmando tu correo",
@@ -54,7 +55,7 @@
       "no_token_body": "Esta página necesita el enlace de tu correo de confirmación.",
       "done_title": "Se confirmó tu correo",
       "done_body": "Ya puedes iniciar sesión.",
-      "invited_body": "Puedes iniciar sesión en el espacio de trabajo que te invitó",
+      "invited_body": "Te uniste al espacio de trabajo que te invitó. Inicia sesión para abrirlo.",
       "sign_in": "Iniciar sesión",
       "invite_refused_body": "La invitación ya no se podía usar, así que no te has unido a ningún espacio de trabajo. Pide una nueva invitación a quien te invitó."
     },
@@ -85,9 +86,6 @@
     },
     "invitation": {
       "title": "Uniéndote al espacio de trabajo",
-      "working": "Un momento…",
-      "joined": "Te uniste al espacio de trabajo.",
-      "go": "Continuar",
       "no_token": "Abre el enlace de invitación que te enviaron.",
       "retry": "Intentar de nuevo"
     }
@@ -123,7 +121,8 @@
     "people": "Personas",
     "group_workspace": "Espacio de trabajo",
     "group_admin": "Administración",
-    "group_server": "Servidor"
+    "group_server": "Servidor",
+    "invite": "Invitar personas"
   },
   "shell": {
     "skip_to_content": "Ir al contenido",
@@ -141,7 +140,8 @@
     "logout": "Cerrar sesión",
     "logout_everywhere": "Cerrar sesión en todas partes",
     "loading": "Cargando…",
-    "switch_failed": "No se pudo cambiar de espacio de trabajo."
+    "switch_failed": "No se pudo cambiar de espacio de trabajo.",
+    "create_workspace": "Crear espacio de trabajo…"
   },
   "pages": {
     "home": {

@@ -51,7 +51,7 @@ test("an operator who is an admin sees Workspace, Admin and Server, each under i
 
   expect(await menu()).toEqual({
     Workspace: ["Home", "Agents", "Workflows", "Runs", "Connections", "Templates"],
-    Admin: ["People", "Settings"],
+    Admin: ["People", "Invite people", "Settings"],
     Server: ["Platform health", "Telemetry", "Maintenance", "Run limits", "Trust policy", "Sign-up", "Email"],
   });
 });
@@ -73,6 +73,18 @@ test("on the People page only People is marked current, not Settings as well", a
   const nav = (await screen.findAllByRole("navigation", { name: "Main" }))[0];
   expect(await within(nav).findByRole("link", { name: "People" })).toHaveAttribute("aria-current", "page");
   expect(within(nav).getByRole("link", { name: "Settings" })).not.toHaveAttribute("aria-current");
+});
+
+test("on the Invite people page only Invite people is marked current", async () => {
+  const fake = new FakeApi();
+  fake.me = { ...fake.me, role: "admin", is_operator: false };
+  await shell(fake, "/settings/people/invite");
+
+  const nav = (await screen.findAllByRole("navigation", { name: "Main" }))[0];
+  expect(await within(nav).findByRole("link", { name: "Invite people" })).toHaveAttribute("aria-current", "page");
+  expect(within(nav).getByRole("link", { name: "People" })).not.toHaveAttribute("aria-current");
+  expect(await screen.findByRole("heading", { name: "Invite people to Acme" })).toBeVisible();
+  expect(screen.getByLabelText("Email")).toHaveFocus();
 });
 
 test("the longest matching path is the current entry, whatever the order", () => {

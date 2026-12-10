@@ -23,6 +23,7 @@ import { ReadErrorBoundary } from "../ds/patterns/ErrorBoundary";
 import { cn } from "../ds/cn";
 import { useStoredTheme, useTheme, type ThemeChoice } from "../ds/theme";
 import { LANGUAGES, useT, type Language } from "../i18n";
+import { lazyRoute } from "../lazyRoute";
 import { mayInvite } from "../screens/settings/mayInvite";
 import { activeItem, navGroups } from "./nav";
 import { Link, navigate, usePath } from "./router";
@@ -159,19 +160,26 @@ function ShellFrame({ children }: { children: ReactNode }) {
   );
 }
 
+// Creating a workspace is rare, so its dialog and words load when first asked for.
+const CreateWorkspaceDialog = lazyRoute(() => import("./CreateWorkspaceDialog"));
+/** The switcher's last entry, which opens the dialog rather than naming a membership. */
+const CREATE_WORKSPACE = "__create_workspace__";
+
 function WorkspaceSwitcher() {
   const t = useT();
   const memberships = useMemberships();
   const { me, switchTenant } = useSession();
   const toast = useToast();
+  const [creating, setCreating] = useState(false);
   const current = memberships.find((m) => m.membership_id === me.membership_id);
   return (
     <div className="min-w-0">
       <Select
         value={me.membership_id}
-        onValueChange={(id) =>
-          void switchTenant(id).catch(() => toast({ title: t("shell.switch_failed"), tone: "danger" }))
-        }
+        onValueChange={(id) => {
+          if (id === CREATE_WORKSPACE) return setCreating(true);
+          void switchTenant(id).catch(() => toast({ title: t("shell.switch_failed"), tone: "danger" }));
+        }}
       >
         <SelectTrigger aria-label={t("shell.workspace")} className="h-8 max-w-[11rem] md:max-w-[16rem]">
           <SelectValue />
@@ -184,9 +192,19 @@ function WorkspaceSwitcher() {
                 {m.state === "setting_up" ? t("shell.workspace_setting_up", { name: m.workspace_name }) : m.workspace_name}
               </SelectItem>
             ))}
+          {me.may_create_workspace && (
+            <SelectItem value={CREATE_WORKSPACE} className="mt-1 border-t border-border">
+              {t("shell.create_workspace")}
+            </SelectItem>
+          )}
         </SelectContent>
       </Select>
       {current?.state === "setting_up" && <span className="sr-only">{t("shell.workspace_setting_up_notice")}</span>}
+      {creating && (
+        <Suspense fallback={null}>
+          <CreateWorkspaceDialog onClose={() => setCreating(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }

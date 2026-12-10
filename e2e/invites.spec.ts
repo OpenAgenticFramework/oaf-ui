@@ -40,9 +40,9 @@ test("an admin invites someone and gets a link that opens this UI's invite page"
 
 test("the operator switches sign-up to open and saves", async ({ page }) => {
   await visitSignUp(page, "&theme=light");
-  await page.getByRole("radio", { name: "Anyone" }).check();
+  await page.getByRole("radio", { name: "Anyone", exact: true }).check();
   await page.getByLabel("Allowed email domains").fill("example.com");
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("Saved.");
 });
 
