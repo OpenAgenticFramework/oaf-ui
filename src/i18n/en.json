@@ -119,6 +119,8 @@
     "sign_up": "Sign-up",
     "email": "Email",
     "people": "People",
+    "all_workspaces": "Workspaces",
+    "all_users": "Users",
     "group_workspace": "Workspace",
     "group_admin": "Admin",
     "group_server": "Server",

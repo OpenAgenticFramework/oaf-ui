@@ -119,6 +119,8 @@
     "sign_up": "Registro",
     "email": "Correo",
     "people": "Personas",
+    "all_workspaces": "Espacios de trabajo",
+    "all_users": "Usuarios",
     "group_workspace": "Espacio de trabajo",
     "group_admin": "Administración",
     "group_server": "Servidor",

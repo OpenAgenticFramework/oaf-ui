@@ -72,6 +72,16 @@ export interface FakeUsageRecord {
 export type FakeRunnerProblemCode = PendingSchemas["RunnerCheckProblem"]["code"];
 export type FakePendingAction = Schemas["PendingAction"];
 export type FakeWorkspaceSummary = Schemas["WorkspaceSummary"];
+/** One account as the operator's directory knows it: the account and its memberships by tenant id. */
+export interface FakeDirectoryUser {
+  id: string;
+  name: string;
+  email: string;
+  state: "active" | "unverified" | "disabled";
+  two_factor_enrolled: boolean;
+  last_sign_in_at: string | null;
+  memberships: { tenant_id: string; role: string }[];
+}
 export type FakeLock = Schemas["Lock"];
 export type FakeTrigger = Schemas["Trigger"];
 export type FakeTool = Schemas["ToolSummary"];
@@ -698,6 +708,12 @@ export class FakeApi {
   me: FakeMe;
   memberships: FakeMembership[];
   tenants: Record<string, FakeTenant>;
+  /** Every account of the installation, for the operator's directory (`listUserDirectory`). */
+  directoryUsers: FakeDirectoryUser[] = [
+    { id: "usr_1", name: "Ana Pérez", email: "ana@example.test", state: "active", two_factor_enrolled: true, last_sign_in_at: "2026-12-08T15:30:00.000Z", memberships: [{ tenant_id: "ten_1", role: "owner" }, { tenant_id: "ten_2", role: "admin" }] },
+    { id: "usr_2", name: "Bruno Díaz", email: "bruno@example.test", state: "active", two_factor_enrolled: false, last_sign_in_at: null, memberships: [{ tenant_id: "ten_2", role: "owner" }] },
+    { id: "usr_3", name: "Carla Soto", email: "carla@beta.test", state: "unverified", two_factor_enrolled: false, last_sign_in_at: null, memberships: [{ tenant_id: "ten_2", role: "viewer" }] },
+  ];
   /** Whether the browser holds a live refresh cookie. */
   refreshCookie: boolean;
   /** Tokens the fake accepts, with the membership each acts in. */
@@ -4184,6 +4200,34 @@ export class FakeApi {
       if ((days as number) < 1 || (days as number) > 365) return errorResponse(400, "run_settings.retention_out_of_range");
       this.retentionDays = days as number;
       return json({ retention_days: this.retentionDays });
+    }
+    if (call === "GET /v1/operator/directory/workspaces") {
+      const search = (req.query.get("search") ?? "").trim().toLowerCase();
+      const rows = Object.values(this.tenants)
+        .filter((t) => !search || t.name.toLowerCase().includes(search))
+        .map((t) => {
+          const members = this.directoryUsers.filter((u) => u.memberships.some((m) => m.tenant_id === t.id));
+          const owners = members.filter((u) => u.memberships.some((m) => m.tenant_id === t.id && m.role === "owner"));
+          return { id: t.id, name: t.name, kind: t.kind, state: t.state, created_at: "2026-11-01T09:00:00.000Z", member_count: members.length, owners: owners.map((u) => ({ id: u.id, name: u.name, email: u.email })) };
+        });
+      return pageOf(rows, req, "dwcur");
+    }
+    if (call === "GET /v1/operator/directory/users") {
+      const search = (req.query.get("search") ?? "").trim().toLowerCase();
+      const names = new Map(Object.values(this.tenants).map((t) => [t.id, t.name]));
+      const rows = this.directoryUsers
+        .filter((u) => !search || u.name.toLowerCase().includes(search) || u.email.toLowerCase().includes(search))
+        .map((u) => ({
+          id: u.id,
+          name: u.name,
+          email: u.email,
+          state: u.state,
+          created_at: "2026-11-01T09:00:00.000Z",
+          two_factor_enrolled: u.two_factor_enrolled,
+          last_sign_in_at: u.last_sign_in_at,
+          workspaces: u.memberships.map((m) => ({ workspace_id: m.tenant_id, workspace_name: names.get(m.tenant_id) ?? null, role: m.role })),
+        }));
+      return pageOf(rows, req, "ducur");
     }
     if (call === "GET /v1/operator/workspaces") {
       const state = req.query.get("state");

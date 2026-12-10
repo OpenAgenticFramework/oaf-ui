@@ -77,6 +77,7 @@ const ChangePassword = lazyRoute(() => import("./screens/m01/ChangePassword"));
 const SignUpPolicy = lazyRoute(() => import("./screens/operator/SignUpPolicy"));
 // Operator console → Email: opened rarely, so it loads with its route.
 const EmailDelivery = lazyRoute(() => import("./screens/operator/EmailDelivery"));
+const Directory = lazyRoute(() => import("./screens/operator/Directory"));
 const AcceptInvitation = lazyRoute(() => import("./screens/m01/AcceptInvitation"));
 const TrustPolicy = lazyRoute(() => import("./screens/operator/TrustPolicy"));
 // The agent builder's split view (oaf-ui#20) loads when first opened, like the workflow builder.
@@ -427,6 +428,9 @@ function SignedInPage({ path }: { path: string }) {
   if (path === "/operator/sign-up" && me.is_operator) return <SignUpPolicy />;
   // Operator console → Email: the installation's mail server and the mail it could not deliver.
   if (path === "/operator/email" && me.is_operator) return <EmailDelivery />;
+  // Operator console → Workspaces and Users: every workspace and every account on the server, read only.
+  if (path === "/operator/workspaces" && me.is_operator) return <Directory key="workspaces" view="workspaces" />;
+  if (path === "/operator/users" && me.is_operator) return <Directory key="users" view="users" />;
   // Verification and reset work the same signed in as signed out — both call operations that need
   // no session — so following one of those links lands on the screen that does the work rather
   // than on a home page that silently drops it.
