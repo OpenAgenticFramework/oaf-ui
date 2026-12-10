@@ -606,6 +606,19 @@ if (upgradeCheck === "failed") {
 if (params.get("health") === "unreported") {
   fake.platformHealth = { ...fake.platformHealth, runners: {}, queue_depth: null, queue_oldest_wait_s: null, failing_boxes: null, purges_overdue: null, warnings: [] };
 }
+// `?versions` plants a release list like a tester with a hand-swapped api: the api reports a commit
+// the release does not pin, and the runner reports nothing.
+if (params.has("versions")) {
+  const digest = (c: string) => `ghcr.io/openagenticframework/x@sha256:${c.repeat(64)}`;
+  fake.installationVersion = {
+    ...fake.installationVersion,
+    release: "2026.12.8",
+    pieces: [
+      { name: "api", pinned_version: "0.8.7+8a39a00", pinned_image: digest("a"), reported_version: "0.8.7", reported_commit: "1da1f52" + "0".repeat(33), status: "differs" },
+      { name: "runner", pinned_version: "0.0.1+2599981", pinned_image: digest("b"), reported_version: null, reported_commit: null, status: "not_reported" },
+    ],
+  };
+}
 if (params.get("telemetry") === "on") fake.telemetry = { enabled: true, endpoint: "http://otel-collector:4318", protocol: "http/protobuf" };
 if (params.has("alert_rules")) {
   const rule = fake.plantAlertRule({ condition: "workflow_failed", target: ["owner", "admin"] });

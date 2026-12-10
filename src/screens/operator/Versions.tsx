@@ -8,7 +8,9 @@
  * **A pin is not a running version.** An image swapped by hand runs something the release does not
  * name, so the pin column is headed *Release pin* and the running column shows only a piece's own
  * report: the api's, from `getInstallationVersion`, and this UI's, from the commit baked into the
- * bundle at build time. Every other piece says *Not reported*, never its pin.
+ * bundle at build time. A report is written the way a pin is, `version+commit`, so the two columns
+ * read alike; the UI knows only its commit, so its cell is the commit alone. A piece that does not
+ * report has a dash for Running and says *Not reported* once, in Status, never its pin.
  *
  * Loaded with the page, not with the first load (`check:bundle-size`).
  */
@@ -51,6 +53,12 @@ export function withOwnReport(pieces: Piece[], uiCommit: string | null): Piece[]
 }
 
 const short = (commit: string) => commit.slice(0, 7);
+
+/** A piece's own report in the pin's form: `0.8.7+1da1f52`, or whichever half it reported. */
+export function runningText(version: string | null, commit: string | null): string {
+  if (version && commit) return `${version}+${short(commit)}`;
+  return version ?? (commit ? short(commit) : "—");
+}
 const digestOf = (image: string) => {
   const at = image.indexOf("@sha256:");
   return at >= 0 ? `sha256:${image.slice(at + 8, at + 20)}` : image;
@@ -105,14 +113,7 @@ export default function Versions() {
                     </span>
                   </TableCell>
                   <TableCell>
-                    {p.status === "not_reported" ? (
-                      <span className="text-fg-muted">{t("operator.versions.not_reported")}</span>
-                    ) : (
-                      <span className="grid">
-                        {p.reported_version && <span>{p.reported_version}</span>}
-                        {p.reported_commit && <span className="font-mono text-xs text-fg-muted">{short(p.reported_commit)}</span>}
-                      </span>
-                    )}
+                    {p.status === "not_reported" ? <span className="text-fg-muted">—</span> : runningText(p.reported_version ?? null, p.reported_commit ?? null)}
                   </TableCell>
                   <TableCell>
                     {p.status === "matches" ? (
