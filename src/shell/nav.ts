@@ -39,9 +39,9 @@ export function navGroups(isPublisher: boolean, isOperator = false, isAdmin = fa
   ];
   const manage: NavItem[] = [];
   if (isAdmin) {
+    // People holds the invite form too, so there is no separate Invite people entry: two entries
+    // that open the same screen read as two places.
     manage.push({ id: "people", path: "/settings/people", icon: Users });
-    // Sharing the workspace, put where an admin looks for it rather than only inside People.
-    manage.push({ id: "invite", path: "/settings/people/invite", icon: UserPlus });
   }
   if (isPublisher) manage.push({ id: "buyers", path: "/buyers", icon: Building2 });
   manage.push({ id: "settings", path: "/settings", icon: Settings });

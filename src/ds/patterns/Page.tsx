@@ -9,18 +9,24 @@ import { cn } from "../cn";
  * M16: the frame every signed-in page sits in, so every page has the same width and nothing on it
  * can push the layout wider than the screen.
  *
- * **One width for every page.** Pages used to pick their own (`max-w-md` up to full width), so the
- * left edge stayed put while the right edge jumped between screens. Cards inside a page fill it.
+ * **One width for every page: the whole work area.** Pages used to pick their own (`max-w-md` up to
+ * full width), so the left edge stayed put while the right edge jumped between screens. Then every
+ * page was held to `max-w-4xl`, which left most of a wide screen empty. Now every page fills the
+ * area beside the navigation, and cards inside a page fill it.
  *
  * **One column that is allowed to be narrower than its content.** A grid's implicit column grows to
  * the widest thing in it; a run id in a heading is one unbreakable word wider than a phone, and it
  * made the whole page scroll sideways. `grid-cols-1` is `minmax(0, 1fr)`, so the column is the
  * page's width and long words wrap inside it instead.
  */
-export const PAGE_CLASS = "grid w-full max-w-4xl grid-cols-1 gap-4";
+export const PAGE_CLASS = "grid w-full grid-cols-1 gap-4";
 
 export function Page({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn(PAGE_CLASS, className)}>{children}</div>;
+  return (
+    <div data-page="" className={cn(PAGE_CLASS, className)}>
+      {children}
+    </div>
+  );
 }
 
 /**

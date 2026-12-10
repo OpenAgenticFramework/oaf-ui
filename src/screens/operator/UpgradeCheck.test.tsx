@@ -77,7 +77,7 @@ test("no check yet keeps the title and says how to run one", async () => {
 
   expect(await screen.findByRole("heading", { name: "No upgrade check yet", level: 2 })).toBeVisible();
   expect(screen.getByRole("heading", { name: "Maintenance", level: 1 })).toBeVisible();
-  expect(screen.getByRole("heading", { level: 1 }).closest(".max-w-4xl")).not.toBeNull();
+  expect(screen.getByRole("heading", { level: 1 }).closest("[data-page]")).not.toBeNull();
   expect(screen.getByText(/^oaf-admin upgrade-check --to /)).toBeVisible();
   // `maintenance.not_found` is the empty state here, not an error.
   expect(screen.queryByRole("alert")).toBeNull();
@@ -114,7 +114,7 @@ test("somebody who is not the operator is told so by message key", async () => {
   await renderSignedIn(fake, () => <Maintenance />);
 
   expect(await screen.findByRole("alert")).toHaveTextContent("Only the operator of this server can do this.");
-  expect(screen.getByRole("heading", { name: "Maintenance", level: 1 }).closest(".max-w-4xl")).not.toBeNull();
+  expect(screen.getByRole("heading", { name: "Maintenance", level: 1 }).closest("[data-page]")).not.toBeNull();
   expect(screen.queryByText("Did not pass")).toBeNull();
 });
 
