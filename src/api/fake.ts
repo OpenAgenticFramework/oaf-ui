@@ -618,10 +618,10 @@ export class FakeApi {
       const conversation = this.assistantConversations.find((c) => c.id === conversationId);
       if (conversation) this.appendTurn(conversation, message);
     },
-    logToolCall: (runId, payload, status) => {
+    logToolCall: (runId, events, status) => {
       const state = this.runs.get(runId);
       if (!state) return;
-      state.script = [...state.script.slice(0, state.position), { status, events: [{ type: "run.tool_call.completed", payload }] }];
+      state.script = [...state.script.slice(0, state.position), { status, events }];
       this.advanceRun(state, Infinity);
     },
     plantPendingAction: (opts) => this.plantPendingAction(opts),
@@ -664,10 +664,10 @@ export class FakeApi {
       const conversation = this.assistantConversations.find((c) => c.id === conversationId);
       if (conversation) this.appendTurn(conversation, message);
     },
-    logToolCall: (runId, payload, status) => {
+    logToolCall: (runId, events, status) => {
       const state = this.runs.get(runId);
       if (!state) return;
-      state.script = [...state.script.slice(0, state.position), { status, events: [{ type: "run.tool_call.completed", payload }] }];
+      state.script = [...state.script.slice(0, state.position), { status, events }];
       this.advanceRun(state, Infinity);
     },
     plantPendingAction: (opts) => this.plantPendingAction(opts),

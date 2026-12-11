@@ -22,9 +22,12 @@ async function visit(page: Page, query = "theme=light") {
 
 const main = (page: Page) => page.locator("#main");
 const pane = (page: Page, name: "chat" | "log" | "main") => main(page).locator(`[data-pane="${name}"]`);
-const calls = (page: Page) => page.evaluate(() => (window as unknown as { __oafAgentAssistantCalls(): { tool: string; operation: string }[] }).__oafAgentAssistantCalls());
-/** Every call the log accounts for, in order: a line of consecutive repeated calls stands for each. */
-const shownOps = (lines: Locator) => lines.evaluateAll((els) => els.flatMap((el) => ((el as HTMLElement).dataset.operations ?? "").split(" ").filter(Boolean)));
+const calls = (page: Page) => page.evaluate(() => (window as unknown as { __oafAgentAssistantCalls(): { tool: string; operation: string; path: string }[] }).__oafAgentAssistantCalls());
+/**
+ * Every call the log accounts for, in order: a line of consecutive repeated calls stands for each.
+ * Held to the **paths** the run called, because no event on its stream names the operation (oaf-ui#57).
+ */
+const shownPaths = (lines: Locator) => lines.evaluateAll((els) => els.flatMap((el) => ((el as HTMLElement).dataset.paths ?? "").split(" ").filter(Boolean)));
 
 async function build(page: Page, sentence: string) {
   await main(page).getByLabel("What should the agent do?").fill(sentence);
@@ -67,9 +70,9 @@ test("every_log_line_maps_to_one_api_call", async ({ page }) => {
   await visit(page);
   await build(page, PLAIN);
   const lines = pane(page, "log").getByTestId("builder-log-line");
-  await expect.poll(async () => (await shownOps(lines)).length === (await calls(page)).length && (await lines.count()) > 0).toBe(true);
-  const shown = await shownOps(lines);
-  expect(shown).toEqual((await calls(page)).map((c) => c.operation));
+  await expect.poll(async () => (await shownPaths(lines)).length === (await calls(page)).length && (await lines.count()) > 0).toBe(true);
+  const shown = await shownPaths(lines);
+  expect(shown).toEqual((await calls(page)).map((c) => c.path));
 });
 
 test("approval_card_shows_platform_diff_and_publishes_once", async ({ page }) => {

@@ -10,6 +10,9 @@
  * words, for a technical reader too, and never the tool's id (`toolLabel`); the calls themselves are
  * one click away (`DetailOnDemand`).
  *
+ * **A call is two events, and a line reads both** (`LogLine`, `logLinesOf`): the request is on the
+ * start and the answer is on the completion.
+ *
  * **A test nobody was asked about** (OpenAgenticFramework#643): a test run whose request a rule
  * approved (a first build's test of a never-published draft, OpenAgenticFramework#597; the run's
  * `run.pending_action.approved` names the rule) involved no card, so its request and status checks
@@ -30,26 +33,88 @@ import { ChangeList } from "./ChangeList";
 
 export type Change = components["schemas"]["Change"];
 
-/** The events that are log lines: each is one API call the assistant made. */
-export function logLinesOf(events: readonly RunEvent[]): RunEvent[] {
-  return events.filter((e) => e.type === "run.tool_call.completed");
-}
-
 const payloadOf = (event: RunEvent) => (event.payload ?? {}) as Record<string, unknown>;
 const toolOf = (event: RunEvent) => {
   const tool = payloadOf(event).tool_id;
   return typeof tool === "string" ? tool : "";
 };
+const recordOf = (value: unknown) => (typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {});
 
-const TEST_RUN_OPERATIONS = new Set(["startAgentTestRun", "startWorkflowTestRun"]);
+/**
+ * One API call as the log shows it: the `run.tool_call.completed` event, and the request its
+ * `run.tool_call.started` carried.
+ *
+ * The box reports every call as a **pair** (`assistant_tools/executor.py`, `_line`): the start
+ * carries the request (`path`, and `query` or `body` when it had one) and nothing else, and the
+ * completion carries the API's answer as `output`, or `error` with the catalogued code when the
+ * call was refused. So neither event alone is a readable line, and the UI reads both
+ * (OpenAgenticFramework/oaf-ui#57 — it read `payload.output.operation` and `payload.output.result`,
+ * which the box has never written, so every detail opened empty).
+ */
+export interface LogLine {
+  /** The call's completed event: its identity, its tool and its answer. */
+  event: RunEvent;
+  /** The request `run.tool_call.started` carried, or null when that event is not in the stream. */
+  request: Record<string, unknown> | null;
+}
 
-/** The pending action a test-run request call names: asked, checked or confirmed. */
-function testActionOf(event: RunEvent): string | null {
-  if (!toolOf(event).includes("request_test_run")) return null;
-  const p = payloadOf(event);
-  const input = (p.input ?? {}) as Record<string, unknown>;
-  const result = (((p.output ?? {}) as Record<string, unknown>).result ?? {}) as Record<string, unknown>;
-  for (const id of [input.action_id, input.approved_action_id, result.pending_action_id]) if (typeof id === "string") return id;
+/**
+ * The log's lines: one per `run.tool_call.completed`, each paired with its own start.
+ *
+ * A completed event closes the **oldest open start of the same tool**, in event order, as the run
+ * page's `closedToolStarts` pairs them: the box makes one call at a time and names both events for
+ * the step that made it, so that is exact. A start with no completion is a call still running and
+ * is not a line yet; a completion whose start is missing (an older run, or a stream read from the
+ * middle) is still a line, with no request to show.
+ */
+export function logLinesOf(events: readonly RunEvent[]): LogLine[] {
+  const open: { tool: string; request: Record<string, unknown> | null }[] = [];
+  const lines: LogLine[] = [];
+  for (const event of events) {
+    if (event.type === "run.tool_call.started") {
+      const input = payloadOf(event).input;
+      open.push({ tool: toolOf(event), request: input === null || input === undefined ? null : recordOf(input) });
+      continue;
+    }
+    if (event.type !== "run.tool_call.completed") continue;
+    const at = open.findIndex((s) => s.tool === toolOf(event));
+    lines.push({ event, request: at >= 0 ? open[at].request : null });
+    if (at >= 0) open.splice(at, 1);
+  }
+  return lines;
+}
+
+/**
+ * The public path a call was made to (`OPERATIONS` in the box's `_api`), or "".
+ *
+ * Empty is not only "no start event": the box replaces a request over `MAX_EVENT_PAYLOAD_BYTES`
+ * with `{ omitted: "too_large" }`, which takes the path with it. So a reader of an empty path gets
+ * the plain line and its answer, never a wrong path.
+ */
+function pathOf(line: LogLine): string {
+  const path = line.request?.path;
+  return typeof path === "string" ? path : "";
+}
+
+/** A call that starts a test run: `startAgentTestRun` and `startWorkflowTestRun` share this path. */
+const TEST_RUN_PATH = /\/test-runs$/;
+/** `getPendingAction`'s path, which is where the action's id is on the checking call. */
+const PENDING_ACTION_PATH = /^\/v1\/pending-actions\/([^/?#]+)$/;
+
+/**
+ * The pending action a test-run request call names: asked, checked or confirmed.
+ *
+ * Three places, because the three calls carry it in three ways: the confirming call sends it as
+ * `approved_action_id` in its body, the asking and checking calls are answered with the pending
+ * action itself (so `output.id`), and a checking call that was refused has no answer at all — its
+ * path still names the action.
+ */
+function testActionOf(line: LogLine): string | null {
+  if (!toolOf(line.event).includes("request_test_run")) return null;
+  const body = recordOf(line.request?.body);
+  const answer = recordOf(payloadOf(line.event).output);
+  const inPath = PENDING_ACTION_PATH.exec(pathOf(line))?.[1];
+  for (const id of [body.approved_action_id, answer.id, inPath]) if (typeof id === "string" && id !== "") return id;
   return null;
 }
 
@@ -57,13 +122,13 @@ function testActionOf(event: RunEvent): string | null {
  * `lines` with the test runs no card was involved in (`byRule`: the actions a rule approved) as one
  * "Ran a test" line each: the call that started the run, its asking and checking calls left out.
  */
-export function withoutCardlessAsks(lines: readonly RunEvent[], byRule: ReadonlyMap<string, string>): RunEvent[] {
+export function withoutCardlessAsks(lines: readonly LogLine[], byRule: ReadonlyMap<string, string>): LogLine[] {
   if (byRule.size === 0) return [...lines];
-  const out: RunEvent[] = [];
-  for (const event of lines) {
-    const action = testActionOf(event);
-    if (action === null || !byRule.has(action)) out.push(event);
-    else if (TEST_RUN_OPERATIONS.has(callOf(event).operation)) out.push({ ...event, payload: { ...payloadOf(event), tool_id: "ran_test" } });
+  const out: LogLine[] = [];
+  for (const line of lines) {
+    const action = testActionOf(line);
+    if (action === null || !byRule.has(action)) out.push(line);
+    else if (TEST_RUN_PATH.test(pathOf(line))) out.push({ ...line, event: { ...line.event, payload: { ...payloadOf(line.event), tool_id: "ran_test" } } });
   }
   return out;
 }
@@ -72,26 +137,30 @@ export function withoutCardlessAsks(lines: readonly RunEvent[], byRule: Readonly
 const lineLabel = (tool: string, t: ReturnType<typeof useT>) => (tool === "ran_test" ? t("builder_words.ran_test") : toolLabel(tool, t));
 
 /** `lines` with each run of consecutive calls to the same tool as one group, in order. */
-export function groupLines(lines: readonly RunEvent[]): { tool: string; events: RunEvent[] }[] {
-  const groups: { tool: string; events: RunEvent[] }[] = [];
-  for (const event of lines) {
-    const tool = toolOf(event);
+export function groupLines(lines: readonly LogLine[]): { tool: string; lines: LogLine[] }[] {
+  const groups: { tool: string; lines: LogLine[] }[] = [];
+  for (const line of lines) {
+    const tool = toolOf(line.event);
     const last = groups.at(-1);
-    if (last && last.tool === tool) last.events.push(event);
-    else groups.push({ tool, events: [event] });
+    if (last && last.tool === tool) last.lines.push(line);
+    else groups.push({ tool, lines: [line] });
   }
   return groups;
 }
 
 /**
- * One call as its detail shows it: the public operation it made, what was asked and what came back.
+ * One call as its detail shows it: the request that was made, and what came back — the API's answer,
+ * or the catalogued error code when the call was refused (a refused call's `output` is always null,
+ * so showing it beside the error would only be noise).
+ *
  * The tool's id is left out on purpose: it is the assistant's internal name, and no reader of the
- * builder should meet one (OpenAgenticFramework#600); the operation is the API's own name for it.
+ * builder should meet one (OpenAgenticFramework#600). The request names the public operation well
+ * enough for a technical reader, because it holds the path.
  */
-function callOf(event: RunEvent) {
-  const p = payloadOf(event);
-  const output = (p.output ?? {}) as Record<string, unknown>;
-  return { operation: typeof output.operation === "string" ? output.operation : "", input: p.input ?? null, output: output.result ?? null };
+function callOf(line: LogLine): Record<string, unknown> {
+  const error = payloadOf(line.event).error;
+  const request = { request: line.request };
+  return error === null || error === undefined ? { ...request, output: payloadOf(line.event).output ?? null } : { ...request, error };
 }
 
 export const BUILDER_LOG_TITLE_ID = "builder-log-title";
@@ -112,7 +181,7 @@ export function BuilderLog({
   onAsk,
   approvalRules,
 }: {
-  lines: readonly RunEvent[];
+  lines: readonly LogLine[];
   changes: readonly Change[];
   onUndone(): void;
   onAsk?(message: string): void;
@@ -134,20 +203,22 @@ export function BuilderLog({
           <p className="text-sm text-fg-muted">{t("assistant.workflow_builder.log_empty")}</p>
         ) : (
           <ol className="grid gap-1.5" aria-label={t("assistant.workflow_builder.log_title")}>
-            {groupLines(lines).map(({ tool, events }) => {
-              const label = lineLabel(tool, t);
-              const calls = events.map(callOf);
+            {groupLines(lines).map((group) => {
+              const label = lineLabel(group.tool, t);
+              const calls = group.lines.map(callOf);
               return (
                 <li
-                  key={events[0].id}
+                  key={group.lines[0].event.id}
                   data-testid="builder-log-line"
-                  data-tool={tool}
-                  data-count={events.length}
-                  data-operations={calls.map((c) => c.operation).join(" ")}
+                  data-tool={group.tool}
+                  data-count={group.lines.length}
+                  // The public path of each call behind this line, so a test can hold the log to the
+                  // calls the run made, one to one (`every_log_line_maps_to_one_api_call`).
+                  data-paths={group.lines.map(pathOf).join(" ")}
                   className="text-sm text-fg"
                 >
                   <DetailOnDemand
-                    summary={<span>{events.length > 1 ? t("assistant.workflow_builder.log_repeated", { label, count: events.length }) : label}</span>}
+                    summary={<span>{group.lines.length > 1 ? t("assistant.workflow_builder.log_repeated", { label, count: group.lines.length }) : label}</span>}
                     raw={calls.length > 1 ? calls : calls[0]}
                   />
                 </li>
