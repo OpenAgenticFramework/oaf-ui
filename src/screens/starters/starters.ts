@@ -8,7 +8,7 @@ import type { useApi } from "../../api/react";
 import type { components } from "../../api/schema";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/starters.json";
-import { useApi, useMyActions } from "../../api/react";
+import { useMyActions } from "../../api/react";
 import { AGENT_EDIT } from "../m06/profile";
 import { WORKFLOW_EDIT } from "../m08/workflows";
 

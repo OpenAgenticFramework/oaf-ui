@@ -9,6 +9,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
+import { useApi } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { EmptyState } from "../../ds/patterns/EmptyState";
