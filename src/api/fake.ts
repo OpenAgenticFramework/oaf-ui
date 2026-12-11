@@ -3441,11 +3441,39 @@ export class FakeApi {
     return answer(202, json({ run_id: state.run.id, status_url: `/v1/runs/${state.run.id}` }, 202), state.run.id);
   }
 
-  /** `listMembers` (M01): the workspace's members, which is where a lock holder's name comes from. */
+  /**
+   * `listMembers` (M01): the workspace's members, which is where a lock holder's name comes from,
+   * and the two calls that change one: `updateMemberRole` and `removeMember` (oaf-ui#63).
+   *
+   * Both are the service's to refuse, and the fake refuses as it does: only an admin or owner may
+   * make them (`auth.forbidden`), never against themselves, never against somebody ranked at or
+   * above the caller, and never handing out a role above the caller's own (`auth.role_too_high`).
+   * A removal also drops the person's live sessions, so their next request is `auth.unauthenticated`
+   * — the behaviour the UI promises when it says they lose access.
+   */
   private routeMembers(req: RecordedRequest, path: string): Response | null {
-    if (req.method !== "GET" || path !== "/v1/members") return null;
-    const me: FakeMember = { user_id: this.me.user_id, membership_id: this.me.membership_id, name: this.me.name, email: this.me.email, role: this.me.role, language: this.me.language };
-    return pageOf([me, ...this.members], req, "mbcur");
+    if (req.method === "GET" && path === "/v1/members") {
+      const me: FakeMember = { user_id: this.me.user_id, membership_id: this.me.membership_id, name: this.me.name, email: this.me.email, role: this.me.role, language: this.me.language };
+      return pageOf([me, ...this.members], req, "mbcur");
+    }
+    const one = /^\/v1\/members\/([^/]+)$/.exec(path);
+    if (!one || (req.method !== "PATCH" && req.method !== "DELETE")) return null;
+    const order = ["viewer", "operator", "builder", "admin", "owner"];
+    if (this.me.role !== "admin" && this.me.role !== "owner") return errorResponse(403, "auth.forbidden");
+    if (one[1] === this.me.membership_id) return errorResponse(403, "auth.forbidden");
+    const target = this.members.find((m) => m.membership_id === one[1]);
+    if (!target) return errorResponse(404, "auth.membership_not_found");
+    if (order.indexOf(target.role) >= order.indexOf(this.me.role)) return errorResponse(403, "auth.role_too_high");
+    if (req.method === "DELETE") {
+      this.members.splice(this.members.indexOf(target), 1);
+      for (const [token, membership] of [...this.liveTokens]) if (membership === target.membership_id) this.liveTokens.delete(token);
+      return new Response(null, { status: 204 });
+    }
+    const role = (req.body as { role?: unknown } | undefined)?.role;
+    if (typeof role !== "string" || !order.includes(role)) return errorResponse(422, "request.validation", {}, { field: "role" });
+    if (order.indexOf(role) > order.indexOf(this.me.role)) return errorResponse(403, "auth.role_too_high");
+    target.role = role as FakeMember["role"];
+    return json(target);
   }
   // ---- M06 threads (slices 3 and 4: the two public reads) --------------------------------------
 
