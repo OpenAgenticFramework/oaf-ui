@@ -12148,9 +12148,12 @@ export interface components {
         };
         /**
          * VersionPiece
-         * @description One piece of the release: what the release pins, and what the running piece reports about
-         *     itself (contract M17, 2026-12-10). ``reported_*`` are null when the piece cannot say; its pin is
-         *     never presented as running.
+         * @description One piece of the release: what the release pins, and what is running (contract M17,
+         *     2026-12-10; oaf-api#83). The api reports its own version and commit. Every other piece is
+         *     compared by image digest from what the runner sees: ``reported_digest`` is the digest its
+         *     service runs (``matches``, ``differs``), or the pin's digest held on the host for a piece with
+         *     no running service, a box or engine image (``on_host``; ``missing`` when it is not there).
+         *     ``reported_*`` are null when nothing could say; a pin is never presented as running.
          */
         VersionPiece: {
             /** Name */
@@ -12161,13 +12164,15 @@ export interface components {
             pinned_version: string;
             /** Reported Commit */
             reported_commit?: string | null;
+            /** Reported Digest */
+            reported_digest?: string | null;
             /** Reported Version */
             reported_version?: string | null;
             /**
              * Status
              * @enum {string}
              */
-            status: "matches" | "differs" | "not_reported";
+            status: "matches" | "differs" | "not_reported" | "on_host" | "missing";
         };
         /** WatcherSpec */
         WatcherSpec: {
