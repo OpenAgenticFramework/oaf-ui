@@ -19,9 +19,11 @@
  * to the same address and role. On a server with no email that new one comes back as a link and a
  * code to pass on, as any invite does there.
  *
- * **Members** lists who is in the workspace, with **Reset password** for anyone ranked below the
- * caller (`createPasswordResetLink`): the service emails a one-time link, or, on a server with no
- * email, hands the link back to pass on, as it does for an invite.
+ * **Members** lists who is in the workspace, with what an admin may do to anyone ranked below the
+ * caller: pick their **role** (`updateMemberRole`, applied as soon as it is picked), **Reset
+ * password** (`createPasswordResetLink`, which emails a one-time link or hands it back to pass on,
+ * as an invite does), and **Remove** (`removeMember`), which is asked first because the person
+ * loses access to the workspace right away (oaf-ui#63).
  *
  * **Admin → Invite people** (`/settings/people/invite`) opens this same screen on the invite form,
  * titled with the workspace's name: sharing a workspace is inviting people to it.
@@ -45,12 +47,14 @@ import { useCopy } from "../../ds/patterns/SecretOnce";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import deliveryWords from "../../i18n/lazy/emailDelivery.json";
+import memberWords from "../../i18n/lazy/members.json";
 import words from "../../i18n/lazy/password.json";
 import workspaceWords from "../../i18n/lazy/workspaces.json";
 import { mayInvite } from "./mayInvite";
 
 addCatalogue(words);
 addCatalogue(workspaceWords);
+addCatalogue(memberWords);
 // The mail server's reasons, worded once for the operator's Email screen.
 addCatalogue(deliveryWords);
 const REASONS = new Set(Object.keys(deliveryWords.en.email_delivery.reason));
@@ -360,11 +364,24 @@ function ConfirmRevoke({ invitation, onTakenBack, onClose }: { invitation: Invit
   );
 }
 
-/** Everybody in the workspace, with a password reset for those ranked below the caller. */
+/**
+ * Everybody in the workspace, with what an admin may do to those ranked below them: change the role,
+ * reset the password, or take them out.
+ *
+ * **Below the caller, not merely not the caller.** The service refuses a change against somebody at
+ * or above the caller's own rank (`auth.role_too_high`), as it does for a reset, so those rows show
+ * the role as text and no actions: a control that is certainly refused is worse than no control. The
+ * role list offers only roles up to the caller's own, as the invite form does. The caller's own row
+ * is not listed at all, so neither action can be aimed at themselves.
+ */
 function Members({ myRole, myMembership }: { myRole: Role; myMembership: string }) {
   const t = useT();
   const client = useApi();
   const [resetting, setResetting] = useState<Member | null>(null);
+  const [removing, setRemoving] = useState<Member | null>(null);
+  // What just happened, for somebody who cannot see the row change: the role, or the removal.
+  const [note, setNote] = useState<string | null>(null);
+  const [error, setError] = useState<ApiErrorBody | null>(null);
   const members = useQuery({
     queryKey: MEMBERS_KEY,
     queryFn: () =>
@@ -383,6 +400,12 @@ function Members({ myRole, myMembership }: { myRole: Role; myMembership: string 
         {t("password.reset.members_title")}
       </h2>
       {members.isError && <ApiErrorMessage error={asErrorBody(members.error)} />}
+      {error && <ApiErrorMessage error={error} />}
+      {note && (
+        <p role="status" className="text-sm text-fg">
+          {note}
+        </p>
+      )}
       {members.isPending && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
       {members.data && others.length === 0 && <p className="text-sm text-fg-muted">{t("password.reset.members_none")}</p>}
       {others.length > 0 && (
@@ -402,12 +425,34 @@ function Members({ myRole, myMembership }: { myRole: Role; myMembership: string 
               <TableRow key={m.membership_id}>
                 <TableCell>{m.name}</TableCell>
                 <TableCell>{m.email}</TableCell>
-                <TableCell>{t(`settings.people.role_${m.role}`)}</TableCell>
+                <TableCell>
+                  {below(m.role) ? (
+                    <MemberRole
+                      member={m}
+                      myRole={myRole}
+                      onChanged={(role) => {
+                        setError(null);
+                        setNote(t("members.role_changed", { email: m.email, role: t(`settings.people.role_${role}`) }));
+                      }}
+                      onRefused={(refusal) => {
+                        setNote(null);
+                        setError(refusal);
+                      }}
+                    />
+                  ) : (
+                    t(`settings.people.role_${m.role}`)
+                  )}
+                </TableCell>
                 <TableCell className="text-right">
                   {below(m.role) && (
-                    <Button variant="secondary" onClick={() => setResetting(m)} aria-label={t("password.reset.button_named", { email: m.email })}>
-                      {t("password.reset.button")}
-                    </Button>
+                    <>
+                      <Button variant="secondary" className="mr-2" onClick={() => setResetting(m)} aria-label={t("password.reset.button_named", { email: m.email })}>
+                        {t("password.reset.button")}
+                      </Button>
+                      <Button variant="secondary" onClick={() => setRemoving(m)} aria-label={t("members.remove_named", { email: m.email })}>
+                        {t("members.remove")}
+                      </Button>
+                    </>
                   )}
                 </TableCell>
               </TableRow>
@@ -416,7 +461,129 @@ function Members({ myRole, myMembership }: { myRole: Role; myMembership: string 
         </Table>
       )}
       {resetting && <ResetPassword member={resetting} onClose={() => setResetting(null)} />}
+      {removing && (
+        <ConfirmRemove
+          member={removing}
+          onRemoved={() => {
+            setError(null);
+            setNote(t("members.removed", { email: removing.email }));
+          }}
+          onClose={() => setRemoving(null)}
+        />
+      )}
     </section>
+  );
+}
+
+/**
+ * The role of one member, as a menu that applies the moment it is picked (`updateMemberRole`).
+ *
+ * The picked role is held here as well as read from the list, so the menu shows the new role while
+ * the call is in flight and goes back to the member's own role if the service refuses it.
+ */
+function MemberRole({
+  member,
+  myRole,
+  onChanged,
+  onRefused,
+}: {
+  member: Member;
+  myRole: Role;
+  onChanged(role: Role): void;
+  onRefused(error: ApiErrorBody): void;
+}) {
+  const t = useT();
+  const client = useApi();
+  const queryClient = useQueryClient();
+  const [picked, setPicked] = useState<Role | null>(null);
+  const [busy, setBusy] = useState(false);
+  const roles = ROLE_ORDER.slice(0, ROLE_ORDER.indexOf(myRole) + 1);
+
+  const change = async (role: Role) => {
+    setPicked(role);
+    setBusy(true);
+    try {
+      const { data, error: refused } = await client.PATCH("/v1/members/{membership_id}", {
+        params: { path: { membership_id: member.membership_id } },
+        body: { role },
+      });
+      if (!data) throw refused;
+      onChanged(role);
+      await queryClient.invalidateQueries({ queryKey: MEMBERS_KEY });
+      // The list has been read again, so the row's own role is the one to show from here on.
+      setPicked(null);
+    } catch (thrown) {
+      setPicked(null);
+      onRefused(asErrorBody(thrown));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Select
+      value={picked ?? member.role}
+      disabled={busy}
+      onValueChange={(v) => {
+        if (v !== (picked ?? member.role)) void change(v as Role);
+      }}
+    >
+      <SelectTrigger aria-label={t("members.role_of", { email: member.email })} className="w-36">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {roles.map((r) => (
+          <SelectItem key={r} value={r}>
+            {t(`settings.people.role_${r}`)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** Taking somebody out of the workspace is asked first: it ends their access right away. */
+function ConfirmRemove({ member, onRemoved, onClose }: { member: Member; onRemoved(): void; onClose(): void }) {
+  const t = useT();
+  const client = useApi();
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiErrorBody | null>(null);
+
+  const remove = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const { response, error: refused } = await client.DELETE("/v1/members/{membership_id}", {
+        params: { path: { membership_id: member.membership_id } },
+      });
+      if (!response.ok) throw refused;
+      onRemoved();
+      await queryClient.invalidateQueries({ queryKey: MEMBERS_KEY });
+      onClose();
+    } catch (thrown) {
+      setError(asErrorBody(thrown));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={(isOpen) => !isOpen && !busy && onClose()}>
+      <DialogContent>
+        <DialogTitle>{t("members.remove_title")}</DialogTitle>
+        <DialogDescription>{t("members.remove_body", { email: member.email })}</DialogDescription>
+        {error && <ApiErrorMessage error={error} />}
+        <DialogFooter>
+          <Button variant="secondary" onClick={onClose} disabled={busy}>
+            {t("members.remove_keep")}
+          </Button>
+          <Button variant="danger" onClick={() => void remove()} disabled={busy}>
+            {t("members.remove")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
