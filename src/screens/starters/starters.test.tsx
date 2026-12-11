@@ -9,7 +9,7 @@ import { FakeApi } from "../../api/fake";
 import { i18n } from "../../i18n";
 import { renderSignedIn } from "../harness";
 import Templates from "./Templates";
-import UseStarter from "./UseStarter";
+import { UseStarter } from "./UseStarter";
 
 const SLOW = { timeout: 5_000 };
 const USE = "/v1/starters/newsletter/use";
@@ -28,14 +28,16 @@ function withAccount() {
 
 /** Fills everything the form leaves blank. */
 async function fill(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(await screen.findByLabelText("RSS feeds", {}, SLOW), "https://a.example/rss\n\n  https://b.example/feed  ");
-  await user.type(screen.getByLabelText("Send to"), "ana@example.com");
+  await user.click(await screen.findByLabelText("RSS feeds", {}, SLOW));
+  await user.paste("https://a.example/rss\n\n  https://b.example/feed  ");
+  await user.click(screen.getByLabelText("Send to"));
+  await user.paste("ana@example.com");
   await user.click(await screen.findByRole("combobox", { name: "Email account" }));
   await user.click(await screen.findByRole("option", { name: "News mailbox" }));
 }
 
 test("lists the templates, each with a way to use it", async () => {
-  await renderSignedIn(new FakeApi(), () => <Templates />);
+  await renderSignedIn(new FakeApi(), () => <Templates path="/templates" />);
   expect(await screen.findByRole("heading", { name: "Newsletter" }, SLOW)).toBeVisible();
   expect(screen.getByText("Reads your RSS feeds daily and emails you an issue.")).toBeVisible();
   expect(screen.getByRole("link", { name: "Use this: Newsletter" })).toHaveAttribute("href", "/templates/newsletter");
@@ -44,7 +46,7 @@ test("lists the templates, each with a way to use it", async () => {
 test("somebody who cannot edit workflows sees the templates and is not offered to use one", async () => {
   const fake = new FakeApi();
   fake.me.role = "viewer";
-  await renderSignedIn(fake, () => <Templates />);
+  await renderSignedIn(fake, () => <Templates path="/templates" />);
   expect(await screen.findByRole("heading", { name: "Newsletter" }, SLOW)).toBeVisible();
   expect(screen.getByText(/Someone who can edit workflows/)).toBeVisible();
   expect(screen.queryByRole("link", { name: /Use this/ })).toBeNull();
@@ -121,9 +123,11 @@ test("the page and the request follow the language chosen here", async () => {
   const fake = withAccount();
   await i18n.changeLanguage("es");
   await renderSignedIn(fake, () => <UseStarter slug="newsletter" />);
-  await user.type(await screen.findByLabelText("Fuentes RSS", {}, SLOW), "https://a.example/rss");
+  await user.click(await screen.findByLabelText("Fuentes RSS", {}, SLOW));
+  await user.paste("https://a.example/rss");
   expect(screen.getByLabelText("Nombre")).toHaveValue("Boletín");
-  await user.type(screen.getByLabelText("Enviar a"), "ana@example.com");
+  await user.click(screen.getByLabelText("Enviar a"));
+  await user.paste("ana@example.com");
   await user.click(screen.getByRole("combobox", { name: "Cuenta de correo" }));
   await user.click(await screen.findByRole("option", { name: "News mailbox" }));
   await user.click(screen.getByRole("button", { name: "Crear" }));
@@ -132,6 +136,6 @@ test("the page and the request follow the language chosen here", async () => {
 });
 
 test("an address that names no template says so", async () => {
-  await renderSignedIn(new FakeApi(), () => <UseStarter slug="nothing" />);
+  await renderSignedIn(new FakeApi(), () => <Templates path="/templates/nothing" />);
   expect(await screen.findByText("There is no such template.", {}, SLOW)).toBeVisible();
 });

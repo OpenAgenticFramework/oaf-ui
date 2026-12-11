@@ -26,7 +26,7 @@ import { firstDraft, isComplete, isList, local, refusalOf, startersQuery, TEMPLA
 
 const LINK = "text-accent underline underline-offset-4";
 
-export default function UseStarter({ slug }: { slug: string }) {
+export function UseStarter({ slug }: { slug: string }) {
   const t = useT();
   const { i18n } = useTranslation();
   const starters = useQuery(startersQuery(useApi()));

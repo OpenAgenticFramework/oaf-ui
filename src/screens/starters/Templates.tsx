@@ -20,8 +20,15 @@ import { Link } from "../../shell/router";
 import { AGENT_EDIT } from "../m06/profile";
 import { WORKFLOW_EDIT } from "../m08/workflows";
 import { local, startersQuery, TEMPLATES_PATH } from "./starters";
+import { UseStarter } from "./UseStarter";
 
-export default function Templates() {
+/** The page at `path`: the list, or the form of the template it names. */
+export default function Templates({ path }: { path: string }) {
+  const slug = path.slice(TEMPLATES_PATH.length + 1);
+  return slug === "" ? <TemplateList /> : <UseStarter key={slug} slug={decodeURIComponent(slug)} />;
+}
+
+function TemplateList() {
   const t = useT();
   const { i18n } = useTranslation();
   const starters = useQuery(startersQuery(useApi()));
