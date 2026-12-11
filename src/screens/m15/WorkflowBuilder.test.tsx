@@ -37,8 +37,11 @@ async function startBuild(fake: FakeApi, sentence: string): Promise<string> {
 }
 
 const lines = () => screen.queryAllByTestId("builder-log-line");
-/** Every call the log accounts for, in order: a line of repeated calls stands for each of them. */
-const shownOps = () => lines().flatMap((l) => (l.dataset.operations ?? "").split(" ").filter(Boolean));
+/**
+ * Every call the log accounts for, in order: a line of repeated calls stands for each of them.
+ * By path, because no event on the stream names the operation (oaf-ui#57).
+ */
+const shownPaths = () => lines().flatMap((l) => (l.dataset.paths ?? "").split(" ").filter(Boolean));
 
 test("the start page opens a build_workflow conversation and sends the sentence as its first message", async () => {
   const fake = builderFake();
@@ -60,7 +63,7 @@ test("a long turn stored only when it ends: the first message shows at once, and
   expect(await within(chat).findByText("Answer open support tickets.")).toBeVisible();
   expect(await within(chat).findByTestId("waiting-for-you")).toBeVisible();
   expect(within(chat).queryByText("The assistant is working…")).toBeNull();
-  await waitFor(() => expect(shownOps()).toHaveLength(fake.workflowAssistant.calls.length));
+  await waitFor(() => expect(shownPaths()).toHaveLength(fake.workflowAssistant.calls.length));
   expect(within(chat).queryByText(/^I built "/)).toBeNull();
   // Then the reply, with nothing done by the person, and the message once.
   expect(await within(chat).findByText(/^I built "/, {}, { timeout: 10_000 })).toBeVisible();
@@ -102,8 +105,8 @@ test("every log line is one API call the assistant made, in order, and the run w
   const fake = builderFake();
   const id = await startBuild(fake, "Answer open support tickets.");
   await renderSignedIn(fake, () => <WorkflowBuilder conversationId={id} pollMs={30} />);
-  await waitFor(() => expect(shownOps()).toHaveLength(fake.workflowAssistant.calls.length));
-  expect(shownOps()).toEqual(fake.workflowAssistant.calls.map((c) => c.operation));
+  await waitFor(() => expect(shownPaths()).toHaveLength(fake.workflowAssistant.calls.length));
+  expect(shownPaths()).toEqual(fake.workflowAssistant.calls.map((c) => c.path));
   // Create, list kinds, three steps, two connections, then the request.
   expect(fake.workflowAssistant.calls.map((c) => c.tool)).toEqual([
     "workflows.create",
@@ -137,7 +140,7 @@ test("the test runs only after approval, then publish waits for its own approval
   await user.click(within(publish).getByRole("button", { name: "Approve" }));
   await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Approve" }));
   await waitFor(() => expect(fake.workflows.row(wf)!.state).toBe("published"));
-  await waitFor(() => expect(shownOps()).toHaveLength(fake.workflowAssistant.calls.length));
+  await waitFor(() => expect(shownPaths()).toHaveLength(fake.workflowAssistant.calls.length));
   expect(await screen.findByText("Published as version 1.")).toBeVisible();
 });
 

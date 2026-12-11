@@ -23,9 +23,12 @@ type Box = NonNullable<Awaited<ReturnType<Locator["boundingBox"]>>>;
 
 const main = (page: Page) => page.locator("#main");
 const pane = (page: Page, name: "chat" | "log" | "main") => main(page).locator(`[data-pane="${name}"]`);
-const calls = (page: Page) => page.evaluate(() => (window as unknown as { __oafAssistantCalls(): { tool: string; operation: string }[] }).__oafAssistantCalls());
-/** Every call the log accounts for, in order: a line of consecutive repeated calls stands for each. */
-const shownOps = (lines: Locator) => lines.evaluateAll((els) => els.flatMap((el) => ((el as HTMLElement).dataset.operations ?? "").split(" ").filter(Boolean)));
+const calls = (page: Page) => page.evaluate(() => (window as unknown as { __oafAssistantCalls(): { tool: string; operation: string; path: string }[] }).__oafAssistantCalls());
+/**
+ * Every call the log accounts for, in order: a line of consecutive repeated calls stands for each.
+ * Held to the **paths** the run called, because no event on its stream names the operation (oaf-ui#57).
+ */
+const shownPaths = (lines: Locator) => lines.evaluateAll((els) => els.flatMap((el) => ((el as HTMLElement).dataset.paths ?? "").split(" ").filter(Boolean)));
 
 /** Describes the workflow in one sentence and waits for the split view and the assistant's request. */
 async function build(page: Page) {
@@ -81,15 +84,15 @@ test("test_every_log_line_maps_to_one_api_call[workflow]", async ({ page }) => {
   await build(page);
   const lines = pane(page, "log").getByTestId("builder-log-line");
   // The log catches up with the run's stream; then it is the calls, one to one, in order.
-  await expect.poll(async () => (await shownOps(lines)).length === (await calls(page)).length && (await lines.count()) > 0).toBe(true);
-  const shown = await shownOps(lines);
-  expect(shown).toEqual((await calls(page)).map((c) => c.operation));
+  await expect.poll(async () => (await shownPaths(lines)).length === (await calls(page)).length && (await lines.count()) > 0).toBe(true);
+  const shown = await shownPaths(lines);
+  expect(shown).toEqual((await calls(page)).map((c) => c.path));
 
   // The same after the person's approval moves the run on: still every call accounted for, in order.
   await approve(page, pane(page, "main").getByTestId("approval-card"));
   await expect.poll(async () => (await calls(page)).map((c) => c.operation)).toContain("startWorkflowTestRun");
-  await expect.poll(async () => (await shownOps(lines)).length === (await calls(page)).length).toBe(true);
-  expect(await shownOps(lines)).toEqual((await calls(page)).map((c) => c.operation));
+  await expect.poll(async () => (await shownPaths(lines)).length === (await calls(page)).length).toBe(true);
+  expect(await shownPaths(lines)).toEqual((await calls(page)).map((c) => c.path));
 });
 
 test("a long multi-tool turn: the first message shows at once, and the reply lands on its own (oaf-ui#123)", async ({ page }) => {
