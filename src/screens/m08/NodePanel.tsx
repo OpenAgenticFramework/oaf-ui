@@ -22,6 +22,7 @@ import { Field } from "../../ds/components/form";
 import { Input, Textarea } from "../../ds/components/input";
 import { ProblemList } from "../../ds/canvas/problems";
 import type { GraphProblem, WorkflowNode } from "../../ds/canvas/graph";
+import { NodeKindIcon } from "../../ds/canvas/nodeIcon";
 import type { NodeKind } from "../../ds/canvas/nodeKinds";
 import { useT, type Translate } from "../../i18n";
 import { SELECT_CLASS } from "./selectClass";
@@ -60,6 +61,7 @@ export function NodePanel({ node, kind, problems, editable, onChange, onClose }:
   return (
     <section aria-labelledby={`${id}-title`} className="grid content-start gap-4 rounded-lg border border-border bg-surface p-4" data-testid="node-panel">
       <div className="flex items-start gap-2">
+        <NodeKindIcon kind={kind} className="mt-1 size-4 text-fg-muted" />
         <h2 id={`${id}-title`} className="mr-auto min-w-0 text-base font-semibold wrap-anywhere">
           {t("workflows.panel.title", { name: node.id, kind: kindName })}
         </h2>
