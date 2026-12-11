@@ -18,6 +18,7 @@ import { cn } from "../cn";
 import { StatusBadge } from "../patterns/StatusBadge";
 import { portText } from "./portText";
 import { addNode, connect, disconnect, edgeKey, moveNode, outlineEntries, readingOrder, removeNode, type EditRefusal, type NodePosition, type OutlineEntry, type WorkflowGraph, type WorkflowNode } from "./graph";
+import { NodeKindIcon } from "./nodeIcon";
 import { NODE_KIND_GROUPS, addableKinds, indexKinds, kindOf, portsOf, type NodeKindIndex } from "./nodeKinds";
 import { ProblemList, generalProblems, problemsFor } from "./problems";
 import type { CanvasProps } from "./types";
@@ -190,6 +191,7 @@ function OutlineStep({ base, headingId: hid, entry, position, props, kinds, edit
   return (
     <li aria-labelledby={hid} className="grid gap-2 rounded-lg border border-border bg-surface p-3" data-node={node.id} data-duplicate={duplicate || undefined}>
       <div className="flex flex-wrap items-center gap-2">
+        <NodeKindIcon kind={kind} className="size-4 text-fg-muted" />
         <h3 id={hid} tabIndex={-1} className="text-sm font-semibold text-fg">
           {t("canvas.outline.step_heading", { n: position + 1, name: node.id, kind: kindName })}
         </h3>

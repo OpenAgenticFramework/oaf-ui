@@ -9,6 +9,7 @@
  * It only says which kind was chosen; the editor adds the step, names it, and opens its panel.
  */
 import { Plus } from "lucide-react";
+import { NodeKindIcon } from "../../ds/canvas/nodeIcon";
 import { useId } from "react";
 import { NODE_KIND_GROUPS, addableKinds, type NodeKind } from "../../ds/canvas/nodeKinds";
 import { useT } from "../../i18n";
@@ -39,8 +40,9 @@ export function NodePalette({ kinds, onAdd }: { kinds: readonly NodeKind[]; onAd
                     aria-label={t("workflows.palette.add", { kind: t(kind.label_key) })}
                     className="flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-left text-sm text-fg hover:bg-surface-muted"
                   >
-                    <Plus aria-hidden className="size-3.5 shrink-0" />
-                    {t(kind.label_key)}
+                    <NodeKindIcon kind={kind} className="size-3.5 text-fg-muted" />
+                    <span className="mr-auto">{t(kind.label_key)}</span>
+                    <Plus aria-hidden className="size-3.5 shrink-0 text-fg-muted" />
                   </button>
                 </li>
               ))}
