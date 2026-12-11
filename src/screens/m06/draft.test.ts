@@ -10,6 +10,9 @@ import {
   gitSettingValid,
   gitStoredMalformed,
   minutesValid,
+  plainAmount,
+  spendValid,
+  wholeCountValid,
   type GitContext,
 } from "./draft";
 import { creativityValid, maxTokensValid, visibleModelSettings, type ModelInfo } from "./modelSettings";
@@ -62,6 +65,116 @@ test("a_memory_change_keeps_the_notes_settings_it_read", () => {
   expect(draftChange(withNotes, { ...draftValues(withNotes), conversationMemory: true })).toEqual({
     memory: { conversation: true, notes: true, notes_scope: "thread" },
   });
+});
+
+// --- the rest of what `updateAgentDraft` takes (oaf-ui#58) ---------------------------------------
+
+test("notes_memory_and_its_scope_are_read_and_sent_as_part_of_the_one_memory_object", () => {
+  const v = draftValues(agent);
+  expect([v.notesMemory, v.notesScope]).toEqual([false, "agent"]);
+  // Turning notes on sends all three fields: `memory` is replaced whole, so an absent field would
+  // take the service's default and quietly turn conversation memory off.
+  const on: Agent = { ...agent, memory: { conversation: true, notes: false, notes_scope: "agent" } };
+  expect(draftChange(on, { ...draftValues(on), notesMemory: true })).toEqual({
+    memory: { conversation: true, notes: true, notes_scope: "agent" },
+  });
+  // The scope alone is a change of its own.
+  const kept: Agent = { ...agent, memory: { conversation: false, notes: true, notes_scope: "agent" } };
+  expect(draftChange(kept, { ...draftValues(kept), notesScope: "thread" })).toEqual({
+    memory: { conversation: false, notes: true, notes_scope: "thread" },
+  });
+  // And turning notes off clears the setting rather than leaving it on with a new scope.
+  expect(draftChange(kept, { ...draftValues(kept), notesMemory: false })).toEqual({
+    memory: { conversation: false, notes: false, notes_scope: "agent" },
+  });
+});
+
+test("the_configuration_fields_are_read_and_cleared_with_null", () => {
+  const written: Agent = { ...agent, purpose: "Triage", role: "Support agent", background_knowledge: "We ship on Fridays." };
+  const values = draftValues(written);
+  expect([values.purpose, values.role, values.backgroundKnowledge]).toEqual(["Triage", "Support agent", "We ship on Fridays."]);
+  expect(draftChange(written, values)).toEqual({});
+  expect(draftChange(written, { ...values, purpose: "", role: "", backgroundKnowledge: "" })).toEqual({
+    purpose: null,
+    role: null,
+    background_knowledge: null,
+  });
+  expect(draftChange(agent, { ...draftValues(agent), purpose: "Triage" })).toEqual({ purpose: "Triage" });
+});
+
+test("the_other_two_limits_are_read_and_sent_and_money_is_compared_at_its_own_scale", () => {
+  const limited: Agent = { ...agent, max_steps: 40, max_spend: "2.500000" };
+  const values = draftValues(limited);
+  // A stored amount reads back as a person would type it, so merely showing the field is no change.
+  expect([values.maxSteps, values.maxSpend]).toEqual(["40", "2.5"]);
+  expect(draftChange(limited, values)).toEqual({});
+  expect(draftChange(limited, { ...values, maxSpend: "2.50" })).toEqual({});
+  expect(draftChange(limited, { ...values, maxSteps: "60", maxSpend: "10" })).toEqual({ max_steps: 60, max_spend: "10" });
+  expect(draftChange(limited, { ...values, maxSteps: "", maxSpend: "" })).toEqual({ max_steps: null, max_spend: null });
+  // Half-typed money is left alone, never sent as "clear the limit".
+  expect(draftChange(limited, { ...values, maxSpend: "2." })).toEqual({});
+  // And so is a count that is not a number: `Number("4o")` is NaN, which serialises as `null` and
+  // would read as "clear this limit" — the save gate holds it, and the body must be right anyway.
+  expect(draftChange(limited, { ...values, maxSteps: "4o" })).toEqual({});
+  expect(draftChange(limited, { ...values, idlePauseSeconds: "-5" })).toEqual({});
+});
+
+test("a_count_is_whole_and_one_or_more_and_a_spend_is_above_zero", () => {
+  for (const ok of ["", "1", "40", "2147483647"]) expect(wholeCountValid(ok)).toBe(true);
+  for (const bad of ["0", "-1", "1.5", "abc", "2147483648"]) expect(wholeCountValid(bad)).toBe(false);
+  // Whitespace only is an empty field, not a bad number: it must not hold the save open.
+  expect(wholeCountValid("  ")).toBe(true);
+  for (const ok of ["", "0.01", "5", "1,50", "1234.5"]) expect(spendValid(ok)).toBe(true);
+  // `max_spend` is `exclusiveMinimum: 0`: zero is not "no limit", it is a limit the API refuses.
+  for (const bad of ["0", "0.00", "-1", "abc", "1.2.3", "1 000"]) expect(spendValid(bad)).toBe(false);
+  // The comma is the decimal separator (`parseAmount`), so "1,000" is one unit and not one
+  // thousand. Noted rather than special-cased: the spend-limits screen reads a typed amount the
+  // same way, and two screens disagreeing about what a person wrote would be the worse fault.
+  expect(spendValid("1,000")).toBe(true);
+  expect(plainAmount("2.500000")).toBe("2.5");
+  expect(plainAmount("not money")).toBe("not money");
+});
+
+test("fallback_tells_the_workspace_list_apart_from_no_fallback_at_all", () => {
+  const v = draftValues(agent);
+  expect(v.fallback).toBe("use_tenant");
+  expect(draftChange(agent, v)).toEqual({});
+  // An empty list is NOT the same request as "use_tenant": it says this agent has no fallback.
+  expect(draftChange(agent, { ...v, fallback: [] })).toEqual({ fallback: [] });
+  const own = [{ provider_id: "prv_1", model_name: "second" }];
+  expect(draftChange(agent, { ...v, fallback: own })).toEqual({ fallback: own });
+  const withOwn: Agent = { ...agent, fallback: own };
+  expect(draftChange(withOwn, draftValues(withOwn))).toEqual({});
+  expect(draftChange(withOwn, { ...draftValues(withOwn), fallback: "use_tenant" })).toEqual({ fallback: "use_tenant" });
+});
+
+test("child_agents_run_settings_and_the_picture_are_read_and_sent_only_when_changed", () => {
+  const rich: Agent = {
+    ...agent,
+    child_agents: ["agt_2"],
+    long_lived: true,
+    idle_pause: 900,
+    summary_only: true,
+    avatar_file_id: "fil_1",
+  };
+  const values = draftValues(rich);
+  expect([values.childAgents, values.longLived, values.idlePauseSeconds, values.summaryOnly, values.avatarFileId]).toEqual([
+    ["agt_2"],
+    true,
+    "900",
+    true,
+    "fil_1",
+  ]);
+  expect(draftChange(rich, values)).toEqual({});
+  expect(draftChange(rich, { ...values, childAgents: ["agt_2", "agt_3"] })).toEqual({ child_agents: ["agt_2", "agt_3"] });
+  expect(draftChange(rich, { ...values, childAgents: [] })).toEqual({ child_agents: [] });
+  expect(draftChange(rich, { ...values, longLived: false, idlePauseSeconds: "", summaryOnly: false, avatarFileId: "" })).toEqual({
+    long_lived: false,
+    idle_pause: null,
+    summary_only: false,
+    avatar_file_id: null,
+  });
+  expect(draftChange(agent, { ...draftValues(agent), idlePauseSeconds: "600" })).toEqual({ idle_pause: 600 });
 });
 
 test("minutes_must_be_whole_and_positive", () => {

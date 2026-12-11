@@ -54,12 +54,17 @@ import { useMemberNames } from "./catalogue";
 import { Chat, type TurnsWait } from "./Chat";
 import { ConfigurationTab } from "./ConfigurationTab";
 import {
+  childAgentsValid,
   draftChange,
   examplesValid,
   draftValues,
+  fallbackValid,
   gitSettingValid,
   gitStoredMalformed,
+  memoryConflict,
   minutesValid,
+  spendValid,
+  wholeCountValid,
   type DraftValues,
   type GitContext,
 } from "./draft";
@@ -246,6 +251,14 @@ export default function AgentProfile({
     creativityValid(values.creativity) &&
     maxTokensValid(values.maxTokens) &&
     gitSettingValid(values, gitContext) &&
+    // The fields oaf-ui#58 added. Each gate is the one the control's own message reads, so a
+    // message and the save can never disagree -- the fault the `git` setting had.
+    wholeCountValid(values.maxSteps) &&
+    wholeCountValid(values.idlePauseSeconds) &&
+    spendValid(values.maxSpend) &&
+    fallbackValid(values.fallback) &&
+    childAgentsValid(values.childAgents) &&
+    !memoryConflict(values) &&
     // The Output section (#601): a field list or JSON that is not a schema yet, or an example with a
     // side left empty, is not saved.
     values.outputValid &&
