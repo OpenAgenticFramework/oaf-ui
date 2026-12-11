@@ -426,3 +426,80 @@ test("conversation_memory_is_not_offered_until_the_engine_says_it_supports_it", 
   await screen.findByRole("heading", { name: "Engine" });
   expect(screen.queryByLabelText("Remember earlier turns of a conversation")).toBeNull();
 });
+
+// --- model settings on a draft (oaf-ui#52) -----------------------------------------------------
+
+function onModel(fake: FakeApi) {
+  const provider = fake.addProvider({ kind: "anthropic", name: "Anthropic", status: "ok" });
+  fake.modelDefaults.new_agent_model = { provider_id: provider.id, model_name: "model-1" };
+}
+
+test("creativity_and_max_tokens_are_set_on_a_draft_and_saved", async () => {
+  const fake = new FakeApi();
+  seed(fake);
+  onModel(fake);
+  const agent = fake.draftAgent("Open draft");
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await startEditing();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("tab", { name: "AI & Tools" }));
+  const creativity = await screen.findByLabelText("Creativity");
+  const save = screen.getByRole("button", { name: "Save changes" });
+
+  // Out of range: said so, and not saved.
+  await user.type(creativity, "2");
+  expect(await screen.findByText("Enter a number from 0 to 1.")).toBeVisible();
+  expect(save).toBeDisabled();
+
+  await user.clear(creativity);
+  await user.type(creativity, "0.3");
+  await user.type(screen.getByLabelText("Longest answer (tokens)"), "2000");
+  await user.click(save);
+  await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")).toHaveLength(1));
+  expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")[0].body).toEqual({ creativity: 0.3, max_tokens: 2000 });
+});
+
+async function openAiTab(fake: FakeApi, agentId: string) {
+  await renderSignedIn(fake, () => <AgentProfile agentId={agentId} {...FAST} />);
+  await startEditing();
+  await userEvent.setup().click(screen.getByRole("tab", { name: "AI & Tools" }));
+  await screen.findByLabelText("Creativity");
+}
+
+test("reasoning_strategy_is_not_offered_when_the_engine_does_not_declare_it", async () => {
+  const fake = new FakeApi();
+  seed(fake);
+  onModel(fake);
+  fake.reasoningModes.set("model-1", ["low", "high"]);
+  const agent = fake.draftAgent("Open draft");
+  // The draft's engine (minimal 0.4.0) declares no `reasoning_strategy`, as the real one does not,
+  // so publish would refuse it: the model's modes alone do not make it offered.
+  await openAiTab(fake, agent.id);
+  expect(screen.queryByLabelText("Reasoning strategy")).toBeNull();
+});
+
+test("reasoning_strategy_is_not_offered_when_the_model_has_no_modes", async () => {
+  const fake = new FakeApi();
+  seed(fake);
+  onModel(fake);
+  fake.engines[0].supported_settings = [...fake.engines[0].supported_settings, "reasoning_strategy"];
+  const agent = fake.draftAgent("Open draft");
+  await openAiTab(fake, agent.id);
+  expect(screen.queryByLabelText("Reasoning strategy")).toBeNull();
+});
+
+test("reasoning_strategy_is_offered_and_saved_when_the_engine_and_the_model_support_it", async () => {
+  const fake = new FakeApi();
+  seed(fake);
+  onModel(fake);
+  fake.reasoningModes.set("model-1", ["low", "high"]);
+  fake.engines[0].supported_settings = [...fake.engines[0].supported_settings, "reasoning_strategy"];
+  const agent = fake.draftAgent("Open draft");
+  await openAiTab(fake, agent.id);
+  const user = userEvent.setup();
+  await user.click(screen.getByLabelText("Reasoning strategy"));
+  await user.click(await screen.findByRole("option", { name: "high" }));
+  await user.click(screen.getByRole("button", { name: "Save changes" }));
+  await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")).toHaveLength(1));
+  expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")[0].body).toEqual({ reasoning_strategy: "high" });
+});

@@ -6,10 +6,11 @@
  * tools, the limits, and the run settings a version freezes (output schema, allowed hosts, runner
  * labels, summary-only).
  *
- * What a draft can set is what `updateAgentDraft` takes on oaf-api's published document: the model,
- * conversation memory, the tools with their two switches, and the run time. A published version
- * shows everything it froze, read-only. Reasoning strategy, creativity and max tokens appear only
- * where the model and the engine both support them (`visibleModelSettings`). The secrets and
+ * What a draft can set is what `updateAgentDraft` takes on oaf-api's published document: the model
+ * and its settings, conversation memory, the tools with their two switches, and the run time. A
+ * published version shows everything it froze, read-only. Reasoning strategy, creativity and max
+ * tokens are offered by the rule in `visibleModelSettings` (oaf-ui#52), with the engine read from
+ * `listEngines`. The secrets and
  * connections the agent may use, and whether each is assigned to it, are listed here too
  * (`TargetConnections`, OpenAgenticFramework#671), below the one HTTP connection its HTTP tools call
  * through (`HttpConnectionSetting`, OpenAgenticFramework#754).
@@ -17,6 +18,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { asErrorBody } from "../../api/errors";
 import { Field } from "../../ds/components/form";
+import { Input } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { DetailOnDemand } from "../../ds/patterns/DetailOnDemand";
@@ -30,7 +32,8 @@ import { ModelListContent } from "../m04/ModelListContent";
 import { TargetConnections } from "../m05/TargetConnections";
 import { HttpConnectionSetting } from "./HttpConnectionSetting";
 import { LimitsSection } from "./LimitsSection";
-import { visibleModelSettings, type ModelSetting } from "./modelSettings";
+import { useEngines } from "./engineGit";
+import { MODEL_SETTINGS, creativityValid, maxTokensValid, reasoningModes, visibleModelSettings, type ModelInfo, type ModelSetting } from "./modelSettings";
 import { NewerVersionsNotice } from "./NewerVersionsNotice";
 import type { FrozenAgent, ProfileTabProps } from "./profile";
 import { ToolPicker } from "./ToolPicker";
@@ -41,16 +44,9 @@ const SETTING_LABEL: Record<ModelSetting, string> = {
   max_tokens: "agents.profile.max_tokens",
 };
 
-/** The settings a frozen definition carries, which publish checked against the engine's descriptor. */
-function frozenSettings(definition: FrozenAgent): Set<string> {
-  const m = definition.model;
-  return new Set(
-    [
-      m.reasoning_strategy != null && "reasoning_strategy",
-      m.creativity != null && "creativity",
-      m.max_tokens != null && "max_tokens",
-    ].filter((name): name is string => typeof name === "string"),
-  );
+/** The settings that hold a value, in display order: what a version froze, or what a draft stores. */
+function heldSettings(held: Partial<Record<ModelSetting, string | number | null>>): ModelSetting[] {
+  return MODEL_SETTINGS.filter((setting) => held[setting] != null && held[setting] !== "");
 }
 
 export function AiAndToolsTab(props: ProfileTabProps) {
@@ -64,8 +60,17 @@ export function AiAndToolsTab(props: ProfileTabProps) {
   const providerId = picked ?? values.model?.provider_id ?? null;
   const models = useProviderModels(providerId);
   const modelInfo = models.data?.find((m) => m.model_name === values.model?.model_name);
-  // The engine side: a draft has no descriptor to ask (null), a version has what publish checked.
-  const shownSettings = visibleModelSettings(modelInfo, frozen ? frozenSettings(frozen) : null);
+  // The engine side, for a draft: its engine's descriptor from `listEngines`, `null` until known.
+  const engines = useEngines();
+  const engine = (engines.data?.items ?? []).find((e) => e.engine_id === agent.engine?.engine_id && e.version === agent.engine?.version);
+  const engineSupports = engine ? new Set(engine.supported_settings) : null;
+  const held = heldSettings({ reasoning_strategy: values.reasoningStrategy, creativity: values.creativity, max_tokens: values.maxTokens });
+  const offered = visibleModelSettings(modelInfo, engineSupports);
+  const editableSettings = MODEL_SETTINGS.filter((s) => offered.includes(s) || held.includes(s));
+  // Read-only: what a version froze, or what a draft stores.
+  const readOnlySettings = frozen ? heldSettings(frozen.model) : held;
+  const readOnlyValue = (setting: ModelSetting) =>
+    frozen ? String(frozen.model[setting]) : setting === "reasoning_strategy" ? values.reasoningStrategy : setting === "creativity" ? values.creativity : values.maxTokens;
   const providerName = (pid: string) => providers.data?.find((p) => p.id === pid)?.name ?? pid;
 
   return (
@@ -84,7 +89,7 @@ export function AiAndToolsTab(props: ProfileTabProps) {
                   value={providerId ?? ""}
                   onValueChange={(pid) => {
                     setPicked(pid);
-                    setValues((v) => (v.model?.provider_id === pid ? v : { ...v, model: null }));
+                    setValues((v) => (v.model?.provider_id === pid ? v : { ...v, model: null, reasoningStrategy: "" }));
                   }}
                 >
                   <SelectTrigger id={p.id}>
@@ -104,8 +109,28 @@ export function AiAndToolsTab(props: ProfileTabProps) {
               providerId={providerId}
               value={values.model?.model_name ?? ""}
               names={sortedByName((models.data ?? []).map((m) => m.model_name), (name) => name)}
-              onChange={(name) => providerId && setValues((v) => ({ ...v, model: { provider_id: providerId, model_name: name } }))}
+              onChange={(name) => {
+                if (!providerId) return;
+                // A reasoning strategy the new model lacks would be refused at publish
+                // (`agent.model_lacks_capability`), so it is dropped with the model change.
+                const modes = reasoningModes(models.data?.find((m) => m.model_name === name));
+                setValues((v) => ({
+                  ...v,
+                  model: { provider_id: providerId, model_name: name },
+                  reasoningStrategy: modes.includes(v.reasoningStrategy) ? v.reasoningStrategy : "",
+                }));
+              }}
             />
+            {editableSettings.length > 0 && (
+              <ModelSettingsFields
+                settings={editableSettings}
+                model={modelInfo}
+                reasoningStrategy={values.reasoningStrategy}
+                creativity={values.creativity}
+                maxTokens={values.maxTokens}
+                onChange={(patch) => setValues((v) => ({ ...v, ...patch }))}
+              />
+            )}
           </div>
         ) : (
           <dl className={DETAILS_CLASS}>
@@ -126,12 +151,11 @@ export function AiAndToolsTab(props: ProfileTabProps) {
                   : frozen.model.fallback.map((f) => `${f.model_name} (${providerName(f.provider_id)})`).join(", ")}
               </Row>
             )}
-            {frozen &&
-              shownSettings.map((setting) => (
-                <Row key={setting} label={t(SETTING_LABEL[setting])}>
-                  {String(frozen.model[setting])}
-                </Row>
-              ))}
+            {readOnlySettings.map((setting) => (
+              <Row key={setting} label={t(SETTING_LABEL[setting])}>
+                {readOnlyValue(setting)}
+              </Row>
+            ))}
           </dl>
         )}
       </section>
@@ -194,6 +218,65 @@ function ModelSelect(props: { providerId: string | null; value: string; names: s
         </Select>
       )}
     </Field>
+  );
+}
+
+type SettingsPatch = Partial<{ reasoningStrategy: string; creativity: string; maxTokens: string }>;
+
+/** The model settings a draft can set: each one only where `visibleModelSettings` offers it. */
+function ModelSettingsFields(props: {
+  settings: ModelSetting[];
+  model: ModelInfo | undefined;
+  reasoningStrategy: string;
+  creativity: string;
+  maxTokens: string;
+  onChange(patch: SettingsPatch): void;
+}) {
+  const t = useT();
+  const NONE = "__none__";
+  // A stored mode the model no longer lists is kept as an option, so it shows and can be cleared.
+  const modes = reasoningModes(props.model);
+  const options = props.reasoningStrategy && !modes.includes(props.reasoningStrategy) ? [...modes, props.reasoningStrategy] : modes;
+  return (
+    <>
+      {props.settings.includes("reasoning_strategy") && (
+        <Field label={t("agents.profile.reasoning_strategy")}>
+          {(p) => (
+            <Select value={props.reasoningStrategy || NONE} onValueChange={(mode) => props.onChange({ reasoningStrategy: mode === NONE ? "" : mode })}>
+              <SelectTrigger id={p.id}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NONE}>{t("agents.profile.reasoning_none")}</SelectItem>
+                {options.map((mode) => (
+                  <SelectItem key={mode} value={mode}>
+                    {mode}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </Field>
+      )}
+      {props.settings.includes("creativity") && (
+        <Field
+          label={t("agents.profile.creativity")}
+          description={t("agents.profile.creativity_hint")}
+          error={creativityValid(props.creativity) ? undefined : t("agents.profile.creativity_invalid")}
+        >
+          {(p) => <Input {...p} inputMode="decimal" value={props.creativity} onChange={(e) => props.onChange({ creativity: e.target.value })} />}
+        </Field>
+      )}
+      {props.settings.includes("max_tokens") && (
+        <Field
+          label={t("agents.profile.max_tokens")}
+          description={t("agents.profile.max_tokens_hint")}
+          error={maxTokensValid(props.maxTokens) ? undefined : t("agents.profile.max_tokens_invalid")}
+        >
+          {(p) => <Input {...p} inputMode="numeric" value={props.maxTokens} onChange={(e) => props.onChange({ maxTokens: e.target.value })} />}
+        </Field>
+      )}
+    </>
   );
 }
 

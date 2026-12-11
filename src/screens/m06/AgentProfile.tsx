@@ -64,6 +64,7 @@ import {
   type GitContext,
 } from "./draft";
 import { useEngines, useGitConnections } from "./engineGit";
+import { creativityValid, maxTokensValid } from "./modelSettings";
 import { useEditLock } from "./editLock";
 import { AGENT_TEST } from "./agentTests";
 import {
@@ -242,6 +243,8 @@ export default function AgentProfile({
   const valid =
     values.name.trim() !== "" &&
     minutesValid(values.maxRunTimeMinutes) &&
+    creativityValid(values.creativity) &&
+    maxTokensValid(values.maxTokens) &&
     gitSettingValid(values, gitContext) &&
     // The Output section (#601): a field list or JSON that is not a schema yet, or an example with a
     // side left empty, is not saved.

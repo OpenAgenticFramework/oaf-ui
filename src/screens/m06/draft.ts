@@ -32,6 +32,10 @@ export interface DraftValues {
   prompt: string;
   guidelines: string;
   model: ModelChoice | null;
+  /** The model settings (oaf-ui#52), as typed. Empty is "none of the agent's own". */
+  reasoningStrategy: string;
+  creativity: string;
+  maxTokens: string;
   conversationMemory: boolean;
   /** Minutes, as typed; empty is "no limit of the agent's own". */
   maxRunTimeMinutes: string;
@@ -77,6 +81,9 @@ export function draftValues(agent: Agent): DraftValues {
     prompt: agent.prompt,
     guidelines: agent.guidelines ?? "",
     model: agent.model ?? null,
+    reasoningStrategy: agent.reasoning_strategy ?? "",
+    creativity: agent.creativity == null ? "" : String(agent.creativity),
+    maxTokens: agent.max_tokens == null ? "" : String(agent.max_tokens),
     conversationMemory: agent.memory?.conversation ?? false,
     maxRunTimeMinutes: agent.max_run_time ? String(Math.round(agent.max_run_time / 60)) : "",
     gitConnectionId: gitSetting(agent).connection_id,
@@ -243,6 +250,12 @@ export function draftChange(agent: Agent, values: DraftValues): DraftChange {
   if (values.prompt !== before.prompt) change.prompt = values.prompt;
   if (values.guidelines !== before.guidelines) change.guidelines = values.guidelines === "" ? null : values.guidelines;
   if (!sameModel(values.model, before.model)) change.model = values.model;
+  if (values.reasoningStrategy !== before.reasoningStrategy) change.reasoning_strategy = values.reasoningStrategy === "" ? null : values.reasoningStrategy;
+  // Compared as numbers, so "0.50" over a stored 0.5 is not a change.
+  const creativity = values.creativity.trim() === "" ? null : Number(values.creativity.trim());
+  if (creativity !== (agent.creativity ?? null)) change.creativity = creativity;
+  const maxTokens = values.maxTokens.trim() === "" ? null : Number(values.maxTokens.trim());
+  if (maxTokens !== (agent.max_tokens ?? null)) change.max_tokens = maxTokens;
   // `memory` is one object and the service replaces it whole (absent fields take their defaults), so
   // a change to conversation memory carries the notes settings as they stand rather than clearing them.
   if (values.conversationMemory !== before.conversationMemory)
