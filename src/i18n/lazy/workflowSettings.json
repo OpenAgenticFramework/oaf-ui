@@ -1,0 +1,62 @@
+{
+  "en": {
+    "workflows": {
+      "settings": {
+        "title": "Settings for the whole workflow",
+        "read_only": "Open this workflow for editing to change these.",
+        "allowed_hosts": "Hosts it may fetch from",
+        "allowed_hosts_hint": "One host name per line, such as api.example.com. Empty allows none.",
+        "error_workflow": "Workflow to run when a run fails",
+        "error_workflow_none": "None",
+        "error_workflow_hint": "It is started with the details of the run that failed.",
+        "max_run_time": "Time limit for one run, in seconds",
+        "max_run_time_hint": "Empty means no limit. At most {max} seconds, which is seven days.",
+        "summary_only": "Keep only a summary of each run",
+        "summary_only_hint": "A run kept as a summary has no data to look at afterwards and none to pin as a sample.",
+        "vars": "Variables",
+        "vars_hint": "One JSON object. Every step can read its values.",
+        "host_invalid": "\"{host}\" is not a host name. Write a host such as api.example.com, not a web address.",
+        "max_invalid": "Write a whole number of seconds from {min} to {max}, or leave it empty.",
+        "vars_invalid": "Write the variables as one JSON object.",
+        "save": "Save settings",
+        "saved": "Settings saved."
+      },
+      "triggers": {
+        "start_all": "Start all",
+        "stop_all": "Stop all",
+        "start_all_label": "Start all triggers",
+        "stop_all_label": "Stop all triggers"
+      }
+    }
+  },
+  "es": {
+    "workflows": {
+      "settings": {
+        "title": "Configuración de todo el flujo de trabajo",
+        "read_only": "Abre este flujo de trabajo para editarlo y poder cambiarla.",
+        "allowed_hosts": "Servidores a los que puede conectarse",
+        "allowed_hosts_hint": "Un nombre de servidor por línea, como api.example.com. Si lo dejas vacío, no se permite ninguno.",
+        "error_workflow": "Flujo de trabajo que se ejecuta cuando una ejecución falla",
+        "error_workflow_none": "Ninguno",
+        "error_workflow_hint": "Se inicia con los detalles de la ejecución que falló.",
+        "max_run_time": "Límite de tiempo para una ejecución, en segundos",
+        "max_run_time_hint": "Vacío significa sin límite. Como máximo {max} segundos, que son siete días.",
+        "summary_only": "Guardar solo un resumen de cada ejecución",
+        "summary_only_hint": "Una ejecución guardada como resumen no deja datos para revisar después ni para fijar como muestra.",
+        "vars": "Variables",
+        "vars_hint": "Un solo objeto JSON. Cada paso puede leer sus valores.",
+        "host_invalid": "«{host}» no es un nombre de servidor. Escribe un servidor como api.example.com, no una dirección web.",
+        "max_invalid": "Escribe un número entero de segundos de {min} a {max}, o déjalo vacío.",
+        "vars_invalid": "Escribe las variables como un solo objeto JSON.",
+        "save": "Guardar la configuración",
+        "saved": "Configuración guardada."
+      },
+      "triggers": {
+        "start_all": "Iniciar todos",
+        "stop_all": "Detener todos",
+        "start_all_label": "Iniciar todos los disparadores",
+        "stop_all_label": "Detener todos los disparadores"
+      }
+    }
+  }
+}

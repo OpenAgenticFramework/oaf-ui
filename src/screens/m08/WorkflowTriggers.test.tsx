@@ -80,3 +80,52 @@ test("a trigger node with no row for the live version says so instead of looking
   await waitFor(() => expect(rowB).toHaveTextContent("No trigger for the live version yet"));
   expect(within(rowB).queryByRole("button")).toBeNull();
 });
+
+test("Stop all pauses every trigger in one call, and Start all starts them again (oaf-ui#59)", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const wf = published(fake);
+  const a = fake.triggers.find((tr) => tr.spec_view.source_node_id === "feed_a")!;
+  const b = fake.triggers.find((tr) => tr.spec_view.source_node_id === "feed_b")!;
+  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
+  const section = await screen.findByTestId("workflow-triggers", {}, { timeout: 5_000 });
+  await waitFor(() => expect(within(section).getByRole("button", { name: "Stop all triggers" })).toBeEnabled());
+
+  await user.click(within(section).getByRole("button", { name: "Stop all triggers" }));
+  await waitFor(() => expect(within(section).getAllByText("Stopped")).toHaveLength(2));
+  expect([a.enabled, b.enabled]).toEqual([false, false]);
+  // One call for the whole workflow, naming the live version, and the workflow stays published.
+  const stops = fake.requestsTo(`/v1/workflows/${wf.id}/triggers/stop`, "POST");
+  expect(stops).toHaveLength(1);
+  expect(stops[0].body).toEqual({ version: fake.workflows.row(wf.id)!.published_version });
+  expect(fake.workflows.row(wf.id)!.state).toBe("published");
+
+  await user.click(within(section).getByRole("button", { name: "Start all triggers" }));
+  await waitFor(() => expect(within(section).getAllByText("Running")).toHaveLength(2));
+  expect([a.enabled, b.enabled]).toEqual([true, true]);
+  expect(fake.requestsTo(`/v1/workflows/${wf.id}/triggers/start`, "POST")).toHaveLength(1);
+});
+
+test("Stop all is not offered to a person who may not edit triggers", async () => {
+  const fake = new FakeApi();
+  const wf = published(fake, "viewer");
+  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
+  const section = await screen.findByTestId("workflow-triggers", {}, { timeout: 5_000 });
+  await waitFor(() => expect(within(section).getAllByText("Running")).toHaveLength(2));
+  expect(within(section).queryByRole("button", { name: "Stop all triggers" })).toBeNull();
+  expect(within(section).queryByRole("button", { name: "Start all triggers" })).toBeNull();
+});
+
+test("a refused Stop all is shown and leaves the triggers alone", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const wf = published(fake);
+  const a = fake.triggers.find((tr) => tr.spec_view.source_node_id === "feed_a")!;
+  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
+  const section = await screen.findByTestId("workflow-triggers", {}, { timeout: 5_000 });
+  await waitFor(() => expect(within(section).getByRole("button", { name: "Stop all triggers" })).toBeEnabled());
+  fake.failNext("POST", `/v1/workflows/${wf.id}/triggers/stop`, 409, "trigger.target_not_published");
+  await user.click(within(section).getByRole("button", { name: "Stop all triggers" }));
+  expect(await within(section).findByRole("alert")).toHaveTextContent("A trigger can only start a published version.");
+  expect(a.enabled).toBe(true);
+});
