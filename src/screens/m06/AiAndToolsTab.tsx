@@ -24,6 +24,8 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { DetailOnDemand } from "../../ds/patterns/DetailOnDemand";
 import { DETAILS_CLASS, DETAILS_ROW_CLASS } from "../../ds/patterns/Details";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import words from "../../i18n/lazy/modelSettings.json";
 import { Link } from "../../shell/router";
 import { useProviderModels, useProviders } from "./catalogue";
 import { EngineSettings } from "./EngineSettings";
@@ -37,6 +39,9 @@ import { MODEL_SETTINGS, creativityValid, maxTokensValid, reasoningModes, visibl
 import { NewerVersionsNotice } from "./NewerVersionsNotice";
 import type { FrozenAgent, ProfileTabProps } from "./profile";
 import { ToolPicker } from "./ToolPicker";
+
+// The model settings' hints and errors load with this tab, not with the first page (oaf-ui#107).
+addCatalogue(words);
 
 const SETTING_LABEL: Record<ModelSetting, string> = {
   reasoning_strategy: "agents.profile.reasoning_strategy",
