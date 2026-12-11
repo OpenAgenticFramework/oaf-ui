@@ -124,6 +124,7 @@ export function AiAndToolsTab(props: ProfileTabProps) {
             {editableSettings.length > 0 && (
               <ModelSettingsFields
                 settings={editableSettings}
+                reasoningChoosable={offered.includes("reasoning_strategy")}
                 model={modelInfo}
                 reasoningStrategy={values.reasoningStrategy}
                 creativity={values.creativity}
@@ -223,9 +224,14 @@ function ModelSelect(props: { providerId: string | null; value: string; names: s
 
 type SettingsPatch = Partial<{ reasoningStrategy: string; creativity: string; maxTokens: string }>;
 
-/** The model settings a draft can set: each one only where `visibleModelSettings` offers it. */
+/**
+ * The model settings a draft can set: each one where `visibleModelSettings` offers it, or where the
+ * draft already holds a value. A reasoning strategy held but not offered (the engine does not
+ * declare it, or the model has no modes) can only be kept or cleared, not changed.
+ */
 function ModelSettingsFields(props: {
   settings: ModelSetting[];
+  reasoningChoosable: boolean;
   model: ModelInfo | undefined;
   reasoningStrategy: string;
   creativity: string;
@@ -235,7 +241,7 @@ function ModelSettingsFields(props: {
   const t = useT();
   const NONE = "__none__";
   // A stored mode the model no longer lists is kept as an option, so it shows and can be cleared.
-  const modes = reasoningModes(props.model);
+  const modes = props.reasoningChoosable ? reasoningModes(props.model) : [];
   const options = props.reasoningStrategy && !modes.includes(props.reasoningStrategy) ? [...modes, props.reasoningStrategy] : modes;
   return (
     <>

@@ -459,9 +459,17 @@ test("creativity_and_max_tokens_are_set_on_a_draft_and_saved", async () => {
   expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")[0].body).toEqual({ creativity: 0.3, max_tokens: 2000 });
 });
 
+/**
+ * Opens AI & Tools once both reads the reasoning rule depends on have answered, so a test that the
+ * field is absent cannot pass merely because a read was still in flight: the engine (the
+ * Configuration tab's repository checkout appears only once `listEngines` has answered with an
+ * engine declaring `git`, and the AI tab reads the same cached answer) and the model (Creativity
+ * appears only once its catalogue entry is known).
+ */
 async function openAiTab(fake: FakeApi, agentId: string) {
   await renderSignedIn(fake, () => <AgentProfile agentId={agentId} {...FAST} />);
   await startEditing();
+  await screen.findByRole("heading", { name: "Repository checkout" });
   await userEvent.setup().click(screen.getByRole("tab", { name: "AI & Tools" }));
   await screen.findByLabelText("Creativity");
 }
@@ -502,4 +510,22 @@ test("reasoning_strategy_is_offered_and_saved_when_the_engine_and_the_model_supp
   await user.click(screen.getByRole("button", { name: "Save changes" }));
   await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")).toHaveLength(1));
   expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")[0].body).toEqual({ reasoning_strategy: "high" });
+});
+
+test("a_held_reasoning_strategy_the_engine_does_not_declare_can_be_cleared_but_not_changed", async () => {
+  const fake = new FakeApi();
+  seed(fake);
+  onModel(fake);
+  fake.reasoningModes.set("model-1", ["low", "high"]);
+  const agent = fake.draftAgent("Open draft");
+  agent.reasoning_strategy = "low";
+  await openAiTab(fake, agent.id);
+  const user = userEvent.setup();
+  await user.click(screen.getByLabelText("Reasoning strategy"));
+  // Only the held value and "none": not the model's other mode, which publish would refuse here.
+  expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual(["Model default", "low"]);
+  await user.click(screen.getByRole("option", { name: "Model default" }));
+  await user.click(screen.getByRole("button", { name: "Save changes" }));
+  await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")).toHaveLength(1));
+  expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")[0].body).toEqual({ reasoning_strategy: null });
 });

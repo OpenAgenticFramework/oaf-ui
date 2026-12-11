@@ -17,7 +17,8 @@
  *   catalogue does not know is a model nothing is known about).
  *
  * A setting the draft already holds is always shown, so a value the rule would now hide can still be
- * seen and cleared rather than being refused at publish with no field to fix it in.
+ * seen and cleared rather than being refused at publish with no field to fix it in. A reasoning
+ * strategy held that way can only be cleared, never changed to another mode publish would refuse.
  */
 import type { components } from "../../api/schema";
 
@@ -43,16 +44,24 @@ export function visibleModelSettings(model: ModelInfo | null | undefined, engine
   });
 }
 
-/** A creativity as typed: empty (no value of the agent's own), or a number from 0 to 1. */
+/**
+ * A creativity as typed: empty (no value of the agent's own), or a number from 0 to 1. Exponent
+ * form is accepted because a small stored value reads back that way (`String(1e-7)` is `"1e-7"`),
+ * and refusing it would block every save of that draft.
+ */
 export function creativityValid(text: string): boolean {
   const s = text.trim();
   if (s === "") return true;
-  if (!/^\d*\.?\d+$/.test(s)) return false;
+  if (!/^(\d+(\.\d*)?|\.\d+)(e[-+]?\d+)?$/i.test(s)) return false;
   const n = Number(s);
   return n >= 0 && n <= 1;
 }
 
-/** Max tokens as typed: empty, or a whole number, 1 or more. */
+/** The largest max tokens oaf-api can store: its column is a Postgres `integer`. */
+export const MAX_TOKENS_LIMIT = 2_147_483_647;
+
+/** Max tokens as typed: empty, or a whole number from 1 to `MAX_TOKENS_LIMIT`. */
 export function maxTokensValid(text: string): boolean {
-  return text.trim() === "" || /^[1-9]\d{0,8}$/.test(text.trim());
+  const s = text.trim();
+  return s === "" || (/^[1-9]\d*$/.test(s) && Number(s) <= MAX_TOKENS_LIMIT);
 }
