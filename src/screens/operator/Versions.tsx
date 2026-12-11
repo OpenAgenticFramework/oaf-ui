@@ -74,7 +74,9 @@ const shortDigest = (digest: string) => digest.slice(0, 19);
 /** What runs: a box's dash (it runs only during a run), a service's digest under the pin's version
  * when they match, the digest alone when they differ, or the piece's own report. */
 function Running({ piece: p }: { piece: Piece }) {
-  if (p.status === "not_reported" || p.status === "on_host" || p.status === "missing") return <span className="text-fg-muted">—</span>;
+  const dash = <span className="text-fg-muted">—</span>;
+  // A digest is shown only for a service compared by it; any other status ignores it.
+  if (p.status !== "matches" && p.status !== "differs") return dash;
   if (p.reported_digest) {
     const digest = <span className="font-mono text-xs text-fg-muted">{shortDigest(p.reported_digest)}</span>;
     return p.status === "matches" ? (
@@ -86,6 +88,8 @@ function Running({ piece: p }: { piece: Piece }) {
       digest
     );
   }
+  // A service whose image has no digest differs with nothing known about what it runs.
+  if (!p.reported_version && !p.reported_commit) return dash;
   return <>{runningText(p.reported_version ?? null, p.reported_commit ?? null)}</>;
 }
 

@@ -132,3 +132,27 @@ test("the ui row keeps the service's digest answer and falls back to the bundle 
   const unseen = [{ ...base, reported_digest: null, status: "not_reported" as const }];
   expect(withOwnReport(unseen, "d62100d" + "1".repeat(33))[0].status).toBe("matches");
 });
+
+test("a running digest is shown only for matches or differs, and a digestless service differs with a dash", async () => {
+  const fake = operatorFake();
+  fake.installationVersion = {
+    ...fake.installationVersion,
+    release: "2026.12.13",
+    pieces: [
+      { name: "box-diagnostic", pinned_version: "0.1.0+f14ccc1", pinned_image: "ghcr.io/x/oaf-box-diagnostic@" + digest("e"), reported_version: null, reported_commit: null, reported_digest: digest("e"), status: "on_host" },
+      { name: "caddy", pinned_version: "2.10-alpine", pinned_image: "caddy:2.10-alpine", reported_version: null, reported_commit: null, reported_digest: digest("7"), status: "not_reported" },
+      { name: "triggers", pinned_version: "0.0.1+7e29045", pinned_image: "ghcr.io/x/oaf-triggers@" + digest("8"), reported_version: null, reported_commit: null, reported_digest: null, status: "differs" },
+    ],
+  };
+  await renderSignedIn(fake, () => <PlatformHealth />);
+  await screen.findByRole("table", { name: "Versions" });
+
+  for (const name of ["box-diagnostic", "caddy"]) {
+    const cells = within(row(name)).getAllByRole("cell");
+    expect(cells[2]).toHaveTextContent(/^—$/);
+    expect(cells[2]).not.toHaveTextContent("sha256:");
+  }
+  const triggers = within(row("triggers")).getAllByRole("cell");
+  expect(triggers[2]).toHaveTextContent(/^—$/);
+  expect(triggers[3]).toHaveTextContent("Differs from the release");
+});
