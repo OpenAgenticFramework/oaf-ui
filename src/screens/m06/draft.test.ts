@@ -12,7 +12,7 @@ import {
   minutesValid,
   type GitContext,
 } from "./draft";
-import { visibleModelSettings, type ModelInfo } from "./modelSettings";
+import { creativityValid, maxTokensValid, visibleModelSettings, type ModelInfo } from "./modelSettings";
 
 const agent: Agent = {
   id: "agt_1",
@@ -76,16 +76,46 @@ const reasoner: ModelInfo = { model_name: "r", provider_id: "prv_1", capabilitie
 const plain: ModelInfo = { ...reasoner, model_name: "p", capabilities: { ...reasoner.capabilities!, reasoning_modes: [] } };
 const all = new Set(["reasoning_strategy", "creativity", "max_tokens"]);
 
-test("settings_hidden_when_model_or_engine_lacks_them", () => {
-  // Both support everything: all three.
+test("reasoning_needs_the_engine_and_the_model_while_creativity_and_max_tokens_need_the_model", () => {
+  // Both support reasoning: all three.
   expect(visibleModelSettings(reasoner, all)).toEqual(["reasoning_strategy", "creativity", "max_tokens"]);
   // The model has no reasoning modes: no reasoning strategy, whatever the engine says.
   expect(visibleModelSettings(plain, all)).toEqual(["creativity", "max_tokens"]);
-  // The engine lacks one: that one is hidden, whatever the model says.
-  expect(visibleModelSettings(reasoner, new Set(["creativity"]))).toEqual(["creativity"]);
-  // No descriptor to ask (a draft today), or no catalogue entry: none.
-  expect(visibleModelSettings(reasoner, null)).toEqual([]);
+  // The engine does not declare it, or is not known yet: no reasoning strategy. Publish checks only
+  // reasoning against the descriptor, so creativity and max tokens stay.
+  expect(visibleModelSettings(reasoner, new Set(["git"]))).toEqual(["creativity", "max_tokens"]);
+  expect(visibleModelSettings(reasoner, null)).toEqual(["creativity", "max_tokens"]);
+  // No catalogue entry: none.
   expect(visibleModelSettings(undefined, all)).toEqual([]);
+});
+
+test("model_settings_are_read_and_sent_only_when_changed", () => {
+  const held: Agent = { ...agent, reasoning_strategy: "low", creativity: 0.5, max_tokens: 800 };
+  const values = draftValues(held);
+  expect([values.reasoningStrategy, values.creativity, values.maxTokens]).toEqual(["low", "0.5", "800"]);
+  // Untouched, or the same number typed another way: nothing is sent.
+  expect(draftChange(held, values)).toEqual({});
+  expect(draftChange(held, { ...values, creativity: "0.50" })).toEqual({});
+  // Changed: sent as numbers. Emptied: cleared with null.
+  expect(draftChange(held, { ...values, reasoningStrategy: "high", creativity: "0.2", maxTokens: "1000" })).toEqual({
+    reasoning_strategy: "high",
+    creativity: 0.2,
+    max_tokens: 1000,
+  });
+  expect(draftChange(held, { ...values, reasoningStrategy: "", creativity: "", maxTokens: "" })).toEqual({
+    reasoning_strategy: null,
+    creativity: null,
+    max_tokens: null,
+  });
+  // Zero is a value, not an empty field.
+  expect(draftChange(agent, { ...draftValues(agent), creativity: "0" })).toEqual({ creativity: 0 });
+});
+
+test("creativity_and_max_tokens_are_bounded_as_oaf_api_bounds_them", () => {
+  for (const ok of ["", "0", "1", "0.7", ".5", "1.0", "1e-7", String(0.0000001)]) expect(creativityValid(ok)).toBe(true);
+  for (const bad of ["-0.1", "1.1", "2", "abc", "0.5.1", "1e1", "e-1"]) expect(creativityValid(bad)).toBe(false);
+  for (const ok of ["", "1", "01", "4096", "1000000000", "2147483647"]) expect(maxTokensValid(ok)).toBe(true);
+  for (const bad of ["0", "00", "-1", "1.5", "abc", "2147483648"]) expect(maxTokensValid(bad)).toBe(false);
 });
 
 // --- the `git` engine setting (oaf-ui#105) -------------------------------------------------------

@@ -880,6 +880,8 @@ export class FakeApi {
   // ---- M04 catalogue and defaults, M15 meta assistant -----------------------------------------
   /** `getModelDefaults`: nothing chosen until somebody chooses (M04 section 1). */
   modelDefaults: FakeModelDefaults = { assistant_model: null, new_agent_model: null, fallback_order: [], embedding_model: null };
+  /** Model names whose provider listing carries these reasoning modes (`capabilities.reasoning_modes`). */
+  readonly reasoningModes = new Map<string, string[]>();
   /** Model names whose catalogue entry lacks tool calling (M04 `ModelCapabilities.tools`). */
   readonly modelsWithoutTools = new Set<string>();
   /** Provider ids none of whose models has tool calling (a local model server, say). */
@@ -2726,7 +2728,13 @@ export class FakeApi {
     // refused has none, which is the same count its key test reports — one source, not two.
     if (models && req.method === "GET") {
       const names = this.isRejected(this.providerKeys.get(id)) ? [] : this.listedModelNames();
-      const items: FakeModel[] = names.map((model_name) => ({ model_name, provider_id: id }));
+      // A model with reasoning modes answers its capabilities, as oaf-api's `ModelInfo` does (oaf-ui#52).
+      const items: FakeModel[] = names.map((model_name) => {
+        const modes = this.reasoningModes.get(model_name);
+        return modes
+          ? { model_name, provider_id: id, capabilities: { tools: true, embeddings: false, images: false, long_context: false, structured_output_native: false, reasoning_modes: [...modes] } }
+          : { model_name, provider_id: id };
+      });
       return json({ items, next_cursor: null });
     }
     if (one && req.method === "PATCH") {
