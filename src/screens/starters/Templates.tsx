@@ -9,7 +9,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
-import { useApi, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { EmptyState } from "../../ds/patterns/EmptyState";
@@ -17,23 +16,20 @@ import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { helpUrl } from "../../shell/help";
 import { Link } from "../../shell/router";
-import { AGENT_EDIT } from "../m06/profile";
-import { WORKFLOW_EDIT } from "../m08/workflows";
-import { local, startersQuery, TEMPLATES_PATH } from "./starters";
+import { local, startersQuery, TEMPLATES_PATH, useMayUse } from "./starters";
 import { UseStarter } from "./UseStarter";
 
 /** The page at `path`: the list, or the form of the template it names. */
 export default function Templates({ path }: { path: string }) {
   const slug = path.slice(TEMPLATES_PATH.length + 1);
-  return slug === "" ? <TemplateList /> : <UseStarter key={slug} slug={decodeURIComponent(slug)} />;
+  return slug === "" ? <TemplateList /> : <UseStarter key={slug} slug={slug} />;
 }
 
 function TemplateList() {
   const t = useT();
   const { i18n } = useTranslation();
   const starters = useQuery(startersQuery(useApi()));
-  const actions = useMyActions();
-  const mayUse = actions.has(WORKFLOW_EDIT) && actions.has(AGENT_EDIT);
+  const mayUse = useMayUse();
   return (
     <Page>
       <PageHeader title={t("nav.templates")} />

@@ -52,6 +52,14 @@ test("somebody who cannot edit workflows sees the templates and is not offered t
   expect(screen.queryByRole("link", { name: /Use this/ })).toBeNull();
 });
 
+test("somebody who cannot edit workflows gets no form from its address either", async () => {
+  const fake = new FakeApi();
+  fake.me.role = "viewer";
+  await renderSignedIn(fake, () => <Templates path="/templates/newsletter" />);
+  expect(await screen.findByText(/Someone who can edit workflows/, {}, SLOW)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Create" })).toBeNull();
+});
+
 test("Create waits for every required field, sends lists as lists, and ends on the next steps", async () => {
   const user = userEvent.setup();
   const fake = withAccount();
@@ -106,6 +114,9 @@ test("a refused value is said under its field, and what was typed is kept", asyn
   expect(feeds).toHaveAccessibleDescription(/not a web address we can read/);
   expect((feeds as HTMLTextAreaElement).value).toContain("https://a.example/rss");
   expect(screen.queryByRole("alert")).toBeNull();
+  await user.click(feeds);
+  await user.paste("\n");
+  expect(screen.queryByText(/not a web address we can read/)).toBeNull();
 });
 
 test("no default model sends the person to Settings", async () => {
@@ -136,6 +147,6 @@ test("the page and the request follow the language chosen here", async () => {
 });
 
 test("an address that names no template says so", async () => {
-  await renderSignedIn(new FakeApi(), () => <Templates path="/templates/nothing" />);
+  await renderSignedIn(new FakeApi(), () => <Templates path="/templates/%E0%A4%A" />);
   expect(await screen.findByText("There is no such template.", {}, SLOW)).toBeVisible();
 });

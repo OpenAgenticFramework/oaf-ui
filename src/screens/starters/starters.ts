@@ -8,6 +8,9 @@ import type { useApi } from "../../api/react";
 import type { components } from "../../api/schema";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/starters.json";
+import { useApi, useMyActions } from "../../api/react";
+import { AGENT_EDIT } from "../m06/profile";
+import { WORKFLOW_EDIT } from "../m08/workflows";
 
 addCatalogue(words);
 
@@ -79,4 +82,10 @@ export function refusalOf(error: ApiErrorBody): { field: string; reason: Reason 
   const { field, reason } = (error.error.details ?? {}) as Record<string, unknown>;
   if (typeof field !== "string") return null;
   return { field, reason: REASONS.find((r) => r === reason) ?? "other" };
+}
+
+/** Whether the person may create both things a template makes. The service checks it again. */
+export function useMayUse(): boolean {
+  const actions = useMyActions();
+  return actions.has(WORKFLOW_EDIT) && actions.has(AGENT_EDIT);
 }

@@ -22,7 +22,7 @@ import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { connectionsQuery } from "../m05/data";
-import { firstDraft, isComplete, isList, local, refusalOf, startersQuery, TEMPLATES_PATH, valuesOf, type Draft, type Starter, type StarterField, type UsedStarter } from "./starters";
+import { firstDraft, isComplete, isList, local, refusalOf, startersQuery, TEMPLATES_PATH, valuesOf, type Draft, type Starter, type StarterField, type UsedStarter, useMayUse } from "./starters";
 
 const LINK = "text-accent underline underline-offset-4";
 
@@ -31,6 +31,7 @@ export function UseStarter({ slug }: { slug: string }) {
   const { i18n } = useTranslation();
   const starters = useQuery(startersQuery(useApi()));
   const starter = starters.data?.find((s) => s.slug === slug);
+  const mayUse = useMayUse();
   return (
     <Page>
       <PageHeader title={starter ? local(starter.title, i18n.language) : t("nav.templates")} />
@@ -39,7 +40,7 @@ export function UseStarter({ slug }: { slug: string }) {
       </Link>
       {starters.isError && <ApiErrorMessage error={asErrorBody(starters.error)} />}
       {starters.data && !starter && <p className="text-sm text-fg-muted">{t("starters.not_found")}</p>}
-      {starter && <StarterForm key={starter.slug} starter={starter} />}
+      {starter && (mayUse ? <StarterForm key={starter.slug} starter={starter} /> : <p className="text-sm text-fg-muted">{t("starters.read_only")}</p>)}
     </Page>
   );
 }
@@ -94,7 +95,10 @@ function StarterForm({ starter }: { starter: Starter }) {
           field={field}
           value={draft[field.name]}
           error={refusal?.field === field.name ? t(`starters.refused.${refusal.reason}`, { count: field.max_items ?? 0 }) : undefined}
-          onChange={(value) => setDraft((held) => ({ ...held, [field.name]: value }))}
+          onChange={(value) => {
+            setDraft((held) => ({ ...held, [field.name]: value }));
+            if (refusal?.field === field.name) setError(null);
+          }}
         />
       ))}
       {error && !onField && (refusal?.field === "model" ? <NoModel /> : <ApiErrorMessage error={error} />)}
@@ -133,7 +137,7 @@ function StarterControl({ field, value, error, onChange }: ControlProps) {
     return (
       <div className="grid gap-1">
         <label className="flex items-center gap-2 text-sm font-medium text-fg">
-          <input type="checkbox" role="switch" className="size-4 accent-accent" aria-describedby={help && `${id}-help`} checked={value === true} onChange={(e) => onChange(e.target.checked)} />
+          <input type="checkbox" role="switch" className="size-4 accent-accent" aria-describedby={[help && `${id}-help`, error && `${id}-err`].filter(Boolean).join(" ") || undefined} aria-invalid={error ? true : undefined} checked={value === true} onChange={(e) => onChange(e.target.checked)} />
           {label}
         </label>
         {help && (
@@ -141,7 +145,11 @@ function StarterControl({ field, value, error, onChange }: ControlProps) {
             {help}
           </p>
         )}
-        {error && <p className="text-sm text-danger">{error}</p>}
+        {error && (
+          <p id={`${id}-err`} className="text-sm text-danger">
+            {error}
+          </p>
+        )}
       </div>
     );
   const text = String(value);
@@ -176,13 +184,13 @@ function ConnectionPicker({ control, field, value, onChange }: { control: FieldC
   const t = useT();
   const connections = useQuery(connectionsQuery(useApi()));
   if (connections.isError) return <ApiErrorMessage error={asErrorBody(connections.error)} />;
-  if (!connections.data) return <p className="text-sm text-fg-muted">{t("shell.loading")}</p>;
+  if (!connections.data) return <p id={control.id} className="text-sm text-fg-muted">{t("shell.loading")}</p>;
   const fitting = connections.data.filter((c) => field.connection_kinds.includes(c.kind));
   if (fitting.length === 0)
     return (
       <p className="text-sm text-fg">
         {t("starters.no_connection")}{" "}
-        <Link href="/connections/services" className={LINK}>
+        <Link id={control.id} href="/connections/services" className={LINK} aria-describedby={control["aria-describedby"]}>
           {t("starters.add_connection")}
         </Link>
       </p>
