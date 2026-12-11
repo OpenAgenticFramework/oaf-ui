@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/** What the Templates screens share: the shapes, the read, and the form's values. */
+import { queryOptions } from "@tanstack/react-query";
+import type { ApiErrorBody } from "../../api/errors";
+import type { useApi } from "../../api/react";
+import type { components } from "../../api/schema";
+import { addCatalogue } from "../../i18n/lazy";
+import words from "../../i18n/lazy/starters.json";
+
+addCatalogue(words);
+
+type Schemas = components["schemas"];
+export type Starter = Schemas["Starter"];
+export type StarterField = Schemas["StarterField"];
+export type UsedStarter = Schemas["UsedStarter"];
+/** What a control holds: a list is the text typed, one entry per line, until it is sent. */
+export type Draft = Record<string, string | boolean>;
+
+export const TEMPLATES_PATH = "/templates";
+
+export function startersQuery(client: ReturnType<typeof useApi>) {
+  return queryOptions({
+    queryKey: ["starters"],
+    queryFn: async () => {
+      const { data, error } = await client.GET("/v1/starters");
+      if (!data) throw error;
+      return data.items;
+    },
+  });
+}
+
+/** A template's own text in the reader's language; the API sends both. */
+export function local(text: Schemas["LocalText"], language: string): string {
+  return language.startsWith("es") ? text.es : text.en;
+}
+
+export const isList = (field: StarterField) => field.kind.endsWith("_list");
+
+const lines = (text: string) =>
+  text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+
+export function firstDraft(starter: Starter, language: string): Draft {
+  const first = (field: StarterField): string | boolean => {
+    if (field.kind === "switch") return false;
+    if (field.kind === "time") return "08:00";
+    if (field.kind === "time_zone") return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    return field.name === "name" ? local(starter.title, language) : "";
+  };
+  return Object.fromEntries(starter.fields.map((field) => [field.name, first(field)]));
+}
+
+/** The `values` to send: a list as a list, and an optional blank left out. */
+export function valuesOf(starter: Starter, draft: Draft): Record<string, unknown> {
+  const values: Record<string, unknown> = {};
+  for (const field of starter.fields) {
+    const held = draft[field.name];
+    const value = typeof held === "string" ? (isList(field) ? lines(held) : held.trim()) : held;
+    if (value !== "" && !(Array.isArray(value) && value.length === 0)) values[field.name] = value;
+  }
+  return values;
+}
+
+export function isComplete(starter: Starter, draft: Draft): boolean {
+  const values = valuesOf(starter, draft);
+  return starter.fields.every((field) => !field.required || field.name in values);
+}
+
+const REASONS = ["required", "too_long", "characters", "url", "email", "too_many", "time", "time_zone", "connection_kind"] as const;
+export type Reason = (typeof REASONS)[number] | "other";
+
+/** The field a refusal is about, and why; `null` when it is not about one value of this request. */
+export function refusalOf(error: ApiErrorBody): { field: string; reason: Reason } | null {
+  if (error.error.code !== "request.validation") return null;
+  const { field, reason } = (error.error.details ?? {}) as Record<string, unknown>;
+  if (typeof field !== "string") return null;
+  return { field, reason: REASONS.find((r) => r === reason) ?? "other" };
+}

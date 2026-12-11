@@ -73,6 +73,9 @@ const TryAgent = lazyRoute(() => import("./screens/m06/TryAgent"));
 const Connections = lazyRoute(() => import("./screens/m05/Connections"));
 // Invites and the sign-up policy (oaf-ui#28): opened rarely, so not part of every first download.
 const People = lazyRoute(() => import("./screens/settings/People"));
+// Templates (oaf-ui#68): the ready-made workflows, and the form of one.
+const Templates = lazyRoute(() => import("./screens/starters/Templates"));
+const UseStarter = lazyRoute(() => import("./screens/starters/UseStarter"));
 const ChangePassword = lazyRoute(() => import("./screens/m01/ChangePassword"));
 const SignUpPolicy = lazyRoute(() => import("./screens/operator/SignUpPolicy"));
 // Operator console → Email: opened rarely, so it loads with its route.
@@ -400,6 +403,10 @@ function SignedInPage({ path }: { path: string }) {
   if (building) return <WorkflowBuilder key={building[1]} conversationId={decodeURIComponent(building[1])} />;
   const workflow = /^\/workflows\/([^/]+)$/.exec(path);
   if (workflow) return <WorkflowEditor key={workflow[1]} workflowId={decodeURIComponent(workflow[1])} />;
+  // Templates (oaf-ui#68): the ready-made workflows, and the form of one.
+  if (path === "/templates") return <Templates />;
+  const template = /^\/templates\/([^/]+)$/.exec(path);
+  if (template) return <UseStarter key={template[1]} slug={decodeURIComponent(template[1])} />;
   // Runs (S37 narrows oaf-ui#9): the list, and one run.
   if (path === "/runs") return <RunsList />;
   // Pending actions (oaf-ui#10) live under Runs, before the run pattern, which would otherwise read

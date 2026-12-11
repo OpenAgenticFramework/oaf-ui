@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/** Templates (oaf-ui#68): the list, and one template's form, over `FakeApi`. */
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, expect, test } from "vitest";
+import { FakeApi } from "../../api/fake";
+import { i18n } from "../../i18n";
+import { renderSignedIn } from "../harness";
+import Templates from "./Templates";
+import UseStarter from "./UseStarter";
+
+const SLOW = { timeout: 5_000 };
+const USE = "/v1/starters/newsletter/use";
+
+afterEach(async () => {
+  await i18n.changeLanguage("en");
+  window.history.pushState(null, "", "/");
+});
+
+function withAccount() {
+  const fake = new FakeApi();
+  fake.connections.plant({ name: "News mailbox", kind: "gmail" });
+  fake.connections.plant({ name: "Code", kind: "github_token" });
+  return fake;
+}
+
+/** Fills everything the form leaves blank. */
+async function fill(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(await screen.findByLabelText("RSS feeds", {}, SLOW), "https://a.example/rss\n\n  https://b.example/feed  ");
+  await user.type(screen.getByLabelText("Send to"), "ana@example.com");
+  await user.click(await screen.findByRole("combobox", { name: "Email account" }));
+  await user.click(await screen.findByRole("option", { name: "News mailbox" }));
+}
+
+test("lists the templates, each with a way to use it", async () => {
+  await renderSignedIn(new FakeApi(), () => <Templates />);
+  expect(await screen.findByRole("heading", { name: "Newsletter" }, SLOW)).toBeVisible();
+  expect(screen.getByText("Reads your RSS feeds daily and emails you an issue.")).toBeVisible();
+  expect(screen.getByRole("link", { name: "Use this: Newsletter" })).toHaveAttribute("href", "/templates/newsletter");
+});
+
+test("somebody who cannot edit workflows sees the templates and is not offered to use one", async () => {
+  const fake = new FakeApi();
+  fake.me.role = "viewer";
+  await renderSignedIn(fake, () => <Templates />);
+  expect(await screen.findByRole("heading", { name: "Newsletter" }, SLOW)).toBeVisible();
+  expect(screen.getByText(/Someone who can edit workflows/)).toBeVisible();
+  expect(screen.queryByRole("link", { name: /Use this/ })).toBeNull();
+});
+
+test("Create waits for every required field, sends lists as lists, and ends on the next steps", async () => {
+  const user = userEvent.setup();
+  const fake = withAccount();
+  await renderSignedIn(fake, () => <UseStarter slug="newsletter" />);
+  expect(await screen.findByLabelText("Name", {}, SLOW)).toHaveValue("Newsletter");
+  expect(screen.getByRole("button", { name: "Create" })).toBeDisabled();
+  await fill(user);
+  await user.click(screen.getByRole("button", { name: "Create" }));
+
+  const next = await screen.findByRole("status");
+  expect(within(next).getByRole("link", { name: "Open the agent" })).toHaveAttribute("href", "/agents/agt_reader");
+  const made = fake.workflows.rows.at(-1)!;
+  expect(made.name).toBe("Newsletter");
+  expect(within(next).getByRole("link", { name: "Open the workflow," })).toHaveAttribute("href", `/workflows/${made.id}`);
+  const account = fake.connections.connections.find((c) => c.name === "News mailbox")!;
+  expect(fake.requestsTo(USE, "POST")).toHaveLength(1);
+  expect(fake.requestsTo(USE, "POST")[0].body).toEqual({
+    values: {
+      name: "Newsletter",
+      feeds: ["https://a.example/rss", "https://b.example/feed"],
+      send_at: "08:00",
+      time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      to: ["ana@example.com"],
+      connection_id: account.id,
+      auto_send: false,
+    },
+  });
+});
+
+test("only accounts the template can use are offered", async () => {
+  const user = userEvent.setup();
+  await renderSignedIn(withAccount(), () => <UseStarter slug="newsletter" />);
+  await user.click(await screen.findByRole("combobox", { name: "Email account" }, SLOW));
+  expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["News mailbox"]);
+});
+
+test("with no account that fits, the form points at Connections", async () => {
+  await renderSignedIn(new FakeApi(), () => <UseStarter slug="newsletter" />);
+  expect(await screen.findByRole("link", { name: "Add one in Connections" }, SLOW)).toHaveAttribute("href", "/connections/services");
+  expect(screen.getByRole("button", { name: "Create" })).toBeDisabled();
+});
+
+test("a refused value is said under its field, and what was typed is kept", async () => {
+  const user = userEvent.setup();
+  const fake = withAccount();
+  await renderSignedIn(fake, () => <UseStarter slug="newsletter" />);
+  await fill(user);
+  fake.starters.refuseNext = { field: "feeds", reason: "url" };
+  await user.click(screen.getByRole("button", { name: "Create" }));
+  const feeds = screen.getByLabelText("RSS feeds");
+  expect(await screen.findByText(/not a web address we can read/)).toBeVisible();
+  expect(feeds).toHaveAccessibleDescription(/not a web address we can read/);
+  expect((feeds as HTMLTextAreaElement).value).toContain("https://a.example/rss");
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("no default model sends the person to Settings", async () => {
+  const user = userEvent.setup();
+  const fake = withAccount();
+  await renderSignedIn(fake, () => <UseStarter slug="newsletter" />);
+  await fill(user);
+  fake.starters.refuseNext = { field: "model", reason: "no_default_model" };
+  await user.click(screen.getByRole("button", { name: "Create" }));
+  expect(within(await screen.findByRole("alert")).getByRole("link", { name: "Choose one in Settings" })).toHaveAttribute("href", "/settings");
+});
+
+test("the page and the request follow the language chosen here", async () => {
+  const user = userEvent.setup();
+  const fake = withAccount();
+  await i18n.changeLanguage("es");
+  await renderSignedIn(fake, () => <UseStarter slug="newsletter" />);
+  await user.type(await screen.findByLabelText("Fuentes RSS", {}, SLOW), "https://a.example/rss");
+  expect(screen.getByLabelText("Nombre")).toHaveValue("Boletín");
+  await user.type(screen.getByLabelText("Enviar a"), "ana@example.com");
+  await user.click(screen.getByRole("combobox", { name: "Cuenta de correo" }));
+  await user.click(await screen.findByRole("option", { name: "News mailbox" }));
+  await user.click(screen.getByRole("button", { name: "Crear" }));
+  expect(await screen.findByText("Está listo para revisar")).toBeVisible();
+  expect(fake.requestsTo(USE, "POST")[0].headers.get("accept-language")).toBe("es");
+});
+
+test("an address that names no template says so", async () => {
+  await renderSignedIn(new FakeApi(), () => <UseStarter slug="nothing" />);
+  expect(await screen.findByText("There is no such template.", {}, SLOW)).toBeVisible();
+});

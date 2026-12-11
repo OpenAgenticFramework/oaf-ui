@@ -9,6 +9,7 @@
 import { FakeAgentAssistant } from "./fake.agentAssistant";
 import { FakeConnections, type FakeTarget } from "./fake.connections";
 import { FakeNotifications, NOTIFICATION_SETTINGS_MANAGE } from "./fake.notifications";
+import { FakeStarters } from "./fake.starters";
 import { FakeWorkflowAssistant } from "./fake.workflowAssistant";
 import { FakeWorkflowSamples } from "./fake.workflowSamples";
 import { FakeWorkflows, migrationTestsRefusal, type MigrationTests } from "./fake.workflows";
@@ -588,6 +589,13 @@ export class FakeApi {
     error: (status, code, details) => errorResponse(status, code, {}, details),
     page: (items, prefix) => pageOf(items, this.currentRequest!, prefix),
     published: (id, version, nodes) => this.armWorkflowTriggers(id, version, nodes),
+  });
+  /** The ready-made templates (oaf-api#92). */
+  readonly starters: FakeStarters = new FakeStarters({
+    may: (action) => ROLE_ACTIONS[this.me.role].includes(action),
+    json: (body, status) => json(body, status),
+    error: (status, code, details) => errorResponse(status, code, {}, details),
+    draftWorkflow: (name) => this.workflows.draft(name).id,
   });
   /** M08's pinned samples, workflow tests, publish and expression preview (oaf-api#59, oaf-api#60). */
   readonly workflowSamples: FakeWorkflowSamples = new FakeWorkflowSamples({
@@ -2067,7 +2075,7 @@ export class FakeApi {
     if (testRun) return testRun;
 
     this.currentRequest = req;
-    const workflowRoute = this.workflowSamples.route(req, p) ?? this.workflows.route(req, p);
+    const workflowRoute = this.workflowSamples.route(req, p) ?? this.workflows.route(req, p) ?? this.starters.route(req, p);
     if (workflowRoute) return workflowRoute;
 
     const toolRoute = this.routeTools(req, p) ?? this.routeMembers(req, p);

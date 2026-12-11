@@ -27,7 +27,6 @@ const HARNESS = "/ds-gallery.html";
 const AREAS = [
   { id: "workflows", path: "/workflows", title: "No workflows yet", body: "Workflows connect agents and tools into steps that run on their own." },
   { id: "runs", path: "/runs", title: "No runs yet", body: "Every run of an agent or a workflow is listed here." },
-  { id: "templates", path: "/templates", title: "No templates yet", body: "Templates package agents and workflows to install again." },
 ] as const;
 
 const HELP_BASE = "https://github.com/OpenAgenticFramework/OpenAgenticFramework/blob/main/docs/help";

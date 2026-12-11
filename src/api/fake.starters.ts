@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/** The ready-made templates of `FakeApi` (oaf-api#92): one, as the service ships it, cut to what the form draws. */
+import type { components } from "./schema";
+
+type Schemas = components["schemas"];
+
+export interface StartersHost {
+  may(action: string): boolean;
+  json(body: unknown, status?: number): Response;
+  error(status: number, code: string, details?: Record<string, unknown>): Response;
+  draftWorkflow(name: string): string;
+}
+
+const both = (en: string, es: string) => ({ en, es });
+
+export const FAKE_NEWSLETTER: Schemas["Starter"] = {
+  slug: "newsletter",
+  kind: "workflow",
+  title: both("Newsletter", "Boletín"),
+  summary: both("Reads your RSS feeds daily and emails you an issue.", "Lee tus fuentes RSS cada día y te envía un boletín."),
+  fields: [
+    { name: "name", kind: "text", label: both("Name", "Nombre"), required: true, connection_kinds: [] },
+    { name: "feeds", kind: "url_list", label: both("RSS feeds", "Fuentes RSS"), help: both("One per line.", "Una por línea."), required: true, max_items: 10, connection_kinds: [] },
+    { name: "send_at", kind: "time", label: both("Time of day", "Hora del día"), required: true, connection_kinds: [] },
+    { name: "time_zone", kind: "time_zone", label: both("Time zone", "Zona horaria"), required: true, connection_kinds: [] },
+    { name: "to", kind: "email_list", label: both("Send to", "Enviar a"), required: true, max_items: 50, connection_kinds: [] },
+    { name: "connection_id", kind: "connection", label: both("Email account", "Cuenta de correo"), required: true, connection_kinds: ["gmail", "imap_smtp"] },
+    { name: "auto_send", kind: "switch", label: both("Send without asking me", "Enviar sin preguntarme"), required: false, connection_kinds: [] },
+  ],
+};
+
+export class FakeStarters {
+  items: Schemas["Starter"][] = [FAKE_NEWSLETTER];
+  /** The next `useStarter` is refused with these details. */
+  refuseNext: { field: string; reason: string } | null = null;
+
+  constructor(private readonly host: StartersHost) {}
+
+  route(req: { method: string; body: unknown }, path: string): Response | null {
+    const h = this.host;
+    if (path === "/v1/starters" && req.method === "GET") return h.json({ items: this.items });
+    const use = /^\/v1\/starters\/([^/]+)\/use$/.exec(path);
+    if (!use || req.method !== "POST") return null;
+    if (!h.may("workflow.edit")) return h.error(403, "auth.forbidden");
+    if (!this.items.some((s) => s.slug === use[1])) return h.error(404, "request.not_found");
+    if (this.refuseNext) {
+      const details = this.refuseNext;
+      this.refuseNext = null;
+      return h.error(422, "request.validation", details);
+    }
+    const { values } = req.body as Schemas["UseStarterRequest"];
+    return h.json({ workflow_id: h.draftWorkflow(String(values.name)), agent_ids: ["agt_reader"] }, 201);
+  }
+}
