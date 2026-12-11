@@ -529,3 +529,30 @@ test("a_held_reasoning_strategy_the_engine_does_not_declare_can_be_cleared_but_n
   await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")).toHaveLength(1));
   expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")[0].body).toEqual({ reasoning_strategy: null });
 });
+
+test("switching_to_a_model_without_the_mode_and_back_keeps_the_stored_reasoning_strategy", async () => {
+  const fake = new FakeApi();
+  seed(fake);
+  onModel(fake);
+  fake.reasoningModes.set("model-1", ["low", "high"]);
+  fake.engines[0].supported_settings = [...fake.engines[0].supported_settings, "reasoning_strategy"];
+  const agent = fake.draftAgent("Open draft");
+  agent.reasoning_strategy = "low";
+  await openAiTab(fake, agent.id);
+  const user = userEvent.setup();
+  const pick = async (name: string) => {
+    await user.click(screen.getByRole("combobox", { name: "Model" }));
+    await user.click(await screen.findByRole("option", { name }));
+  };
+  // model-2 has no reasoning modes: the strategy goes with the switch.
+  await pick("model-2");
+  await waitFor(() => expect(screen.queryByLabelText("Reasoning strategy")).toBeNull());
+  // Back to model-1: the stored "low" returns, so nothing about reasoning is sent.
+  await pick("model-1");
+  expect(await screen.findByLabelText("Reasoning strategy")).toHaveTextContent("low");
+  // Another edit is saved, and reasoning is not part of it.
+  await user.type(screen.getByLabelText("Creativity"), "0.3");
+  await user.click(screen.getByRole("button", { name: "Save changes" }));
+  await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")).toHaveLength(1));
+  expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")[0].body).toEqual({ creativity: 0.3 });
+});

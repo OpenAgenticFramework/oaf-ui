@@ -114,8 +114,8 @@ test("model_settings_are_read_and_sent_only_when_changed", () => {
 test("creativity_and_max_tokens_are_bounded_as_oaf_api_bounds_them", () => {
   for (const ok of ["", "0", "1", "0.7", ".5", "1.0", "1e-7", String(0.0000001)]) expect(creativityValid(ok)).toBe(true);
   for (const bad of ["-0.1", "1.1", "2", "abc", "0.5.1", "1e1", "e-1"]) expect(creativityValid(bad)).toBe(false);
-  for (const ok of ["", "1", "4096", "1000000000", "2147483647"]) expect(maxTokensValid(ok)).toBe(true);
-  for (const bad of ["0", "-1", "1.5", "abc", "01", "2147483648"]) expect(maxTokensValid(bad)).toBe(false);
+  for (const ok of ["", "1", "01", "4096", "1000000000", "2147483647"]) expect(maxTokensValid(ok)).toBe(true);
+  for (const bad of ["0", "00", "-1", "1.5", "abc", "2147483648"]) expect(maxTokensValid(bad)).toBe(false);
 });
 
 // --- the `git` engine setting (oaf-ui#105) -------------------------------------------------------

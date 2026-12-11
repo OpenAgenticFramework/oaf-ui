@@ -112,12 +112,14 @@ export function AiAndToolsTab(props: ProfileTabProps) {
               onChange={(name) => {
                 if (!providerId) return;
                 // A reasoning strategy the new model lacks would be refused at publish
-                // (`agent.model_lacks_capability`), so it is dropped with the model change.
+                // (`agent.model_lacks_capability`), so it is dropped with the model change. The
+                // stored one comes back when a model that has it is chosen again, so switching away
+                // and back does not clear a value nobody touched.
                 const modes = reasoningModes(models.data?.find((m) => m.model_name === name));
                 setValues((v) => ({
                   ...v,
                   model: { provider_id: providerId, model_name: name },
-                  reasoningStrategy: modes.includes(v.reasoningStrategy) ? v.reasoningStrategy : "",
+                  reasoningStrategy: [v.reasoningStrategy, agent.reasoning_strategy ?? ""].find((mode) => mode !== "" && modes.includes(mode)) ?? "",
                 }));
               }}
             />

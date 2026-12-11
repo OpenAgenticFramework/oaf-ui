@@ -10,8 +10,9 @@
  * - **Reasoning strategy** is an engine setting as well as a model mode (M07 ruling 2). Publish
  *   refuses it unless the engine's descriptor lists `reasoning_strategy` in `supported_settings`
  *   (`agent.setting_unsupported`) and every model that may answer has the mode
- *   (`agent.model_lacks_capability`). So it is offered only when the model has at least one
- *   `capabilities.reasoning_modes` and the engine (from `listEngines`) lists it.
+ *   (`agent.model_lacks_capability`). So it is offered only when the chosen model has at least one
+ *   `capabilities.reasoning_modes` and the engine (from `listEngines`) lists it. The fallback models
+ *   are not checked here: a fallback lacking the mode is refused at publish and shown by its key.
  * - **Creativity and max tokens** are model settings. Publish does not check them against the
  *   descriptor, so they are offered whenever the model's catalogue entry is known (a model the
  *   catalogue does not know is a model nothing is known about).
@@ -63,5 +64,5 @@ export const MAX_TOKENS_LIMIT = 2_147_483_647;
 /** Max tokens as typed: empty, or a whole number from 1 to `MAX_TOKENS_LIMIT`. */
 export function maxTokensValid(text: string): boolean {
   const s = text.trim();
-  return s === "" || (/^[1-9]\d*$/.test(s) && Number(s) <= MAX_TOKENS_LIMIT);
+  return s === "" || (/^\d+$/.test(s) && Number(s) >= 1 && Number(s) <= MAX_TOKENS_LIMIT);
 }
