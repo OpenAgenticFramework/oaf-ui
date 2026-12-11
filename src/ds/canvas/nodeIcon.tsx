@@ -61,7 +61,10 @@ export const GROUP_ICONS: Record<NodeKindGroup, LucideIcon> = {
   output: Send,
 };
 
-/** Kinds whose own icon says more than their group's. */
+/**
+ * Every kind the API serves, by slug. Some repeat their group's icon; they are listed anyway so the
+ * table names every served kind and a test can hold it to the catalogue.
+ */
 export const SLUG_ICONS: Readonly<Record<string, LucideIcon>> = {
   "trigger.api": Plug,
   "trigger.email": Mail,
@@ -98,7 +101,10 @@ export const SLUG_ICONS: Readonly<Record<string, LucideIcon>> = {
 /** The icon for a kind, by slug, then by group; a question mark when the kind is not known. */
 export function nodeIconFor(kind: { slug: string; group: NodeKindGroup } | undefined): LucideIcon {
   if (!kind) return CircleHelp;
-  return SLUG_ICONS[kind.slug] ?? GROUP_ICONS[kind.group] ?? CircleHelp;
+  // `Object.hasOwn`, so a slug like `constructor` cannot resolve to something on the prototype.
+  const own = Object.hasOwn(SLUG_ICONS, kind.slug) ? SLUG_ICONS[kind.slug] : undefined;
+  const group = Object.hasOwn(GROUP_ICONS, kind.group) ? GROUP_ICONS[kind.group] : undefined;
+  return own ?? group ?? CircleHelp;
 }
 
 export function NodeKindIcon({ kind, className = "size-4" }: { kind: { slug: string; group: NodeKindGroup } | undefined; className?: string }) {

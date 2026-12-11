@@ -21,7 +21,17 @@ test("every_slug_the_icon_table_names_is_a_kind_the_api_serves", () => {
 });
 
 test("every_served_kind_gets_an_icon_and_none_is_the_unknown_mark", () => {
-  for (const kind of FAKE_NODE_KINDS) expect(nodeIconFor(kind), kind.slug).not.toBe(CircleHelp);
+  const known = new Set([...Object.values(SLUG_ICONS), ...Object.values(GROUP_ICONS)]);
+  for (const kind of FAKE_NODE_KINDS) {
+    const icon = nodeIconFor(kind);
+    expect(known.has(icon), kind.slug).toBe(true);
+    expect(icon, kind.slug).not.toBe(CircleHelp);
+  }
+});
+
+test("a_slug_that_names_an_object_property_falls_back_to_its_group", () => {
+  expect(nodeIconFor({ slug: "constructor", group: "data" })).toBe(GROUP_ICONS.data);
+  expect(nodeIconFor({ slug: "toString", group: "logic" })).toBe(GROUP_ICONS.logic);
 });
 
 test("a_kind_the_table_does_not_name_takes_its_groups_icon_and_an_unknown_kind_the_question_mark", () => {
@@ -45,6 +55,8 @@ test("a_canvas_node_shows_its_kinds_icon_beside_its_name", () => {
     </I18nextProvider>,
   );
   expect(getByText("join")).toBeVisible();
+  // The kind is still named in words beside the icon.
+  expect(getByText(i18n.t("node_kind.logic.merge"))).toBeVisible();
   const icons = [...container.querySelectorAll("[data-node-icon]")];
   expect(icons.map((i) => i.getAttribute("data-node-icon"))).toEqual(["logic.merge", "unknown"]);
   // Decoration only: the kind's name is written beside it.
