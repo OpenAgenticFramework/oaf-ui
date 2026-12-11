@@ -6,6 +6,11 @@
  * node it is, its kind, whether it is running or stopped, and **Start** / **Stop** for a person with
  * `trigger.edit` (M11's `enableTrigger` / `disableTrigger`; the service decides either way).
  *
+ * **Stop all** and **Start all** pause the whole workflow and start it again (`stopWorkflowTriggers`
+ * / `startWorkflowTriggers`, oaf-ui#59): one call naming the live version, rather than a row at a
+ * time, so a workflow with five triggers is paused without leaving some of them running in between.
+ * The workflow **stays published** either way — that is what makes this different from Unpublish.
+ *
  * Only the live version's rows are listed: publishing re-points a workflow's triggers at the new
  * version, and a row left on an older one would run an old graph. A trigger node with no row yet
  * says so, rather than looking stopped. Stopping a trigger stops its own firings only; **Run now**
@@ -21,11 +26,19 @@ import type { WorkflowGraph } from "../../ds/canvas/graph";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import words from "../../i18n/lazy/workflowSettings.json";
 import { workflowTriggersKey, workflowTriggersQuery } from "./WorkflowWebhook";
 import type { Workflow } from "./workflows";
 
+// Start all / Stop all load with the editor, not with the first page.
+addCatalogue(words);
+
 /** Trigger nodes a published workflow keeps an M11 trigger for (manual, api and workflow starts have none). */
 const ROW_KINDS = new Set(["trigger.webhook", "trigger.schedule", "trigger.watcher", "trigger.email"]);
+
+/** What `busy` holds while every trigger is being switched at once, which no trigger id can be. */
+const ALL = "*";
 
 export function WorkflowTriggers({ workflow, graph }: { workflow: Workflow; graph: WorkflowGraph | null }) {
   const t = useT();
@@ -58,10 +71,46 @@ export function WorkflowTriggers({ workflow, graph }: { workflow: Workflow; grap
     if (!data) setError(asErrorBody(refused));
     await queryClient.invalidateQueries({ queryKey: workflowTriggersKey(workflow.id) });
   };
+  /** Every trigger of the live version at once. The workflow stays published either way. */
+  const switchAll = async (on: boolean) => {
+    setBusy(ALL);
+    setError(null);
+    const path = on ? "/v1/workflows/{workflow_id}/triggers/start" : "/v1/workflows/{workflow_id}/triggers/stop";
+    const { data, error: refused } = await client.POST(path, {
+      params: { path: { workflow_id: workflow.id } },
+      // The contract asks for the live version, so a publish between the read and the click is
+      // refused rather than silently switching whatever is live by then.
+      body: { version: workflow.published_version! },
+    });
+    setBusy(null);
+    if (!data) setError(asErrorBody(refused));
+    await queryClient.invalidateQueries({ queryKey: workflowTriggersKey(workflow.id) });
+  };
+  const anyRunning = rows.some((tr) => tr.enabled);
 
   return (
     <section className="grid gap-2" data-testid="workflow-triggers" aria-label={t("workflows.triggers.title")}>
-      <h2 className="text-sm font-medium text-fg">{t("workflows.triggers.title")}</h2>
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="mr-auto text-sm font-medium text-fg">{t("workflows.triggers.title")}</h2>
+        {canEdit && rows.length > 0 && (
+          <>
+            <Button size="sm" variant="secondary" disabled={busy !== null || !anyRunning} onClick={() => void switchAll(false)} aria-label={t("workflows.triggers.stop_all_label")}>
+              <Square aria-hidden />
+              {t("workflows.triggers.stop_all")}
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={busy !== null || rows.every((tr) => tr.enabled)}
+              onClick={() => void switchAll(true)}
+              aria-label={t("workflows.triggers.start_all_label")}
+            >
+              <Play aria-hidden />
+              {t("workflows.triggers.start_all")}
+            </Button>
+          </>
+        )}
+      </div>
       {triggers.isError && <ApiErrorMessage error={asErrorBody(triggers.error)} />}
       {error && <ApiErrorMessage error={error} />}
       <ul className="grid gap-1">

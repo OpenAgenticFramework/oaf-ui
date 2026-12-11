@@ -3165,6 +3165,8 @@ export class FakeApi {
 
   /** The trigger administration operations, or `null` when `path` is not one of them. */
   private routeTriggers(req: RecordedRequest, path: string): Response | null {
+    const all = /^\/v1\/workflows\/([^/]+)\/triggers\/(start|stop)$/.exec(path);
+    if (all && req.method === "POST") return this.switchWorkflowTriggers(all[1], all[2] === "start", req);
     if (path === "/v1/triggers") {
       if (req.method === "GET") {
         if (!this.may("trigger.read")) return errorResponse(403, "auth.forbidden");
@@ -3222,6 +3224,25 @@ export class FakeApi {
       return json({ secret });
     }
     return null;
+  }
+
+  /**
+   * `startWorkflowTriggers` / `stopWorkflowTriggers` (OpenAgenticFramework#656): every trigger of the
+   * live version at once. `version` must name the live version, as the contract says, and nothing is
+   * published either way. The answer is the live version and how many of its triggers are on.
+   */
+  private switchWorkflowTriggers(workflowId: string, on: boolean, req: RecordedRequest): Response {
+    const row = this.workflows.row(workflowId);
+    if (!row) return errorResponse(404, "workflow.not_found");
+    if (!this.may("trigger.edit")) return errorResponse(403, "auth.forbidden");
+    if (row.state !== "published" || row.published_version == null) return errorResponse(409, "workflow.not_published");
+    const wanted = (req.body as { version?: unknown } | undefined)?.version;
+    if (typeof wanted !== "number" || !Number.isInteger(wanted) || wanted < 1) return errorResponse(422, "request.validation", {}, { field: "version" });
+    if (wanted !== row.published_version) return errorResponse(409, "trigger.target_not_published");
+    const mine = this.triggers.filter((tr) => tr.target.kind === "workflow" && tr.target.id === workflowId && tr.target.version === row.published_version);
+    for (const trigger of mine) trigger.enabled = on;
+    const state: Schemas["WorkflowTriggersState"] = { workflow_id: workflowId, version: row.published_version, enabled: on, on: mine.filter((tr) => tr.enabled).length };
+    return json(state);
   }
 
   /** M11: an agent target must name the agent's live version (`trigger.target_not_published`). */
