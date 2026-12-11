@@ -6,16 +6,19 @@
  * health)*): what the release pins for each piece, and what each running piece says about itself.
  *
  * **A pin is not a running version.** An image swapped by hand runs something the release does not
- * name, so the pin column is headed *Release pin* and the running column shows only a piece's own
- * report: the api's, from `getInstallationVersion`, and this UI's, from the commit baked into the
- * bundle at build time. A report is written the way a pin is, `version+commit`, so the two columns
- * read alike; the UI knows only its commit, so its cell is the commit alone. A piece that does not
- * report has a dash for Running and says *Not reported* once, in Status, never its pin.
+ * name, so the pin column is headed *Release pin* and the running column shows only what was seen
+ * running. The api reports itself, written the way a pin is, `version+commit`. Every other service
+ * is what the runner sees it run, by image digest (oaf-api#83): the pin's version and the digest
+ * when the digest is the pin's, the digest alone when it is not. A box or engine image runs only
+ * during a run, so its Running is a dash and Status says whether the image is on the host. When the
+ * service could not see the `ui` container, this UI's row falls back to the commit baked into the
+ * bundle. A piece nothing reports has a dash for Running and says *Not reported* once, in Status,
+ * never its pin.
  *
  * Loaded with the page, not with the first load (`check:bundle-size`).
  */
 import { useQuery } from "@tanstack/react-query";
-import { CircleAlert, CircleCheck, CircleHelp } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleHelp, HardDrive } from "lucide-react";
 import { asErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
 import type { components } from "../../api/schema";
@@ -46,10 +49,13 @@ export function statusOf(pinned: string, version: string | null, commit: string 
   return version === pinned ? "matches" : "differs";
 }
 
-/** The service's pieces, with the UI's own row always answered by this bundle: its commit, or not
- * reported for a local build. Whatever the service sent for `ui` is never shown as this UI's. */
+/** The service's pieces. The UI's own row keeps the service's answer when it compared the running
+ * `ui` image by digest; otherwise it is answered by this bundle: its commit, or not reported for a
+ * local build. A commit the service sent for `ui` is never shown as this UI's. */
 export function withOwnReport(pieces: Piece[], uiCommit: string | null): Piece[] {
-  return pieces.map((p) => (p.name === "ui" ? { ...p, reported_version: null, reported_commit: uiCommit, status: statusOf(p.pinned_version, null, uiCommit) } : p));
+  return pieces.map((p) =>
+    p.name === "ui" && !p.reported_digest ? { ...p, reported_version: null, reported_commit: uiCommit, status: statusOf(p.pinned_version, null, uiCommit) } : p,
+  );
 }
 
 const short = (commit: string) => commit.slice(0, 7);
@@ -63,6 +69,57 @@ const digestOf = (image: string) => {
   const at = image.indexOf("@sha256:");
   return at >= 0 ? `sha256:${image.slice(at + 8, at + 20)}` : image;
 };
+const shortDigest = (digest: string) => digest.slice(0, 19);
+
+/** What runs: a box's dash (it runs only during a run), a service's digest under the pin's version
+ * when they match, the digest alone when they differ, or the piece's own report. */
+function Running({ piece: p }: { piece: Piece }) {
+  if (p.status === "not_reported" || p.status === "on_host" || p.status === "missing") return <span className="text-fg-muted">—</span>;
+  if (p.reported_digest) {
+    const digest = <span className="font-mono text-xs text-fg-muted">{shortDigest(p.reported_digest)}</span>;
+    return p.status === "matches" ? (
+      <span className="grid">
+        <span>{p.pinned_version}</span>
+        {digest}
+      </span>
+    ) : (
+      digest
+    );
+  }
+  return <>{runningText(p.reported_version ?? null, p.reported_commit ?? null)}</>;
+}
+
+function StatusMark({ status }: { status: Status }) {
+  const t = useT();
+  switch (status) {
+    case "matches":
+      return (
+        <Badge tone="ok" icon={CircleCheck}>
+          {t("operator.versions.matches")}
+        </Badge>
+      );
+    case "differs":
+      return (
+        <Badge tone="danger" icon={CircleAlert}>
+          {t("operator.versions.differs")}
+        </Badge>
+      );
+    case "on_host":
+      return (
+        <Badge tone="ok" icon={HardDrive}>
+          {t("operator.versions.on_host")}
+        </Badge>
+      );
+    case "missing":
+      return (
+        <Badge tone="danger" icon={CircleAlert}>
+          {t("operator.versions.missing")}
+        </Badge>
+      );
+    default:
+      return <Badge icon={CircleHelp}>{t("operator.versions.not_reported")}</Badge>;
+  }
+}
 
 export default function Versions() {
   const t = useT();
@@ -113,20 +170,10 @@ export default function Versions() {
                     </span>
                   </TableCell>
                   <TableCell>
-                    {p.status === "not_reported" ? <span className="text-fg-muted">—</span> : runningText(p.reported_version ?? null, p.reported_commit ?? null)}
+                    <Running piece={p} />
                   </TableCell>
                   <TableCell>
-                    {p.status === "matches" ? (
-                      <Badge tone="ok" icon={CircleCheck}>
-                        {t("operator.versions.matches")}
-                      </Badge>
-                    ) : p.status === "differs" ? (
-                      <Badge tone="danger" icon={CircleAlert}>
-                        {t("operator.versions.differs")}
-                      </Badge>
-                    ) : (
-                      <Badge icon={CircleHelp}>{t("operator.versions.not_reported")}</Badge>
-                    )}
+                    <StatusMark status={p.status} />
                   </TableCell>
                 </TableRow>
               ))}
