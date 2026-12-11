@@ -1,0 +1,70 @@
+{
+  "en": {
+    "starters": {
+      "intro": "Ready-made workflows. Pick one, fill in a short form, and change anything you like afterwards.",
+      "read_only": "Ready-made workflows. Someone who can edit workflows in this workspace can use them.",
+      "use": "Use this",
+      "use_named": "Use this: {name}",
+      "all": "All templates",
+      "not_found": "There is no such template.",
+      "create": "Create",
+      "choose": "Choose one",
+      "no_connection": "You have no account this template can use.",
+      "add_connection": "Add one in Connections",
+      "no_model": "This workspace has no default AI model yet.",
+      "open_settings": "Choose one in Settings",
+      "made_title": "It's ready to check",
+      "made_body": "These are drafts. Nothing runs until you publish them.",
+      "open_agent": "Open the agent",
+      "publish_agent": "and publish it.",
+      "open_workflow": "Open the workflow,",
+      "publish_workflow": "test it, then publish it.",
+      "refused": {
+        "required": "Fill this in.",
+        "too_long": "This is too long. Use 120 characters or fewer.",
+        "characters": "This has characters that can't be used here.",
+        "url": "One of these is not a web address we can read. Start each with https://.",
+        "email": "One of these is not an email address.",
+        "too_many": "Use {count} or fewer.",
+        "time": "Enter a time such as 08:00.",
+        "time_zone": "Pick a time zone from the list.",
+        "connection_kind": "This account can't be used here. Choose another.",
+        "other": "This value can't be used."
+      }
+    }
+  },
+  "es": {
+    "starters": {
+      "intro": "Flujos de trabajo listos. Elige uno, completa un formulario corto y después cambia lo que quieras.",
+      "read_only": "Flujos de trabajo listos. Puede usarlos quien pueda editar flujos de trabajo en este espacio.",
+      "use": "Usar",
+      "use_named": "Usar: {name}",
+      "all": "Todas las plantillas",
+      "not_found": "Esa plantilla no existe.",
+      "create": "Crear",
+      "choose": "Elige una",
+      "no_connection": "No tienes una cuenta que esta plantilla pueda usar.",
+      "add_connection": "Agrega una en Conexiones",
+      "no_model": "Este espacio de trabajo aún no tiene un modelo de IA predeterminado.",
+      "open_settings": "Elige uno en Configuración",
+      "made_title": "Está listo para revisar",
+      "made_body": "Son borradores. Nada se ejecuta hasta que los publiques.",
+      "open_agent": "Abre el agente",
+      "publish_agent": "y publícalo.",
+      "open_workflow": "Abre el flujo de trabajo,",
+      "publish_workflow": "pruébalo y luego publícalo.",
+      "refused": {
+        "required": "Completa este campo.",
+        "too_long": "Es demasiado largo. Usa 120 caracteres o menos.",
+        "characters": "Tiene caracteres que no se pueden usar aquí.",
+        "url": "Una de estas no es una dirección web que podamos leer. Empieza cada una con https://.",
+        "email": "Una de estas no es una dirección de correo.",
+        "too_many": "Usa {count} o menos.",
+        "time": "Escribe una hora como 08:00.",
+        "time_zone": "Elige una zona horaria de la lista.",
+        "connection_kind": "Esta cuenta no se puede usar aquí. Elige otra.",
+        "other": "Este valor no se puede usar."
+      }
+    }
+  }
+}
