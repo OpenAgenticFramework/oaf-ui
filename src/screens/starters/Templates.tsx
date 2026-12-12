@@ -2,9 +2,9 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * **Templates** (`/templates`, oaf-ui#68): the ready-made workflows the platform ships, one card each.
- * "Use this" opens the template's own form. Making one creates a workflow and its agents, so it is
- * offered to whoever holds `workflow.edit` and `agent.edit`; the service decides either way.
+ * **Templates** (`/templates`, oaf-ui#68): the ready-made agents and workflows the platform ships, one
+ * card each. "Use this" opens the template's own form. Making one creates an agent and often a workflow,
+ * so it is offered to whoever holds `workflow.edit` and `agent.edit`; the service decides either way.
  */
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";

@@ -11,7 +11,9 @@
  * - **A key kind**: the kind's settings and a write-only key field, then **Test**. The key is sent
  *   once, by `createConnection` (or `replaceConnectionSecret` when reconnecting), and is cleared
  *   from this component's state the moment the call answers. Nothing ever fills it from the server:
- *   no read carries a secret, so there is nothing to fill it with.
+ *   no read carries a secret, so there is nothing to fill it with. A kind with an optional IMAP server
+ *   (an email account) can be set up to **only send**, with no IMAP server asked for; it cannot be
+ *   tested, so it ends by saying that it is saved.
  * - **An OAuth kind**: the connection is created, `startConnectionOAuth` answers the provider's
  *   sign-in address, and that address opens in a popup. The callback stores the tokens server side
  *   and sends the popup to `OAUTH_DONE_PATH`, which closes it. This side reads the connection every
@@ -40,7 +42,7 @@ import connectionWords from "../../i18n/lazy/connectionForm.json";
 import { ConnectionError, KEY_NOT_CHECKED } from "./ConnectionError";
 import { ConnectionLimits } from "./ConnectionLimits";
 import { ConnectionUsers } from "./ConnectionUsers";
-import { admitsNothing, hasNoRoute, takesLimits, type ConnectionLimit } from "./requestRules";
+import { admitsNothing, cannotBeTested, hasNoRoute, takesLimits, type ConnectionLimit } from "./requestRules";
 import { CONNECTIONS_KEY, OAUTH_DONE_PATH, httpsUrl, secretFieldsOf, settingFieldsOf, useConnectionKinds, type Connection, type SecretField, type SettingField } from "./data";
 
 addCatalogue(connectionWords);
@@ -49,7 +51,7 @@ addCatalogue(connectionWords);
 export const OAUTH_POLL_MS = 2_000;
 const OAUTH_POLL_LIMIT = 150;
 
-type Step = { at: "form" } | { at: "waiting"; url: string; blocked: boolean } | { at: "test" } | { at: "done"; ok: boolean; reason: string | null };
+type Step = { at: "form" } | { at: "saved" } | { at: "waiting"; url: string; blocked: boolean } | { at: "test" } | { at: "done"; ok: boolean; reason: string | null };
 
 export interface ConnectionSetupProps {
   /** The connection kind to set up, as `listConnectionKinds` names it. */
@@ -72,6 +74,7 @@ export function ConnectionSetup({ kind: kindName, connection: existing, onDone, 
   const [connection, setConnection] = useState<Connection | undefined>(existing);
   const [name, setName] = useState(existing?.name ?? (kind ? t(`connections.kind.${kind.kind}`) : kindName));
   const [settings, setSettings] = useState<Partial<Record<SettingField, string>>>({});
+  const [sendOnly, setSendOnly] = useState(false);
   const [secret, setSecret] = useState<Partial<Record<SecretField, string>>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
@@ -129,10 +132,16 @@ export function ConnectionSetup({ kind: kindName, connection: existing, onDone, 
   if (!kind) return <p className="text-sm text-fg-muted">{t("connections.setup.kind_unavailable")}</p>;
   const oauth = kind.auth_method === "oauth";
   const secretFields = secretFieldsOf(kind);
-  const settingFields = existing ? [] : settingFieldsOf(kind);
+  const optional = kind.optional_settings ?? [];
+  const maySendOnly = !existing && optional.includes("imap_host");
+  const settingFields = existing ? [] : settingFieldsOf(kind).filter((f) => !(sendOnly && f === "imap_host"));
+  // A mailbox has an IMAP server unless the person says it only sends, and one that only sends needs
+  // an address to send from: its own, or a user name that is one. The service checks the address.
+  const given = (f: SettingField) => (settings[f] ?? "").trim() !== "";
+  const maySkip = (f: SettingField) => (f === "imap_host" ? false : f === "sender" ? !sendOnly || (secret.username ?? "").includes("@") : f === "header_name" || optional.includes(f));
   const ready =
     (existing !== undefined || name.trim() !== "") &&
-    settingFields.every((f) => f === "header_name" || (settings[f] ?? "").trim() !== "") &&
+    settingFields.every((f) => given(f) || maySkip(f)) &&
     secretFields.every((f) => (secret[f] ?? "") !== "");
 
   const H = headingLevel === 2 ? "h2" : "h3";
@@ -188,7 +197,7 @@ export function ConnectionSetup({ kind: kindName, connection: existing, onDone, 
       setConnection(conn);
       await queryClient.invalidateQueries({ queryKey: CONNECTIONS_KEY });
       if (oauth) await startOAuth(conn);
-      else setStep({ at: "test" });
+      else setStep({ at: cannotBeTested(conn.kind) ? "saved" : "test" });
     } catch (thrown) {
       setError(asErrorBody(thrown));
     } finally {
@@ -258,6 +267,18 @@ export function ConnectionSetup({ kind: kindName, connection: existing, onDone, 
             </Button>
           </Actions>
         )}
+      </Section>
+    );
+  }
+
+  if (step.at === "saved") {
+    return (
+      <Section>
+        {title("connection_form.saved_title", { name: connection?.name ?? name })}
+        <p className="text-sm text-fg-muted">{t("connection_form.saved_body")}</p>
+        <Actions>
+          <Button onClick={() => connection && onDone(connection)}>{t("connections.setup.done")}</Button>
+        </Actions>
       </Section>
     );
   }
@@ -359,6 +380,17 @@ export function ConnectionSetup({ kind: kindName, connection: existing, onDone, 
           <Field label={t("connections.setup.name")} description={t("connections.setup.name_hint")}>
             {(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" autoFocus />}
           </Field>
+        )}
+        {maySendOnly && (
+          <div className="grid gap-1">
+            <label className="flex w-fit items-center gap-2 text-sm text-fg">
+              <input type="checkbox" role="switch" className="size-4 accent-accent" aria-describedby="connection-send-only-hint" checked={sendOnly} onChange={(e) => setSendOnly(e.target.checked)} />
+              {t("connection_form.send_only")}
+            </label>
+            <p id="connection-send-only-hint" className="text-xs text-fg-muted">
+              {t("connection_form.send_only_hint")}
+            </p>
+          </div>
         )}
         {settingFields.map((f) => (
           <Field key={f} label={t(`connections.setting.${f}`)} description={t(`connections.setting.${f}_hint`)}>

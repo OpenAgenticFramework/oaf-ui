@@ -54,7 +54,7 @@ function StarterForm({ starter }: { starter: Starter }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const [made, setMade] = useState<UsedStarter | null>(null);
-  if (made) return <Made made={made} />;
+  if (made) return <Made made={made} starter={starter} />;
 
   const refusal = error && refusalOf(error);
   const onField = refusal && starter.fields.some((f) => f.name === refusal.field);
@@ -211,13 +211,15 @@ function ConnectionPicker({ control, field, value, onChange }: { control: FieldC
   );
 }
 
-function Made({ made }: { made: UsedStarter }) {
+function Made({ made, starter }: { made: UsedStarter; starter: Starter }) {
   const t = useT();
+  const { i18n } = useTranslation();
   return (
     <section role="status" className="grid max-w-2xl gap-3 rounded-lg border border-border bg-surface p-4">
       <h2 className="text-base font-semibold text-fg">{t("starters.made_title")}</h2>
       <p className="text-sm text-fg-muted">{t("starters.made_body")}</p>
       <ol className="grid list-decimal gap-2 pl-5 text-sm">
+        {starter.before_publish && <li>{local(starter.before_publish, i18n.language)}</li>}
         {made.agent_ids.map((id) => (
           <li key={id}>
             <Link href={`/agents/${encodeURIComponent(id)}`} className={LINK}>

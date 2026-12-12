@@ -34,6 +34,11 @@ export function hasNoRoute(kind: string): boolean {
   return kind === "http_basic";
 }
 
+/** A mailbox or mail relay: there is no request that tests it, so its first message is its test. */
+export function cannotBeTested(kind: string): boolean {
+  return kind === "imap_smtp";
+}
+
 /** A route that admits no request. `false` when the answer does not say what the limits are. */
 export function admitsNothing(connection: Pick<Connection, "kind" | "limits">): boolean {
   return takesLimits(connection.kind) && connection.limits !== undefined && connection.limits.length === 0;
