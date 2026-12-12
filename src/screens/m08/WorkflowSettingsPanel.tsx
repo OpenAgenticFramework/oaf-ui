@@ -52,8 +52,8 @@ import {
 // The settings words load with the editor, not with the first page.
 addCatalogue(words);
 
-/** How many other workflows the error-workflow choice offers (the kernel's page bound). */
-const CHOICES = 200;
+/** `listWorkflows` pages are at most 200 (the kernel's page bound). */
+const CHOICES_PAGE = 200;
 
 /**
  * Every workflow this person can see, for the error-workflow choice. Read read-only too, so a
@@ -66,9 +66,17 @@ function useWorkflowChoices() {
     queryKey: ["error-workflow-choices"],
     staleTime: 60_000,
     queryFn: async (): Promise<WorkflowSummary[]> => {
-      const { data, error } = await client.GET("/v1/workflows", { params: { query: { limit: CHOICES } } });
-      if (!data) throw error;
-      return data.items;
+      const out: WorkflowSummary[] = [];
+      let cursor: string | undefined;
+      // Bounded, as `listAllNodeKinds` is: fifty pages of two hundred is far past any workspace.
+      for (let page = 0; page < 50; page++) {
+        const { data, error } = await client.GET("/v1/workflows", { params: { query: { limit: CHOICES_PAGE, cursor } } });
+        if (!data) throw error;
+        out.push(...data.items);
+        if (!data.next_cursor) return out;
+        cursor = data.next_cursor;
+      }
+      return out;
     },
   });
 }
@@ -92,6 +100,8 @@ export function WorkflowSettingsPanel({ workflow, editable, sync }: { workflow: 
     setSeen(now);
     setDraft(draftOf(settings));
   }
+  // Held until the read-back lands: it replaces the fields, and would drop anything typed meanwhile.
+  const locked = !editable || busy;
   const saved = savedAs !== null && savedAs === now;
   const choices = useWorkflowChoices();
   const problems = checkSettingsDraft(draft);
@@ -123,8 +133,8 @@ export function WorkflowSettingsPanel({ workflow, editable, sync }: { workflow: 
     } catch (thrown) {
       setError(asErrorBody(thrown));
     } finally {
-      setBusy(false);
       await sync.refresh().catch(() => undefined);
+      setBusy(false);
     }
   };
 
@@ -143,17 +153,17 @@ export function WorkflowSettingsPanel({ workflow, editable, sync }: { workflow: 
       <div className="grid gap-4 lg:grid-cols-2">
         <Field label={t("workflows.settings.allowed_hosts")} description={t("workflows.settings.allowed_hosts_hint")} error={problemText(problemOf("allowed_hosts"))}>
           {(p) => (
-            <Textarea {...p} rows={4} className="font-mono" value={draft.allowed_hosts} readOnly={!editable} onChange={(e) => set({ allowed_hosts: e.target.value })} />
+            <Textarea {...p} rows={4} className="font-mono" value={draft.allowed_hosts} readOnly={locked} onChange={(e) => set({ allowed_hosts: e.target.value })} />
           )}
         </Field>
         <Field label={t("workflows.settings.vars")} description={t("workflows.settings.vars_hint")} error={problemText(problemOf("vars"))}>
-          {(p) => <Textarea {...p} rows={4} className="font-mono" value={draft.vars} readOnly={!editable} onChange={(e) => set({ vars: e.target.value })} />}
+          {(p) => <Textarea {...p} rows={4} className="font-mono" value={draft.vars} readOnly={locked} onChange={(e) => set({ vars: e.target.value })} />}
         </Field>
         <Field label={t("workflows.settings.error_workflow")} description={t("workflows.settings.error_workflow_hint")}>
           {(p) => (
-            <select {...p} className={SELECT_CLASS} value={current} disabled={!editable} onChange={(e) => set({ error_workflow_id: e.target.value })}>
+            <select {...p} className={SELECT_CLASS} value={current} disabled={locked} onChange={(e) => set({ error_workflow_id: e.target.value })}>
               <option value="">{t("workflows.settings.error_workflow_none")}</option>
-              {/* An id the list does not carry (another page, or one this person cannot see) stays a choice. */}
+              {/* An id the list does not carry (one this person cannot see) stays a choice. */}
               {unlisted && <option value={current}>{current}</option>}
               {others.map((w) => (
                 <option key={w.id} value={w.id}>
@@ -164,12 +174,12 @@ export function WorkflowSettingsPanel({ workflow, editable, sync }: { workflow: 
           )}
         </Field>
         <Field label={t("workflows.settings.max_run_time")} description={t("workflows.settings.max_run_time_hint", { max: MAX_RUN_TIME.maximum })} error={problemText(problemOf("max_run_time_s"))}>
-          {(p) => <Input {...p} inputMode="numeric" value={draft.max_run_time_s} readOnly={!editable} onChange={(e) => set({ max_run_time_s: e.target.value })} />}
+          {(p) => <Input {...p} inputMode="numeric" value={draft.max_run_time_s} readOnly={locked} onChange={(e) => set({ max_run_time_s: e.target.value })} />}
         </Field>
       </div>
       <div className="grid gap-1.5">
         <label className="flex items-center gap-2 text-sm text-fg">
-          <input type="checkbox" className="size-4 accent-accent" checked={draft.summary_only} disabled={!editable} onChange={(e) => set({ summary_only: e.target.checked })} />
+          <input type="checkbox" className="size-4 accent-accent" checked={draft.summary_only} disabled={locked} onChange={(e) => set({ summary_only: e.target.checked })} />
           {t("workflows.settings.summary_only")}
         </label>
         <p className="text-sm text-fg-muted">{t("workflows.settings.summary_only_hint")}</p>

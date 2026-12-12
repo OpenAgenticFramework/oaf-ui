@@ -176,6 +176,39 @@ test("a refused save is shown in the panel and the fields keep what was typed", 
   expect(fake.workflows.row(wf.id)!.settings.max_run_time_s).toBeUndefined();
 });
 
+test("the fields are held while a save is in flight, so nothing typed then is lost", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const wf = fake.workflows.draft("Digest", ONE_STEP);
+  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
+  const p = await editingPanel();
+  await user.type(limit(p), "900");
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  fake.on("PATCH", `/v1/workflows/${wf.id}`, async (req) => {
+    await held;
+    return fake.answerUnheld(req);
+  });
+  await user.click(save(p));
+  await waitFor(() => expect(hosts(p)).toHaveAttribute("readonly"));
+  await user.type(hosts(p), "late.example.test");
+  expect(hosts(p)).toHaveValue("");
+  answer();
+  await waitFor(() => expect(hosts(p)).not.toHaveAttribute("readonly"));
+  expect(limit(p)).toHaveValue("900");
+});
+
+test("a workflow past the first page can be the error workflow", async () => {
+  const fake = new FakeApi();
+  const last = fake.workflows.draft("Past the first page");
+  for (let i = 0; i < 201; i++) fake.workflows.draft(`Other ${i}`);
+  const wf = fake.workflows.draft("Digest", ONE_STEP);
+  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
+  const p = await editingPanel();
+  await waitFor(() => expect(within(onFail(p)).getAllByRole("option")).toHaveLength(203), { timeout: 10_000 });
+  expect([...onFail(p).options].map((o) => o.value)).toContain(last.id);
+});
+
 test("a published workflow shows its settings read-only, with no Save", async () => {
   const fake = new FakeApi();
   const wf = fake.workflows.draft("Digest", ONE_STEP);

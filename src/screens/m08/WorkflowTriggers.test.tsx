@@ -129,3 +129,17 @@ test("a refused Stop all is shown and leaves the triggers alone", async () => {
   expect(await within(section).findByRole("alert")).toHaveTextContent("A trigger can only start a published version.");
   expect(a.enabled).toBe(true);
 });
+
+test("a Stop all that never reaches the server is shown, and can be pressed again", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const wf = published(fake);
+  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
+  const section = await screen.findByTestId("workflow-triggers", {}, { timeout: 5_000 });
+  const stop = within(section).getByRole("button", { name: "Stop all triggers" });
+  await waitFor(() => expect(stop).toBeEnabled());
+  fake.on("POST", `/v1/workflows/${wf.id}/triggers/stop`, () => Promise.reject(new TypeError("Failed to fetch")));
+  await user.click(stop);
+  expect(await within(section).findByRole("alert")).toBeVisible();
+  await waitFor(() => expect(stop).toBeEnabled());
+});

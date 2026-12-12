@@ -66,9 +66,14 @@ export function WorkflowTriggers({ workflow, graph }: { workflow: Workflow; grap
     setBusy(triggerId);
     setError(null);
     const path = on ? "/v1/triggers/{trigger_id}/enable" : "/v1/triggers/{trigger_id}/disable";
-    const { data, error: refused } = await client.POST(path, { params: { path: { trigger_id: triggerId } } });
-    setBusy(null);
-    if (!data) setError(asErrorBody(refused));
+    try {
+      const { data, error: refused } = await client.POST(path, { params: { path: { trigger_id: triggerId } } });
+      if (!data) throw refused;
+    } catch (thrown) {
+      setError(asErrorBody(thrown));
+    } finally {
+      setBusy(null);
+    }
     await queryClient.invalidateQueries({ queryKey: workflowTriggersKey(workflow.id) });
   };
   /** Every trigger of the live version at once. The workflow stays published either way. */
@@ -76,14 +81,19 @@ export function WorkflowTriggers({ workflow, graph }: { workflow: Workflow; grap
     setBusy(ALL);
     setError(null);
     const path = on ? "/v1/workflows/{workflow_id}/triggers/start" : "/v1/workflows/{workflow_id}/triggers/stop";
-    const { data, error: refused } = await client.POST(path, {
-      params: { path: { workflow_id: workflow.id } },
-      // The contract asks for the live version, so a publish between the read and the click is
-      // refused rather than silently switching whatever is live by then.
-      body: { version: workflow.published_version! },
-    });
-    setBusy(null);
-    if (!data) setError(asErrorBody(refused));
+    try {
+      const { data, error: refused } = await client.POST(path, {
+        params: { path: { workflow_id: workflow.id } },
+        // The contract asks for the live version, so a publish between the read and the click is
+        // refused rather than silently switching whatever is live by then.
+        body: { version: workflow.published_version! },
+      });
+      if (!data) throw refused;
+    } catch (thrown) {
+      setError(asErrorBody(thrown));
+    } finally {
+      setBusy(null);
+    }
     await queryClient.invalidateQueries({ queryKey: workflowTriggersKey(workflow.id) });
   };
   const anyRunning = rows.some((tr) => tr.enabled);
