@@ -1,0 +1,26 @@
+{
+  "en": {
+    "members": {
+      "role_of": "Role for {email}",
+      "role_changed": "{email} is now {role}.",
+      "remove": "Remove",
+      "remove_named": "Remove {email} from the workspace",
+      "remove_title": "Remove this person?",
+      "remove_body": "{email} loses access to this workspace straight away. Their account stays, and you can invite them again.",
+      "remove_keep": "Keep them",
+      "removed": "{email} no longer has access to this workspace."
+    }
+  },
+  "es": {
+    "members": {
+      "role_of": "Rol de {email}",
+      "role_changed": "{email} ahora es {role}.",
+      "remove": "Quitar",
+      "remove_named": "Quitar a {email} del espacio de trabajo",
+      "remove_title": "¿Quitar a esta persona?",
+      "remove_body": "{email} perderá el acceso a este espacio de trabajo de inmediato. Su cuenta se mantiene y puedes volver a invitarla.",
+      "remove_keep": "Mantenerla",
+      "removed": "{email} ya no tiene acceso a este espacio de trabajo."
+    }
+  }
+}
