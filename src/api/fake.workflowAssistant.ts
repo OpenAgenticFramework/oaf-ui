@@ -27,6 +27,7 @@
  *   a change undone twice is `assistant.change_not_undoable`.
  */
 import type { WorkflowGraph, WorkflowNode } from "../ds/canvas/graph";
+import { assistantCallEvents, assistantPath, assistantRequest } from "./fake.assistantCalls";
 import type { FakeWorkflows } from "./fake.workflows";
 import type { components } from "./schema";
 
@@ -41,8 +42,8 @@ export interface WorkflowAssistantHost {
   clock(): string;
   /** Appends one stored message to the conversation. */
   say(conversationId: string, message: Message): void;
-  /** Writes one `run.tool_call.completed` to the run's stream; `status` is the run's afterwards. */
-  logToolCall(runId: string, event: Record<string, unknown>, status: "running" | "waiting"): void;
+  /** Writes one call's `run.tool_call.started` / `.completed` pair, as the box reports it (oaf-ui#57); `status` is the run's afterwards. */
+  logToolCall(runId: string, events: { type: string; payload: Record<string, unknown> }[], status: "running" | "waiting"): void;
   plantPendingAction(opts: Partial<PendingAction>): string;
   pendingAction(id: string): PendingAction | undefined;
   /** Whether the workspace's *Act without asking* is on (OpenAgenticFramework#572). */
@@ -56,6 +57,8 @@ export interface AssistantCall {
   runId: string;
   tool: string;
   operation: string;
+  /** The public path the call was made at: what the log line shows, since no event names the operation. */
+  path: string;
 }
 
 interface BuildState {
@@ -122,10 +125,11 @@ export class FakeWorkflowAssistant {
   private call(build: BuildState, tool: string, operation: string, input: Record<string, unknown>, output: unknown, status: "running" | "waiting" = "running"): void {
     this.seq += 1;
     const id = `call_wf_${this.seq}`;
-    this.calls.push({ runId: build.runId, tool, operation });
+    this.calls.push({ runId: build.runId, tool, operation, path: assistantPath(operation, input) });
     this.host.say(build.conversationId, { role: "assistant", parts: [{ type: "tool_call", id, name: tool, arguments: input }] });
     this.host.say(build.conversationId, { role: "tool", parts: [{ type: "tool_result", tool_call_id: id, content: JSON.stringify(output ?? null), is_error: false }] });
-    this.host.logToolCall(build.runId, { tool_id: tool, ledger_key: id, input, output: { operation, result: output ?? null } }, status);
+    // The chat shows the model's arguments; the log shows the public request they became (oaf-ui#57).
+    this.host.logToolCall(build.runId, assistantCallEvents(tool, assistantRequest(operation, input), output), status);
   }
 
   private text(build: BuildState, text: string): void {
@@ -244,7 +248,9 @@ export class FakeWorkflowAssistant {
       confirms: { operation_id: operation, target_kind: "workflow", target_id: row.id, revision: row.revision },
     });
     build.waitingOn = { actionId, then };
-    this.call(build, tool, "createPendingAction", { workflow_id: row.id }, { pending_action_id: actionId }, "waiting");
+    // `createPendingAction` answers the pending action it made, so the id is `id` (M06), which is
+    // where the builder log reads it from to fold a rule-approved test into one line.
+    this.call(build, tool, "createPendingAction", { workflow_id: row.id }, { id: actionId }, "waiting");
   }
 
   private requestTest(build: BuildState): void {
