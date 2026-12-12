@@ -416,15 +416,93 @@ test("actions_follow_the_role_and_delete_is_hidden_while_someone_else_edits", as
   expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
 });
 
-test("conversation_memory_is_not_offered_until_the_engine_says_it_supports_it", async () => {
+test("conversation_memory_is_offered_and_saved_on_an_engine_that_declares_it", async () => {
+  const fake = new FakeApi();
+  seed(fake);
+  // The draft's engine is minimal 0.4.0, whose descriptor lists `memory.conversation` as the real
+  // one does. `listEngines` is served now, so the setting it vouches for is offered (oaf-ui#58).
+  const agent = fake.draftAgent("Open draft");
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await startEditing();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("tab", { name: "AI & Tools" }));
+  await user.click(await screen.findByLabelText("Remember earlier turns of a conversation"));
+  await user.click(screen.getByRole("button", { name: "Save changes" }));
+  await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")).toHaveLength(1));
+  expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")[0].body).toEqual({
+    memory: { conversation: true, notes: false, notes_scope: "agent" },
+  });
+});
+
+test("a_memory_setting_the_engine_does_not_declare_is_not_offered", async () => {
+  const fake = new FakeApi();
+  seed(fake);
+  // An engine declaring neither: publish would refuse both with `agent.setting_unsupported`, so
+  // neither is a disabled control — it is not there.
+  fake.engines[1].supported_settings = [];
+  const agent = fake.draftAgent("Open draft");
+  agent.engine = { engine_id: "plain", version: "1.0.0" };
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await startEditing();
+  await userEvent.setup().click(screen.getByRole("tab", { name: "AI & Tools" }));
+  await screen.findByRole("heading", { name: "Engine" });
+  // The absence means something only once the descriptor has actually been read: a read in flight
+  // looks exactly like an engine that excludes the setting.
+  await waitFor(() => expect(fake.requests.some((r) => r.path === "/v1/engines")).toBe(true));
+  expect(screen.queryByLabelText("Remember earlier turns of a conversation")).toBeNull();
+  expect(screen.queryByLabelText("Let it keep notes for later runs")).toBeNull();
+});
+
+test("notes_memory_needs_memory_notes_on_the_descriptor_and_carries_its_scope", async () => {
   const fake = new FakeApi();
   seed(fake);
   const agent = fake.draftAgent("Open draft");
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   await startEditing();
-  await userEvent.setup().click(screen.getByRole("tab", { name: "AI & Tools" }));
-  await screen.findByRole("heading", { name: "Engine" });
-  expect(screen.queryByLabelText("Remember earlier turns of a conversation")).toBeNull();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("tab", { name: "AI & Tools" }));
+  // minimal 0.4.0 lists `memory.conversation` and NOT `memory.notes`, which is exactly the real
+  // engine's own declaration — so notes is absent while conversation memory is offered.
+  expect(await screen.findByLabelText("Remember earlier turns of a conversation")).toBeVisible();
+  expect(screen.queryByLabelText("Let it keep notes for later runs")).toBeNull();
+});
+
+test("notes_memory_is_set_with_its_scope_once_the_engine_declares_it", async () => {
+  const fake = new FakeApi();
+  seed(fake);
+  fake.engines[0].supported_settings = [...fake.engines[0].supported_settings, "memory.notes"];
+  const agent = fake.draftAgent("Open draft");
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await startEditing();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("tab", { name: "AI & Tools" }));
+  await user.click(await screen.findByLabelText("Let it keep notes for later runs"));
+  // The scope appears with the switch and goes with the save.
+  await user.click(await screen.findByLabelText("Who the notes belong to"));
+  await user.click(await screen.findByRole("option", { name: "One conversation: notes stay in the thread that saved them" }));
+  await user.click(screen.getByRole("button", { name: "Save changes" }));
+  await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")).toHaveLength(1));
+  expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")[0].body).toEqual({
+    memory: { conversation: false, notes: true, notes_scope: "thread" },
+  });
+});
+
+test("a_summary_only_agent_cannot_also_remember_a_conversation_and_the_save_says_so", async () => {
+  const fake = new FakeApi();
+  seed(fake);
+  const agent = fake.draftAgent("Open draft");
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await startEditing();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("tab", { name: "AI & Tools" }));
+  await user.click(await screen.findByLabelText("Remember earlier turns of a conversation"));
+  await user.click(screen.getByLabelText("Keep only a summary of each run"));
+  // `publishAgent` refuses the pair (S30-1), so the save is held and not merely warned about.
+  expect(await screen.findByText(/can't remember a conversation/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  // Dropping either one releases it.
+  await user.click(screen.getByLabelText("Keep only a summary of each run"));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled());
 });
 
 // --- model settings on a draft (oaf-ui#52) -----------------------------------------------------

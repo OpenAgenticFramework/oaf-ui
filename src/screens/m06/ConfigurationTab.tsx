@@ -4,11 +4,15 @@
 /**
  * **Configuration** (design 6.6): what a person writes about the agent.
  *
- * Name, prompt and guidelines are the draft fields oaf-api's `updateAgentDraft` takes today, edited
- * here while this person holds the lock and read-only otherwise. The rest of section 1's
- * configuration (specialisation, role, purpose, background knowledge) is frozen into every published
- * version, so a published agent shows it from there. The output format and the input/output examples
- * are the draft's own `output_schema` and `examples`, edited in the Output section (#601).
+ * Name, prompt, guidelines, purpose, role and background knowledge are the configuration fields
+ * `updateAgentDraft` takes, edited here while this person holds the lock and read-only otherwise.
+ * The three after the guidelines arrived with oaf-ui#58: before it they were shown read-only off a
+ * published version and could not be written from any screen. **Specialisation stays read-only** —
+ * `AgentDraftChange` does not take it, so there is nothing for a field to write.
+ *
+ * The output format and the input/output examples are the draft's own `output_schema` and
+ * `examples`, edited in the Output section (#601), and the picture is a file uploaded under this
+ * agent (`AgentAvatar`).
  *
  * `knowledge` is the slot the knowledge section fills (oaf-ui#15).
  */
@@ -17,9 +21,16 @@ import { Field } from "../../ds/components/form";
 import { Input, Textarea } from "../../ds/components/input";
 import { DETAILS_CLASS, DETAILS_ROW_CLASS } from "../../ds/patterns/Details";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import words from "../../i18n/lazy/agentFields.json";
+import { AgentAvatar } from "./AgentAvatar";
 import { EngineGitSetting } from "./EngineGitSetting";
+import { TEXT_MAX } from "./draft";
 import type { ProfileTabProps } from "./profile";
 import { lazyRoute } from "../../lazyRoute";
+
+// The words for the fields oaf-ui#58 added load with the profile, not with the first page.
+addCatalogue(words);
 
 // The input and output editors are only needed once an agent page is open, so it stays out of the first load.
 const InputAndOutput = lazyRoute(() => import("./OutputSection"));
@@ -30,14 +41,9 @@ export function ConfigurationTab({ agent, version, values, setValues, editable, 
   const configuration = version?.definition.configuration;
   const examples = version?.definition.examples ?? [];
   const nameMissing = editable && values.name.trim() === "";
-  const frozen: [string, string | null | undefined][] = configuration
-    ? [
-        ["agents.profile.specialisation", configuration.specialisation],
-        ["agents.profile.role", configuration.role],
-        ["agents.profile.purpose", configuration.purpose],
-        ["agents.profile.background_knowledge", configuration.background_knowledge],
-      ]
-    : [];
+  // Only what no field above writes: the three that used to be here are editable now (oaf-ui#58),
+  // and showing a version's copy of a field the form also holds would be two answers to one question.
+  const frozen: [string, string | null | undefined][] = configuration ? [["agents.profile.specialisation", configuration.specialisation]] : [];
   const shown = frozen.filter(([, value]) => value);
 
   return (
@@ -79,6 +85,43 @@ export function ConfigurationTab({ agent, version, values, setValues, editable, 
             />
           )}
         </Field>
+        <Field label={t("agents.profile.purpose")} description={t("agents.profile.purpose_hint")}>
+          {(p) => (
+            <Textarea
+              {...p}
+              rows={2}
+              maxLength={TEXT_MAX}
+              value={values.purpose}
+              readOnly={!editable}
+              onChange={(e) => setValues((v) => ({ ...v, purpose: e.target.value }))}
+            />
+          )}
+        </Field>
+        <Field label={t("agents.profile.role")} description={t("agents.profile.role_hint")}>
+          {(p) => (
+            <Textarea
+              {...p}
+              rows={2}
+              maxLength={TEXT_MAX}
+              value={values.role}
+              readOnly={!editable}
+              onChange={(e) => setValues((v) => ({ ...v, role: e.target.value }))}
+            />
+          )}
+        </Field>
+        <Field label={t("agents.profile.background_knowledge")} description={t("agents.profile.background_knowledge_hint")}>
+          {(p) => (
+            <Textarea
+              {...p}
+              rows={4}
+              maxLength={TEXT_MAX}
+              value={values.backgroundKnowledge}
+              readOnly={!editable}
+              onChange={(e) => setValues((v) => ({ ...v, backgroundKnowledge: e.target.value }))}
+            />
+          )}
+        </Field>
+        <AgentAvatar agentId={agent.id} fileId={values.avatarFileId} editable={editable} onChange={(avatarFileId) => setValues((v) => ({ ...v, avatarFileId }))} />
       </section>
 
       {agent.state === "published" && (shown.length > 0 || examples.length > 0) && (

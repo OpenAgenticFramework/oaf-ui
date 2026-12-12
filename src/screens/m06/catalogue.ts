@@ -65,6 +65,34 @@ export function useTools() {
   });
 }
 
+/**
+ * The published agents this one may use as tools (`child_agents`, oaf-ui#58), newest name first.
+ *
+ * **Published only, and this agent never itself.** `publishAgent` pins each child at its live
+ * version, so a draft cannot be one, and an agent naming itself is a cycle. Offering either would
+ * put the refusal after the choice.
+ *
+ * Under the `["agents", …]` prefix the list screen and the profile's own save already invalidate,
+ * so publishing or renaming an agent elsewhere does not leave a stale picker here.
+ */
+export const CHILD_AGENTS_KEY = ["agents", "published"] as const;
+
+export function usePublishedAgents(enabled: boolean) {
+  const client = useApi();
+  return useQuery({
+    queryKey: CHILD_AGENTS_KEY,
+    enabled,
+    queryFn: async () => {
+      const all = await walkPages(async (cursor) => {
+        const { data, error } = await client.GET("/v1/agents", { params: { query: { limit: PAGE, cursor } } });
+        if (!data) throw error;
+        return data;
+      }, WALK_MAX_PAGES);
+      return all.filter((agent) => agent.state === "published");
+    },
+  });
+}
+
 export const MEMBERS_KEY = ["members"] as const;
 
 /**

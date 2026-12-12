@@ -2,15 +2,17 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * **AI & Tools** (design 6.6): the model, its settings, the engine, the tools, the agents used as
- * tools, the limits, and the run settings a version freezes (output schema, allowed hosts, runner
- * labels, summary-only).
+ * **AI & Tools** (design 6.6): the model, its fallbacks, its settings, the engine and its memory,
+ * the tools, the agents used as tools, the limits, and the run settings.
  *
  * What a draft can set is what `updateAgentDraft` takes on oaf-api's published document: the model
- * and its settings, conversation memory, the tools with their two switches, and the run time. A
+ * and its fallbacks, its settings, the memory settings, the tools with their two switches, the
+ * child agents, all three limits, and whether the agent stays running or keeps only a summary. A
  * published version shows everything it froze, read-only. Reasoning strategy, creativity and max
  * tokens are offered by the rule in `visibleModelSettings` (oaf-ui#52), with the engine read from
- * `listEngines`. The secrets and
+ * `listEngines`; the memory settings follow the same descriptor (`EngineSettings`). Allowed hosts
+ * (oaf-ui#11), the engine itself (oaf-ui#20) and runner labels (oaf-ui#25) are the three fields
+ * still read-only, each with a ticket of its own. The secrets and
  * connections the agent may use, and whether each is assigned to it, are listed here too
  * (`TargetConnections`, OpenAgenticFramework#671), below the one HTTP connection its HTTP tools call
  * through (`HttpConnectionSetting`, OpenAgenticFramework#754).
@@ -21,27 +23,31 @@ import { Field } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
-import { DetailOnDemand } from "../../ds/patterns/DetailOnDemand";
 import { DETAILS_CLASS, DETAILS_ROW_CLASS } from "../../ds/patterns/Details";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/modelSettings.json";
-import { Link } from "../../shell/router";
+import fieldWords from "../../i18n/lazy/agentFields.json";
 import { useProviderModels, useProviders } from "./catalogue";
+import { ChildAgents } from "./ChildAgents";
 import { EngineSettings } from "./EngineSettings";
+import { FallbackModels, fallbackSummary } from "./FallbackModels";
 import { sortedByName } from "../m04/modelOptions";
 import { ModelListContent } from "../m04/ModelListContent";
 import { TargetConnections } from "../m05/TargetConnections";
 import { HttpConnectionSetting } from "./HttpConnectionSetting";
 import { LimitsSection } from "./LimitsSection";
+import { RunSettingsSection } from "./RunSettingsSection";
 import { useEngines } from "./engineGit";
 import { MODEL_SETTINGS, creativityValid, maxTokensValid, reasoningModes, visibleModelSettings, type ModelInfo, type ModelSetting } from "./modelSettings";
 import { NewerVersionsNotice } from "./NewerVersionsNotice";
-import type { FrozenAgent, ProfileTabProps } from "./profile";
+import type { ProfileTabProps } from "./profile";
 import { ToolPicker } from "./ToolPicker";
 
-// The model settings' hints and errors load with this tab, not with the first page (oaf-ui#107).
+// The model settings' hints and errors load with this tab, not with the first page (oaf-ui#107), and
+// so do the words for the fields oaf-ui#58 added.
 addCatalogue(words);
+addCatalogue(fieldWords);
 
 const SETTING_LABEL: Record<ModelSetting, string> = {
   reasoning_strategy: "agents.profile.reasoning_strategy",
@@ -139,6 +145,7 @@ export function AiAndToolsTab(props: ProfileTabProps) {
                 onChange={(patch) => setValues((v) => ({ ...v, ...patch }))}
               />
             )}
+            <FallbackModels fallback={values.fallback} onChange={(fallback) => setValues((v) => ({ ...v, fallback }))} />
           </div>
         ) : (
           <dl className={DETAILS_CLASS}>
@@ -152,13 +159,16 @@ export function AiAndToolsTab(props: ProfileTabProps) {
                 t("agents.profile.no_model")
               )}
             </Row>
-            {frozen && (
-              <Row label={t("agents.profile.fallback")}>
-                {frozen.model.fallback.length === 0
+            {/* A version shows what it froze; a draft read-only shows its own choice, which is the
+                one thing the frozen list cannot say — "use the workspace's" and "none" both freeze
+                as an empty list. */}
+            <Row label={t("agents.profile.fallback")}>
+              {frozen
+                ? frozen.model.fallback.length === 0
                   ? t("agents.profile.no_fallback")
-                  : frozen.model.fallback.map((f) => `${f.model_name} (${providerName(f.provider_id)})`).join(", ")}
-              </Row>
-            )}
+                  : frozen.model.fallback.map((f) => `${f.model_name} (${providerName(f.provider_id)})`).join(", ")
+                : fallbackSummary(values.fallback, t)}
+            </Row>
             {readOnlySettings.map((setting) => (
               <Row key={setting} label={t(SETTING_LABEL[setting])}>
                 {readOnlyValue(setting)}
@@ -177,23 +187,13 @@ export function AiAndToolsTab(props: ProfileTabProps) {
         onChange={(tools) => setValues((v) => ({ ...v, tools }))}
       />
 
-      {frozen && frozen.child_agents.length > 0 && (
-        <section aria-labelledby={`${id}-children`} className="grid gap-3 rounded-lg border border-border bg-surface p-4">
-          <h2 id={`${id}-children`} className="text-base font-semibold">
-            {t("agents.profile.child_agents")}
-          </h2>
-          <ul className="grid gap-1 text-sm">
-            {frozen.child_agents.map((child) => (
-              <li key={child.agent_id}>
-                <Link href={`/agents/${encodeURIComponent(child.agent_id)}`} className="text-accent underline-offset-4 hover:underline">
-                  {child.agent_id}
-                </Link>{" "}
-                <span className="text-fg-muted">{t("agents.profile.pinned_version", { version: child.version })}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <ChildAgents
+        agentId={agent.id}
+        chosen={values.childAgents}
+        frozen={frozen?.child_agents}
+        editable={editable}
+        onChange={(childAgents) => setValues((v) => ({ ...v, childAgents }))}
+      />
       <NewerVersionsNotice agentId={agent.id} />
 
       <HttpConnectionSetting
@@ -207,7 +207,7 @@ export function AiAndToolsTab(props: ProfileTabProps) {
 
       <LimitsSection {...props} />
 
-      {frozen && <RunSettings frozen={frozen} technical={technicalLevel === "technical"} />}
+      <RunSettingsSection {...props} />
     </div>
   );
 }
@@ -299,28 +299,5 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
       <dt className="text-fg-muted">{label}</dt>
       <dd className="min-w-0 break-words">{children}</dd>
     </div>
-  );
-}
-
-/** What a version froze about where and how it runs (design 6.10). */
-function RunSettings({ frozen, technical }: { frozen: FrozenAgent; technical: boolean }) {
-  const t = useT();
-  const id = useId();
-  const none = t("agents.profile.none");
-  return (
-    <section aria-labelledby={`${id}-run`} className="grid gap-3 rounded-lg border border-border bg-surface p-4">
-      <h2 id={`${id}-run`} className="text-base font-semibold">
-        {t("agents.profile.run_settings")}
-      </h2>
-      <dl className={DETAILS_CLASS}>
-        <Row label={t("agents.profile.allowed_hosts")}>{frozen.allowed_hosts.length ? frozen.allowed_hosts.join(", ") : none}</Row>
-        <Row label={t("agents.profile.runner_labels")}>{frozen.runner_labels.length ? frozen.runner_labels.join(", ") : none}</Row>
-        <Row label={t("agents.profile.summary_only")}>{frozen.summary_only ? t("agents.profile.yes") : t("agents.profile.no")}</Row>
-        <Row label={t("agents.profile.output_schema")}>{frozen.output_schema ? t("agents.profile.output_schema_set") : none}</Row>
-      </dl>
-      {technical && frozen.output_schema && (
-        <DetailOnDemand summary={<p className="text-sm text-fg-muted">{t("agents.profile.output_schema")}</p>} raw={frozen.output_schema} />
-      )}
-    </section>
   );
 }

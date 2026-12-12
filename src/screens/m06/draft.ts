@@ -13,33 +13,83 @@
  *
  * Adding a field the API starts to accept is three lines here: the value, how it is read from the
  * agent, and how it is compared.
+ *
+ * **Every field `AgentDraftChange` takes is now one of these** except the three with tickets of
+ * their own — allowed hosts (oaf-ui#11), the engine (oaf-ui#20) and runner labels (oaf-ui#25). The
+ * rest arrived with oaf-ui#58, which is why several of them read from a value the profile had only
+ * ever shown read-only off a published version.
  */
 import type { components } from "../../api/schema";
 import type { JsonSchema } from "../../ds/patterns/schemaFormModel";
+import { fromUnits, parseAmount, toUnits } from "../m13/money";
 import { declaredInput, type Agent } from "./agents";
 
 export type DraftChange = components["schemas"]["AgentDraftChange"];
 export type ToolChoice = components["schemas"]["AgentToolChoice"];
 export type ModelChoice = components["schemas"]["AgentModelChoice"];
 export type DraftExample = components["schemas"]["DraftExample"];
+export type NotesScope = components["schemas"]["AgentMemory"]["notes_scope"];
+/** The draft's own fallback: a list of models to try in order, or the workspace's own list. */
+export type FallbackChoice = ModelChoice[] | "use_tenant";
 
 /** `updateAgentDraft` takes at most this many examples, each side at most `EXAMPLE_MAX` characters. */
 export const MAX_EXAMPLES = 20;
 export const EXAMPLE_MAX = 20_000;
+/** `AgentDraftChange`'s own bounds, as `openapi/v1.json` states them. */
+export const MAX_FALLBACK_MODELS = 10;
+export const MAX_CHILD_AGENTS = 20;
+export const TEXT_MAX = 20_000;
+/** oaf-api stores `max_steps` and `idle_pause` in a Postgres `integer`. */
+export const INT_MAX = 2_147_483_647;
 
 export interface DraftValues {
   name: string;
   prompt: string;
   guidelines: string;
+  /**
+   * The rest of section 1's configuration (oaf-ui#58): what the agent is for, the part it plays, and
+   * what it should already know. Empty is "not written": the field is cleared with `null`.
+   */
+  purpose: string;
+  role: string;
+  backgroundKnowledge: string;
+  /** The picture, as the id of a file uploaded under this agent. Empty is "no picture". */
+  avatarFileId: string;
   model: ModelChoice | null;
   /** The model settings (oaf-ui#52), as typed. Empty is "none of the agent's own". */
   reasoningStrategy: string;
   creativity: string;
   maxTokens: string;
+  /**
+   * The models to try when the chosen one fails (oaf-ui#58). `"use_tenant"` is the workspace's own
+   * list, which is the default; an array is this agent's own, and an empty array is "no fallback".
+   */
+  fallback: FallbackChoice;
   conversationMemory: boolean;
+  /**
+   * Notes memory (oaf-ui#58): whether a run may keep facts for later runs, and whether those notes
+   * belong to the agent or to one thread. Both are fields of the one `memory` object.
+   */
+  notesMemory: boolean;
+  notesScope: NotesScope;
   /** Minutes, as typed; empty is "no limit of the agent's own". */
   maxRunTimeMinutes: string;
+  /** The other two limits, as typed (oaf-ui#58); empty is "no limit of the agent's own". */
+  maxSteps: string;
+  /** A decimal amount of money, as typed. */
+  maxSpend: string;
+  /**
+   * Whether the agent's box stays up between messages, and how long it waits idle before it is
+   * paused (seconds, as typed; empty is the installation's own period). Only a long-lived agent is
+   * paused, but the field is shown either way so a stored value can always be cleared.
+   */
+  longLived: boolean;
+  idlePauseSeconds: string;
+  /** Whether a run keeps only its summary rather than its input and output. */
+  summaryOnly: boolean;
   tools: ToolChoice[];
+  /** The agents this one may call as tools, by id, in the stored order. */
+  childAgents: string[];
   /**
    * The `git` engine setting, as the two fields oaf-api reads it with (`GitSetting`:
    * `connection_id` and `base_ref`, both required, extras forbidden). Empty strings mean "no git
@@ -75,17 +125,41 @@ export interface DraftValues {
   connections: string[];
 }
 
+/**
+ * A stored decimal amount as a person would type it back: `"5.000000"` reads `"5"`.
+ *
+ * On the same scaled integers M04's amounts use, so a value the API sends at its own scale does not
+ * read back as a change the moment the field is shown.
+ */
+export function plainAmount(amount: string): string {
+  const units = toUnits(amount);
+  return units === null ? amount : fromUnits(units);
+}
+
 export function draftValues(agent: Agent): DraftValues {
   return {
     name: agent.name,
     prompt: agent.prompt,
     guidelines: agent.guidelines ?? "",
+    purpose: agent.purpose ?? "",
+    role: agent.role ?? "",
+    backgroundKnowledge: agent.background_knowledge ?? "",
+    avatarFileId: agent.avatar_file_id ?? "",
     model: agent.model ?? null,
     reasoningStrategy: agent.reasoning_strategy ?? "",
     creativity: agent.creativity == null ? "" : String(agent.creativity),
     maxTokens: agent.max_tokens == null ? "" : String(agent.max_tokens),
+    fallback: agent.fallback === "use_tenant" ? "use_tenant" : (agent.fallback ?? []).map((m) => ({ provider_id: m.provider_id, model_name: m.model_name })),
     conversationMemory: agent.memory?.conversation ?? false,
+    notesMemory: agent.memory?.notes ?? false,
+    notesScope: agent.memory?.notes_scope ?? "agent",
     maxRunTimeMinutes: agent.max_run_time ? String(Math.round(agent.max_run_time / 60)) : "",
+    maxSteps: agent.max_steps == null ? "" : String(agent.max_steps),
+    maxSpend: agent.max_spend == null ? "" : plainAmount(agent.max_spend),
+    longLived: agent.long_lived ?? false,
+    idlePauseSeconds: agent.idle_pause == null ? "" : String(agent.idle_pause),
+    summaryOnly: agent.summary_only ?? false,
+    childAgents: [...(agent.child_agents ?? [])],
     gitConnectionId: gitSetting(agent).connection_id,
     gitBaseRef: gitSetting(agent).base_ref,
     outputSchema: (agent.output_schema as JsonSchema | null | undefined) ?? null,
@@ -119,8 +193,80 @@ export function minutesValid(text: string): boolean {
   return text.trim() === "" || /^[1-9]\d{0,5}$/.test(text.trim());
 }
 
+/**
+ * A whole count as oaf-api bounds `max_steps` and `idle_pause`: empty, or an integer from 1 up.
+ *
+ * The ceiling is this side's own: the document states only `minimum: 1`, and oaf-api's column is a
+ * Postgres `integer`, so a larger number is refused by the store rather than by the schema.
+ */
+export function wholeCountValid(text: string): boolean {
+  const s = text.trim();
+  return s === "" || (/^\d+$/.test(s) && Number(s) >= 1 && Number(s) <= INT_MAX);
+}
+
+/**
+ * A spend limit as typed: empty, or an amount above zero.
+ *
+ * `max_spend` is `exclusiveMinimum: 0`, so "0" is not "no limit" — it is a limit nothing can run
+ * under, and the API refuses it. `parseAmount` is M04's own reading of a typed amount (a comma as
+ * the decimal separator, no thousands separator, six places), so the two screens that take money
+ * agree on what a person wrote.
+ */
+export function spendValid(text: string): boolean {
+  return text.trim() === "" || parseAmount(text) !== null;
+}
+
+/**
+ * Whether the fallback can be sent: the workspace's list, or a list of whole pairs within the bound.
+ *
+ * A row whose model is not chosen yet is the case this exists for. The control adds a row naming a
+ * provider and no model, so that half-filled pair is on screen the moment the person adds one —
+ * sending it would be a 422 for a field they can see.
+ */
+export function fallbackValid(fallback: FallbackChoice): boolean {
+  if (fallback === "use_tenant") return true;
+  return fallback.length <= MAX_FALLBACK_MODELS && fallback.every((m) => m.provider_id.trim() !== "" && m.model_name.trim() !== "");
+}
+
+/** Whether the child agents can be sent: within the bound, each named once. */
+export function childAgentsValid(ids: readonly string[]): boolean {
+  return ids.length <= MAX_CHILD_AGENTS && ids.every((id) => id.trim() !== "") && new Set(ids).size === ids.length;
+}
+
+/**
+ * Whether the memory settings and `summary_only` contradict each other.
+ *
+ * `publishAgent` admits conversation memory **never on a `summary_only` agent** (S30-1): a run that
+ * keeps only its summary has no turns to hand to the next one. The two controls are on one tab, so
+ * this gates the save as well as showing the message — a warning the validator does not share is
+ * the fault the `git` setting had, where the screen said no and saved it anyway.
+ */
+export function memoryConflict(values: DraftValues): boolean {
+  return values.summaryOnly && values.conversationMemory;
+}
+
 const sameModel = (a: ModelChoice | null, b: ModelChoice | null) =>
   a === b || (a !== null && b !== null && a.provider_id === b.provider_id && a.model_name === b.model_name);
+
+/**
+ * Whether two fallback choices are the same. `"use_tenant"` and `[]` are **not** the same: the first
+ * takes the workspace's list, the second says this agent has no fallback at all.
+ */
+const sameFallback = (a: FallbackChoice, b: FallbackChoice) => {
+  if (a === "use_tenant" || b === "use_tenant") return a === b;
+  return a.length === b.length && a.every((m, i) => m.provider_id === b[i].provider_id && m.model_name === b[i].model_name);
+};
+
+const sameIds = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((id, i) => id === b[i]);
+
+/**
+ * A typed whole count as the number to send, `null` for an empty field, or `undefined` for text
+ * that is not a count at all — which means "send nothing for this field".
+ */
+const typedCount = (text: string): number | null | undefined => {
+  if (!wholeCountValid(text)) return undefined;
+  return text.trim() === "" ? null : Number(text.trim());
+};
 
 /**
  * The agent's `git` setting as two strings, or empty ones when it has none.
@@ -249,7 +395,13 @@ export function draftChange(agent: Agent, values: DraftValues): DraftChange {
   if (values.name.trim() !== before.name) change.name = values.name.trim();
   if (values.prompt !== before.prompt) change.prompt = values.prompt;
   if (values.guidelines !== before.guidelines) change.guidelines = values.guidelines === "" ? null : values.guidelines;
+  if (values.purpose !== before.purpose) change.purpose = values.purpose === "" ? null : values.purpose;
+  if (values.role !== before.role) change.role = values.role === "" ? null : values.role;
+  if (values.backgroundKnowledge !== before.backgroundKnowledge)
+    change.background_knowledge = values.backgroundKnowledge === "" ? null : values.backgroundKnowledge;
+  if (values.avatarFileId !== before.avatarFileId) change.avatar_file_id = values.avatarFileId === "" ? null : values.avatarFileId;
   if (!sameModel(values.model, before.model)) change.model = values.model;
+  if (!sameFallback(values.fallback, before.fallback)) change.fallback = values.fallback;
   if (values.reasoningStrategy !== before.reasoningStrategy) change.reasoning_strategy = values.reasoningStrategy === "" ? null : values.reasoningStrategy;
   // Compared as numbers, so "0.50" over a stored 0.5 is not a change.
   const creativity = values.creativity.trim() === "" ? null : Number(values.creativity.trim());
@@ -257,14 +409,36 @@ export function draftChange(agent: Agent, values: DraftValues): DraftChange {
   const maxTokens = values.maxTokens.trim() === "" ? null : Number(values.maxTokens.trim());
   if (maxTokens !== (agent.max_tokens ?? null)) change.max_tokens = maxTokens;
   // `memory` is one object and the service replaces it whole (absent fields take their defaults), so
-  // a change to conversation memory carries the notes settings as they stand rather than clearing them.
-  if (values.conversationMemory !== before.conversationMemory)
-    change.memory = { conversation: values.conversationMemory, notes: agent.memory?.notes ?? false, notes_scope: agent.memory?.notes_scope ?? "agent" };
+  // a change to any of its three fields sends all three as the form holds them. Sending only the one
+  // that moved would let the other two take their defaults, which would quietly turn notes off.
+  if (
+    values.conversationMemory !== before.conversationMemory ||
+    values.notesMemory !== before.notesMemory ||
+    values.notesScope !== before.notesScope
+  )
+    change.memory = { conversation: values.conversationMemory, notes: values.notesMemory, notes_scope: values.notesScope };
   if (values.maxRunTimeMinutes.trim() !== before.maxRunTimeMinutes)
     change.max_run_time = values.maxRunTimeMinutes.trim() === "" ? null : Number(values.maxRunTimeMinutes.trim()) * 60;
+  // **Half-typed text is left alone, not sent.** `Number("ab")` is `NaN`, which differs from every
+  // stored value and serialises as `null` — so comparing it would read as "clear this limit". The
+  // save gate holds such a field anyway; this makes the body right even if a caller does not.
+  const maxSteps = typedCount(values.maxSteps);
+  if (maxSteps !== undefined && maxSteps !== (agent.max_steps ?? null)) change.max_steps = maxSteps;
+  // Money is compared on scaled integers and sent as a string, never as a float: "5" over a stored
+  // "5.000000" is not a change.
+  if (spendValid(values.maxSpend)) {
+    const want = values.maxSpend.trim() === "" ? null : parseAmount(values.maxSpend);
+    const have = agent.max_spend ?? null;
+    const same = want === null ? have === null : have !== null && toUnits(have) === toUnits(want);
+    if (!same) change.max_spend = want;
+  }
+  if (values.longLived !== before.longLived) change.long_lived = values.longLived;
+  const idlePause = typedCount(values.idlePauseSeconds);
+  if (idlePause !== undefined && idlePause !== (agent.idle_pause ?? null)) change.idle_pause = idlePause;
+  if (values.summaryOnly !== before.summaryOnly) change.summary_only = values.summaryOnly;
   if (!sameTools(values.tools, before.tools)) change.tools = values.tools;
-  if (values.connections.length !== before.connections.length || values.connections.some((id, i) => id !== before.connections[i]))
-    change.connections = values.connections;
+  if (!sameIds(values.childAgents, before.childAgents)) change.child_agents = values.childAgents;
+  if (!sameIds(values.connections, before.connections)) change.connections = values.connections;
   // Compared as JSON: untouched, it is the agent's own object, so only an edit is a change.
   if (JSON.stringify(values.outputSchema) !== JSON.stringify(before.outputSchema)) change.output_schema = values.outputSchema;
   if (!sameExamples(values.examples, before.examples)) change.examples = values.examples;

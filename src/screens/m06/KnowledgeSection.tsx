@@ -36,7 +36,25 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge, type BadgeTone } from "../../ds/patterns/Badge";
 import { DETAILS_CLASS, DETAILS_ROW_CLASS } from "../../ds/patterns/Details";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import words from "../../i18n/lazy/agentKnowledge.json";
 import type { Agent } from "./agents";
+
+/**
+ * This section's own words (54 keys), loaded with it rather than with the first page.
+ *
+ * Moved out of `en.json` and `es.json` while adding the draft fields oaf-ui#58 asked for, because
+ * the budget had all but run out: measured on this machine, main (`056bc08`) was **307,089 bytes of
+ * its 307,200**, which is **111 bytes of headroom** — and the i18n chunk is 92.4 KB of that first
+ * load. These 54 keys are read by this module and nothing else, and this module loads with the
+ * agent profile, which is lazy, so the first load was paying for words nobody sees until a profile
+ * is open.
+ *
+ * Measured after the move, same tree, same machine: **305,715 bytes, 1,485 of headroom** — so this
+ * change ends up *below* the main it branched from rather than spending the last of the budget.
+ * `src/i18n/lazy.ts` names this as the lever and oaf-ui#107 as the ticket; this is one block of it.
+ */
+addCatalogue(words);
 
 export type AgentKnowledge = components["schemas"]["AgentKnowledge"];
 export type KnowledgeSource = components["schemas"]["KnowledgeSource"];
