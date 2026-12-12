@@ -178,7 +178,11 @@ export default function AgentProfile({
   const readOnlyHolder = lock.state.kind === "read_only" ? lock.state.holder : null;
   const names = useMemberNames(agent !== undefined);
 
-  const [edit, setEdit] = useState<DraftValues | null>(null);
+  // `session` counts edits started and ended, so a change that arrives late (a picture still uploading
+  // when the edit ended) is dropped rather than brought back as an unsaved change of the next edit.
+  const [held, setHeld] = useState<{ session: number; values: DraftValues | null }>({ session: 0, values: null });
+  const edit = held.values;
+  const dropEdit = () => setHeld((h) => ({ ...h, values: null }));
   // Losing the lock (a takeover, or the lease ran out) drops what was not saved, and says so: the
   // values belong to a lock this person no longer holds, and keeping them for later would save them
   // over whatever the new holder writes.
@@ -186,10 +190,11 @@ export default function AgentProfile({
   const [discarded, setDiscarded] = useState(false);
   if (wasEditable !== editable) {
     setWasEditable(editable);
+    setHeld((h) => ({ ...h, session: h.session + 1 }));
     if (editable) setDiscarded(false);
     else if (lock.state.kind === "read_only") {
       if (agent && edit && Object.keys(draftChange(agent, edit)).length > 0) setDiscarded(true);
-      setEdit(null);
+      dropEdit();
     }
   }
   const reloadKey = liveFill?.reloadKey;
@@ -231,7 +236,8 @@ export default function AgentProfile({
   // (a read-only view follows the holder's saves, and a lost lock drops what was not saved).
   const base = draftValues(agent);
   const values = editable && edit ? edit : base;
-  const setValues = (update: (v: DraftValues) => DraftValues) => setEdit((current) => update(current ?? base));
+  const setValues = (update: (v: DraftValues) => DraftValues) =>
+    setHeld((h) => (h.session === held.session ? { ...h, values: update(h.values ?? base) } : h));
   const change = draftChange(agent, values);
   const dirty = Object.keys(change).length > 0;
   // `gitSettingValid` gates the save for the same reason `minutesValid` does: without it the
@@ -283,7 +289,7 @@ export default function AgentProfile({
       });
       if (!data) throw refused;
       store(data, response.headers.get("etag"));
-      setEdit(null);
+      dropEdit();
     } catch (thrown) {
       const body = asErrorBody(thrown);
       refusedForLock(body);
@@ -454,7 +460,7 @@ export default function AgentProfile({
               holding={editable}
               dirty={editable && dirty}
               onPublished={async () => {
-                setEdit(null);
+                dropEdit();
                 // A publish ends the edit, the next version's as a first one's: the lock is given back.
                 if (editable) lock.release();
                 await reload();

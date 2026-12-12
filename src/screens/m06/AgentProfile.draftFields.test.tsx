@@ -97,6 +97,29 @@ test("a_picture_is_uploaded_under_the_agent_and_named_by_the_id_the_upload_answe
   expect(await save(user, fake, agent.id)).toEqual({ avatar_file_id: fileId });
 });
 
+test("a_picture_that_finishes_uploading_after_the_edit_ended_is_not_brought_back", async () => {
+  const fake = new FakeApi();
+  const user = userEvent.setup();
+  await openDraft(fake);
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  fake.on("POST", "/v1/files", async (req) => {
+    await held;
+    return fake.answerUnheld(req);
+  });
+  await user.upload(screen.getByLabelText("Picture"), new File(["x"], "face.png", { type: "image/png" }));
+  await screen.findByText("Uploading the picture…");
+
+  await user.click(screen.getByRole("button", { name: "Done" }));
+  await user.click(await screen.findByRole("button", { name: "Edit" }));
+  await screen.findByText(/You're editing this draft/);
+  answer();
+  await waitFor(() => expect([...fake.files.values()].some((f) => f.name === "face.png" && f.state === "stored")).toBe(true));
+  await waitFor(() => expect(screen.queryByText("Uploading the picture…")).toBeNull());
+  expect(screen.getByText("No picture.")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+});
+
 test("a_picture_is_removed_by_clearing_the_field", async () => {
   const fake = new FakeApi();
   const user = userEvent.setup();
