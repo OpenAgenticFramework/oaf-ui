@@ -671,7 +671,7 @@
       "memory_off": "Conversation memory is off for this agent. Turn it on in Configuration, then publish a new version: chat reads the setting from the published version.",
       "referenced": "Something still uses this agent, so it can't be deleted.",
       "child_not_published": "One of the agents it uses as a tool is not published.",
-      "allowed_host_invalid": "One of the sites it may reach is not allowed.",
+      "allowed_host_invalid": "One of the sites it may reach is not allowed. Set the list yourself on the agent's draft, under AI & Tools in \"Where and how it runs\", then publish a new version.",
       "version_not_found": "That version of the agent was not found.",
       "notes_off": "Notes are off for this agent.",
       "run_data_not_kept": "That run kept only its summary, so its data cannot be used."

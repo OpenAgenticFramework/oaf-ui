@@ -7,11 +7,13 @@
  *
  * What a draft can set is what `updateAgentDraft` takes on oaf-api's published document: the model
  * and its fallbacks, its settings, the memory settings, the tools with their two switches, the
- * child agents, all three limits, and whether the agent stays running or keeps only a summary. A
+ * child agents, all three limits, the hosts it may reach, and whether the agent stays running or
+ * keeps only a summary. A
  * published version shows everything it froze, read-only. Reasoning strategy, creativity and max
  * tokens are offered by the rule in `visibleModelSettings` (oaf-ui#52), with the engine read from
- * `listEngines`; the memory settings follow the same descriptor (`EngineSettings`). Allowed hosts
- * (oaf-ui#11), the engine itself (oaf-ui#20) and runner labels (oaf-ui#25) are the three fields
+ * `listEngines`; the memory settings follow the same descriptor (`EngineSettings`). The hosts it may
+ * reach are set on the draft under the run settings (`AllowedHosts`, oaf-ui#11); the engine itself
+ * (oaf-ui#20) and runner labels (oaf-ui#25) are the two fields
  * still read-only, each with a ticket of its own. The secrets and
  * connections the agent may use, and whether each is assigned to it, are listed here too
  * (`TargetConnections`, OpenAgenticFramework#671), below the one HTTP connection its HTTP tools call

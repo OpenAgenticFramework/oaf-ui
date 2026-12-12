@@ -14,13 +14,14 @@
  * Adding a field the API starts to accept is three lines here: the value, how it is read from the
  * agent, and how it is compared.
  *
- * **Every field `AgentDraftChange` takes is now one of these** except the three with tickets of
- * their own — allowed hosts (oaf-ui#11), the engine (oaf-ui#20) and runner labels (oaf-ui#25). The
- * rest arrived with oaf-ui#58, which is why several of them read from a value the profile had only
- * ever shown read-only off a published version.
+ * **Every field `AgentDraftChange` takes is now one of these** except the two with tickets of
+ * their own — the engine (oaf-ui#20) and runner labels (oaf-ui#25). Most of the rest arrived with
+ * oaf-ui#58, and the hosts the agent may reach with oaf-ui#11, which is why several of them read
+ * from a value the profile had only ever shown read-only off a published version.
  */
 import type { components } from "../../api/schema";
 import type { JsonSchema } from "../../ds/patterns/schemaFormModel";
+import { hostValid } from "../hosts";
 import { fromUnits, parseAmount, toUnits } from "../m13/money";
 import { declaredInput, type Agent } from "./agents";
 
@@ -39,6 +40,8 @@ export const EXAMPLE_MAX = 20_000;
 export const MAX_FALLBACK_MODELS = 10;
 export const MAX_CHILD_AGENTS = 20;
 export const TEXT_MAX = 20_000;
+/** `allowed_hosts`: at most fifty entries. */
+export const MAX_ALLOWED_HOSTS = 50;
 /** oaf-api stores `max_steps` and `idle_pause` in a Postgres `integer`. */
 export const INT_MAX = 2_147_483_647;
 
@@ -90,6 +93,13 @@ export interface DraftValues {
   tools: ToolChoice[];
   /** The agents this one may call as tools, by id, in the stored order. */
   childAgents: string[];
+  /**
+   * The hosts the agent's tools may reach (`allowed_hosts`, oaf-ui#11), in the stored order.
+   *
+   * **An empty list is "none"**, not "any": an agent built to fetch a page and published with no
+   * host reaches nothing, which is the whole reason this field needed an editor.
+   */
+  allowedHosts: string[];
   /**
    * The `git` engine setting, as the two fields oaf-api reads it with (`GitSetting`:
    * `connection_id` and `base_ref`, both required, extras forbidden). Empty strings mean "no git
@@ -160,6 +170,7 @@ export function draftValues(agent: Agent): DraftValues {
     idlePauseSeconds: agent.idle_pause == null ? "" : String(agent.idle_pause),
     summaryOnly: agent.summary_only ?? false,
     childAgents: [...(agent.child_agents ?? [])],
+    allowedHosts: [...(agent.allowed_hosts ?? [])],
     gitConnectionId: gitSetting(agent).connection_id,
     gitBaseRef: gitSetting(agent).base_ref,
     outputSchema: (agent.output_schema as JsonSchema | null | undefined) ?? null,
@@ -231,6 +242,35 @@ export function fallbackValid(fallback: FallbackChoice): boolean {
 /** Whether the child agents can be sent: within the bound, each named once. */
 export function childAgentsValid(ids: readonly string[]): boolean {
   return ids.length <= MAX_CHILD_AGENTS && ids.every((id) => id.trim() !== "") && new Set(ids).size === ids.length;
+}
+
+/** Whether the hosts can be sent: within the bound, each a host name, none of them twice. */
+export function allowedHostsValid(hosts: readonly string[]): boolean {
+  return hosts.length <= MAX_ALLOWED_HOSTS && hosts.every(hostValid) && new Set(hosts).size === hosts.length;
+}
+
+/** Why a list already on the agent is one this screen would not save, and which entry it is about. */
+export interface StoredHostProblem {
+  reason: "not_a_host" | "twice";
+  host: string;
+}
+
+/**
+ * The first reason the stored list would not be saved as it stands, or `null`.
+ *
+ * `updateAgentDraft` is not the only writer: a host written through the API, or by an installation
+ * that bounds them differently, can be on the agent already. **Every reason `allowedHostsValid`
+ * refuses a list is named here**, so the save gate and the message cannot disagree — a gate that
+ * holds Save with nothing on screen to explain it is the fault the `git` setting had, in reverse.
+ *
+ * The gate holds **only a list this screen changed** (`draftChange`'s `allowed_hosts`), so one odd
+ * stored entry cannot freeze every other save on the agent while nobody is editing hosts at all.
+ */
+export function storedHostProblem(hosts: readonly string[]): StoredHostProblem | null {
+  const notAHost = hosts.find((host) => !hostValid(host));
+  if (notAHost !== undefined) return { reason: "not_a_host", host: notAHost };
+  const twice = hosts.find((host, i) => hosts.indexOf(host) !== i);
+  return twice === undefined ? null : { reason: "twice", host: twice };
 }
 
 /**
@@ -438,6 +478,9 @@ export function draftChange(agent: Agent, values: DraftValues): DraftChange {
   if (values.summaryOnly !== before.summaryOnly) change.summary_only = values.summaryOnly;
   if (!sameTools(values.tools, before.tools)) change.tools = values.tools;
   if (!sameIds(values.childAgents, before.childAgents)) change.child_agents = values.childAgents;
+  // The whole list, as the field holds it: `[]` is "it reaches nothing", which is a change worth
+  // sending, so an emptied list is never left out as though nothing had moved.
+  if (!sameIds(values.allowedHosts, before.allowedHosts)) change.allowed_hosts = values.allowedHosts;
   if (!sameIds(values.connections, before.connections)) change.connections = values.connections;
   // Compared as JSON: untouched, it is the agent's own object, so only an edit is a change.
   if (JSON.stringify(values.outputSchema) !== JSON.stringify(before.outputSchema)) change.output_schema = values.outputSchema;

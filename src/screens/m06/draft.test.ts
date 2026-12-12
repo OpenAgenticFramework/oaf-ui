@@ -4,14 +4,17 @@
 import { expect, test } from "vitest";
 import type { Agent } from "./agents";
 import {
+  allowedHostsValid,
   draftChange,
   draftValues,
   gitSettingProblem,
   gitSettingValid,
   gitStoredMalformed,
+  MAX_ALLOWED_HOSTS,
   minutesValid,
   plainAmount,
   spendValid,
+  storedHostProblem,
   wholeCountValid,
   type GitContext,
 } from "./draft";
@@ -335,4 +338,45 @@ test("connections are sent only when the list changed (OpenAgenticFramework#754)
   expect(draftChange(bound, values)).toEqual({});
   expect(draftChange(bound, { ...values, connections: ["conn_repo", "conn_bearer"] })).toEqual({ connections: ["conn_repo", "conn_bearer"] });
   expect(draftChange(bound, { ...values, connections: [] })).toEqual({ connections: [] });
+});
+
+// --- the hosts the agent may reach (oaf-ui#11) ---------------------------------------------------
+
+test("allowed_hosts_are_read_from_the_draft_and_sent_whole_including_an_emptied_list", () => {
+  const reaching: Agent = { ...agent, allowed_hosts: ["api.example.com", "files.example.org"] };
+  const values = draftValues(reaching);
+  expect(values.allowedHosts).toEqual(["api.example.com", "files.example.org"]);
+  // Read from the agent, so merely showing the field is not a change.
+  expect(draftChange(reaching, values)).toEqual({});
+  expect(draftChange(reaching, { ...values, allowedHosts: ["api.example.com"] })).toEqual({ allowed_hosts: ["api.example.com"] });
+  expect(draftChange(reaching, { ...values, allowedHosts: ["files.example.org", "api.example.com"] })).toEqual({
+    allowed_hosts: ["files.example.org", "api.example.com"],
+  });
+  // An emptied list is "it reaches nothing", which is a change and is sent as `[]`, never left out.
+  expect(draftChange(reaching, { ...values, allowedHosts: [] })).toEqual({ allowed_hosts: [] });
+  // And an agent with none gets the first host it is given.
+  expect(draftChange(agent, { ...draftValues(agent), allowedHosts: ["api.example.com"] })).toEqual({ allowed_hosts: ["api.example.com"] });
+  // The stored list is copied, so editing the values never writes through to the agent.
+  values.allowedHosts.push("late.example.com");
+  expect(reaching.allowed_hosts).toEqual(["api.example.com", "files.example.org"]);
+});
+
+test("a_list_is_sendable_within_the_bound_with_no_host_twice", () => {
+  expect(allowedHostsValid([])).toBe(true);
+  expect(allowedHostsValid(["api.example.com", "files.example.org"])).toBe(true);
+  expect(allowedHostsValid(["api.example.com", "api.example.com"])).toBe(false);
+  expect(allowedHostsValid(["https://api.example.com"])).toBe(false);
+  expect(allowedHostsValid(Array.from({ length: MAX_ALLOWED_HOSTS }, (_, i) => `h${i}.example.com`))).toBe(true);
+  expect(allowedHostsValid(Array.from({ length: MAX_ALLOWED_HOSTS + 1 }, (_, i) => `h${i}.example.com`))).toBe(false);
+});
+
+test("every_reason_a_stored_list_is_refused_is_named_so_the_gate_is_never_silent", () => {
+  expect(storedHostProblem([])).toBeNull();
+  expect(storedHostProblem(["api.example.com"])).toBeNull();
+  // Written through the API: the control names it, and only a changed list holds the save.
+  expect(storedHostProblem(["api.example.com", "https://old.example.com"])).toEqual({ reason: "not_a_host", host: "https://old.example.com" });
+  // A host listed twice is refused by `allowedHostsValid` too, so it is named as well: a save held
+  // with nothing on screen to explain it is worse than one that is not held at all.
+  expect(storedHostProblem(["api.example.com", "api.example.com"])).toEqual({ reason: "twice", host: "api.example.com" });
+  expect(allowedHostsValid(["api.example.com", "api.example.com"])).toBe(false);
 });

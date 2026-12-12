@@ -5,8 +5,8 @@
  * **A workflow's own settings as the panel edits them** (oaf-ui#59): `WorkflowSettings`, which
  * `updateWorkflowDraft` takes whole under `settings`, read into text fields and written back.
  *
- * - `allowed_hosts` — one host per line. A line with a scheme, a path or a space is an **address**,
- *   not a host name, and is refused here rather than saved and refused later.
+ * - `allowed_hosts` — one host per line. A line that is not a full host name (a scheme, a path, a
+ *   port or a wildcard) is refused here (`hostValid`), as the service refuses it.
  * - `error_workflow_id` — another workflow to run when this one fails, or none.
  * - `max_run_time_s` — a whole number of seconds inside the contract's bounds, or no limit.
  * - `summary_only` — keep each run's summary only, not its data (P4S-14).
@@ -22,6 +22,7 @@
  * host the installation does not allow, come back as the save's refusal.
  */
 import type { components } from "../../api/schema";
+import { hostValid } from "../hosts";
 
 export type WorkflowSettings = components["schemas"]["WorkflowSettings"];
 
@@ -49,9 +50,6 @@ export interface SettingsProblem {
   reason: "host_invalid" | "max_invalid" | "vars_invalid";
   host?: string;
 }
-
-/** A host name, a wildcard for its subdomains, or either with a port — never an address. */
-const HOST = /^[A-Za-z0-9*]([A-Za-z0-9*._-]*)?(:\d{1,5})?$/;
 
 /** The settings as fields. */
 export function draftOf(settings: WorkflowSettings): SettingsDraft {
@@ -99,7 +97,7 @@ function varsOf(text: string): Record<string, unknown> | undefined | null {
 export function checkSettingsDraft(draft: SettingsDraft): SettingsProblem[] {
   const problems: SettingsProblem[] = [];
   for (const host of hostLines(draft.allowed_hosts)) {
-    if (!HOST.test(host)) problems.push({ field: "allowed_hosts", reason: "host_invalid", host });
+    if (!hostValid(host)) problems.push({ field: "allowed_hosts", reason: "host_invalid", host });
   }
   if (runTimeOf(draft.max_run_time_s) === null) problems.push({ field: "max_run_time_s", reason: "max_invalid" });
   if (varsOf(draft.vars) === null) problems.push({ field: "vars", reason: "vars_invalid" });
