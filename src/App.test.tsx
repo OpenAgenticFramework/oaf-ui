@@ -117,12 +117,12 @@ test("an invite link opened signed in offers the workspace, and joins it when as
 });
 
 test("an area still to come is headed by its own name above its empty state", async () => {
-  const fake = new FakeApi();
-  // Templates is still to come (phase 5); Workflows has its screens now (oaf-ui#24).
-  await signedIn(fake, "/templates");
+  // Buyers is still to come.
+  const fake = new FakeApi({ publisher: true });
+  await signedIn(fake, "/buyers");
 
-  expect(await screen.findByRole("heading", { level: 1, name: "Templates" })).toBeVisible();
-  expect(screen.getByRole("heading", { level: 2, name: "No templates yet" })).toBeVisible();
+  expect(await screen.findByRole("heading", { level: 1, name: "Buyers" })).toBeVisible();
+  expect(screen.getByRole("heading", { level: 2, name: "No buyers yet" })).toBeVisible();
 });
 
 test("home is headed Home, once, above what its empty state teaches", async () => {

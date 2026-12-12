@@ -5,7 +5,7 @@
         "title": "Versions",
         "release": "Release {release}",
         "no_release": "This server was not told which release it was installed from, so there is nothing to compare.",
-        "intro": "Release pins are what the release names. Running is what each piece says about itself.",
+        "intro": "Release pins are what the release names. Running is what each service runs, by image digest. Box and engine images run only during a run, so for them Status says whether the image is on the host.",
         "piece": "Piece",
         "pinned": "Release pin",
         "running": "Running",
@@ -13,6 +13,8 @@
         "matches": "Matches the release",
         "differs": "Differs from the release",
         "not_reported": "Not reported",
+        "on_host": "Image on the host",
+        "missing": "Image missing from the host",
         "unavailable": "The versions could not be read."
       }
     }
@@ -23,7 +25,7 @@
         "title": "Versiones",
         "release": "Versión {release}",
         "no_release": "A este servidor no se le indicó desde qué versión se instaló, así que no hay nada que comparar.",
-        "intro": "Lo fijado es lo que nombra la versión. En ejecución es lo que cada pieza dice de sí misma.",
+        "intro": "Lo fijado es lo que nombra la versión. En ejecución es lo que ejecuta cada servicio, por resumen de imagen. Las imágenes de contenedores y motores solo se ejecutan durante una ejecución, así que para ellas el estado dice si la imagen está en el servidor.",
         "piece": "Pieza",
         "pinned": "Fijado en la versión",
         "running": "En ejecución",
@@ -31,6 +33,8 @@
         "matches": "Coincide con la versión",
         "differs": "Distinta de la versión",
         "not_reported": "Sin informar",
+        "on_host": "Imagen en el servidor",
+        "missing": "Falta la imagen en el servidor",
         "unavailable": "No se pudieron leer las versiones."
       }
     }

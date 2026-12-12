@@ -3853,6 +3853,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/starters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Starters
+         * @description The ready-made agents and workflows, each with the form it needs.
+         */
+        get: operations["listStarters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/starters/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Starter */
+        get: operations["getStarter"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/starters/{slug}/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use Starter
+         * @description Create the caller's own drafts from a starter, or nothing when any part fails. The
+         *     drafts are written in the request's language. A refused value is ``request.validation``
+         *     whose ``details`` name the ``field`` and the ``reason``.
+         */
+        post: operations["useStarter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/support-grants": {
         parameters: {
             query?: never;
@@ -8168,6 +8227,16 @@ export interface components {
             provider_status?: ("untested" | "ok" | "failing") | null;
         };
         /**
+         * LocalText
+         * @description One text in the platform's two languages.
+         */
+        LocalText: {
+            /** En */
+            en: string;
+            /** Es */
+            es: string;
+        };
+        /**
          * Lock
          * @description Who holds a draft's edit lock, since when, and until when (P3S-9: a 120 s lease the holder
          *     renews every 30 s). ``expires_at`` is ``renewed_at`` plus the lease; at that instant the lock
@@ -11012,6 +11081,55 @@ export interface components {
             input_source?: ("given" | "trigger") | null;
         };
         /**
+         * Starter
+         * @description One starter as ``listStarters`` and ``getStarter`` answer it.
+         */
+        Starter: {
+            /** Fields */
+            fields: components["schemas"]["StarterField"][];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "agent" | "workflow";
+            /** Slug */
+            slug: string;
+            summary: components["schemas"]["LocalText"];
+            title: components["schemas"]["LocalText"];
+        };
+        /**
+         * StarterField
+         * @description One blank of the form.
+         */
+        StarterField: {
+            /**
+             * Connection Kinds
+             * @default []
+             */
+            connection_kinds: string[];
+            help?: components["schemas"]["LocalText"] | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "text" | "text_list" | "url_list" | "email_list" | "time" | "time_zone" | "connection" | "switch";
+            label: components["schemas"]["LocalText"];
+            /** Max Items */
+            max_items?: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Required
+             * @default true
+             */
+            required: boolean;
+        };
+        /** StarterPage */
+        StarterPage: {
+            /** Items */
+            items: components["schemas"]["Starter"][];
+        };
+        /**
          * StatusOrigins
          * @description The origins this installation has recorded. Empty until setup or the operator records
          *     them; the effective origins and their warnings are `getPublicOrigins`.
@@ -11950,6 +12068,27 @@ export interface components {
             /** Unknown Usage Calls */
             unknown_usage_calls: number;
         };
+        /**
+         * UseStarterRequest
+         * @description The filled form: each field's value by the field's ``name``.
+         */
+        UseStarterRequest: {
+            /** Values */
+            values: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * UsedStarter
+         * @description The drafts that were created. An agent in ``agent_ids`` is published before the workflow
+         *     that uses it can be tested.
+         */
+        UsedStarter: {
+            /** Agent Ids */
+            agent_ids: string[];
+            /** Workflow Id */
+            workflow_id: string | null;
+        };
         /** UserDirectoryEntry */
         UserDirectoryEntry: {
             /**
@@ -12009,9 +12148,12 @@ export interface components {
         };
         /**
          * VersionPiece
-         * @description One piece of the release: what the release pins, and what the running piece reports about
-         *     itself (contract M17, 2026-12-10). ``reported_*`` are null when the piece cannot say; its pin is
-         *     never presented as running.
+         * @description One piece of the release: what the release pins, and what is running (contract M17,
+         *     2026-12-10; oaf-api#83). The api reports its own version and commit. Every other piece is
+         *     compared by image digest from what the runner sees: ``reported_digest`` is the digest its
+         *     service runs (``matches``, ``differs``), or the pin's digest held on the host for a piece with
+         *     no running service, a box or engine image (``on_host``; ``missing`` when it is not there).
+         *     ``reported_*`` are null when nothing could say; a pin is never presented as running.
          */
         VersionPiece: {
             /** Name */
@@ -12022,13 +12164,15 @@ export interface components {
             pinned_version: string;
             /** Reported Commit */
             reported_commit?: string | null;
+            /** Reported Digest */
+            reported_digest?: string | null;
             /** Reported Version */
             reported_version?: string | null;
             /**
              * Status
              * @enum {string}
              */
-            status: "matches" | "differs" | "not_reported";
+            status: "matches" | "differs" | "not_reported" | "on_host" | "missing";
         };
         /** WatcherSpec */
         WatcherSpec: {
@@ -23047,6 +23191,121 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SpendLimits"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listStarters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StarterPage"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getStarter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Starter"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    useStarter: {
+        parameters: {
+            query?: never;
+            header?: {
+                "accept-language"?: string | null;
+            };
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UseStarterRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsedStarter"];
                 };
             };
             /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
