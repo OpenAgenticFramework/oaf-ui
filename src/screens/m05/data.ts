@@ -69,7 +69,7 @@ export function secretFieldsOf(kind: ConnectionKind): SecretField[] {
   return kind.secret_fields.filter((f): f is SecretField => (TYPED_SECRETS as readonly string[]).includes(f));
 }
 
-const SETTINGS: readonly SettingField[] = ["repository", "base_url", "header_name", "imap_host", "smtp_host"];
+const SETTINGS: readonly SettingField[] = ["repository", "base_url", "header_name", "imap_host", "smtp_host", "sender"];
 
 export function settingFieldsOf(kind: ConnectionKind): SettingField[] {
   return kind.settings.filter((f): f is SettingField => (SETTINGS as readonly string[]).includes(f));

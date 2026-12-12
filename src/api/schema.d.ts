@@ -6666,6 +6666,8 @@ export interface components {
             kind: string;
             /** Mintable */
             mintable: boolean;
+            /** Optional Settings */
+            optional_settings?: string[];
             /** Secret Fields */
             secret_fields: string[];
             /** Secret Hosts */
@@ -6741,6 +6743,8 @@ export interface components {
             imap_host?: string | null;
             /** Repository */
             repository: string | null;
+            /** Sender */
+            sender?: string | null;
             /** Smtp Host */
             smtp_host?: string | null;
         };
@@ -8834,6 +8838,8 @@ export interface components {
             imap_host?: string | null;
             /** Repository */
             repository?: string | null;
+            /** Sender */
+            sender?: string | null;
             /** Smtp Host */
             smtp_host?: string | null;
         };

@@ -64,6 +64,49 @@ test("connection_created_with_key_is_never_shown_again", async () => {
   expect(screen.queryByDisplayValue(KEY)).toBeNull();
 });
 
+test("an_email_connection_can_be_set_up_to_only_send", async () => {
+  const fake = new FakeApi();
+  const done = vi.fn();
+  await renderSignedIn(fake, () => <ConnectionSetup kind="imap_smtp" onDone={done} />);
+  const user = userEvent.setup();
+
+  const save = await screen.findByRole("button", { name: "Save and continue" });
+  expect(screen.getByLabelText("IMAP server")).toBeVisible();
+  await user.type(screen.getByLabelText("SMTP server"), "smtp.relay.example.test");
+  await user.type(screen.getByLabelText("User name"), "apikey");
+  await user.type(screen.getByLabelText("Password"), KEY);
+  expect(save).toBeDisabled(); // a mailbox needs its IMAP server
+
+  await user.click(screen.getByRole("switch", { name: "Only send email" }));
+  expect(screen.queryByLabelText("IMAP server")).toBeNull();
+  expect(save).toBeDisabled(); // "apikey" is no address to send from
+  await user.type(screen.getByLabelText("Send from"), "news@example.test");
+  await user.click(save);
+
+  await screen.findByRole("heading", { name: "Email (IMAP and SMTP) is saved" });
+  expect(fake.requests.find((r) => r.method === "POST" && r.path === "/v1/connections")?.body).toMatchObject({
+    settings: { smtp_host: "smtp.relay.example.test", sender: "news@example.test" },
+  });
+  expect(fake.connections.connections[0].settings).toMatchObject({ imap_host: null, sender: "news@example.test" });
+  await user.click(screen.getByRole("button", { name: "Done" }));
+  expect(done).toHaveBeenCalledWith(expect.objectContaining({ kind: "imap_smtp", secret_hosts: ["smtp.relay.example.test"] }));
+});
+
+test("an_imap_server_typed_before_only_sending_is_not_sent", async () => {
+  const fake = new FakeApi();
+  await renderSignedIn(fake, () => <ConnectionSetup kind="imap_smtp" onDone={() => {}} />);
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText("IMAP server"), "imap.example.test");
+  await user.type(screen.getByLabelText("SMTP server"), "smtp.example.test");
+  // A user name that is an address needs no sender.
+  await user.type(screen.getByLabelText("User name"), "me@example.test");
+  await user.type(screen.getByLabelText("Password"), KEY);
+  await user.click(screen.getByRole("switch", { name: "Only send email" }));
+  await user.click(screen.getByRole("button", { name: "Save and continue" }));
+  await screen.findByRole("heading", { name: "Email (IMAP and SMTP) is saved" });
+  expect(fake.connections.connections[0].secret_hosts).toEqual(["smtp.example.test"]);
+});
+
 test("oauth_popup_completes_and_status_becomes_ok", async () => {
   const fake = new FakeApi();
   fake.connections.plantOAuthApp("google");
