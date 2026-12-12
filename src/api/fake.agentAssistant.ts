@@ -24,6 +24,7 @@
  * - **Undo**: `createAgent` is reversed by deleting the draft, `updateAgentDraft` by putting back the
  *   fields it replaced. A target whose revision moved since is `assistant.change_superseded`.
  */
+import { assistantCallEvents, assistantPath, assistantRequest } from "./fake.assistantCalls";
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
@@ -52,7 +53,8 @@ export interface AgentAssistantHost {
   /** How many connections of `kind` the workspace has that are working. */
   connectionsOf(kind: string): number;
   say(conversationId: string, message: Message): void;
-  logToolCall(runId: string, event: Record<string, unknown>, status: "running" | "waiting"): void;
+  /** One call's `run.tool_call.started` / `.completed` pair, as the box reports it (oaf-ui#57). */
+  logToolCall(runId: string, events: { type: string; payload: Record<string, unknown> }[], status: "running" | "waiting"): void;
   plantPendingAction(opts: Partial<PendingAction>): string;
   pendingAction(id: string): PendingAction | undefined;
   /** Whether this build's own switch, "Build and publish without asking", is on (#591). */
@@ -67,6 +69,8 @@ export interface AgentAssistantCall {
   runId: string;
   tool: string;
   operation: string;
+  /** The public path the call was made at: what the log line shows, since no event names the operation. */
+  path: string;
 }
 
 type Next = "connection" | "test" | "publish";
@@ -119,10 +123,11 @@ export class FakeAgentAssistant {
   private call(build: Build, tool: string, operation: string, input: Record<string, unknown>, output: unknown, status: "running" | "waiting" = "running"): void {
     this.seq += 1;
     const id = `call_ag_${this.seq}`;
-    this.calls.push({ runId: build.runId, tool, operation });
+    this.calls.push({ runId: build.runId, tool, operation, path: assistantPath(operation, input) });
     this.host.say(build.conversationId, { role: "assistant", parts: [{ type: "tool_call", id, name: tool, arguments: input }] });
     this.host.say(build.conversationId, { role: "tool", parts: [{ type: "tool_result", tool_call_id: id, content: JSON.stringify(output ?? null), is_error: false }] });
-    this.host.logToolCall(build.runId, { tool_id: tool, ledger_key: id, input, output: { operation, result: output ?? null } }, status);
+    // The chat shows the model's arguments; the log shows the public request they became (oaf-ui#57).
+    this.host.logToolCall(build.runId, assistantCallEvents(tool, assistantRequest(operation, input), output), status);
   }
 
   private text(build: Build, text: string): void {
@@ -255,7 +260,9 @@ export class FakeAgentAssistant {
       confirms: s.confirms,
     });
     build.waitingOn = { actionId, then };
-    this.call(build, s.tool, "createPendingAction", { agent_id: build.agentId }, { pending_action_id: actionId }, "waiting");
+    // `createPendingAction` answers the pending action it made, so the id is `id` (M06), which is
+    // where the builder log reads it from to fold a rule-approved test into one line.
+    this.call(build, s.tool, "createPendingAction", { agent_id: build.agentId }, { id: actionId }, "waiting");
     // With the workspace's *Act without asking* (#572) or the build's switch (#591) on, a test or a
     // publish is answered by the rule, not by a card: M9 stores it approved by the setting and the
     // run goes on. M9 reads the workspace setting first, so its name is the one on the event. A
