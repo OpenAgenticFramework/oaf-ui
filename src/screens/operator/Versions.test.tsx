@@ -90,3 +90,69 @@ test("a report is written like a pin, or as the half that was reported", () => {
   expect(runningText("0.8.7", null)).toBe("0.8.7");
   expect(runningText(null, null)).toBe("—");
 });
+
+const digest = (c: string) => "sha256:" + c.repeat(64);
+
+test("services_show_the_digest_they_run_and_boxes_whether_they_are_on_the_host", async () => {
+  const fake = operatorFake();
+  fake.installationVersion = {
+    ...fake.installationVersion,
+    release: "2026.12.13",
+    pieces: [
+      { name: "runner", pinned_version: "0.0.1+2599981", pinned_image: RUNNER_DIGEST, reported_version: null, reported_commit: null, reported_digest: digest("b"), status: "matches" },
+      { name: "orchestrator", pinned_version: "0.0.1+f09d66a", pinned_image: "ghcr.io/x/oaf-orchestrator@" + digest("d"), reported_version: null, reported_commit: null, reported_digest: digest("9"), status: "differs" },
+      { name: "box-workflow", pinned_version: "0.7.4+f14ccc1", pinned_image: "ghcr.io/x/oaf-workflow@" + digest("e"), reported_version: null, reported_commit: null, reported_digest: digest("e"), status: "on_host" },
+      { name: "engines-minimal", pinned_version: "0.5.0+ae519e3", pinned_image: "ghcr.io/x/oaf-engines-minimal@" + digest("f"), reported_version: null, reported_commit: null, reported_digest: null, status: "missing" },
+    ],
+  };
+  await renderSignedIn(fake, () => <PlatformHealth />);
+  await screen.findByRole("table", { name: "Versions" });
+
+  // A service whose digest is the pin's runs that version: the version and the digest it runs.
+  const runner = within(row("runner")).getAllByRole("cell");
+  expect(runner[2]).toHaveTextContent(/^0\.0\.1\+2599981sha256:bbbbbbbbbbbb$/);
+  expect(runner[3]).toHaveTextContent("Matches the release");
+  // A service on another image: only the digest it runs, never the pin's version.
+  const orchestrator = within(row("orchestrator")).getAllByRole("cell");
+  expect(orchestrator[2]).toHaveTextContent(/^sha256:999999999999$/);
+  expect(orchestrator[3]).toHaveTextContent("Differs from the release");
+  // A box runs only during a run: Running is a dash, and Status says whether the image is there.
+  const box = within(row("box-workflow")).getAllByRole("cell");
+  expect(box[2]).toHaveTextContent(/^—$/);
+  expect(box[3]).toHaveTextContent("Image on the host");
+  const engine = within(row("engines-minimal")).getAllByRole("cell");
+  expect(engine[2]).toHaveTextContent(/^—$/);
+  expect(engine[3]).toHaveTextContent("Image missing from the host");
+});
+
+test("the ui row keeps the service's digest answer and falls back to the bundle commit", () => {
+  const base = { name: "ui", pinned_version: "0.2.14+d62100d", pinned_image: "ghcr.io/x/oaf-ui@" + digest("c"), reported_version: null, reported_commit: null };
+  const seen = [{ ...base, reported_digest: digest("9"), status: "differs" as const }];
+  expect(withOwnReport(seen, "d62100d" + "1".repeat(33))[0]).toMatchObject({ reported_digest: digest("9"), status: "differs" });
+  const unseen = [{ ...base, reported_digest: null, status: "not_reported" as const }];
+  expect(withOwnReport(unseen, "d62100d" + "1".repeat(33))[0].status).toBe("matches");
+});
+
+test("a running digest is shown only for matches or differs, and a digestless service differs with a dash", async () => {
+  const fake = operatorFake();
+  fake.installationVersion = {
+    ...fake.installationVersion,
+    release: "2026.12.13",
+    pieces: [
+      { name: "box-diagnostic", pinned_version: "0.1.0+f14ccc1", pinned_image: "ghcr.io/x/oaf-box-diagnostic@" + digest("e"), reported_version: null, reported_commit: null, reported_digest: digest("e"), status: "on_host" },
+      { name: "caddy", pinned_version: "2.10-alpine", pinned_image: "caddy:2.10-alpine", reported_version: null, reported_commit: null, reported_digest: digest("7"), status: "not_reported" },
+      { name: "triggers", pinned_version: "0.0.1+7e29045", pinned_image: "ghcr.io/x/oaf-triggers@" + digest("8"), reported_version: null, reported_commit: null, reported_digest: null, status: "differs" },
+    ],
+  };
+  await renderSignedIn(fake, () => <PlatformHealth />);
+  await screen.findByRole("table", { name: "Versions" });
+
+  for (const name of ["box-diagnostic", "caddy"]) {
+    const cells = within(row(name)).getAllByRole("cell");
+    expect(cells[2]).toHaveTextContent(/^—$/);
+    expect(cells[2]).not.toHaveTextContent("sha256:");
+  }
+  const triggers = within(row("triggers")).getAllByRole("cell");
+  expect(triggers[2]).toHaveTextContent(/^—$/);
+  expect(triggers[3]).toHaveTextContent("Differs from the release");
+});

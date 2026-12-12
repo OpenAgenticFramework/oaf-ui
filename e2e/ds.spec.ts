@@ -34,7 +34,7 @@ for (const theme of ["light", "dark"] as const) {
 test("test_every_screen_passes_axe", async ({ page }) => {
   test.setTimeout(180_000);
   for (const theme of ["light", "dark"]) {
-    for (const path of ["/", "/agents", "/workflows", "/runs", "/connections", "/templates", "/settings", "/buyers"]) {
+    for (const path of ["/", "/agents", "/workflows", "/runs", "/connections", "/templates", "/templates/newsletter", "/settings", "/buyers"]) {
       await page.goto(`${GALLERY}?screens&path=${encodeURIComponent(path)}&publisher=1&theme=${theme}`);
       await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
       // The stored theme is applied in an effect after the person loads, so the navigation can be up
