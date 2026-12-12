@@ -15,7 +15,7 @@ import { i18n } from "../../i18n";
 import { renderSignedIn } from "../harness";
 import AgentBuilder from "./AgentBuilder";
 import { ASSISTANT_TOOL_IDS } from "./assistantTools";
-import { BuilderLog, groupLines } from "./BuilderLog";
+import { BuilderLog, groupLines, logLinesOf } from "./BuilderLog";
 import { ANSWER_WAIT_MS, AssistantChat, stepLines } from "./AssistantChat";
 import { approvalOf, forgetUnstored, type Turn } from "./assistant";
 
@@ -152,12 +152,17 @@ test("no tool id appears anywhere in the builder", async () => {
   for (const id of ASSISTANT_TOOL_IDS) expect(visible, id).not.toContain(id);
 });
 
-const event = (n: number, tool: string): RunEvent =>
-  ({ id: `ev_${n}`, type: "run.tool_call.completed", payload: { tool_id: tool, input: { n }, output: { operation: `op${n}`, result: null } } }) as unknown as RunEvent;
+/** One call as the box reports it (oaf-ui#57): the start's request, then the completion's answer. */
+const calls = (...made: [tool: string, path: string][]): RunEvent[] =>
+  made.flatMap(([tool, path], i) => [
+    { id: `ev_s${i}`, seq: i * 2 + 1, type: "run.tool_call.started", payload: { tool_id: tool, schema_version: 1, input: { path }, untrusted: false } },
+    { id: `ev_c${i}`, seq: i * 2 + 2, type: "run.tool_call.completed", payload: { tool_id: tool, schema_version: 1, output: { n: i }, untrusted: false, error: null } },
+  ]) as unknown as RunEvent[];
 
 test("consecutive identical steps are one log line, and every call is still accounted for", async () => {
-  const lines = [event(1, "tools.find"), event(2, "tools.find"), event(3, "tools.find"), event(4, "tools.find"), event(5, "agents.get"), event(6, "tools.find")];
-  expect(groupLines(lines).map((g) => [g.tool, g.events.length])).toEqual([
+  const paths = ["/v1/tools?1", "/v1/tools?2", "/v1/tools?3", "/v1/tools?4", "/v1/agents/agt_1", "/v1/tools?6"];
+  const lines = logLinesOf(calls(...paths.map((path, i) => [i === 4 ? "agents.get" : "tools.find", path] as [string, string])));
+  expect(groupLines(lines).map((g) => [g.tool, g.lines.length])).toEqual([
     ["tools.find", 4],
     ["agents.get", 1],
     ["tools.find", 1],
@@ -166,11 +171,11 @@ test("consecutive identical steps are one log line, and every call is still acco
   await renderSignedIn(new FakeApi(), () => <BuilderLog lines={lines} changes={[]} onUndone={() => undefined} />);
   const shown = await screen.findAllByTestId("builder-log-line");
   expect(shown.map((l) => l.querySelector("span")?.textContent)).toEqual(["Looked up the tools it can use ×4", "Read the agent again", "Looked up the tools it can use"]);
-  expect(shown.flatMap((l) => (l.dataset.operations ?? "").split(" "))).toEqual(["op1", "op2", "op3", "op4", "op5", "op6"]);
+  expect(shown.flatMap((l) => (l.dataset.paths ?? "").split(" "))).toEqual(paths);
 });
 
 test("a tool with no label reads as a generic step, never its id", async () => {
-  await renderSignedIn(new FakeApi(), () => <BuilderLog lines={[event(1, "agents.brand_new_tool")]} changes={[]} onUndone={() => undefined} />);
+  await renderSignedIn(new FakeApi(), () => <BuilderLog lines={logLinesOf(calls(["agents.brand_new_tool", "/v1/agents/agt_1"]))} changes={[]} onUndone={() => undefined} />);
   const line = await screen.findByTestId("builder-log-line");
   expect(line.querySelector("span")).toHaveTextContent(/^Took a step$/);
   expect(line).not.toHaveTextContent("agents.brand_new_tool");

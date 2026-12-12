@@ -641,8 +641,11 @@ for (const [level, open] of [
     expect(step).not.toHaveTextContent("agents.create");
     const toggle = within(step).getByRole("button");
     await waitFor(() => expect(toggle).toHaveAttribute("aria-expanded", String(open)));
-    if (open) expect(within(step).getByText(/"operation": "createAgent"/)).toBeVisible();
-    else expect(within(step).queryByText(/"operation": "createAgent"/)).toBeNull();
+    // The detail is the call: the request that was made and what came back (oaf-ui#57). No event on
+    // the stream names the operation, so the path is what identifies it.
+    const shown = /"path": "\/v1\/agents"/;
+    if (open) expect(within(step).getByText(shown)).toBeVisible();
+    else expect(within(step).queryByText(shown)).toBeNull();
   }, 15_000);
 }
 
