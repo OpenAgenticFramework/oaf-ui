@@ -44,7 +44,17 @@
         "idle_pause_default": "The installation's own period",
         "fallback_incomplete": "Choose a model for every fallback row, or remove the row.",
         "fallback_row_provider": "Provider for fallback {n}",
-        "fallback_row_model": "Model for fallback {n}"
+        "fallback_row_model": "Model for fallback {n}",
+        "allowed_hosts_hint": "The sites its tools may fetch from. With none on the list it reaches nothing. Add a host name such as api.example.com, or *.example.com for every site under it.",
+        "allowed_hosts_none": "No sites: its tools cannot fetch anything.",
+        "allowed_hosts_add": "Add a site it may reach",
+        "allowed_hosts_add_button": "Add",
+        "allowed_hosts_remove": "Remove {host}",
+        "allowed_hosts_invalid": "Enter a host name such as api.example.com, not a full web address.",
+        "allowed_hosts_twice": "{host} is already on the list.",
+        "allowed_hosts_full": "An agent can reach at most {max} sites.",
+        "allowed_hosts_stored_invalid": "{host} is not a host name this screen can save. Remove it to save your changes.",
+        "allowed_hosts_stored_twice": "{host} is on the list twice. Remove one of them to save your changes."
       }
     }
   },
@@ -93,7 +103,17 @@
         "idle_pause_default": "El periodo de la instalación",
         "fallback_incomplete": "Elige un modelo en cada fila de respaldo, o quita la fila.",
         "fallback_row_provider": "Proveedor del respaldo {n}",
-        "fallback_row_model": "Modelo del respaldo {n}"
+        "fallback_row_model": "Modelo del respaldo {n}",
+        "allowed_hosts_hint": "Los sitios desde los que sus herramientas pueden traer datos. Si la lista está vacía, no alcanza ninguno. Agrega un nombre de servidor como api.example.com, o *.example.com para todo lo que esté bajo él.",
+        "allowed_hosts_none": "Ningún sitio: sus herramientas no pueden traer nada.",
+        "allowed_hosts_add": "Agregar un sitio que pueda alcanzar",
+        "allowed_hosts_add_button": "Agregar",
+        "allowed_hosts_remove": "Quitar {host}",
+        "allowed_hosts_invalid": "Escribe un nombre de servidor como api.example.com, no una dirección web completa.",
+        "allowed_hosts_twice": "{host} ya está en la lista.",
+        "allowed_hosts_full": "Un agente puede alcanzar como máximo {max} sitios.",
+        "allowed_hosts_stored_invalid": "{host} no es un nombre de servidor que esta pantalla pueda guardar. Quítalo para poder guardar los cambios.",
+        "allowed_hosts_stored_twice": "{host} está dos veces en la lista. Quita una para poder guardar los cambios."
       }
     }
   }

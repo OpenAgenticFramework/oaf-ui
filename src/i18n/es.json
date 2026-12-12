@@ -671,7 +671,7 @@
       "memory_off": "La memoria de conversación está desactivada para este agente. Actívala en Configuración y publica una nueva versión: el chat lee el ajuste de la versión publicada.",
       "referenced": "Algo todavía usa este agente, así que no se puede eliminar.",
       "child_not_published": "Uno de los agentes que usa como herramienta no está publicado.",
-      "allowed_host_invalid": "Uno de los sitios a los que puede acceder no está permitido.",
+      "allowed_host_invalid": "Uno de los sitios a los que puede acceder no está permitido. Define la lista tú mismo en el borrador del agente, en IA y herramientas, dentro de \"Dónde y cómo se ejecuta\", y publica una nueva versión.",
       "version_not_found": "No se encontró esa versión del agente.",
       "notes_off": "Las notas están desactivadas para este agente.",
       "run_data_not_kept": "Esa ejecución solo guardó su resumen, así que sus datos no se pueden usar."

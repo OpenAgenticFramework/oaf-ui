@@ -5246,5 +5246,8 @@ function draftDigest(agent: FakeAgent): string {
     agent.examples ?? [],
     agent.output_schema ?? null,
     agent.input_schema ?? null,
+    // The hosts it may reach (oaf-ui#11): a draft whose hosts differ from the live version's is a
+    // draft with unpublished changes, so the profile shows the draft's list rather than the frozen one.
+    agent.allowed_hosts ?? [],
   ]);
 }

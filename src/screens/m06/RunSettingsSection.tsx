@@ -11,8 +11,12 @@
  *   long-lived run reads it (M09 passes it to M10 as `BoxSpec.idle_pause_s`), but a field that
  *   disappeared with the switch would leave a stored value with nothing to clear it in.
  *
- * Allowed hosts (oaf-ui#11) and runner labels (oaf-ui#25) have tickets of their own and stay
- * read-only here: a published version shows what it froze.
+ * - `allowed_hosts` — the sites its tools may reach (oaf-ui#11), edited on a draft by `AllowedHosts`
+ *   and **read from the draft**: the row used to be rendered off the frozen version alone, so the
+ *   one copy a person could still change was the one copy never shown.
+ *
+ * Runner labels (oaf-ui#25) have a ticket of their own and stay read-only here: a published version
+ * shows what it froze.
  */
 import { useId, type ReactNode } from "react";
 import { Field } from "../../ds/components/form";
@@ -20,6 +24,7 @@ import { Input } from "../../ds/components/input";
 import { DetailOnDemand } from "../../ds/patterns/DetailOnDemand";
 import { DETAILS_CLASS, DETAILS_ROW_CLASS } from "../../ds/patterns/Details";
 import { useT } from "../../i18n";
+import { AllowedHosts } from "./AllowedHosts";
 import { wholeCountValid } from "./draft";
 import type { ProfileTabProps } from "./profile";
 import { SettingSwitch } from "./SettingSwitch";
@@ -51,6 +56,7 @@ export function RunSettingsSection({ agent, version, values, setValues, editable
         </>
       ) : (
         <div className="grid gap-3">
+          <AllowedHosts hosts={values.allowedHosts} editable={editable} onChange={(allowedHosts) => setValues((v) => ({ ...v, allowedHosts }))} />
           <SettingSwitch
             label={t("agents.profile.summary_only")}
             hint={t("agents.profile.summary_only_hint")}

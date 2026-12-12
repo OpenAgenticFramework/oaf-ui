@@ -54,6 +54,7 @@ import { useMemberNames } from "./catalogue";
 import { Chat, type TurnsWait } from "./Chat";
 import { ConfigurationTab } from "./ConfigurationTab";
 import {
+  allowedHostsValid,
   childAgentsValid,
   draftChange,
   examplesValid,
@@ -264,6 +265,10 @@ export default function AgentProfile({
     spendValid(values.maxSpend) &&
     fallbackValid(values.fallback) &&
     childAgentsValid(values.childAgents) &&
+    // Only a list this screen changed is judged: a host written through the API that `hostValid`
+    // would refuse is named by the control and removable, and must not hold every other save on
+    // the agent while nobody is editing hosts at all.
+    (change.allowed_hosts === undefined || allowedHostsValid(values.allowedHosts)) &&
     !memoryConflict(values) &&
     // The Output section (#601): a field list or JSON that is not a schema yet, or an example with a
     // side left empty, is not saved.
