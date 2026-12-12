@@ -3446,8 +3446,8 @@ export class FakeApi {
    * and the two calls that change one: `updateMemberRole` and `removeMember` (oaf-ui#63).
    *
    * Both are the service's to refuse, and the fake refuses as it does: only an admin or owner may
-   * make them (`auth.forbidden`), never against themselves, never against somebody ranked at or
-   * above the caller, and never handing out a role above the caller's own (`auth.role_too_high`).
+   * make them (`auth.forbidden`), never against somebody ranked above the caller, and never handing
+   * out a role above the caller's own (`auth.role_too_high`). Changing yourself is not modelled.
    * A removal also drops the person's live sessions, so their next request is `auth.unauthenticated`
    * — the behaviour the UI promises when it says they lose access.
    */
@@ -3463,7 +3463,7 @@ export class FakeApi {
     if (one[1] === this.me.membership_id) return errorResponse(403, "auth.forbidden");
     const target = this.members.find((m) => m.membership_id === one[1]);
     if (!target) return errorResponse(404, "auth.membership_not_found");
-    if (order.indexOf(target.role) >= order.indexOf(this.me.role)) return errorResponse(403, "auth.role_too_high");
+    if (order.indexOf(target.role) > order.indexOf(this.me.role)) return errorResponse(403, "auth.role_too_high");
     if (req.method === "DELETE") {
       this.members.splice(this.members.indexOf(target), 1);
       for (const [token, membership] of [...this.liveTokens]) if (membership === target.membership_id) this.liveTokens.delete(token);

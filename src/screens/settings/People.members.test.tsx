@@ -72,16 +72,29 @@ test("an admin is offered no role above their own", async () => {
   expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual(["Viewer", "Operator", "Builder", "Admin"]);
 });
 
-test("neither action is offered on a member who is not ranked below the caller", async () => {
+test("an owner can step another owner down, and take one out", async () => {
+  const fake = owner();
+  fake.members.find((m) => m.membership_id === "mem_olga")!.role = "owner";
+  await renderSignedIn(fake, () => <People />);
+  const user = userEvent.setup();
+
+  expect(await screen.findByRole("button", { name: "Remove olga@example.test from the workspace" })).toBeVisible();
+  await pickRole(user, "olga@example.test", "Admin");
+
+  await waitFor(() => expect(fake.members.find((m) => m.membership_id === "mem_olga")!.role).toBe("admin"));
+});
+
+test("neither action is offered on a member ranked above the caller", async () => {
   const fake = owner();
   fake.me = { ...fake.me, role: "admin" };
+  fake.members.find((m) => m.membership_id === "mem_olga")!.role = "owner";
   await renderSignedIn(fake, () => <People />);
 
   const members = await screen.findByRole("region", { name: "Members" });
   expect(await within(members).findByRole("cell", { name: "olga@example.test" })).toBeVisible();
   const olga = row("olga@example.test");
   expect(within(olga).queryByRole("combobox")).toBeNull();
-  expect(within(olga).getByRole("cell", { name: "Admin" })).toBeVisible();
+  expect(within(olga).getByRole("cell", { name: "Owner" })).toBeVisible();
   expect(within(olga).queryByRole("button", { name: /Remove/ })).toBeNull();
   // And never on the caller's own row, which the list leaves out.
   expect(within(members).queryByRole("cell", { name: fake.me.email })).toBeNull();

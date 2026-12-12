@@ -19,9 +19,9 @@
  * to the same address and role. On a server with no email that new one comes back as a link and a
  * code to pass on, as any invite does there.
  *
- * **Members** lists who is in the workspace, with what an admin may do to anyone ranked below the
- * caller: pick their **role** (`updateMemberRole`, applied as soon as it is picked), **Reset
- * password** (`createPasswordResetLink`, which emails a one-time link or hands it back to pass on,
+ * **Members** lists who is in the workspace, with what an admin may do to anyone ranked no higher
+ * than the caller: pick their **role** (`updateMemberRole`, applied as soon as it is picked), **Reset
+ * password** (only for those ranked below, `createPasswordResetLink`, which emails a one-time link or hands it back to pass on,
  * as an invite does), and **Remove** (`removeMember`), which is asked first because the person
  * loses access to the workspace right away (oaf-ui#63).
  *
@@ -365,12 +365,12 @@ function ConfirmRevoke({ invitation, onTakenBack, onClose }: { invitation: Invit
 }
 
 /**
- * Everybody in the workspace, with what an admin may do to those ranked below them: change the role,
- * reset the password, or take them out.
+ * Everybody in the workspace, with what an admin may do to them: change the role, reset the password,
+ * or take them out.
  *
- * **Below the caller, not merely not the caller.** The service refuses a change against somebody at
- * or above the caller's own rank (`auth.role_too_high`), as it does for a reset, so those rows show
- * the role as text and no actions: a control that is certainly refused is worse than no control. The
+ * **A role change and a removal reach the caller's own rank; a reset stays below it.** The service
+ * refuses the first two only for somebody ranked above the caller (`auth.role_too_high`), so an owner
+ * can undo making somebody an owner. Rows it would refuse show the role as text and no actions. The
  * role list offers only roles up to the caller's own, as the invite form does. The caller's own row
  * is not listed at all, so neither action can be aimed at themselves.
  */
@@ -393,6 +393,7 @@ function Members({ myRole, myMembership }: { myRole: Role; myMembership: string 
   });
   const others = members.data?.filter((m) => m.membership_id !== myMembership) ?? [];
   const below = (role: Role) => ROLE_ORDER.indexOf(role) < ROLE_ORDER.indexOf(myRole);
+  const notAbove = (role: Role) => ROLE_ORDER.indexOf(role) <= ROLE_ORDER.indexOf(myRole);
 
   return (
     <section className="grid gap-3 rounded-lg border border-border bg-surface p-4" aria-labelledby="people-members">
@@ -426,7 +427,7 @@ function Members({ myRole, myMembership }: { myRole: Role; myMembership: string 
                 <TableCell>{m.name}</TableCell>
                 <TableCell>{m.email}</TableCell>
                 <TableCell>
-                  {below(m.role) ? (
+                  {notAbove(m.role) ? (
                     <MemberRole
                       member={m}
                       myRole={myRole}
@@ -445,14 +446,14 @@ function Members({ myRole, myMembership }: { myRole: Role; myMembership: string 
                 </TableCell>
                 <TableCell className="text-right">
                   {below(m.role) && (
-                    <>
-                      <Button variant="secondary" className="mr-2" onClick={() => setResetting(m)} aria-label={t("password.reset.button_named", { email: m.email })}>
-                        {t("password.reset.button")}
-                      </Button>
-                      <Button variant="secondary" onClick={() => setRemoving(m)} aria-label={t("members.remove_named", { email: m.email })}>
-                        {t("members.remove")}
-                      </Button>
-                    </>
+                    <Button variant="secondary" className="mr-2" onClick={() => setResetting(m)} aria-label={t("password.reset.button_named", { email: m.email })}>
+                      {t("password.reset.button")}
+                    </Button>
+                  )}
+                  {notAbove(m.role) && (
+                    <Button variant="secondary" onClick={() => setRemoving(m)} aria-label={t("members.remove_named", { email: m.email })}>
+                      {t("members.remove")}
+                    </Button>
                   )}
                 </TableCell>
               </TableRow>
