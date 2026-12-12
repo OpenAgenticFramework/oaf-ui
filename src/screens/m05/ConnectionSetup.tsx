@@ -138,7 +138,7 @@ export function ConnectionSetup({ kind: kindName, connection: existing, onDone, 
   // A mailbox has an IMAP server unless the person says it only sends, and one that only sends needs
   // an address to send from: its own, or a user name that is one. The service checks the address.
   const given = (f: SettingField) => (settings[f] ?? "").trim() !== "";
-  const maySkip = (f: SettingField) => (f === "imap_host" ? false : f === "sender" ? !sendOnly || (secret.username ?? "").includes("@") : optional.includes(f));
+  const maySkip = (f: SettingField) => (f === "imap_host" ? false : f === "sender" ? !sendOnly || (secret.username ?? "").includes("@") : f === "header_name" || optional.includes(f));
   const ready =
     (existing !== undefined || name.trim() !== "") &&
     settingFields.every((f) => given(f) || maySkip(f)) &&
