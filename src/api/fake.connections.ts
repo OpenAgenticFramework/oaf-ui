@@ -94,13 +94,13 @@ export const RESTRICTED_KINDS: ReadonlySet<string> = new Set(["http_api_key", "h
 /** The kinds oaf-api seeds (`0011_connections_phase3`), with what each needs. */
 export const FAKE_CONNECTION_KINDS: FakeConnectionKind[] = [
   { kind: "github_token", auth_method: "api_key", secret_fields: ["token"], settings: ["repository"], secret_hosts: ["api.github.com", "github.com"], hosts_from: [], delivery: "brokered", mintable: false, can_enter_box: false },
-  { kind: "http_api_key", auth_method: "api_key", secret_fields: ["api_key"], settings: ["base_url", "header_name"], secret_hosts: [], hosts_from: ["base_url"], delivery: "brokered", mintable: false, can_enter_box: false },
+  { kind: "http_api_key", auth_method: "api_key", secret_fields: ["api_key"], settings: ["base_url", "header_name"], optional_settings: ["header_name"], secret_hosts: [], hosts_from: ["base_url"], delivery: "brokered", mintable: false, can_enter_box: false },
   { kind: "http_bearer", auth_method: "api_key", secret_fields: ["token"], settings: ["base_url"], secret_hosts: [], hosts_from: ["base_url"], delivery: "brokered", mintable: false, can_enter_box: false },
   { kind: "http_basic", auth_method: "basic", secret_fields: ["username", "password"], settings: ["base_url"], secret_hosts: [], hosts_from: ["base_url"], delivery: "brokered", mintable: false, can_enter_box: false },
   { kind: "gmail", auth_method: "oauth", secret_fields: ["access_token", "refresh_token"], settings: [], secret_hosts: ["gmail.googleapis.com"], hosts_from: [], delivery: "brokered", mintable: true, can_enter_box: false },
   { kind: "google_calendar", auth_method: "oauth", secret_fields: ["access_token", "refresh_token"], settings: [], secret_hosts: ["www.googleapis.com"], hosts_from: [], delivery: "brokered", mintable: true, can_enter_box: false },
   { kind: "github_oauth", auth_method: "oauth", secret_fields: ["access_token", "refresh_token"], settings: [], secret_hosts: ["api.github.com", "github.com"], hosts_from: [], delivery: "brokered", mintable: true, can_enter_box: false },
-  { kind: "imap_smtp", auth_method: "basic", secret_fields: ["username", "password"], settings: ["imap_host", "smtp_host"], secret_hosts: [], hosts_from: ["imap_host", "smtp_host"], delivery: "injected", mintable: false, can_enter_box: true },
+  { kind: "imap_smtp", auth_method: "basic", secret_fields: ["username", "password"], settings: ["imap_host", "smtp_host", "sender"], optional_settings: ["imap_host", "sender"], secret_hosts: [], hosts_from: ["imap_host", "smtp_host"], delivery: "injected", mintable: false, can_enter_box: true },
 ];
 
 /** The OAuth provider whose app an OAuth kind signs in through. */
@@ -190,7 +190,7 @@ export class FakeConnections {
       id: `conn_${(++this.seq).toString().padStart(4, "0")}`,
       status: "untested",
       allows_imported_operations: false,
-      settings: { repository: null, base_url: null, header_name: null, imap_host: null, smtp_host: null },
+      settings: { repository: null, base_url: null, header_name: null, imap_host: null, smtp_host: null, sender: null },
       secret_hosts: [...kind.secret_hosts],
       enters_box: false,
       last_tested_at: null,
@@ -339,10 +339,11 @@ export class FakeConnections {
       const missing = kind.secret_fields.some((f) => !(secret as Record<string, unknown> | null)?.[f]);
       if (missing) return this.host.error(400, "connection.secret_required");
     }
-    const settings = { repository: null, base_url: null, header_name: null, imap_host: null, smtp_host: null, ...(body.settings ?? {}) };
+    const settings = { repository: null, base_url: null, header_name: null, imap_host: null, smtp_host: null, sender: null, ...(body.settings ?? {}) };
     if (kind.kind === "github_token" && !/^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(settings.repository ?? "")) {
       return this.host.error(400, "connection.repository_invalid");
     }
+    if (kind.settings.some((s) => !settings[s as keyof typeof settings] && s !== "repository" && !kind.optional_settings?.includes(s))) return this.host.error(400, "request.validation");
     const hosts = [...kind.secret_hosts];
     for (const name of kind.hosts_from) {
       const value = settings[name as keyof typeof settings];
