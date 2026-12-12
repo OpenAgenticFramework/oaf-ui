@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-/** The ready-made templates of `FakeApi` (oaf-api#92): one, as the service ships it, cut to what the form draws. */
+/** The ready-made templates of `FakeApi` (oaf-api#92): two, as the service ships them, cut to what the form draws. */
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
@@ -31,8 +31,18 @@ export const FAKE_NEWSLETTER: Schemas["Starter"] = {
   ],
 };
 
+/** One that makes an agent only, and has something to do before publishing it. */
+export const FAKE_DOCUMENTS: Schemas["Starter"] = {
+  slug: "answers-from-documents",
+  kind: "agent",
+  title: both("Answers from my documents", "Respuestas de mis documentos"),
+  summary: both("Answers questions from the files you give it.", "Responde preguntas con los archivos que le des."),
+  before_publish: both("Add your files under Knowledge first.", "Primero agrega tus archivos en Conocimiento."),
+  fields: [{ name: "name", kind: "text", label: both("Name", "Nombre"), required: true, connection_kinds: [] }],
+};
+
 export class FakeStarters {
-  items: Schemas["Starter"][] = [FAKE_NEWSLETTER];
+  items: Schemas["Starter"][] = [FAKE_NEWSLETTER, FAKE_DOCUMENTS];
   /** The next `useStarter` is refused with these details. */
   refuseNext: { field: string; reason: string } | null = null;
 
@@ -44,13 +54,15 @@ export class FakeStarters {
     const use = /^\/v1\/starters\/([^/]+)\/use$/.exec(path);
     if (!use || req.method !== "POST") return null;
     if (!h.may("workflow.edit")) return h.error(403, "auth.forbidden");
-    if (!this.items.some((s) => s.slug === use[1])) return h.error(404, "request.not_found");
+    const starter = this.items.find((s) => s.slug === use[1]);
+    if (!starter) return h.error(404, "request.not_found");
     if (this.refuseNext) {
       const details = this.refuseNext;
       this.refuseNext = null;
       return h.error(422, "request.validation", details);
     }
     const { values } = req.body as Schemas["UseStarterRequest"];
-    return h.json({ workflow_id: h.draftWorkflow(String(values.name)), agent_ids: ["agt_reader"] }, 201);
+    const workflow_id = starter.kind === "workflow" ? h.draftWorkflow(String(values.name)) : null;
+    return h.json({ workflow_id, agent_ids: ["agt_reader"] }, 201);
   }
 }

@@ -48,7 +48,7 @@ test("somebody who cannot edit workflows sees the templates and is not offered t
   fake.me.role = "viewer";
   await renderSignedIn(fake, () => <Templates path="/templates" />);
   expect(await screen.findByRole("heading", { name: "Newsletter" }, SLOW)).toBeVisible();
-  expect(screen.getByText(/Someone who can edit workflows/)).toBeVisible();
+  expect(screen.getByText(/Someone who can edit both/)).toBeVisible();
   expect(screen.queryByRole("link", { name: /Use this/ })).toBeNull();
 });
 
@@ -56,7 +56,7 @@ test("somebody who cannot edit workflows gets no form from its address either", 
   const fake = new FakeApi();
   fake.me.role = "viewer";
   await renderSignedIn(fake, () => <Templates path="/templates/newsletter" />);
-  expect(await screen.findByText(/Someone who can edit workflows/, {}, SLOW)).toBeVisible();
+  expect(await screen.findByText(/Someone who can edit both/, {}, SLOW)).toBeVisible();
   expect(screen.queryByRole("button", { name: "Create" })).toBeNull();
 });
 
@@ -87,6 +87,14 @@ test("Create waits for every required field, sends lists as lists, and ends on t
       auto_send: false,
     },
   });
+});
+
+test("a template that makes only an agent says what to do before publishing it", async () => {
+  const user = userEvent.setup();
+  await renderSignedIn(new FakeApi(), () => <UseStarter slug="answers-from-documents" />);
+  await user.click(await screen.findByRole("button", { name: "Create" }, SLOW));
+  const next = await screen.findByRole("status");
+  expect(within(next).getAllByRole("listitem").map((l) => l.textContent)).toEqual(["Add your files under Knowledge first.", "Open the agent and publish it."]);
 });
 
 test("only accounts the template can use are offered", async () => {

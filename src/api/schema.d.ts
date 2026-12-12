@@ -11091,6 +11091,7 @@ export interface components {
          * @description One starter as ``listStarters`` and ``getStarter`` answer it.
          */
         Starter: {
+            before_publish?: components["schemas"]["LocalText"] | null;
             /** Fields */
             fields: components["schemas"]["StarterField"][];
             /**

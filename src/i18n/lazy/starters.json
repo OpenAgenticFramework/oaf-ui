@@ -1,8 +1,8 @@
 {
   "en": {
     "starters": {
-      "intro": "Ready-made workflows. Pick one, fill in a short form, and change anything you like afterwards.",
-      "read_only": "Ready-made workflows. Someone who can edit workflows in this workspace can use them.",
+      "intro": "Ready-made agents and workflows. Pick one, fill in a short form, and change anything you like afterwards.",
+      "read_only": "Ready-made agents and workflows. Someone who can edit both in this workspace can use them.",
       "use": "Use this",
       "use_named": "Use this: {name}",
       "all": "All templates",
@@ -35,8 +35,8 @@
   },
   "es": {
     "starters": {
-      "intro": "Flujos de trabajo listos. Elige uno, completa un formulario corto y después cambia lo que quieras.",
-      "read_only": "Flujos de trabajo listos. Puede usarlos quien pueda editar flujos de trabajo en este espacio.",
+      "intro": "Agentes y flujos de trabajo listos. Elige uno, completa un formulario corto y después cambia lo que quieras.",
+      "read_only": "Agentes y flujos de trabajo listos. Puede usarlos quien pueda editar ambos en este espacio.",
       "use": "Usar",
       "use_named": "Usar: {name}",
       "all": "Todas las plantillas",
