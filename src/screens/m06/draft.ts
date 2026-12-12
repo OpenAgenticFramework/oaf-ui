@@ -21,6 +21,7 @@
  */
 import type { components } from "../../api/schema";
 import type { JsonSchema } from "../../ds/patterns/schemaFormModel";
+import { hostValid } from "../hosts";
 import { fromUnits, parseAmount, toUnits } from "../m13/money";
 import { declaredInput, type Agent } from "./agents";
 
@@ -39,9 +40,8 @@ export const EXAMPLE_MAX = 20_000;
 export const MAX_FALLBACK_MODELS = 10;
 export const MAX_CHILD_AGENTS = 20;
 export const TEXT_MAX = 20_000;
-/** `allowed_hosts`: at most fifty entries, each 1 to 253 characters (a host name's own limit). */
+/** `allowed_hosts`: at most fifty entries. */
 export const MAX_ALLOWED_HOSTS = 50;
-export const HOST_MAX = 253;
 /** oaf-api stores `max_steps` and `idle_pause` in a Postgres `integer`. */
 export const INT_MAX = 2_147_483_647;
 
@@ -242,26 +242,6 @@ export function fallbackValid(fallback: FallbackChoice): boolean {
 /** Whether the child agents can be sent: within the bound, each named once. */
 export function childAgentsValid(ids: readonly string[]): boolean {
   return ids.length <= MAX_CHILD_AGENTS && ids.every((id) => id.trim() !== "") && new Set(ids).size === ids.length;
-}
-
-/**
- * A host name, a wildcard for its subdomains, or either with a port — never an address.
- *
- * The same reading M08's settings panel gives a workflow's `allowed_hosts`: `https://api.example.com`
- * and `api.example.com/v1` are addresses a person typed where a host was asked for, and the
- * installation's allowlist matches on the host alone, so they are refused here instead of being
- * saved and refused later as `agent.allowed_host_invalid`.
- */
-const HOST = /^[A-Za-z0-9*]([A-Za-z0-9*._-]*)?(:\d{1,5})?$/;
-
-/**
- * Whether one entry is a host name `updateAgentDraft` would take.
- *
- * Not trimmed: the pattern refuses a space either side, and `" api.example.com"` is an entry the
- * API would refuse rather than one to quietly rewrite on somebody's behalf.
- */
-export function hostValid(host: string): boolean {
-  return host.length <= HOST_MAX && HOST.test(host);
 }
 
 /** Whether the hosts can be sent: within the bound, each a host name, none of them twice. */

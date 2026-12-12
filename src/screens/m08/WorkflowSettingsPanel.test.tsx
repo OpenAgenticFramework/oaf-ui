@@ -54,7 +54,7 @@ test("each setting is set from the panel and reaches the draft", async () => {
   const p = await editingPanel();
   expect(save(p)).toBeDisabled();
 
-  await user.type(hosts(p), "api.example.test\n*.feeds.test");
+  await user.type(hosts(p), "api.example.test\nnews.feeds.test");
   await user.type(limit(p), "900");
   await user.selectOptions(onFail(p), handler.id);
   await user.click(summary(p));
@@ -65,7 +65,7 @@ test("each setting is set from the panel and reaches the draft", async () => {
 
   await waitFor(() =>
     expect(fake.workflows.row(wf.id)!.settings).toEqual({
-      allowed_hosts: ["api.example.test", "*.feeds.test"],
+      allowed_hosts: ["api.example.test", "news.feeds.test"],
       error_workflow_id: handler.id,
       max_run_time_s: 900,
       runner_labels: [],
@@ -126,7 +126,7 @@ test("a web address, a bad time limit and broken variables are said and never se
   const p = await editingPanel();
 
   await user.type(hosts(p), "https://api.example.test/v1");
-  expect(await within(p).findByText('"https://api.example.test/v1" is not a host name. Write a host such as api.example.com, not a web address.')).toBeVisible();
+  expect(await within(p).findByText('"https://api.example.test/v1" is not a host name. Write a full host name such as api.example.com, with no https://, path, port or *.')).toBeVisible();
   expect(save(p)).toBeDisabled();
   await user.clear(hosts(p));
 

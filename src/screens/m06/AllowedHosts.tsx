@@ -10,9 +10,8 @@
  * - **Empty is "none", not "any".** An agent built to fetch a web page and published with no host
  *   reaches nothing, and that is the state this editor exists to get a person out of, so the empty
  *   list says so in words rather than leaving a blank.
- * - **A host, never an address.** `https://api.example.com` and `api.example.com/v1` are refused as
- *   they are typed (`hostValid`), which is the same reading M08 gives a workflow's hosts; the
- *   installation's allowlist matches on the host alone.
+ * - **A host, never an address.** `https://api.example.com`, `api.example.com/v1`, a port and a
+ *   wildcard are refused as they are typed (`hostValid`), as the service refuses them.
  * - **A stored entry this screen would not save is named and can be removed** rather than hidden
  *   (`storedHostProblem`, which names every reason the save gate holds a changed list):
  *   `updateAgentDraft` is not the only writer, and a host nobody can see is a host nobody can fix.
@@ -26,7 +25,8 @@ import { Button } from "../../ds/components/button";
 import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { useT } from "../../i18n";
-import { hostValid, MAX_ALLOWED_HOSTS, storedHostProblem } from "./draft";
+import { hostValid } from "../hosts";
+import { MAX_ALLOWED_HOSTS, storedHostProblem } from "./draft";
 
 export function AllowedHosts({ hosts, editable, onChange }: { hosts: string[]; editable: boolean; onChange(hosts: string[]): void }) {
   const t = useT();
@@ -61,7 +61,7 @@ export function AllowedHosts({ hosts, editable, onChange }: { hosts: string[]; e
             <li key={`${host}-${i}`} className="flex items-center justify-between gap-2 rounded-md border border-border px-2 py-1 font-mono text-xs" data-testid="allowed-host">
               <span className="break-all">{host}</span>
               {editable && (
-                <Button variant="ghost" size="icon" aria-label={t("agents.profile.allowed_hosts_remove", { host })} onClick={() => onChange(hosts.filter((held) => held !== host))}>
+                <Button variant="ghost" size="icon" aria-label={t("agents.profile.allowed_hosts_remove", { host })} onClick={() => onChange(hosts.filter((_, at) => at !== i))}>
                   <Trash2 aria-hidden />
                 </Button>
               )}

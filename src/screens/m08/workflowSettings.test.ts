@@ -7,7 +7,7 @@ import { MAX_RUN_TIME, changedSettings, checkSettingsDraft, draftOf, hostLines, 
 
 const EMPTY: WorkflowSettings = { allowed_hosts: [], runner_labels: [], summary_only: false, vars: {} };
 const FULL: WorkflowSettings = {
-  allowed_hosts: ["api.example.test", "*.feeds.test"],
+  allowed_hosts: ["api.example.test", "news.feeds.test"],
   runner_labels: ["eu-west"],
   summary_only: true,
   vars: { region: "eu" },
@@ -18,7 +18,7 @@ const FULL: WorkflowSettings = {
 test("a workflow's settings read as the panel's fields, and an unset one is empty", () => {
   expect(draftOf(EMPTY)).toEqual({ allowed_hosts: "", error_workflow_id: "", max_run_time_s: "", summary_only: false, vars: "" });
   expect(draftOf(FULL)).toEqual({
-    allowed_hosts: "api.example.test\n*.feeds.test",
+    allowed_hosts: "api.example.test\nnews.feeds.test",
     error_workflow_id: "wf_oops",
     max_run_time_s: "900",
     summary_only: true,
@@ -27,7 +27,7 @@ test("a workflow's settings read as the panel's fields, and an unset one is empt
 });
 
 test("hosts are one per line, trimmed, and blank lines are not hosts", () => {
-  expect(hostLines("  api.example.test \n\n *.feeds.test\n")).toEqual(["api.example.test", "*.feeds.test"]);
+  expect(hostLines("  api.example.test \n\n news.feeds.test\n")).toEqual(["api.example.test", "news.feeds.test"]);
   expect(hostLines("   \n \n")).toEqual([]);
 });
 
@@ -38,8 +38,11 @@ test("a line that is an address rather than a host name is refused, and names it
   expect(checkSettingsDraft({ ...draftOf(EMPTY), allowed_hosts: "two hosts.test" })).toEqual([
     { field: "allowed_hosts", reason: "host_invalid", host: "two hosts.test" },
   ]);
-  // A host name, a wildcard and a port are all hosts.
-  expect(checkSettingsDraft({ ...draftOf(EMPTY), allowed_hosts: "api.example.test\n*.feeds.test\nlocalhost:8443" })).toEqual([]);
+  // A port and a wildcard are refused by the service, so they are refused here too.
+  for (const host of ["api.example.test:8443", "*.feeds.test"]) {
+    expect(checkSettingsDraft({ ...draftOf(EMPTY), allowed_hosts: host }), host).toEqual([{ field: "allowed_hosts", reason: "host_invalid", host }]);
+  }
+  expect(checkSettingsDraft({ ...draftOf(EMPTY), allowed_hosts: "api.example.test\nnews.feeds.test" })).toEqual([]);
 });
 
 test("the time limit is a whole number of seconds inside the contract's bounds", () => {

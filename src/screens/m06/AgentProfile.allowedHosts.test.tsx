@@ -59,10 +59,10 @@ test("a_draft_with_no_hosts_says_it_reaches_nothing_and_takes_the_hosts_it_is_gi
   expect(screen.getByText("No sites: its tools cannot fetch anything.")).toBeVisible();
 
   await add(user, "api.example.com");
-  await add(user, "*.example.com");
-  expect(shownHosts()).toEqual(["api.example.com", "*.example.com"]);
+  await add(user, "files.example.com");
+  expect(shownHosts()).toEqual(["api.example.com", "files.example.com"]);
   expect(screen.queryByText("No sites: its tools cannot fetch anything.")).toBeNull();
-  expect(await save(user, fake, agent.id)).toEqual({ allowed_hosts: ["api.example.com", "*.example.com"] });
+  expect(await save(user, fake, agent.id)).toEqual({ allowed_hosts: ["api.example.com", "files.example.com"] });
 });
 
 test("a_draft_shows_the_hosts_it_holds_and_an_emptied_list_is_sent_as_reaching_nothing", async () => {
@@ -89,11 +89,16 @@ test("a_web_address_or_a_host_already_on_the_list_is_refused_as_it_is_typed", as
 
   const field = screen.getByLabelText("Add a site it may reach");
   await user.type(field, "https://api.example.net/v1");
-  expect(screen.getByText("Enter a host name such as api.example.com, not a full web address.")).toBeVisible();
+  expect(screen.getByText("Enter a full host name such as api.example.com, with no https://, path, port or *.")).toBeVisible();
   expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
   // Nothing was added, so nothing would be saved either.
   expect(shownHosts()).toEqual(["api.example.com"]);
   expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+
+  // The service takes no wildcard, so one is not offered to it.
+  await user.clear(field);
+  await user.type(field, "*.example.net");
+  expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
 
   await user.clear(field);
   // Host names are case-insensitive, so this is the host the list already holds.
@@ -107,11 +112,11 @@ test("a_published_agent_shows_the_hosts_its_version_froze_read_only", async () =
   const fake = new FakeApi();
   const user = userEvent.setup();
   const agent = fake.publishAgent({ name: "Page reader" });
-  fake.agentVersions.get(agent.id)![0].definition.allowed_hosts = ["api.example.com", "*.example.org"];
+  fake.agentVersions.get(agent.id)![0].definition.allowed_hosts = ["api.example.com", "files.example.org"];
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   await openAiTab(user);
 
-  expect(await screen.findByText("api.example.com, *.example.org")).toBeVisible();
+  expect(await screen.findByText("api.example.com, files.example.org")).toBeVisible();
   // Frozen, so there is nothing to press: the editor belongs to the draft of its next version.
   expect(screen.queryByLabelText("Add a site it may reach")).toBeNull();
   expect(screen.queryByRole("button", { name: "Remove api.example.com" })).toBeNull();
@@ -191,10 +196,26 @@ test("a_host_the_stored_list_holds_twice_is_named_too_so_the_gate_is_never_silen
   const fake = new FakeApi();
   const user = userEvent.setup();
   // `allowedHostsValid` refuses a repeated host, so the control has to say which one it is.
-  await openDraft(fake, ["api.example.com", "api.example.com"]);
+  const agent = await openDraft(fake, ["api.example.com", "api.example.com"]);
   await openAiTab(user);
 
   expect(screen.getByText("api.example.com is on the list twice. Remove one of them to save your changes.")).toBeVisible();
+  // Removing one leaves the other, so the agent still reaches the host.
+  await user.click(screen.getAllByRole("button", { name: "Remove api.example.com" })[0]);
+  expect(await save(user, fake, agent.id)).toEqual({ allowed_hosts: ["api.example.com"] });
+});
+
+test("a_host_typed_and_never_added_is_gone_in_the_next_edit", async () => {
+  const fake = new FakeApi();
+  const user = userEvent.setup();
+  await openDraft(fake);
+  await openAiTab(user);
+  await user.type(screen.getByLabelText("Add a site it may reach"), "late.example.com");
+
+  await user.click(screen.getByRole("button", { name: "Done" }));
+  await waitFor(() => expect(screen.queryByLabelText("Add a site it may reach")).toBeNull());
+  await user.click(await screen.findByRole("button", { name: "Edit" }));
+  expect(await screen.findByLabelText("Add a site it may reach")).toHaveValue("");
 });
 
 test("the_refusal_of_a_host_says_where_the_operator_sets_the_list", async () => {

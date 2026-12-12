@@ -10,7 +10,6 @@ import {
   gitSettingProblem,
   gitSettingValid,
   gitStoredMalformed,
-  hostValid,
   MAX_ALLOWED_HOSTS,
   minutesValid,
   plainAmount,
@@ -344,14 +343,14 @@ test("connections are sent only when the list changed (OpenAgenticFramework#754)
 // --- the hosts the agent may reach (oaf-ui#11) ---------------------------------------------------
 
 test("allowed_hosts_are_read_from_the_draft_and_sent_whole_including_an_emptied_list", () => {
-  const reaching: Agent = { ...agent, allowed_hosts: ["api.example.com", "*.example.org"] };
+  const reaching: Agent = { ...agent, allowed_hosts: ["api.example.com", "files.example.org"] };
   const values = draftValues(reaching);
-  expect(values.allowedHosts).toEqual(["api.example.com", "*.example.org"]);
+  expect(values.allowedHosts).toEqual(["api.example.com", "files.example.org"]);
   // Read from the agent, so merely showing the field is not a change.
   expect(draftChange(reaching, values)).toEqual({});
   expect(draftChange(reaching, { ...values, allowedHosts: ["api.example.com"] })).toEqual({ allowed_hosts: ["api.example.com"] });
-  expect(draftChange(reaching, { ...values, allowedHosts: ["*.example.org", "api.example.com"] })).toEqual({
-    allowed_hosts: ["*.example.org", "api.example.com"],
+  expect(draftChange(reaching, { ...values, allowedHosts: ["files.example.org", "api.example.com"] })).toEqual({
+    allowed_hosts: ["files.example.org", "api.example.com"],
   });
   // An emptied list is "it reaches nothing", which is a change and is sent as `[]`, never left out.
   expect(draftChange(reaching, { ...values, allowedHosts: [] })).toEqual({ allowed_hosts: [] });
@@ -359,22 +358,12 @@ test("allowed_hosts_are_read_from_the_draft_and_sent_whole_including_an_emptied_
   expect(draftChange(agent, { ...draftValues(agent), allowedHosts: ["api.example.com"] })).toEqual({ allowed_hosts: ["api.example.com"] });
   // The stored list is copied, so editing the values never writes through to the agent.
   values.allowedHosts.push("late.example.com");
-  expect(reaching.allowed_hosts).toEqual(["api.example.com", "*.example.org"]);
-});
-
-test("a_host_is_a_name_a_wildcard_or_either_with_a_port_and_never_an_address", () => {
-  for (const ok of ["api.example.com", "*.example.com", "localhost", "api.example.com:8443", "*.example.com:443", "a".repeat(253)]) {
-    expect(hostValid(ok), ok).toBe(true);
-  }
-  // A scheme, a path, a space, an empty entry or one past the field's length are not host names.
-  for (const bad of ["https://api.example.com", "api.example.com/v1", "api example.com", "", "   ", "a".repeat(254), "api.example.com:"]) {
-    expect(hostValid(bad), JSON.stringify(bad)).toBe(false);
-  }
+  expect(reaching.allowed_hosts).toEqual(["api.example.com", "files.example.org"]);
 });
 
 test("a_list_is_sendable_within_the_bound_with_no_host_twice", () => {
   expect(allowedHostsValid([])).toBe(true);
-  expect(allowedHostsValid(["api.example.com", "*.example.org"])).toBe(true);
+  expect(allowedHostsValid(["api.example.com", "files.example.org"])).toBe(true);
   expect(allowedHostsValid(["api.example.com", "api.example.com"])).toBe(false);
   expect(allowedHostsValid(["https://api.example.com"])).toBe(false);
   expect(allowedHostsValid(Array.from({ length: MAX_ALLOWED_HOSTS }, (_, i) => `h${i}.example.com`))).toBe(true);
