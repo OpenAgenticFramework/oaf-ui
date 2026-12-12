@@ -26,6 +26,9 @@
  * - **A connection opens its mapping panel** (`EdgeMappingPanel`, Task 6b); an opened step shows its
  *   pinned samples (`SamplesPanel`) under its panel; the workflow's tests, and Publish with the
  *   override reason failing tests ask for, are under the canvas (`TestsPanel`).
+ * - **The workflow's own settings** — allowed hosts, the error workflow, a run's time limit,
+ *   summary-only runs and the variables — are under the canvas too (`WorkflowSettingsPanel`,
+ *   oaf-ui#59), saved on Save through the same `sync` as the other panels' writes.
  *
  * **Embedded** (`embedding`, the builder's split view, oaf-ui#28): the same editor without the page
  * around it (no back link, no page title, no versions; of the actions, Edit only). Somebody else's change to the draft
@@ -66,6 +69,7 @@ import { TargetConnections } from "../m05/TargetConnections";
 import { WorkflowTestRun } from "./WorkflowTestRun";
 import { Placement } from "../m15/placement";
 import { CopyWorkflow, DeleteWorkflow, StopWorkflow } from "./WorkflowActions";
+import { WorkflowSettingsPanel } from "./WorkflowSettingsPanel";
 import { WorkflowTriggers } from "./WorkflowTriggers";
 import { WorkflowVersions } from "./WorkflowVersions";
 import { WorkflowStateBadge } from "./WorkflowList";
@@ -574,6 +578,12 @@ function Workspace(props: {
           canPublish={props.editable && props.canEdit}
           actionsAbove={!props.embedding && props.editable && props.canEdit}
         />
+        {/* The workflow's own settings (oaf-ui#59): on the page, not in the builder's split view. */}
+        {!props.embedding && (
+          <div className="mt-4">
+            <WorkflowSettingsPanel workflow={props.workflow} editable={props.editable && props.canEdit} sync={sync} />
+          </div>
+        )}
         <div className="mt-4">
           {/* The service reads the SAVED draft, so the list is keyed on the saved graph: it is read
               again when a save changes what the steps name, never ahead of it. */}
