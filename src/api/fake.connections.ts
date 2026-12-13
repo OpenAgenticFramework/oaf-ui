@@ -101,6 +101,8 @@ export const FAKE_CONNECTION_KINDS: FakeConnectionKind[] = [
   { kind: "google_calendar", auth_method: "oauth", secret_fields: ["access_token", "refresh_token"], settings: [], secret_hosts: ["www.googleapis.com"], hosts_from: [], delivery: "brokered", mintable: true, can_enter_box: false },
   { kind: "github_oauth", auth_method: "oauth", secret_fields: ["access_token", "refresh_token"], settings: [], secret_hosts: ["api.github.com", "github.com"], hosts_from: [], delivery: "brokered", mintable: true, can_enter_box: false },
   { kind: "imap_smtp", auth_method: "basic", secret_fields: ["username", "password"], settings: ["imap_host", "smtp_host", "sender"], optional_settings: ["imap_host", "sender"], secret_hosts: [], hosts_from: ["imap_host", "smtp_host"], delivery: "injected", mintable: false, can_enter_box: true },
+  { kind: "serpapi", auth_method: "api_key", secret_fields: ["api_key"], settings: [], secret_hosts: ["serpapi.com"], hosts_from: [], delivery: "brokered", mintable: false, can_enter_box: false },
+  { kind: "yt2txt", auth_method: "api_key", secret_fields: ["api_key"], settings: [], secret_hosts: ["yt2txt.com"], hosts_from: [], delivery: "brokered", mintable: false, can_enter_box: false },
 ];
 
 /** The OAuth provider whose app an OAuth kind signs in through. */

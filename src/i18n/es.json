@@ -499,7 +499,9 @@
       "gmail": "Gmail",
       "google_calendar": "Google Calendar",
       "github_oauth": "GitHub (inicio de sesión)",
-      "imap_smtp": "Correo (IMAP y SMTP)"
+      "imap_smtp": "Correo (IMAP y SMTP)",
+      "serpapi": "SerpApi (búsqueda en Google)",
+      "yt2txt": "yt2txt (transcripciones de YouTube)"
     },
     "setting": {
       "repository": "Repositorio",
@@ -533,6 +535,7 @@
       "name": "Nombre",
       "name_hint": "Cómo la llamará tu equipo.",
       "secret_hint": "Solo de escritura: no se vuelve a mostrar.",
+      "get_key": "Obtén una clave de {service}",
       "save": "Guardar y seguir",
       "save_key": "Guardar la clave nueva",
       "sign_in": "Iniciar sesión",

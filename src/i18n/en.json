@@ -499,7 +499,9 @@
       "gmail": "Gmail",
       "google_calendar": "Google Calendar",
       "github_oauth": "GitHub (sign in)",
-      "imap_smtp": "Email (IMAP and SMTP)"
+      "imap_smtp": "Email (IMAP and SMTP)",
+      "serpapi": "SerpApi (Google search)",
+      "yt2txt": "yt2txt (YouTube transcripts)"
     },
     "setting": {
       "repository": "Repository",
@@ -533,6 +535,7 @@
       "name": "Name",
       "name_hint": "What your team will call it.",
       "secret_hint": "Write-only: it is never shown again.",
+      "get_key": "Get a key from {service}",
       "save": "Save and continue",
       "save_key": "Save the new key",
       "sign_in": "Sign in",
