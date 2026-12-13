@@ -1,26 +1,23 @@
-// Records the diagram flow demo (v1.9; v1.10 tool; v1.11: Runs is a tab of the right panel, opened with Alt+Shift+R): shots/agent-diagram-run-trace-flow.webm (1440 x 900, ~13 s: Runs ->
+// Records the diagram flow demo (v1.9; v1.10 tool; v1.11: Runs is a tab of the right panel, opened with Alt+Shift+R; v1.12: the panel is already open on entry): shots/agent-diagram-run-trace-flow.webm (1440 x 900, ~13 s: Runs ->
 // the 8:00 AM run draws its path in step order -> pointing at web_search, the agent and Replies to the sender) and
 // shots/agent-diagram-run-trace-flow-strip.png (three frames of the run drawing itself, pinned with the Web Animations
 // API at 0.12 / 0.33 / 0.9 s, with captions). capture.mjs keeps both.
 // Usage: node tools/record-flow.mjs   (starts and stops its own server on 127.0.0.1:8804; scratch files in the OS temp
 // folder, removed at the end)
 import { spawn } from "node:child_process";
-import { createRequire } from "node:module";
 import { join } from "node:path";
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { ROOT } from "./tokens-lib.mjs";
 const S = mkdtempSync(join(tmpdir(), "oaf-flow-"));
-process.env.PLAYWRIGHT_BROWSERS_PATH ??= join(ROOT, "../walk/browsers");
-const require = createRequire(join(ROOT, "../../oaf-ui/package.json"));
-const { chromium } = require("@playwright/test");
+import { chromium, LAUNCH_ENV } from "./env.mjs";
 const port = 8804;
 const server = spawn("python3", ["-m", "http.server", String(port), "--bind", "127.0.0.1", "--directory", ROOT], { stdio: "ignore" });
 await new Promise((r) => setTimeout(r, 800));
-const browser = await chromium.launch({ env: { ...process.env, FONTCONFIG_FILE: join(ROOT, "../walk/fonts.conf") } });
+const browser = await chromium.launch({ env: LAUNCH_ENV });
 const url = `http://127.0.0.1:${port}/screens/agent-diagram.html?chrome=0&freeze=1`;
 const openRun = async (page) => {
-  // v1.11: the panel is closed on entry; Alt+Shift+R opens it on the Runs tab (the ribbon + the tab do the same)
+  // v1.12: the panel is open on Chat on entry; Alt+Shift+R switches it to the Runs tab (the tab itself does the same)
   await page.locator("body").press("Alt+Shift+KeyR");
   await page.waitForTimeout(700);
   await page.locator('#d1-v-runs [data-set-state="run-trace"]').first().click();

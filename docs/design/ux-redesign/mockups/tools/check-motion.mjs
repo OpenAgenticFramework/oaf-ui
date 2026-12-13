@@ -1,21 +1,19 @@
 // v1.7 motion checks (v1.11: + DIRECTION: the start and end position of the open and close of the right panel, the nav
 // drawer, the bottom sheet, the ribbon (with its panel) and menus (down, up, rail) match the action;
 // v1.9: + diagram edges: flow on hover/focus/selection, run paths drawn in order, static under reduce;
-// v1.10: on load no edge moves in any state but a live run's, a state's selected mark leaves the edges still): every surface that opens animates in AND out (exit faster than enter), layout changes glide
+// v1.10: on load no edge moves in any state but a live run's, a state's selected mark leaves the edges still;
+// v1.12: the panel open on entry, the mobile sheet's peek (falls to it, rises from it, its ⋯ menu grows upward) and no
+// ribbon below 600 px): every surface that opens animates in AND out (exit faster than enter), layout changes glide
 // with a transform, nothing blocks input, and under prefers-reduced-motion nothing moves.
 // Usage: node tools/check-motion.mjs   (starts and stops its own server on 127.0.0.1:8792)
 import { spawn } from "node:child_process";
-import { createRequire } from "node:module";
-import { join } from "node:path";
 import { ROOT } from "./tokens-lib.mjs";
+import { chromium, LAUNCH_ENV } from "./env.mjs";
 
-process.env.PLAYWRIGHT_BROWSERS_PATH ??= join(ROOT, "../walk/browsers");
-const require = createRequire(join(ROOT, "../../oaf-ui/package.json"));
-const { chromium } = require("@playwright/test");
 const port = 8792;
 const server = spawn("python3", ["-m", "http.server", String(port), "--bind", "127.0.0.1", "--directory", ROOT], { stdio: "ignore" });
 await new Promise((r) => setTimeout(r, 800));
-const browser = await chromium.launch({ env: { ...process.env, FONTCONFIG_FILE: join(ROOT, "../walk/fonts.conf") } });
+const browser = await chromium.launch({ env: LAUNCH_ENV });
 const base = `http://127.0.0.1:${port}/screens/`;
 const out = [];
 const ok = (c, m) => out.push(`${c ? "PASS" : "FAIL"} ${m}`);
@@ -94,7 +92,7 @@ async function run(reduce) {
   ok((await page.locator(".oaf-motion-ghost").count()) === 0, `${tag} exit copies are removed`);
 
   // 4. modal sheet (Publish): rises in, out faster, scrim fades both ways
-  await page.locator('.oaf-canvas__chip a[data-dialog-open="c4-publish"]:visible').click();
+  await page.locator('#c4-panel .oaf-dock__identity a[data-dialog-open="c4-publish"]:visible').click();
   a = await anim(page, "#c4-publish");
   if (!reduce) ok(a.name === "oaf-rise-in" && s(a.dur) === 200, `${tag} sheet opens: ${a.name} ${a.dur}`);
   await page.keyboard.press("Escape");
@@ -125,8 +123,9 @@ async function run(reduce) {
   await page.evaluate(() => localStorage.clear());
 
   // 7. a node opens the ONE right panel (slides in, the diagram glides); a tab swaps the content inside it
-  //    (crossfade), the panel itself does not move; Esc slides it out and focus returns to the node
-  await go("agent-diagram.html");
+  //    (crossfade), the panel itself does not move; Esc slides it out and focus returns to the node. v1.12: the panel is
+  //    open on entry, so this starts from a person's close (?drawer=closed)
+  await go("agent-diagram.html?drawer=closed");
   await page.locator("#d1-n-email").click();
   a = await anim(page, "#d1-panel");
   const gIn = await running(page, ".oaf-diagram-view__content");
@@ -212,7 +211,7 @@ async function run(reduce) {
     ok(ea.active?.states === "running", `${tag} tab visible again: the flow runs`);
   }
   // a run drawn from Runs: its edges draw themselves in step order; the failed one never moves
-  await go("agent-diagram.html");
+  await go("agent-diagram.html?drawer=closed");
   await page.locator("#d1-panel + .oaf-dock__handle").click();
   await page.locator("#d1-tab-runs").click();
   await page.locator('#d1-v-runs [data-set-state="run-trace"]').first().click();
@@ -304,6 +303,8 @@ const sample = (page, trigger, target, edge) =>
     const axis = edge === "left" || edge === "right" ? 0 : 1;
     const off = () => {
       const c = getComputedStyle(el);
+      // v1.12: a translate with calc() (the sheet's peek: calc(100% - peek)) is read from the box itself
+      if (/calc\(/.test(c.translate)) { const r = el.getBoundingClientRect(); return axis ? r.top : r.left; }
       const t = c.translate === "none" ? [] : c.translate.split(/\s+/);
       const px = (v, size) => (!v ? 0 : v.endsWith("%") ? (parseFloat(v) / 100) * size : parseFloat(v));
       const tr = [px(t[0], el.offsetWidth), px(t[1], el.offsetHeight)];
@@ -371,16 +372,20 @@ async function directions(page, tag, reduce, go) {
   await settle();
   await check("menu in the rail closes", await sample(page, `document.querySelector("#oaf-user-menu [role^=menuitem]").focus();` + esc, "#oaf-user-menu", "left"), "left");
   await page.evaluate(() => localStorage.clear());
-  // bottom sheet (< 600 px): rises on open, falls on close; its handle bar falls with the closing sheet, rises with the opening one
+  // bottom sheet (< 600 px, v1.12): falls to its peek on close, rises from it on open (the expand button); no ribbon
+  // below 600 px. In the peek its ⋯ menu sits above its trigger: grows upward, closes back down
   await page.setViewportSize({ width: 390, height: 844 });
   await go("agent-use.html?state=done");
-  await check("bottom sheet closes", await sample(page, click("#r1-dock [data-drawer-close]"), "#r1-dock", "top"), "down");
+  await check("bottom sheet closes to its peek", await sample(page, click("#r1-dock [data-drawer-close]"), "#r1-dock", "top"), "down");
   await settle();
-  await check("bottom sheet opens", await sample(page, click(".oaf-dock__handle"), "#r1-dock", "top"), "up");
+  const pk = await page.evaluate(() => { const d = document.getElementById("r1-dock"); const n = d.querySelector(".oaf-dock__name").getBoundingClientRect(); return { top: Math.round(d.getBoundingClientRect().top), name: n.top >= 0 && n.bottom <= innerHeight, handle: !!document.querySelector(".oaf-dock__handle").getClientRects().length }; });
+  ok(pk.top > 600 && pk.top < 844 && pk.name && !pk.handle, `${tag} the closed sheet stops at its peek, its name in view, no handle bar (${JSON.stringify(pk)})`);
+  await check("menu in the peek (above its trigger) opens", await sample(page, click('[aria-controls="r1-menu"]'), "#r1-menu", "bottom"), "up");
   await settle();
-  await check("handle bar arrives with the closing sheet: moves down", await sample(page, click("#r1-dock [data-drawer-close]"), ".oaf-dock__handle", "top"), "down");
+  await check("menu in the peek closes", await sample(page, `document.querySelector("#r1-menu [role^=menuitem]").focus();` + esc, "#r1-menu", "bottom"), "down");
   await settle();
-  await check("handle bar leaves with the opening sheet: moves up", await sample(page, click(".oaf-dock__handle"), ".oaf-dock__handle", "top"), "up");
+  await check("bottom sheet rises from its peek", await sample(page, click("#r1-dock .oaf-dock__expand"), "#r1-dock", "top"), "up");
+  await settle();
   await page.setViewportSize({ width: 1440, height: 900 });
 }
 

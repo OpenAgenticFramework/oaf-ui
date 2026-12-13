@@ -17,7 +17,7 @@ export const between = (s, a, b, { incl = true, from = 0 } = {}) => {
 };
 
 // ---- page context: default state + all states (for hidden + data-status fill)
-export const ctx = { def: "", all: [], defRole: "", defVariant: "" };
+export const ctx = { def: "", all: [], defRole: "" };
 export const matchList = (list, v) => {
   const items = list.split(/\s+/).filter(Boolean);
   const neg = items.filter((i) => i.startsWith("-")).map((i) => i.slice(1));
@@ -25,8 +25,6 @@ export const matchList = (list, v) => {
 };
 export const vis = (states) => (states ? ` data-states="${states}"${matchList(states, ctx.def) ? "" : " hidden"}` : "");
 export const roles = (r) => (r ? ` data-roles="${r}"${matchList(r, ctx.defRole) ? "" : " hidden"}` : "");
-// v1.11: design options of one screen (?variant=, <meta name="oaf-variants">); the first is the default
-export const variants = (v) => (v ? ` data-variants="${v}"${matchList(v, ctx.defVariant) ? "" : " hidden"}` : "");
 export const ic = (n, md) => `<span class="oaf-icon${md ? " oaf-icon--md" : ""}" data-icon="${n}" aria-hidden="true"></span>`;
 export const step = (n, st) => `<span class="oaf-diagram__step"${vis(st)}><span class="oaf-sr-only">Step </span>${n}</span>`;
 export const badge = (tone, icon, text, st, outline) =>
@@ -210,45 +208,37 @@ ${after}
 </html>
 `;
 
-// ---- v1.11 the identity chip (the floating bar reduced to it): the page header, top start, content-width.
-// h1 (name) + status/version badges · autosave + the one primary (Publish) · ⋯. No back button (the nav drawer and the
-// browser), no view switch (the panel's tabs). With `opts` (agent-diagram, agent-edit) it also writes the variants:
-//   chip (default, recommended)  everything in the chip
-//   panel                        the chip keeps name + status; autosave, Publish and ⋯ move to the panel head
-//   none                         no chrome on the canvas: the chip is visually hidden (its h1 stays for AT); name,
-//                                status, autosave, Publish and ⋯ all live in the panel head
-export function chip({ badges, end = "", more = "", opts = false }) {
-  const b = opts ? badges.replace(/<span class="oaf-badge/g, '<span data-variants="-none" class="oaf-badge') : badges;
+// ---- v1.12 the panel's identity (team decision: the PANEL variant adopted; the chip and ?variant= are gone): the page
+// header lives at the top of the right panel, above its tabs, in two rows:
+//   1  [h1 the agent's name / save state under it] ··· the one primary (Publish) · ⋯ | wide · ×   (mobile peek: × → expand)
+//   2  status / version badges ("Published v3", "Unpublished changes")
+// The panel starts OPEN on entry, so the identity, status, save state and Publish are in view from the first paint;
+// closed, the h1 stays in the accessibility tree (visually hidden) and the ribbon carries the essential state (flags).
+// id: { name = "Daily news", badges, save, publish, more }; actions: the panel's own controls (panel() passes them)
+export function identity({ name = "Daily news", badges = "", save = "", publish = "", more = "" }, actions = "") {
   return `
-        <!-- v1.11 identity chip (COMPONENTS.md § Canvas): the page header. The floating bar is gone: back = the nav drawer
-             (Agents) and the browser; the views are the right panel's tabs (Chat · Edit · Runs · Versions) -->
-        <header class="oaf-canvas__chip"${opts ? ' data-look-by-variant="none:hidden-visually"' : ""}>
-          <div class="oaf-canvas__title">
-            <h1 class="oaf-canvas__name">Daily news</h1>
-            ${b}
-          </div>${end ? `
-          <div class="oaf-canvas__end"${opts ? variants("chip") : ""}>${end}
-          </div>` : ""}${more ? `
-          <div class="oaf-canvas__more"${opts ? variants("chip") : ""}>${more}
-          </div>` : ""}
-        </header>`;
-}
-// the same identity, in the panel head (?variant=panel: autosave + Publish + ⋯; ?variant=none: + name and status).
-// ids are suffixed (-p) so the copy never repeats the chip's
-export function identityRow({ badges, end = "", more = "" }) {
-  const sfx = (h) => h.replace(/\b(id|aria-controls|aria-describedby|aria-labelledby)="([^"]+)"/g, (m, k, v) => `${k}="${v.split(" ").map((x) => x + "-p").join(" ")}"`);
-  return `
-            <div class="oaf-dock__identity"${variants("panel none")}>
-              <div class="oaf-canvas__title"${variants("none")}>
-                <span class="oaf-dock__name" aria-hidden="true">Daily news</span>
-                ${sfx(badges)}
-              </div>${end ? `
-              <div class="oaf-canvas__end">${sfx(end)}
-              </div>` : ""}${more ? `
-              <div class="oaf-canvas__more">${sfx(more)}
-              </div>` : ""}
+            <div class="oaf-dock__identity">
+              <div class="oaf-dock__id-row">
+                <div class="oaf-dock__heading">
+                  <h1 class="oaf-dock__name">${name}</h1>${save ? `
+                  <div class="oaf-dock__save">${save}
+                  </div>` : ""}
+                </div>${publish ? `
+                <div class="oaf-dock__publish">${publish}
+                </div>` : ""}
+                <div class="oaf-dock__more">${more}
+                </div>${actions}
+              </div>
+              <div class="oaf-dock__status">
+                ${badges}
+              </div>
             </div>`;
 }
+// ---- v1.12 ribbon flags: what must not hide while the panel is closed (Unpublished changes, Needs you, a problem). One
+// short label each, with its icon (never colour alone); 960–1279 px icon-only, the words stay in the ribbon's name.
+// flag: { tone, icon, text, sr (rest of the words, screen readers), states }. The ribbon's name: “Chat (Unpublished changes)”
+export const flag = ({ tone, icon, text, sr = "", states }) =>
+  `<span class="oaf-dock__flag oaf-badge"${tone ? ` data-tone="${tone}"` : ""}${vis(states)}>${ic(icon)}<span class="oaf-sr-only">(${text}${sr ? ` ${sr}` : ""})</span><span class="oaf-dock__flag-text" aria-hidden="true">${text}</span></span>`;
 
 export const AGENT_MENU = (id, { draft = false, viewer = false, open = false } = {}) => `
           <span class="oaf-menu-anchor">
@@ -297,7 +287,9 @@ export const LIST_SWITCH = (outlineState) =>
 // ---- v1.11 the ONE right panel with tabs: Chat · Edit · Runs · Versions (team decision). Each tab is a tabpanel holding
 // its own view and the drill-ins it opens (Runs → a run; Chat → a node's details for viewers), all mounted so each tab
 // keeps its state. × / Esc close the whole panel from any tab; the ribbon is named after the last tab and reopens it.
-// c: { id, P, label, closed, openStates, identity, tabs: [tab] }
+// c: { id, P, label, closed, openStates, identity (identity()'s fields), flags (flag() html, the ribbon), tabs: [tab] }
+// v1.12: open on entry (closed only with ?drawer=closed or a person's ×/Esc); the identity sits above the tabs.
+// peekOnEntry: below 600 px the sheet starts as its peek (entering an agent: agent-diagram, agent-anatomy)
 // tab: { key, label, icon, key letter `shortcut`, attrs (data-states / data-roles), states (data-tab-states), selected,
 //        views: [view] }
 // view: { id, title, titleId, icon, back: { view, label, state }, viewStates, stateTarget, live, tools, body, foot, raw }
@@ -305,11 +297,13 @@ export const LIST_SWITCH = (outlineState) =>
 export const TAB_SHORTCUT = { chat: "C", edit: "E", runs: "R", versions: "V", assistant: "A" };
 export function panel(c) {
   const sel = c.tabs.find((t) => t.selected) ?? c.tabs[0];
+  // the panel's own controls: wide/narrow, close; below 600 px, closed = the peek, and "expand" takes ×'s place
   const actions = `
-              <div class="oaf-dock__actions">
-                <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm" type="button" data-drawer-size aria-pressed="false" aria-label="Wide panel">${ic("maximize")}</button>
-                <a class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm" href="${c.closeHref ?? "#"}" data-drawer-close aria-label="Close panel" aria-keyshortcuts="Escape">${ic("x")}</a>
-              </div>`;
+                <div class="oaf-dock__actions">
+                  <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm" type="button" data-drawer-size aria-pressed="false" aria-label="Wide panel">${ic("maximize")}</button>
+                  <a class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm oaf-dock__close" href="${c.closeHref ?? "#"}" data-drawer-close aria-label="Close panel" aria-keyshortcuts="Escape">${ic("x")}</a>
+                  <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm oaf-dock__expand" type="button" data-drawer-open="${c.id}" aria-controls="${c.id}" aria-expanded="${!c.closed}"><span class="oaf-sr-only">Open </span><span class="oaf-sr-only" data-handle-label>${sel.label}</span>${ic("chevron-down")}</button>
+                </div>`;
   const body = (b) => `${b.live ? `
                 <p class="oaf-sr-only" role="status" data-live></p>` : ""}${b.tools ? `
                 <div class="oaf-dock__body">
@@ -351,13 +345,13 @@ export function panel(c) {
             </div>`;
   const k = sel.shortcut ?? TAB_SHORTCUT[sel.key];
   return `
-        <section class="oaf-dock oaf-dock--drawer" id="${c.id}" aria-label="${c.label}"${c.closed ? " data-closed" : ""}${c.openStates ? ` data-open-states="${c.openStates}"` : ""}>
-          <header class="oaf-dock__head">${c.identity ?? ""}
+        <section class="oaf-dock oaf-dock--drawer" id="${c.id}" aria-label="${c.label}"${c.closed ? " data-closed" : ""}${c.openStates ? ` data-open-states="${c.openStates}"` : ""}${c.peekOnEntry ? " data-peek-on-entry" : ""}>
+          <header class="oaf-dock__head">${identity(c.identity ?? {}, actions)}
             <div class="oaf-tabs oaf-dock__tabs" role="tablist" aria-label="${c.label}">${c.tabs.map(tabEl).join("")}
-            </div>${actions}
+            </div>
           </header>
           <div class="oaf-dock__content">${c.tabs.map(panelEl).join("")}
           </div>
         </section>
-        <button class="oaf-dock__handle" type="button" data-drawer-open="${c.id}" aria-controls="${c.id}" aria-expanded="${!c.closed}"${k ? ` aria-keyshortcuts="Alt+Shift+${k}"` : ""}><span class="oaf-icon" data-icon="${sel.icon}" data-handle-icon aria-hidden="true"></span><span data-handle-label>${sel.label}</span>${ic("chevron-left")}</button>`;
+        <button class="oaf-dock__handle" type="button" data-drawer-open="${c.id}" aria-controls="${c.id}" aria-expanded="${!c.closed}"${k ? ` aria-keyshortcuts="Alt+Shift+${k}"` : ""}><span class="oaf-icon" data-icon="${sel.icon}" data-handle-icon aria-hidden="true"></span><span data-handle-label>${sel.label}</span>${ic("chevron-left")}${c.flags ? `<span class="oaf-dock__flags">${c.flags}</span>` : ""}</button>`;
 }

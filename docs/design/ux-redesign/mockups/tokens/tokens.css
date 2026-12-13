@@ -231,7 +231,7 @@
   /* component.diagram */
   --oaf-diagram-link-gap: var(--oaf-ref-space-16);
   --oaf-diagram-link-gap-compact: var(--oaf-ref-space-12);
-  --oaf-diagram-link-gap-tight: var(--oaf-ref-space-8);
+  --oaf-diagram-link-gap-tight: var(--oaf-ref-space-6);
   --oaf-diagram-node-gap: var(--oaf-ref-space-5);
   --oaf-diagram-node-padding: var(--oaf-space-inline-md);
   --oaf-diagram-node-radius: var(--oaf-radius-lg);
@@ -257,12 +257,12 @@
   --oaf-shell-tooltip-gap: var(--oaf-space-inline-sm);
 
   /* component.canvas */
-  --oaf-canvas-panel-width-tight: 320px;
+  --oaf-canvas-panel-width-tight: 336px;
   --oaf-canvas-dot-gap: var(--oaf-space-stack-lg);
   --oaf-canvas-gutter-tight: var(--oaf-space-stack-md);
   --oaf-canvas-drawer-width: 440px;
   --oaf-canvas-drawer-width-wide: 640px;
-  --oaf-canvas-ribbon-room: 112px;
+  --oaf-canvas-ribbon-room: 128px;
 }
 
 /* Theme values: light */

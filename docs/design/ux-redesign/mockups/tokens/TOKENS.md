@@ -155,19 +155,28 @@ line clear of the floating button; they never read the other shell tokens.
 The shell has its own breakpoint, **1024 px** (docked drawer at or above it, overlay below). It is used only in
 components.css; screens keep 600 / 960.
 
-## 6d. Canvas and the right panel (added by the agent page round, phase 2a; v1.8; v1.11)
+## 6d. Canvas and the right panel (added by the agent page round, phase 2a; v1.8; v1.11; v1.12)
 
 `component.canvas` (`--oaf-canvas-*`) is read only by `.oaf-canvas*` and `.oaf-dock*` in components.css:
 **`drawer-width` / `drawer-width-wide`** (440 / 640 px, the ONE right panel narrow and wide, v1.11 with tabs Chat · Edit
 · Runs · Versions (the builder: Assistant · Edit); at 440 the tabs show icon + label; the stage pads its end by the open
-panel's width, so the diagram stays centred beside it), `panel-width-tight` (320 px from 960 to 1279 px; v1.11: the
-tabs go icon-only there, each with a tooltip and its label as the accessible name) and `gutter-tight` (960–1279 px),
-**`ribbon-room`** (v1.11, 112 px: the panel is closed on entry and its ribbon stays on the right edge, so while it is
-closed the stage keeps this room at BOTH ends: the ribbon never covers a node and the diagram stays centred; from 960
-to 1279 px the ribbon is icon-only and the room is a control's width), and `dot-gap` (the decorative dot grid; it uses
-`color.border`, never carries meaning, and needs no contrast). The **identity chip** (v1.11, replaces the floating bar)
-is a floating layer (`bg-surface`, 1 px `border`, `shadow-popover`); the panel lies over the canvas from the right edge,
-full height, with a start border. Below 600 px it becomes a bottom sheet and these widths are not used.
+panel's width, so the diagram stays centred beside it), `panel-width-tight` (v1.12: 336 px, was 320, from 960 to 1279
+px; v1.11: the tabs go icon-only there, each with a tooltip and its label as the accessible name) and `gutter-tight`
+(960–1279 px), **`ribbon-room`** (v1.11; v1.12: 128 px, was 112: while the panel is closed its ribbon stays on the right
+edge with a flag under its name, so the stage keeps this room at BOTH ends: the ribbon never covers a node and the
+diagram stays centred; from 960 to 1279 px the ribbon and its flags are icon-only and the room is a control's width),
+and `dot-gap` (the decorative dot grid; it uses `color.border`, never carries meaning, and needs no contrast). The panel
+lies over the canvas from the right edge, full height, with a start border. Below 600 px it becomes a bottom sheet and
+these widths are not used.
+
+**v1.12 (team decision: the panel variant).** The panel is OPEN on entry and its head is the page header: row 1 the h1
+(`text-title`, display font) with the save state under it (caption), Publish, ⋯, wide and ×; row 2 the status badges;
+then the tabs. Widths, measured with the fixtures: row 1 needs ~300 px (name or save state 113 · Publish 90 · ⋯ 36 · ×
+37 · gaps · head padding 24), row 2 ~290 px (“Published v3” 104 + “Unpublished changes” 150 + padding). So 440 / 640
+stay, and the tight width grows to 336 px, the first width where both rows fit with slack; `diagram.link-gap-tight`
+drops from 32 to 24 px so the four columns get back the 16 px (checked at 960, 1100, 1279: no horizontal scroll, no word
+broken mid-way). Putting Publish beside the badges instead (the first layout tried) needed ~384 px at 960–1279 and broke
+words in the diagram. The v1.11 identity chip (`.oaf-canvas__chip`) and its `?variant=` options are gone.
 **`component.composer.border-draft`** (v1.11, = `color.warning`, non-text contrast checked on `bg-surface` and
 `bg-page`): the frame of the composer whose messages go to the Draft (Chat on Draft, the draft target). It never
 stands alone: the composer also says "To: Draft".
@@ -190,7 +199,7 @@ Seven tokens join the four durations and two easings (`motion` table below). The
 | Surface | Enter | Exit | Moves | Reduced motion |
 |---|---|---|---|---|
 | Menu, popover, select list, tooltip | `duration-normal` + `ease-out` | `duration-fast` + `ease-in` | `scale-from` → 1, `distance-sm` from the trigger side (`transform-origin` = where the trigger is; v1.11 `--_pop-x` / `--_pop-y`: below its trigger it starts above, `--up` starts below, in the rail it starts to the left), fade; it closes back toward the trigger | instant |
-| Right panel, its ribbon | `duration-enter` + `ease-out` | `duration-exit` + `ease-in` | panel: its full width from the right edge (enters moving left, leaves moving right) + fade; ribbon: `distance-md` **with** its panel (arrives moving right after half the panel's exit; leaves moving left as the panel arrives; below 600 px the handle bar arrives moving down, leaves moving up); a tab replacing another crossfades in `duration-swap` | instant |
+| Right panel, its ribbon | `duration-enter` + `ease-out` | `duration-exit` + `ease-in` | panel: its full width from the right edge (enters moving left, leaves moving right) + fade; ribbon: `distance-md` **with** its panel (arrives moving right after half the panel's exit; leaves moving left as the panel arrives; v1.12: no ribbon below 600 px, the bottom sheet falls to its peek and rises from it); a tab replacing another crossfades in `duration-swap` | instant |
 | Sheet, dialog (create agent, Publish, step history), scrim | `duration-enter` + `ease-out` | `duration-exit` + `ease-in` | sheet `distance-md` up (below 600 px, and the bottom-sheet panel: from the bottom edge, rising; falls on close); dialog `scale-from`; scrim fade | instant |
 | Nav drawer (overlay), its scrim | `duration-enter` + `ease-out` | `duration-exit` + `ease-in` | full width from the left edge (enters moving right, leaves moving left), fade | instant |
 | Diagram re-centring, rail ↔ expanded nav | `duration-enter` + `ease-in-out` | — | a transform from the old place to none (FLIP) | no glide |
@@ -508,7 +517,7 @@ is allowed on.
 |---|---|---|---|---|---|
 | `--oaf-diagram-link-gap` | `64px` | `64px` | Gap between two stages (v1.9: 32 -> 64 px). The SVG edges are drawn inside it: from each node a straight run to the bus at the middle of the gap, then a straight run and the arrowhead into the next node (at least edge-head + space.inline-sm of straight line before every node). v1.10: the agent -> output edges use a lane of their own in the gap after the agent (half way to the capability bus) and the middle of the gap before the output, going over the capabilities column. |  |  |
 | `--oaf-diagram-link-gap-compact` | `48px` | `48px` | Stage gap of the compact diagram: builder pane, or beside the open right container (v1.9: 24 -> 48 px). |  |  |
-| `--oaf-diagram-link-gap-tight` | `32px` | `32px` | ADDED IN v1.6 (v1.9: 16 -> 32 px). Stage gap when the right container is open between 960 and 1279 px, so the four columns still fit left to right without horizontal scroll and every edge keeps a visible arrowhead with a short straight run before the node. |  |  |
+| `--oaf-diagram-link-gap-tight` | `24px` | `24px` | ADDED IN v1.6 (v1.9: 16 -> 32 px; v1.12: 32 -> 24 px, giving the four columns back the 16 px the wider tight panel takes, 320 -> 336 px). Stage gap when the right container is open between 960 and 1279 px, so the four columns still fit left to right without horizontal scroll and every edge keeps a visible arrowhead with a short straight run before the node. |  |  |
 | `--oaf-diagram-node-gap` | `20px` | `20px` | Vertical gap between two nodes of one stage (v1.9: 12 -> 20 px, so the edges fanning into a column read apart). |  |  |
 | `--oaf-diagram-node-padding` | `12px` | `12px` | Inner padding of a node. The compact diagram uses space.inset-sm. |  |  |
 | `--oaf-diagram-node-radius` | `10px` | `10px` | = `--oaf-radius-lg` |  |  |
@@ -544,12 +553,12 @@ is allowed on.
 
 | Token | Value | Role | Don't use for |
 |---|---|---|---|
-| `--oaf-canvas-panel-width-tight` | `320px` | ADDED IN v1.6 (v1.9: 360 -> 320 px, giving the diagram back the room its wider edge gaps take). Fixed width of the right panel (narrow and wide) between 960 and 1279 px: the diagram keeps four readable columns beside it, no word broken mid-way at 960 px. No wide/narrow toggle in that range; v1.11: its tabs are icon-only there, each with a tooltip and its name as the accessible name. |  |
+| `--oaf-canvas-panel-width-tight` | `336px` | ADDED IN v1.6 (v1.9: 360 -> 320 px, giving the diagram back the room its wider edge gaps take; v1.12: 320 -> 336 px, so the panel head (the page header) keeps two rows: name / save state, Publish, ⋯, × on the first, both status badges on the second; diagram.link-gap-tight 32 -> 24 px pays for it). Fixed width of the right panel (narrow and wide) between 960 and 1279 px: the diagram keeps four readable columns beside it, no word broken mid-way at 960 px. No wide/narrow toggle in that range; v1.11: its tabs are icon-only there, each with a tooltip and its name as the accessible name. |  |
 | `--oaf-canvas-dot-gap` | `24px` | Spacing of the decorative dot grid behind the diagram (the canvas surface). Decoration only: never carries meaning. |  |
 | `--oaf-canvas-gutter-tight` | `16px` | ADDED IN v1.6. Canvas gutter between 960 and 1279 px (instead of space.gutter), the room the diagram needs beside an open panel. |  |
-| `--oaf-canvas-drawer-width` | `440px` | ADDED IN v1.5. The right panel, narrow (default): slides in from the right edge over the canvas (>= 600 px); v1.11: its tabs show icon + label at this width. The diagram is centred in what it leaves free. |  |
-| `--oaf-canvas-drawer-width-wide` | `640px` | ADDED IN v1.5. The right panel, wide (the head's wide/narrow toggle; remembered). Long answers and tables read without wrapping; the diagram keeps its compact width at 1440 px. |  |
-| `--oaf-canvas-ribbon-room` | `112px` | ADDED IN v1.11. While the right panel is closed (>= 960 px) its ribbon stays on the right edge from entry: the stage keeps this much room at BOTH ends, so the ribbon never covers a node and the diagram stays centred on the canvas. |  |
+| `--oaf-canvas-drawer-width` | `440px` | ADDED IN v1.5. The right panel, narrow (default): slides in from the right edge over the canvas (>= 600 px); v1.11: its tabs show icon + label at this width. The diagram is centred in what it leaves free. v1.12: kept at 440 px: with the save state under the name, the head fits in two rows here with ~190 px left for the name (longer names wrap, never truncated), and the diagram keeps its 1280 px layout. |  |
+| `--oaf-canvas-drawer-width-wide` | `640px` | ADDED IN v1.5. The right panel, wide (the head's wide/narrow toggle; remembered). Long answers and tables read without wrapping; the diagram keeps its compact width at 1440 px. v1.12: unchanged (the head fits in two rows with room to spare). |  |
+| `--oaf-canvas-ribbon-room` | `128px` | ADDED IN v1.11 (v1.12: 112 -> 128 px, the ribbon now carries a flag under its name: “Unpublished”, “Needs you”, “1 problem”). While the right panel is closed (>= 960 px) its ribbon stays on the right edge: the stage keeps this much room at BOTH ends, so the ribbon never covers a node and the diagram stays centred on the canvas. |  |
 
 #### `ref` (primitives — never in a screen or component)
 

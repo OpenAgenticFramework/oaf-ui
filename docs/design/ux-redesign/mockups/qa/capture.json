@@ -245,11 +245,7 @@
     "url": "/screens/agent-anatomy.html?role=viewer&chrome=0&freeze=1",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1880",
-      "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -261,11 +257,7 @@
     "url": "/screens/agent-anatomy.html?role=viewer&chrome=0&freeze=1&theme=light",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1880",
-      "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -289,11 +281,7 @@
     "url": "/screens/agent-anatomy.html?role=viewer&chrome=0&freeze=1",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1880",
-      "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -305,11 +293,7 @@
     "url": "/screens/agent-anatomy.html?role=viewer&chrome=0&freeze=1",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1720",
-      "header.oaf-dock__head → 1720",
-      "div.oaf-dock__actions → 1712"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -1464,126 +1448,6 @@
     "errors": []
   },
   {
-    "name": "agent-edit-panel",
-    "variant": "dark",
-    "url": "/screens/agent-edit.html?variant=panel&chrome=0&freeze=1",
-    "axe": [],
-    "overflow": 0,
-    "wide": [],
-    "h1": 1,
-    "cut": [],
-    "external": [],
-    "errors": []
-  },
-  {
-    "name": "agent-edit-panel",
-    "variant": "light",
-    "url": "/screens/agent-edit.html?variant=panel&chrome=0&freeze=1&theme=light",
-    "axe": [],
-    "overflow": 0,
-    "wide": [],
-    "h1": 1,
-    "cut": [],
-    "external": [],
-    "errors": []
-  },
-  {
-    "name": "agent-edit-panel",
-    "variant": "mobile",
-    "url": "/screens/agent-edit.html?variant=panel&chrome=0&freeze=1",
-    "axe": [],
-    "overflow": 0,
-    "wide": [],
-    "h1": 1,
-    "cut": [],
-    "external": [],
-    "errors": []
-  },
-  {
-    "name": "agent-edit-panel",
-    "variant": "h700",
-    "url": "/screens/agent-edit.html?variant=panel&chrome=0&freeze=1",
-    "axe": [],
-    "overflow": 0,
-    "wide": [],
-    "h1": 1,
-    "cut": [],
-    "external": [],
-    "errors": []
-  },
-  {
-    "name": "agent-edit-panel",
-    "variant": "h800",
-    "url": "/screens/agent-edit.html?variant=panel&chrome=0&freeze=1",
-    "axe": [],
-    "overflow": 0,
-    "wide": [],
-    "h1": 1,
-    "cut": [],
-    "external": [],
-    "errors": []
-  },
-  {
-    "name": "agent-edit-none",
-    "variant": "dark",
-    "url": "/screens/agent-edit.html?variant=none&chrome=0&freeze=1",
-    "axe": [],
-    "overflow": 0,
-    "wide": [],
-    "h1": 1,
-    "cut": [],
-    "external": [],
-    "errors": []
-  },
-  {
-    "name": "agent-edit-none",
-    "variant": "light",
-    "url": "/screens/agent-edit.html?variant=none&chrome=0&freeze=1&theme=light",
-    "axe": [],
-    "overflow": 0,
-    "wide": [],
-    "h1": 1,
-    "cut": [],
-    "external": [],
-    "errors": []
-  },
-  {
-    "name": "agent-edit-none",
-    "variant": "mobile",
-    "url": "/screens/agent-edit.html?variant=none&chrome=0&freeze=1",
-    "axe": [],
-    "overflow": 0,
-    "wide": [],
-    "h1": 1,
-    "cut": [],
-    "external": [],
-    "errors": []
-  },
-  {
-    "name": "agent-edit-none",
-    "variant": "h700",
-    "url": "/screens/agent-edit.html?variant=none&chrome=0&freeze=1",
-    "axe": [],
-    "overflow": 0,
-    "wide": [],
-    "h1": 1,
-    "cut": [],
-    "external": [],
-    "errors": []
-  },
-  {
-    "name": "agent-edit-none",
-    "variant": "h800",
-    "url": "/screens/agent-edit.html?variant=none&chrome=0&freeze=1",
-    "axe": [],
-    "overflow": 0,
-    "wide": [],
-    "h1": 1,
-    "cut": [],
-    "external": [],
-    "errors": []
-  },
-  {
     "name": "agent-edit-saving",
     "variant": "dark",
     "url": "/screens/agent-edit.html?state=saving&chrome=0&freeze=1",
@@ -2012,7 +1876,7 @@
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
       "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
+      "div.oaf-dock__identity → 1872"
     ],
     "h1": 1,
     "cut": [],
@@ -2028,7 +1892,7 @@
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
       "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
+      "div.oaf-dock__identity → 1872"
     ],
     "h1": 1,
     "cut": [],
@@ -2056,7 +1920,7 @@
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
       "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
+      "div.oaf-dock__identity → 1872"
     ],
     "h1": 1,
     "cut": [],
@@ -2072,7 +1936,7 @@
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1720",
       "header.oaf-dock__head → 1720",
-      "div.oaf-dock__actions → 1712"
+      "div.oaf-dock__identity → 1712"
     ],
     "h1": 1,
     "cut": [],
@@ -2088,7 +1952,7 @@
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
       "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
+      "div.oaf-dock__identity → 1872"
     ],
     "h1": 1,
     "cut": [],
@@ -2104,7 +1968,7 @@
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
       "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
+      "div.oaf-dock__identity → 1872"
     ],
     "h1": 1,
     "cut": [],
@@ -2132,7 +1996,7 @@
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
       "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
+      "div.oaf-dock__identity → 1872"
     ],
     "h1": 1,
     "cut": [],
@@ -2148,7 +2012,7 @@
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1720",
       "header.oaf-dock__head → 1720",
-      "div.oaf-dock__actions → 1712"
+      "div.oaf-dock__identity → 1712"
     ],
     "h1": 1,
     "cut": [],
@@ -2404,7 +2268,7 @@
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
       "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
+      "div.oaf-dock__identity → 1872"
     ],
     "h1": 1,
     "cut": [],
@@ -2420,7 +2284,7 @@
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
       "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
+      "div.oaf-dock__identity → 1872"
     ],
     "h1": 1,
     "cut": [],
@@ -2448,7 +2312,7 @@
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
       "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
+      "div.oaf-dock__identity → 1872"
     ],
     "h1": 1,
     "cut": [],
@@ -2464,7 +2328,7 @@
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1720",
       "header.oaf-dock__head → 1720",
-      "div.oaf-dock__actions → 1712"
+      "div.oaf-dock__identity → 1712"
     ],
     "h1": 1,
     "cut": [],
@@ -3560,7 +3424,7 @@
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
       "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
+      "div.oaf-dock__identity → 1872"
     ],
     "h1": 1,
     "cut": [],
@@ -3576,7 +3440,7 @@
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
       "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
+      "div.oaf-dock__identity → 1872"
     ],
     "h1": 1,
     "cut": [],
@@ -3604,7 +3468,7 @@
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
       "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
+      "div.oaf-dock__identity → 1872"
     ],
     "h1": 1,
     "cut": [],
@@ -3620,7 +3484,83 @@
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1720",
       "header.oaf-dock__head → 1720",
-      "div.oaf-dock__actions → 1712"
+      "div.oaf-dock__identity → 1712"
+    ],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-use-needs-you-closed",
+    "variant": "dark",
+    "url": "/screens/agent-use.html?state=needs-you&drawer=closed&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1880",
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__identity → 1872"
+    ],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-use-needs-you-closed",
+    "variant": "light",
+    "url": "/screens/agent-use.html?state=needs-you&drawer=closed&chrome=0&freeze=1&theme=light",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1880",
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__identity → 1872"
+    ],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-use-needs-you-closed",
+    "variant": "mobile",
+    "url": "/screens/agent-use.html?state=needs-you&drawer=closed&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-use-needs-you-closed",
+    "variant": "h700",
+    "url": "/screens/agent-use.html?state=needs-you&drawer=closed&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1880",
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__identity → 1872"
+    ],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-use-needs-you-closed",
+    "variant": "h800",
+    "url": "/screens/agent-use.html?state=needs-you&drawer=closed&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1720",
+      "header.oaf-dock__head → 1720",
+      "div.oaf-dock__identity → 1712"
     ],
     "h1": 1,
     "cut": [],
@@ -3633,11 +3573,7 @@
     "url": "/screens/agent-anatomy.html?chrome=0&freeze=1",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1880",
-      "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -3649,11 +3585,7 @@
     "url": "/screens/agent-anatomy.html?chrome=0&freeze=1&theme=light",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1880",
-      "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -3677,11 +3609,7 @@
     "url": "/screens/agent-anatomy.html?chrome=0&freeze=1",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1880",
-      "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -3693,11 +3621,7 @@
     "url": "/screens/agent-anatomy.html?chrome=0&freeze=1",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1720",
-      "header.oaf-dock__head → 1720",
-      "div.oaf-dock__actions → 1712"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -3709,11 +3633,7 @@
     "url": "/screens/agent-anatomy.html?state=menu&chrome=0&freeze=1",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1880",
-      "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -3725,11 +3645,7 @@
     "url": "/screens/agent-anatomy.html?state=menu&chrome=0&freeze=1&theme=light",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1880",
-      "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -3753,11 +3669,7 @@
     "url": "/screens/agent-anatomy.html?state=menu&chrome=0&freeze=1",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1880",
-      "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -3769,11 +3681,7 @@
     "url": "/screens/agent-anatomy.html?state=menu&chrome=0&freeze=1",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1720",
-      "header.oaf-dock__head → 1720",
-      "div.oaf-dock__actions → 1712"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -3965,11 +3873,7 @@
     "url": "/screens/agent-diagram.html?chrome=0&freeze=1",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1880",
-      "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -3981,11 +3885,7 @@
     "url": "/screens/agent-diagram.html?chrome=0&freeze=1&theme=light",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1880",
-      "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -4009,11 +3909,7 @@
     "url": "/screens/agent-diagram.html?chrome=0&freeze=1",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1880",
-      "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -4025,11 +3921,7 @@
     "url": "/screens/agent-diagram.html?chrome=0&freeze=1",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1720",
-      "header.oaf-dock__head → 1720",
-      "div.oaf-dock__actions → 1712"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -4041,11 +3933,7 @@
     "url": "/screens/agent-diagram.html?state=draft-changes&chrome=0&freeze=1",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1880",
-      "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -4057,11 +3945,7 @@
     "url": "/screens/agent-diagram.html?state=draft-changes&chrome=0&freeze=1&theme=light",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1880",
-      "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -4085,11 +3969,7 @@
     "url": "/screens/agent-diagram.html?state=draft-changes&chrome=0&freeze=1",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1880",
-      "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -4101,163 +3981,7 @@
     "url": "/screens/agent-diagram.html?state=draft-changes&chrome=0&freeze=1",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1720",
-      "header.oaf-dock__head → 1720",
-      "div.oaf-dock__actions → 1712"
-    ],
-    "h1": 1,
-    "cut": [],
-    "external": [],
-    "errors": []
-  },
-  {
-    "name": "agent-diagram-draft-changes-panel",
-    "variant": "dark",
-    "url": "/screens/agent-diagram.html?state=draft-changes&variant=panel&chrome=0&freeze=1",
-    "axe": [],
-    "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1880",
-      "header.oaf-dock__head → 1880",
-      "div.oaf-dock__identity → 1872"
-    ],
-    "h1": 1,
-    "cut": [],
-    "external": [],
-    "errors": []
-  },
-  {
-    "name": "agent-diagram-draft-changes-panel",
-    "variant": "light",
-    "url": "/screens/agent-diagram.html?state=draft-changes&variant=panel&chrome=0&freeze=1&theme=light",
-    "axe": [],
-    "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1880",
-      "header.oaf-dock__head → 1880",
-      "div.oaf-dock__identity → 1872"
-    ],
-    "h1": 1,
-    "cut": [],
-    "external": [],
-    "errors": []
-  },
-  {
-    "name": "agent-diagram-draft-changes-panel",
-    "variant": "mobile",
-    "url": "/screens/agent-diagram.html?state=draft-changes&variant=panel&chrome=0&freeze=1",
-    "axe": [],
-    "overflow": 0,
     "wide": [],
-    "h1": 1,
-    "cut": [],
-    "external": [],
-    "errors": []
-  },
-  {
-    "name": "agent-diagram-draft-changes-panel",
-    "variant": "h700",
-    "url": "/screens/agent-diagram.html?state=draft-changes&variant=panel&chrome=0&freeze=1",
-    "axe": [],
-    "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1880",
-      "header.oaf-dock__head → 1880",
-      "div.oaf-dock__identity → 1872"
-    ],
-    "h1": 1,
-    "cut": [],
-    "external": [],
-    "errors": []
-  },
-  {
-    "name": "agent-diagram-draft-changes-panel",
-    "variant": "h800",
-    "url": "/screens/agent-diagram.html?state=draft-changes&variant=panel&chrome=0&freeze=1",
-    "axe": [],
-    "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1720",
-      "header.oaf-dock__head → 1720",
-      "div.oaf-dock__identity → 1712"
-    ],
-    "h1": 1,
-    "cut": [],
-    "external": [],
-    "errors": []
-  },
-  {
-    "name": "agent-diagram-draft-changes-none",
-    "variant": "dark",
-    "url": "/screens/agent-diagram.html?state=draft-changes&variant=none&chrome=0&freeze=1",
-    "axe": [],
-    "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1880",
-      "header.oaf-dock__head → 1880",
-      "div.oaf-dock__identity → 1872"
-    ],
-    "h1": 1,
-    "cut": [],
-    "external": [],
-    "errors": []
-  },
-  {
-    "name": "agent-diagram-draft-changes-none",
-    "variant": "light",
-    "url": "/screens/agent-diagram.html?state=draft-changes&variant=none&chrome=0&freeze=1&theme=light",
-    "axe": [],
-    "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1880",
-      "header.oaf-dock__head → 1880",
-      "div.oaf-dock__identity → 1872"
-    ],
-    "h1": 1,
-    "cut": [],
-    "external": [],
-    "errors": []
-  },
-  {
-    "name": "agent-diagram-draft-changes-none",
-    "variant": "mobile",
-    "url": "/screens/agent-diagram.html?state=draft-changes&variant=none&chrome=0&freeze=1",
-    "axe": [],
-    "overflow": 0,
-    "wide": [],
-    "h1": 1,
-    "cut": [],
-    "external": [],
-    "errors": []
-  },
-  {
-    "name": "agent-diagram-draft-changes-none",
-    "variant": "h700",
-    "url": "/screens/agent-diagram.html?state=draft-changes&variant=none&chrome=0&freeze=1",
-    "axe": [],
-    "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1880",
-      "header.oaf-dock__head → 1880",
-      "div.oaf-dock__identity → 1872"
-    ],
-    "h1": 1,
-    "cut": [],
-    "external": [],
-    "errors": []
-  },
-  {
-    "name": "agent-diagram-draft-changes-none",
-    "variant": "h800",
-    "url": "/screens/agent-diagram.html?state=draft-changes&variant=none&chrome=0&freeze=1",
-    "axe": [],
-    "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1720",
-      "header.oaf-dock__head → 1720",
-      "div.oaf-dock__identity → 1712"
-    ],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -4269,11 +3993,7 @@
     "url": "/screens/agent-diagram.html?state=problem&chrome=0&freeze=1",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1880",
-      "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -4285,11 +4005,7 @@
     "url": "/screens/agent-diagram.html?state=problem&chrome=0&freeze=1&theme=light",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1880",
-      "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -4313,11 +4029,7 @@
     "url": "/screens/agent-diagram.html?state=problem&chrome=0&freeze=1",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1880",
-      "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -4329,11 +4041,7 @@
     "url": "/screens/agent-diagram.html?state=problem&chrome=0&freeze=1",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1720",
-      "header.oaf-dock__head → 1720",
-      "div.oaf-dock__actions → 1712"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -4345,11 +4053,7 @@
     "url": "/screens/agent-diagram.html?state=empty&chrome=0&freeze=1",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1880",
-      "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -4361,11 +4065,7 @@
     "url": "/screens/agent-diagram.html?state=empty&chrome=0&freeze=1&theme=light",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1880",
-      "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -4389,11 +4089,7 @@
     "url": "/screens/agent-diagram.html?state=empty&chrome=0&freeze=1",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1880",
-      "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -4405,11 +4101,7 @@
     "url": "/screens/agent-diagram.html?state=empty&chrome=0&freeze=1",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1720",
-      "header.oaf-dock__head → 1720",
-      "div.oaf-dock__actions → 1712"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -4481,11 +4173,7 @@
     "url": "/screens/agent-diagram.html?state=outline&chrome=0&freeze=1",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1880",
-      "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -4497,11 +4185,7 @@
     "url": "/screens/agent-diagram.html?state=outline&chrome=0&freeze=1&theme=light",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1880",
-      "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -4525,11 +4209,7 @@
     "url": "/screens/agent-diagram.html?state=outline&chrome=0&freeze=1",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1880",
-      "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -4541,11 +4221,7 @@
     "url": "/screens/agent-diagram.html?state=outline&chrome=0&freeze=1",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1720",
-      "header.oaf-dock__head → 1720",
-      "div.oaf-dock__actions → 1712"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -4557,11 +4233,7 @@
     "url": "/screens/agent-diagram.html?state=viewer&chrome=0&freeze=1",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1880",
-      "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -4573,11 +4245,7 @@
     "url": "/screens/agent-diagram.html?state=viewer&chrome=0&freeze=1&theme=light",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1880",
-      "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -4601,11 +4269,7 @@
     "url": "/screens/agent-diagram.html?state=viewer&chrome=0&freeze=1",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1880",
-      "header.oaf-dock__head → 1880",
-      "div.oaf-dock__actions → 1872"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -4617,11 +4281,7 @@
     "url": "/screens/agent-diagram.html?state=viewer&chrome=0&freeze=1",
     "axe": [],
     "overflow": 0,
-    "wide": [
-      "section.oaf-dock.oaf-dock--drawer → 1720",
-      "header.oaf-dock__head → 1720",
-      "div.oaf-dock__actions → 1712"
-    ],
+    "wide": [],
     "h1": 1,
     "cut": [],
     "external": [],
@@ -4682,6 +4342,158 @@
     "axe": [],
     "overflow": 0,
     "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-closed",
+    "variant": "dark",
+    "url": "/screens/agent-diagram.html?drawer=closed&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1880",
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__identity → 1872"
+    ],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-closed",
+    "variant": "light",
+    "url": "/screens/agent-diagram.html?drawer=closed&chrome=0&freeze=1&theme=light",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1880",
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__identity → 1872"
+    ],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-closed",
+    "variant": "mobile",
+    "url": "/screens/agent-diagram.html?drawer=closed&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-closed",
+    "variant": "h700",
+    "url": "/screens/agent-diagram.html?drawer=closed&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1880",
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__identity → 1872"
+    ],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-closed",
+    "variant": "h800",
+    "url": "/screens/agent-diagram.html?drawer=closed&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1720",
+      "header.oaf-dock__head → 1720",
+      "div.oaf-dock__identity → 1712"
+    ],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-draft-changes-closed",
+    "variant": "dark",
+    "url": "/screens/agent-diagram.html?state=draft-changes&drawer=closed&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1880",
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__identity → 1872"
+    ],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-draft-changes-closed",
+    "variant": "light",
+    "url": "/screens/agent-diagram.html?state=draft-changes&drawer=closed&chrome=0&freeze=1&theme=light",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1880",
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__identity → 1872"
+    ],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-draft-changes-closed",
+    "variant": "mobile",
+    "url": "/screens/agent-diagram.html?state=draft-changes&drawer=closed&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-draft-changes-closed",
+    "variant": "h700",
+    "url": "/screens/agent-diagram.html?state=draft-changes&drawer=closed&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1880",
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__identity → 1872"
+    ],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-draft-changes-closed",
+    "variant": "h800",
+    "url": "/screens/agent-diagram.html?state=draft-changes&drawer=closed&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1720",
+      "header.oaf-dock__head → 1720",
+      "div.oaf-dock__identity → 1712"
+    ],
     "h1": 1,
     "cut": [],
     "external": [],

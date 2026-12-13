@@ -783,3 +783,53 @@ Shots reviewed by eye: agent-diagram entry (closed, ribbon “Chat”), at 960 /
 | 5 | Info | Tooltips of icon-only tabs (960–1279) are CSS-only (hover / focus-visible); Esc closes the panel rather than dismissing only the tooltip (acceptable: the tooltip is never the only name) |
 
 Servers: all started by this round were stopped (check 8791, check-motion 8792, record-flow 8804, scratch previews 8811 / 8812, capture's free ports); 7788 untouched.
+
+## Round v1.12 · 2026-12-13 — identity and Publish in the panel head; the panel starts open
+
+**What changed**
+
+| Area | Change |
+|---|---|
+| Panel variant adopted (team decision 1) | The identity chip `header.oaf-canvas__chip` and the `?variant=chip\|panel\|none` options are gone (old URLs load the same page; mock.js keeps the generic `?variant=` hook, unused). **The panel head is the page header** (`.oaf-dock__identity`): row 1 the h1 (agent name, display font) with the save state under it, Publish (the one primary, only with something to publish), ⋯, Wide panel, ×; row 2 the status/version badges; then the tabs Chat · Edit · Runs · Versions. The panel comes first in the DOM (h1 first heading; Tab reaches Publish before the diagram). On the canvas: only the nav button, “View as list” and, when closed, the ribbon. Canvas grid is one row; the stage starts below the floating nav button (≥ 600 px) |
+| Open on entry (team decision 2) | agent-diagram and agent-anatomy enter with the panel **open on Chat** (agent-edit on Edit, agent-use on Chat). × / Esc close it; `?drawer=closed` shows the closed page. Leaving a state-driven view (`node-selected`, `run-trace`, `runs`, `versions`…) now returns to the tab's own view without closing the panel. Closed (≥ 600 px): the h1 stays in the accessibility tree (`visibility: visible`, visually hidden) |
+| Ribbon flags | `.oaf-dock__flags` under the ribbon label: “Unpublished” (pencil, warning; agent-diagram `draft-changes`, agent-edit), “1 problem” (alert, danger; `problem`), “Needs you” (hand, warning; agent-use `needs-you`, builder `needs-you` / `diagram-review`). Icon + word; at 960–1279 icon-only. One sr-only phrase + an `aria-hidden` short word, so the ribbon's name reads “Chat (Unpublished changes)” (the first markup gave “Chat , Unpublished changes”). Ribbon is an inline grid (a flex-wrap version was 198 px wide and covered a node) |
+| Mobile (< 600 px) | The closed sheet is a **peek**: exactly the identity (name, save state, Publish, ⋯, expand “Open Chat” with `aria-expanded`), measured by a ResizeObserver (`--_peek`); tabs/content hidden; no ribbon bar. `data-peek-on-entry` (agent-diagram, agent-anatomy) starts there; pages that name a tab or carry a conversation open expanded. ⋯ in the peek opens upward. × focuses the expand button |
+| Builder | Same head: Daily news, Draft / Published v1, save state, Publish (→ `needs-you`, focuses Approve; hidden while the approval card is up and after publishing, so the card's Approve stays the one primary), ⋯ (Edit by hand, Delete draft) above Assistant · Edit. Ribbon flag “Needs you” |
+| Widths (team decision 3) | Measured: row 1 ~300 px, row 2 ~290 px. Narrow **440** and wide **640** kept; tight (960–1279) **320 → 336 px**; `diagram.link-gap-tight` **32 → 24 px** to give the columns their 16 px back; `canvas.ribbon-room` **112 → 128 px** (the flag under the label). A first layout (Publish beside the badges) needed ~384 px at tight and broke words in the diagram at 960, so it was dropped |
+| Tooling | New `tools/env.mjs`: Playwright modules from `OAF_UI_MODULES` (or the nearest `node_modules/@playwright/test` above the mockups), browsers from `PW_BROWSERS` / `PLAYWRIGHT_BROWSERS_PATH`, fonts from `FONTCONFIG_FILE` (`system` = host fonts); a missing one exits 2 with a message saying what to set. No host paths in any file; the `../walk` defaults are gone. capture, check-motion, agent-page/check and record-flow use it. capture creates `shots/` if missing (still git-ignored); its fit check now covers `.oaf-dock__identity` and Publish instead of the chip. check-motion reads a `calc()` translate from the box (the peek) |
+| Checks extended | `check.mjs` section 12: header contents on 12 URLs (h1 = agent name inside the panel, status badges, save state, Publish where expected, ⋯, no chip, one h1), two-row head + diagram fit (no horizontal scroll, no stage/page overflow) at 960 / 1100 / 1279 / 1280 / 1440 / 1920, panel widths 440 / 640 / 336 / 336, `?variant=` harmless, ribbon flags and their accessible names; open on entry for diagram / anatomy / viewer / menu; mobile peek on entry, × → peek, expand → sheet. `check-motion.mjs`: “bottom sheet closes to its peek” (down), peek geometry, menu in the peek opens up / closes down, “rises from its peek” (up) |
+| Docs | PATTERNS (agent page table: opening, chrome = panel head, closed + flags, publishing, builder, narrow screens, ribbon, widths; v1.11 “starts closed” + chip recorded as reversed; motion direction row), COMPONENTS (Canvas page, Identity, Right panel, Ribbon, retired list), TOKENS §6d (widths and the measurement) + §6f, token descriptions, CONTRIBUTING (env vars, checks), components.html, index.html (no variant links; closed / draft-changes closed / needs-you closed states), proposal (status, changelog “v1.12 — identidad y Publish en la cabecera del panel; el panel parte abierto”, §4.5 rewritten with the sketch, §9 decision 18, 16 marked superseded) |
+
+**Results**
+
+| Check | Result |
+|---|---|
+| `node tools/lint.mjs` | lint ok (15 files) |
+| `node tools/check-contrast.mjs` | 112 pairs × 2 themes, 0 failing |
+| `node tools/build-tokens.mjs --check` | tokens up to date (276) |
+| `node tools/agent-page/check.mjs` | **320 PASS, 0 FAIL** |
+| `node tools/check-motion.mjs` | **104 PASS, 0 FAIL** (direction asserts incl. sheet → peek ↓ and peek → sheet ↑; reduced motion: nothing moves) |
+| Full capture | 78 pages/states × 5 variants (dark, light, 390 mobile, 1440×700, 1280×800) = 390 loads: axe **0**, overflow 390 **0**, fit at 700 / 800 **0 cut**, external requests 0, JS errors 0, one h1 everywhere |
+| `node tools/record-flow.mjs` | webm + strip re-recorded (panel already open; Alt+Shift+R switches to Runs) |
+| Generator | `node tools/agent-page/screens.mjs` reproduces the four committed screens byte for byte |
+
+Shots reviewed by eye: agent-diagram draft-changes (1440, open on Chat, two-row head), draft-changes closed 1280×800 (ribbon “Chat” + “Unpublished”, nothing covered), draft-changes mobile (peek: name, save, Publish, ⋯, expand), builder 1440×700 (approval card, Publish stepped aside), geometry at 960 / 1100 / 1279 / 1280 / 1440 / 1920 and the mobile expanded sheet; the flow strip.
+
+**Decisions**
+
+- Head layout: name + save state stacked, Publish + ⋯ + panel actions on row 1, badges on row 2 (the only layout that fits two rows at 336 px without starving the diagram).
+- Peek on entry only where the agent page is the destination (agent-diagram, agent-anatomy); agent-edit, agent-use and the builder open the sheet expanded on mobile because the URL names a tab or a conversation.
+- Builder Publish asks through the approval card, so it hides while the card is up (one primary) and after publishing.
+- The closed panel keeps its h1 for screen readers instead of moving a heading onto the canvas.
+
+**Remaining / open**
+
+| # | Severity | Issue |
+|---|---|---|
+| 1 | Question | Builder: should Publish in the head publish directly (with the sheet's checks) rather than routing through the assistant's approval card? |
+| 2 | Question | Mobile peek on entry for agent-use too, or keep the conversation expanded? |
+| 3 | Low | Mobile: the taller head (two rows + tabs) leaves less room for the conversation in the expanded sheet; consider collapsing the badge row while scrolling |
+| 4 | Low | Long agent names wrap within ~190 px at 440 (three or more lines for very long names push the tabs down); acceptable, but worth a test with real names |
+| 5 | Info | The generic `?variant=` support stays in mock.js, unused by any screen |
+
+Servers: all started by this round were stopped (scratch 8811; check, check-motion, capture and record-flow servers end with their tools; one capture server orphaned by an early crash on a missing `shots/` was killed and the crash fixed); 7788 untouched.

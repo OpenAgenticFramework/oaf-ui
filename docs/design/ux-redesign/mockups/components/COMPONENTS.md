@@ -396,10 +396,10 @@ section.oaf-diagram[aria-label]  (+ --compact in narrow panes)
   Chat, Edit and the builder. Next to the open right panel the diagram only goes compact (smaller
   gaps and icons); it never switches to the list by itself.
 - **Tight range (v1.6), 960–1279 px with the right panel open.** The four columns still fit left to right with no
-  horizontal scroll: the panel takes one fixed width (v1.11: icon-only tabs), `--oaf-canvas-panel-width-tight` (v1.9: 320 px; no resize
+  horizontal scroll: the panel takes one fixed width (v1.11: icon-only tabs), `--oaf-canvas-panel-width-tight` (v1.9: 320 px; v1.12: 336 px; no resize
   separator and no wide/narrow toggle in this range), the canvas gutter becomes `--oaf-canvas-gutter-tight`, and the
-  columns may narrow to `--oaf-diagram-node-width-min-tight` (112 px) with `--oaf-diagram-link-gap-tight` between
-  stages. Text wraps more and the diagram grows down. The drawer never overlays the diagram instead: it would hide
+  columns may narrow to `--oaf-diagram-node-width-min-tight` (112 px) with `--oaf-diagram-link-gap-tight` (v1.12: 24
+  px) between stages. Text wraps more and the diagram grows down. The drawer never overlays the diagram instead: it would hide
   Capabilities and Output, which a run lights up.
 - **Don't:** stretch nodes to fill the canvas; give a node a fixed width in a screen; stack the stages top to bottom
   next to a panel (that is only the < 960 px layout, and the outline is the list).
@@ -544,45 +544,37 @@ PATTERNS.md § "Agent page". Screens: `agent-diagram`, `agent-use`, `agent-edit`
 `run.html` stays a normal page (the full view of one run).
 
 ### Canvas page · `main.oaf-canvas`
-Entering an agent opens its diagram on the whole viewport, with the right panel **closed** (v1.11).
+Entering an agent opens its diagram beside the right panel, **open** (v1.12, team decision; v1.11 opened it closed).
 `.oaf-app[data-shell="immersive"]` (no drawer, the floating menu button opens it over the canvas)
-`> .oaf-main > main#main.oaf-canvas`: a grid exactly one viewport tall on a decorative dot grid
+`> .oaf-main > main#main.oaf-canvas`: a one-row grid exactly one viewport tall on a decorative dot grid
 (`--oaf-canvas-dot-gap`, `color.border`, never meaning).
 ```
 main.oaf-canvas
-  header.oaf-canvas__chip            v1.11 identity chip: floating island, content width, starts after --oaf-shell-offset
-                                     ([data-look="hidden-visually"]: kept for AT only, ?variant=none)
-    .oaf-canvas__title > h1.oaf-canvas__name + status/version badges (+ "Use only")
-    .oaf-canvas__end                 autosave InlineStatus (role=status) + the one primary (Publish); hidden when empty
-    .oaf-canvas__more                the ⋯ menu (secondary actions; destructive last)
-  section.oaf-diagram-view.oaf-canvas__stage   the main component, own scroll, centred in the free space
+  section.oaf-dock.oaf-dock--drawer  the ONE right panel with tabs (below), FIRST in the page: its head is the page
+                                     header (h1) + button.oaf-dock__handle (the ribbon, while closed)
+  section.oaf-diagram-view.oaf-canvas__stage   the main component, own scroll, centred in the free space; starts below
+                                     the floating nav button
     .oaf-canvas__tools               floating island at the bottom start: "View as list" / "View diagram" + legend
     .oaf-diagram-view__body > __content > __graph | __outline
-  section.oaf-dock.oaf-dock--drawer  the ONE right panel with tabs (below) + button.oaf-dock__handle (the ribbon)
 ```
-- **The chip is the page header (v1.11, replaces the floating bar).** One `h1` (the agent's name). No back button (the
-  nav drawer's Agents and the browser), no view buttons (the panel's tabs), no meta line. One primary at most (Publish,
-  only with unpublished changes); everything else is in ⋯. Below 600 px it spans the width and wraps: name + ⋯, then
-  autosave + Publish. While the panel is open it never runs under it.
-- **Bar decision (`?variant=`, agent-diagram and agent-edit; `<meta name="oaf-variants" content="chip panel none">`):**
-  `chip` (default) as above; `panel` keeps name + status in the chip and moves autosave, Publish and ⋯ to
-  `.oaf-dock__identity` in the panel head; `none` hides the chip visually (its h1 stays for AT) and puts name, status,
-  autosave, Publish and ⋯ in the panel head. The default is `chip`: the panel starts closed, so only the chip keeps
-  status, save state and Publish discoverable, and the page keeps one visible heading in a stable place.
-- **Stage:** the diagram takes what the chip leaves. The panel does not take a column: the stage pads its end by the
-  panel's width while open (≥ 960 px), so the diagram stays centred and visible beside it, and goes compact; while
-  closed it keeps `--oaf-canvas-ribbon-room` at both ends. Below 600 px the outline is the default (with "View diagram")
-  and the tools island flows at the top of the stage.
+- **On the canvas, only:** the floating nav button (the shell), "View as list" (the tools island) and, while the
+  panel is closed, its ribbon. No chip, no bar, no page header above the canvas (v1.12: the v1.11 identity chip and its
+  `?variant=chip|panel|none` options are gone; old `?variant=` URLs load the same page).
+- **The page header is the panel's head** (`.oaf-dock__identity`, below). The panel comes first in the DOM, so the h1
+  is the first heading and Tab reaches Publish and ⋯ before the diagram.
+- **Stage:** the panel does not take a column: the stage pads its end by the panel's width while open (≥ 960 px), so
+  the diagram stays centred and visible beside it, and goes compact; while closed it keeps `--oaf-canvas-ribbon-room`
+  at both ends. Below 600 px the outline is the default (with "View diagram", beside the nav button) and the sheet's
+  peek sits at the bottom.
 - **Node modes:** every node and facet is a link into the panel: `a.oaf-diagram__open` / `a.oaf-diagram__facet`
   → the Edit tab's field (`#c4-…`) for editors, or → the node's read-only details (`#<P>-d-<key>-title`, a drill-in of
   Chat) for use-only viewers. The run still lights the nodes.
-- **Don't:** add a page header, a bar with view buttons or a meta line above the canvas; open a view as a new page (a
-  run may still open full page from Runs); add a second panel beside it; put the primary inside the panel's head
-  (except `?variant=panel|none`, the options under review).
+- **Don't:** put anything else on the canvas (a chip, a bar with view buttons, a meta line); open a view as a new page
+  (a run may still open full page from Runs); add a second panel beside it; put the primary anywhere but the panel head.
 
 ### Dock parts · `.oaf-dock__*`
 `.oaf-dock` only exists as the right panel (`.oaf-dock.oaf-dock--drawer`); its parts:
-`header.oaf-dock__head` (`[.oaf-dock__identity]` · `.oaf-tabs.oaf-dock__tabs[role=tablist]` · `.oaf-dock__actions`),
+`header.oaf-dock__head` (`.oaf-dock__identity` with `.oaf-dock__actions` in its first row · `.oaf-tabs.oaf-dock__tabs[role=tablist]`),
 `.oaf-dock__content > .oaf-dock__panel[role=tabpanel] > .oaf-dock__view × n`, each view with `.oaf-dock__body` (own
 scroll; `.oaf-dock__tools`, `.oaf-dock__section` blocks; a `.oaf-list` bleeds to the edges, never a card in a card) and
 `.oaf-dock__foot` (`.oaf-composer-dock`: approval dock + composer, never scrolls away). A drill-in view starts with
@@ -596,34 +588,59 @@ state pick it. `p.oaf-dock__suggest[data-suggest=<Edit tab id>]` appears when Ch
 is chosen and the draft has unpublished changes; its button `[data-target-pick="draft"]` picks Draft. It never switches
 by itself. Use-only viewers have no selector.
 
-**Retired:** the side dock (v1.8), `.oaf-dock--pair` (v1.5), the draft's `.oaf-dock__switch` tabs "Edit | Try draft"
-(v1.11), the bar's view switch `.oaf-canvas__views` and the bar `.oaf-canvas__bar` itself (v1.11).
+**Identity · `.oaf-dock__identity`** (v1.12, team decision: the panel variant; the page header). Two rows above the tabs:
+```
+.oaf-dock__identity
+  .oaf-dock__id-row                          row 1 (wraps only when Publish carries a disabled reason)
+    .oaf-dock__heading > h1.oaf-dock__name   the agent's name (text-title, display font; wraps, never an ellipsis)
+                       + .oaf-dock__save     autosave InlineStatus (role=status, caption) under the name; hidden when empty
+    .oaf-dock__publish                       the one primary (Publish), only with something to publish; + its disabled reason
+    .oaf-dock__more                          the ⋯ menu (secondary actions; destructive last)
+    .oaf-dock__actions                       the panel's own: Wide panel · × Close panel · (< 600 px, closed) expand
+  .oaf-dock__status                          row 2: status / version badges ("Published v3", "Unpublished changes",
+                                             "Draft", "Use only")
+```
+- Fits two rows at every width (checked at 960–1920 with the fixtures): row 1 ~300 px, row 2 ~290 px, so the panel
+  widths are 440 / 640 / 336 (TOKENS.md §6d). A longer name wraps inside `.oaf-dock__heading` (it shrinks first).
+- Closed (≥ 600 px): the panel is `visibility: hidden`, but the h1 stays in the accessibility tree (`visibility:
+  visible`, visually hidden), so the page always has its heading; the ribbon carries the essential state.
+- Below 600 px the closed sheet is a **peek**: exactly the identity (name, save state, Publish, ⋯, expand) at the bottom
+  edge; tabs and content hidden. The ⋯ menu opens upward there.
+- The builder: name, Draft / Published v1, save state, Publish (asks through the approval card: hidden while that card
+  is up, so the card's Approve stays the one primary), ⋯ (Edit by hand, Delete draft).
 
-### Right panel · `.oaf-dock.oaf-dock--drawer` + `.oaf-dock__handle` (v1.5; one container v1.7; views v1.8; tabs v1.11)
+**Retired:** the side dock (v1.8), `.oaf-dock--pair` (v1.5), the draft's `.oaf-dock__switch` tabs "Edit | Try draft"
+(v1.11), the bar's view switch `.oaf-canvas__views` and the bar `.oaf-canvas__bar` itself (v1.11), the identity chip
+`.oaf-canvas__chip` (with `.oaf-canvas__title`, `__name`, `__end`, `__more`) and the `?variant=` options (v1.12).
+
+### Right panel · `.oaf-dock.oaf-dock--drawer` + `.oaf-dock__handle` (v1.5; one container v1.7; views v1.8; tabs v1.11; open on entry + identity v1.12)
 **The one right panel** of the agent page, with tabs **Chat · Edit · Runs · Versions** (the builder: Assistant · Edit).
 It **slides over the canvas from the right edge**, full height, instead of taking a column. Tokens:
 `--oaf-canvas-drawer-width` (440 px, narrow, default: icon + label tabs) and `--oaf-canvas-drawer-width-wide` (640 px);
-from 960 to 1279 px both become `--oaf-canvas-panel-width-tight` (320 px: icon-only tabs with a tooltip).
+from 960 to 1279 px both become `--oaf-canvas-panel-width-tight` (v1.12: 336 px: icon-only tabs with a tooltip).
 ```
-section.oaf-dock.oaf-dock--drawer#id[aria-label]  (data-size="wide"; data-closed; data-open-states)
+section.oaf-dock.oaf-dock--drawer#id[aria-label]  (data-size="wide"; data-closed; data-open-states; data-peek-on-entry)
   header.oaf-dock__head
-    [.oaf-dock__identity]  (?variant=panel|none only)
+    .oaf-dock__identity  the page header (above): h1 + save state · Publish · ⋯ · .oaf-dock__actions / badges
     .oaf-tabs.oaf-dock__tabs[role=tablist][aria-label]
       button.oaf-tab[role=tab]#<P>-tab-<key>[aria-controls][aria-selected][tabindex][data-label][data-shortcut="KeyC"]
             [aria-keyshortcuts="Alt+Shift+C"] > .oaf-icon + span.oaf-tab__label     × 4 (viewers: Edit, Versions hidden)
-    .oaf-dock__actions   button[data-drawer-size][aria-pressed] "Wide panel" · a[data-drawer-close] "Close panel" (Esc)
+      (.oaf-dock__actions, in the identity's row 1: button[data-drawer-size][aria-pressed] "Wide panel" ·
+       a.oaf-dock__close[data-drawer-close] "Close panel" (Esc) · button.oaf-dock__expand[data-drawer-open] "Open <tab>" < 600 px)
   .oaf-dock__content
     .oaf-dock__panel[role=tabpanel]#<P>-p-<key>[aria-labelledby]  × 4, all mounted
       .oaf-dock__view#<view>[data-view-states][data-state-target]  × n: the tab's own view, then its drill-ins
 button.oaf-dock__handle[data-drawer-open=id][aria-controls=id][aria-expanded][aria-keyshortcuts]   the ribbon
   > .oaf-icon[data-handle-icon] + span[data-handle-label] + chevron   (the last tab's icon and label)
+  + .oaf-dock__flags > span.oaf-dock__flag.oaf-badge[data-states] × n   v1.12: icon + sr-only "(Unpublished changes)" +
+                                                                     aria-hidden short word ("Unpublished")
 ```
 | State | Look | a11y |
 |---|---|---|
-| closed (entry) | slid out to the right (`visibility: hidden`); the **ribbon** on the right edge, named after the last tab ("Chat" on entry; icon-only at 960–1279) | ribbon `aria-expanded="false"`; × / Esc return focus to the node that opened it, else the ribbon |
-| open, narrow (≥ 600 px) | flush to the right edge, full height, a start border; the stage pads its end so the diagram stays centred | non-modal: no trap; focus to the selected tab (a drill-in: its title) |
+| open, narrow (entry, ≥ 600 px) | flush to the right edge, full height, a start border; its head is the page header; the stage pads its end so the diagram stays centred | non-modal: no trap; focus to the selected tab (a drill-in: its title) |
+| closed (× / Esc / `?drawer=closed`) | slid out to the right (`visibility: hidden`, the h1 kept for AT); the **ribbon** on the right edge, named after the last tab, with **flags** for what must not hide (icon-only at 960–1279) | ribbon `aria-expanded="false"`, its name includes the flags ("Chat (Unpublished changes)"); × / Esc return focus to the node that opened it, else the ribbon |
 | open, wide | 640 px (head toggle, `aria-pressed="true"`, remembered as `oaf.drawer`) | the toggle's name stays "Wide panel" |
-| sheet (< 600 px) | a bottom sheet with the same tabs (full width); closed = the handle as a bar at the bottom | same; no size toggle |
+| sheet (< 600 px) | a bottom sheet with the same tabs (full width), from just under the nav button; closed = its **peek** (the identity at the bottom edge), no ribbon. `data-peek-on-entry` (agent-diagram, agent-anatomy): entering an agent it starts as the peek | expand `aria-expanded`, named "Open <last tab>"; × / Esc focus it; no size toggle |
 - **Tabs:** ←/→ wrap, Home/End; hidden tabs are skipped; each tab keeps its state (all mounted). **Shortcuts:**
   Alt+Shift+C / E / R / V (builder: A) open the panel on that tab, focus on it; never inside a text field, a modal or
   the open nav; matched on the physical key (`e.code`), so Option+Shift on a Mac works too.
@@ -635,12 +652,14 @@ button.oaf-dock__handle[data-drawer-open=id][aria-controls=id][aria-expanded][ar
   ribbon. Esc inside a text field or with a menu open does not close it, except from the field a node opened.
 - **Permissions:** what a person may not do is absent (`data-roles` / viewer states hide the tab and its panel), not
   disabled. Use-only viewers: Chat (no target selector) and Runs (their own runs).
-- **States (mock):** `data-open-states` + a view's `data-view-states` open it on that view; leaving the state closes it
-  (agent-diagram `node-selected`, `run-trace`, `viewer-node`; agent-anatomy `runs`, `versions`). `data-tab-states` on a
+- **States (mock):** `data-open-states` + a view's `data-view-states` open it on that view; leaving the state goes back to
+  the tab's own view, the panel stays open (v1.12) (agent-diagram `node-selected`, `run-trace`, `viewer-node`;
+  agent-anatomy `runs`, `versions`). `data-tab-states` on a
   tab selects it for a state (agent-edit `try` = Chat on Draft).
 - Motion: slides in from the right edge moving left (`duration-enter`), out moving right (`duration-exit`); the ribbon
-  travels with it (arrives moving right after half the exit, leaves moving left as the panel arrives; below 600 px down
-  / up); the diagram glides (FLIP); a tab replacing another crossfades. Instant under `prefers-reduced-motion`.
+  travels with it (arrives moving right after half the exit, leaves moving left as the panel arrives); below 600 px the
+  sheet falls to its peek and rises from it; the diagram glides (FLIP); a tab replacing another crossfades. Instant
+  under `prefers-reduced-motion`.
 - **Don't:** add a second panel beside it; make it modal; disable a tab instead of removing it; put view buttons
   outside it; give a node a settings form separate from the Edit form.
 
@@ -658,12 +677,14 @@ Every keyframe moves with the individual `translate` / `scale` properties, so it
 centring `transform` (sheet, dialog). Under `prefers-reduced-motion` all of it is instant. Tokens and rules: TOKENS.md §6f.
 
 ### Ribbon · `.oaf-dock__handle`
-The closed right panel's tab on the edge (desktop) or bar at the bottom (< 600 px). v1.11: its label and icon
-(`[data-handle-label]`, `[data-handle-icon]`) follow **the selected tab** ("Chat", "Edit", "Runs", "Versions";
-"Assistant" in the builder), never a drill-in, and it reopens that tab (`aria-keyshortcuts` = that tab's shortcut). It
-shows from entry, since the panel starts closed and nothing else opens it (reverses v1.8's hidden-until-first-open).
+The closed right panel's tab on the edge (≥ 600 px; v1.12: below 600 px the sheet's peek replaces the bar). v1.11: its
+label and icon (`[data-handle-label]`, `[data-handle-icon]`) follow **the selected tab** ("Chat", "Edit", "Runs",
+"Versions"; "Assistant" in the builder), never a drill-in, and it reopens that tab (`aria-keyshortcuts` = that tab's
+shortcut). v1.12: the panel is open on entry, so the ribbon shows only after a person closes it (or `?drawer=closed`);
+under its name, **flags** keep the essential state in view (`.oaf-dock__flag`, a badge: pencil "Unpublished" warning,
+hand "Needs you" warning, alert "1 problem" danger; icon + word, never colour alone; the full words are in its name).
 It travels with its panel: `oaf-ribbon-in` (arrives moving right), `[data-leaving]` + `oaf-ribbon-out` (leaves moving
-left as the panel arrives); below 600 px `oaf-ribbon-down-in` / `oaf-ribbon-up-out`. 960–1279 px: icon-only.
+left as the panel arrives). 960–1279 px: icon-only, flags too (their words stay in the name).
 
 ## Added by round v1.8 (Runs, Versions and node settings in the right container)
 

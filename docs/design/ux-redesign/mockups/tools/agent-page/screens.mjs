@@ -6,11 +6,12 @@
 // the draft's Edit | Try draft tabs are gone). Chat replaces Use and Try draft: editors pick "Published v3 | Draft" at
 // its top (remembered; the Draft composer has its own border token and says "To: Draft"); viewers (use-only) have no
 // selector and see only Chat and Runs (their own runs). A node opens Edit on its field (editors) or its read-only details
-// inside Chat (viewers). The ribbon is named after the last tab and reopens it; × / Esc close the whole panel. Entering
-// an agent starts with the panel closed. The floating bar is reduced to an identity chip (agent-diagram and agent-edit
-// also carry the ?variant=panel and ?variant=none options).
+// inside Chat (viewers). The ribbon is named after the last tab and reopens it; × / Esc close the whole panel.
+// v1.12 (team decision: the panel variant adopted): the identity (h1 name, status/version, Unpublished changes, save
+// state), Publish and ⋯ live in the panel head above the tabs; no chip, no ?variant=. The panel starts OPEN on entry
+// (Chat; Edit when the URL or state says so); closed, the ribbon carries flags (Unpublished, Needs you, 1 problem).
 import { writeFileSync } from "node:fs";
-import { ROOT, ORIG, read, between, ctx, vis, roles, variants, ic, badge, rs, diagram, shell, head, foot, chip, identityRow, AGENT_MENU, stage, LIST_SWITCH, panel } from "./lib.mjs";
+import { ROOT, ORIG, read, between, ctx, vis, roles, ic, badge, rs, diagram, shell, head, foot, flag, AGENT_MENU, stage, LIST_SWITCH, panel } from "./lib.mjs";
 import { published, EMPTY, v4Draft } from "./data.mjs";
 
 // vis() and roles() may both hide one element: keep a single `hidden` attribute per tag
@@ -26,7 +27,9 @@ const main = (inner) => `${shell()}
       <main id="main" class="oaf-canvas" tabindex="-1">${inner}
       </main>
     </div>`;
-const VARIANTS_META = `\n  <meta name="oaf-variants" content="chip panel none">`;
+// v1.12: the essential state the closed panel's ribbon keeps in view
+const FLAG_UNPUBLISHED = (states) => flag({ tone: "warning", icon: "pencil", text: "Unpublished", sr: "changes", states });
+const FLAG_NEEDS_YOU = (states) => flag({ tone: "warning", icon: "hand", text: "Needs you", states });
 
 // =====================================================================================================================
 // Shared pieces
@@ -337,7 +340,7 @@ function chatView(P, { selector = "", checked = null, suggest = null, pub, draft
 // D1 · agent-diagram.html — what entering an agent opens (the panel closed: the whole diagram)
 {
   const states = "default draft-changes problem empty node-selected outline viewer viewer-node run-trace";
-  Object.assign(ctx, { def: "default", all: states.split(" "), defRole: "", defVariant: "chip" });
+  Object.assign(ctx, { def: "default", all: states.split(" "), defRole: "" });
   const o = read(`${ORIG}/agent-diagram.html`);
   const VIEWER = "viewer viewer-node";
   const NOT_VIEWER = vis("-viewer -viewer-node");
@@ -355,81 +358,29 @@ function chatView(P, { selector = "", checked = null, suggest = null, pub, draft
             <span class="oaf-badge" data-tone="warning"${vis("draft-changes")}>${ic("pencil")}Unpublished changes</span>
             <span class="oaf-badge"${vis("empty")}>${ic("dot-empty")}Draft</span>
             ${USE_ONLY(VIEWER)}`;
-  const end = `
-            <span role="status">
-              <span class="oaf-inline-status" data-tone="success"${vis("draft-changes")}>${ic("check")}Saved · 5 s ago</span>
-              <span class="oaf-inline-status" data-tone="success"${vis("node-selected")}>${ic("check")}Saved · 2 s ago</span>
-              <span class="oaf-inline-status" data-tone="success"${vis("empty")}>${ic("check")}Saved · 3 s ago</span>
-            </span>
-            <a class="oaf-btn oaf-btn--primary" href="agent-edit.html?state=publish"${vis("draft-changes empty")}>${ic("external")}Publish</a>`;
+  const save = `
+                  <span role="status">
+                    <span class="oaf-inline-status" data-tone="success"${vis("draft-changes")}>${ic("check")}Saved · 5 s ago</span>
+                    <span class="oaf-inline-status" data-tone="success"${vis("node-selected")}>${ic("check")}Saved · 2 s ago</span>
+                    <span class="oaf-inline-status" data-tone="success"${vis("empty")}>${ic("check")}Saved · 3 s ago</span>
+                  </span>`;
+  const publish = `
+                  <a class="oaf-btn oaf-btn--primary" href="agent-edit.html?state=publish"${vis("draft-changes empty")}>${ic("external")}Publish</a>`;
   const more = `
             <div${NOT_VIEWER}>${AGENT_MENU("d1-menu")}
             </div>
             <div${ONLY_VIEWER}>${AGENT_MENU("d1-menu-viewer", { viewer: true })}
             </div>`;
 
-  const html =
-    head({
-      comment: `  D1 · agent-diagram.html — entering an agent opens its diagram on the whole viewport (agent page round, phase 2a;
-  v1.11; proposal §4.5 anatomy, §4.7 diagram, §3.4 autosave, §4.6 errors). Immersive shell: no drawer, only the floating
-  menu button. v1.11: the floating bar is reduced to an identity chip (name + status/version · autosave · Publish · ⋯;
-  no back, no view buttons) and everything else lives in the ONE right panel with tabs Chat · Edit · Runs · Versions,
-  CLOSED on entry: its ribbon on the right edge ("Chat") reopens it on the last tab; Alt+Shift+C / E / R / V open a tab.
-  Selecting a node opens Edit on that node's field (the form IS the settings) and the node stays selected; × or Esc
-  close the whole panel from any tab and focus goes back to the node. Use-only viewers have Chat and Runs (their own)
-  only; a node opens its read-only details inside Chat.
-  ?variant=chip (default, recommended) · panel (autosave, Publish and ⋯ in the panel head; the chip keeps name +
-  status) · none (no chrome on the canvas; everything in the panel head and the nav drawer).
-  States: default (Published v3, panel closed) · draft-changes (vs v3, Publish) · problem (node in error) · empty (a new
-  draft: what "Create" lands on) · node-selected (Edit tab, scrolled to email.send's fields) · outline ("View as list",
-  the accessible alternative; the default below 600 px) · viewer (use-only) · viewer-node (read-only details of
-  email.send) · run-trace (a run drawn on the diagram, its steps in the Runs tab; opened from Runs or from the run page).
-  Generated by tools/agent-page/screens.mjs: edit the generator, not this file.`,
-      title: "Daily news · OAF",
-      state: "default",
-      states,
-      metas: `\n  <meta name="oaf-levels" content="technical">${VARIANTS_META}`,
-      style: DRAFT_STYLE,
-    }) +
-    main(
-      chip({ badges, end, more, opts: true }) +
-        stage({
-          P: "d1",
-          live: true,
-          title: `<span${vis(`-${VIEWER.replace(" ", " -")} -run-trace`)}>Daily news diagram</span><span${vis(VIEWER)}>How Daily news works</span><span${vis("run-trace")}>8:00 AM run on the diagram</span>`,
-          tools: `${LIST_SWITCH("outline")}
-            <p class="oaf-diagram-view__legend"${vis("draft-changes")} data-announce="Draft with 4 changes from Published v3">
-              <span>Compared with Published v3:</span>
-              ${badge("success", "plus", "1 new")}
-              ${badge("warning", "pencil", "2 changed")}
-              ${badge(null, "minus", "1 removed")}
-              <a class="oaf-link" href="#">View changes</a>
-            </p>
-            <p class="oaf-diagram-view__legend"${vis("problem")} data-announce="1 problem: email.send has no access">
-              ${badge("danger", "alert-circle", "1 problem")}
-              <a class="oaf-link" href="#d1-n-email">Go to <code class="oaf-mono">email.send</code></a>
-            </p>
-            <p class="oaf-diagram-view__legend"${vis("empty")}>
-              <span>It can already chat. Add what it needs or</span>
-              <a class="oaf-link" href="builder.html?state=diagram-building">describe it to the assistant</a>
-            </p>
-            <p class="oaf-disabled-reason"${vis(VIEWER)}>${ic("lock")}<span>Use only: you see how it works, not account addresses, credentials or the full instructions. Ask <strong>admin</strong> for edit permission.</span></p>
-            <p class="oaf-diagram-view__legend"${vis("run-trace")}>${ic("versions")}<span>The diagram shows <strong>v2</strong>, the version this run used.</span></p>`,
-          graph: `<div${vis(`-empty -${VIEWER.replace(" ", " -")}`)}>\n${pub.graph}\n</div>\n<div${vis(VIEWER)}>\n${pubV.graph}\n</div>\n<div${vis("empty")}>\n${emp.graph}\n</div>`,
-          outline: `<div${vis(`-empty -${VIEWER.replace(" ", " -")}`)}>\n${pub.outline}\n</div>\n<div${vis(VIEWER)}>\n${pubV.outline}\n</div>\n<div${vis("empty")}>\n${emp.outline}\n</div>`,
-        }) +
-        `
-        <!-- v1.11 the ONE right panel, CLOSED on entry (the whole diagram; the ribbon "Chat" reopens it). node-selected =
-             Edit on email.send's fields (autosave §3.4; removing a safeguard waits for confirmation); run-trace = the
-             run's steps in Runs; viewer-node = a node's read-only details in Chat. -->` +
-        panel({
+  const PANEL_D1 = panel({
           id: "d1-panel",
+          peekOnEntry: true,
           P: "d1",
           label: "Daily news panel",
-          closeHref: "agent-diagram.html",
-          closed: true,
+          closeHref: "agent-diagram.html?drawer=closed",
           openStates: "node-selected run-trace viewer-node",
-          identity: identityRow({ badges, end, more: more.replace(/d1-menu/g, "d1-menu-id") }),
+          identity: { badges, save, publish, more },
+          flags: `${FLAG_UNPUBLISHED("draft-changes")}${flag({ tone: "danger", icon: "alert-circle", text: "1 problem", states: "problem" })}`,
           tabs: [
             {
               ...TAB.chat,
@@ -467,6 +418,59 @@ function chatView(P, { selector = "", checked = null, suggest = null, pub, draft
             },
             { ...TAB.versions, attrs: NOT_VIEWER, views: [versionsView("d1")] },
           ],
+        });
+  const html =
+    head({
+      comment: `  D1 · agent-diagram.html — entering an agent opens its diagram on the whole viewport (agent page round, phase 2a;
+  v1.11–v1.12; proposal §4.5 anatomy, §4.7 diagram, §3.4 autosave, §4.6 errors). Immersive shell: no drawer, only the
+  floating menu button. v1.12: no chip on the canvas; the identity (h1 name · status/version · save state · Publish · ⋯)
+  heads the ONE right panel, above its tabs Chat · Edit · Runs · Versions, and the panel starts OPEN on Chat. × or Esc
+  close it; its ribbon on the right edge (named after the last tab, with a flag for Unpublished changes or a problem)
+  reopens it; Alt+Shift+C / E / R / V open a tab.
+  Selecting a node opens Edit on that node's field (the form IS the settings) and the node stays selected; × or Esc
+  close the whole panel from any tab and focus goes back to the node. Use-only viewers have Chat and Runs (their own)
+  only; a node opens its read-only details inside Chat.
+  States: default (Published v3, panel open on Chat) · draft-changes (vs v3, Publish) · problem (node in error) · empty (a new
+  draft: what "Create" lands on) · node-selected (Edit tab, scrolled to email.send's fields) · outline ("View as list",
+  the accessible alternative; the default below 600 px) · viewer (use-only) · viewer-node (read-only details of
+  email.send) · run-trace (a run drawn on the diagram, its steps in the Runs tab; opened from Runs or from the run page).
+  Generated by tools/agent-page/screens.mjs: edit the generator, not this file.`,
+      title: "Daily news · OAF",
+      state: "default",
+      states,
+      metas: `\n  <meta name="oaf-levels" content="technical">`,
+      style: DRAFT_STYLE,
+    }) +
+    main(
+        `
+        <!-- v1.12 the ONE right panel, OPEN on entry on Chat; its head is the page header (identity, Publish, ⋯).
+             node-selected = Edit on email.send's fields (autosave §3.4; removing a safeguard waits for confirmation);
+             run-trace = the run's steps in Runs; viewer-node = a node's read-only details in Chat. -->` +
+        PANEL_D1 +
+        stage({
+          P: "d1",
+          live: true,
+          title: `<span${vis(`-${VIEWER.replace(" ", " -")} -run-trace`)}>Daily news diagram</span><span${vis(VIEWER)}>How Daily news works</span><span${vis("run-trace")}>8:00 AM run on the diagram</span>`,
+          tools: `${LIST_SWITCH("outline")}
+            <p class="oaf-diagram-view__legend"${vis("draft-changes")} data-announce="Draft with 4 changes from Published v3">
+              <span>Compared with Published v3:</span>
+              ${badge("success", "plus", "1 new")}
+              ${badge("warning", "pencil", "2 changed")}
+              ${badge(null, "minus", "1 removed")}
+              <a class="oaf-link" href="#">View changes</a>
+            </p>
+            <p class="oaf-diagram-view__legend"${vis("problem")} data-announce="1 problem: email.send has no access">
+              ${badge("danger", "alert-circle", "1 problem")}
+              <a class="oaf-link" href="#d1-n-email">Go to <code class="oaf-mono">email.send</code></a>
+            </p>
+            <p class="oaf-diagram-view__legend"${vis("empty")}>
+              <span>It can already chat. Add what it needs or</span>
+              <a class="oaf-link" href="builder.html?state=diagram-building">describe it to the assistant</a>
+            </p>
+            <p class="oaf-disabled-reason"${vis(VIEWER)}>${ic("lock")}<span>Use only: you see how it works, not account addresses, credentials or the full instructions. Ask <strong>admin</strong> for edit permission.</span></p>
+            <p class="oaf-diagram-view__legend"${vis("run-trace")}>${ic("versions")}<span>The diagram shows <strong>v2</strong>, the version this run used.</span></p>`,
+          graph: `<div${vis(`-empty -${VIEWER.replace(" ", " -")}`)}>\n${pub.graph}\n</div>\n<div${vis(VIEWER)}>\n${pubV.graph}\n</div>\n<div${vis("empty")}>\n${emp.graph}\n</div>`,
+          outline: `<div${vis(`-empty -${VIEWER.replace(" ", " -")}`)}>\n${pub.outline}\n</div>\n<div${vis(VIEWER)}>\n${pubV.outline}\n</div>\n<div${vis("empty")}>\n${emp.outline}\n</div>`,
         }),
     ) +
     foot();
@@ -480,7 +484,7 @@ function chatView(P, { selector = "", checked = null, suggest = null, pub, draft
   const seq = between(o, '<meta name="oaf-sequence" content="', '">', { incl: false });
   const states = "starting slow-start queued working needs-you done failed timed-out cancelled";
   const all = [...states.split(" "), ...seq.split(" ").map((p) => p.split(":")[0])];
-  Object.assign(ctx, { def: "starting", all, defRole: "", defVariant: "" });
+  Object.assign(ctx, { def: "starting", all, defRole: "" });
   // editors: a node opens Edit on its field; use-only viewers (?role=viewer): its read-only details inside Chat
   const d = diagram(published("use"), "r1", { mode: "link", href: toField, label: "Daily news diagram, with the run in progress", hint: "Each item opens its settings in the Edit tab." });
   const dv = diagram(published("use"), "r1v", { mode: "link", href: toDetail("r1v"), label: "Daily news diagram, with the run in progress", hint: "Each item opens its details beside the chat." });
@@ -492,53 +496,21 @@ function chatView(P, { selector = "", checked = null, suggest = null, pub, draft
   const details = nodeViews(published("use"), "r1v", { run: true, chat: "r1-v-chat" });
   const d3 = draftSource("v3");
 
-  const html =
-    head({
-      comment: `  R1 · agent-use.html — Chat on Published v3 (agent page round, phase 2a; v1.5 drawer; v1.11 one panel with tabs;
-  proposal §4.1–4.3, §4.5, §4.7): the published agent's diagram on the whole viewport and the unified conversation (one
-  message = one run) in the Chat tab of the ONE right panel, which slides in from the right edge. The diagram is centred
-  in what it leaves free, so as the run advances the nodes it goes through light up: Conversation → Agent → Trusted
-  sources → web_search → output; email.send says "Needs you" while the approval waits above the composer. v1.11: Chat
-  replaces Use and Try draft: editors pick "Published v3 | Draft" at its top (remembered; never switched by itself);
-  use-only viewers (?role=viewer) have no selector and only the Chat and Runs tabs. Editors' nodes open Edit on their
-  field; viewers' nodes open their read-only details inside Chat (what it did in this run). The ribbon is named after
-  the last tab. Below 600 px it is a bottom sheet with the same tabs. ?drawer=closed shows the ribbon, ?drawer=wide the
-  wide panel.
-  States: ?state=starting|slow-start|queued|working|needs-you|done|failed|timed-out|cancelled · ?demo=timeline plays §4.2
-  (internal t-* states) · ?level=technical opens "Technical details" in the failed card. Generated by
-  tools/agent-page/screens.mjs.`,
-      title: "Daily news · Chat · OAF",
-      state: "starting",
-      states,
-      metas: `\n  <meta name="oaf-sequence" content="${seq}">\n  <meta name="oaf-levels" content="technical">\n  <meta name="oaf-roles" content="viewer">`,
-      style: `${DRAFT_STYLE}
-    .r1-thread { margin: 0; }
-    .r1-empty { align-self: center; text-align: center; padding-block: var(--oaf-space-stack-2xl); max-width: var(--oaf-container-sm); }
-    .r1-jump { display: flex; justify-content: center; gap: var(--oaf-space-inline-xs); padding-bottom: var(--oaf-space-stack-sm); }`,
-    }) +
-    main(
-      chip({
-        badges: `${PUB()}
-            ${USE_ONLY(null, "viewer")}`,
-        more: `
-            <div${roles("-viewer")}>${AGENT_MENU("r1-menu")}
-            </div>
-            <div${roles("viewer")}>${AGENT_MENU("r1-menu-viewer", { viewer: true })}
-            </div>`,
-      }) +
-        stage({
-          P: "r1",
-          title: "Daily news diagram, with the run in progress",
-          tools: LIST_SWITCH(),
-          graph: `<div${roles("-viewer")}>\n${d.graph}\n</div>\n<div${roles("viewer")}>\n${dv.graph}\n</div>`,
-          outline: `<div${roles("-viewer")}>\n${d.outline}\n</div>\n<div${roles("viewer")}>\n${dv.outline}\n</div>`,
-        }) +
-        `
-        <!-- Chat (§4.1) in the one right panel. One live region per conversation (mounted empty). -->` +
-        panel({
+  const PANEL_R1 = panel({
           id: "r1-dock",
           P: "r1",
           label: "Daily news panel",
+          closeHref: "agent-use.html?drawer=closed",
+          identity: {
+            badges: `${PUB()}
+                ${USE_ONLY(null, "viewer")}`,
+            more: `
+                  <div${roles("-viewer")}>${AGENT_MENU("r1-menu")}
+                  </div>
+                  <div${roles("viewer")}>${AGENT_MENU("r1-menu-viewer", { viewer: true })}
+                  </div>`,
+          },
+          flags: FLAG_NEEDS_YOU("needs-you"),
           tabs: [
             {
               ...TAB.chat,
@@ -572,6 +544,42 @@ function chatView(P, { selector = "", checked = null, suggest = null, pub, draft
             { ...TAB.runs, views: [runsView("r1", { notViewer: roles("-viewer"), onlyViewer: roles("viewer") })] },
             { ...TAB.versions, attrs: roles("-viewer"), views: [versionsView("r1")] },
           ],
+        });
+  const html =
+    head({
+      comment: `  R1 · agent-use.html — Chat on Published v3 (agent page round, phase 2a; v1.5 drawer; v1.11 one panel with tabs;
+  proposal §4.1–4.3, §4.5, §4.7): the published agent's diagram on the whole viewport and the unified conversation (one
+  message = one run) in the Chat tab of the ONE right panel, which slides in from the right edge. The diagram is centred
+  in what it leaves free, so as the run advances the nodes it goes through light up: Conversation → Agent → Trusted
+  sources → web_search → output; email.send says "Needs you" while the approval waits above the composer. v1.11: Chat
+  replaces Use and Try draft: editors pick "Published v3 | Draft" at its top (remembered; never switched by itself);
+  use-only viewers (?role=viewer) have no selector and only the Chat and Runs tabs. Editors' nodes open Edit on their
+  field; viewers' nodes open their read-only details inside Chat (what it did in this run). The ribbon is named after
+  the last tab. Below 600 px it is a bottom sheet with the same tabs. ?drawer=closed shows the ribbon, ?drawer=wide the
+  wide panel.
+  States: ?state=starting|slow-start|queued|working|needs-you|done|failed|timed-out|cancelled · ?demo=timeline plays §4.2
+  (internal t-* states) · ?level=technical opens "Technical details" in the failed card. Generated by
+  tools/agent-page/screens.mjs.`,
+      title: "Daily news · Chat · OAF",
+      state: "starting",
+      states,
+      metas: `\n  <meta name="oaf-sequence" content="${seq}">\n  <meta name="oaf-levels" content="technical">\n  <meta name="oaf-roles" content="viewer">`,
+      style: `${DRAFT_STYLE}
+    .r1-thread { margin: 0; }
+    .r1-empty { align-self: center; text-align: center; padding-block: var(--oaf-space-stack-2xl); max-width: var(--oaf-container-sm); }
+    .r1-jump { display: flex; justify-content: center; gap: var(--oaf-space-inline-xs); padding-bottom: var(--oaf-space-stack-sm); }`,
+    }) +
+    main(
+        `
+        <!-- Chat (§4.1) in the one right panel, open on entry; its head is the page header. One live region per
+             conversation (mounted empty). -->` +
+        PANEL_R1 +
+        stage({
+          P: "r1",
+          title: "Daily news diagram, with the run in progress",
+          tools: LIST_SWITCH(),
+          graph: `<div${roles("-viewer")}>\n${d.graph}\n</div>\n<div${roles("viewer")}>\n${dv.graph}\n</div>`,
+          outline: `<div${roles("-viewer")}>\n${d.outline}\n</div>\n<div${roles("viewer")}>\n${dv.outline}\n</div>`,
         }),
     ) +
     foot();
@@ -582,7 +590,7 @@ function chatView(P, { selector = "", checked = null, suggest = null, pub, draft
 // C4 · agent-edit.html — Edit: the draft's form in the panel, its changes visible on the diagram
 {
   const states = "saved saving offline conflict lock-lost needs-confirmation publish try";
-  Object.assign(ctx, { def: "saved", all: states.split(" "), defRole: "", defVariant: "chip" });
+  Object.assign(ctx, { def: "saved", all: states.split(" "), defRole: "" });
   // the source page told the agent's first day; this round it is the v3 agent's draft of v4 (= agent-diagram
   // ?state=draft-changes): 3 stories, 3 min limit, new webhook, files.list removed
   const d4 = draftSource("v4");
@@ -623,14 +631,14 @@ function chatView(P, { selector = "", checked = null, suggest = null, pub, draft
     .replace('<a class="oaf-btn oaf-btn--primary" href="agent-edit.html?state=publish" aria-haspopup="dialog">', '<a class="oaf-btn oaf-btn--primary" href="agent-edit.html?state=publish" aria-haspopup="dialog" aria-controls="c4-publish" aria-expanded="false" data-dialog-open="c4-publish">');
   // ?state=try (Chat on Draft) is the saved draft with the other tab: same status and Publish as saved
   const withTry = (h) => h.replaceAll('data-states="saved publish"', 'data-states="saved publish try"').replaceAll('data-states="saved saving publish"', 'data-states="saved saving publish try"');
-  const end = `
-            <!-- Autosave indicator (§3.4): one polite region, always mounted; only the words change. -->
-            ${withTry(status.trim())}
-            <!-- Publish: explicit (§3.3). Disabled states name their reason, next to it. -->${withTry(pubBtns).replace(/<div class="c4-publish"([^>]*)>\s*(<button[^\n]*<\/button>)\s*(<span class="oaf-disabled-reason"[^\n]*<\/span>)\s*<\/div>/g, '<div class="c4-publish"$1>\n                $3\n                $2\n              </div>')}`;
+  const save = `
+                  <!-- Autosave indicator (§3.4): one polite region, always mounted; only the words change. -->
+                  ${withTry(status.trim())}`;
+  const publish = `
+                  <!-- Publish: explicit (§3.3). Disabled states name their reason, next to it. -->${withTry(pubBtns).replace(/<div class="c4-publish"([^>]*)>\s*(<button[^\n]*<\/button>)\s*(<span class="oaf-disabled-reason"[^\n]*<\/span>)\s*<\/div>/g, '<div class="c4-publish"$1>\n                $3\n                $2\n              </div>')}`;
   const badges = `${PUB()}
             <span class="oaf-badge" data-tone="warning">${ic("pencil")}Unpublished changes</span>`;
-  // the identity copy in the panel head (?variant=panel|none): the Publish sheet opener keeps its target (c4-publish)
-  const identity = identityRow({ badges, end, more: AGENT_MENU("c4-menu") }).replaceAll('aria-controls="c4-publish-p"', 'aria-controls="c4-publish"');
+  const identity = { badges, save, publish, more: AGENT_MENU("c4-menu") };
 
   const html =
     head({
@@ -644,14 +652,14 @@ function chatView(P, { selector = "", checked = null, suggest = null, pub, draft
   at its top; entering Chat from Edit with these unpublished changes suggests Draft, never switches by itself. The
   ribbon reopens the last tab and is named after it; × or Esc close the whole panel. Below 600 px it is a bottom sheet.
   ?state=try opens Chat on Draft.
-  ?variant=chip (default, recommended) · panel (autosave, Publish and ⋯ in the panel head) · none (no chrome on the canvas).
+  v1.12: the panel head is the page header (h1 name · status/version · save state · Publish · ⋯ above the tabs); closed,
+  the ribbon keeps an "Unpublished" flag.
   Story: Published v3 with the draft of v4 (the same 4 changes as agent-diagram ?state=draft-changes); Publish creates
   version 4. States: saved · saving · offline · conflict · lock-lost · needs-confirmation · publish · try.
   Generated by tools/agent-page/screens.mjs.`,
       title: "Daily news · Edit · OAF",
       state: "saved",
       states,
-      metas: VARIANTS_META,
       style: `${DRAFT_STYLE}
     .c4-publish { display: flex; align-items: center; flex-wrap: wrap; gap: var(--oaf-space-stack-xs) var(--oaf-space-inline-sm); }
     .c4-save { display: inline-flex; }
@@ -661,16 +669,15 @@ function chatView(P, { selector = "", checked = null, suggest = null, pub, draft
     }`,
     }) +
     main(
-      chip({ badges, end, more: AGENT_MENU("c4-menu"), opts: true }) +
-        stage({ P: "c4", title: "Draft diagram: every saved change shows here", tools: LIST_SWITCH(), graph: d.graph, outline: d.outline }) +
         `
-        <!-- v1.11 the ONE right panel: Chat · Edit · Runs · Versions, open on Edit. -->` +
+        <!-- the ONE right panel: Chat · Edit · Runs · Versions, open on Edit; its head is the page header. -->` +
         panel({
           id: "c4-panel",
           P: "c4",
           label: "Daily news panel",
           closeHref: "agent-edit.html?drawer=closed",
           identity,
+          flags: FLAG_UNPUBLISHED(),
           tabs: [
             {
               ...TAB.chat,
@@ -692,7 +699,8 @@ function chatView(P, { selector = "", checked = null, suggest = null, pub, draft
             { ...TAB.runs, views: [runsView("c4")] },
             { ...TAB.versions, views: [versionsView("c4")] },
           ],
-        }),
+        }) +
+        stage({ P: "c4", title: "Draft diagram: every saved change shows here", tools: LIST_SWITCH(), graph: d.graph, outline: d.outline }),
     ) +
     foot(`
   <!-- ===================== Publish: modal sheet, explained, with checks (§3.3) ===================== -->
@@ -701,10 +709,10 @@ function chatView(P, { selector = "", checked = null, suggest = null, pub, draft
 }
 
 // =====================================================================================================================
-// R3 · agent-anatomy.html — the agent page anatomy: chip, ⋯ menu, the panel's Runs / Versions tabs
+// R3 · agent-anatomy.html — the agent page anatomy: the panel head (identity, ⋯ menu), the panel's Runs / Versions tabs
 {
   const states = "default menu runs versions";
-  Object.assign(ctx, { def: "default", all: states.split(" "), defRole: "", defVariant: "" });
+  Object.assign(ctx, { def: "default", all: states.split(" "), defRole: "" });
   const d = diagram(published(null), "r3", { mode: "link", href: toField, label: "Daily news diagram", hint: "Each item opens its settings in the Edit tab." });
   const dv = diagram(published(null), "r3v", { mode: "link", href: toDetail("r3v"), label: "Daily news diagram", hint: "Each item opens its details." });
   const d3 = draftSource("v3");
@@ -713,53 +721,18 @@ function chatView(P, { selector = "", checked = null, suggest = null, pub, draft
             <div${vis(st)}${roles(role)}>${AGENT_MENU(id, { open, viewer })}
             </div>`;
 
-  const html =
-    head({
-      comment: `  R3 · agent-anatomy.html — the agent page anatomy (agent page round, phase 2a; v1.11; proposal §4.5). The page IS the
-  diagram (immersive, no drawer). v1.11: an identity chip replaces the floating bar (name + status/version · the one
-  primary, Publish, only with unpublished changes · ⋯: Explain, Change with the assistant, Copy, Unpublish; Delete set
-  apart); back is the nav drawer and the browser. Everything else is a tab of the ONE right panel: Chat · Edit · Runs ·
-  Versions (use-only viewers: Chat and Runs). Entering, the panel is closed and its ribbon says "Chat".
-  States: default (entry: panel closed; the mockup notes in the tools island) · menu (⋯ open) · runs (Runs tab: a run
-  opens on the diagram or full page) · versions (Versions tab). ?role=viewer: Chat and Runs only, ⋯ keeps only Explain,
-  nodes open read-only details. Generated by tools/agent-page/screens.mjs.`,
-      title: "Daily news · Anatomy · OAF",
-      state: "default",
-      states,
-      metas: `\n  <meta name="oaf-roles" content="viewer">`,
-      style: `${DRAFT_STYLE}
-    .r3-notes { display: flex; flex-direction: column; gap: var(--oaf-space-stack-sm); padding-inline-start: var(--oaf-space-stack-lg); margin: 0; color: var(--oaf-color-fg-muted); max-width: var(--oaf-container-sm); }`,
-    }) +
-    main(
-      chip({
-        badges: `${PUB()}
-            ${USE_ONLY(null, "viewer")}`,
-        more: moreFor("menu", "-viewer", "r3-menu", true) + moreFor("menu", "viewer", "r3-menu-viewer", true, true) + moreFor("-menu", "-viewer", "r3-menu-2", false) + moreFor("-menu", "viewer", "r3-menu-viewer-2", false, true),
-      }) +
-        stage({
-          P: "r3",
-          title: "Daily news diagram",
-          tools: `${LIST_SWITCH()}
-            <details class="oaf-disclosure"${vis("default")}>
-              <summary>${ic("chevron-right")}Mockup notes · §4.5</summary>
-              <ol class="r3-notes oaf-text-caption">
-                <li>Entering an agent opens its diagram on the whole screen, with no drawer and the panel closed.</li>
-                <li>No floating bar: an identity chip (name, status and version, autosave, Publish only with unpublished changes, ⋯). Back is the nav drawer (Agents) and the browser.</li>
-                <li>ONE right panel with tabs Chat · Edit · Runs · Versions; its ribbon on the right edge is named after the last tab and reopens it. Alt+Shift+C / E / R / V open a tab.</li>
-                <li>Chat replaces Use and Try draft: “Published v3 | Draft” at its top, remembered, never switched by itself.</li>
-                <li>A node opens Edit on its field and stays selected; use-only viewers get its read-only details inside Chat.</li>
-                <li>Use-only viewers see Chat and Runs (their own runs); Edit and Versions are absent.</li>
-              </ol>
-            </details>`,
-          graph: `<div${roles("-viewer")}>\n${d.graph}\n</div>\n<div${roles("viewer")}>\n${dv.graph}\n</div>`,
-          outline: `<div${roles("-viewer")}>\n${d.outline}\n</div>\n<div${roles("viewer")}>\n${dv.outline}\n</div>`,
-        }) +
-        panel({
+  const PANEL_R3 = panel({
           id: "r3-panel",
+          peekOnEntry: true,
           P: "r3",
           label: "Daily news panel",
-          closed: true,
+          closeHref: "agent-anatomy.html?drawer=closed",
           openStates: "runs versions",
+          identity: {
+            badges: `${PUB()}
+                ${USE_ONLY(null, "viewer")}`,
+            more: moreFor("menu", "-viewer", "r3-menu", true) + moreFor("menu", "viewer", "r3-menu-viewer", true, true) + moreFor("-menu", "-viewer", "r3-menu-2", false) + moreFor("-menu", "viewer", "r3-menu-viewer-2", false, true),
+          },
           tabs: [
             {
               ...TAB.chat,
@@ -776,6 +749,43 @@ function chatView(P, { selector = "", checked = null, suggest = null, pub, draft
             { ...TAB.runs, views: [{ ...runsView("r3", { notViewer: roles("-viewer"), onlyViewer: roles("viewer") }), viewStates: "runs" }] },
             { ...TAB.versions, attrs: roles("-viewer"), views: [{ ...versionsView("r3"), viewStates: "versions" }] },
           ],
+        });
+  const html =
+    head({
+      comment: `  R3 · agent-anatomy.html — the agent page anatomy (agent page round, phase 2a; v1.11–v1.12; proposal §4.5). The page IS
+  the diagram (immersive, no drawer) beside the ONE right panel, OPEN on entry (Chat). v1.12: the panel head is the page
+  header: h1 name + status/version · save state · the one primary, Publish, only with unpublished changes · ⋯ (Explain,
+  Change with the assistant, Copy, Unpublish; Delete set apart); then the tabs Chat · Edit · Runs · Versions (use-only
+  viewers: Chat and Runs). Back is the nav drawer and the browser. × / Esc close the panel to its ribbon.
+  States: default (entry: panel open on Chat; the mockup notes in the tools island) · menu (⋯ open) · runs (Runs tab: a run
+  opens on the diagram or full page) · versions (Versions tab). ?role=viewer: Chat and Runs only, ⋯ keeps only Explain,
+  nodes open read-only details. Generated by tools/agent-page/screens.mjs.`,
+      title: "Daily news · Anatomy · OAF",
+      state: "default",
+      states,
+      metas: `\n  <meta name="oaf-roles" content="viewer">`,
+      style: `${DRAFT_STYLE}
+    .r3-notes { display: flex; flex-direction: column; gap: var(--oaf-space-stack-sm); padding-inline-start: var(--oaf-space-stack-lg); margin: 0; color: var(--oaf-color-fg-muted); max-width: var(--oaf-container-sm); }`,
+    }) +
+    main(
+        PANEL_R3 +
+        stage({
+          P: "r3",
+          title: "Daily news diagram",
+          tools: `${LIST_SWITCH()}
+            <details class="oaf-disclosure"${vis("default")}>
+              <summary>${ic("chevron-right")}Mockup notes · §4.5</summary>
+              <ol class="r3-notes oaf-text-caption">
+                <li>Entering an agent opens its diagram, with no nav drawer, beside the right panel, open on Chat.</li>
+                <li>The panel’s head is the page header: name, status and version, save state, Publish only with unpublished changes, ⋯. Nothing floats on the diagram but the nav button and “View as list”. Back is the nav drawer (Agents) and the browser.</li>
+                <li>ONE right panel with tabs Chat · Edit · Runs · Versions. × or Esc close it to a ribbon on the right edge, named after the last tab and flagged when something needs attention (Unpublished, Needs you). Alt+Shift+C / E / R / V open a tab.</li>
+                <li>Chat replaces Use and Try draft: “Published v3 | Draft” at its top, remembered, never switched by itself.</li>
+                <li>A node opens Edit on its field and stays selected; use-only viewers get its read-only details inside Chat.</li>
+                <li>Use-only viewers see Chat and Runs (their own runs); Edit and Versions are absent.</li>
+              </ol>
+            </details>`,
+          graph: `<div${roles("-viewer")}>\n${d.graph}\n</div>\n<div${roles("viewer")}>\n${dv.graph}\n</div>`,
+          outline: `<div${roles("-viewer")}>\n${d.outline}\n</div>\n<div${roles("viewer")}>\n${dv.outline}\n</div>`,
         }),
     ) +
     foot();

@@ -66,9 +66,14 @@
  *                                                skipped, and a hidden selected tab hands over to the first shown)
  *     .oaf-dock__panel[role=tabpanel]            one per tab, all mounted (each keeps its state); holds .oaf-dock__view
  *                                                × n: its own view first, then its drill-ins (a run, a node's details)
- *     [data-drawer-open="<id>"]                  the ribbon: opens it on the selected tab (focus to that tab);
- *                                                aria-expanded on every opener and the ribbon. [data-drawer-tab="<tab
- *                                                id>"] on an opener opens it on that tab
+ *     [data-drawer-open="<id>"]                  the ribbon (and, v1.12, the peek's expand button below 600 px): opens it
+ *                                                on the selected tab (focus to that tab); aria-expanded on every opener
+ *                                                and the ribbon. [data-drawer-tab="<tab id>"] on an opener opens it on
+ *                                                that tab
+ *     .oaf-dock__identity                        (v1.12) the page header inside the panel head (h1, status, save state,
+ *                                                Publish, ⋯). The panel is OPEN on entry; [data-peek-on-entry]: below
+ *                                                600 px it starts closed, i.e. the bottom sheet's peek, whose height
+ *                                                (--_peek on the canvas) is measured from the identity (ResizeObserver)
  *     [role=tab][data-shortcut="KeyC"]           (v1.11) Alt+Shift+<key> (Option+Shift on a Mac) opens the panel on that
  *                                                tab (C Chat, E Edit, R Runs, V Versions; builder A Assistant); never
  *                                                inside a text field, a modal or the open nav. aria-keyshortcuts says it
@@ -81,7 +86,8 @@
  *                                                and Esc works from that field too (not from a composer)
  *     [data-open-states="a b"] on the panel      open in those states, on the .oaf-dock__view whose
  *     [data-view-states="a"] on a view           data-view-states matches ([data-state-target="id"]: marked and scrolled
- *                                                into view); leaving them closes a state-driven view
+ *                                                into view); leaving them goes back to the tab's own view (v1.12: the
+ *                                                panel stays open)
  *     [data-drawer-size]                         wide <-> narrow (data-size="wide", aria-pressed), remembered ("oaf.drawer")
  *     [data-remember="<key>"] > input[data-show]  (v1.11) the Chat target (Published vN | Draft): the checked radio's pane
  *                                                (#id in data-show) shows, the others hide; remembered in localStorage
@@ -114,18 +120,20 @@
  *   .cat-pair                                    (catalogue) shows the block in light and dark side by side
  *   [role=tab][data-tab-states="a b"]            (v1.7) the tab selected in those states (agent-edit: Try draft in
  *                                                ?state=try); otherwise tabs keep what the user picked
- *   .oaf-dock__handle [data-handle-label]        the ribbon's label (and [data-handle-icon]) follow the selected tab
- *                                                (v1.11: named after the last tab; it reopens it). It shows from entry
- *                                                (v1.11: the panel starts closed, and the ribbon is how to open it);
- *                                                as the panel opens it leaves moving left ([data-leaving])
+ *   [data-drawer-open] [data-handle-label]       the ribbon's label (and [data-handle-icon]) follow the selected tab
+ *                                                (v1.11: named after the last tab; it reopens it); it shows whenever the
+ *                                                panel is closed (>= 600 px) and leaves moving left as the panel opens
+ *                                                ([data-leaving]). v1.12: .oaf-dock__flags inside it keep the essential
+ *                                                state in view (data-states like any block)
  *   ?variant=<name> + <meta name="oaf-variants">  (v1.11) design options of one screen, first = the default:
  *   data-variants="a -b"                         shown only in (or except in) those variants, like data-states;
- *   data-look-by-variant="b:hidden-visually"     sets data-look per variant (the chip, visually hidden in ?variant=none)
+ *   data-look-by-variant="b:hidden-visually"     sets data-look per variant. v1.12: no screen has variants any more
+ *                                                (the panel variant was adopted); an old ?variant= URL does nothing
  *
  * Motion (v1.7; TOKENS.md "motion", PATTERNS.md "Motion"). Nothing waits for an animation: state, focus and ARIA change
  * at once, then:
  *   leave(el)     a menu, sheet, dialog or scrim gets [data-leaving] (inert, CSS exit animation) and `hidden` after it
- *   ribbon        (v1.11) the panel's ribbon leaves with the arriving panel ([data-leaving], moving left / up)
+ *   ribbon        (v1.11) the panel's ribbon leaves with the arriving panel ([data-leaving], moving left; none below 600 px)
  *   ghost(el)     a tab panel or last-step line is hidden at once and a visual copy (.oaf-motion-ghost,
  *                 aria-hidden, inert) animates out where it was
  *   glide(fn)     FLIP: the diagram (and the tools island) glide from where they were to where a layout change put
@@ -503,9 +511,11 @@
     const d = el?.closest?.(".oaf-dock--drawer");
     const h = d && handleOf(d);
     const tab = d && selectedTab(d);
-    if (!h || !tab) return;
-    const label = h.querySelector("[data-handle-label]"), icon = h.querySelector("[data-handle-icon]");
-    if (label) label.textContent = tab.dataset.label ?? tab.textContent.trim();
+    if (!tab) return;
+    // the ribbon and (v1.12) the peek's expand button
+    for (const label of document.querySelectorAll(`[data-drawer-open="${d.id}"] [data-handle-label]`)) label.textContent = tab.dataset.label ?? tab.textContent.trim();
+    if (!h) return;
+    const icon = h.querySelector("[data-handle-icon]");
     const iconName = tab.querySelector(".oaf-icon")?.dataset.icon;
     if (icon && iconName) icon.dataset.icon = iconName;
     if (tab.getAttribute("aria-keyshortcuts")) h.setAttribute("aria-keyshortcuts", tab.getAttribute("aria-keyshortcuts"));
@@ -550,7 +560,7 @@
     if (open && h && ribbonWasShown && motionOK()) ribbonLeave(h);
     if (!focus) return;
     if (open) focusInto(d);
-    else (back ?? h)?.focus();
+    else (back ?? (h && shown(h) ? h : d.querySelector(".oaf-dock__expand")))?.focus(); // v1.12: below 600 px, the peek's expand
   }
   // open the panel on a tab (a shortcut, an opener with data-drawer-tab); already open: select it and focus it
   function openTab(d, tab, { opener = null } = {}) {
@@ -575,7 +585,19 @@
     const size = q.get("drawer") === "wide" ? "wide" : q.get("drawer") ? null : savedDrawer;
     if (size === "wide") d.dataset.size = "wide";
     if (q.get("drawer") === "closed") d.setAttribute("data-closed", "");
+    // v1.12: entering an agent on a phone, the sheet starts as its peek (identity + Publish), expandable
+    if (!q.get("drawer") && d.hasAttribute("data-peek-on-entry") && matchMedia("(max-width: 599px)").matches) d.setAttribute("data-closed", "");
     syncDrawer(d);
+    const id = d.querySelector(".oaf-dock__identity");
+    if (id && "ResizeObserver" in window) new ResizeObserver(() => syncPeek(d)).observe(id);
+    syncPeek(d);
+  }
+  // v1.12: the peek of the closed bottom sheet (< 600 px) is as tall as the head's identity (name, status, Publish)
+  function syncPeek(d) {
+    const id = d.querySelector(".oaf-dock__identity");
+    if (!id || !d.parentElement) return;
+    const h = Math.ceil(id.getBoundingClientRect().bottom - d.getBoundingClientRect().top);
+    if (h > 0) d.parentElement.style.setProperty("--_peek", `${h}px`);
   }
   // v1.8: states open the panel on a view (agent-diagram node-selected, run-trace, viewer-node; agent-anatomy runs)
   let drawerState = null;
@@ -591,10 +613,9 @@
         if (t) requestAnimationFrame(() => markTarget(t, { focus: false }));
         if (t) pickNode(d, `#${t.id}`, { user: false }); // v1.10: marked by the state: selected look, static edges
       } else if (!d.hasAttribute("data-closed") && currentView(d)?.dataset.viewStates) {
-        // leaving a state-driven view: back to its tab's own view, and closed
+        // leaving a state-driven view: back to its tab's own view (v1.12: the panel stays open, as on entry)
         const root = viewsIn(currentView(d).parentElement)[0];
         if (root && root !== currentView(d)) showView(d, root);
-        setDrawer(d, false, { focus: false });
       }
     }
   };

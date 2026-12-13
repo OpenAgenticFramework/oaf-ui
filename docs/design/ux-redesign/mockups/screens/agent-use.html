@@ -98,16 +98,17 @@
 
     <div class="oaf-main">
       <main id="main" class="oaf-canvas" tabindex="-1">
-        <!-- v1.11 identity chip (COMPONENTS.md § Canvas): the page header. The floating bar is gone: back = the nav drawer
-             (Agents) and the browser; the views are the right panel's tabs (Chat · Edit · Runs · Versions) -->
-        <header class="oaf-canvas__chip">
-          <div class="oaf-canvas__title">
-            <h1 class="oaf-canvas__name">Daily news</h1>
-            <span class="oaf-badge" data-tone="success"><span class="oaf-icon" data-icon="dot" aria-hidden="true"></span>Published v3</span>
-            <span class="oaf-badge oaf-badge--outline" data-roles="viewer" hidden><span class="oaf-icon" data-icon="eye" aria-hidden="true"></span>Use only</span>
-          </div>
-          <div class="oaf-canvas__more">
-            <div data-roles="-viewer">
+        <!-- Chat (§4.1) in the one right panel, open on entry; its head is the page header. One live region per
+             conversation (mounted empty). -->
+        <section class="oaf-dock oaf-dock--drawer" id="r1-dock" aria-label="Daily news panel">
+          <header class="oaf-dock__head">
+            <div class="oaf-dock__identity">
+              <div class="oaf-dock__id-row">
+                <div class="oaf-dock__heading">
+                  <h1 class="oaf-dock__name">Daily news</h1>
+                </div>
+                <div class="oaf-dock__more">
+                  <div data-roles="-viewer">
           <span class="oaf-menu-anchor">
             <button class="oaf-btn oaf-btn--ghost oaf-btn--icon" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="r1-menu" aria-label="More actions for Daily news"><span class="oaf-icon" data-icon="more" aria-hidden="true"></span></button>
             <div class="oaf-menu" id="r1-menu" role="menu" aria-label="More actions for Daily news" hidden>
@@ -119,678 +120,33 @@
               <button class="oaf-menu__item oaf-menu__item--danger" role="menuitem" type="button"><span class="oaf-icon" data-icon="trash" aria-hidden="true"></span>Delete</button>
             </div>
           </span>
-            </div>
-            <div data-roles="viewer" hidden>
+                  </div>
+                  <div data-roles="viewer" hidden>
           <span class="oaf-menu-anchor">
             <button class="oaf-btn oaf-btn--ghost oaf-btn--icon" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="r1-menu-viewer" aria-label="More actions for Daily news"><span class="oaf-icon" data-icon="more" aria-hidden="true"></span></button>
             <div class="oaf-menu" id="r1-menu-viewer" role="menu" aria-label="More actions for Daily news" hidden>
               <button class="oaf-menu__item" role="menuitem" type="button"><span class="oaf-icon" data-icon="info" aria-hidden="true"></span>Explain</button>
             </div>
           </span>
-            </div>
-          </div>
-        </header>
-        <!-- The main component: the diagram (the outline below 600 px, or with "View as list") -->
-        <section class="oaf-diagram-view oaf-canvas__stage" aria-labelledby="r1-stage-title">
-          <h2 class="oaf-sr-only" id="r1-stage-title">Daily news diagram, with the run in progress</h2>
-          <div class="oaf-canvas__tools">
-            <label class="oaf-switch-row oaf-diagram-view__as-list"><input class="oaf-switch" type="checkbox" role="switch">View as list</label>
-            <label class="oaf-switch-row oaf-diagram-view__as-graph"><input class="oaf-switch" type="checkbox" role="switch">View diagram</label>
-          </div>
-          <div class="oaf-diagram-view__body">
-            <div class="oaf-diagram-view__content">
-              <div class="oaf-diagram-view__graph">
-<div data-roles="-viewer">
-<section class="oaf-diagram" aria-label="Daily news diagram, with the run in progress" data-flow-by-state="starting|slow-start|queued|t-starting|t-slow|t-queued|t-preparing:conv>agent* t-think:conv>agent,agent>know* working|t-working:conv>agent,agent>know,agent>search* t-write:conv>agent,agent>know,agent>search,agent>format*,agent>dest* done|t-done:conv>agent,agent>know,agent>search,agent>format,agent>dest needs-you:conv>agent,agent>know,agent>search,agent>email* failed:conv>agent! timed-out:conv>agent!,agent>know,agent>search cancelled:conv>agent">
-    <p class="oaf-sr-only">Read it left to right: inputs, agent, capabilities and output. Each item opens its settings in the Edit tab.</p>
-    <ol class="oaf-diagram__stages">
-      <li class="oaf-diagram__stage" aria-labelledby="r1-st-inputs">
-        <h3 class="oaf-diagram__stage-title" id="r1-st-inputs"><span class="oaf-sr-only">1 of 4: </span>Inputs <span class="oaf-diagram__stage-count">4</span></h3>
-        <ol class="oaf-diagram__nodes">
-          <li class="oaf-diagram__slot" data-node="conv">
-            <div class="oaf-diagram__node" data-status="succeeded" data-status-by-state="t-ready:none t-sending:none">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="conversation" aria-hidden="true"></span></span>
-              <span class="oaf-diagram__body">
-                <a class="oaf-diagram__open" href="#c4-triggers" id="r1-n-conv">Conversation</a>
-                <span class="oaf-diagram__kind">In Use · anyone allowed to use it</span>
-                <span class="oaf-diagram__meta"><span class="oaf-diagram__step" data-states="starting slow-start queued t-starting t-slow t-queued t-preparing t-think working t-working t-write done t-done needs-you failed timed-out cancelled"><span class="oaf-sr-only">Step </span>1</span></span><span class="oaf-diagram__note" data-states="starting slow-start queued t-starting t-slow t-queued t-preparing t-think working t-working t-write done t-done needs-you failed timed-out cancelled">Your message started this run.</span>
-              </span>
-            </div>
-          </li>
-          <li class="oaf-diagram__slot" data-node="sched">
-            <div class="oaf-diagram__node" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="clock" aria-hidden="true"></span></span>
-              <span class="oaf-diagram__body">
-                <a class="oaf-diagram__open" href="#c4-triggers" id="r1-n-sched">Every day at 8:00 AM</a>
-                <span class="oaf-diagram__kind">Schedule · Europe/Madrid</span>
-                <span class="oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></span>
-              </span>
-            </div>
-          </li>
-          <li class="oaf-diagram__slot" data-node="api">
-            <div class="oaf-diagram__node" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="code" aria-hidden="true"></span></span>
-              <span class="oaf-diagram__body">
-                <a class="oaf-diagram__open" href="#c4-triggers" id="r1-n-api">From code</a>
-                <span class="oaf-diagram__kind">API · <code class="oaf-mono">startRun</code></span>
-                <span class="oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></span>
-              </span>
-            </div>
-          </li>
-          <li class="oaf-diagram__slot" data-node="wf">
-            <div class="oaf-diagram__node" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="workflow" aria-hidden="true"></span></span>
-              <span class="oaf-diagram__body">
-                <a class="oaf-diagram__open" href="#c4-triggers" id="r1-n-wf">Weekly newsletter</a>
-                <span class="oaf-diagram__kind">Workflow that calls it · on Mondays</span>
-                <span class="oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></span>
-              </span>
-            </div>
-          </li>
-        </ol>
-      </li>
-      <li class="oaf-diagram__stage" aria-labelledby="r1-st-agent">
-        <h3 class="oaf-diagram__stage-title" id="r1-st-agent"><span class="oaf-sr-only">2 of 4: </span>Agent </h3>
-        <ol class="oaf-diagram__nodes">
-          <li class="oaf-diagram__slot" data-node="agent">
-            <div class="oaf-diagram__node oaf-diagram__node--agent" data-status-by-state="working:running done:succeeded failed:failed timed-out:failed t-preparing:running t-think:running t-working:running t-write:running t-done:succeeded">
-              <div class="oaf-diagram__head">
-                <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span></span>
-                <span class="oaf-diagram__body">
-                  <a class="oaf-diagram__open" href="#c4-name" id="r1-n-agent">Daily news</a>
-                  <span class="oaf-diagram__kind">Agent</span>
-                  <span class="oaf-diagram__meta"><span class="oaf-diagram__step" data-states="t-preparing t-think working t-working t-write done t-done needs-you failed timed-out" hidden><span class="oaf-sr-only">Step </span>2</span><span class="oaf-diagram__step" data-states="t-think working t-working t-write done t-done needs-you failed timed-out" hidden><span class="oaf-sr-only">Step </span>3</span><span class="oaf-diagram__step" data-states="done t-done needs-you timed-out" hidden><span class="oaf-sr-only">Step </span>5</span><span class="oaf-run-status" data-status="running" data-states="t-preparing t-think working t-working t-write" hidden><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span>Working</span><span class="oaf-run-status" data-status="succeeded" data-states="done t-done" hidden><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Done · 18 s</span><span class="oaf-run-status" data-status="failed" data-states="failed" hidden><span class="oaf-icon" data-icon="circle-x" aria-hidden="true"></span>Failed</span><span class="oaf-run-status" data-status="timed-out" data-states="timed-out" hidden><span class="oaf-icon" data-icon="clock-x" aria-hidden="true"></span>Timed out</span><span class="oaf-run-status" data-status="cancelled" data-states="cancelled" hidden><span class="oaf-icon" data-icon="ban" aria-hidden="true"></span>Cancelled</span></span>
-                </span>
+                  </div>
+                </div>
+                <div class="oaf-dock__actions">
+                  <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm" type="button" data-drawer-size aria-pressed="false" aria-label="Wide panel"><span class="oaf-icon" data-icon="maximize" aria-hidden="true"></span></button>
+                  <a class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm oaf-dock__close" href="agent-use.html?drawer=closed" data-drawer-close aria-label="Close panel" aria-keyshortcuts="Escape"><span class="oaf-icon" data-icon="x" aria-hidden="true"></span></a>
+                  <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm oaf-dock__expand" type="button" data-drawer-open="r1-dock" aria-controls="r1-dock" aria-expanded="true"><span class="oaf-sr-only">Open </span><span class="oaf-sr-only" data-handle-label>Chat</span><span class="oaf-icon" data-icon="chevron-down" aria-hidden="true"></span></button>
+                </div>
               </div>
-              <ul class="oaf-diagram__facets" aria-label="Agent parts">
-                <li><a class="oaf-diagram__facet" href="#c4-instr" id="r1-f-instr"><span class="oaf-icon" data-icon="file-text" aria-hidden="true"></span>
-                  <span class="oaf-diagram__facet-text"><span class="oaf-diagram__facet-label">Instructions</span><span class="oaf-diagram__facet-value">Tech editor · 5 rules</span></span>
-                  <span class="oaf-diagram__meta"></span></a></li>
-                <li><a class="oaf-diagram__facet" href="#c4-model" id="r1-f-model" data-status-by-state="failed:failed"><span class="oaf-icon" data-icon="model" aria-hidden="true"></span>
-                  <span class="oaf-diagram__facet-text"><span class="oaf-diagram__facet-label">Model</span><span class="oaf-diagram__facet-value">gpt-x (Acme default)</span></span>
-                  <span class="oaf-diagram__meta"></span><span class="oaf-diagram__note" data-states="failed" hidden>The provider did not respond.</span></a></li>
-                <li><a class="oaf-diagram__facet" href="#c4-mem" id="r1-f-memory"><span class="oaf-icon" data-icon="memory" aria-hidden="true"></span>
-                  <span class="oaf-diagram__facet-text"><span class="oaf-diagram__facet-label">Memory</span><span class="oaf-diagram__facet-value">No memory</span></span>
-                  <span class="oaf-diagram__meta"></span></a></li>
-                <li><a class="oaf-diagram__facet" href="#c4-adv" id="r1-f-limits" data-status-by-state="timed-out:failed"><span class="oaf-icon" data-icon="gauge" aria-hidden="true"></span>
-                  <span class="oaf-diagram__facet-text"><span class="oaf-diagram__facet-label">Limits</span><span class="oaf-diagram__facet-value">5 min · 20 steps per run</span></span>
-                  <span class="oaf-diagram__meta"></span><span class="oaf-diagram__note" data-states="timed-out" hidden>Reached the 5-minute limit.</span></a></li>
-              </ul>
-            </div>
-          </li>
-        </ol>
-      </li>
-      <li class="oaf-diagram__stage" aria-labelledby="r1-st-caps">
-        <h3 class="oaf-diagram__stage-title" id="r1-st-caps"><span class="oaf-sr-only">3 of 4: </span>Capabilities <span class="oaf-diagram__stage-count">5</span></h3>
-        <ol class="oaf-diagram__nodes">
-          <li class="oaf-diagram__slot" data-node="search">
-            <div class="oaf-diagram__node" data-status-by-state="working:running needs-you:succeeded done:succeeded timed-out:succeeded t-working:running t-write:succeeded t-done:succeeded">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="tool" aria-hidden="true"></span></span>
-              <span class="oaf-diagram__body">
-                <a class="oaf-diagram__open" href="#c4-t-search" id="r1-n-search"><code class="oaf-mono">web_search</code></a>
-                <span class="oaf-diagram__kind">Tool · read-only</span>
-                <span class="oaf-diagram__meta"><span class="oaf-diagram__step" data-states="working t-working t-write done t-done needs-you timed-out" hidden><span class="oaf-sr-only">Step </span>4</span><span class="oaf-run-status" data-status="running" data-states="working t-working" hidden><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span>Using…</span><span class="oaf-run-status" data-status="succeeded" data-states="t-write done t-done needs-you timed-out" hidden><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Done · 8.7 s</span></span><span class="oaf-diagram__note" data-states="t-write done t-done needs-you" hidden>6 searches.</span><span class="oaf-diagram__note" data-states="timed-out" hidden>23 searches.</span>
-              </span>
-            </div>
-          </li>
-          <li class="oaf-diagram__slot" data-node="know">
-            <div class="oaf-diagram__node" data-status-by-state="working:succeeded needs-you:succeeded done:succeeded timed-out:succeeded t-think:succeeded t-working:succeeded t-write:succeeded t-done:succeeded">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="book" aria-hidden="true"></span></span>
-              <span class="oaf-diagram__body">
-                <a class="oaf-diagram__open" href="#c4-instr" id="r1-n-know">Trusted sources</a>
-                <span class="oaf-diagram__kind">Knowledge · 11 outlets · goes in the instructions</span>
-                <span class="oaf-diagram__meta"><span class="oaf-diagram__step" data-states="t-think working t-working t-write done t-done needs-you timed-out" hidden><span class="oaf-sr-only">Step </span>3</span></span>
-              </span>
-            </div>
-          </li>
-          <li class="oaf-diagram__slot" data-node="files">
-            <div class="oaf-diagram__node" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="file" aria-hidden="true"></span></span>
-              <span class="oaf-diagram__body">
-                <a class="oaf-diagram__open" href="#c4-t-files" id="r1-n-files"><code class="oaf-mono">files.list</code></a>
-                <span class="oaf-diagram__kind">Tool · read-only</span><span class="oaf-diagram__account"><span class="oaf-icon" data-icon="connections" aria-hidden="true"></span><span><span class="oaf-sr-only">Account: </span>Acme files</span></span>
-                <span class="oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></span>
-              </span>
-            </div>
-          </li>
-          <li class="oaf-diagram__slot" data-node="email">
-            <div class="oaf-diagram__node" data-status-by-state="needs-you:waiting done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="mail" aria-hidden="true"></span></span>
-              <span class="oaf-diagram__body">
-                <a class="oaf-diagram__open" href="#c4-t-email" id="r1-n-email"><code class="oaf-mono">email.send</code></a>
-                <span class="oaf-diagram__kind">Tool · sends email</span><span class="oaf-diagram__account"><span class="oaf-icon" data-icon="connections" aria-hidden="true"></span><span><span class="oaf-sr-only">Account: </span><span data-states="-viewer -viewer-node" data-roles="-viewer">Acme mail · team@acme.com</span><span data-states="viewer viewer-node" hidden>Email · Acme account</span><span data-states="-viewer -viewer-node" data-roles="viewer" hidden>Email · Acme account</span></span></span>
-                <span class="oaf-diagram__meta"><span class="oaf-diagram__step" data-states="needs-you" hidden><span class="oaf-sr-only">Step </span>6</span><span class="oaf-badge oaf-badge--outline"><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span>Needs approval</span><span class="oaf-run-status" data-status="waiting" data-states="needs-you" hidden><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span>Needs you</span><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></span>
-              </span>
-            </div>
-          </li>
-          <li class="oaf-diagram__slot" data-node="child">
-            <div class="oaf-diagram__node" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span></span>
-              <span class="oaf-diagram__body">
-                <a class="oaf-diagram__open" href="#c4-t-child" id="r1-n-child">Research a topic</a>
-                <span class="oaf-diagram__kind">Sub-agent · Published v1</span>
-                <span class="oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></span>
-              </span>
-            </div>
-          </li>
-        </ol>
-      </li>
-      <li class="oaf-diagram__stage" aria-labelledby="r1-st-outputs">
-        <h3 class="oaf-diagram__stage-title" id="r1-st-outputs"><span class="oaf-sr-only">4 of 4: </span>Output <span class="oaf-diagram__stage-count">2</span></h3>
-        <ol class="oaf-diagram__nodes">
-          <li class="oaf-diagram__slot" data-node="format">
-            <div class="oaf-diagram__node" data-status-by-state="done:succeeded failed:unused timed-out:unused cancelled:unused t-done:succeeded">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="file-text" aria-hidden="true"></span></span>
-              <span class="oaf-diagram__body">
-                <a class="oaf-diagram__open" href="#c4-adv" id="r1-n-format">Formatted text</a>
-                <span class="oaf-diagram__kind">Format · markdown</span>
-                <span class="oaf-diagram__meta"><span class="oaf-badge" data-states="failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not reached</span></span>
-              </span>
-            </div>
-          </li>
-          <li class="oaf-diagram__slot" data-node="dest">
-            <div class="oaf-diagram__node" data-status-by-state="done:succeeded failed:unused timed-out:unused cancelled:unused t-done:succeeded">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="send" aria-hidden="true"></span></span>
-              <span class="oaf-diagram__body">
-                <a class="oaf-diagram__open" href="#c4-adv" id="r1-n-dest">Replies to the sender</a>
-                <span class="oaf-diagram__kind">Destination · conversation, API or workflow</span>
-                <span class="oaf-diagram__meta"><span class="oaf-run-status" data-status="succeeded" data-states="done t-done" hidden><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Answered</span><span class="oaf-badge" data-states="failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not reached</span></span>
-              </span>
-            </div>
-          </li>
-        </ol>
-      </li>
-    </ol>
-  </section>
-</div>
-<div data-roles="viewer" hidden>
-<section class="oaf-diagram" aria-label="Daily news diagram, with the run in progress" data-flow-by-state="starting|slow-start|queued|t-starting|t-slow|t-queued|t-preparing:conv>agent* t-think:conv>agent,agent>know* working|t-working:conv>agent,agent>know,agent>search* t-write:conv>agent,agent>know,agent>search,agent>format*,agent>dest* done|t-done:conv>agent,agent>know,agent>search,agent>format,agent>dest needs-you:conv>agent,agent>know,agent>search,agent>email* failed:conv>agent! timed-out:conv>agent!,agent>know,agent>search cancelled:conv>agent">
-    <p class="oaf-sr-only">Read it left to right: inputs, agent, capabilities and output. Each item opens its details beside the chat.</p>
-    <ol class="oaf-diagram__stages">
-      <li class="oaf-diagram__stage" aria-labelledby="r1v-st-inputs">
-        <h3 class="oaf-diagram__stage-title" id="r1v-st-inputs"><span class="oaf-sr-only">1 of 4: </span>Inputs <span class="oaf-diagram__stage-count">4</span></h3>
-        <ol class="oaf-diagram__nodes">
-          <li class="oaf-diagram__slot" data-node="conv">
-            <div class="oaf-diagram__node" data-status="succeeded" data-status-by-state="t-ready:none t-sending:none">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="conversation" aria-hidden="true"></span></span>
-              <span class="oaf-diagram__body">
-                <a class="oaf-diagram__open" href="#r1v-d-conv-title" id="r1v-n-conv">Conversation</a>
-                <span class="oaf-diagram__kind">In Use · anyone allowed to use it</span>
-                <span class="oaf-diagram__meta"><span class="oaf-diagram__step" data-states="starting slow-start queued t-starting t-slow t-queued t-preparing t-think working t-working t-write done t-done needs-you failed timed-out cancelled"><span class="oaf-sr-only">Step </span>1</span></span><span class="oaf-diagram__note" data-states="starting slow-start queued t-starting t-slow t-queued t-preparing t-think working t-working t-write done t-done needs-you failed timed-out cancelled">Your message started this run.</span>
-              </span>
-            </div>
-          </li>
-          <li class="oaf-diagram__slot" data-node="sched">
-            <div class="oaf-diagram__node" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="clock" aria-hidden="true"></span></span>
-              <span class="oaf-diagram__body">
-                <a class="oaf-diagram__open" href="#r1v-d-sched-title" id="r1v-n-sched">Every day at 8:00 AM</a>
-                <span class="oaf-diagram__kind">Schedule · Europe/Madrid</span>
-                <span class="oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></span>
-              </span>
-            </div>
-          </li>
-          <li class="oaf-diagram__slot" data-node="api">
-            <div class="oaf-diagram__node" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="code" aria-hidden="true"></span></span>
-              <span class="oaf-diagram__body">
-                <a class="oaf-diagram__open" href="#r1v-d-api-title" id="r1v-n-api">From code</a>
-                <span class="oaf-diagram__kind">API · <code class="oaf-mono">startRun</code></span>
-                <span class="oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></span>
-              </span>
-            </div>
-          </li>
-          <li class="oaf-diagram__slot" data-node="wf">
-            <div class="oaf-diagram__node" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="workflow" aria-hidden="true"></span></span>
-              <span class="oaf-diagram__body">
-                <a class="oaf-diagram__open" href="#r1v-d-wf-title" id="r1v-n-wf">Weekly newsletter</a>
-                <span class="oaf-diagram__kind">Workflow that calls it · on Mondays</span>
-                <span class="oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></span>
-              </span>
-            </div>
-          </li>
-        </ol>
-      </li>
-      <li class="oaf-diagram__stage" aria-labelledby="r1v-st-agent">
-        <h3 class="oaf-diagram__stage-title" id="r1v-st-agent"><span class="oaf-sr-only">2 of 4: </span>Agent </h3>
-        <ol class="oaf-diagram__nodes">
-          <li class="oaf-diagram__slot" data-node="agent">
-            <div class="oaf-diagram__node oaf-diagram__node--agent" data-status-by-state="working:running done:succeeded failed:failed timed-out:failed t-preparing:running t-think:running t-working:running t-write:running t-done:succeeded">
-              <div class="oaf-diagram__head">
-                <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span></span>
-                <span class="oaf-diagram__body">
-                  <a class="oaf-diagram__open" href="#r1v-d-agent-title" id="r1v-n-agent">Daily news</a>
-                  <span class="oaf-diagram__kind">Agent</span>
-                  <span class="oaf-diagram__meta"><span class="oaf-diagram__step" data-states="t-preparing t-think working t-working t-write done t-done needs-you failed timed-out" hidden><span class="oaf-sr-only">Step </span>2</span><span class="oaf-diagram__step" data-states="t-think working t-working t-write done t-done needs-you failed timed-out" hidden><span class="oaf-sr-only">Step </span>3</span><span class="oaf-diagram__step" data-states="done t-done needs-you timed-out" hidden><span class="oaf-sr-only">Step </span>5</span><span class="oaf-run-status" data-status="running" data-states="t-preparing t-think working t-working t-write" hidden><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span>Working</span><span class="oaf-run-status" data-status="succeeded" data-states="done t-done" hidden><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Done · 18 s</span><span class="oaf-run-status" data-status="failed" data-states="failed" hidden><span class="oaf-icon" data-icon="circle-x" aria-hidden="true"></span>Failed</span><span class="oaf-run-status" data-status="timed-out" data-states="timed-out" hidden><span class="oaf-icon" data-icon="clock-x" aria-hidden="true"></span>Timed out</span><span class="oaf-run-status" data-status="cancelled" data-states="cancelled" hidden><span class="oaf-icon" data-icon="ban" aria-hidden="true"></span>Cancelled</span></span>
-                </span>
-              </div>
-              <ul class="oaf-diagram__facets" aria-label="Agent parts">
-                <li><a class="oaf-diagram__facet" href="#r1v-d-instr-title" id="r1v-f-instr"><span class="oaf-icon" data-icon="file-text" aria-hidden="true"></span>
-                  <span class="oaf-diagram__facet-text"><span class="oaf-diagram__facet-label">Instructions</span><span class="oaf-diagram__facet-value">Tech editor · 5 rules</span></span>
-                  <span class="oaf-diagram__meta"></span></a></li>
-                <li><a class="oaf-diagram__facet" href="#r1v-d-model-title" id="r1v-f-model" data-status-by-state="failed:failed"><span class="oaf-icon" data-icon="model" aria-hidden="true"></span>
-                  <span class="oaf-diagram__facet-text"><span class="oaf-diagram__facet-label">Model</span><span class="oaf-diagram__facet-value">gpt-x (Acme default)</span></span>
-                  <span class="oaf-diagram__meta"></span><span class="oaf-diagram__note" data-states="failed" hidden>The provider did not respond.</span></a></li>
-                <li><a class="oaf-diagram__facet" href="#r1v-d-memory-title" id="r1v-f-memory"><span class="oaf-icon" data-icon="memory" aria-hidden="true"></span>
-                  <span class="oaf-diagram__facet-text"><span class="oaf-diagram__facet-label">Memory</span><span class="oaf-diagram__facet-value">No memory</span></span>
-                  <span class="oaf-diagram__meta"></span></a></li>
-                <li><a class="oaf-diagram__facet" href="#r1v-d-limits-title" id="r1v-f-limits" data-status-by-state="timed-out:failed"><span class="oaf-icon" data-icon="gauge" aria-hidden="true"></span>
-                  <span class="oaf-diagram__facet-text"><span class="oaf-diagram__facet-label">Limits</span><span class="oaf-diagram__facet-value">5 min · 20 steps per run</span></span>
-                  <span class="oaf-diagram__meta"></span><span class="oaf-diagram__note" data-states="timed-out" hidden>Reached the 5-minute limit.</span></a></li>
-              </ul>
-            </div>
-          </li>
-        </ol>
-      </li>
-      <li class="oaf-diagram__stage" aria-labelledby="r1v-st-caps">
-        <h3 class="oaf-diagram__stage-title" id="r1v-st-caps"><span class="oaf-sr-only">3 of 4: </span>Capabilities <span class="oaf-diagram__stage-count">5</span></h3>
-        <ol class="oaf-diagram__nodes">
-          <li class="oaf-diagram__slot" data-node="search">
-            <div class="oaf-diagram__node" data-status-by-state="working:running needs-you:succeeded done:succeeded timed-out:succeeded t-working:running t-write:succeeded t-done:succeeded">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="tool" aria-hidden="true"></span></span>
-              <span class="oaf-diagram__body">
-                <a class="oaf-diagram__open" href="#r1v-d-search-title" id="r1v-n-search"><code class="oaf-mono">web_search</code></a>
-                <span class="oaf-diagram__kind">Tool · read-only</span>
-                <span class="oaf-diagram__meta"><span class="oaf-diagram__step" data-states="working t-working t-write done t-done needs-you timed-out" hidden><span class="oaf-sr-only">Step </span>4</span><span class="oaf-run-status" data-status="running" data-states="working t-working" hidden><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span>Using…</span><span class="oaf-run-status" data-status="succeeded" data-states="t-write done t-done needs-you timed-out" hidden><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Done · 8.7 s</span></span><span class="oaf-diagram__note" data-states="t-write done t-done needs-you" hidden>6 searches.</span><span class="oaf-diagram__note" data-states="timed-out" hidden>23 searches.</span>
-              </span>
-            </div>
-          </li>
-          <li class="oaf-diagram__slot" data-node="know">
-            <div class="oaf-diagram__node" data-status-by-state="working:succeeded needs-you:succeeded done:succeeded timed-out:succeeded t-think:succeeded t-working:succeeded t-write:succeeded t-done:succeeded">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="book" aria-hidden="true"></span></span>
-              <span class="oaf-diagram__body">
-                <a class="oaf-diagram__open" href="#r1v-d-know-title" id="r1v-n-know">Trusted sources</a>
-                <span class="oaf-diagram__kind">Knowledge · 11 outlets · goes in the instructions</span>
-                <span class="oaf-diagram__meta"><span class="oaf-diagram__step" data-states="t-think working t-working t-write done t-done needs-you timed-out" hidden><span class="oaf-sr-only">Step </span>3</span></span>
-              </span>
-            </div>
-          </li>
-          <li class="oaf-diagram__slot" data-node="files">
-            <div class="oaf-diagram__node" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="file" aria-hidden="true"></span></span>
-              <span class="oaf-diagram__body">
-                <a class="oaf-diagram__open" href="#r1v-d-files-title" id="r1v-n-files"><code class="oaf-mono">files.list</code></a>
-                <span class="oaf-diagram__kind">Tool · read-only</span><span class="oaf-diagram__account"><span class="oaf-icon" data-icon="connections" aria-hidden="true"></span><span><span class="oaf-sr-only">Account: </span>Acme files</span></span>
-                <span class="oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></span>
-              </span>
-            </div>
-          </li>
-          <li class="oaf-diagram__slot" data-node="email">
-            <div class="oaf-diagram__node" data-status-by-state="needs-you:waiting done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="mail" aria-hidden="true"></span></span>
-              <span class="oaf-diagram__body">
-                <a class="oaf-diagram__open" href="#r1v-d-email-title" id="r1v-n-email"><code class="oaf-mono">email.send</code></a>
-                <span class="oaf-diagram__kind">Tool · sends email</span><span class="oaf-diagram__account"><span class="oaf-icon" data-icon="connections" aria-hidden="true"></span><span><span class="oaf-sr-only">Account: </span><span data-states="-viewer -viewer-node" data-roles="-viewer">Acme mail · team@acme.com</span><span data-states="viewer viewer-node" hidden>Email · Acme account</span><span data-states="-viewer -viewer-node" data-roles="viewer" hidden>Email · Acme account</span></span></span>
-                <span class="oaf-diagram__meta"><span class="oaf-diagram__step" data-states="needs-you" hidden><span class="oaf-sr-only">Step </span>6</span><span class="oaf-badge oaf-badge--outline"><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span>Needs approval</span><span class="oaf-run-status" data-status="waiting" data-states="needs-you" hidden><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span>Needs you</span><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></span>
-              </span>
-            </div>
-          </li>
-          <li class="oaf-diagram__slot" data-node="child">
-            <div class="oaf-diagram__node" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span></span>
-              <span class="oaf-diagram__body">
-                <a class="oaf-diagram__open" href="#r1v-d-child-title" id="r1v-n-child">Research a topic</a>
-                <span class="oaf-diagram__kind">Sub-agent · Published v1</span>
-                <span class="oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></span>
-              </span>
-            </div>
-          </li>
-        </ol>
-      </li>
-      <li class="oaf-diagram__stage" aria-labelledby="r1v-st-outputs">
-        <h3 class="oaf-diagram__stage-title" id="r1v-st-outputs"><span class="oaf-sr-only">4 of 4: </span>Output <span class="oaf-diagram__stage-count">2</span></h3>
-        <ol class="oaf-diagram__nodes">
-          <li class="oaf-diagram__slot" data-node="format">
-            <div class="oaf-diagram__node" data-status-by-state="done:succeeded failed:unused timed-out:unused cancelled:unused t-done:succeeded">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="file-text" aria-hidden="true"></span></span>
-              <span class="oaf-diagram__body">
-                <a class="oaf-diagram__open" href="#r1v-d-format-title" id="r1v-n-format">Formatted text</a>
-                <span class="oaf-diagram__kind">Format · markdown</span>
-                <span class="oaf-diagram__meta"><span class="oaf-badge" data-states="failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not reached</span></span>
-              </span>
-            </div>
-          </li>
-          <li class="oaf-diagram__slot" data-node="dest">
-            <div class="oaf-diagram__node" data-status-by-state="done:succeeded failed:unused timed-out:unused cancelled:unused t-done:succeeded">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="send" aria-hidden="true"></span></span>
-              <span class="oaf-diagram__body">
-                <a class="oaf-diagram__open" href="#r1v-d-dest-title" id="r1v-n-dest">Replies to the sender</a>
-                <span class="oaf-diagram__kind">Destination · conversation, API or workflow</span>
-                <span class="oaf-diagram__meta"><span class="oaf-run-status" data-status="succeeded" data-states="done t-done" hidden><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Answered</span><span class="oaf-badge" data-states="failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not reached</span></span>
-              </span>
-            </div>
-          </li>
-        </ol>
-      </li>
-    </ol>
-  </section>
-</div>
-              </div>
-              <div class="oaf-diagram-view__outline">
-<div data-roles="-viewer">
-<div class="oaf-diagram-outline">
-        <p class="oaf-diagram-outline__flow">The flow goes in this order: an input starts the agent, the agent uses its capabilities, and the answer goes to the output.</p>
-        <section class="oaf-diagram-outline__stage" aria-labelledby="r1-ol-inputs">
-          <h3 class="oaf-diagram-outline__title oaf-h3" id="r1-ol-inputs">1. Inputs <span class="oaf-diagram__stage-count oaf-muted oaf-text-caption">4</span></h3>
-          <ul class="oaf-list">
-            <li class="oaf-list__row" data-status="succeeded" data-status-by-state="t-ready:none t-sending:none">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="conversation" aria-hidden="true"></span></span>
-              <div class="oaf-list__main">
-                <a class="oaf-list__title" href="#c4-triggers">Conversation</a>
-                <p class="oaf-list__meta">In Use · anyone allowed to use it</p><span class="oaf-diagram__note" data-states="starting slow-start queued t-starting t-slow t-queued t-preparing t-think working t-working t-write done t-done needs-you failed timed-out cancelled">Your message started this run.</span>
-              </div>
-              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-diagram__step" data-states="starting slow-start queued t-starting t-slow t-queued t-preparing t-think working t-working t-write done t-done needs-you failed timed-out cancelled"><span class="oaf-sr-only">Step </span>1</span></div>
-            </li>
-            <li class="oaf-list__row" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="clock" aria-hidden="true"></span></span>
-              <div class="oaf-list__main">
-                <a class="oaf-list__title" href="#c4-triggers">Every day at 8:00 AM</a>
-                <p class="oaf-list__meta">Schedule · Europe/Madrid</p>
-              </div>
-              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></div>
-            </li>
-            <li class="oaf-list__row" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="code" aria-hidden="true"></span></span>
-              <div class="oaf-list__main">
-                <a class="oaf-list__title" href="#c4-triggers">From code</a>
-                <p class="oaf-list__meta">API · <code class="oaf-mono">startRun</code></p>
-              </div>
-              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></div>
-            </li>
-            <li class="oaf-list__row" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="workflow" aria-hidden="true"></span></span>
-              <div class="oaf-list__main">
-                <a class="oaf-list__title" href="#c4-triggers">Weekly newsletter</a>
-                <p class="oaf-list__meta">Workflow that calls it · on Mondays</p>
-              </div>
-              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></div>
-            </li>
-          </ul>
-        </section>
-        <section class="oaf-diagram-outline__stage" aria-labelledby="r1-ol-agent">
-          <h3 class="oaf-diagram-outline__title oaf-h3" id="r1-ol-agent">2. Agent </h3>
-          <ul class="oaf-list">
-            <li class="oaf-list__row" data-status-by-state="working:running done:succeeded failed:failed timed-out:failed t-preparing:running t-think:running t-working:running t-write:running t-done:succeeded">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span></span>
-              <div class="oaf-list__main">
-                <a class="oaf-list__title" href="#c4-name">Daily news</a>
-                <p class="oaf-list__meta">Agent</p>
-              </div>
-              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-diagram__step" data-states="t-preparing t-think working t-working t-write done t-done needs-you failed timed-out" hidden><span class="oaf-sr-only">Step </span>2</span><span class="oaf-diagram__step" data-states="t-think working t-working t-write done t-done needs-you failed timed-out" hidden><span class="oaf-sr-only">Step </span>3</span><span class="oaf-diagram__step" data-states="done t-done needs-you timed-out" hidden><span class="oaf-sr-only">Step </span>5</span><span class="oaf-run-status" data-status="running" data-states="t-preparing t-think working t-working t-write" hidden><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span>Working</span><span class="oaf-run-status" data-status="succeeded" data-states="done t-done" hidden><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Done · 18 s</span><span class="oaf-run-status" data-status="failed" data-states="failed" hidden><span class="oaf-icon" data-icon="circle-x" aria-hidden="true"></span>Failed</span><span class="oaf-run-status" data-status="timed-out" data-states="timed-out" hidden><span class="oaf-icon" data-icon="clock-x" aria-hidden="true"></span>Timed out</span><span class="oaf-run-status" data-status="cancelled" data-states="cancelled" hidden><span class="oaf-icon" data-icon="ban" aria-hidden="true"></span>Cancelled</span></div>
-            </li>
-            <li class="oaf-list__row">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="file-text" aria-hidden="true"></span></span>
-              <div class="oaf-list__main">
-                <a class="oaf-list__title" href="#c4-instr">Instructions</a>
-                <p class="oaf-list__meta"><span>Tech editor · 5 rules</span></p>
-              </div>
-              <div class="oaf-list__side oaf-diagram__meta"></div>
-            </li>
-            <li class="oaf-list__row" data-status-by-state="failed:failed">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="model" aria-hidden="true"></span></span>
-              <div class="oaf-list__main">
-                <a class="oaf-list__title" href="#c4-model">Model</a>
-                <p class="oaf-list__meta"><span>gpt-x (Acme default)</span></p><span class="oaf-diagram__note" data-states="failed" hidden>The provider did not respond.</span>
-              </div>
-              <div class="oaf-list__side oaf-diagram__meta"></div>
-            </li>
-            <li class="oaf-list__row">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="memory" aria-hidden="true"></span></span>
-              <div class="oaf-list__main">
-                <a class="oaf-list__title" href="#c4-mem">Memory</a>
-                <p class="oaf-list__meta"><span>No memory</span></p>
-              </div>
-              <div class="oaf-list__side oaf-diagram__meta"></div>
-            </li>
-            <li class="oaf-list__row" data-status-by-state="timed-out:failed">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="gauge" aria-hidden="true"></span></span>
-              <div class="oaf-list__main">
-                <a class="oaf-list__title" href="#c4-adv">Limits</a>
-                <p class="oaf-list__meta"><span>5 min · 20 steps per run</span></p><span class="oaf-diagram__note" data-states="timed-out" hidden>Reached the 5-minute limit.</span>
-              </div>
-              <div class="oaf-list__side oaf-diagram__meta"></div>
-            </li>
-          </ul>
-        </section>
-        <section class="oaf-diagram-outline__stage" aria-labelledby="r1-ol-caps">
-          <h3 class="oaf-diagram-outline__title oaf-h3" id="r1-ol-caps">3. Capabilities <span class="oaf-diagram__stage-count oaf-muted oaf-text-caption">5</span></h3>
-          <ul class="oaf-list">
-            <li class="oaf-list__row" data-status-by-state="working:running needs-you:succeeded done:succeeded timed-out:succeeded t-working:running t-write:succeeded t-done:succeeded">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="tool" aria-hidden="true"></span></span>
-              <div class="oaf-list__main">
-                <a class="oaf-list__title" href="#c4-t-search"><code class="oaf-mono">web_search</code></a>
-                <p class="oaf-list__meta">Tool · read-only</p><span class="oaf-diagram__note" data-states="t-write done t-done needs-you" hidden>6 searches.</span><span class="oaf-diagram__note" data-states="timed-out" hidden>23 searches.</span>
-              </div>
-              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-diagram__step" data-states="working t-working t-write done t-done needs-you timed-out" hidden><span class="oaf-sr-only">Step </span>4</span><span class="oaf-run-status" data-status="running" data-states="working t-working" hidden><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span>Using…</span><span class="oaf-run-status" data-status="succeeded" data-states="t-write done t-done needs-you timed-out" hidden><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Done · 8.7 s</span></div>
-            </li>
-            <li class="oaf-list__row" data-status-by-state="working:succeeded needs-you:succeeded done:succeeded timed-out:succeeded t-think:succeeded t-working:succeeded t-write:succeeded t-done:succeeded">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="book" aria-hidden="true"></span></span>
-              <div class="oaf-list__main">
-                <a class="oaf-list__title" href="#c4-instr">Trusted sources</a>
-                <p class="oaf-list__meta">Knowledge · 11 outlets · goes in the instructions</p>
-              </div>
-              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-diagram__step" data-states="t-think working t-working t-write done t-done needs-you timed-out" hidden><span class="oaf-sr-only">Step </span>3</span></div>
-            </li>
-            <li class="oaf-list__row" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="file" aria-hidden="true"></span></span>
-              <div class="oaf-list__main">
-                <a class="oaf-list__title" href="#c4-t-files"><code class="oaf-mono">files.list</code></a>
-                <p class="oaf-list__meta">Tool · read-only · <span class="oaf-sr-only">Account: </span>Acme files</p>
-              </div>
-              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></div>
-            </li>
-            <li class="oaf-list__row" data-status-by-state="needs-you:waiting done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="mail" aria-hidden="true"></span></span>
-              <div class="oaf-list__main">
-                <a class="oaf-list__title" href="#c4-t-email"><code class="oaf-mono">email.send</code></a>
-                <p class="oaf-list__meta">Tool · sends email · <span class="oaf-sr-only">Account: </span><span data-states="-viewer -viewer-node" data-roles="-viewer">Acme mail · team@acme.com</span><span data-states="viewer viewer-node" hidden>Email · Acme account</span><span data-states="-viewer -viewer-node" data-roles="viewer" hidden>Email · Acme account</span></p>
-              </div>
-              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-diagram__step" data-states="needs-you" hidden><span class="oaf-sr-only">Step </span>6</span><span class="oaf-badge oaf-badge--outline"><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span>Needs approval</span><span class="oaf-run-status" data-status="waiting" data-states="needs-you" hidden><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span>Needs you</span><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></div>
-            </li>
-            <li class="oaf-list__row" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span></span>
-              <div class="oaf-list__main">
-                <a class="oaf-list__title" href="#c4-t-child">Research a topic</a>
-                <p class="oaf-list__meta">Sub-agent · Published v1</p>
-              </div>
-              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></div>
-            </li>
-          </ul>
-        </section>
-        <section class="oaf-diagram-outline__stage" aria-labelledby="r1-ol-outputs">
-          <h3 class="oaf-diagram-outline__title oaf-h3" id="r1-ol-outputs">4. Output <span class="oaf-diagram__stage-count oaf-muted oaf-text-caption">2</span></h3>
-          <ul class="oaf-list">
-            <li class="oaf-list__row" data-status-by-state="done:succeeded failed:unused timed-out:unused cancelled:unused t-done:succeeded">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="file-text" aria-hidden="true"></span></span>
-              <div class="oaf-list__main">
-                <a class="oaf-list__title" href="#c4-adv">Formatted text</a>
-                <p class="oaf-list__meta">Format · markdown</p>
-              </div>
-              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-badge" data-states="failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not reached</span></div>
-            </li>
-            <li class="oaf-list__row" data-status-by-state="done:succeeded failed:unused timed-out:unused cancelled:unused t-done:succeeded">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="send" aria-hidden="true"></span></span>
-              <div class="oaf-list__main">
-                <a class="oaf-list__title" href="#c4-adv">Replies to the sender</a>
-                <p class="oaf-list__meta">Destination · conversation, API or workflow</p>
-              </div>
-              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-run-status" data-status="succeeded" data-states="done t-done" hidden><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Answered</span><span class="oaf-badge" data-states="failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not reached</span></div>
-            </li>
-          </ul>
-        </section>
-      </div>
-</div>
-<div data-roles="viewer" hidden>
-<div class="oaf-diagram-outline">
-        <p class="oaf-diagram-outline__flow">The flow goes in this order: an input starts the agent, the agent uses its capabilities, and the answer goes to the output.</p>
-        <section class="oaf-diagram-outline__stage" aria-labelledby="r1v-ol-inputs">
-          <h3 class="oaf-diagram-outline__title oaf-h3" id="r1v-ol-inputs">1. Inputs <span class="oaf-diagram__stage-count oaf-muted oaf-text-caption">4</span></h3>
-          <ul class="oaf-list">
-            <li class="oaf-list__row" data-status="succeeded" data-status-by-state="t-ready:none t-sending:none">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="conversation" aria-hidden="true"></span></span>
-              <div class="oaf-list__main">
-                <a class="oaf-list__title" href="#r1v-d-conv-title">Conversation</a>
-                <p class="oaf-list__meta">In Use · anyone allowed to use it</p><span class="oaf-diagram__note" data-states="starting slow-start queued t-starting t-slow t-queued t-preparing t-think working t-working t-write done t-done needs-you failed timed-out cancelled">Your message started this run.</span>
-              </div>
-              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-diagram__step" data-states="starting slow-start queued t-starting t-slow t-queued t-preparing t-think working t-working t-write done t-done needs-you failed timed-out cancelled"><span class="oaf-sr-only">Step </span>1</span></div>
-            </li>
-            <li class="oaf-list__row" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="clock" aria-hidden="true"></span></span>
-              <div class="oaf-list__main">
-                <a class="oaf-list__title" href="#r1v-d-sched-title">Every day at 8:00 AM</a>
-                <p class="oaf-list__meta">Schedule · Europe/Madrid</p>
-              </div>
-              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></div>
-            </li>
-            <li class="oaf-list__row" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="code" aria-hidden="true"></span></span>
-              <div class="oaf-list__main">
-                <a class="oaf-list__title" href="#r1v-d-api-title">From code</a>
-                <p class="oaf-list__meta">API · <code class="oaf-mono">startRun</code></p>
-              </div>
-              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></div>
-            </li>
-            <li class="oaf-list__row" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="workflow" aria-hidden="true"></span></span>
-              <div class="oaf-list__main">
-                <a class="oaf-list__title" href="#r1v-d-wf-title">Weekly newsletter</a>
-                <p class="oaf-list__meta">Workflow that calls it · on Mondays</p>
-              </div>
-              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></div>
-            </li>
-          </ul>
-        </section>
-        <section class="oaf-diagram-outline__stage" aria-labelledby="r1v-ol-agent">
-          <h3 class="oaf-diagram-outline__title oaf-h3" id="r1v-ol-agent">2. Agent </h3>
-          <ul class="oaf-list">
-            <li class="oaf-list__row" data-status-by-state="working:running done:succeeded failed:failed timed-out:failed t-preparing:running t-think:running t-working:running t-write:running t-done:succeeded">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span></span>
-              <div class="oaf-list__main">
-                <a class="oaf-list__title" href="#r1v-d-agent-title">Daily news</a>
-                <p class="oaf-list__meta">Agent</p>
-              </div>
-              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-diagram__step" data-states="t-preparing t-think working t-working t-write done t-done needs-you failed timed-out" hidden><span class="oaf-sr-only">Step </span>2</span><span class="oaf-diagram__step" data-states="t-think working t-working t-write done t-done needs-you failed timed-out" hidden><span class="oaf-sr-only">Step </span>3</span><span class="oaf-diagram__step" data-states="done t-done needs-you timed-out" hidden><span class="oaf-sr-only">Step </span>5</span><span class="oaf-run-status" data-status="running" data-states="t-preparing t-think working t-working t-write" hidden><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span>Working</span><span class="oaf-run-status" data-status="succeeded" data-states="done t-done" hidden><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Done · 18 s</span><span class="oaf-run-status" data-status="failed" data-states="failed" hidden><span class="oaf-icon" data-icon="circle-x" aria-hidden="true"></span>Failed</span><span class="oaf-run-status" data-status="timed-out" data-states="timed-out" hidden><span class="oaf-icon" data-icon="clock-x" aria-hidden="true"></span>Timed out</span><span class="oaf-run-status" data-status="cancelled" data-states="cancelled" hidden><span class="oaf-icon" data-icon="ban" aria-hidden="true"></span>Cancelled</span></div>
-            </li>
-            <li class="oaf-list__row">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="file-text" aria-hidden="true"></span></span>
-              <div class="oaf-list__main">
-                <a class="oaf-list__title" href="#r1v-d-instr-title">Instructions</a>
-                <p class="oaf-list__meta"><span>Tech editor · 5 rules</span></p>
-              </div>
-              <div class="oaf-list__side oaf-diagram__meta"></div>
-            </li>
-            <li class="oaf-list__row" data-status-by-state="failed:failed">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="model" aria-hidden="true"></span></span>
-              <div class="oaf-list__main">
-                <a class="oaf-list__title" href="#r1v-d-model-title">Model</a>
-                <p class="oaf-list__meta"><span>gpt-x (Acme default)</span></p><span class="oaf-diagram__note" data-states="failed" hidden>The provider did not respond.</span>
-              </div>
-              <div class="oaf-list__side oaf-diagram__meta"></div>
-            </li>
-            <li class="oaf-list__row">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="memory" aria-hidden="true"></span></span>
-              <div class="oaf-list__main">
-                <a class="oaf-list__title" href="#r1v-d-memory-title">Memory</a>
-                <p class="oaf-list__meta"><span>No memory</span></p>
-              </div>
-              <div class="oaf-list__side oaf-diagram__meta"></div>
-            </li>
-            <li class="oaf-list__row" data-status-by-state="timed-out:failed">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="gauge" aria-hidden="true"></span></span>
-              <div class="oaf-list__main">
-                <a class="oaf-list__title" href="#r1v-d-limits-title">Limits</a>
-                <p class="oaf-list__meta"><span>5 min · 20 steps per run</span></p><span class="oaf-diagram__note" data-states="timed-out" hidden>Reached the 5-minute limit.</span>
-              </div>
-              <div class="oaf-list__side oaf-diagram__meta"></div>
-            </li>
-          </ul>
-        </section>
-        <section class="oaf-diagram-outline__stage" aria-labelledby="r1v-ol-caps">
-          <h3 class="oaf-diagram-outline__title oaf-h3" id="r1v-ol-caps">3. Capabilities <span class="oaf-diagram__stage-count oaf-muted oaf-text-caption">5</span></h3>
-          <ul class="oaf-list">
-            <li class="oaf-list__row" data-status-by-state="working:running needs-you:succeeded done:succeeded timed-out:succeeded t-working:running t-write:succeeded t-done:succeeded">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="tool" aria-hidden="true"></span></span>
-              <div class="oaf-list__main">
-                <a class="oaf-list__title" href="#r1v-d-search-title"><code class="oaf-mono">web_search</code></a>
-                <p class="oaf-list__meta">Tool · read-only</p><span class="oaf-diagram__note" data-states="t-write done t-done needs-you" hidden>6 searches.</span><span class="oaf-diagram__note" data-states="timed-out" hidden>23 searches.</span>
-              </div>
-              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-diagram__step" data-states="working t-working t-write done t-done needs-you timed-out" hidden><span class="oaf-sr-only">Step </span>4</span><span class="oaf-run-status" data-status="running" data-states="working t-working" hidden><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span>Using…</span><span class="oaf-run-status" data-status="succeeded" data-states="t-write done t-done needs-you timed-out" hidden><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Done · 8.7 s</span></div>
-            </li>
-            <li class="oaf-list__row" data-status-by-state="working:succeeded needs-you:succeeded done:succeeded timed-out:succeeded t-think:succeeded t-working:succeeded t-write:succeeded t-done:succeeded">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="book" aria-hidden="true"></span></span>
-              <div class="oaf-list__main">
-                <a class="oaf-list__title" href="#r1v-d-know-title">Trusted sources</a>
-                <p class="oaf-list__meta">Knowledge · 11 outlets · goes in the instructions</p>
-              </div>
-              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-diagram__step" data-states="t-think working t-working t-write done t-done needs-you timed-out" hidden><span class="oaf-sr-only">Step </span>3</span></div>
-            </li>
-            <li class="oaf-list__row" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="file" aria-hidden="true"></span></span>
-              <div class="oaf-list__main">
-                <a class="oaf-list__title" href="#r1v-d-files-title"><code class="oaf-mono">files.list</code></a>
-                <p class="oaf-list__meta">Tool · read-only · <span class="oaf-sr-only">Account: </span>Acme files</p>
-              </div>
-              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></div>
-            </li>
-            <li class="oaf-list__row" data-status-by-state="needs-you:waiting done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="mail" aria-hidden="true"></span></span>
-              <div class="oaf-list__main">
-                <a class="oaf-list__title" href="#r1v-d-email-title"><code class="oaf-mono">email.send</code></a>
-                <p class="oaf-list__meta">Tool · sends email · <span class="oaf-sr-only">Account: </span><span data-states="-viewer -viewer-node" data-roles="-viewer">Acme mail · team@acme.com</span><span data-states="viewer viewer-node" hidden>Email · Acme account</span><span data-states="-viewer -viewer-node" data-roles="viewer" hidden>Email · Acme account</span></p>
-              </div>
-              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-diagram__step" data-states="needs-you" hidden><span class="oaf-sr-only">Step </span>6</span><span class="oaf-badge oaf-badge--outline"><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span>Needs approval</span><span class="oaf-run-status" data-status="waiting" data-states="needs-you" hidden><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span>Needs you</span><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></div>
-            </li>
-            <li class="oaf-list__row" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span></span>
-              <div class="oaf-list__main">
-                <a class="oaf-list__title" href="#r1v-d-child-title">Research a topic</a>
-                <p class="oaf-list__meta">Sub-agent · Published v1</p>
-              </div>
-              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></div>
-            </li>
-          </ul>
-        </section>
-        <section class="oaf-diagram-outline__stage" aria-labelledby="r1v-ol-outputs">
-          <h3 class="oaf-diagram-outline__title oaf-h3" id="r1v-ol-outputs">4. Output <span class="oaf-diagram__stage-count oaf-muted oaf-text-caption">2</span></h3>
-          <ul class="oaf-list">
-            <li class="oaf-list__row" data-status-by-state="done:succeeded failed:unused timed-out:unused cancelled:unused t-done:succeeded">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="file-text" aria-hidden="true"></span></span>
-              <div class="oaf-list__main">
-                <a class="oaf-list__title" href="#r1v-d-format-title">Formatted text</a>
-                <p class="oaf-list__meta">Format · markdown</p>
-              </div>
-              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-badge" data-states="failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not reached</span></div>
-            </li>
-            <li class="oaf-list__row" data-status-by-state="done:succeeded failed:unused timed-out:unused cancelled:unused t-done:succeeded">
-              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="send" aria-hidden="true"></span></span>
-              <div class="oaf-list__main">
-                <a class="oaf-list__title" href="#r1v-d-dest-title">Replies to the sender</a>
-                <p class="oaf-list__meta">Destination · conversation, API or workflow</p>
-              </div>
-              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-run-status" data-status="succeeded" data-states="done t-done" hidden><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Answered</span><span class="oaf-badge" data-states="failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not reached</span></div>
-            </li>
-          </ul>
-        </section>
-      </div>
-</div>
+              <div class="oaf-dock__status">
+                <span class="oaf-badge" data-tone="success"><span class="oaf-icon" data-icon="dot" aria-hidden="true"></span>Published v3</span>
+                <span class="oaf-badge oaf-badge--outline" data-roles="viewer" hidden><span class="oaf-icon" data-icon="eye" aria-hidden="true"></span>Use only</span>
               </div>
             </div>
-          </div>
-        </section>
-        <!-- Chat (§4.1) in the one right panel. One live region per conversation (mounted empty). -->
-        <section class="oaf-dock oaf-dock--drawer" id="r1-dock" aria-label="Daily news panel">
-          <header class="oaf-dock__head">
             <div class="oaf-tabs oaf-dock__tabs" role="tablist" aria-label="Daily news panel">
                 <button class="oaf-tab" type="button" role="tab" id="r1-tab-chat" aria-controls="r1-p-chat" aria-selected="true" tabindex="0" data-label="Chat" data-shortcut="KeyC" aria-keyshortcuts="Alt+Shift+C"><span class="oaf-icon" data-icon="conversation" aria-hidden="true"></span><span class="oaf-tab__label">Chat</span></button>
                 <button class="oaf-tab" type="button" role="tab" id="r1-tab-edit" aria-controls="r1-p-edit" aria-selected="false" tabindex="-1" data-label="Edit" data-shortcut="KeyE" aria-keyshortcuts="Alt+Shift+E" data-roles="-viewer"><span class="oaf-icon" data-icon="pencil" aria-hidden="true"></span><span class="oaf-tab__label">Edit</span></button>
                 <button class="oaf-tab" type="button" role="tab" id="r1-tab-runs" aria-controls="r1-p-runs" aria-selected="false" tabindex="-1" data-label="Runs" data-shortcut="KeyR" aria-keyshortcuts="Alt+Shift+R"><span class="oaf-icon" data-icon="runs" aria-hidden="true"></span><span class="oaf-tab__label">Runs</span></button>
                 <button class="oaf-tab" type="button" role="tab" id="r1-tab-versions" aria-controls="r1-p-versions" aria-selected="false" tabindex="-1" data-label="Versions" data-shortcut="KeyV" aria-keyshortcuts="Alt+Shift+V" data-roles="-viewer"><span class="oaf-icon" data-icon="versions" aria-hidden="true"></span><span class="oaf-tab__label">Versions</span></button>
             </div>
-              <div class="oaf-dock__actions">
-                <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm" type="button" data-drawer-size aria-pressed="false" aria-label="Wide panel"><span class="oaf-icon" data-icon="maximize" aria-hidden="true"></span></button>
-                <a class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm" href="#" data-drawer-close aria-label="Close panel" aria-keyshortcuts="Escape"><span class="oaf-icon" data-icon="x" aria-hidden="true"></span></a>
-              </div>
           </header>
           <div class="oaf-dock__content">
             <div class="oaf-dock__panel" role="tabpanel" id="r1-p-chat" aria-labelledby="r1-tab-chat">
@@ -1615,7 +971,655 @@
             </div>
           </div>
         </section>
-        <button class="oaf-dock__handle" type="button" data-drawer-open="r1-dock" aria-controls="r1-dock" aria-expanded="true" aria-keyshortcuts="Alt+Shift+C"><span class="oaf-icon" data-icon="conversation" data-handle-icon aria-hidden="true"></span><span data-handle-label>Chat</span><span class="oaf-icon" data-icon="chevron-left" aria-hidden="true"></span></button>
+        <button class="oaf-dock__handle" type="button" data-drawer-open="r1-dock" aria-controls="r1-dock" aria-expanded="true" aria-keyshortcuts="Alt+Shift+C"><span class="oaf-icon" data-icon="conversation" data-handle-icon aria-hidden="true"></span><span data-handle-label>Chat</span><span class="oaf-icon" data-icon="chevron-left" aria-hidden="true"></span><span class="oaf-dock__flags"><span class="oaf-dock__flag oaf-badge" data-tone="warning" data-states="needs-you" hidden><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span><span class="oaf-sr-only">(Needs you)</span><span class="oaf-dock__flag-text" aria-hidden="true">Needs you</span></span></span></button>
+        <!-- The main component: the diagram (the outline below 600 px, or with "View as list") -->
+        <section class="oaf-diagram-view oaf-canvas__stage" aria-labelledby="r1-stage-title">
+          <h2 class="oaf-sr-only" id="r1-stage-title">Daily news diagram, with the run in progress</h2>
+          <div class="oaf-canvas__tools">
+            <label class="oaf-switch-row oaf-diagram-view__as-list"><input class="oaf-switch" type="checkbox" role="switch">View as list</label>
+            <label class="oaf-switch-row oaf-diagram-view__as-graph"><input class="oaf-switch" type="checkbox" role="switch">View diagram</label>
+          </div>
+          <div class="oaf-diagram-view__body">
+            <div class="oaf-diagram-view__content">
+              <div class="oaf-diagram-view__graph">
+<div data-roles="-viewer">
+<section class="oaf-diagram" aria-label="Daily news diagram, with the run in progress" data-flow-by-state="starting|slow-start|queued|t-starting|t-slow|t-queued|t-preparing:conv>agent* t-think:conv>agent,agent>know* working|t-working:conv>agent,agent>know,agent>search* t-write:conv>agent,agent>know,agent>search,agent>format*,agent>dest* done|t-done:conv>agent,agent>know,agent>search,agent>format,agent>dest needs-you:conv>agent,agent>know,agent>search,agent>email* failed:conv>agent! timed-out:conv>agent!,agent>know,agent>search cancelled:conv>agent">
+    <p class="oaf-sr-only">Read it left to right: inputs, agent, capabilities and output. Each item opens its settings in the Edit tab.</p>
+    <ol class="oaf-diagram__stages">
+      <li class="oaf-diagram__stage" aria-labelledby="r1-st-inputs">
+        <h3 class="oaf-diagram__stage-title" id="r1-st-inputs"><span class="oaf-sr-only">1 of 4: </span>Inputs <span class="oaf-diagram__stage-count">4</span></h3>
+        <ol class="oaf-diagram__nodes">
+          <li class="oaf-diagram__slot" data-node="conv">
+            <div class="oaf-diagram__node" data-status="succeeded" data-status-by-state="t-ready:none t-sending:none">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="conversation" aria-hidden="true"></span></span>
+              <span class="oaf-diagram__body">
+                <a class="oaf-diagram__open" href="#c4-triggers" id="r1-n-conv">Conversation</a>
+                <span class="oaf-diagram__kind">In Use · anyone allowed to use it</span>
+                <span class="oaf-diagram__meta"><span class="oaf-diagram__step" data-states="starting slow-start queued t-starting t-slow t-queued t-preparing t-think working t-working t-write done t-done needs-you failed timed-out cancelled"><span class="oaf-sr-only">Step </span>1</span></span><span class="oaf-diagram__note" data-states="starting slow-start queued t-starting t-slow t-queued t-preparing t-think working t-working t-write done t-done needs-you failed timed-out cancelled">Your message started this run.</span>
+              </span>
+            </div>
+          </li>
+          <li class="oaf-diagram__slot" data-node="sched">
+            <div class="oaf-diagram__node" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="clock" aria-hidden="true"></span></span>
+              <span class="oaf-diagram__body">
+                <a class="oaf-diagram__open" href="#c4-triggers" id="r1-n-sched">Every day at 8:00 AM</a>
+                <span class="oaf-diagram__kind">Schedule · Europe/Madrid</span>
+                <span class="oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></span>
+              </span>
+            </div>
+          </li>
+          <li class="oaf-diagram__slot" data-node="api">
+            <div class="oaf-diagram__node" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="code" aria-hidden="true"></span></span>
+              <span class="oaf-diagram__body">
+                <a class="oaf-diagram__open" href="#c4-triggers" id="r1-n-api">From code</a>
+                <span class="oaf-diagram__kind">API · <code class="oaf-mono">startRun</code></span>
+                <span class="oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></span>
+              </span>
+            </div>
+          </li>
+          <li class="oaf-diagram__slot" data-node="wf">
+            <div class="oaf-diagram__node" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="workflow" aria-hidden="true"></span></span>
+              <span class="oaf-diagram__body">
+                <a class="oaf-diagram__open" href="#c4-triggers" id="r1-n-wf">Weekly newsletter</a>
+                <span class="oaf-diagram__kind">Workflow that calls it · on Mondays</span>
+                <span class="oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></span>
+              </span>
+            </div>
+          </li>
+        </ol>
+      </li>
+      <li class="oaf-diagram__stage" aria-labelledby="r1-st-agent">
+        <h3 class="oaf-diagram__stage-title" id="r1-st-agent"><span class="oaf-sr-only">2 of 4: </span>Agent </h3>
+        <ol class="oaf-diagram__nodes">
+          <li class="oaf-diagram__slot" data-node="agent">
+            <div class="oaf-diagram__node oaf-diagram__node--agent" data-status-by-state="working:running done:succeeded failed:failed timed-out:failed t-preparing:running t-think:running t-working:running t-write:running t-done:succeeded">
+              <div class="oaf-diagram__head">
+                <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span></span>
+                <span class="oaf-diagram__body">
+                  <a class="oaf-diagram__open" href="#c4-name" id="r1-n-agent">Daily news</a>
+                  <span class="oaf-diagram__kind">Agent</span>
+                  <span class="oaf-diagram__meta"><span class="oaf-diagram__step" data-states="t-preparing t-think working t-working t-write done t-done needs-you failed timed-out" hidden><span class="oaf-sr-only">Step </span>2</span><span class="oaf-diagram__step" data-states="t-think working t-working t-write done t-done needs-you failed timed-out" hidden><span class="oaf-sr-only">Step </span>3</span><span class="oaf-diagram__step" data-states="done t-done needs-you timed-out" hidden><span class="oaf-sr-only">Step </span>5</span><span class="oaf-run-status" data-status="running" data-states="t-preparing t-think working t-working t-write" hidden><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span>Working</span><span class="oaf-run-status" data-status="succeeded" data-states="done t-done" hidden><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Done · 18 s</span><span class="oaf-run-status" data-status="failed" data-states="failed" hidden><span class="oaf-icon" data-icon="circle-x" aria-hidden="true"></span>Failed</span><span class="oaf-run-status" data-status="timed-out" data-states="timed-out" hidden><span class="oaf-icon" data-icon="clock-x" aria-hidden="true"></span>Timed out</span><span class="oaf-run-status" data-status="cancelled" data-states="cancelled" hidden><span class="oaf-icon" data-icon="ban" aria-hidden="true"></span>Cancelled</span></span>
+                </span>
+              </div>
+              <ul class="oaf-diagram__facets" aria-label="Agent parts">
+                <li><a class="oaf-diagram__facet" href="#c4-instr" id="r1-f-instr"><span class="oaf-icon" data-icon="file-text" aria-hidden="true"></span>
+                  <span class="oaf-diagram__facet-text"><span class="oaf-diagram__facet-label">Instructions</span><span class="oaf-diagram__facet-value">Tech editor · 5 rules</span></span>
+                  <span class="oaf-diagram__meta"></span></a></li>
+                <li><a class="oaf-diagram__facet" href="#c4-model" id="r1-f-model" data-status-by-state="failed:failed"><span class="oaf-icon" data-icon="model" aria-hidden="true"></span>
+                  <span class="oaf-diagram__facet-text"><span class="oaf-diagram__facet-label">Model</span><span class="oaf-diagram__facet-value">gpt-x (Acme default)</span></span>
+                  <span class="oaf-diagram__meta"></span><span class="oaf-diagram__note" data-states="failed" hidden>The provider did not respond.</span></a></li>
+                <li><a class="oaf-diagram__facet" href="#c4-mem" id="r1-f-memory"><span class="oaf-icon" data-icon="memory" aria-hidden="true"></span>
+                  <span class="oaf-diagram__facet-text"><span class="oaf-diagram__facet-label">Memory</span><span class="oaf-diagram__facet-value">No memory</span></span>
+                  <span class="oaf-diagram__meta"></span></a></li>
+                <li><a class="oaf-diagram__facet" href="#c4-adv" id="r1-f-limits" data-status-by-state="timed-out:failed"><span class="oaf-icon" data-icon="gauge" aria-hidden="true"></span>
+                  <span class="oaf-diagram__facet-text"><span class="oaf-diagram__facet-label">Limits</span><span class="oaf-diagram__facet-value">5 min · 20 steps per run</span></span>
+                  <span class="oaf-diagram__meta"></span><span class="oaf-diagram__note" data-states="timed-out" hidden>Reached the 5-minute limit.</span></a></li>
+              </ul>
+            </div>
+          </li>
+        </ol>
+      </li>
+      <li class="oaf-diagram__stage" aria-labelledby="r1-st-caps">
+        <h3 class="oaf-diagram__stage-title" id="r1-st-caps"><span class="oaf-sr-only">3 of 4: </span>Capabilities <span class="oaf-diagram__stage-count">5</span></h3>
+        <ol class="oaf-diagram__nodes">
+          <li class="oaf-diagram__slot" data-node="search">
+            <div class="oaf-diagram__node" data-status-by-state="working:running needs-you:succeeded done:succeeded timed-out:succeeded t-working:running t-write:succeeded t-done:succeeded">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="tool" aria-hidden="true"></span></span>
+              <span class="oaf-diagram__body">
+                <a class="oaf-diagram__open" href="#c4-t-search" id="r1-n-search"><code class="oaf-mono">web_search</code></a>
+                <span class="oaf-diagram__kind">Tool · read-only</span>
+                <span class="oaf-diagram__meta"><span class="oaf-diagram__step" data-states="working t-working t-write done t-done needs-you timed-out" hidden><span class="oaf-sr-only">Step </span>4</span><span class="oaf-run-status" data-status="running" data-states="working t-working" hidden><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span>Using…</span><span class="oaf-run-status" data-status="succeeded" data-states="t-write done t-done needs-you timed-out" hidden><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Done · 8.7 s</span></span><span class="oaf-diagram__note" data-states="t-write done t-done needs-you" hidden>6 searches.</span><span class="oaf-diagram__note" data-states="timed-out" hidden>23 searches.</span>
+              </span>
+            </div>
+          </li>
+          <li class="oaf-diagram__slot" data-node="know">
+            <div class="oaf-diagram__node" data-status-by-state="working:succeeded needs-you:succeeded done:succeeded timed-out:succeeded t-think:succeeded t-working:succeeded t-write:succeeded t-done:succeeded">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="book" aria-hidden="true"></span></span>
+              <span class="oaf-diagram__body">
+                <a class="oaf-diagram__open" href="#c4-instr" id="r1-n-know">Trusted sources</a>
+                <span class="oaf-diagram__kind">Knowledge · 11 outlets · goes in the instructions</span>
+                <span class="oaf-diagram__meta"><span class="oaf-diagram__step" data-states="t-think working t-working t-write done t-done needs-you timed-out" hidden><span class="oaf-sr-only">Step </span>3</span></span>
+              </span>
+            </div>
+          </li>
+          <li class="oaf-diagram__slot" data-node="files">
+            <div class="oaf-diagram__node" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="file" aria-hidden="true"></span></span>
+              <span class="oaf-diagram__body">
+                <a class="oaf-diagram__open" href="#c4-t-files" id="r1-n-files"><code class="oaf-mono">files.list</code></a>
+                <span class="oaf-diagram__kind">Tool · read-only</span><span class="oaf-diagram__account"><span class="oaf-icon" data-icon="connections" aria-hidden="true"></span><span><span class="oaf-sr-only">Account: </span>Acme files</span></span>
+                <span class="oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></span>
+              </span>
+            </div>
+          </li>
+          <li class="oaf-diagram__slot" data-node="email">
+            <div class="oaf-diagram__node" data-status-by-state="needs-you:waiting done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="mail" aria-hidden="true"></span></span>
+              <span class="oaf-diagram__body">
+                <a class="oaf-diagram__open" href="#c4-t-email" id="r1-n-email"><code class="oaf-mono">email.send</code></a>
+                <span class="oaf-diagram__kind">Tool · sends email</span><span class="oaf-diagram__account"><span class="oaf-icon" data-icon="connections" aria-hidden="true"></span><span><span class="oaf-sr-only">Account: </span><span data-states="-viewer -viewer-node" data-roles="-viewer">Acme mail · team@acme.com</span><span data-states="viewer viewer-node" hidden>Email · Acme account</span><span data-states="-viewer -viewer-node" data-roles="viewer" hidden>Email · Acme account</span></span></span>
+                <span class="oaf-diagram__meta"><span class="oaf-diagram__step" data-states="needs-you" hidden><span class="oaf-sr-only">Step </span>6</span><span class="oaf-badge oaf-badge--outline"><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span>Needs approval</span><span class="oaf-run-status" data-status="waiting" data-states="needs-you" hidden><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span>Needs you</span><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></span>
+              </span>
+            </div>
+          </li>
+          <li class="oaf-diagram__slot" data-node="child">
+            <div class="oaf-diagram__node" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span></span>
+              <span class="oaf-diagram__body">
+                <a class="oaf-diagram__open" href="#c4-t-child" id="r1-n-child">Research a topic</a>
+                <span class="oaf-diagram__kind">Sub-agent · Published v1</span>
+                <span class="oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></span>
+              </span>
+            </div>
+          </li>
+        </ol>
+      </li>
+      <li class="oaf-diagram__stage" aria-labelledby="r1-st-outputs">
+        <h3 class="oaf-diagram__stage-title" id="r1-st-outputs"><span class="oaf-sr-only">4 of 4: </span>Output <span class="oaf-diagram__stage-count">2</span></h3>
+        <ol class="oaf-diagram__nodes">
+          <li class="oaf-diagram__slot" data-node="format">
+            <div class="oaf-diagram__node" data-status-by-state="done:succeeded failed:unused timed-out:unused cancelled:unused t-done:succeeded">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="file-text" aria-hidden="true"></span></span>
+              <span class="oaf-diagram__body">
+                <a class="oaf-diagram__open" href="#c4-adv" id="r1-n-format">Formatted text</a>
+                <span class="oaf-diagram__kind">Format · markdown</span>
+                <span class="oaf-diagram__meta"><span class="oaf-badge" data-states="failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not reached</span></span>
+              </span>
+            </div>
+          </li>
+          <li class="oaf-diagram__slot" data-node="dest">
+            <div class="oaf-diagram__node" data-status-by-state="done:succeeded failed:unused timed-out:unused cancelled:unused t-done:succeeded">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="send" aria-hidden="true"></span></span>
+              <span class="oaf-diagram__body">
+                <a class="oaf-diagram__open" href="#c4-adv" id="r1-n-dest">Replies to the sender</a>
+                <span class="oaf-diagram__kind">Destination · conversation, API or workflow</span>
+                <span class="oaf-diagram__meta"><span class="oaf-run-status" data-status="succeeded" data-states="done t-done" hidden><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Answered</span><span class="oaf-badge" data-states="failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not reached</span></span>
+              </span>
+            </div>
+          </li>
+        </ol>
+      </li>
+    </ol>
+  </section>
+</div>
+<div data-roles="viewer" hidden>
+<section class="oaf-diagram" aria-label="Daily news diagram, with the run in progress" data-flow-by-state="starting|slow-start|queued|t-starting|t-slow|t-queued|t-preparing:conv>agent* t-think:conv>agent,agent>know* working|t-working:conv>agent,agent>know,agent>search* t-write:conv>agent,agent>know,agent>search,agent>format*,agent>dest* done|t-done:conv>agent,agent>know,agent>search,agent>format,agent>dest needs-you:conv>agent,agent>know,agent>search,agent>email* failed:conv>agent! timed-out:conv>agent!,agent>know,agent>search cancelled:conv>agent">
+    <p class="oaf-sr-only">Read it left to right: inputs, agent, capabilities and output. Each item opens its details beside the chat.</p>
+    <ol class="oaf-diagram__stages">
+      <li class="oaf-diagram__stage" aria-labelledby="r1v-st-inputs">
+        <h3 class="oaf-diagram__stage-title" id="r1v-st-inputs"><span class="oaf-sr-only">1 of 4: </span>Inputs <span class="oaf-diagram__stage-count">4</span></h3>
+        <ol class="oaf-diagram__nodes">
+          <li class="oaf-diagram__slot" data-node="conv">
+            <div class="oaf-diagram__node" data-status="succeeded" data-status-by-state="t-ready:none t-sending:none">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="conversation" aria-hidden="true"></span></span>
+              <span class="oaf-diagram__body">
+                <a class="oaf-diagram__open" href="#r1v-d-conv-title" id="r1v-n-conv">Conversation</a>
+                <span class="oaf-diagram__kind">In Use · anyone allowed to use it</span>
+                <span class="oaf-diagram__meta"><span class="oaf-diagram__step" data-states="starting slow-start queued t-starting t-slow t-queued t-preparing t-think working t-working t-write done t-done needs-you failed timed-out cancelled"><span class="oaf-sr-only">Step </span>1</span></span><span class="oaf-diagram__note" data-states="starting slow-start queued t-starting t-slow t-queued t-preparing t-think working t-working t-write done t-done needs-you failed timed-out cancelled">Your message started this run.</span>
+              </span>
+            </div>
+          </li>
+          <li class="oaf-diagram__slot" data-node="sched">
+            <div class="oaf-diagram__node" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="clock" aria-hidden="true"></span></span>
+              <span class="oaf-diagram__body">
+                <a class="oaf-diagram__open" href="#r1v-d-sched-title" id="r1v-n-sched">Every day at 8:00 AM</a>
+                <span class="oaf-diagram__kind">Schedule · Europe/Madrid</span>
+                <span class="oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></span>
+              </span>
+            </div>
+          </li>
+          <li class="oaf-diagram__slot" data-node="api">
+            <div class="oaf-diagram__node" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="code" aria-hidden="true"></span></span>
+              <span class="oaf-diagram__body">
+                <a class="oaf-diagram__open" href="#r1v-d-api-title" id="r1v-n-api">From code</a>
+                <span class="oaf-diagram__kind">API · <code class="oaf-mono">startRun</code></span>
+                <span class="oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></span>
+              </span>
+            </div>
+          </li>
+          <li class="oaf-diagram__slot" data-node="wf">
+            <div class="oaf-diagram__node" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="workflow" aria-hidden="true"></span></span>
+              <span class="oaf-diagram__body">
+                <a class="oaf-diagram__open" href="#r1v-d-wf-title" id="r1v-n-wf">Weekly newsletter</a>
+                <span class="oaf-diagram__kind">Workflow that calls it · on Mondays</span>
+                <span class="oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></span>
+              </span>
+            </div>
+          </li>
+        </ol>
+      </li>
+      <li class="oaf-diagram__stage" aria-labelledby="r1v-st-agent">
+        <h3 class="oaf-diagram__stage-title" id="r1v-st-agent"><span class="oaf-sr-only">2 of 4: </span>Agent </h3>
+        <ol class="oaf-diagram__nodes">
+          <li class="oaf-diagram__slot" data-node="agent">
+            <div class="oaf-diagram__node oaf-diagram__node--agent" data-status-by-state="working:running done:succeeded failed:failed timed-out:failed t-preparing:running t-think:running t-working:running t-write:running t-done:succeeded">
+              <div class="oaf-diagram__head">
+                <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span></span>
+                <span class="oaf-diagram__body">
+                  <a class="oaf-diagram__open" href="#r1v-d-agent-title" id="r1v-n-agent">Daily news</a>
+                  <span class="oaf-diagram__kind">Agent</span>
+                  <span class="oaf-diagram__meta"><span class="oaf-diagram__step" data-states="t-preparing t-think working t-working t-write done t-done needs-you failed timed-out" hidden><span class="oaf-sr-only">Step </span>2</span><span class="oaf-diagram__step" data-states="t-think working t-working t-write done t-done needs-you failed timed-out" hidden><span class="oaf-sr-only">Step </span>3</span><span class="oaf-diagram__step" data-states="done t-done needs-you timed-out" hidden><span class="oaf-sr-only">Step </span>5</span><span class="oaf-run-status" data-status="running" data-states="t-preparing t-think working t-working t-write" hidden><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span>Working</span><span class="oaf-run-status" data-status="succeeded" data-states="done t-done" hidden><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Done · 18 s</span><span class="oaf-run-status" data-status="failed" data-states="failed" hidden><span class="oaf-icon" data-icon="circle-x" aria-hidden="true"></span>Failed</span><span class="oaf-run-status" data-status="timed-out" data-states="timed-out" hidden><span class="oaf-icon" data-icon="clock-x" aria-hidden="true"></span>Timed out</span><span class="oaf-run-status" data-status="cancelled" data-states="cancelled" hidden><span class="oaf-icon" data-icon="ban" aria-hidden="true"></span>Cancelled</span></span>
+                </span>
+              </div>
+              <ul class="oaf-diagram__facets" aria-label="Agent parts">
+                <li><a class="oaf-diagram__facet" href="#r1v-d-instr-title" id="r1v-f-instr"><span class="oaf-icon" data-icon="file-text" aria-hidden="true"></span>
+                  <span class="oaf-diagram__facet-text"><span class="oaf-diagram__facet-label">Instructions</span><span class="oaf-diagram__facet-value">Tech editor · 5 rules</span></span>
+                  <span class="oaf-diagram__meta"></span></a></li>
+                <li><a class="oaf-diagram__facet" href="#r1v-d-model-title" id="r1v-f-model" data-status-by-state="failed:failed"><span class="oaf-icon" data-icon="model" aria-hidden="true"></span>
+                  <span class="oaf-diagram__facet-text"><span class="oaf-diagram__facet-label">Model</span><span class="oaf-diagram__facet-value">gpt-x (Acme default)</span></span>
+                  <span class="oaf-diagram__meta"></span><span class="oaf-diagram__note" data-states="failed" hidden>The provider did not respond.</span></a></li>
+                <li><a class="oaf-diagram__facet" href="#r1v-d-memory-title" id="r1v-f-memory"><span class="oaf-icon" data-icon="memory" aria-hidden="true"></span>
+                  <span class="oaf-diagram__facet-text"><span class="oaf-diagram__facet-label">Memory</span><span class="oaf-diagram__facet-value">No memory</span></span>
+                  <span class="oaf-diagram__meta"></span></a></li>
+                <li><a class="oaf-diagram__facet" href="#r1v-d-limits-title" id="r1v-f-limits" data-status-by-state="timed-out:failed"><span class="oaf-icon" data-icon="gauge" aria-hidden="true"></span>
+                  <span class="oaf-diagram__facet-text"><span class="oaf-diagram__facet-label">Limits</span><span class="oaf-diagram__facet-value">5 min · 20 steps per run</span></span>
+                  <span class="oaf-diagram__meta"></span><span class="oaf-diagram__note" data-states="timed-out" hidden>Reached the 5-minute limit.</span></a></li>
+              </ul>
+            </div>
+          </li>
+        </ol>
+      </li>
+      <li class="oaf-diagram__stage" aria-labelledby="r1v-st-caps">
+        <h3 class="oaf-diagram__stage-title" id="r1v-st-caps"><span class="oaf-sr-only">3 of 4: </span>Capabilities <span class="oaf-diagram__stage-count">5</span></h3>
+        <ol class="oaf-diagram__nodes">
+          <li class="oaf-diagram__slot" data-node="search">
+            <div class="oaf-diagram__node" data-status-by-state="working:running needs-you:succeeded done:succeeded timed-out:succeeded t-working:running t-write:succeeded t-done:succeeded">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="tool" aria-hidden="true"></span></span>
+              <span class="oaf-diagram__body">
+                <a class="oaf-diagram__open" href="#r1v-d-search-title" id="r1v-n-search"><code class="oaf-mono">web_search</code></a>
+                <span class="oaf-diagram__kind">Tool · read-only</span>
+                <span class="oaf-diagram__meta"><span class="oaf-diagram__step" data-states="working t-working t-write done t-done needs-you timed-out" hidden><span class="oaf-sr-only">Step </span>4</span><span class="oaf-run-status" data-status="running" data-states="working t-working" hidden><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span>Using…</span><span class="oaf-run-status" data-status="succeeded" data-states="t-write done t-done needs-you timed-out" hidden><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Done · 8.7 s</span></span><span class="oaf-diagram__note" data-states="t-write done t-done needs-you" hidden>6 searches.</span><span class="oaf-diagram__note" data-states="timed-out" hidden>23 searches.</span>
+              </span>
+            </div>
+          </li>
+          <li class="oaf-diagram__slot" data-node="know">
+            <div class="oaf-diagram__node" data-status-by-state="working:succeeded needs-you:succeeded done:succeeded timed-out:succeeded t-think:succeeded t-working:succeeded t-write:succeeded t-done:succeeded">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="book" aria-hidden="true"></span></span>
+              <span class="oaf-diagram__body">
+                <a class="oaf-diagram__open" href="#r1v-d-know-title" id="r1v-n-know">Trusted sources</a>
+                <span class="oaf-diagram__kind">Knowledge · 11 outlets · goes in the instructions</span>
+                <span class="oaf-diagram__meta"><span class="oaf-diagram__step" data-states="t-think working t-working t-write done t-done needs-you timed-out" hidden><span class="oaf-sr-only">Step </span>3</span></span>
+              </span>
+            </div>
+          </li>
+          <li class="oaf-diagram__slot" data-node="files">
+            <div class="oaf-diagram__node" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="file" aria-hidden="true"></span></span>
+              <span class="oaf-diagram__body">
+                <a class="oaf-diagram__open" href="#r1v-d-files-title" id="r1v-n-files"><code class="oaf-mono">files.list</code></a>
+                <span class="oaf-diagram__kind">Tool · read-only</span><span class="oaf-diagram__account"><span class="oaf-icon" data-icon="connections" aria-hidden="true"></span><span><span class="oaf-sr-only">Account: </span>Acme files</span></span>
+                <span class="oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></span>
+              </span>
+            </div>
+          </li>
+          <li class="oaf-diagram__slot" data-node="email">
+            <div class="oaf-diagram__node" data-status-by-state="needs-you:waiting done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="mail" aria-hidden="true"></span></span>
+              <span class="oaf-diagram__body">
+                <a class="oaf-diagram__open" href="#r1v-d-email-title" id="r1v-n-email"><code class="oaf-mono">email.send</code></a>
+                <span class="oaf-diagram__kind">Tool · sends email</span><span class="oaf-diagram__account"><span class="oaf-icon" data-icon="connections" aria-hidden="true"></span><span><span class="oaf-sr-only">Account: </span><span data-states="-viewer -viewer-node" data-roles="-viewer">Acme mail · team@acme.com</span><span data-states="viewer viewer-node" hidden>Email · Acme account</span><span data-states="-viewer -viewer-node" data-roles="viewer" hidden>Email · Acme account</span></span></span>
+                <span class="oaf-diagram__meta"><span class="oaf-diagram__step" data-states="needs-you" hidden><span class="oaf-sr-only">Step </span>6</span><span class="oaf-badge oaf-badge--outline"><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span>Needs approval</span><span class="oaf-run-status" data-status="waiting" data-states="needs-you" hidden><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span>Needs you</span><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></span>
+              </span>
+            </div>
+          </li>
+          <li class="oaf-diagram__slot" data-node="child">
+            <div class="oaf-diagram__node" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span></span>
+              <span class="oaf-diagram__body">
+                <a class="oaf-diagram__open" href="#r1v-d-child-title" id="r1v-n-child">Research a topic</a>
+                <span class="oaf-diagram__kind">Sub-agent · Published v1</span>
+                <span class="oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></span>
+              </span>
+            </div>
+          </li>
+        </ol>
+      </li>
+      <li class="oaf-diagram__stage" aria-labelledby="r1v-st-outputs">
+        <h3 class="oaf-diagram__stage-title" id="r1v-st-outputs"><span class="oaf-sr-only">4 of 4: </span>Output <span class="oaf-diagram__stage-count">2</span></h3>
+        <ol class="oaf-diagram__nodes">
+          <li class="oaf-diagram__slot" data-node="format">
+            <div class="oaf-diagram__node" data-status-by-state="done:succeeded failed:unused timed-out:unused cancelled:unused t-done:succeeded">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="file-text" aria-hidden="true"></span></span>
+              <span class="oaf-diagram__body">
+                <a class="oaf-diagram__open" href="#r1v-d-format-title" id="r1v-n-format">Formatted text</a>
+                <span class="oaf-diagram__kind">Format · markdown</span>
+                <span class="oaf-diagram__meta"><span class="oaf-badge" data-states="failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not reached</span></span>
+              </span>
+            </div>
+          </li>
+          <li class="oaf-diagram__slot" data-node="dest">
+            <div class="oaf-diagram__node" data-status-by-state="done:succeeded failed:unused timed-out:unused cancelled:unused t-done:succeeded">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="send" aria-hidden="true"></span></span>
+              <span class="oaf-diagram__body">
+                <a class="oaf-diagram__open" href="#r1v-d-dest-title" id="r1v-n-dest">Replies to the sender</a>
+                <span class="oaf-diagram__kind">Destination · conversation, API or workflow</span>
+                <span class="oaf-diagram__meta"><span class="oaf-run-status" data-status="succeeded" data-states="done t-done" hidden><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Answered</span><span class="oaf-badge" data-states="failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not reached</span></span>
+              </span>
+            </div>
+          </li>
+        </ol>
+      </li>
+    </ol>
+  </section>
+</div>
+              </div>
+              <div class="oaf-diagram-view__outline">
+<div data-roles="-viewer">
+<div class="oaf-diagram-outline">
+        <p class="oaf-diagram-outline__flow">The flow goes in this order: an input starts the agent, the agent uses its capabilities, and the answer goes to the output.</p>
+        <section class="oaf-diagram-outline__stage" aria-labelledby="r1-ol-inputs">
+          <h3 class="oaf-diagram-outline__title oaf-h3" id="r1-ol-inputs">1. Inputs <span class="oaf-diagram__stage-count oaf-muted oaf-text-caption">4</span></h3>
+          <ul class="oaf-list">
+            <li class="oaf-list__row" data-status="succeeded" data-status-by-state="t-ready:none t-sending:none">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="conversation" aria-hidden="true"></span></span>
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="#c4-triggers">Conversation</a>
+                <p class="oaf-list__meta">In Use · anyone allowed to use it</p><span class="oaf-diagram__note" data-states="starting slow-start queued t-starting t-slow t-queued t-preparing t-think working t-working t-write done t-done needs-you failed timed-out cancelled">Your message started this run.</span>
+              </div>
+              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-diagram__step" data-states="starting slow-start queued t-starting t-slow t-queued t-preparing t-think working t-working t-write done t-done needs-you failed timed-out cancelled"><span class="oaf-sr-only">Step </span>1</span></div>
+            </li>
+            <li class="oaf-list__row" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="clock" aria-hidden="true"></span></span>
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="#c4-triggers">Every day at 8:00 AM</a>
+                <p class="oaf-list__meta">Schedule · Europe/Madrid</p>
+              </div>
+              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></div>
+            </li>
+            <li class="oaf-list__row" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="code" aria-hidden="true"></span></span>
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="#c4-triggers">From code</a>
+                <p class="oaf-list__meta">API · <code class="oaf-mono">startRun</code></p>
+              </div>
+              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></div>
+            </li>
+            <li class="oaf-list__row" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="workflow" aria-hidden="true"></span></span>
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="#c4-triggers">Weekly newsletter</a>
+                <p class="oaf-list__meta">Workflow that calls it · on Mondays</p>
+              </div>
+              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></div>
+            </li>
+          </ul>
+        </section>
+        <section class="oaf-diagram-outline__stage" aria-labelledby="r1-ol-agent">
+          <h3 class="oaf-diagram-outline__title oaf-h3" id="r1-ol-agent">2. Agent </h3>
+          <ul class="oaf-list">
+            <li class="oaf-list__row" data-status-by-state="working:running done:succeeded failed:failed timed-out:failed t-preparing:running t-think:running t-working:running t-write:running t-done:succeeded">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span></span>
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="#c4-name">Daily news</a>
+                <p class="oaf-list__meta">Agent</p>
+              </div>
+              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-diagram__step" data-states="t-preparing t-think working t-working t-write done t-done needs-you failed timed-out" hidden><span class="oaf-sr-only">Step </span>2</span><span class="oaf-diagram__step" data-states="t-think working t-working t-write done t-done needs-you failed timed-out" hidden><span class="oaf-sr-only">Step </span>3</span><span class="oaf-diagram__step" data-states="done t-done needs-you timed-out" hidden><span class="oaf-sr-only">Step </span>5</span><span class="oaf-run-status" data-status="running" data-states="t-preparing t-think working t-working t-write" hidden><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span>Working</span><span class="oaf-run-status" data-status="succeeded" data-states="done t-done" hidden><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Done · 18 s</span><span class="oaf-run-status" data-status="failed" data-states="failed" hidden><span class="oaf-icon" data-icon="circle-x" aria-hidden="true"></span>Failed</span><span class="oaf-run-status" data-status="timed-out" data-states="timed-out" hidden><span class="oaf-icon" data-icon="clock-x" aria-hidden="true"></span>Timed out</span><span class="oaf-run-status" data-status="cancelled" data-states="cancelled" hidden><span class="oaf-icon" data-icon="ban" aria-hidden="true"></span>Cancelled</span></div>
+            </li>
+            <li class="oaf-list__row">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="file-text" aria-hidden="true"></span></span>
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="#c4-instr">Instructions</a>
+                <p class="oaf-list__meta"><span>Tech editor · 5 rules</span></p>
+              </div>
+              <div class="oaf-list__side oaf-diagram__meta"></div>
+            </li>
+            <li class="oaf-list__row" data-status-by-state="failed:failed">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="model" aria-hidden="true"></span></span>
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="#c4-model">Model</a>
+                <p class="oaf-list__meta"><span>gpt-x (Acme default)</span></p><span class="oaf-diagram__note" data-states="failed" hidden>The provider did not respond.</span>
+              </div>
+              <div class="oaf-list__side oaf-diagram__meta"></div>
+            </li>
+            <li class="oaf-list__row">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="memory" aria-hidden="true"></span></span>
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="#c4-mem">Memory</a>
+                <p class="oaf-list__meta"><span>No memory</span></p>
+              </div>
+              <div class="oaf-list__side oaf-diagram__meta"></div>
+            </li>
+            <li class="oaf-list__row" data-status-by-state="timed-out:failed">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="gauge" aria-hidden="true"></span></span>
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="#c4-adv">Limits</a>
+                <p class="oaf-list__meta"><span>5 min · 20 steps per run</span></p><span class="oaf-diagram__note" data-states="timed-out" hidden>Reached the 5-minute limit.</span>
+              </div>
+              <div class="oaf-list__side oaf-diagram__meta"></div>
+            </li>
+          </ul>
+        </section>
+        <section class="oaf-diagram-outline__stage" aria-labelledby="r1-ol-caps">
+          <h3 class="oaf-diagram-outline__title oaf-h3" id="r1-ol-caps">3. Capabilities <span class="oaf-diagram__stage-count oaf-muted oaf-text-caption">5</span></h3>
+          <ul class="oaf-list">
+            <li class="oaf-list__row" data-status-by-state="working:running needs-you:succeeded done:succeeded timed-out:succeeded t-working:running t-write:succeeded t-done:succeeded">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="tool" aria-hidden="true"></span></span>
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="#c4-t-search"><code class="oaf-mono">web_search</code></a>
+                <p class="oaf-list__meta">Tool · read-only</p><span class="oaf-diagram__note" data-states="t-write done t-done needs-you" hidden>6 searches.</span><span class="oaf-diagram__note" data-states="timed-out" hidden>23 searches.</span>
+              </div>
+              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-diagram__step" data-states="working t-working t-write done t-done needs-you timed-out" hidden><span class="oaf-sr-only">Step </span>4</span><span class="oaf-run-status" data-status="running" data-states="working t-working" hidden><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span>Using…</span><span class="oaf-run-status" data-status="succeeded" data-states="t-write done t-done needs-you timed-out" hidden><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Done · 8.7 s</span></div>
+            </li>
+            <li class="oaf-list__row" data-status-by-state="working:succeeded needs-you:succeeded done:succeeded timed-out:succeeded t-think:succeeded t-working:succeeded t-write:succeeded t-done:succeeded">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="book" aria-hidden="true"></span></span>
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="#c4-instr">Trusted sources</a>
+                <p class="oaf-list__meta">Knowledge · 11 outlets · goes in the instructions</p>
+              </div>
+              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-diagram__step" data-states="t-think working t-working t-write done t-done needs-you timed-out" hidden><span class="oaf-sr-only">Step </span>3</span></div>
+            </li>
+            <li class="oaf-list__row" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="file" aria-hidden="true"></span></span>
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="#c4-t-files"><code class="oaf-mono">files.list</code></a>
+                <p class="oaf-list__meta">Tool · read-only · <span class="oaf-sr-only">Account: </span>Acme files</p>
+              </div>
+              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></div>
+            </li>
+            <li class="oaf-list__row" data-status-by-state="needs-you:waiting done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="mail" aria-hidden="true"></span></span>
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="#c4-t-email"><code class="oaf-mono">email.send</code></a>
+                <p class="oaf-list__meta">Tool · sends email · <span class="oaf-sr-only">Account: </span><span data-states="-viewer -viewer-node" data-roles="-viewer">Acme mail · team@acme.com</span><span data-states="viewer viewer-node" hidden>Email · Acme account</span><span data-states="-viewer -viewer-node" data-roles="viewer" hidden>Email · Acme account</span></p>
+              </div>
+              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-diagram__step" data-states="needs-you" hidden><span class="oaf-sr-only">Step </span>6</span><span class="oaf-badge oaf-badge--outline"><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span>Needs approval</span><span class="oaf-run-status" data-status="waiting" data-states="needs-you" hidden><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span>Needs you</span><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></div>
+            </li>
+            <li class="oaf-list__row" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span></span>
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="#c4-t-child">Research a topic</a>
+                <p class="oaf-list__meta">Sub-agent · Published v1</p>
+              </div>
+              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></div>
+            </li>
+          </ul>
+        </section>
+        <section class="oaf-diagram-outline__stage" aria-labelledby="r1-ol-outputs">
+          <h3 class="oaf-diagram-outline__title oaf-h3" id="r1-ol-outputs">4. Output <span class="oaf-diagram__stage-count oaf-muted oaf-text-caption">2</span></h3>
+          <ul class="oaf-list">
+            <li class="oaf-list__row" data-status-by-state="done:succeeded failed:unused timed-out:unused cancelled:unused t-done:succeeded">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="file-text" aria-hidden="true"></span></span>
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="#c4-adv">Formatted text</a>
+                <p class="oaf-list__meta">Format · markdown</p>
+              </div>
+              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-badge" data-states="failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not reached</span></div>
+            </li>
+            <li class="oaf-list__row" data-status-by-state="done:succeeded failed:unused timed-out:unused cancelled:unused t-done:succeeded">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="send" aria-hidden="true"></span></span>
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="#c4-adv">Replies to the sender</a>
+                <p class="oaf-list__meta">Destination · conversation, API or workflow</p>
+              </div>
+              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-run-status" data-status="succeeded" data-states="done t-done" hidden><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Answered</span><span class="oaf-badge" data-states="failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not reached</span></div>
+            </li>
+          </ul>
+        </section>
+      </div>
+</div>
+<div data-roles="viewer" hidden>
+<div class="oaf-diagram-outline">
+        <p class="oaf-diagram-outline__flow">The flow goes in this order: an input starts the agent, the agent uses its capabilities, and the answer goes to the output.</p>
+        <section class="oaf-diagram-outline__stage" aria-labelledby="r1v-ol-inputs">
+          <h3 class="oaf-diagram-outline__title oaf-h3" id="r1v-ol-inputs">1. Inputs <span class="oaf-diagram__stage-count oaf-muted oaf-text-caption">4</span></h3>
+          <ul class="oaf-list">
+            <li class="oaf-list__row" data-status="succeeded" data-status-by-state="t-ready:none t-sending:none">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="conversation" aria-hidden="true"></span></span>
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="#r1v-d-conv-title">Conversation</a>
+                <p class="oaf-list__meta">In Use · anyone allowed to use it</p><span class="oaf-diagram__note" data-states="starting slow-start queued t-starting t-slow t-queued t-preparing t-think working t-working t-write done t-done needs-you failed timed-out cancelled">Your message started this run.</span>
+              </div>
+              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-diagram__step" data-states="starting slow-start queued t-starting t-slow t-queued t-preparing t-think working t-working t-write done t-done needs-you failed timed-out cancelled"><span class="oaf-sr-only">Step </span>1</span></div>
+            </li>
+            <li class="oaf-list__row" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="clock" aria-hidden="true"></span></span>
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="#r1v-d-sched-title">Every day at 8:00 AM</a>
+                <p class="oaf-list__meta">Schedule · Europe/Madrid</p>
+              </div>
+              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></div>
+            </li>
+            <li class="oaf-list__row" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="code" aria-hidden="true"></span></span>
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="#r1v-d-api-title">From code</a>
+                <p class="oaf-list__meta">API · <code class="oaf-mono">startRun</code></p>
+              </div>
+              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></div>
+            </li>
+            <li class="oaf-list__row" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="workflow" aria-hidden="true"></span></span>
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="#r1v-d-wf-title">Weekly newsletter</a>
+                <p class="oaf-list__meta">Workflow that calls it · on Mondays</p>
+              </div>
+              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></div>
+            </li>
+          </ul>
+        </section>
+        <section class="oaf-diagram-outline__stage" aria-labelledby="r1v-ol-agent">
+          <h3 class="oaf-diagram-outline__title oaf-h3" id="r1v-ol-agent">2. Agent </h3>
+          <ul class="oaf-list">
+            <li class="oaf-list__row" data-status-by-state="working:running done:succeeded failed:failed timed-out:failed t-preparing:running t-think:running t-working:running t-write:running t-done:succeeded">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span></span>
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="#r1v-d-agent-title">Daily news</a>
+                <p class="oaf-list__meta">Agent</p>
+              </div>
+              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-diagram__step" data-states="t-preparing t-think working t-working t-write done t-done needs-you failed timed-out" hidden><span class="oaf-sr-only">Step </span>2</span><span class="oaf-diagram__step" data-states="t-think working t-working t-write done t-done needs-you failed timed-out" hidden><span class="oaf-sr-only">Step </span>3</span><span class="oaf-diagram__step" data-states="done t-done needs-you timed-out" hidden><span class="oaf-sr-only">Step </span>5</span><span class="oaf-run-status" data-status="running" data-states="t-preparing t-think working t-working t-write" hidden><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span>Working</span><span class="oaf-run-status" data-status="succeeded" data-states="done t-done" hidden><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Done · 18 s</span><span class="oaf-run-status" data-status="failed" data-states="failed" hidden><span class="oaf-icon" data-icon="circle-x" aria-hidden="true"></span>Failed</span><span class="oaf-run-status" data-status="timed-out" data-states="timed-out" hidden><span class="oaf-icon" data-icon="clock-x" aria-hidden="true"></span>Timed out</span><span class="oaf-run-status" data-status="cancelled" data-states="cancelled" hidden><span class="oaf-icon" data-icon="ban" aria-hidden="true"></span>Cancelled</span></div>
+            </li>
+            <li class="oaf-list__row">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="file-text" aria-hidden="true"></span></span>
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="#r1v-d-instr-title">Instructions</a>
+                <p class="oaf-list__meta"><span>Tech editor · 5 rules</span></p>
+              </div>
+              <div class="oaf-list__side oaf-diagram__meta"></div>
+            </li>
+            <li class="oaf-list__row" data-status-by-state="failed:failed">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="model" aria-hidden="true"></span></span>
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="#r1v-d-model-title">Model</a>
+                <p class="oaf-list__meta"><span>gpt-x (Acme default)</span></p><span class="oaf-diagram__note" data-states="failed" hidden>The provider did not respond.</span>
+              </div>
+              <div class="oaf-list__side oaf-diagram__meta"></div>
+            </li>
+            <li class="oaf-list__row">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="memory" aria-hidden="true"></span></span>
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="#r1v-d-memory-title">Memory</a>
+                <p class="oaf-list__meta"><span>No memory</span></p>
+              </div>
+              <div class="oaf-list__side oaf-diagram__meta"></div>
+            </li>
+            <li class="oaf-list__row" data-status-by-state="timed-out:failed">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="gauge" aria-hidden="true"></span></span>
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="#r1v-d-limits-title">Limits</a>
+                <p class="oaf-list__meta"><span>5 min · 20 steps per run</span></p><span class="oaf-diagram__note" data-states="timed-out" hidden>Reached the 5-minute limit.</span>
+              </div>
+              <div class="oaf-list__side oaf-diagram__meta"></div>
+            </li>
+          </ul>
+        </section>
+        <section class="oaf-diagram-outline__stage" aria-labelledby="r1v-ol-caps">
+          <h3 class="oaf-diagram-outline__title oaf-h3" id="r1v-ol-caps">3. Capabilities <span class="oaf-diagram__stage-count oaf-muted oaf-text-caption">5</span></h3>
+          <ul class="oaf-list">
+            <li class="oaf-list__row" data-status-by-state="working:running needs-you:succeeded done:succeeded timed-out:succeeded t-working:running t-write:succeeded t-done:succeeded">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="tool" aria-hidden="true"></span></span>
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="#r1v-d-search-title"><code class="oaf-mono">web_search</code></a>
+                <p class="oaf-list__meta">Tool · read-only</p><span class="oaf-diagram__note" data-states="t-write done t-done needs-you" hidden>6 searches.</span><span class="oaf-diagram__note" data-states="timed-out" hidden>23 searches.</span>
+              </div>
+              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-diagram__step" data-states="working t-working t-write done t-done needs-you timed-out" hidden><span class="oaf-sr-only">Step </span>4</span><span class="oaf-run-status" data-status="running" data-states="working t-working" hidden><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span>Using…</span><span class="oaf-run-status" data-status="succeeded" data-states="t-write done t-done needs-you timed-out" hidden><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Done · 8.7 s</span></div>
+            </li>
+            <li class="oaf-list__row" data-status-by-state="working:succeeded needs-you:succeeded done:succeeded timed-out:succeeded t-think:succeeded t-working:succeeded t-write:succeeded t-done:succeeded">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="book" aria-hidden="true"></span></span>
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="#r1v-d-know-title">Trusted sources</a>
+                <p class="oaf-list__meta">Knowledge · 11 outlets · goes in the instructions</p>
+              </div>
+              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-diagram__step" data-states="t-think working t-working t-write done t-done needs-you timed-out" hidden><span class="oaf-sr-only">Step </span>3</span></div>
+            </li>
+            <li class="oaf-list__row" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="file" aria-hidden="true"></span></span>
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="#r1v-d-files-title"><code class="oaf-mono">files.list</code></a>
+                <p class="oaf-list__meta">Tool · read-only · <span class="oaf-sr-only">Account: </span>Acme files</p>
+              </div>
+              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></div>
+            </li>
+            <li class="oaf-list__row" data-status-by-state="needs-you:waiting done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="mail" aria-hidden="true"></span></span>
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="#r1v-d-email-title"><code class="oaf-mono">email.send</code></a>
+                <p class="oaf-list__meta">Tool · sends email · <span class="oaf-sr-only">Account: </span><span data-states="-viewer -viewer-node" data-roles="-viewer">Acme mail · team@acme.com</span><span data-states="viewer viewer-node" hidden>Email · Acme account</span><span data-states="-viewer -viewer-node" data-roles="viewer" hidden>Email · Acme account</span></p>
+              </div>
+              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-diagram__step" data-states="needs-you" hidden><span class="oaf-sr-only">Step </span>6</span><span class="oaf-badge oaf-badge--outline"><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span>Needs approval</span><span class="oaf-run-status" data-status="waiting" data-states="needs-you" hidden><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span>Needs you</span><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></div>
+            </li>
+            <li class="oaf-list__row" data-status-by-state="done:unused failed:unused timed-out:unused cancelled:unused t-done:unused">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span></span>
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="#r1v-d-child-title">Research a topic</a>
+                <p class="oaf-list__meta">Sub-agent · Published v1</p>
+              </div>
+              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-badge" data-states="done t-done failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not used</span></div>
+            </li>
+          </ul>
+        </section>
+        <section class="oaf-diagram-outline__stage" aria-labelledby="r1v-ol-outputs">
+          <h3 class="oaf-diagram-outline__title oaf-h3" id="r1v-ol-outputs">4. Output <span class="oaf-diagram__stage-count oaf-muted oaf-text-caption">2</span></h3>
+          <ul class="oaf-list">
+            <li class="oaf-list__row" data-status-by-state="done:succeeded failed:unused timed-out:unused cancelled:unused t-done:succeeded">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="file-text" aria-hidden="true"></span></span>
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="#r1v-d-format-title">Formatted text</a>
+                <p class="oaf-list__meta">Format · markdown</p>
+              </div>
+              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-badge" data-states="failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not reached</span></div>
+            </li>
+            <li class="oaf-list__row" data-status-by-state="done:succeeded failed:unused timed-out:unused cancelled:unused t-done:succeeded">
+              <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="send" aria-hidden="true"></span></span>
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="#r1v-d-dest-title">Replies to the sender</a>
+                <p class="oaf-list__meta">Destination · conversation, API or workflow</p>
+              </div>
+              <div class="oaf-list__side oaf-diagram__meta"><span class="oaf-run-status" data-status="succeeded" data-states="done t-done" hidden><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Answered</span><span class="oaf-badge" data-states="failed timed-out cancelled" hidden><span class="oaf-icon" data-icon="minus" aria-hidden="true"></span>Not reached</span></div>
+            </li>
+          </ul>
+        </section>
+      </div>
+</div>
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
     </div>
   </div>
