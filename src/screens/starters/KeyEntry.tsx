@@ -50,13 +50,16 @@ export function KeyEntry({ control, service, onSaving, onSaved, onCancel }: KeyE
     let made: string | null = null;
     try {
       const { data, error: refused } = await client.POST("/v1/connections", {
-        body: { name: service.service, kind: service.kind, secret: { api_key: key.trim() }, settings: { base_url: service.base_url, header_name: service.header_name } },
+        body: { name: service.service, kind: service.kind, secret: { api_key: key.trim() }, settings: service.base_url ? { base_url: service.base_url, header_name: service.header_name } : {} },
       });
       if (!data) throw refused;
       made = data.id;
       const path = { connection_id: made };
-      const limited = await client.PATCH("/v1/connections/{connection_id}", { params: { path }, body: { limits: service.limits } });
-      if (!limited.data) throw limited.error;
+      // A kind made for one service has its own address and requests; there is nothing to say about them.
+      if (service.limits.length > 0) {
+        const limited = await client.PATCH("/v1/connections/{connection_id}", { params: { path }, body: { limits: service.limits } });
+        if (!limited.data) throw limited.error;
+      }
       const tested = await client.POST("/v1/connections/{connection_id}/test", { params: { path } });
       if (!tested.data) throw tested.error;
       await queryClient.invalidateQueries({ queryKey: CONNECTIONS_KEY });

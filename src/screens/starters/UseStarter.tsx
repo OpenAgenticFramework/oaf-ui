@@ -191,7 +191,7 @@ function ConnectionPicker({ control, field, value, onChange }: { control: FieldC
   const service = field.key_connection;
   if (connections.isError) return <ApiErrorMessage error={asErrorBody(connections.error)} />;
   if (!connections.data) return <p id={control.id} className="text-sm text-fg-muted">{t("shell.loading")}</p>;
-  const fitting = connections.data.filter((c) => field.connection_kinds.includes(c.kind) && (!service || c.settings.base_url === service.base_url));
+  const fitting = connections.data.filter((c) => field.connection_kinds.includes(c.kind) && (!service?.base_url || c.settings.base_url === service.base_url));
   if (service && (adding || fitting.length === 0))
     return (
       <KeyEntry

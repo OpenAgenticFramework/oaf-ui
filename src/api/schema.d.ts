@@ -8429,13 +8429,14 @@ export interface components {
         /**
          * KeyConnection
          * @description What a person's new connection to one outside service needs besides their own key, so the
-         *     page asks for the key alone (oaf-api#110).
+         *     page asks for the key alone (oaf-api#110). A kind made for the service knows its own address,
+         *     header and requests, so only a generic one gives them.
          */
         KeyConnection: {
             /** Base Url */
-            base_url: string;
+            base_url?: string | null;
             /** Header Name */
-            header_name: string;
+            header_name?: string | null;
             /** Key Url */
             key_url: string;
             /**
@@ -8443,7 +8444,10 @@ export interface components {
              * @default http_api_key
              */
             kind: string;
-            /** Limits */
+            /**
+             * Limits
+             * @default []
+             */
             limits: components["schemas"]["KeyRequest"][];
             /** Service */
             service: string;
