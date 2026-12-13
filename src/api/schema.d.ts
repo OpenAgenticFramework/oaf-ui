@@ -1672,6 +1672,97 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/definitions/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export Definitions
+         * @description One JSON file holding the current draft of each agent and workflow named, and of what
+         *     they depend on: the agents a workflow uses, child agents, sub-workflows and the error
+         *     workflow.
+         *
+         *     **The file holds no secret the platform keeps, and no id of a connection, a provider, a
+         *     file, a person or a workspace.** A connection becomes a named blank with its kind, a model
+         *     becomes its name and its provider's kind, and inside the file the definitions refer to
+         *     each other by local name. What a **person typed** is a different matter and is copied as
+         *     it is: see the paragraph below. Knowledge files, pictures, notes, conversation memory,
+         *     run history, tests, pinned samples and published versions are left out, and each item
+         *     lists what was.
+         *
+         *     Each item also lists where it carries values a person typed free text into -- a workflow's
+         *     variables, a step's tool settings -- **because those are copied exactly as they are and a
+         *     password may be in one**, and the file is about to be shared. The list is where to look,
+         *     not a guarantee about the rest: any text field can hold anything.
+         */
+        post: operations["exportDefinitions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/definitions/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Definitions
+         * @description Create a draft for everything the file holds, or create nothing.
+         *
+         *     It never publishes and never changes something that is already there. Every blank the file
+         *     lists must be answered and nothing else may be. When any part fails, this call deletes
+         *     what it created; a delete the platform itself refuses is logged, so the one case that
+         *     leaves a draft behind is a database that has stopped answering mid-import.
+         *
+         *     An agent type (`specialisation`) this install does not list is dropped rather than
+         *     refused: it only seeds the prompt, the guidelines and the examples, which the file's own
+         *     draft then replaces, so the label is all that is lost.
+         */
+        post: operations["importDefinitions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/definitions/import/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Definition Import
+         * @description Read a file, check it, and answer what the import would make, the blanks to fill, and
+         *     any tool or step kind this install does not have. Nothing is written.
+         *
+         *     ``missing`` is not empty means ``importDefinitions`` will refuse this file. A file whose
+         *     ``format_version`` this release does not read, one whose JSON is over the size limit, one
+         *     nested deeper than the limit, and one carrying an identifier of the install it came from
+         *     are each refused here. **The size limit is on the file, measured as its canonical JSON,
+         *     and is not a cap on the bytes a client may send**, which no route of this process has.
+         */
+        post: operations["previewDefinitionImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/delegation-tokens": {
         parameters: {
             query?: never;
@@ -6200,6 +6291,188 @@ export interface components {
             updated_at: string;
         };
         /**
+         * BundleAgent
+         * @description One agent's current draft as the file holds it.
+         *
+         *     The draft fields of ``updateAgentDraft``, with every id replaced: ``model`` and each entry of
+         *     ``fallback`` name a model blank, ``connections`` names connection blanks, ``child_agents``
+         *     names other agents of this file, and a connection inside ``engine_settings`` names a
+         *     connection blank in the place its id was. ``max_spend`` is a decimal **string**, so the file
+         *     and the request that carries it back describe one type.
+         */
+        BundleAgent: {
+            /** Allowed Hosts */
+            allowed_hosts?: string[];
+            /** Background Knowledge */
+            background_knowledge?: string | null;
+            /** Child Agents */
+            child_agents?: string[];
+            /** Connections */
+            connections?: string[];
+            /** Creativity */
+            creativity?: number | null;
+            engine?: components["schemas"]["EngineChoice"] | null;
+            /** @default {} */
+            engine_settings: components["schemas"]["AgentEngineSettings"];
+            /** Examples */
+            examples?: components["schemas"]["DraftExample"][];
+            /**
+             * Fallback
+             * @default use_tenant
+             */
+            fallback: string[] | "use_tenant";
+            /** Guidelines */
+            guidelines?: string | null;
+            /** Idle Pause */
+            idle_pause?: number | null;
+            /** Input Schema */
+            input_schema?: {
+                [key: string]: unknown;
+            } | null;
+            /** Left Out */
+            left_out?: string[];
+            /**
+             * Long Lived
+             * @default false
+             */
+            long_lived: boolean;
+            /** Max Run Time */
+            max_run_time?: number | null;
+            /** Max Spend */
+            max_spend?: string | null;
+            /** Max Steps */
+            max_steps?: number | null;
+            /** Max Tokens */
+            max_tokens?: number | null;
+            /** May Hold Secrets */
+            may_hold_secrets?: string[];
+            /**
+             * @default {
+             *       "conversation": false,
+             *       "notes": false,
+             *       "notes_scope": "agent"
+             *     }
+             */
+            memory: components["schemas"]["AgentMemory"];
+            /** Model */
+            model?: string | null;
+            /** Name */
+            name: string;
+            /** Output Schema */
+            output_schema?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Prompt
+             * @default
+             */
+            prompt: string;
+            /** Purpose */
+            purpose?: string | null;
+            /** Reasoning Strategy */
+            reasoning_strategy?: string | null;
+            /** Role */
+            role?: string | null;
+            /** Runner Labels */
+            runner_labels?: string[];
+            /** Specialisation */
+            specialisation?: string | null;
+            /**
+             * Summary Only
+             * @default false
+             */
+            summary_only: boolean;
+            /** Tools */
+            tools?: components["schemas"]["BundleTool"][];
+        };
+        /**
+         * BundleConnectionBlank
+         * @description One connection the file left blank: its kind, and where it was used.
+         *
+         *     ``kind`` is what the import offers a replacement of; it is ``null`` only when the export could
+         *     not read the kind. ``used_by`` is for the screen, so a person filling three blanks can tell
+         *     which is which without opening the file.
+         */
+        BundleConnectionBlank: {
+            /** Kind */
+            kind?: string | null;
+            /** Name */
+            name: string;
+            /** Used By */
+            used_by?: string[];
+        };
+        /**
+         * BundleModelBlank
+         * @description One model the file left blank: the model's name and its provider's **kind**, never the
+         *     provider's id. ``provider_kind`` is ``null`` when the provider was already gone where the file
+         *     was made.
+         */
+        BundleModelBlank: {
+            /** Model Name */
+            model_name: string;
+            /** Name */
+            name: string;
+            /** Provider Kind */
+            provider_kind?: string | null;
+            /** Used By */
+            used_by?: string[];
+        };
+        /**
+         * BundleTool
+         * @description One tool an agent of the file asks for, always at an exact schema version: the version the
+         *     draft named where it was exported, so the import either has it or is refused.
+         */
+        BundleTool: {
+            /**
+             * Approval Off
+             * @default false
+             */
+            approval_off: boolean;
+            /**
+             * Safe After Untrusted
+             * @default false
+             */
+            safe_after_untrusted: boolean;
+            /** Schema Version */
+            schema_version: number;
+            /** Tool Id */
+            tool_id: string;
+        };
+        /**
+         * BundleWorkflow
+         * @description One workflow's current draft as the file holds it: the graph and the settings, with every
+         *     id replaced by a local name (see the module docstring).
+         */
+        BundleWorkflow: {
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * @default {
+             *       "edges": [],
+             *       "nodes": []
+             *     }
+             */
+            graph: components["schemas"]["WorkflowGraph"];
+            /** Left Out */
+            left_out?: string[];
+            /** May Hold Secrets */
+            may_hold_secrets?: string[];
+            /** Name */
+            name: string;
+            /**
+             * @default {
+             *       "allowed_hosts": [],
+             *       "runner_labels": [],
+             *       "summary_only": false,
+             *       "vars": {}
+             *     }
+             */
+            settings: components["schemas"]["WorkflowSettings"];
+        };
+        /**
          * BuyerApiKeyOnce
          * @description The buyer's first API key as ``createBuyerTenant`` returns it: **the value in clear**.
          *
@@ -7069,6 +7342,49 @@ export interface components {
             cap: number;
         };
         /**
+         * DefinitionBundle
+         * @description The file: what ``exportDefinitions`` writes and what the two import routes take back.
+         */
+        DefinitionBundle: {
+            /** Agents */
+            agents?: components["schemas"]["BundleAgent"][];
+            /** Connections */
+            connections?: components["schemas"]["BundleConnectionBlank"][];
+            /** Exported At */
+            exported_at?: string | null;
+            /** Format Version */
+            format_version: number;
+            /** Models */
+            models?: components["schemas"]["BundleModelBlank"][];
+            /** Removed Ids */
+            removed_ids?: string[];
+            /** Workflows */
+            workflows?: components["schemas"]["BundleWorkflow"][];
+        };
+        /**
+         * DefinitionImportPreview
+         * @description What the import would make, what has to be filled in, and what this install is missing.
+         *
+         *     ``missing`` is not empty means ``importDefinitions`` will refuse this file: it is reported
+         *     here so a person sees every one at once rather than the first.
+         */
+        DefinitionImportPreview: {
+            /** Agents */
+            agents?: string[];
+            /** Connections */
+            connections?: components["schemas"]["BundleConnectionBlank"][];
+            /** Format Version */
+            format_version: number;
+            /** May Hold Secrets */
+            may_hold_secrets?: components["schemas"]["SecretsNote"][];
+            /** Missing */
+            missing?: components["schemas"]["MissingDependency"][];
+            /** Models */
+            models?: components["schemas"]["BundleModelBlank"][];
+            /** Workflows */
+            workflows?: string[];
+        };
+        /**
          * DefinitionRef
          * @description What a run runs. A published run names ``version``; a test run names an immutable test
          *     snapshot of a draft instead (``version=None``, ``test_snapshot_id``, ``test=True``).
@@ -7365,6 +7681,17 @@ export interface components {
              * @enum {string}
              */
             type: "exact_fields";
+        };
+        /**
+         * ExportDefinitionsRequest
+         * @description ``exportDefinitions``: the agents and workflows to take. What they depend on is taken too,
+         *     so a short list can answer with a longer file.
+         */
+        ExportDefinitionsRequest: {
+            /** Agent Ids */
+            agent_ids?: string[];
+            /** Workflow Ids */
+            workflow_ids?: string[];
         };
         /**
          * ExpressionCheck
@@ -7854,6 +8181,73 @@ export interface components {
             type: "image";
         };
         /**
+         * ImportDefinitionsRequest
+         * @description ``importDefinitions``: the same file, and the choice for every blank it lists.
+         *
+         *     ``connections`` maps each connection blank's ``name`` to a connection of **this** workspace
+         *     the caller may use; ``models`` maps each model blank's ``name`` to a provider of this
+         *     workspace and the model to run on it. Every blank the file lists must appear, and a name no
+         *     blank has is refused: a choice that reached nothing would be a silent half-import.
+         *
+         *     **A connection's kind must match the blank's; a model's provider kind need not.** A tool
+         *     declares the connection kind it needs, so a connection of another kind is a draft that cannot
+         *     publish -- the import refuses it rather than making one. A model is only a name on a provider,
+         *     and nothing says an ``openai`` model cannot be replaced by an ``anthropic`` one; so
+         *     ``provider_kind`` on the blank is a hint for whoever fills it, and the import checks only that
+         *     the provider is this workspace's.
+         */
+        ImportDefinitionsRequest: {
+            bundle: components["schemas"]["DefinitionBundle"];
+            /** Connections */
+            connections?: {
+                [key: string]: string;
+            };
+            /** Models */
+            models?: {
+                [key: string]: components["schemas"]["ImportedModelChoice"];
+            };
+        };
+        /**
+         * ImportedAgent
+         * @description One agent the import created, and the name it had in the file.
+         */
+        ImportedAgent: {
+            /** Agent Id */
+            agent_id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * ImportedDefinitions
+         * @description ``importDefinitions``' answer: the drafts it created. Nothing is published.
+         */
+        ImportedDefinitions: {
+            /** Agents */
+            agents?: components["schemas"]["ImportedAgent"][];
+            /** Workflows */
+            workflows?: components["schemas"]["ImportedWorkflow"][];
+        };
+        /**
+         * ImportedModelChoice
+         * @description The provider and model one model blank is filled with.
+         */
+        ImportedModelChoice: {
+            /** Model Name */
+            model_name: string;
+            /** Provider Id */
+            provider_id: string;
+        };
+        /**
+         * ImportedWorkflow
+         * @description One workflow the import created, and the name it had in the file.
+         */
+        ImportedWorkflow: {
+            /** Name */
+            name: string;
+            /** Workflow Id */
+            workflow_id: string;
+        };
+        /**
          * InboundEmailSettings
          * @description Installation scope, no tenant: inbound email is off until the mail domain is set.
          */
@@ -7981,6 +8375,46 @@ export interface components {
             items: {
                 [key: string]: unknown;
             }[] | components["schemas"]["ItemsRef"];
+        };
+        /**
+         * KeyConnection
+         * @description What a person's new connection to one outside service needs besides their own key, so the
+         *     page asks for the key alone (oaf-api#110).
+         */
+        KeyConnection: {
+            /** Base Url */
+            base_url: string;
+            /** Header Name */
+            header_name: string;
+            /** Key Url */
+            key_url: string;
+            /**
+             * Kind
+             * @default http_api_key
+             */
+            kind: string;
+            /** Limits */
+            limits: components["schemas"]["KeyRequest"][];
+            /** Service */
+            service: string;
+        };
+        /**
+         * KeyRequest
+         * @description One exact request a new connection is allowed to make.
+         */
+        KeyRequest: {
+            /**
+             * Method
+             * @default GET
+             */
+            method: string;
+            /** Path */
+            path: string;
+            /**
+             * Query Keys
+             * @default []
+             */
+            query_keys: string[];
         };
         /** KeyTestResult */
         KeyTestResult: {
@@ -8601,6 +9035,22 @@ export interface components {
             override_failing_tests?: components["schemas"]["OverrideFailingTests"] | null;
             /** Target Generation */
             target_generation?: string | null;
+        };
+        /**
+         * MissingDependency
+         * @description One thing the file needs that this install does not have: a tool version or a step kind.
+         *     ``ref`` is ``<id or slug>@<version>``.
+         */
+        MissingDependency: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "tool" | "node_kind";
+            /** Needed By */
+            needed_by?: string[];
+            /** Ref */
+            ref: string;
         };
         /**
          * ModelCannotUseTools
@@ -9718,6 +10168,13 @@ export interface components {
             y: number;
         };
         /**
+         * PreviewDefinitionImportRequest
+         * @description ``previewDefinitionImport``: the file, read and checked, nothing written.
+         */
+        PreviewDefinitionImportRequest: {
+            bundle: components["schemas"]["DefinitionBundle"];
+        };
+        /**
          * PreviewExpressionRequest
          * @description ``previewExpression``'s body: an expression and **one reference** to the item. No field
          *     accepts item data; an unknown field is ``request.validation``.
@@ -10710,6 +11167,16 @@ export interface components {
             second_factor_required: true;
         };
         /**
+         * SecretsNote
+         * @description One item of the file that carries values a person may have typed a secret into.
+         */
+        SecretsNote: {
+            /** Item */
+            item: string;
+            /** Where */
+            where?: string[];
+        };
+        /**
          * SendMessageRequest
          * @description ``sendAssistantMessage``: the user's text, the run's next input.
          */
@@ -11115,6 +11582,7 @@ export interface components {
              */
             connection_kinds: string[];
             help?: components["schemas"]["LocalText"] | null;
+            key_connection?: components["schemas"]["KeyConnection"] | null;
             /**
              * Kind
              * @enum {string}
@@ -17162,6 +17630,132 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConnectionTest"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    exportDefinitions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportDefinitionsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefinitionBundle"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    importDefinitions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportDefinitionsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportedDefinitions"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    previewDefinitionImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewDefinitionImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefinitionImportPreview"];
                 };
             };
             /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */

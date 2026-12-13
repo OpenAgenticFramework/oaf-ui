@@ -2,7 +2,7 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /** Templates (oaf-ui#68): the list, and one template's form, over `FakeApi`. */
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
@@ -157,4 +157,60 @@ test("the page and the request follow the language chosen here", async () => {
 test("an address that names no template says so", async () => {
   await renderSignedIn(new FakeApi(), () => <Templates path="/templates/%E0%A4%A" />);
   expect(await screen.findByText("There is no such template.", {}, SLOW)).toBeVisible();
+});
+
+const LEADS_USE = "/v1/starters/lead-finder/use";
+
+async function pasteKey(user: ReturnType<typeof userEvent.setup>, key: string) {
+  await user.click(await screen.findByLabelText("Maps key", {}, SLOW));
+  await user.paste(key);
+}
+
+test("a template for an outside service asks for the key alone and makes the connection", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  fake.connections.plant({ name: "Weather", kind: "http_api_key" });
+  await renderSignedIn(fake, () => <UseStarter slug="lead-finder" />);
+  expect(await screen.findByRole("link", { name: "Get a key from Maps" }, SLOW)).toHaveAttribute("href", "https://maps.example/keys");
+  expect(screen.getByLabelText("Maps key")).toHaveAccessibleDescription(/Your own key.*never shown again/);
+  await pasteKey(user, " k-good ");
+  await user.click(screen.getByRole("button", { name: "Save key" }));
+  // The other service's connection was never offered, and the new one is already picked.
+  const picker = await screen.findByRole("combobox", { name: "Maps key" });
+  expect(picker).toHaveTextContent("Maps");
+  const made = fake.connections.connections.find((c) => c.name === "Maps")!;
+  expect(fake.connections.storedSecrets.get(made.id)).toEqual({ api_key: "k-good" });
+  expect(made).toMatchObject({ kind: "http_api_key", status: "ok", settings: { base_url: "https://public.maps.example", header_name: "x-api-key" } });
+  expect(made.limits?.map((l) => l.path)).toEqual(["/v1/me", "/v1/places"]);
+  expect(document.body.innerHTML).not.toContain("k-good");
+
+  await user.click(screen.getByRole("button", { name: "Create" }));
+  const next = await screen.findByRole("status");
+  expect(within(next).getAllByRole("listitem").map((l) => l.textContent)).toEqual(["Open the workflow, test it, then publish it."]);
+  expect(fake.requestsTo(LEADS_USE, "POST")[0].body).toEqual({ values: { name: "Lead finder", connection_id: made.id } });
+});
+
+test("a key the service refuses is said at once and leaves no connection behind", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  await renderSignedIn(fake, () => <UseStarter slug="lead-finder" />);
+  await pasteKey(user, "wrong");
+  // Enter saves the key; it does not send the template's form.
+  await user.keyboard("{Enter}");
+  expect(await screen.findByRole("alert")).toBeVisible();
+  await waitFor(() => expect(fake.connections.connections).toHaveLength(0));
+  expect(screen.getByLabelText("Maps key")).toBeVisible();
+  expect(fake.requestsTo(LEADS_USE, "POST")).toHaveLength(0);
+});
+
+test("with a key already saved, it is offered, and another can be added or not", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const settings = { repository: null, base_url: "https://public.maps.example", header_name: "x-api-key", imap_host: null, smtp_host: null, sender: null };
+  fake.connections.plant({ name: "Team maps", kind: "http_api_key", settings });
+  await renderSignedIn(fake, () => <UseStarter slug="lead-finder" />);
+  await user.click(await screen.findByRole("button", { name: "Use another key" }, SLOW));
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  await user.click(screen.getByRole("combobox", { name: "Maps key" }));
+  expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Team maps"]);
 });

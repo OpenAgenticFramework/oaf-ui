@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-/** The ready-made templates of `FakeApi` (oaf-api#92): two, as the service ships them, cut to what the form draws. */
+/** The ready-made templates of `FakeApi` (oaf-api#92): three, as the service ships them, cut to what the form draws. */
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
@@ -41,8 +41,38 @@ export const FAKE_DOCUMENTS: Schemas["Starter"] = {
   fields: [{ name: "name", kind: "text", label: both("Name", "Nombre"), required: true, connection_kinds: [] }],
 };
 
+/** One that needs the person's own key for an outside service (oaf-ui#78), and makes no agent. */
+export const FAKE_LEADS: Schemas["Starter"] = {
+  slug: "lead-finder",
+  kind: "workflow",
+  title: both("Lead finder", "Buscador de clientes"),
+  summary: both("Finds businesses in the cities you pick.", "Encuentra negocios en las ciudades que elijas."),
+  fields: [
+    { name: "name", kind: "text", label: both("Name", "Nombre"), required: true, connection_kinds: [] },
+    {
+      name: "connection_id",
+      kind: "connection",
+      label: both("Maps key", "Clave de Maps"),
+      help: both("Your own key.", "Tu propia clave."),
+      required: true,
+      connection_kinds: ["http_api_key"],
+      key_connection: {
+        service: "Maps",
+        key_url: "https://maps.example/keys",
+        kind: "http_api_key",
+        base_url: "https://public.maps.example",
+        header_name: "x-api-key",
+        limits: [
+          { method: "GET", path: "/v1/me", query_keys: [] },
+          { method: "GET", path: "/v1/places", query_keys: ["limit", "text"] },
+        ],
+      },
+    },
+  ],
+};
+
 export class FakeStarters {
-  items: Schemas["Starter"][] = [FAKE_NEWSLETTER, FAKE_DOCUMENTS];
+  items: Schemas["Starter"][] = [FAKE_NEWSLETTER, FAKE_DOCUMENTS, FAKE_LEADS];
   /** The next `useStarter` is refused with these details. */
   refuseNext: { field: string; reason: string } | null = null;
 
@@ -63,6 +93,6 @@ export class FakeStarters {
     }
     const { values } = req.body as Schemas["UseStarterRequest"];
     const workflow_id = starter.kind === "workflow" ? h.draftWorkflow(String(values.name)) : null;
-    return h.json({ workflow_id, agent_ids: ["agt_reader"] }, 201);
+    return h.json({ workflow_id, agent_ids: starter.slug === FAKE_LEADS.slug ? [] : ["agt_reader"] }, 201);
   }
 }

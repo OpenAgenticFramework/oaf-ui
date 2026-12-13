@@ -22,6 +22,7 @@ import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { connectionsQuery } from "../m05/data";
+import { KeyEntry } from "./KeyEntry";
 import { firstDraft, isComplete, isList, local, refusalOf, startersQuery, TEMPLATES_PATH, valuesOf, type Draft, type Starter, type StarterField, type UsedStarter, useMayUse } from "./starters";
 
 const LINK = "text-accent underline underline-offset-4";
@@ -179,13 +180,31 @@ function ZoneInput({ control, value, onChange }: { control: FieldControlProps; v
   );
 }
 
-/** The workspace's connections of the kinds the template can use, or the way to add one. */
+/**
+ * The workspace's connections the template can use, or the way to add one. A field for one outside
+ * service takes only that service's connections, and a new one is made here from the key alone.
+ */
 function ConnectionPicker({ control, field, value, onChange }: { control: FieldControlProps; field: StarterField; value: string; onChange(value: string): void }) {
   const t = useT();
   const connections = useQuery(connectionsQuery(useApi()));
+  const [adding, setAdding] = useState(false);
+  const service = field.key_connection;
   if (connections.isError) return <ApiErrorMessage error={asErrorBody(connections.error)} />;
   if (!connections.data) return <p id={control.id} className="text-sm text-fg-muted">{t("shell.loading")}</p>;
-  const fitting = connections.data.filter((c) => field.connection_kinds.includes(c.kind));
+  const fitting = connections.data.filter((c) => field.connection_kinds.includes(c.kind) && (!service || c.settings.base_url === service.base_url));
+  if (service && (adding || fitting.length === 0))
+    return (
+      <KeyEntry
+        control={control}
+        service={service}
+        onSaving={() => setAdding(true)}
+        onCancel={fitting.length > 0 ? () => setAdding(false) : undefined}
+        onSaved={(id) => {
+          setAdding(false);
+          onChange(id);
+        }}
+      />
+    );
   if (fitting.length === 0)
     return (
       <p className="text-sm text-fg">
@@ -196,18 +215,25 @@ function ConnectionPicker({ control, field, value, onChange }: { control: FieldC
       </p>
     );
   return (
-    <Select value={value} onValueChange={onChange}>
-      <SelectTrigger {...control}>
-        <SelectValue placeholder={t("starters.choose")} />
-      </SelectTrigger>
-      <SelectContent>
-        {fitting.map((c) => (
-          <SelectItem key={c.id} value={c.id}>
-            {c.name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger {...control}>
+          <SelectValue placeholder={t("starters.choose")} />
+        </SelectTrigger>
+        <SelectContent>
+          {fitting.map((c) => (
+            <SelectItem key={c.id} value={c.id}>
+              {c.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {service && (
+        <Button variant="secondary" size="sm" className="w-fit" onClick={() => setAdding(true)}>
+          {t("starters.another_key")}
+        </Button>
+      )}
+    </>
   );
 }
 
