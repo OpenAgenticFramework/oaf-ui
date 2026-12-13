@@ -12654,13 +12654,33 @@ export interface components {
             };
         };
         /**
+         * UsedAgent
+         * @description An agent the starter's workflow uses, or the one it made. ``reused`` is whether the caller
+         *     had it already, the same as the one the starter would have made.
+         */
+        UsedAgent: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Reused */
+            reused: boolean;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "draft" | "published";
+        };
+        /**
          * UsedStarter
-         * @description The drafts that were created. An agent in ``agent_ids`` is published before the workflow
-         *     that uses it can be tested.
+         * @description What was created. An agent whose ``state`` is ``draft`` is published before the workflow
+         *     that uses it can be tested. ``agent_ids`` is the ids of ``agents``.
          */
         UsedStarter: {
             /** Agent Ids */
             agent_ids: string[];
+            /** Agents */
+            agents: components["schemas"]["UsedAgent"][];
             /** Workflow Id */
             workflow_id: string | null;
         };

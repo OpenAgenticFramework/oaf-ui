@@ -5,8 +5,7 @@
  * **One template's form** (`/templates/:slug`, oaf-ui#68), drawn from the fields the API describes.
  * The service checks every value; a refusal is shown under the field it names.
  *
- * What it makes are drafts, and the workflow cannot be tested until its agent is published, so the
- * page ends on those two steps with a link to each rather than leaving the person in the editor.
+ * The page ends on what was made and the step that is left (`MadeStarter`).
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
@@ -23,6 +22,7 @@ import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { connectionsQuery } from "../m05/data";
 import { KeyEntry } from "./KeyEntry";
+import { MadeStarter } from "./MadeStarter";
 import { firstDraft, isComplete, isList, local, refusalOf, startersQuery, TEMPLATES_PATH, valuesOf, type Draft, type Starter, type StarterField, type UsedStarter, useMayUse } from "./starters";
 
 const LINK = "text-accent underline underline-offset-4";
@@ -55,7 +55,7 @@ function StarterForm({ starter }: { starter: Starter }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const [made, setMade] = useState<UsedStarter | null>(null);
-  if (made) return <Made made={made} starter={starter} />;
+  if (made) return <MadeStarter made={made} starter={starter} />;
 
   const refusal = error && refusalOf(error);
   const onField = refusal && starter.fields.some((f) => f.name === refusal.field);
@@ -234,35 +234,5 @@ function ConnectionPicker({ control, field, value, onChange }: { control: FieldC
         </Button>
       )}
     </>
-  );
-}
-
-function Made({ made, starter }: { made: UsedStarter; starter: Starter }) {
-  const t = useT();
-  const { i18n } = useTranslation();
-  return (
-    <section role="status" className="grid max-w-2xl gap-3 rounded-lg border border-border bg-surface p-4">
-      <h2 className="text-base font-semibold text-fg">{t("starters.made_title")}</h2>
-      <p className="text-sm text-fg-muted">{t("starters.made_body")}</p>
-      <ol className="grid list-decimal gap-2 pl-5 text-sm">
-        {starter.before_publish && <li>{local(starter.before_publish, i18n.language)}</li>}
-        {made.agent_ids.map((id) => (
-          <li key={id}>
-            <Link href={`/agents/${encodeURIComponent(id)}`} className={LINK}>
-              {t("starters.open_agent")}
-            </Link>{" "}
-            {t("starters.publish_agent")}
-          </li>
-        ))}
-        {made.workflow_id && (
-          <li>
-            <Link href={`/workflows/${encodeURIComponent(made.workflow_id)}`} className={LINK}>
-              {t("starters.open_workflow")}
-            </Link>{" "}
-            {t("starters.publish_workflow")}
-          </li>
-        )}
-      </ol>
-    </section>
   );
 }
