@@ -45,7 +45,7 @@ function errorParts(error: unknown): { code: string | null; message: string | nu
 function raised(log: string | undefined): string | null {
   if (!log?.startsWith("Traceback (most recent call last)")) return null;
   const lines = log.split("\n");
-  const frames = lines.findLastIndex((line) => line.startsWith("  "));
+  const frames = lines.reduce((at, line, i) => (line.startsWith("  ") ? i : at), -1);
   return str(lines.slice(frames + 1).join("\n").trim().replace(/^ValueError: /, ""));
 }
 
