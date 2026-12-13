@@ -15,7 +15,7 @@
  */
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, FilePen, Plus, Sparkles } from "lucide-react";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useMyActions } from "../../api/react";
@@ -31,8 +31,13 @@ import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { helpUrl } from "../../shell/help";
 import { Link, navigate } from "../../shell/router";
+import { lazyRoute } from "../../lazyRoute";
 import { PagerControls, usePager } from "../shared/Pager";
 import type { AgentSummary } from "./agents";
+
+// Export and import (oaf-ui#73): two links, loaded with their own words, because this screen is in
+// the first load and the first load is at its budget. Nothing is drawn until the chunk is there.
+const ListActions = lazyRoute(() => import("../portability/ListActions"));
 
 /** A screenful; the kernel allows 1..200. */
 export const AGENTS_PAGE = 25;
@@ -74,6 +79,9 @@ export default function AgentsList() {
   // The agent builder (oaf-ui#20) beside "New agent": the assistant builds it in the split view.
   const newAgent = actions.has("agent.edit") ? (
     <div className="flex flex-wrap gap-2">
+      <Suspense fallback={null}>
+        <ListActions area="agents" />
+      </Suspense>
       {actions.has("assistant.converse") && (
         <Button variant="secondary" asChild>
           <Link href="/agents/build">

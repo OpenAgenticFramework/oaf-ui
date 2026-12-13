@@ -8,12 +8,14 @@
  */
 import { FakeAgentAssistant } from "./fake.agentAssistant";
 import { FakeConnections, type FakeTarget } from "./fake.connections";
+import { FakeDefinitions, type ExportableAgent } from "./fake.definitions";
 import { FakeNotifications, NOTIFICATION_SETTINGS_MANAGE } from "./fake.notifications";
 import { FakeStarters } from "./fake.starters";
 import { FakeWorkflowAssistant } from "./fake.workflowAssistant";
 import { FakeWorkflowSamples } from "./fake.workflowSamples";
-import { FakeWorkflows, migrationTestsRefusal, type MigrationTests } from "./fake.workflows";
+import { FAKE_NODE_KINDS, FakeWorkflows, migrationTestsRefusal, type MigrationTests } from "./fake.workflows";
 import type { ScriptEntry } from "./fake.workflowRuns";
+import type { WorkflowGraph } from "../ds/canvas/graph";
 import { checkValue } from "../screens/m08/schemaCheck";
 import { newId } from "./ids";
 import { sha256Hex } from "./sha256";
@@ -118,6 +120,31 @@ const NEEDS_BASE_URL = new Set<string>(["ollama", "openai_compatible"]);
  * first-admin exception). `/v1/auth/*` is handled before this check, so `logout` is already past.
  */
 const FIRST_ADMIN_ALLOWED = new Set<string>(["GET /v1/me", "POST /v1/me/two-factor", "POST /v1/me/two-factor/confirmation", "GET /v1/setup"]);
+
+/** One agent's draft as `exportDefinitions` reads it: the fields a definition document carries. */
+function exportableAgent(agent: FakeAgent): ExportableAgent {
+  return {
+    id: agent.id,
+    name: agent.name,
+    prompt: agent.prompt,
+    purpose: agent.purpose,
+    role: agent.role,
+    guidelines: agent.guidelines,
+    background_knowledge: agent.background_knowledge,
+    allowed_hosts: agent.allowed_hosts ?? [],
+    connections: agent.connections ?? [],
+    child_agents: agent.child_agents ?? [],
+    tools: (agent.tools ?? []).map((t) => ({ tool_id: t.tool_id, schema_version: t.schema_version, approval_off: t.approval_off, safe_after_untrusted: t.safe_after_untrusted })),
+    model: agent.model ?? null,
+    fallback: agent.fallback ?? "use_tenant",
+    memory: agent.memory,
+    engine_settings: { ...(agent.engine_settings as Record<string, unknown> | undefined) },
+    specialisation: agent.specialisation,
+    summary_only: agent.summary_only,
+    long_lived: agent.long_lived,
+    runner_labels: agent.runner_labels ?? [],
+  };
+}
 
 /**
  * `listRoles` as M01 answers it: every role with the actions its role grant alone allows. Only the
@@ -596,6 +623,57 @@ export class FakeApi {
     json: (body, status) => json(body, status),
     error: (status, code, details) => errorResponse(status, code, {}, details),
     draftWorkflow: (name) => this.workflows.draft(name).id,
+  });
+  /**
+   * The definition export and import (oaf-api#98). It reads the agents, workflows, connections,
+   * providers, tools and step kinds this fake already holds, so what a file carries is decided by
+   * the install rather than by a fixture — and the drafts an import makes are made the way
+   * `createAgent` and `createWorkflow` make one.
+   */
+  readonly definitions: FakeDefinitions = new FakeDefinitions({
+    may: (action) => ROLE_ACTIONS[this.me.role].includes(action),
+    json: (body, status) => json(body, status),
+    error: (status, code, details) => errorResponse(status, code, {}, details),
+    clock: () => this.clock(),
+    agents: () => this.agents.map((a) => exportableAgent(a)),
+    workflows: () => this.workflows.rows.map((w) => ({ id: w.id, name: w.name, description: w.description, graph: w.graph, settings: w.settings })),
+    connections: () => this.connections.connections.map((c) => ({ id: c.id, name: c.name, kind: c.kind })),
+    providers: () => this.providers.map((p) => ({ id: p.id, kind: p.kind })),
+    tools: () => this.tools.map((t) => ({ tool_id: t.tool_id, schema_version: t.schema_version })),
+    nodeKinds: () => FAKE_NODE_KINDS.map((k) => ({ slug: k.slug, version: k.version })),
+    specialisations: () => this.specialisations.map((s) => s.id),
+    // The service's own lists (`AGENT_LEFT_OUT`, `WORKFLOW_LEFT_OUT`): the same for every item, held or not.
+    leftOutOfAgent: () => ["knowledge_files", "notes", "conversation_memory", "runs", "tests", "published_versions"],
+    leftOutOfWorkflow: () => ["pinned_samples", "runs", "tests", "published_versions", "trigger_registrations"],
+    createAgent: (name) => this.draftAgent(name.slice(0, 120)).id,
+    writeAgent: (agentId, fields) => {
+      const agent = this.agents.find((a) => a.id === agentId);
+      if (!agent) return;
+      Object.assign(agent, fields);
+      agent.updated_at = this.clock();
+      this.bumpRevision(agent);
+    },
+    createWorkflow: (name, description, graph, settings) => {
+      const made = this.workflows.draft(name.slice(0, 120), graph as WorkflowGraph);
+      const row = this.workflows.row(made.id)!;
+      row.description = description;
+      row.settings = settings;
+      return made.id;
+    },
+    writeWorkflowDraft: (workflowId, fields) => {
+      const row = this.workflows.row(workflowId);
+      if (!row) return;
+      if (fields.graph) row.graph = fields.graph;
+      if (fields.settings) row.settings = fields.settings;
+    },
+    deleteAgent: (agentId) => {
+      const at = this.agents.findIndex((a) => a.id === agentId);
+      if (at >= 0) this.agents.splice(at, 1);
+    },
+    deleteWorkflow: (workflowId) => {
+      const row = this.workflows.row(workflowId);
+      if (row) this.workflows.rows.splice(this.workflows.rows.indexOf(row), 1);
+    },
   });
   /** M08's pinned samples, workflow tests, publish and expression preview (oaf-api#59, oaf-api#60). */
   readonly workflowSamples: FakeWorkflowSamples = new FakeWorkflowSamples({
@@ -2077,6 +2155,10 @@ export class FakeApi {
     this.currentRequest = req;
     const workflowRoute = this.workflowSamples.route(req, p) ?? this.workflows.route(req, p) ?? this.starters.route(req, p);
     if (workflowRoute) return workflowRoute;
+
+    // The definition export and import (oaf-api#98), after the workflow routes: it reads them.
+    const definitionRoute = this.definitions.route(req, p);
+    if (definitionRoute) return definitionRoute;
 
     const toolRoute = this.routeTools(req, p) ?? this.routeMembers(req, p);
     if (toolRoute) return toolRoute;

@@ -19,7 +19,7 @@
  */
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, FilePen, Plus, Sparkles } from "lucide-react";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useMyActions } from "../../api/react";
@@ -35,7 +35,11 @@ import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { helpUrl } from "../../shell/help";
 import { Link, navigate } from "../../shell/router";
+import { lazyRoute } from "../../lazyRoute";
 import { PagerControls, usePager } from "../shared/Pager";
+
+// Export and import (oaf-ui#73), as on the agents list.
+const ListActions = lazyRoute(() => import("../portability/ListActions"));
 import { ASSISTANT_CONVERSE, BUILD_WORKFLOW_PATH } from "../m15/assistant";
 import { WORKFLOW_EDIT, type WorkflowSummary } from "./workflows";
 
@@ -84,6 +88,9 @@ export default function WorkflowList() {
   ) : null;
   const newWorkflow = mayEdit ? (
     <div className="flex flex-wrap gap-2">
+      <Suspense fallback={null}>
+        <ListActions area="workflows" />
+      </Suspense>
       {build}
       <NewWorkflow />
     </div>
