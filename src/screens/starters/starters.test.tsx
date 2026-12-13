@@ -190,6 +190,23 @@ test("a template for an outside service asks for the key alone and makes the con
   expect(fake.requestsTo(LEADS_USE, "POST")[0].body).toEqual({ values: { name: "Lead finder", connection_id: made.id } });
 });
 
+test("a service with a kind of its own needs the key and nothing else", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const [, , leads] = fake.starters.items;
+  const key = leads.fields.find((f) => f.key_connection)!;
+  const own = { service: "SerpApi", key_url: "https://serpapi.com/manage-api-key", kind: "serpapi", base_url: null, header_name: null, limits: [] };
+  fake.starters.items = [{ ...leads, fields: [{ ...key, connection_kinds: ["serpapi"], key_connection: own }] }];
+  await renderSignedIn(fake, () => <UseStarter slug="lead-finder" />);
+  await pasteKey(user, "k-good");
+  await user.click(screen.getByRole("button", { name: "Save key" }));
+  expect(await screen.findByRole("combobox", { name: "Maps key" })).toHaveTextContent("SerpApi");
+  const [made] = fake.connections.connections;
+  expect(made).toMatchObject({ kind: "serpapi", status: "ok" });
+  expect(fake.requestsTo("/v1/connections", "POST")[0].body).toEqual({ name: "SerpApi", kind: "serpapi", secret: { api_key: "k-good" }, settings: {} });
+  expect(fake.requestsTo(`/v1/connections/${made.id}`, "PATCH")).toHaveLength(0);
+});
+
 test("a key the service refuses is said at once and leaves no connection behind", async () => {
   const user = userEvent.setup();
   const fake = new FakeApi();
