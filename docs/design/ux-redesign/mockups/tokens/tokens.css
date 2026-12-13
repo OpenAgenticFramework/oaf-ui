@@ -262,6 +262,7 @@
   --oaf-canvas-gutter-tight: var(--oaf-space-stack-md);
   --oaf-canvas-drawer-width: 440px;
   --oaf-canvas-drawer-width-wide: 640px;
+  --oaf-canvas-ribbon-room: 112px;
 }
 
 /* Theme values: light */
@@ -346,6 +347,7 @@
   --oaf-color-danger-border: color-mix(in srgb, var(--oaf-color-danger) 40%, var(--oaf-color-bg-surface));
   --oaf-color-info-border: color-mix(in srgb, var(--oaf-color-info) 40%, var(--oaf-color-bg-surface));
   --oaf-input-border: var(--oaf-color-border-strong);
+  --oaf-composer-border-draft: var(--oaf-color-warning);
   --oaf-run-status-queued-fg: var(--oaf-color-fg-muted);
   --oaf-run-status-queued-bg: var(--oaf-color-bg-subtle);
   --oaf-run-status-queued-icon: var(--oaf-color-fg-muted);

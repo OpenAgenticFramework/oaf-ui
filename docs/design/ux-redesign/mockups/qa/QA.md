@@ -729,3 +729,57 @@ Servers: all started by this round were stopped (8803, 8804, 8792, the agent-pag
 | Results | lint ok · contrast 0 failing · tokens up to date · check-motion 68 PASS · full capture `--wide` 225 loads: axe 0, overflow 0, strip and webm kept · builder, agent-diagram-empty and components shots re-shot (builder-diagram-review checked by eye) · webm + strip re-recorded with the new tool (run-trace unchanged: still around) |
 
 Servers: all stopped (8803, 8804, 8792, check and capture ports); 7788 untouched.
+
+## Round v1.11 · 2026-12-13 — one panel with tabs Chat, Edit, Runs, Versions; no floating bar; animation direction
+
+**What changed**
+
+| Area | Change |
+|---|---|
+| One panel with tabs (team decision 1) | The agent page's right panel is a real tablist **Chat · Edit · Runs · Versions** (`.oaf-dock__tabs`, `button.oaf-tab[role=tab]` + `.oaf-dock__panel[role=tabpanel]`, roving tabindex, ←/→ wrap, Home/End; all panels mounted so each keeps its state). Drill-ins are views inside their tab (a run inside Runs; a node's read-only details inside Chat) with a back button. The bar's Use/Edit/Runs/Versions and the draft's Edit \| Try draft are gone. × / Esc close the whole panel from any tab; the ribbon is named after the last tab and reopens it; **the panel is closed on entry** (agent-diagram, agent-anatomy), the ribbon “Chat” shows from entry. Shortcuts **Alt+Shift+C / E / R / V** (builder: A), on `e.code`, never in a text field, modal or open nav; `aria-keyshortcuts` on tabs and ribbon |
+| Chat | Replaces Use and Try draft. Editors: “Published v3 \| Draft” radio group at its top (`data-remember="oaf.chatTarget"`, each target its own pane/conversation); the composer says “To: Published v3” / “To: Draft”; Draft composer border = new token `component.composer.border-draft` (= `color.warning`, non-text contrast checked). Entering Chat from Edit with unpublished changes (agent-edit) shows a suggestion line with “Send to Draft”; it never switches by itself. Viewers: no selector |
+| Permissions | Use-only viewers (agent-use/anatomy `?role=viewer`, agent-diagram `viewer`, `viewer-node`) see only **Chat and Runs** (their own runs: “Your runs”); Edit and Versions are `hidden` (absent), arrows and shortcuts skip them, a hidden selected tab hands over to the first shown |
+| Nodes | Editors: a node opens Edit on its field and stays `aria-current`; viewers: its details inside Chat. Generator fix: the details' back button now targets the Chat view (it pointed at a non-existent id) |
+| Widths | 440 px icon + label tabs; 960–1279 px (320 px) icon-only tabs with a tooltip on hover/focus (label = accessible name); the ribbon is icon-only there too. New token `component.canvas.ribbon-room` (112 px): while the panel is closed the stage keeps it at both ends, so the ribbon (now present on entry) never covers a node (it covered “Replies to the sender” at 1280) |
+| Bar (team decision 2) | Floating bar reduced to an **identity chip** `header.oaf-canvas__chip` (h1 name · status/version · autosave · Publish · ⋯); no back (nav drawer + browser), no view switch. `?variant=` on agent-diagram and agent-edit (`<meta name="oaf-variants" content="chip panel none">`, mock bar “Variant” row, `data-variants`, `data-look-by-variant`): **chip** (default) · **panel** (chip = name + status; autosave, Publish, ⋯ in `.oaf-dock__identity` in the panel head) · **none** (chip visually hidden, its h1 kept for AT; everything in the panel head). At 960–1279 the chip now clears the floating nav button (it overlapped by the tight gutter) |
+| Builder | Same panel with **Assistant · Edit**, open on Assistant; nodes and outline rows are links to a small hand-written Edit form (`#c5-e-*`); ⋯ “Edit by hand” opens the Edit tab (`data-drawer-tab`). No Runs/Versions (a never-published draft has none; its tries are in the assistant thread), no Chat (would duplicate the assistant's try) |
+| Direction (team decision 3) | Fixed: `.oaf-menu--up` used the downward pop (now starts below, `--_pop-y`), the rail's account menu (opens to the right) now grows from the left (`--_pop-x`); the ribbon arrived moving left while its panel left to the right (now `oaf-ribbon-in` from −x; `oaf-ribbon-out` moving left as the panel arrives, via `[data-leaving]`); the mobile handle bar rose while the sheet fell (now `oaf-ribbon-down-in` / `oaf-ribbon-up-out`). Already right and now asserted: panel, nav drawer, bottom sheet. The panel moves with `translate` (was `transform`) |
+| mock.js | Variants; tab-model panel section (`currentView` per tab panel, `showView` selects the owning tab, `openTab`, shortcuts, Chat target + suggestion, ribbon leaving); hidden tabs skipped by arrows; **bug fixed**: `ghost()` copies of a tab panel kept the radios' `name` and stole `checked` from the real Chat target |
+| Generator | `lib.mjs`: `chip()`, `identityRow()`, `panel()` (replace `bar()`, `views()`, `container()`), `variants()`; `screens.mjs` rewritten for the four screens |
+| Checks | `check.mjs` rewritten for tabs (ARIA wiring, roving tabindex, arrows/Home/End/wrap, Esc from every tab, ribbon name + reopen, shortcuts incl. not-in-a-text-field, each tab keeps state, Chat target remembered + border token + “To: Draft”, suggestion only from Edit, viewer Chat\|Runs + skip + own runs, closed on entry + off-screen + `visibility:hidden`, node → Edit, run path + full-page link, builder Assistant\|Edit, mobile sheet with 4 tabs). `check-motion.mjs`: new section 11 samples translate/transform at the start and end of each open and close (panel, ribbon both ways, nav drawer, menus down/up/rail, bottom sheet, handle bar) and asserts the direction; reduced motion: no moving animation. `capture.mjs`: variants `-h700` (1440×700) and `-h800` (1280×800) with axe and a fit check (canvas pages: composer, panel head, chip, approval actions, ribbon inside the viewport height), `variant` in shot names. `record-flow.mjs`: opens Runs with Alt+Shift+R; the strip page is as wide as its frames (the last frame was clipped by ~10 px) |
+| Docs | PATTERNS (agent page table rewritten, v1.7 reversal, Motion direction row, glossary: Chat), COMPONENTS (Tabs, Composer, Canvas page + chip + variants, Dock parts + Chat target, Right panel, Ribbon, v1.8/v1.9 pieces), TOKENS §6d/§6e/§6f, CONTRIBUTING §4/§5/§7/§8, components.html (Canvas text, motion sample), index.html (descriptions, variant links, chat-draft states), proposal (status, changelog line, §4.1, §4.5 incl. the 5-line bar justification, §4.7, §7, §9 decisions 15–17; v1.7 “Use stays separate” recorded as reversed) |
+
+**Results**
+
+| Check | Result |
+|---|---|
+| `node tools/lint.mjs` | lint ok (15 files) |
+| `node tools/check-contrast.mjs` | 112 pairs × 2 themes, 0 failing (new pair: `composer.border-draft` on `bg-surface` / `bg-page`) |
+| `node tools/build-tokens.mjs --check` | tokens up to date (276: + `composer.border-draft`, `canvas.ribbon-room`) |
+| `node tools/agent-page/check.mjs` | **232 PASS, 0 FAIL** |
+| `node tools/check-motion.mjs` | **102 PASS, 0 FAIL** (both passes; 15 direction asserts per pass: panel close → right, open → left; ribbon arrives → right, leaves → left; nav drawer open → right, close → left; menu below open ↓ close ↑; `--up` open ↑ close ↓; rail open → close ←; bottom sheet close ↓ open ↑; handle bar arrives ↓ leaves ↑; reduced motion: nothing moves) |
+| Full capture | 79 pages/states × 5 variants (dark, light, 390 mobile, **1440×700**, **1280×800**) = 395 loads: axe **0**, overflow 390 **0**, fit at 700 / 800 **0 cut**, external requests 0, JS errors 0, one h1 everywhere (incl. `?variant=panel` / `none`) |
+| `node tools/record-flow.mjs` | webm (1440×900, ~13 s, Runs via Alt+Shift+R) + strip (2950×842, three full frames) re-recorded |
+
+Shots reviewed by eye: agent-diagram entry (closed, ribbon “Chat”), at 960 / 1280 / 1440; agent-edit default, `?variant=panel`, `?variant=none`, `?state=try` (Draft border, “To: Draft”), 1100 (icon-only tabs), mobile try (sheet with 4 tabs, chip wrapped); agent-use needs-you 1440×700 and mobile; agent-use done viewer (Chat \| Runs); agent-diagram viewer-node light; agent-anatomy runs light; builder 1440, 1440×700, mobile; the flow strip. Fixes during the round: ribbon over a node at 1280 (→ `ribbon-room`), chip under the nav button at 960–1279, diagram scroll at 960 with the ribbon (→ icon-only ribbon), segmented target wrapping on mobile, ghost radios stealing `checked`, details back button id, the fit check flagging the scrolling components catalogue (→ canvas pages only), clipped last strip frame.
+
+**Decisions**
+
+- **Bar: `chip` is the default** (5-line justification in proposal §4.5): the panel starts closed, so status, save state and Publish must live on the canvas; one visible h1 in a stable place; the chip wraps on mobile; back and views already exist elsewhere. Options under review: `agent-edit.html?variant=panel`, `agent-edit.html?variant=none`, `agent-diagram.html?state=draft-changes&variant=panel`, `…&variant=none`.
+- **Builder: Assistant · Edit**, open on Assistant (no Runs/Versions before a first publish; no Chat, which would duplicate the assistant's try).
+- **Ribbon from entry** (reverses v1.8 “no ribbon until something was shown”): with the view buttons gone it is the only visible opener besides nodes and shortcuts.
+- **Shortcuts Alt+Shift+letter**: free in the four browsers and the main screen readers, mnemonic, never fired from a text field.
+- **Draft border = `color.warning`** (already the “unpublished changes” tone), always with the words “To: Draft”.
+- v1.7 “Use stays separate” **reversed** (recorded in PATTERNS, COMPONENTS, proposal §4.5 and §9 #15).
+
+**Remaining / open**
+
+| # | Severity | Issue |
+|---|---|---|
+| 1 | Question | Bar variant: confirm `chip` over `panel` / `none` in review |
+| 2 | Question | Should the Chat target default to Draft for someone who is editing (unpublished changes) instead of only suggesting it? |
+| 3 | Low | Alt+Shift+letter may clash with a few keyboard-layout switchers (Windows Alt+Shift switches the input language when pressed alone); the letter is required, so it works, but worth a user test |
+| 4 | Low | Builder Edit form is a hand-written subset (name, instructions, model, tools, memory, triggers, limits, format); the product would reuse the full form |
+| 5 | Info | Tooltips of icon-only tabs (960–1279) are CSS-only (hover / focus-visible); Esc closes the panel rather than dismissing only the tooltip (acceptable: the tooltip is never the only name) |
+
+Servers: all started by this round were stopped (check 8791, check-motion 8792, record-flow 8804, scratch previews 8811 / 8812, capture's free ports); 7788 untouched.

@@ -131,7 +131,7 @@ other state block carries `hidden`. mock.js only switches between them.
 - `data-elapsed="6"` on an `.oaf-elapsed` counts up. Use `?freeze=1` for stable screenshots.
 - `<meta name="oaf-sequence" content="starting:0 working:3 done:8">` plus `?play=1` (or `?demo=timeline`)
   replays the timeline of §4.2 from the sequence's first state.
-- Others: `?theme=light` (dark is the default since v1.5), `?drawer=closed|wide` (the right container; closed = its ribbon), `?chrome=0` (hides the mockup bar, for clean screenshots), `?accent=%23RRGGBB`
+- Others: `?theme=light` (dark is the default since v1.5), `?drawer=closed|wide` (the right panel; closed = its ribbon), `?variant=<name>` (v1.11: a design option listed in `<meta name="oaf-variants">`; `data-variants="a -b"` shows an element only in, or except in, those options), `?chrome=0` (hides the mockup bar, for clean screenshots), `?accent=%23RRGGBB`
   (brand preview).
 - Diagram edges (v1.9) are drawn by mock.js: give each `.oaf-diagram__slot` a `data-node="key"` and, for a run on
   the diagram, put `data-flow-by-state="state|state:a>b,b>c* other:a>b!"` on the `.oaf-diagram` (taken · `*` the run is
@@ -144,17 +144,19 @@ other state block carries `hidden`. mock.js only switches between them.
 ## 5. Copy and data
 
 - **English** (the default language since v1.6), using the **English column** of the proposal §2 glossary,
-  exactly: Agent, Draft, Published, Conversation, Run, Try draft, Checks, Details. Sentence case everywhere.
-  **Never:** "Something went wrong", sealed box, engine, events, turn, attempt, "None chosen", Chat/Test as
-  names of the run features.
+  exactly: Agent, Draft, Published, Conversation, Run, Chat, Checks, Details. Sentence case everywhere.
+  **Never:** "Something went wrong", sealed box, engine, events, turn, attempt, "None chosen", Test as the
+  name of a run feature. v1.11: **Chat** is the agent page's tab for talking to the agent; its target is
+  "Published vN" or "Draft" and the composer repeats it ("To: Draft"). "Use" and "Try draft" are no longer
+  names of tabs or panels.
 - **"Needs you"** is the only status label for "waiting for a person" (run card, approval dock, autosave
   indicator); never "Waiting for approval" or "needs approval" as a *run status* ("Needs your approval" is fine as
   supporting text). **"Needs approval"** (v1.7, team decision) is the *badge of a tool* with external effects (an
   attribute, outline badge + hand icon), never a status.
 - **Run statuses** (v1.7): Queued · Starting · **Working** · **Needs you** · **Done** · Failed · Cancelled · Timed out.
   Never "Running", "Succeeded", "Waiting", "In progress" or "Completed" as labels.
-- **"Try"** appears only in the panel title "Try draft", in the action "Create and try" and in the retry
-  action "Try again". The builder's right pane is "Agent"; never a tab or button called "Try".
+- **"Try"** appears only in the action "Create and try" and in the retry action "Try again". Never a tab or
+  button called "Try" (v1.11: Chat on Draft replaces "Try draft").
 - Spanish is the translation (the product ships en/es): Spanish copy and the Spanish fixture values live in
   the proposal §2 glossary, not in the screens.
 - Formats are en-US: 12-hour times ("10:32 AM"), a decimal point ("1.1 s"), a thousands comma ("2,140
@@ -222,7 +224,7 @@ switch the badge:
   <span class="gal-id">C4</span>
   <div class="oaf-list__main">
     <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/agent-edit.html">Draft editor</a></h3>
-    <p class="oaf-muted">Edit + “Try draft” panel; autosave and lock · §3.3–3.4</p>
+    <p class="oaf-muted">Edit tab of the right panel; autosave and lock · §3.3–3.4</p>
     <div class="gal-states">
       <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-edit.html?state=saving">saving</a>
       <!-- one per state; the default state is the title link -->
@@ -244,5 +246,5 @@ node tools/lint.mjs screens/<your-file>.html index.html   # must print "lint ok"
 Then open the screen at 1440 and 390 px, in dark and light, in every state, and once with JavaScript
 disabled. `node tools/capture.mjs [--only=<screen>]` re-shoots every state linked from `index.html`
 (`?chrome=0`, 1440×900 dark — `<name>.png` —, 1440×900 light — `<name>-light.png` — and 390×844 dark — `<name>-mobile.png`; `--wide` adds 1920×1080 dark, shots only) into `shots/` and runs axe (WCAG 2.2 AA) plus the 390 px
-overflow check; results in `qa/capture.md`. The four agent-page screens (agent-diagram, agent-use, agent-edit, agent-anatomy) are generated: edit `tools/agent-page/` and run `node tools/agent-page/screens.mjs` (then `node tools/agent-page/check.mjs` for the one right container — views, node → field, Esc → node, ribbon —, compact diagram, modal and sheet interactions), not the HTML. `node tools/check-motion.mjs` checks every open/close animation and the reduced-motion fallback (v1.7). `node tools/record-flow.mjs` (v1.10) re-records the diagram flow demo, `shots/agent-diagram-run-trace-flow.webm` and its frame strip `shots/agent-diagram-run-trace-flow-strip.png`; run it after any change to the edges or the run-trace state. `capture.mjs` never deletes or re-makes these two. Make no external requests: no CDNs, fonts, images or analytics, and no URL starting with
+overflow check; results in `qa/capture.md`. The four agent-page screens (agent-diagram, agent-use, agent-edit, agent-anatomy) are generated: edit `tools/agent-page/` and run `node tools/agent-page/screens.mjs` (then `node tools/agent-page/check.mjs` for the one right panel — tabs (ARIA, arrows, shortcuts), permissions, the Chat target, node → field, Esc → node, the ribbon, closed on entry —, compact diagram, modal and sheet interactions), not the HTML. `node tools/check-motion.mjs` checks every open/close animation, its direction (v1.11: start and end position of the panel, nav drawer, bottom sheet, ribbon and menus) and the reduced-motion fallback (v1.7). `capture.mjs` (v1.11) also shoots every link at 1440×700 and 1280×800 and checks that the composer, panel head, chip and approval actions fit the viewport height. `node tools/record-flow.mjs` (v1.10) re-records the diagram flow demo, `shots/agent-diagram-run-trace-flow.webm` and its frame strip `shots/agent-diagram-run-trace-flow-strip.png`; run it after any change to the edges or the run-trace state. `capture.mjs` never deletes or re-makes these two. Make no external requests: no CDNs, fonts, images or analytics, and no URL starting with
 `http`.

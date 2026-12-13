@@ -456,6 +456,9 @@ html { scrollbar-color: var(--oaf-color-border-strong) transparent; scrollbar-wi
   border-radius: var(--oaf-radius-lg);
   box-shadow: var(--oaf-shadow-popover);
   transform-origin: top right; /* it grows out of its trigger (end-aligned) */
+  /* v1.11: where it travels from = the side of its trigger: below the trigger it starts a little higher (toward the
+     trigger above it); --up starts lower; in the rail the account menu opens to the right, so it starts to the left */
+  --_pop-x: 0; --_pop-y: calc(-1 * var(--oaf-motion-distance-sm));
   animation: oaf-pop var(--oaf-motion-duration-normal) var(--oaf-motion-ease-out);
 }
 .oaf-menu--static { position: static; animation: none; display: inline-block; }
@@ -481,7 +484,7 @@ html { scrollbar-color: var(--oaf-color-border-strong) transparent; scrollbar-wi
 
 /* v1.7: keyframes move with the individual `translate` / `scale` properties, so they compose with a surface's own
    centring `transform` (the sheet and dialog are centred with translate(-50%)) instead of replacing it */
-@keyframes oaf-pop { from { opacity: 0; translate: 0 calc(-1 * var(--oaf-motion-distance-sm)); scale: var(--oaf-motion-scale-from); } }
+@keyframes oaf-pop { from { opacity: 0; translate: var(--_pop-x) var(--_pop-y); scale: var(--oaf-motion-scale-from); } }
 @keyframes oaf-enter { from { opacity: 0; translate: 0 var(--oaf-motion-distance-sm); } }
 @keyframes oaf-fade { from { opacity: 0; } }
 
@@ -1503,7 +1506,7 @@ button.oaf-list__title { display: block; padding: 0; margin: 0; border: 0; backg
     font-weight: var(--oaf-font-weight-medium); white-space: nowrap; pointer-events: none;
   }
   .oaf-app[data-shell="rail"] .oaf-brand__text { position: absolute; clip-path: inset(50%); white-space: nowrap; }
-  .oaf-app[data-shell="rail"] .oaf-menu--up { inset-inline: calc(100% + var(--oaf-shell-tooltip-gap)) auto; bottom: 0; }
+  .oaf-app[data-shell="rail"] .oaf-menu--up { inset-inline: calc(100% + var(--oaf-shell-tooltip-gap)) auto; bottom: 0; --_pop-x: calc(-1 * var(--oaf-motion-distance-sm)); --_pop-y: 0; }
 }
 
 /* The floating menu button: the only shell control outside the drawer. Hidden while the drawer is docked. */
@@ -1644,14 +1647,17 @@ button.oaf-list__title { display: block; padding: 0; margin: 0; border: 0; backg
  * Entering an agent opens its diagram on the whole viewport (immersive shell, no drawer). Documented in
  * COMPONENTS.md § "Added by the agent page round" and PATTERNS.md § "Agent page". Reads component.canvas tokens
  * (tokens.json) and semantic tokens only.
- *   main.oaf-canvas      the page: a 2-row grid (bar | stage + dock) on a dotted canvas, exactly one viewport tall
- *   .oaf-canvas__bar     compact floating header: back · name + status/version · view switch · status · primary · ⋯
+ *   main.oaf-canvas      the page: a 2-row grid (chip | stage) on a dotted canvas, exactly one viewport tall
+ *   .oaf-canvas__chip    v1.11: the identity chip (the floating bar reduced to it): name (h1) + status/version ·
+ *                        autosave · the one primary · ⋯. Content-width, top start, after the floating menu button.
+ *                        No back button (the nav drawer and the browser), no view switch (the panel's tabs)
  *   .oaf-canvas__stage   the diagram (or its outline), centred in the free space, own scroll
- *   .oaf-canvas__tools   floating island, bottom start: "Ver como lista" + the legend in words (in flow below 600 px)
- *   .oaf-dock.oaf-dock--drawer  the ONE right container (v1.8: Use, Edit | Try draft, Runs, Versions, a node's
- *                        details, the builder's assistant): slides over the canvas from the right edge, wide/narrow,
- *                        closes to a ribbon; bottom sheet < 600 px. Its views (.oaf-dock__view) are picked by the bar.
+ *   .oaf-canvas__tools   floating island, bottom start: "View as list" + the legend in words (in flow below 600 px)
+ *   .oaf-dock.oaf-dock--drawer  the ONE right panel (v1.11: tabs Chat · Edit · Runs · Versions; the builder:
+ *                        Assistant · Edit): slides in from the right edge, full height, wide/narrow, closes to a
+ *                        ribbon; bottom sheet < 600 px.
  * v1.8 removed the side dock (resize separator, collapse toggle, sheet below 960 px) and the diagram's own side panel.
+ * v1.11 removed the floating bar (.oaf-canvas__bar) and its view switch (.oaf-canvas__views).
  */
 .oaf-canvas {
   --_bar-top: calc(var(--oaf-shell-float-inset) - var(--oaf-space-inline-xs));
@@ -1668,19 +1674,28 @@ button.oaf-list__title { display: block; padding: 0; margin: 0; border: 0; backg
   background-size: var(--oaf-canvas-dot-gap) var(--oaf-canvas-dot-gap);
 }
 
-/* the floating bar: one row from 960 px; it starts after the floating menu button (--oaf-shell-offset) */
-.oaf-canvas__bar {
+/* v1.11 the identity chip: as wide as its content, level with the floating menu button and after it
+   (--oaf-shell-offset). It is the page header (the one h1) and keeps status, save state and Publish in view while the
+   panel is closed; it never runs under the open panel. ?variant=panel moves autosave, Publish and ⋯ into the panel
+   head (the chip keeps name + status); ?variant=none hides it visually (data-look="hidden-visually", mock.js) */
+.oaf-canvas__chip {
   grid-column: 1 / -1; grid-row: 1;
+  justify-self: start;
   position: relative; z-index: var(--oaf-z-header);
   margin-inline-start: var(--oaf-shell-offset);
+  max-width: calc(100% - var(--oaf-shell-offset));
   display: flex; align-items: center; flex-wrap: wrap;
   gap: var(--oaf-space-stack-xs) var(--oaf-space-inline-sm);
-  min-width: 0;
-  padding: var(--oaf-space-inline-xs);
+  min-width: 0; min-height: calc(var(--oaf-size-control-md) + 2 * var(--oaf-space-inline-xs));
+  padding: var(--oaf-space-inline-xs) var(--oaf-space-inline-xs) var(--oaf-space-inline-xs) var(--oaf-space-inline-md);
   background: var(--oaf-color-bg-surface);
   border: var(--oaf-border-width) solid var(--oaf-color-border);
   border-radius: var(--oaf-radius-lg);
   box-shadow: var(--oaf-shadow-popover);
+}
+.oaf-canvas__chip[data-look="hidden-visually"] {
+  position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; /* lint-allow: standard visually-hidden */
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
 }
 .oaf-canvas__title { display: flex; align-items: center; flex-wrap: wrap; gap: var(--oaf-space-stack-xs) var(--oaf-space-inline-sm); min-width: 0; flex: 0 1 auto; }
 .oaf-canvas__name {
@@ -1689,12 +1704,12 @@ button.oaf-list__title { display: block; padding: 0; margin: 0; border: 0; backg
   font-weight: var(--oaf-font-weight-semibold);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.oaf-canvas__views { margin-inline-start: var(--oaf-space-inline-md); }
-.oaf-canvas__end { margin-inline-start: auto; display: flex; align-items: center; flex-wrap: wrap; gap: var(--oaf-space-stack-xs) var(--oaf-space-inline-sm); min-width: 0; }
-/* an empty end slot stays as the spacer that pushes ⋯ to the end of the bar (desktop) */
+.oaf-canvas__end { margin-inline-start: var(--oaf-space-inline-sm); display: flex; align-items: center; flex-wrap: wrap; gap: var(--oaf-space-stack-xs) var(--oaf-space-inline-sm); min-width: 0; }
+.oaf-canvas__end:not(:has(> :not([hidden]))) { display: none; }
 .oaf-canvas__more { display: flex; }
+.oaf-canvas__more:empty, .oaf-canvas__more[hidden] { display: none; }
 
-/* the stage: the main component, centred in what the bar and the right container leave free */
+/* the stage: the main component, centred in what the chip and the right panel leave free */
 .oaf-canvas__stage {
   grid-column: 1 / -1; grid-row: 2;
   min-width: 0; min-height: 0;
@@ -1703,17 +1718,17 @@ button.oaf-list__title { display: block; padding: 0; margin: 0; border: 0; backg
   padding: var(--oaf-space-stack-md) var(--oaf-space-inline-xs) calc(var(--oaf-size-control-md) + 2 * var(--oaf-space-stack-md));
 }
 .oaf-canvas__stage > .oaf-diagram-view__body { margin-block: auto; }
-/* the right container does not take a column: it lies over the canvas and the stage makes room for it with padding
-   (below). Next to the open container the diagram goes compact */
+/* the right panel does not take a column: it lies over the canvas and the stage makes room for it with padding
+   (below). Next to the open panel the diagram goes compact */
 .oaf-canvas:has(> .oaf-dock:not([hidden]):not([data-closed])) .oaf-diagram { --_gap: var(--oaf-diagram-link-gap-compact); --_pad: var(--oaf-space-inset-sm); }
-/* v1.9: beside the WIDE container the stages take the tight gap (still an arrowhead and a straight run before each
+/* v1.9: beside the WIDE panel the stages take the tight gap (still an arrowhead and a straight run before each
    node) and the columns may narrow like in the tight range, so the four columns keep fitting, centred, at 1440 px
    beside a 640 px conversation */
 .oaf-canvas:has(> .oaf-dock--drawer[data-size="wide"]:not([hidden]):not([data-closed])) .oaf-diagram { --_gap: var(--oaf-diagram-link-gap-tight); }
 .oaf-canvas:has(> .oaf-dock--drawer[data-size="wide"]:not([hidden]):not([data-closed])) .oaf-diagram__stage { min-width: var(--oaf-diagram-node-width-min-tight); }
 .oaf-canvas:has(> .oaf-dock:not([hidden]):not([data-closed])) .oaf-diagram__icon { width: auto; height: auto; background: none; margin-top: calc((var(--oaf-text-ui-line) - var(--oaf-size-icon-sm)) / 2); }
 .oaf-canvas:has(> .oaf-dock:not([hidden]):not([data-closed])) .oaf-diagram__node { gap: var(--oaf-space-inline-xs); }
-/* nodes that jump to a form field (Editar) are links; read-only views (Usar, Ejecuciones) render the name as text */
+/* nodes that jump to a form field (Edit) are links; read-only views render the name as text */
 a.oaf-diagram__open, a.oaf-diagram__facet { text-decoration: none; }
 span.oaf-diagram__open { cursor: auto; }
 .oaf-diagram__facet:is(span) { cursor: auto; }
@@ -1733,7 +1748,7 @@ span.oaf-diagram__open { cursor: auto; }
 }
 .oaf-canvas__tools:not(:has(> :not([hidden]))) { display: none; }
 
-/* ---------- Dock: the parts of the right container (head, views, body, foot); the container itself is .oaf-dock--drawer */
+/* ---------- Dock: the parts of the right panel (head, tabs, panels, views, body, foot); the panel is .oaf-dock--drawer */
 .oaf-dock {
   grid-column: 1 / -1; grid-row: 2;
   position: relative; z-index: var(--oaf-z-header);
@@ -1744,13 +1759,34 @@ span.oaf-diagram__open { cursor: auto; }
   border-radius: var(--oaf-radius-lg);
   box-shadow: var(--oaf-shadow-popover);
 }
+/* v1.11 the head: [identity row (?variant=panel|none)] · the tablist · the panel's own controls (wide, ×). The tabs
+   sit on the head's bottom rule, so the selected tab's accent bar replaces that rule under it */
 .oaf-dock__head {
+  display: flex; align-items: flex-end; flex-wrap: wrap; gap: 0 var(--oaf-space-inline-sm);
+  padding: var(--oaf-space-stack-xs) var(--oaf-space-inline-sm) 0 var(--oaf-space-inset-md);
+  border-bottom: var(--oaf-border-width) solid var(--oaf-color-border);
+}
+.oaf-dock__identity {
+  flex: 1 1 100%; min-width: 0;
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--oaf-space-stack-xs) var(--oaf-space-inline-sm);
+  padding-block: var(--oaf-space-stack-xs) var(--oaf-space-stack-sm);
+}
+.oaf-dock__identity > .oaf-canvas__title { flex: 1 1 auto; }
+.oaf-dock__name { font-family: var(--oaf-font-family-display); font-weight: var(--oaf-font-weight-semibold); }
+.oaf-dock__identity .oaf-canvas__end { margin-inline-start: auto; }
+.oaf-dock__tabs.oaf-tabs { flex: 1 1 auto; min-width: 0; gap: var(--oaf-space-inline-md); box-shadow: none; overflow: visible; }
+.oaf-dock__tabs .oaf-tab { height: var(--oaf-size-header); }
+.oaf-dock__tabs .oaf-tab::after { bottom: calc(-1 * var(--oaf-border-width)); }
+.oaf-dock__tabs .oaf-tab[hidden] { display: none; }
+.oaf-dock__head > .oaf-dock__actions { align-self: center; padding-block: var(--oaf-space-stack-xs); }
+/* a drill-in view (a run, a node's details): back · icon · its title (the h2) */
+.oaf-dock__subhead {
   display: flex; align-items: center; gap: var(--oaf-space-inline-sm);
   min-height: calc(var(--oaf-size-header) - var(--oaf-space-stack-xs));
   padding: var(--oaf-space-stack-xs) var(--oaf-space-inline-sm) var(--oaf-space-stack-xs) var(--oaf-space-inset-md);
   border-bottom: var(--oaf-border-width) solid var(--oaf-color-border);
 }
-.oaf-dock__head > .oaf-icon { flex: none; color: var(--oaf-color-fg-muted); }
+.oaf-dock__subhead > .oaf-icon { flex: none; color: var(--oaf-color-fg-muted); }
 .oaf-dock__title {
   flex: 1; min-width: 0; margin: 0;
   font-family: var(--oaf-font-family-display); font-size: var(--oaf-text-body-size); line-height: var(--oaf-text-body-line);
@@ -1775,32 +1811,50 @@ span.oaf-diagram__open { cursor: auto; }
 .oaf-dock__body > .oaf-list { margin-inline: calc(-1 * var(--oaf-space-inset-md)); border-inline: 0; border-radius: 0; }
 .oaf-dock__body > .oaf-list:first-child { margin-top: calc(-1 * var(--oaf-space-inset-md)); border-top: 0; }
 
-/* v1.8: the container's views (Use, the draft with its tabs, Runs, Versions, a run, a node's details): one shown at a
-   time, picked by the floating bar; each has its own head (title or tabs, then the shared size toggle and ×) */
+/* v1.11: a tab's panel (role=tabpanel, all mounted, each keeps its state) holds one or more views: its own root view
+   and the drill-ins it opened (Runs → a run; Chat → a node's details for viewers), one shown at a time */
+.oaf-dock__panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .oaf-dock__view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .oaf-dock__back { flex: none; margin-inline-start: calc(-1 * var(--oaf-space-inline-xs)); }
+.oaf-dock__tools { display: flex; align-items: center; gap: var(--oaf-space-inline-sm); }
+.oaf-dock__tools > :first-child { flex: 1; min-width: 0; }
 /* a node's read-only details: the facts as a definition list, one line each */
 .oaf-dock__facts { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: var(--oaf-space-stack-xs) var(--oaf-space-inline-md); margin: 0; }
 .oaf-dock__facts > dt { color: var(--oaf-color-fg-muted); }
 .oaf-dock__facts > dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-/* the field a node opened: marked for a moment so the eye lands on it (no colour alone: focus is on it too) */
+/* the field a node opened: marked so the eye lands on it (no colour alone: focus is on it too) */
 .oaf-dock [data-node-target] { border-radius: var(--oaf-radius-md); box-shadow: 0 0 0 var(--oaf-focus-ring-width) var(--oaf-color-border-strong); }
 
-/* below 960 px: the bar wraps (name and ⋯ first, then the view switch, then status and primary); the right container
-   lies over the stage (600–959 px) or is a bottom sheet (< 600 px) */
+/* v1.11 Chat: who the messages go to. Editors pick "Published vN | Draft" (radios in the segmented look; remembered);
+   each target keeps its own conversation (.oaf-dock__pane, both mounted). Viewers have no selector (Published). */
+.oaf-dock__target { display: flex; flex-direction: column; gap: var(--oaf-space-stack-xs); padding: var(--oaf-space-stack-sm) var(--oaf-space-inset-md) 0; }
+.oaf-dock__target > .oaf-segmented { align-self: flex-start; }
+.oaf-dock__target .oaf-segmented__item { white-space: nowrap; }
+@media (max-width: 599px) { .oaf-dock__target > .oaf-segmented { align-self: stretch; } }
+.oaf-dock__suggest { display: flex; align-items: center; flex-wrap: wrap; gap: var(--oaf-space-stack-xs) var(--oaf-space-inline-sm); margin: 0; color: var(--oaf-color-fg-muted); font-size: var(--oaf-text-caption-size); line-height: var(--oaf-text-caption-line); }
+.oaf-dock__suggest > .oaf-icon { color: var(--oaf-color-warning); }
+.oaf-dock__pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* a radio styled as a segment: the label is the hit area, the input stays focusable but invisible */
+label.oaf-segmented__item { cursor: pointer; }
+.oaf-segmented__input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+label.oaf-segmented__item:has(> .oaf-segmented__input:checked) { color: var(--oaf-color-fg); background: var(--oaf-color-bg-selected); }
+label.oaf-segmented__item:has(> .oaf-segmented__input:checked) .oaf-icon { color: var(--oaf-color-accent); }
+label.oaf-segmented__item:has(> .oaf-segmented__input:focus-visible) { outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus); outline-offset: calc(-1 * var(--oaf-focus-ring-width)); }
+/* the composer that sends to the draft: its own frame colour, always with the words "To: Draft" */
+.oaf-composer[data-target="draft"] { border-color: var(--oaf-composer-border-draft); }
+.oaf-composer[data-target="draft"] .oaf-composer__context { color: var(--oaf-color-fg); }
+
+/* below 960 px: the chip wraps (name, status and ⋯ first, then save state and the primary); the right panel lies over
+   the stage (600–959 px) or is a bottom sheet (< 600 px) */
 @media (max-width: 959px) {
   .oaf-canvas { grid-template-columns: minmax(0, 1fr); padding-bottom: 0; }
-  .oaf-canvas__title { flex: 1 1 0; }
-  .oaf-canvas__more { order: 1; }
-  .oaf-canvas__views { order: 2; flex-basis: 100%; margin-inline-start: 0; }
-  .oaf-canvas__end { order: 3; flex-basis: 100%; margin-inline-start: 0; justify-content: space-between; }
-  .oaf-canvas__end:empty { display: none; }
   .oaf-canvas__tools { inset-inline-start: var(--oaf-space-gutter); }
 }
 @media (max-width: 599px) {
-  .oaf-canvas__title { flex-direction: column; align-items: flex-start; gap: 0; }
-  .oaf-canvas__views .oaf-segmented__item { flex: 1 1 auto; padding-inline: var(--oaf-space-inline-sm); }
-  .oaf-canvas__views .oaf-segmented__item > .oaf-icon { display: none; }
+  .oaf-canvas__chip { justify-self: stretch; }
+  .oaf-canvas__chip .oaf-canvas__title { flex: 1 1 0; flex-direction: column; align-items: flex-start; gap: 0; }
+  .oaf-canvas__chip .oaf-canvas__more { order: 1; }
+  .oaf-canvas__chip .oaf-canvas__end { order: 2; flex-basis: 100%; margin-inline-start: 0; justify-content: space-between; }
   .oaf-canvas__end > .oaf-btn { flex: 1 1 auto; }
   .oaf-canvas__tools { position: static; order: -1; max-width: none; align-self: stretch; box-shadow: none; margin-bottom: var(--oaf-space-stack-md); }
   .oaf-canvas:has(> .oaf-dock--drawer:not([hidden])) .oaf-canvas__tools { display: flex; }
@@ -1808,19 +1862,17 @@ span.oaf-diagram__open { cursor: auto; }
   .oaf-canvas__stage { padding-inline: 0; }
 }
 
-/* ---------- Chat drawer (v1.5): .oaf-dock.oaf-dock--drawer + its handle .oaf-dock__handle
-   The conversation with the agent (Usar, Probar borrador) and the builder's assistant. It is a dock (same head, body,
-   foot, composer dock and live region) that slides over the canvas from the right edge instead of taking a column:
-   the stage keeps the whole width and pads its end by the drawer's width, so the diagram stays centred in what is
-   left and the run keeps lighting its nodes while the drawer is open. Non-modal: the diagram stays usable.
+/* ---------- The right panel (v1.5 chat drawer; v1.11 one panel with tabs): .oaf-dock.oaf-dock--drawer + its ribbon
+   .oaf-dock__handle. It lies over the canvas from the right edge, full height, instead of taking a column: the stage
+   keeps the whole width and pads its end by the panel's width, so the diagram stays centred in what is left and a run
+   keeps lighting its nodes while the panel is open. Non-modal: the diagram stays usable.
      data-size="wide"   wide (--oaf-canvas-drawer-width-wide), else narrow (--oaf-canvas-drawer-width); the head's
                         toggle [data-drawer-size] (aria-pressed) switches it, remembered ("oaf.drawer")
-     data-closed        slid out (visibility hidden, so nothing inside is focusable); the handle shows
-   Opened by [data-drawer-open="<id>"] (the bar's Usar / Probar borrador / Asistente, and the handle): aria-controls +
-   aria-expanded; focus goes to the drawer's title. Closed by [data-drawer-close] (×) or Esc inside it (not in a text
-   field, no menu open); focus returns to the opener, or to the handle. Below 600 px it is a bottom sheet and the
-   handle is a bar at the bottom. v1.8: it is the only panel of the agent page; its views (Use, Edit |
-   Try draft, Runs, Versions, a run, a node's details) replace each other inside it. */
+     data-closed        slid out to the right (visibility hidden, so nothing inside is focusable); the ribbon shows
+   Opened by a tab's shortcut (Alt+Shift+C/E/R/V; the builder Alt+Shift+A), a diagram node and the ribbon
+   [data-drawer-open]; focus goes to the selected tab. × [data-drawer-close] or Esc (not in a text field, no menu
+   open) close the whole panel from any tab; focus returns to the node that opened it, else the ribbon. Below 600 px it
+   is a bottom sheet and the ribbon is a bar at the bottom. */
 .oaf-canvas:has(> .oaf-dock--drawer) { --_drawer-w: var(--oaf-canvas-drawer-width); }
 .oaf-canvas:has(> .oaf-dock--drawer[data-size="wide"]) { --_drawer-w: var(--oaf-canvas-drawer-width-wide); }
 .oaf-dock__handle { display: none; }
@@ -1828,37 +1880,32 @@ span.oaf-diagram__open { cursor: auto; }
 /* v1.8: a node detail's title is the tool name (mono) at the title's size, not the inline-code size */
 .oaf-dock__title .oaf-mono { font-size: inherit; }
 .oaf-dock--drawer .oaf-dock__title:focus-visible { outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus); outline-offset: var(--oaf-focus-ring-offset); border-radius: var(--oaf-radius-sm); }
-.oaf-dock__switch { flex: none; }
-/* v1.7 one right container: tabs (role=tablist, segmented look) at the head's start switch its panels; each panel is
-   mounted all the time (hidden when not selected) so it keeps its state: form fields, the draft conversation */
-@media (max-width: 599px) { .oaf-dock__head > .oaf-dock__switch { flex: 1 1 auto; } }
-.oaf-dock__switch .oaf-segmented__item { white-space: nowrap; }
-.oaf-dock__panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.oaf-dock__tools { display: flex; align-items: center; gap: var(--oaf-space-inline-sm); }
-.oaf-dock__tools > :first-child { flex: 1; min-width: 0; }
 @media (min-width: 600px) {
   .oaf-dock--drawer {
-    grid-column: 1 / -1; grid-row: 2;
+    grid-column: 1 / -1; grid-row: 1 / -1;
     justify-self: end; align-self: stretch;
     z-index: var(--oaf-z-header);
     width: var(--_drawer-w); min-width: 0; max-width: calc(100% + var(--oaf-space-gutter) - var(--oaf-size-target-min));
     margin-inline: 0 calc(-1 * var(--oaf-space-gutter));
-    margin-block-end: calc(-1 * var(--oaf-space-stack-md));
-    border: var(--oaf-border-width) solid var(--oaf-color-border);
-    border-inline-end: 0; border-block-end: 0;
-    border-radius: var(--oaf-radius-lg) 0 0 0;
+    margin-block: calc(-1 * var(--_bar-top)) calc(-1 * var(--oaf-space-stack-md));
+    border: 0; border-inline-start: var(--oaf-border-width) solid var(--oaf-color-border);
+    border-radius: 0;
     box-shadow: var(--oaf-shadow-dialog);
-    /* v1.7: slides + fades in over duration-enter (ease-out), out over duration-exit (ease-in), then hides */
-    transition: transform var(--oaf-motion-duration-enter) var(--oaf-motion-ease-out), opacity var(--oaf-motion-duration-enter) var(--oaf-motion-ease-out), width var(--oaf-motion-duration-normal) var(--oaf-motion-ease-in-out), visibility 0s; /* lint-allow: instant visibility on open */
+    /* v1.7 / v1.11: slides in from the right edge toward the left (translate 100% → 0) + fades over duration-enter
+       (ease-out); closes back to the right (0 → 100%) over duration-exit (ease-in), then hides */
+    transition: translate var(--oaf-motion-duration-enter) var(--oaf-motion-ease-out), opacity var(--oaf-motion-duration-enter) var(--oaf-motion-ease-out), width var(--oaf-motion-duration-normal) var(--oaf-motion-ease-in-out), visibility 0s; /* lint-allow: instant visibility on open */
   }
   .oaf-dock--drawer[data-closed] {
-    transform: translateX(100%); opacity: 0; visibility: hidden;
-    transition: transform var(--oaf-motion-duration-exit) var(--oaf-motion-ease-in), opacity var(--oaf-motion-duration-exit) var(--oaf-motion-ease-in), visibility 0s linear var(--oaf-motion-duration-exit); /* lint-allow: hide after the slide */
+    translate: 100% 0; opacity: 0; visibility: hidden;
+    transition: translate var(--oaf-motion-duration-exit) var(--oaf-motion-ease-in), opacity var(--oaf-motion-duration-exit) var(--oaf-motion-ease-in), visibility 0s linear var(--oaf-motion-duration-exit); /* lint-allow: hide after the slide */
   }
-  /* the stage makes room: the diagram is centred in what the drawer leaves free (>= 960 px; narrower, it lies over) */
-  /* the handle: a tab on the right edge while the drawer is closed */
-  .oaf-dock--drawer[data-closed]:not([hidden]) + .oaf-dock__handle {
-    grid-column: 1 / -1; grid-row: 2; justify-self: end; align-self: center;
+  /* the chip never runs under the open panel */
+  .oaf-canvas:has(> .oaf-dock--drawer:not([hidden]):not([data-closed])) .oaf-canvas__chip { max-width: calc(100% + var(--oaf-space-gutter) - var(--_drawer-w) - var(--oaf-shell-offset) - var(--oaf-space-inline-md)); }
+  /* the ribbon: a tab on the right edge while the panel is closed (and, [data-leaving], for the moment it leaves
+     with the arriving panel) */
+  .oaf-dock--drawer[data-closed]:not([hidden]) + .oaf-dock__handle,
+  .oaf-dock--drawer + .oaf-dock__handle[data-leaving] {
+    grid-column: 1 / -1; grid-row: 1 / -1; justify-self: end; align-self: center;
     position: relative; z-index: var(--oaf-z-header);
     display: inline-flex; align-items: center; gap: var(--oaf-space-inline-xs);
     min-height: var(--oaf-size-control-md);
@@ -1874,15 +1921,18 @@ span.oaf-diagram__open { cursor: auto; }
   .oaf-dock__handle > .oaf-icon:first-child { color: var(--oaf-color-fg-muted); }
 }
 @media (min-width: 960px) {
+  /* v1.11: the ribbon shows from entry: while the panel is closed the stage keeps room for it at both ends (centred) */
+  .oaf-canvas:has(> .oaf-dock--drawer[data-closed]:not([hidden])) .oaf-canvas__stage { padding-inline: var(--oaf-canvas-ribbon-room); }
   .oaf-canvas:has(> .oaf-dock--drawer:not([hidden]):not([data-closed])) .oaf-canvas__stage { padding-inline-end: calc(var(--_drawer-w) + var(--oaf-space-inline-xs)); }
   .oaf-canvas:has(> .oaf-dock--drawer:not([hidden]):not([data-closed])) .oaf-canvas__tools { max-width: calc(100% - var(--_drawer-w) - 2 * var(--oaf-space-gutter)); }
 }
-/* v1.6: from 960 to 1279 px the four columns must still fit beside an open panel or drawer, left to right, with no
-   horizontal scroll. Overlaying the drawer would hide Capabilities and Output (and the run lighting them), and tighter
-   nodes alone would leave ~90 px columns beside a 440 px panel, so three things give a little each: the side panel and
-   the drawer take one fixed width (--oaf-canvas-panel-width-tight; no resize, no wide/narrow toggle in this range), the
-   canvas gutter tightens, and next to an open panel the columns may narrow to --oaf-diagram-node-width-min-tight with
-   --oaf-diagram-link-gap-tight between them. Text wraps more and the diagram grows down, never sideways. */
+/* v1.6: from 960 to 1279 px the four columns must still fit beside the open panel, left to right, with no
+   horizontal scroll. Overlaying the panel would hide Capabilities and Output (and the run lighting them), and tighter
+   nodes alone would leave ~90 px columns beside a 440 px panel, so three things give a little each: the panel takes
+   one fixed width (--oaf-canvas-panel-width-tight; no resize, no wide/narrow toggle in this range), the canvas gutter
+   tightens, and next to the open panel the columns may narrow to --oaf-diagram-node-width-min-tight with
+   --oaf-diagram-link-gap-tight between them. v1.11: the tabs go icon-only there, each with a tooltip on hover and
+   focus (its label stays the accessible name; Esc closes the panel and the tooltip with it). */
 @media (min-width: 960px) and (max-width: 1279px) {
   .oaf-canvas {
     --oaf-space-gutter: var(--oaf-canvas-gutter-tight);
@@ -1890,14 +1940,36 @@ span.oaf-diagram__open { cursor: auto; }
     --oaf-canvas-drawer-width-wide: var(--oaf-canvas-panel-width-tight);
   }
   .oaf-dock--drawer [data-drawer-size] { display: none; }
+  /* the floating nav button keeps the page's own gutter (it is outside the canvas): the chip clears it */
+  .oaf-main { --_outer-gutter: var(--oaf-space-gutter); }
+  .oaf-canvas__chip { margin-inline-start: calc(var(--oaf-shell-offset) + var(--_outer-gutter) - var(--oaf-space-gutter)); }
+  /* v1.11: the ribbon goes icon-only like the tabs (its label stays its accessible name), so the closed stage only
+     keeps a control's width for it at each end */
+  .oaf-dock__handle [data-handle-label] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* lint-allow: visually hidden, still the name */
+  .oaf-canvas:has(> .oaf-dock--drawer[data-closed]:not([hidden])) .oaf-canvas__stage { padding-inline: calc(var(--oaf-size-control-md) + var(--oaf-space-inline-sm)); }
   .oaf-canvas:has(> .oaf-dock:not([hidden]):not([data-closed])) .oaf-diagram { --_gap: var(--oaf-diagram-link-gap-tight); }
   .oaf-canvas:has(> .oaf-dock:not([hidden]):not([data-closed])) .oaf-diagram__stage { min-width: var(--oaf-diagram-node-width-min-tight); }
+  .oaf-dock__tabs .oaf-tab { min-width: var(--oaf-size-control-md); justify-content: center; padding-inline: var(--oaf-space-inline-xs); }
+  .oaf-dock__tabs .oaf-tab > .oaf-icon { width: var(--oaf-size-icon-md); height: var(--oaf-size-icon-md); }
+  .oaf-dock__tabs .oaf-tab__label {
+    position: absolute; inset-block-start: calc(100% + var(--oaf-shell-tooltip-gap)); inset-inline-start: 50%;
+    translate: -50% 0;
+    z-index: var(--oaf-z-tooltip);
+    padding: var(--oaf-space-stack-xs) var(--oaf-space-inline-sm);
+    background: var(--oaf-color-bg-surface); color: var(--oaf-color-fg);
+    border: var(--oaf-border-width) solid var(--oaf-color-border);
+    border-radius: var(--oaf-radius-md);
+    box-shadow: var(--oaf-shadow-popover);
+    font-weight: var(--oaf-font-weight-medium); white-space: nowrap;
+    clip-path: inset(50%);
+    pointer-events: none;
+  }
+  .oaf-dock__tabs .oaf-tab:is(:hover, :focus-visible) > .oaf-tab__label { clip-path: none; }
 }
 @media (max-width: 599px) {
-  /* a bottom sheet over the outline, like the dock; closed, only the handle stays, as a bar at the bottom */
-  .oaf-canvas:has(> .oaf-dock--drawer:not([hidden]):not([data-closed])) .oaf-canvas__views { display: none; }
+  /* a bottom sheet over the outline: it opens upward from the bottom edge and closes downward; closed, only the
+     ribbon stays, as a bar at the bottom */
   .oaf-canvas:has(> .oaf-dock--drawer:not([hidden])) .oaf-canvas__stage { padding-bottom: calc(var(--oaf-size-header) + var(--oaf-space-stack-md)); }
-  /* v1.7: the sheet slides down out of view (enter/exit like the desktop drawer) instead of vanishing */
   .oaf-dock--drawer {
     grid-column: 1; grid-row: 2; align-self: stretch;
     max-height: 100%;
@@ -1912,7 +1984,11 @@ span.oaf-diagram__open { cursor: auto; }
     transition: translate var(--oaf-motion-duration-exit) var(--oaf-motion-ease-in), opacity var(--oaf-motion-duration-exit) var(--oaf-motion-ease-in), visibility 0s linear var(--oaf-motion-duration-exit); /* lint-allow: hide after the slide */
   }
   .oaf-dock--drawer [data-drawer-size] { display: none; }
-  .oaf-dock--drawer[data-closed]:not([hidden]) + .oaf-dock__handle {
+  .oaf-dock__head { padding-inline-start: var(--oaf-space-inline-sm); }
+  .oaf-dock__tabs.oaf-tabs { gap: 0; }
+  .oaf-dock__tabs .oaf-tab { flex: 1 1 auto; justify-content: center; padding-inline: var(--oaf-space-inline-xs); }
+  .oaf-dock--drawer[data-closed]:not([hidden]) + .oaf-dock__handle,
+  .oaf-dock--drawer + .oaf-dock__handle[data-leaving] {
     grid-column: 1; grid-row: 2; align-self: end;
     position: relative; z-index: var(--oaf-z-header);
     display: flex; align-items: center; gap: var(--oaf-space-inline-sm);
@@ -1929,21 +2005,24 @@ span.oaf-diagram__open { cursor: auto; }
   .oaf-dock__handle > .oaf-icon:last-child { transform: rotate(90deg); } /* points up: the sheet rises */
 }
 
-/* reduced motion: no transition at all on the container. A 0.01 ms visibility transition (the global rule) still
+/* reduced motion: no transition at all on the panel. A 0.01 ms visibility transition (the global rule) still
    keeps it (and, through the default transition-property: all, everything inside it) hidden for one frame, so
    focus could not move into it on open (v1.8 fix) */
 @media (prefers-reduced-motion: reduce) { .oaf-dock--drawer, .oaf-dock--drawer[data-closed], .oaf-dock--drawer * { transition: none !important; } }
 
-/* v1.6: on a phone the canvas bar's ⋯ menu is as wide as the screen's gutters allow: big rows, and it never leaves a
-   sliver of a half-covered view switch under it (axe target-size) */
+/* v1.6: on a phone the chip's ⋯ menu is as wide as the screen's gutters allow: big rows */
 @media (max-width: 599px) {
   .oaf-canvas__more .oaf-menu { min-width: calc(100vw - 2 * var(--oaf-space-gutter)); }
 }
 
 /* ============================================================ v1.7 motion: every surface that opens, opens and closes
    The rules (TOKENS.md "Motion", PATTERNS.md "Motion"):
-   - Large surfaces (side panel, right container, ribbon, sheet, dialog, nav drawer, the diagram gliding): in
+   - Large surfaces (right panel, ribbon, sheet, dialog, nav drawer, the diagram gliding): in
      --oaf-motion-duration-enter + ease-out, out --oaf-motion-duration-exit + ease-in (slightly faster).
+   - v1.11 direction = the action: the right panel enters from the right edge moving left and leaves moving right; the
+     nav drawer enters from the left edge moving right and leaves moving left; a bottom sheet rises and falls; the
+     ribbon travels with its panel; menus and popovers grow out of their trigger's side (--_pop-x / --_pop-y,
+     transform-origin). tools/check-motion.mjs asserts the start and end translate of each, open and close.
    - Small surfaces (menus, popovers, select lists, tooltips): in duration-normal, out duration-fast; they scale from
      --oaf-motion-scale-from at their trigger's side (transform-origin) and travel --oaf-motion-distance-sm.
    - Content swapped in place (tab panels, the last-step line): --oaf-motion-duration-swap crossfade.
@@ -1953,7 +2032,7 @@ span.oaf-diagram__open { cursor: auto; }
    - Exit never blocks input: the state (aria-expanded, focus, hidden for AT) changes at once; what leaves is a
      visual copy or an element marked [data-leaving] (inert, pointer-events none) removed when its animation ends.
    - prefers-reduced-motion: everything is instant (the global rule above); mock.js skips glides and exit copies. */
-@keyframes oaf-pop-out { to { opacity: 0; translate: 0 calc(-1 * var(--oaf-motion-distance-sm)); scale: var(--oaf-motion-scale-from); } }
+@keyframes oaf-pop-out { to { opacity: 0; translate: var(--_pop-x) var(--_pop-y); scale: var(--oaf-motion-scale-from); } }
 @keyframes oaf-zoom-in { from { opacity: 0; scale: var(--oaf-motion-scale-from); } }
 @keyframes oaf-zoom-out { to { opacity: 0; scale: var(--oaf-motion-scale-from); } }
 @keyframes oaf-rise-in { from { opacity: 0; translate: 0 var(--oaf-motion-distance-md); } }
@@ -1961,8 +2040,13 @@ span.oaf-diagram__open { cursor: auto; }
 @keyframes oaf-sheet-up-in { from { translate: 0 100%; } }
 @keyframes oaf-sheet-down-out { to { translate: 0 100%; } }
 @keyframes oaf-fade-out { to { opacity: 0; } }
-@keyframes oaf-ribbon-in { from { opacity: 0; translate: var(--oaf-motion-distance-md) 0; } }
-@keyframes oaf-ribbon-up-in { from { opacity: 0; translate: 0 var(--oaf-motion-distance-md); } }
+/* v1.11: the ribbon travels WITH its panel: as the panel leaves to the right, the ribbon arrives moving right (toward
+   the edge); as the panel arrives from the right, the ribbon leaves moving left. Below 600 px: down with the closing
+   sheet, up with the opening one */
+@keyframes oaf-ribbon-in { from { opacity: 0; translate: calc(-1 * var(--oaf-motion-distance-md)) 0; } }
+@keyframes oaf-ribbon-out { to { opacity: 0; translate: calc(-1 * var(--oaf-motion-distance-md)) 0; } }
+@keyframes oaf-ribbon-down-in { from { opacity: 0; translate: 0 calc(-1 * var(--oaf-motion-distance-md)); } }
+@keyframes oaf-ribbon-up-out { to { opacity: 0; translate: 0 calc(-1 * var(--oaf-motion-distance-md)); } }
 @keyframes oaf-swap-in { from { opacity: 0; translate: 0 var(--oaf-motion-distance-sm); } }
 @keyframes oaf-swap-out { to { opacity: 0; translate: 0 calc(-1 * var(--oaf-motion-distance-sm)); } }
 @keyframes oaf-crossfade-in { from { opacity: 0; } }
@@ -1976,7 +2060,7 @@ span.oaf-diagram__open { cursor: auto; }
 
 /* menus and popovers: in from the trigger (above), out the same way, faster */
 .oaf-menu[data-leaving] { animation: oaf-pop-out var(--oaf-motion-duration-fast) var(--oaf-motion-ease-in) forwards; }
-.oaf-menu--up { transform-origin: bottom left; }
+.oaf-menu--up { transform-origin: bottom left; --_pop-y: var(--oaf-motion-distance-sm); }
 
 /* modals: the sheet rises in, the dialog grows in; both leave faster; the scrim fades both ways */
 .oaf-sheet { animation: oaf-rise-in var(--oaf-motion-duration-enter) var(--oaf-motion-ease-out); }
@@ -2000,9 +2084,11 @@ span.oaf-diagram__open { cursor: auto; }
 /* the ribbon (handle) arrives once the container has slid out */
 @media (min-width: 600px) {
   .oaf-dock--drawer[data-closed]:not([hidden]) + .oaf-dock__handle { animation: oaf-ribbon-in var(--oaf-motion-duration-enter) var(--oaf-motion-ease-out) calc(var(--oaf-motion-duration-exit) / 2) backwards; }
+  .oaf-dock--drawer + .oaf-dock__handle[data-leaving] { animation: oaf-ribbon-out var(--oaf-motion-duration-exit) var(--oaf-motion-ease-in) forwards; }
 }
 @media (max-width: 599px) {
-  .oaf-dock--drawer[data-closed]:not([hidden]) + .oaf-dock__handle { animation: oaf-ribbon-up-in var(--oaf-motion-duration-enter) var(--oaf-motion-ease-out) calc(var(--oaf-motion-duration-exit) / 2) backwards; }
+  .oaf-dock--drawer[data-closed]:not([hidden]) + .oaf-dock__handle { animation: oaf-ribbon-down-in var(--oaf-motion-duration-enter) var(--oaf-motion-ease-out) calc(var(--oaf-motion-duration-exit) / 2) backwards; }
+  .oaf-dock--drawer + .oaf-dock__handle[data-leaving] { animation: oaf-ribbon-up-out var(--oaf-motion-duration-exit) var(--oaf-motion-ease-in) forwards; }
 }
 
 /* tab panels crossfade: the new one fades up in, the old one (a copy) fades out over it */

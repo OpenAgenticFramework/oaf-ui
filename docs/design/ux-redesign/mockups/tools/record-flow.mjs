@@ -1,4 +1,4 @@
-// Records the diagram flow demo (v1.9; v1.10 tool): shots/agent-diagram-run-trace-flow.webm (1440 x 900, ~13 s: Runs ->
+// Records the diagram flow demo (v1.9; v1.10 tool; v1.11: Runs is a tab of the right panel, opened with Alt+Shift+R): shots/agent-diagram-run-trace-flow.webm (1440 x 900, ~13 s: Runs ->
 // the 8:00 AM run draws its path in step order -> pointing at web_search, the agent and Replies to the sender) and
 // shots/agent-diagram-run-trace-flow-strip.png (three frames of the run drawing itself, pinned with the Web Animations
 // API at 0.12 / 0.33 / 0.9 s, with captions). capture.mjs keeps both.
@@ -20,7 +20,8 @@ await new Promise((r) => setTimeout(r, 800));
 const browser = await chromium.launch({ env: { ...process.env, FONTCONFIG_FILE: join(ROOT, "../walk/fonts.conf") } });
 const url = `http://127.0.0.1:${port}/screens/agent-diagram.html?chrome=0&freeze=1`;
 const openRun = async (page) => {
-  await page.locator('.oaf-canvas__views [data-drawer-view="d1-v-runs"]:visible').first().click();
+  // v1.11: the panel is closed on entry; Alt+Shift+R opens it on the Runs tab (the ribbon + the tab do the same)
+  await page.locator("body").press("Alt+Shift+KeyR");
   await page.waitForTimeout(700);
   await page.locator('#d1-v-runs [data-set-state="run-trace"]').first().click();
 };
@@ -64,7 +65,7 @@ try {
   const caps = ["0.12 s · Schedule → agent draws in", "0.33 s · agent → Trusted sources, step order", "0.9 s · path drawn; email.send edge red, still; the output lines leave the agent, over the capabilities (v1.10), not reached"];
   const html = `<!doctype html><html><body style="margin:0;background:#141414;font:14px/1.4 sans-serif;color:#d4d4d4"><div style="display:flex;gap:16px;padding:16px">${frames.map((x, i) => `<figure style="margin:0"><img src="file://${x.f}" style="display:block;width:${x.w}px;height:${x.h}px;border:1px solid #333"><figcaption style="margin-top:8px">${caps[i]}</figcaption></figure>`).join("")}</div></body></html>`;
   writeFileSync(join(S, "strip.html"), html);
-  const sp = await browser.newPage({ viewport: { width: 400, height: 400 } });
+  const sp = await browser.newPage({ viewport: { width: Math.ceil(frames.reduce((n, x) => n + x.w + 18, 16)), height: 400 } }); // wide enough for every frame (no clipped last frame)
   await sp.goto("file://" + join(S, "strip.html"));
   await sp.waitForTimeout(300);
   await sp.screenshot({ path: join(ROOT, "shots/agent-diagram-run-trace-flow-strip.png"), fullPage: true });

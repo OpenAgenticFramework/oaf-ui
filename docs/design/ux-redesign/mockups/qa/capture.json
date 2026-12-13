@@ -7,6 +7,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -18,6 +19,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -29,6 +31,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "new-agent-blank",
+    "variant": "h700",
+    "url": "/screens/new-agent.html?state=blank&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "new-agent-blank",
+    "variant": "h800",
+    "url": "/screens/new-agent.html?state=blank&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -40,6 +67,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -51,6 +79,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -62,6 +91,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "new-agent-no-model",
+    "variant": "h700",
+    "url": "/screens/new-agent.html?state=no-model&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "new-agent-no-model",
+    "variant": "h800",
+    "url": "/screens/new-agent.html?state=no-model&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -73,6 +127,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -84,6 +139,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -95,6 +151,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "run-failed",
+    "variant": "h700",
+    "url": "/screens/run.html?state=failed&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "run-failed",
+    "variant": "h800",
+    "url": "/screens/run.html?state=failed&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -106,6 +187,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -117,6 +199,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -128,6 +211,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "run-failed-technical",
+    "variant": "h700",
+    "url": "/screens/run.html?state=failed&level=technical&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "run-failed-technical",
+    "variant": "h800",
+    "url": "/screens/run.html?state=failed&level=technical&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -137,8 +245,13 @@
     "url": "/screens/agent-anatomy.html?role=viewer&chrome=0&freeze=1",
     "axe": [],
     "overflow": 0,
-    "wide": [],
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1880",
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
+    ],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -148,8 +261,13 @@
     "url": "/screens/agent-anatomy.html?role=viewer&chrome=0&freeze=1&theme=light",
     "axe": [],
     "overflow": 0,
-    "wide": [],
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1880",
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
+    ],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -161,6 +279,39 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-anatomy-viewer",
+    "variant": "h700",
+    "url": "/screens/agent-anatomy.html?role=viewer&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1880",
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
+    ],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-anatomy-viewer",
+    "variant": "h800",
+    "url": "/screens/agent-anatomy.html?role=viewer&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1720",
+      "header.oaf-dock__head → 1720",
+      "div.oaf-dock__actions → 1712"
+    ],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -172,6 +323,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -183,6 +335,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -194,6 +347,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "run",
+    "variant": "h700",
+    "url": "/screens/run.html?chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "run",
+    "variant": "h800",
+    "url": "/screens/run.html?chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -205,6 +383,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -216,6 +395,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -227,6 +407,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "first-use-profile",
+    "variant": "h700",
+    "url": "/screens/first-use.html?state=profile&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "first-use-profile",
+    "variant": "h800",
+    "url": "/screens/first-use.html?state=profile&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -238,6 +443,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -249,6 +455,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -264,6 +471,35 @@
       "div.oaf-sheet__body → 398"
     ],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "components",
+    "variant": "h700",
+    "url": "/screens/components.html?chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "components",
+    "variant": "h800",
+    "url": "/screens/components.html?chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "div.oaf-sheet.oaf-sheet--static → 1305",
+      "div.oaf-sheet__header → 1304",
+      "button.oaf-btn.oaf-btn--ghost.oaf-btn--icon → 1288"
+    ],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -275,6 +511,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -286,6 +523,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -297,6 +535,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "_shell",
+    "variant": "h700",
+    "url": "/screens/_shell.html?chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "_shell",
+    "variant": "h800",
+    "url": "/screens/_shell.html?chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -308,6 +571,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -319,6 +583,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -330,6 +595,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "_shell-loading",
+    "variant": "h700",
+    "url": "/screens/_shell.html?state=loading&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "_shell-loading",
+    "variant": "h800",
+    "url": "/screens/_shell.html?state=loading&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -341,6 +631,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -352,6 +643,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -363,6 +655,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "_shell-rail",
+    "variant": "h700",
+    "url": "/screens/_shell.html?shell=rail&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "_shell-rail",
+    "variant": "h800",
+    "url": "/screens/_shell.html?shell=rail&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -374,6 +691,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -385,6 +703,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -396,6 +715,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "_shell-immersive",
+    "variant": "h700",
+    "url": "/screens/_shell.html?shell=immersive&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "_shell-immersive",
+    "variant": "h800",
+    "url": "/screens/_shell.html?shell=immersive&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -407,6 +751,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -418,6 +763,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -429,6 +775,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "_shell-open",
+    "variant": "h700",
+    "url": "/screens/_shell.html?nav=open&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "_shell-open",
+    "variant": "h800",
+    "url": "/screens/_shell.html?nav=open&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -440,6 +811,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -451,6 +823,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -462,6 +835,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "_shell-immersive-open",
+    "variant": "h700",
+    "url": "/screens/_shell.html?shell=immersive&nav=open&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "_shell-immersive-open",
+    "variant": "h800",
+    "url": "/screens/_shell.html?shell=immersive&nav=open&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -473,6 +871,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -484,6 +883,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -495,6 +895,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agents",
+    "variant": "h700",
+    "url": "/screens/agents.html?chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agents",
+    "variant": "h800",
+    "url": "/screens/agents.html?chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -506,6 +931,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -517,6 +943,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -528,6 +955,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agents-mine",
+    "variant": "h700",
+    "url": "/screens/agents.html?state=mine&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agents-mine",
+    "variant": "h800",
+    "url": "/screens/agents.html?state=mine&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -539,6 +991,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -550,6 +1003,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -561,6 +1015,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agents-empty",
+    "variant": "h700",
+    "url": "/screens/agents.html?state=empty&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agents-empty",
+    "variant": "h800",
+    "url": "/screens/agents.html?state=empty&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -572,6 +1051,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -583,6 +1063,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -594,6 +1075,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agents-loading",
+    "variant": "h700",
+    "url": "/screens/agents.html?state=loading&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agents-loading",
+    "variant": "h800",
+    "url": "/screens/agents.html?state=loading&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -605,6 +1111,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -616,6 +1123,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -627,6 +1135,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "new-agent",
+    "variant": "h700",
+    "url": "/screens/new-agent.html?chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "new-agent",
+    "variant": "h800",
+    "url": "/screens/new-agent.html?chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -638,6 +1171,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -649,6 +1183,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -660,6 +1195,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "new-agent-filled",
+    "variant": "h700",
+    "url": "/screens/new-agent.html?state=filled&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "new-agent-filled",
+    "variant": "h800",
+    "url": "/screens/new-agent.html?state=filled&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -671,6 +1231,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -682,6 +1243,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -693,6 +1255,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "new-agent-template",
+    "variant": "h700",
+    "url": "/screens/new-agent.html?state=template&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "new-agent-template",
+    "variant": "h800",
+    "url": "/screens/new-agent.html?state=template&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -704,6 +1291,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -715,6 +1303,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -726,6 +1315,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "new-agent-creating",
+    "variant": "h700",
+    "url": "/screens/new-agent.html?state=creating&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "new-agent-creating",
+    "variant": "h800",
+    "url": "/screens/new-agent.html?state=creating&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -737,6 +1351,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -748,6 +1363,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -759,6 +1375,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "new-agent-error",
+    "variant": "h700",
+    "url": "/screens/new-agent.html?state=error&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "new-agent-error",
+    "variant": "h800",
+    "url": "/screens/new-agent.html?state=error&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -770,6 +1411,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -781,6 +1423,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -792,6 +1435,151 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-edit",
+    "variant": "h700",
+    "url": "/screens/agent-edit.html?chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-edit",
+    "variant": "h800",
+    "url": "/screens/agent-edit.html?chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-edit-panel",
+    "variant": "dark",
+    "url": "/screens/agent-edit.html?variant=panel&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-edit-panel",
+    "variant": "light",
+    "url": "/screens/agent-edit.html?variant=panel&chrome=0&freeze=1&theme=light",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-edit-panel",
+    "variant": "mobile",
+    "url": "/screens/agent-edit.html?variant=panel&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-edit-panel",
+    "variant": "h700",
+    "url": "/screens/agent-edit.html?variant=panel&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-edit-panel",
+    "variant": "h800",
+    "url": "/screens/agent-edit.html?variant=panel&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-edit-none",
+    "variant": "dark",
+    "url": "/screens/agent-edit.html?variant=none&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-edit-none",
+    "variant": "light",
+    "url": "/screens/agent-edit.html?variant=none&chrome=0&freeze=1&theme=light",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-edit-none",
+    "variant": "mobile",
+    "url": "/screens/agent-edit.html?variant=none&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-edit-none",
+    "variant": "h700",
+    "url": "/screens/agent-edit.html?variant=none&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-edit-none",
+    "variant": "h800",
+    "url": "/screens/agent-edit.html?variant=none&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -803,6 +1591,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -814,6 +1603,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -825,6 +1615,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-edit-saving",
+    "variant": "h700",
+    "url": "/screens/agent-edit.html?state=saving&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-edit-saving",
+    "variant": "h800",
+    "url": "/screens/agent-edit.html?state=saving&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -836,6 +1651,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -847,6 +1663,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -858,6 +1675,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-edit-offline",
+    "variant": "h700",
+    "url": "/screens/agent-edit.html?state=offline&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-edit-offline",
+    "variant": "h800",
+    "url": "/screens/agent-edit.html?state=offline&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -869,6 +1711,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -880,6 +1723,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -891,6 +1735,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-edit-conflict",
+    "variant": "h700",
+    "url": "/screens/agent-edit.html?state=conflict&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-edit-conflict",
+    "variant": "h800",
+    "url": "/screens/agent-edit.html?state=conflict&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -902,6 +1771,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -913,6 +1783,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -924,6 +1795,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-edit-lock-lost",
+    "variant": "h700",
+    "url": "/screens/agent-edit.html?state=lock-lost&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-edit-lock-lost",
+    "variant": "h800",
+    "url": "/screens/agent-edit.html?state=lock-lost&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -935,6 +1831,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -946,6 +1843,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -957,6 +1855,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-edit-needs-confirmation",
+    "variant": "h700",
+    "url": "/screens/agent-edit.html?state=needs-confirmation&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-edit-needs-confirmation",
+    "variant": "h800",
+    "url": "/screens/agent-edit.html?state=needs-confirmation&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -968,6 +1891,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -979,6 +1903,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -990,6 +1915,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-edit-publish",
+    "variant": "h700",
+    "url": "/screens/agent-edit.html?state=publish&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-edit-publish",
+    "variant": "h800",
+    "url": "/screens/agent-edit.html?state=publish&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1001,6 +1951,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1012,6 +1963,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1023,6 +1975,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-edit-try",
+    "variant": "h700",
+    "url": "/screens/agent-edit.html?state=try&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-edit-try",
+    "variant": "h800",
+    "url": "/screens/agent-edit.html?state=try&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1034,10 +2011,11 @@
     "overflow": 0,
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
-      "div.oaf-dock__view → 1880",
-      "header.oaf-dock__head → 1880"
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
     ],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1049,10 +2027,11 @@
     "overflow": 0,
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
-      "div.oaf-dock__view → 1880",
-      "header.oaf-dock__head → 1880"
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
     ],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1064,6 +2043,39 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-edit-closed",
+    "variant": "h700",
+    "url": "/screens/agent-edit.html?drawer=closed&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1880",
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
+    ],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-edit-closed",
+    "variant": "h800",
+    "url": "/screens/agent-edit.html?drawer=closed&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1720",
+      "header.oaf-dock__head → 1720",
+      "div.oaf-dock__actions → 1712"
+    ],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1075,10 +2087,11 @@
     "overflow": 0,
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
-      "div.oaf-dock__view → 1880",
-      "header.oaf-dock__head → 1880"
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
     ],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1090,10 +2103,11 @@
     "overflow": 0,
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
-      "div.oaf-dock__view → 1880",
-      "header.oaf-dock__head → 1880"
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
     ],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1105,6 +2119,39 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-edit-try-closed",
+    "variant": "h700",
+    "url": "/screens/agent-edit.html?state=try&drawer=closed&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1880",
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
+    ],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-edit-try-closed",
+    "variant": "h800",
+    "url": "/screens/agent-edit.html?state=try&drawer=closed&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1720",
+      "header.oaf-dock__head → 1720",
+      "div.oaf-dock__actions → 1712"
+    ],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1116,6 +2163,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1127,6 +2175,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1138,6 +2187,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "builder",
+    "variant": "h700",
+    "url": "/screens/builder.html?chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "builder",
+    "variant": "h800",
+    "url": "/screens/builder.html?chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1149,6 +2223,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1160,6 +2235,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1171,6 +2247,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "builder-building",
+    "variant": "h700",
+    "url": "/screens/builder.html?state=building&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "builder-building",
+    "variant": "h800",
+    "url": "/screens/builder.html?state=building&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1182,6 +2283,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1193,6 +2295,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1204,6 +2307,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "builder-published",
+    "variant": "h700",
+    "url": "/screens/builder.html?state=published&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "builder-published",
+    "variant": "h800",
+    "url": "/screens/builder.html?state=published&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1215,6 +2343,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1226,6 +2355,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1237,6 +2367,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "builder-c5-steps",
+    "variant": "h700",
+    "url": "/screens/builder.html?dialog=c5-steps&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "builder-c5-steps",
+    "variant": "h800",
+    "url": "/screens/builder.html?dialog=c5-steps&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1249,9 +2404,10 @@
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
       "header.oaf-dock__head → 1880",
-      "span.oaf-icon → 1473"
+      "div.oaf-dock__actions → 1872"
     ],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1264,9 +2420,10 @@
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
       "header.oaf-dock__head → 1880",
-      "span.oaf-icon → 1473"
+      "div.oaf-dock__actions → 1872"
     ],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1278,6 +2435,39 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "builder-closed",
+    "variant": "h700",
+    "url": "/screens/builder.html?drawer=closed&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1880",
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
+    ],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "builder-closed",
+    "variant": "h800",
+    "url": "/screens/builder.html?drawer=closed&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1720",
+      "header.oaf-dock__head → 1720",
+      "div.oaf-dock__actions → 1712"
+    ],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1289,6 +2479,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1300,6 +2491,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1311,6 +2503,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "first-use",
+    "variant": "h700",
+    "url": "/screens/first-use.html?chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "first-use",
+    "variant": "h800",
+    "url": "/screens/first-use.html?chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1322,6 +2539,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1333,6 +2551,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1344,6 +2563,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "first-use-connecting",
+    "variant": "h700",
+    "url": "/screens/first-use.html?state=connecting&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "first-use-connecting",
+    "variant": "h800",
+    "url": "/screens/first-use.html?state=connecting&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1355,6 +2599,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1366,6 +2611,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1377,6 +2623,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "first-use-provider-error",
+    "variant": "h700",
+    "url": "/screens/first-use.html?state=provider-error&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "first-use-provider-error",
+    "variant": "h800",
+    "url": "/screens/first-use.html?state=provider-error&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1388,6 +2659,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1399,6 +2671,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1410,6 +2683,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "first-use-model",
+    "variant": "h700",
+    "url": "/screens/first-use.html?state=model&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "first-use-model",
+    "variant": "h800",
+    "url": "/screens/first-use.html?state=model&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1421,6 +2719,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1432,6 +2731,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1443,6 +2743,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "first-use-agent",
+    "variant": "h700",
+    "url": "/screens/first-use.html?state=agent&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "first-use-agent",
+    "variant": "h800",
+    "url": "/screens/first-use.html?state=agent&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1454,6 +2779,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1465,6 +2791,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1476,6 +2803,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-use",
+    "variant": "h700",
+    "url": "/screens/agent-use.html?chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-use",
+    "variant": "h800",
+    "url": "/screens/agent-use.html?chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1487,6 +2839,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1498,6 +2851,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1509,6 +2863,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-use-slow-start",
+    "variant": "h700",
+    "url": "/screens/agent-use.html?state=slow-start&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-use-slow-start",
+    "variant": "h800",
+    "url": "/screens/agent-use.html?state=slow-start&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1520,6 +2899,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1531,6 +2911,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1542,6 +2923,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-use-queued",
+    "variant": "h700",
+    "url": "/screens/agent-use.html?state=queued&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-use-queued",
+    "variant": "h800",
+    "url": "/screens/agent-use.html?state=queued&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1553,6 +2959,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1564,6 +2971,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1575,6 +2983,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-use-working",
+    "variant": "h700",
+    "url": "/screens/agent-use.html?state=working&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-use-working",
+    "variant": "h800",
+    "url": "/screens/agent-use.html?state=working&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1586,6 +3019,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1597,6 +3031,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1608,6 +3043,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-use-needs-you",
+    "variant": "h700",
+    "url": "/screens/agent-use.html?state=needs-you&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-use-needs-you",
+    "variant": "h800",
+    "url": "/screens/agent-use.html?state=needs-you&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1619,6 +3079,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1630,6 +3091,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1641,6 +3103,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-use-done",
+    "variant": "h700",
+    "url": "/screens/agent-use.html?state=done&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-use-done",
+    "variant": "h800",
+    "url": "/screens/agent-use.html?state=done&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1652,6 +3139,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1663,6 +3151,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1674,6 +3163,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-use-failed",
+    "variant": "h700",
+    "url": "/screens/agent-use.html?state=failed&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-use-failed",
+    "variant": "h800",
+    "url": "/screens/agent-use.html?state=failed&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1685,6 +3199,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1696,6 +3211,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1707,6 +3223,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-use-failed-technical",
+    "variant": "h700",
+    "url": "/screens/agent-use.html?state=failed&level=technical&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-use-failed-technical",
+    "variant": "h800",
+    "url": "/screens/agent-use.html?state=failed&level=technical&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1718,6 +3259,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1729,6 +3271,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1740,6 +3283,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-use-timed-out",
+    "variant": "h700",
+    "url": "/screens/agent-use.html?state=timed-out&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-use-timed-out",
+    "variant": "h800",
+    "url": "/screens/agent-use.html?state=timed-out&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1751,6 +3319,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1762,6 +3331,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1773,6 +3343,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-use-cancelled",
+    "variant": "h700",
+    "url": "/screens/agent-use.html?state=cancelled&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-use-cancelled",
+    "variant": "h800",
+    "url": "/screens/agent-use.html?state=cancelled&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1784,6 +3379,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1795,6 +3391,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1806,6 +3403,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-use-timeline",
+    "variant": "h700",
+    "url": "/screens/agent-use.html?demo=timeline&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-use-timeline",
+    "variant": "h800",
+    "url": "/screens/agent-use.html?demo=timeline&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1817,6 +3439,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1828,6 +3451,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1839,6 +3463,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-use-done-viewer",
+    "variant": "h700",
+    "url": "/screens/agent-use.html?state=done&role=viewer&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-use-done-viewer",
+    "variant": "h800",
+    "url": "/screens/agent-use.html?state=done&role=viewer&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1850,6 +3499,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1861,6 +3511,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1872,6 +3523,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-use-done-wide",
+    "variant": "h700",
+    "url": "/screens/agent-use.html?state=done&drawer=wide&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-use-done-wide",
+    "variant": "h800",
+    "url": "/screens/agent-use.html?state=done&drawer=wide&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1883,10 +3559,11 @@
     "overflow": 0,
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
-      "div.oaf-dock__view → 1880",
-      "header.oaf-dock__head → 1880"
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
     ],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1898,10 +3575,11 @@
     "overflow": 0,
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
-      "div.oaf-dock__view → 1880",
-      "header.oaf-dock__head → 1880"
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
     ],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1913,6 +3591,39 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-use-working-closed",
+    "variant": "h700",
+    "url": "/screens/agent-use.html?state=working&drawer=closed&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1880",
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
+    ],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-use-working-closed",
+    "variant": "h800",
+    "url": "/screens/agent-use.html?state=working&drawer=closed&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1720",
+      "header.oaf-dock__head → 1720",
+      "div.oaf-dock__actions → 1712"
+    ],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1922,8 +3633,13 @@
     "url": "/screens/agent-anatomy.html?chrome=0&freeze=1",
     "axe": [],
     "overflow": 0,
-    "wide": [],
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1880",
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
+    ],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1933,8 +3649,13 @@
     "url": "/screens/agent-anatomy.html?chrome=0&freeze=1&theme=light",
     "axe": [],
     "overflow": 0,
-    "wide": [],
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1880",
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
+    ],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1946,6 +3667,39 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-anatomy",
+    "variant": "h700",
+    "url": "/screens/agent-anatomy.html?chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1880",
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
+    ],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-anatomy",
+    "variant": "h800",
+    "url": "/screens/agent-anatomy.html?chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1720",
+      "header.oaf-dock__head → 1720",
+      "div.oaf-dock__actions → 1712"
+    ],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1957,10 +3711,11 @@
     "overflow": 0,
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
-      "div.oaf-dock__view → 1880",
-      "header.oaf-dock__head → 1880"
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
     ],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1972,10 +3727,11 @@
     "overflow": 0,
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
-      "div.oaf-dock__view → 1880",
-      "header.oaf-dock__head → 1880"
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
     ],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1987,6 +3743,39 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-anatomy-menu",
+    "variant": "h700",
+    "url": "/screens/agent-anatomy.html?state=menu&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1880",
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
+    ],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-anatomy-menu",
+    "variant": "h800",
+    "url": "/screens/agent-anatomy.html?state=menu&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1720",
+      "header.oaf-dock__head → 1720",
+      "div.oaf-dock__actions → 1712"
+    ],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -1998,6 +3787,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2009,6 +3799,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2020,6 +3811,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-anatomy-runs",
+    "variant": "h700",
+    "url": "/screens/agent-anatomy.html?state=runs&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-anatomy-runs",
+    "variant": "h800",
+    "url": "/screens/agent-anatomy.html?state=runs&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2031,6 +3847,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2042,6 +3859,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2053,6 +3871,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-anatomy-versions",
+    "variant": "h700",
+    "url": "/screens/agent-anatomy.html?state=versions&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-anatomy-versions",
+    "variant": "h800",
+    "url": "/screens/agent-anatomy.html?state=versions&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2064,6 +3907,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2075,6 +3919,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2086,6 +3931,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "mobile",
+    "variant": "h700",
+    "url": "/screens/mobile.html?chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "mobile",
+    "variant": "h800",
+    "url": "/screens/mobile.html?chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2097,10 +3967,11 @@
     "overflow": 0,
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
-      "div.oaf-dock__view → 1880",
-      "header.oaf-dock__head → 1880"
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
     ],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2112,10 +3983,11 @@
     "overflow": 0,
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
-      "div.oaf-dock__view → 1880",
-      "header.oaf-dock__head → 1880"
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
     ],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2127,6 +3999,39 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram",
+    "variant": "h700",
+    "url": "/screens/agent-diagram.html?chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1880",
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
+    ],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram",
+    "variant": "h800",
+    "url": "/screens/agent-diagram.html?chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1720",
+      "header.oaf-dock__head → 1720",
+      "div.oaf-dock__actions → 1712"
+    ],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2138,10 +4043,11 @@
     "overflow": 0,
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
-      "div.oaf-dock__view → 1880",
-      "header.oaf-dock__head → 1880"
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
     ],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2153,10 +4059,11 @@
     "overflow": 0,
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
-      "div.oaf-dock__view → 1880",
-      "header.oaf-dock__head → 1880"
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
     ],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2168,6 +4075,191 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-draft-changes",
+    "variant": "h700",
+    "url": "/screens/agent-diagram.html?state=draft-changes&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1880",
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
+    ],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-draft-changes",
+    "variant": "h800",
+    "url": "/screens/agent-diagram.html?state=draft-changes&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1720",
+      "header.oaf-dock__head → 1720",
+      "div.oaf-dock__actions → 1712"
+    ],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-draft-changes-panel",
+    "variant": "dark",
+    "url": "/screens/agent-diagram.html?state=draft-changes&variant=panel&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1880",
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__identity → 1872"
+    ],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-draft-changes-panel",
+    "variant": "light",
+    "url": "/screens/agent-diagram.html?state=draft-changes&variant=panel&chrome=0&freeze=1&theme=light",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1880",
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__identity → 1872"
+    ],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-draft-changes-panel",
+    "variant": "mobile",
+    "url": "/screens/agent-diagram.html?state=draft-changes&variant=panel&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-draft-changes-panel",
+    "variant": "h700",
+    "url": "/screens/agent-diagram.html?state=draft-changes&variant=panel&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1880",
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__identity → 1872"
+    ],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-draft-changes-panel",
+    "variant": "h800",
+    "url": "/screens/agent-diagram.html?state=draft-changes&variant=panel&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1720",
+      "header.oaf-dock__head → 1720",
+      "div.oaf-dock__identity → 1712"
+    ],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-draft-changes-none",
+    "variant": "dark",
+    "url": "/screens/agent-diagram.html?state=draft-changes&variant=none&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1880",
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__identity → 1872"
+    ],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-draft-changes-none",
+    "variant": "light",
+    "url": "/screens/agent-diagram.html?state=draft-changes&variant=none&chrome=0&freeze=1&theme=light",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1880",
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__identity → 1872"
+    ],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-draft-changes-none",
+    "variant": "mobile",
+    "url": "/screens/agent-diagram.html?state=draft-changes&variant=none&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-draft-changes-none",
+    "variant": "h700",
+    "url": "/screens/agent-diagram.html?state=draft-changes&variant=none&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1880",
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__identity → 1872"
+    ],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-draft-changes-none",
+    "variant": "h800",
+    "url": "/screens/agent-diagram.html?state=draft-changes&variant=none&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1720",
+      "header.oaf-dock__head → 1720",
+      "div.oaf-dock__identity → 1712"
+    ],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2179,10 +4271,11 @@
     "overflow": 0,
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
-      "div.oaf-dock__view → 1880",
-      "header.oaf-dock__head → 1880"
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
     ],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2194,10 +4287,11 @@
     "overflow": 0,
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
-      "div.oaf-dock__view → 1880",
-      "header.oaf-dock__head → 1880"
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
     ],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2209,6 +4303,39 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-problem",
+    "variant": "h700",
+    "url": "/screens/agent-diagram.html?state=problem&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1880",
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
+    ],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-problem",
+    "variant": "h800",
+    "url": "/screens/agent-diagram.html?state=problem&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1720",
+      "header.oaf-dock__head → 1720",
+      "div.oaf-dock__actions → 1712"
+    ],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2220,10 +4347,11 @@
     "overflow": 0,
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
-      "div.oaf-dock__view → 1880",
-      "header.oaf-dock__head → 1880"
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
     ],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2235,10 +4363,11 @@
     "overflow": 0,
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
-      "div.oaf-dock__view → 1880",
-      "header.oaf-dock__head → 1880"
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
     ],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2250,6 +4379,39 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-empty",
+    "variant": "h700",
+    "url": "/screens/agent-diagram.html?state=empty&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1880",
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
+    ],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-empty",
+    "variant": "h800",
+    "url": "/screens/agent-diagram.html?state=empty&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1720",
+      "header.oaf-dock__head → 1720",
+      "div.oaf-dock__actions → 1712"
+    ],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2261,6 +4423,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2272,6 +4435,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2283,6 +4447,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-node-selected",
+    "variant": "h700",
+    "url": "/screens/agent-diagram.html?state=node-selected&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-node-selected",
+    "variant": "h800",
+    "url": "/screens/agent-diagram.html?state=node-selected&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2294,10 +4483,11 @@
     "overflow": 0,
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
-      "div.oaf-dock__view → 1880",
-      "header.oaf-dock__head → 1880"
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
     ],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2309,10 +4499,11 @@
     "overflow": 0,
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
-      "div.oaf-dock__view → 1880",
-      "header.oaf-dock__head → 1880"
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
     ],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2324,6 +4515,39 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-outline",
+    "variant": "h700",
+    "url": "/screens/agent-diagram.html?state=outline&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1880",
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
+    ],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-outline",
+    "variant": "h800",
+    "url": "/screens/agent-diagram.html?state=outline&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1720",
+      "header.oaf-dock__head → 1720",
+      "div.oaf-dock__actions → 1712"
+    ],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2335,10 +4559,11 @@
     "overflow": 0,
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
-      "div.oaf-dock__view → 1880",
-      "header.oaf-dock__head → 1880"
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
     ],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2350,10 +4575,11 @@
     "overflow": 0,
     "wide": [
       "section.oaf-dock.oaf-dock--drawer → 1880",
-      "div.oaf-dock__view → 1880",
-      "header.oaf-dock__head → 1880"
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
     ],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2365,6 +4591,39 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-viewer",
+    "variant": "h700",
+    "url": "/screens/agent-diagram.html?state=viewer&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1880",
+      "header.oaf-dock__head → 1880",
+      "div.oaf-dock__actions → 1872"
+    ],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-viewer",
+    "variant": "h800",
+    "url": "/screens/agent-diagram.html?state=viewer&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [
+      "section.oaf-dock.oaf-dock--drawer → 1720",
+      "header.oaf-dock__head → 1720",
+      "div.oaf-dock__actions → 1712"
+    ],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2376,6 +4635,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2387,6 +4647,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2398,6 +4659,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-viewer-node",
+    "variant": "h700",
+    "url": "/screens/agent-diagram.html?state=viewer-node&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-viewer-node",
+    "variant": "h800",
+    "url": "/screens/agent-diagram.html?state=viewer-node&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2409,6 +4695,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2420,6 +4707,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2431,6 +4719,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "builder-diagram-review",
+    "variant": "h700",
+    "url": "/screens/builder.html?state=diagram-review&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "builder-diagram-review",
+    "variant": "h800",
+    "url": "/screens/builder.html?state=diagram-review&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2442,6 +4755,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2453,6 +4767,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2464,6 +4779,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "builder-diagram-building",
+    "variant": "h700",
+    "url": "/screens/builder.html?state=diagram-building&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "builder-diagram-building",
+    "variant": "h800",
+    "url": "/screens/builder.html?state=diagram-building&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2475,6 +4815,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2486,6 +4827,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2497,6 +4839,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "builder-diagram",
+    "variant": "h700",
+    "url": "/screens/builder.html?demo=diagram&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "builder-diagram",
+    "variant": "h800",
+    "url": "/screens/builder.html?demo=diagram&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2508,6 +4875,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2519,6 +4887,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2530,6 +4899,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-run-trace",
+    "variant": "h700",
+    "url": "/screens/agent-diagram.html?state=run-trace&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-run-trace",
+    "variant": "h800",
+    "url": "/screens/agent-diagram.html?state=run-trace&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2541,6 +4935,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2552,6 +4947,7 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   },
@@ -2563,6 +4959,31 @@
     "overflow": 0,
     "wide": [],
     "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-run-trace-technical",
+    "variant": "h700",
+    "url": "/screens/agent-diagram.html?state=run-trace&level=technical&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
+    "external": [],
+    "errors": []
+  },
+  {
+    "name": "agent-diagram-run-trace-technical",
+    "variant": "h800",
+    "url": "/screens/agent-diagram.html?state=run-trace&level=technical&chrome=0&freeze=1",
+    "axe": [],
+    "overflow": 0,
+    "wide": [],
+    "h1": 1,
+    "cut": [],
     "external": [],
     "errors": []
   }

@@ -155,27 +155,32 @@ line clear of the floating button; they never read the other shell tokens.
 The shell has its own breakpoint, **1024 px** (docked drawer at or above it, overlay below). It is used only in
 components.css; screens keep 600 / 960.
 
-## 6d. Canvas and the right container (added by the agent page round, phase 2a; v1.8)
+## 6d. Canvas and the right panel (added by the agent page round, phase 2a; v1.8; v1.11)
 
 `component.canvas` (`--oaf-canvas-*`) is read only by `.oaf-canvas*` and `.oaf-dock*` in components.css:
-**`drawer-width` / `drawer-width-wide`** (440 / 640 px, the one right container narrow and wide: Use, Edit | Try draft,
-Runs, Versions, node details, the builder's assistant; the stage pads its end by the open container's width, so the
-diagram stays centred beside it), `panel-width-tight` (v1.9: 320 px, was 360, so the wider edge gaps still fit at
-960 px without breaking words) and `gutter-tight` (960–1279 px), and `dot-gap` (spacing of the
-decorative dot grid behind the diagram; it uses `color.border`, never carries meaning, and needs no contrast). The
-floating bar is a floating layer (`bg-surface`, 1 px `border`, `shadow-popover`); the container lies over the canvas
-from the right edge with `shadow-dialog`. Below 600 px it becomes a bottom sheet and these widths are not used.
-**v1.8:** the resizable side dock (`dock-width`, `dock-width-min/max`, `dock-step`) and the diagram's own side panel
-(`diagram.panel-width`) were removed: everything that opened beside the diagram now opens in the right container.
-Screens never read these tokens; they compose the component.
+**`drawer-width` / `drawer-width-wide`** (440 / 640 px, the ONE right panel narrow and wide, v1.11 with tabs Chat · Edit
+· Runs · Versions (the builder: Assistant · Edit); at 440 the tabs show icon + label; the stage pads its end by the open
+panel's width, so the diagram stays centred beside it), `panel-width-tight` (320 px from 960 to 1279 px; v1.11: the
+tabs go icon-only there, each with a tooltip and its label as the accessible name) and `gutter-tight` (960–1279 px),
+**`ribbon-room`** (v1.11, 112 px: the panel is closed on entry and its ribbon stays on the right edge, so while it is
+closed the stage keeps this room at BOTH ends: the ribbon never covers a node and the diagram stays centred; from 960
+to 1279 px the ribbon is icon-only and the room is a control's width), and `dot-gap` (the decorative dot grid; it uses
+`color.border`, never carries meaning, and needs no contrast). The **identity chip** (v1.11, replaces the floating bar)
+is a floating layer (`bg-surface`, 1 px `border`, `shadow-popover`); the panel lies over the canvas from the right edge,
+full height, with a start border. Below 600 px it becomes a bottom sheet and these widths are not used.
+**`component.composer.border-draft`** (v1.11, = `color.warning`, non-text contrast checked on `bg-surface` and
+`bg-page`): the frame of the composer whose messages go to the Draft (Chat on Draft, the draft target). It never
+stands alone: the composer also says "To: Draft".
+**v1.8:** the resizable side dock (`dock-width*`, `dock-step`) and the diagram's own side panel (`diagram.panel-width`)
+were removed. Screens never read these tokens; they compose the component.
 
 ## 6e. Builder steps and modals (added by the builder-steps round, phase 2b)
 
 No new tokens. `.oaf-last-step` and `.oaf-step-history` read the run-status icon tokens
 (`--oaf-run-status-{succeeded,running,waiting,failed}-icon`) for their status icons, plus `color.border*`,
 `bg-surface`, `bg-hover` and the caption text role; the modals reuse `.oaf-sheet` (`--oaf-sheet-width`,
-`shadow-dialog`, `bg-overlay` scrim). The builder uses the agent page's canvas (§6d): the assistant is the chat drawer
-(v1.5; before, the dock), the diagram the canvas.
+`shadow-dialog`, `bg-overlay` scrim). The builder uses the agent page's canvas (§6d): the assistant is the first tab of
+the right panel (v1.11: Assistant · Edit), the diagram the canvas.
 
 
 ## 6f. Motion (v1.7)
@@ -184,10 +189,10 @@ Seven tokens join the four durations and two easings (`motion` table below). The
 
 | Surface | Enter | Exit | Moves | Reduced motion |
 |---|---|---|---|---|
-| Menu, popover, select list, tooltip | `duration-normal` + `ease-out` | `duration-fast` + `ease-in` | `scale-from` → 1, `distance-sm` from the trigger side (`transform-origin` = where the trigger is), fade | instant |
-| Right container (drawer), its ribbon | `duration-enter` + `ease-out` | `duration-exit` + `ease-in` | container: its full width + fade; ribbon: `distance-md` after half the exit; v1.8: a view replacing another crossfades in `duration-swap` (the v1.7 side panel is retired) | instant |
-| Sheet, dialog (create agent, Publish, step history), scrim | `duration-enter` + `ease-out` | `duration-exit` + `ease-in` | sheet `distance-md` up (below 600 px: from the bottom edge); dialog `scale-from`; scrim fade | instant |
-| Nav drawer (overlay), its scrim | `duration-enter` + `ease-out` | `duration-exit` + `ease-in` | full width, fade | instant |
+| Menu, popover, select list, tooltip | `duration-normal` + `ease-out` | `duration-fast` + `ease-in` | `scale-from` → 1, `distance-sm` from the trigger side (`transform-origin` = where the trigger is; v1.11 `--_pop-x` / `--_pop-y`: below its trigger it starts above, `--up` starts below, in the rail it starts to the left), fade; it closes back toward the trigger | instant |
+| Right panel, its ribbon | `duration-enter` + `ease-out` | `duration-exit` + `ease-in` | panel: its full width from the right edge (enters moving left, leaves moving right) + fade; ribbon: `distance-md` **with** its panel (arrives moving right after half the panel's exit; leaves moving left as the panel arrives; below 600 px the handle bar arrives moving down, leaves moving up); a tab replacing another crossfades in `duration-swap` | instant |
+| Sheet, dialog (create agent, Publish, step history), scrim | `duration-enter` + `ease-out` | `duration-exit` + `ease-in` | sheet `distance-md` up (below 600 px, and the bottom-sheet panel: from the bottom edge, rising; falls on close); dialog `scale-from`; scrim fade | instant |
+| Nav drawer (overlay), its scrim | `duration-enter` + `ease-out` | `duration-exit` + `ease-in` | full width from the left edge (enters moving right, leaves moving left), fade | instant |
 | Diagram re-centring, rail ↔ expanded nav | `duration-enter` + `ease-in-out` | — | a transform from the old place to none (FLIP) | no glide |
 | Tab indicator, segment fill | `duration-normal` + `ease-in-out` | — | translateX + scaleX from the previous item | instant |
 | Tab content, last-step line | `duration-swap` + `ease-out` | `duration-swap` + `ease-in` | crossfade (last step: `distance-sm` up) | instant |
@@ -195,6 +200,9 @@ Seven tokens join the four durations and two easings (`motion` table below). The
 
 - **Only `transform`, `translate`, `scale` and `opacity` animate.** A layout change (a panel taking a column, the stage
   making room for the drawer, the nav going to the rail) happens in one frame and the content glides from where it was.
+- **Direction matches the action (v1.11).** Whatever opens from an edge enters from that edge and leaves back to it;
+  what travels with it (the ribbon) moves the same way; a popover grows out of its trigger. `tools/check-motion.mjs`
+  samples the start and end of every open and close and asserts the direction.
 - **Exit is faster than enter** (`duration-exit` < `duration-enter`; small surfaces `duration-fast` < `duration-normal`).
 - **Nothing blocks input.** State, focus and ARIA change at once; what leaves is `[data-leaving]` (inert, no pointer) or
   a visual copy (`.oaf-motion-ghost`, `aria-hidden`), removed when its animation ends.
@@ -349,7 +357,7 @@ is allowed on.
 | `--oaf-motion-duration-swap` | `120ms` | v1.7 · Content swapped in place: tab panels crossfading, the last-step line rolling to the next step. | Surfaces that open over others (duration-enter). |
 | `--oaf-motion-ease-in` | `cubic-bezier(0.4, 0, 1, 1)` | v1.7 · Things leaving: they accelerate out of view (pair with duration-exit). | Entering or moving between two places (ease-out, ease-in-out). |
 | `--oaf-motion-distance-sm` | `4px` | v1.7 · Travel of small surfaces: menus, popovers, tab content, the last-step line. | Layout spacing (space-*). Large surfaces (distance-md). |
-| `--oaf-motion-distance-md` | `8px` | v1.7 · Travel of panels, sheets and the container ribbon as they fade in or out (drawers slide their full width instead). | Layout spacing (space-*). |
+| `--oaf-motion-distance-md` | `8px` | v1.7 · Travel of panels, sheets and the panel ribbon as they fade in or out (drawers slide their full width instead). v1.11: the ribbon travels with its panel: in moving toward the edge as the panel leaves, out moving away from it as the panel arrives. | Layout spacing (space-*). |
 | `--oaf-motion-scale-from` | `0.96` | v1.7 · Start scale of a menu or popover growing from its trigger (transform-origin = the trigger side). | Panels, drawers and sheets (they slide, never scale); text-heavy content. |
 
 #### `size`
@@ -435,10 +443,11 @@ is allowed on.
 
 #### `component.composer`
 
-| Token | Value | Role | Don't use for |
-|---|---|---|---|
-| `--oaf-composer-min-height` | `96px` |  |  |
-| `--oaf-composer-radius` | `10px` | = `--oaf-radius-lg` |  |
+| Token | Light | Dark | Role | Don't use for | Allowed pairings |
+|---|---|---|---|---|---|
+| `--oaf-composer-min-height` | `96px` | `96px` |  |  |  |
+| `--oaf-composer-radius` | `10px` | `10px` | = `--oaf-radius-lg` |  |  |
+| `--oaf-composer-border-draft` | `#8a5300` | `#e3ad4f` | v1.11 · Frame of a composer whose messages go to the Draft (Chat tab, target "Draft"): a different border from the published one, together with the words "To: Draft" (never the colour alone). | Warnings and states (use color.warning); the published composer (color.border-strong). | ≥3:1 on `color-bg-surface`, `color-bg-page` |
 
 #### `component.link`
 
@@ -535,11 +544,12 @@ is allowed on.
 
 | Token | Value | Role | Don't use for |
 |---|---|---|---|
-| `--oaf-canvas-panel-width-tight` | `320px` | ADDED IN v1.6 (v1.9: 360 -> 320 px, giving the diagram back the room its wider edge gaps take). Fixed width of the right container (narrow and wide) between 960 and 1279 px: the diagram keeps four readable columns beside it, no word broken mid-way at 960 px. No wide/narrow toggle in that range. |  |
+| `--oaf-canvas-panel-width-tight` | `320px` | ADDED IN v1.6 (v1.9: 360 -> 320 px, giving the diagram back the room its wider edge gaps take). Fixed width of the right panel (narrow and wide) between 960 and 1279 px: the diagram keeps four readable columns beside it, no word broken mid-way at 960 px. No wide/narrow toggle in that range; v1.11: its tabs are icon-only there, each with a tooltip and its name as the accessible name. |  |
 | `--oaf-canvas-dot-gap` | `24px` | Spacing of the decorative dot grid behind the diagram (the canvas surface). Decoration only: never carries meaning. |  |
 | `--oaf-canvas-gutter-tight` | `16px` | ADDED IN v1.6. Canvas gutter between 960 and 1279 px (instead of space.gutter), the room the diagram needs beside an open panel. |  |
-| `--oaf-canvas-drawer-width` | `440px` | ADDED IN v1.5. Chat drawer, narrow (default): slides over the canvas from the right edge (>= 600 px). The diagram is centred in what it leaves free. |  |
-| `--oaf-canvas-drawer-width-wide` | `640px` | ADDED IN v1.5. Chat drawer, wide (the head's wide/narrow toggle; remembered). Long answers and tables read without wrapping; the diagram keeps its compact width at 1440 px. |  |
+| `--oaf-canvas-drawer-width` | `440px` | ADDED IN v1.5. The right panel, narrow (default): slides in from the right edge over the canvas (>= 600 px); v1.11: its tabs show icon + label at this width. The diagram is centred in what it leaves free. |  |
+| `--oaf-canvas-drawer-width-wide` | `640px` | ADDED IN v1.5. The right panel, wide (the head's wide/narrow toggle; remembered). Long answers and tables read without wrapping; the diagram keeps its compact width at 1440 px. |  |
+| `--oaf-canvas-ribbon-room` | `112px` | ADDED IN v1.11. While the right panel is closed (>= 960 px) its ribbon stays on the right edge from entry: the stage keeps this much room at BOTH ends, so the ribbon never covers a node and the diagram stays centred on the canvas. |  |
 
 #### `ref` (primitives — never in a screen or component)
 
@@ -563,7 +573,7 @@ WCAG 2.2 AA: text ≥ 4.5:1 (1.4.3), non-text ≥ 3:1 (1.4.11). Every declared p
 Disabled pairs are listed for information only, since WCAG exempts them.
 
 <!-- generated:contrast:start -->
-110 pairs × 2 themes · all pass · generated by `node tools/check-contrast.mjs`
+112 pairs × 2 themes · all pass · generated by `node tools/check-contrast.mjs`
 
 | Foreground | Background | Kind | Min | Light | Dark |
 |---|---|---|---|---|---|
@@ -645,6 +655,8 @@ Disabled pairs are listed for information only, since WCAG exempts them.
 | `color-info` | `color-bg-page` | non-text | 3 | 5.98 ✓ | 9.28 ✓ |
 | `color-info` | `color-bg-surface` | non-text | 3 | 6.24 ✓ | 8.81 ✓ |
 | `color-info` | `color-info-bg` | non-text | 3 | 5.62 ✓ | 7.74 ✓ |
+| `composer-border-draft` | `color-bg-surface` | non-text | 3 | 6.33 ✓ | 8.84 ✓ |
+| `composer-border-draft` | `color-bg-page` | non-text | 3 | 6.06 ✓ | 9.31 ✓ |
 | `run-status-queued-fg` | `run-status-queued-bg` | text | 4.5 | 6.78 ✓ | 7.50 ✓ |
 | `run-status-queued-icon` | `run-status-queued-bg` | non-text | 3 | 6.78 ✓ | 7.50 ✓ |
 | `run-status-queued-icon` | `color-bg-surface` | non-text | 3 | 7.46 ✓ | 7.81 ✓ |

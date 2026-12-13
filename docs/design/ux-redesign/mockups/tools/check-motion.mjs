@@ -1,4 +1,6 @@
-// v1.7 motion checks (v1.9: + diagram edges: flow on hover/focus/selection, run paths drawn in order, static under reduce;
+// v1.7 motion checks (v1.11: + DIRECTION: the start and end position of the open and close of the right panel, the nav
+// drawer, the bottom sheet, the ribbon (with its panel) and menus (down, up, rail) match the action;
+// v1.9: + diagram edges: flow on hover/focus/selection, run paths drawn in order, static under reduce;
 // v1.10: on load no edge moves in any state but a live run's, a state's selected mark leaves the edges still): every surface that opens animates in AND out (exit faster than enter), layout changes glide
 // with a transform, nothing blocks input, and under prefers-reduced-motion nothing moves.
 // Usage: node tools/check-motion.mjs   (starts and stops its own server on 127.0.0.1:8792)
@@ -57,39 +59,42 @@ async function run(reduce) {
   a = await anim(page, dr);
   const glideOnClose = await running(page, ".oaf-diagram-view__content");
   if (!reduce) {
-    ok(tdurOf(a, "transform") === 140 && tdurOf(a, "opacity") === 140, `${tag} container closes: transform/opacity ${a.tdur}`);
+    ok(tdurOf(a, "translate") === 140 && tdurOf(a, "opacity") === 140, `${tag} panel closes: translate/opacity ${a.tdur}`);
     ok(glideOnClose.includes("oaf-glide"), `${tag} diagram glides to its new centre on close (${glideOnClose.join(",")})`);
     const h = await anim(page, ".oaf-dock__handle");
     ok(h.name === "oaf-ribbon-in", `${tag} the ribbon slides in (${h.name})`);
   } else {
-    ok(tdurOf(a, "transform") < 1, `${tag} container closes instantly (${a.tdur})`);
+    ok(tdurOf(a, "translate") < 1, `${tag} panel closes instantly (${a.tdur})`);
     ok(!glideOnClose.length, `${tag} no glide`);
   }
   await page.waitForTimeout(260);
   await page.locator(".oaf-dock__handle").click();
   a = await anim(page, dr);
   const glideOnOpen = await running(page, ".oaf-diagram-view__content");
-  if (!reduce) ok(tdurOf(a, "transform") === 200 && glideOnOpen.includes("oaf-glide"), `${tag} container opens over duration-enter (${tdurOf(a, "transform")} ms) and the diagram glides`);
-  else ok(tdurOf(a, "transform") < 1 && !glideOnOpen.length, `${tag} container opens instantly, no glide`);
+  if (!reduce) ok(tdurOf(a, "translate") === 200 && glideOnOpen.includes("oaf-glide"), `${tag} panel opens over duration-enter (${tdurOf(a, "translate")} ms) and the diagram glides`);
+  else ok(tdurOf(a, "translate") < 1 && !glideOnOpen.length, `${tag} panel opens instantly, no glide`);
+  const ho = await anim(page, ".oaf-dock__handle");
+  if (!reduce) ok(ho.leaving && ho.name === "oaf-ribbon-out", `${tag} the ribbon leaves with the arriving panel (${ho.name})`);
+  else ok(!ho.leaving, `${tag} the ribbon goes at once`);
   // layout jank: the stage itself never transitions padding/width (only the content's transform moves)
   const st = await anim(page, ".oaf-canvas__stage");
   ok(!/padding|width|margin/.test(st.tprop) || s(st.tdur) < 1, `${tag} no layout transition on the stage (${st.tprop} ${st.tdur})`);
 
-  // 3. container tabs (agent-edit): indicator slides, panels crossfade
+  // 3. the panel's tabs (agent-edit): indicator slides, panels crossfade
   await go("agent-edit.html");
-  await page.locator("#c4-tab-try").click();
-  const ind = await running(page, "#c4-tab-try", "::before");
+  await page.locator("#c4-tab-chat").click();
+  const ind = await running(page, "#c4-tab-chat", "::after");
   const ghost = await page.locator(".oaf-motion-ghost > [role=tabpanel]").count();
-  const pin = await anim(page, "#c4-try");
+  const pin = await anim(page, "#c4-p-chat");
   if (!reduce) {
     ok(ind.length > 0, `${tag} tab indicator slides (WAAPI on ::before)`);
     ok(ghost === 1 && pin.name === "oaf-crossfade-in" && s(pin.dur) === 120, `${tag} tab content crossfades (old copy out, new in ${pin.dur})`);
-  } else ok(!ind.length && !ghost, `${tag} tabs switch with no indicator slide and no crossfade copy`);
+  } else ok(!ind.filter((n) => !/color|background/.test(n)).length && !ghost, `${tag} tabs switch with no indicator slide and no crossfade copy (${ind.join(",") || "none"})`);
   await page.waitForTimeout(200);
   ok((await page.locator(".oaf-motion-ghost").count()) === 0, `${tag} exit copies are removed`);
 
   // 4. modal sheet (Publish): rises in, out faster, scrim fades both ways
-  await page.locator('.oaf-canvas__end a[data-dialog-open="c4-publish"]').click();
+  await page.locator('.oaf-canvas__chip a[data-dialog-open="c4-publish"]:visible').click();
   a = await anim(page, "#c4-publish");
   if (!reduce) ok(a.name === "oaf-rise-in" && s(a.dur) === 200, `${tag} sheet opens: ${a.name} ${a.dur}`);
   await page.keyboard.press("Escape");
@@ -119,27 +124,29 @@ async function run(reduce) {
   else ok(!mainA.length, `${tag} rail/expanded: instant`);
   await page.evaluate(() => localStorage.clear());
 
-  // 7. v1.8: a node opens the ONE right container (slides in, the diagram glides); a bar view swaps the content
-  //    inside it (crossfade), the container itself does not move; Esc slides it out and focus returns to the node
+  // 7. a node opens the ONE right panel (slides in, the diagram glides); a tab swaps the content inside it
+  //    (crossfade), the panel itself does not move; Esc slides it out and focus returns to the node
   await go("agent-diagram.html");
   await page.locator("#d1-n-email").click();
   a = await anim(page, "#d1-panel");
   const gIn = await running(page, ".oaf-diagram-view__content");
-  if (!reduce) ok(tdurOf(a, "transform") === 200 && gIn.includes("oaf-glide"), `${tag} node opens the container (${a.tdur}) and the diagram glides`);
-  else ok(a.tprop === "none" && !gIn.length, `${tag} node opens the container instantly (transition ${a.tprop})`);
+  if (!reduce) ok(tdurOf(a, "translate") === 200 && gIn.includes("oaf-glide"), `${tag} node opens the panel (${a.tdur}) and the diagram glides`);
+  else ok(a.tprop === "none" && !gIn.length, `${tag} node opens the panel instantly (transition ${a.tprop})`);
   await page.waitForTimeout(250);
-  await page.locator('.oaf-canvas__views [data-drawer-view="d1-v-runs"]').first().click();
-  a = await anim(page, "#d1-v-runs");
-  if (!reduce) ok(a.name === "oaf-crossfade-in" && s(a.dur) <= 120, `${tag} Runs replaces Edit inside the container: ${a.name} ${a.dur}`);
-  else ok(s(a.dur) < 1, `${tag} view swap instant (${a.dur})`);
+  const panelBox0 = await page.locator("#d1-panel").evaluate((e) => Math.round(e.getBoundingClientRect().left));
+  await page.locator("#d1-tab-runs").click();
+  a = await anim(page, "#d1-p-runs");
+  const panelBox1 = await page.locator("#d1-panel").evaluate((e) => Math.round(e.getBoundingClientRect().left));
+  if (!reduce) ok(a.name === "oaf-crossfade-in" && s(a.dur) <= 120 && panelBox0 === panelBox1, `${tag} the Runs tab replaces Edit inside the panel (${a.name} ${a.dur}); the panel does not move`);
+  else ok(s(a.dur) < 1, `${tag} tab swap instant (${a.dur})`);
   await page.keyboard.press("Escape");
   a = await anim(page, "#d1-panel");
-  if (!reduce) ok(tdurOf(a, "transform") === 140, `${tag} Esc slides it out faster (${a.tdur})`);
+  if (!reduce) ok(tdurOf(a, "translate") === 140, `${tag} Esc slides it out faster (${a.tdur})`);
   else ok(a.tprop === "none", `${tag} Esc closes instantly`);
 
   // 8. builder: step-history modal, last-step line rolling
   await go("builder.html");
-  await page.locator(".oaf-last-step").click();
+  await page.locator("#c5-p-assistant .oaf-last-step").click();
   a = await anim(page, "#c5-steps");
   if (!reduce) ok(a.name === "oaf-rise-in", `${tag} step history opens: ${a.name}`);
   await page.keyboard.press("Escape");
@@ -206,7 +213,8 @@ async function run(reduce) {
   }
   // a run drawn from Runs: its edges draw themselves in step order; the failed one never moves
   await go("agent-diagram.html");
-  await page.locator('.oaf-canvas__views [data-drawer-view="d1-v-runs"]:visible').first().click();
+  await page.locator("#d1-panel + .oaf-dock__handle").click();
+  await page.locator("#d1-tab-runs").click();
   await page.locator('#d1-v-runs [data-set-state="run-trace"]').first().click();
   await page.waitForTimeout(30);
   const draw = await page.evaluate(() => [...document.querySelectorAll(".oaf-diagram__edge")].filter((g) => g.getClientRects().length && (g.dataset.edge === "run" || g.dataset.edge === "failed")).map((g) => ({ k: g.dataset.key, e: g.dataset.edge, draw: g.hasAttribute("data-draw"), delay: getComputedStyle(g.firstElementChild).animationDelay, name: getComputedStyle(g.firstElementChild).animationName, n: g.getAnimations({ subtree: true }).length })));
@@ -277,8 +285,103 @@ async function run(reduce) {
   ea = await edgeAnims();
   ok(ea.live?.n === 1 && (reduce ? !ea.live.anims : ea.live.anims === "oaf-edge-flow"), `${tag} builder test run: the edge it is on ${reduce ? "highlighted, static" : "flows"}`);
 
+  // 11. v1.11 DIRECTION: each surface starts and ends where its action says. The trigger runs inside the page and the
+  // surface's animations are sampled at once (paused at their start, then at their end): the edge next to the
+  // transform-origin, or the left/top for slides. Reduced motion: no animation at all (start = end).
+  await directions(page, tag, reduce, go);
+
   ok(!errs.length, `${tag} no page errors ${errs.join("; ")}`);
   await ctx.close();
+}
+
+// sample how far `target` is moved by its own translate + transform at the start and at the end of the animations a
+// trigger starts (both in the same task). Percentages resolve against its own box. The axis follows `edge`.
+const sample = (page, trigger, target, edge) =>
+  page.evaluate(([trigger, target, edge]) => {
+    new Function(trigger)();
+    const el = document.querySelector(target);
+    if (!el) return { err: "no " + target };
+    const axis = edge === "left" || edge === "right" ? 0 : 1;
+    const off = () => {
+      const c = getComputedStyle(el);
+      const t = c.translate === "none" ? [] : c.translate.split(/\s+/);
+      const px = (v, size) => (!v ? 0 : v.endsWith("%") ? (parseFloat(v) / 100) * size : parseFloat(v));
+      const tr = [px(t[0], el.offsetWidth), px(t[1], el.offsetHeight)];
+      const m = c.transform === "none" ? new DOMMatrix() : new DOMMatrix(c.transform);
+      return tr[axis] + (axis ? m.m42 : m.m41);
+    };
+    const an = el.getAnimations().filter((a) => a.playState !== "finished");
+    const end = an.length ? Math.max(...an.map((a) => a.effect.getComputedTiming().endTime)) : 0;
+    // what moves it: keyframe animations and translate / transform transitions (not visibility's hide delay or colour)
+    const movers = an.filter((a) => !a.transitionProperty || /translate|transform/.test(a.transitionProperty));
+    const moveDur = movers.length ? Math.max(...movers.map((a) => a.effect.getComputedTiming().activeDuration)) : 0;
+    if (!movers.length || moveDur < 1) return { none: true, dur: moveDur };
+    for (const a of an) { a.pause(); a.currentTime = 0; }
+    const start = off();
+    for (const a of an) a.currentTime = end - 0.5;
+    const stop = off();
+    for (const a of an) a.play();
+    return { start: Math.round(start), end: Math.round(stop), dur: end, names: an.map((a) => a.animationName || a.transitionProperty).join(",") };
+  }, [trigger, target, edge]);
+const esc = `(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));`;
+const click = (sel) => `document.querySelector(${JSON.stringify(sel)}).click();`;
+
+async function directions(page, tag, reduce, go) {
+  const check = async (label, r, want) => {
+    // want: "left" (moves toward smaller x), "right", "up", "down"
+    if (r.err) return ok(false, `${tag} ${label}: ${r.err}`);
+    if (reduce) return ok(r.none || r.start === r.end, `${tag} ${label}: no movement under reduced motion (${r.dur ?? 0} ms)`);
+    const d = r.end - r.start;
+    const good = want === "left" || want === "up" ? d < -2 : d > 2;
+    ok(!r.none && good, `${tag} ${label}: moves ${want} (${r.start} → ${r.end}${r.names ? ", " + r.names : ""})`);
+  };
+  const settle = () => page.waitForTimeout(420);
+  // right panel (agent-use): close → moves right (back to the right edge); open → moves left (from the right edge)
+  await go("agent-use.html?state=done");
+  await check("right panel closes", await sample(page, click("#r1-dock [data-drawer-close]"), "#r1-dock", "left"), "right");
+  await settle();
+  // the ribbon arrives while the panel leaves: it travels right with it (it was measured during the close above, so
+  // close again from open to read the ribbon's own animation)
+  await check("ribbon reopens the panel: the panel arrives moving left", await sample(page, click(".oaf-dock__handle"), "#r1-dock", "left"), "left");
+  await settle();
+  await check("ribbon arrives with the closing panel: moves right", await sample(page, click("#r1-dock [data-drawer-close]"), ".oaf-dock__handle", "left"), "right");
+  await settle();
+  await check("ribbon leaves with the arriving panel: moves left", await sample(page, click(".oaf-dock__handle"), ".oaf-dock__handle", "left"), "left");
+  await settle();
+  // nav drawer (immersive): opens moving right (from the left edge), closes moving left
+  await check("nav drawer opens", await sample(page, click("[data-nav-toggle]"), ".oaf-sidebar", "left"), "right");
+  await settle();
+  await check("nav drawer closes", await sample(page, click("[data-nav-close]"), ".oaf-sidebar", "left"), "left");
+  await settle();
+  // menu below its trigger: grows downward from it (its top edge, next to the trigger, moves down), closes back up
+  await check("menu (below its trigger) opens", await sample(page, click('[aria-controls="conv-menu"]'), "#conv-menu", "top"), "down");
+  await settle();
+  await check("menu (below its trigger) closes", await sample(page, `document.querySelector("#conv-menu [role=menuitem]").focus();` + esc, "#conv-menu", "top"), "up");
+  await settle();
+  // menu above its trigger (account menu, expanded nav): grows upward, its bottom edge moves up; closes back down
+  await go("agents.html");
+  await check("menu above its trigger (--up) opens", await sample(page, click('[aria-controls="oaf-user-menu"]'), "#oaf-user-menu", "bottom"), "up");
+  await settle();
+  await check("menu above its trigger (--up) closes", await sample(page, `document.querySelector("#oaf-user-menu [role^=menuitem]").focus();` + esc, "#oaf-user-menu", "bottom"), "down");
+  await settle();
+  // rail: the account menu opens to the right of its trigger: grows rightward (its left edge moves right)
+  await page.evaluate(() => document.querySelector(".oaf-app").setAttribute("data-shell", "rail"));
+  await page.waitForTimeout(300);
+  await check("menu in the rail (to the right of its trigger) opens", await sample(page, click('[aria-controls="oaf-user-menu"]'), "#oaf-user-menu", "left"), "right");
+  await settle();
+  await check("menu in the rail closes", await sample(page, `document.querySelector("#oaf-user-menu [role^=menuitem]").focus();` + esc, "#oaf-user-menu", "left"), "left");
+  await page.evaluate(() => localStorage.clear());
+  // bottom sheet (< 600 px): rises on open, falls on close; its handle bar falls with the closing sheet, rises with the opening one
+  await page.setViewportSize({ width: 390, height: 844 });
+  await go("agent-use.html?state=done");
+  await check("bottom sheet closes", await sample(page, click("#r1-dock [data-drawer-close]"), "#r1-dock", "top"), "down");
+  await settle();
+  await check("bottom sheet opens", await sample(page, click(".oaf-dock__handle"), "#r1-dock", "top"), "up");
+  await settle();
+  await check("handle bar arrives with the closing sheet: moves down", await sample(page, click("#r1-dock [data-drawer-close]"), ".oaf-dock__handle", "top"), "down");
+  await settle();
+  await check("handle bar leaves with the opening sheet: moves up", await sample(page, click(".oaf-dock__handle"), ".oaf-dock__handle", "top"), "up");
+  await page.setViewportSize({ width: 1440, height: 900 });
 }
 
 try {

@@ -79,12 +79,14 @@ scrim fading both ways, and rail ↔ expanded glides the page (v1.7); all instan
 
 - English is the default language; Spanish is the translation. The Spanish label appears in parentheses
   only where it helps translators, e.g. "Needs you" (es: Te necesita).
-- Use the glossary (§2) exactly, in sentence case: Agent, Draft, Published, Conversation, Run, Try draft,
+- Use the glossary (§2) exactly, in sentence case: Agent, Draft, Published, Conversation, Run, Chat,
   Checks, Details. Never: "Something went wrong", sealed box, engine, events, turn, attempt, "None chosen",
-  "Chat" or "Test" as names of the run features, "needs approval" or "Waiting for approval" as a status.
+  "Test" as the name of a run feature, "needs approval" or "Waiting for approval" as a status.
+- v1.11: **Chat** (es: Chat) is the agent page's tab where you talk to the agent; its target says where a message goes:
+  "Published v3" or "Draft", and the composer repeats it ("To: Published v3", "To: Draft"). "Use" and "Try draft" are
+  retired as names of tabs or panels (the target selector does both jobs).
 - "Needs you" (es: Te necesita) is the only status label for waiting for a person. "Try" appears only in
-  "Try draft" (es: Probar borrador), "Create and try" (es: Crear y probar) and the retry action "Try again"
-  (es: Reintentar).
+  "Create and try" (es: Crear y probar) and the retry action "Try again" (es: Reintentar).
 - Button labels are verb + object: "Create and try", "Try again with the same input", "Copy my changes".
 - An error message names the problem in human terms, then gives the next step: "The model provider could
   not be reached." → [Try again] · "If it keeps failing, tell whoever runs OAF".
@@ -93,31 +95,39 @@ scrim fading both ways, and rail ↔ expanded glides the page (v1.7); all instan
 - Times are relative and short: "5 s ago", "2 h ago", with the absolute time on hover/title; clock times
   are 12-hour ("10:32 AM"). Durations look like "18 s" or "1 min 05 s".
 
-## Agent page (agent page round, phase 2a)
+## Agent page (agent page round, phase 2a; v1.11 one panel with tabs)
 
-Entering an agent opens its diagram on the whole viewport (`.oaf-canvas`, immersive shell). Everything else opens beside
-it, so the agent stays in view while it is used, edited or inspected: **in ONE right container** (v1.8; right edge, over
-the canvas, the ribbon on the edge when closed). Its views are Use, the draft (Edit | Try draft), Runs, Versions, a run
-and a node's read-only details; the floating bar picks the view. There is no other panel (the side dock is retired). The diagram is always a
-compact left-to-right diagram, centred in the space left (nodes as wide as their content, PATTERNS for the list below).
+Entering an agent opens its diagram on the whole viewport (`.oaf-canvas`, immersive shell) with **nothing open**: the
+right panel starts closed and its ribbon ("Chat") waits on the right edge. Everything else opens beside the diagram, so
+the agent stays in view while it is used, edited or inspected: in **ONE right panel with tabs Chat · Edit · Runs ·
+Versions** (v1.11; right edge, over the canvas, a ribbon when closed). There is no floating bar any more: an
+**identity chip** (the page's h1, status and version, autosave, the one primary, ⋯) is the page header. The diagram is
+always a compact left-to-right diagram, centred in the space left.
 
 | Situation | Use | Not |
 |---|---|---|
-| Opening an agent | the diagram, full viewport, no drawer; compact floating bar: back · name + status/version · views · one primary · ⋯ | a page header with tabs and a meta line above a list |
-| Using it (Use) | **ChatDrawer** with the conversation (§4.1), sliding over the canvas from the right edge, opened by "Use" in the bar or the handle; the run lights up the nodes it goes through, live, beside the drawer (run-trace statuses on nodes and outline rows) | a separate "How it works" view, the trace only after the run, a drawer that covers the diagram on desktop |
-| Editing it (Edit) | **The one right container** with tabs **"Edit \| Try draft"** at its top: Edit = the whole form (the field in focus marks its node, each saved change shows on the diagram, each node opens its field; autosave §3.4), Try draft = the conversation on the draft. Each tab keeps its state; × / Esc close the whole container (never switch tabs) | a full-page form that hides the diagram, a Save button, two right containers, a "Try draft" button that opens another panel, × that only switches tabs |
-| Everything beside the diagram | **the one right container** (v1.8): Use (one view, no tabs), the draft (Edit \| Try draft), Runs, Versions, a run, a node's details. **One view per bar choice**: the bar's Use / Edit / Runs / Versions open their own view (and close it when it already shows); only the draft has tabs, because the bar already is the view switch and tabs for Runs and Versions would show the same choice twice | a side panel next to the container, Runs and Versions as more tabs of the draft, Use / Edit / Try draft as three tabs (mixes published and draft) |
-| Changing one part | select the node: the container opens on the **Edit tab, focused on that node's field** (the form is the settings; its block is marked; a field in a closed disclosure opens it). × or **Esc** (also from that field, not from a composer) close it and focus returns to **the node** | a second "node settings" panel, editing on the canvas, a modal |
-| Reading one part (Use, viewers) | the node's **read-only details** in the container: kind, account (viewers: "Email · Acme account"), what it does, in Use what it did in this run; in Use a back button returns to the conversation; Esc → the node | the form in read-only mode, a tooltip, hiding the node |
-| Its runs, its versions | the **Runs / Versions views** of the container; a run draws itself on the diagram with its steps in a **run view** (back to Runs), or opens as the full run page (`run.html`) | leaving the canvas for a list page, a separate runs panel |
-| The ribbon | names **what the container last showed** (the view, or the draft's tab: "Edit", "Try draft", "Runs", "email.send") and reopens it there; it appears only once the container has shown something | a ribbon named after a fixed panel, a ribbon on entry when nothing was open |
-| Publishing | the one primary in the bar; a modal sheet with the checks (focus trapped, Esc, focus back to Publish) | a primary inside a dock, several primaries |
-| Narrow screens (< 600 px) | the outline first, "View diagram" at hand; the container is a bottom sheet with the same views that closes to a handle bar (named like the ribbon) | a horizontally scrolling diagram, a full-screen modal for the conversation |
-| More room for the diagram | close the container (the ribbon stays on the right edge) or switch it to narrow; the width is remembered | a resizable or collapsible second panel |
-| How the parts connect (v1.9; v1.10 topology) | **edges**: one SVG path per edge, an arrowhead into every node, left to right (data direction; no return arrows): inputs → agent → capabilities, and **agent → output**, straight when no capability box is in the way, else around the capabilities column (capabilities connect only to the agent); pointing at, focusing or choosing a node flows its edges and steps the others back (a capability: only agent → it; an output: only agent → it); the outline says the order in words | connectors as decoration only, double-headed arrows, capability → output lines, an output line crossing a node or riding a capability line, edges that move while nobody points at anything |
-| A node is chosen (v1.9) | it **stays selected** (`aria-current="true"`, the selected look) while its field (Edit) or details show; clears when the container closes, changes view or another node is chosen | marking only the field, a selection that outlives the container |
-| A big diagram on a wide screen | nodes keep their content width (160–264 px, Agent 304 px), columns as wide as their widest node, the whole diagram centred | nodes stretched to fill each column |
+| Opening an agent | the diagram, full viewport; the panel **closed**, its ribbon "Chat" on the right edge; the identity chip top start (name · status/version · autosave · Publish when there are unpublished changes · ⋯) | a page header with tabs, a floating bar with view buttons, a panel that opens by itself |
+| The page's chrome (v1.11 bar decision) | **the chip** (`?variant=chip`, default): the floating bar reduced to what must stay visible while the panel is closed (identity, status, save state, Publish, ⋯). Back = the nav drawer (Agents) and the browser; the view buttons are the tabs. Options shown for review: `?variant=panel` (save state, Publish, ⋯ in the panel head) and `?variant=none` (no chrome on the canvas) | Publish or the save state only inside a panel that starts closed; no visible heading on the page |
+| Talking to it (Chat) | the **Chat tab**: the conversation (§4.1), one message = one run; editors pick **"Published v3 \| Draft"** at its top (a radio group, remembered); each target keeps its own conversation; the composer says "To: Published v3" or "To: Draft", and the Draft one has its own border (`--oaf-composer-border-draft`). Entering Chat from Edit with unpublished changes shows a line that **suggests** Draft; it never switches by itself. Use-only viewers: no selector, always Published | separate Use and Try draft panels; a target that changes by itself; colour alone telling the target |
+| Editing it (Edit) | the **Edit tab**: the whole form (the field in focus marks its node, each saved change shows on the diagram; autosave §3.4) | a full-page form that hides the diagram, a Save button, a second settings panel |
+| Changing one part | select the node: the panel opens on **Edit, focused on that node's field** (its block is marked; a field in a closed disclosure opens it); the node **stays highlighted**. × or Esc (also from that field, not from a composer) close it and focus returns to the node | editing on the canvas, a modal |
+| Reading one part (use-only viewers) | the node's **read-only details** as a drill-in of **Chat** (back to the conversation): kind, account ("Email · Acme account"), what it does, in a run what it did there | the form in read-only mode, a tooltip |
+| Its runs, its versions | the **Runs** tab (viewers: only their own runs): opening a run lights its path on the diagram and shows its steps as a drill-in of Runs, with a link to the full run page; the **Versions** tab: history + restore as draft | leaving the canvas for a list page |
+| Permissions | use-only viewers see **only Chat and Runs**: Edit and Versions are absent (not disabled); arrow keys and shortcuts skip them | disabled tabs that explain nothing, a viewer landing on an empty Edit |
+| Moving between tabs | a real tablist: ←/→ (wrap), Home/End, roving tabindex; each tab keeps its state (all mounted). **Shortcuts: Alt+Shift+C / E / R / V** (Option+Shift on a Mac) open the panel on Chat / Edit / Runs / Versions (the builder: Alt+Shift+A Assistant), never inside a text field; `aria-keyshortcuts` says them | Alt+digit (Firefox on Linux switches browser tabs), Ctrl/Cmd+letter (browser commands), single letters (screen-reader quick keys) |
+| Closing | × or **Esc** close the **whole panel** from any tab (never switch tabs); focus to the node that opened it, else the ribbon | × that only switches tabs |
+| The ribbon | named after the **last tab** ("Chat", "Edit", "Runs", "Versions"; the builder "Assistant") and reopens it, focus to that tab; shown from entry (v1.11, reversing v1.8's "no ribbon on entry": there is no other opener now). 960–1279 px: icon-only (the label stays its name) | a ribbon named after a drill-in, no way to reopen the panel |
+| Width | narrow 440 px (tabs: icon + label) or wide 640 px (remembered); 960–1279 px one 320 px width with **icon-only tabs** (tooltip on hover and focus, the label stays the accessible name) | a resizable second panel, unlabeled icon tabs |
+| Publishing | the one primary in the chip; a modal sheet with the checks (focus trapped, Esc, focus back to Publish) | a primary inside the panel, several primaries |
+| The builder | the same panel with **Assistant · Edit**, open on Assistant (the reason for that page). No Runs or Versions (a draft never published has none; its tries are in the assistant's thread) and no Chat (it would duplicate the assistant's try); Edit is the same settings by hand, nodes open it on their field | a separate assistant drawer, empty Runs/Versions tabs |
+| Narrow screens (< 600 px) | the outline first, "View diagram" at hand; the panel is a **bottom sheet with the same tabs** that closes to a handle bar (named like the ribbon); the chip wraps (name + ⋯, then save state + Publish) | a horizontally scrolling diagram, a full-screen modal |
+| How the parts connect (v1.9; v1.10 topology) | **edges**: one SVG path per edge, an arrowhead into every node, left to right: inputs → agent → capabilities, and **agent → output**, straight when no capability box is in the way, else around the capabilities column; pointing at, focusing or choosing a node flows its edges and steps the others back; the outline says the order in words | connectors as decoration only, double-headed arrows, edges that move while nobody points at anything |
+| A node is chosen (v1.9) | it **stays selected** (`aria-current="true"`, the selected look) while its field or details show; clears when the panel closes, another tab is chosen or another node is chosen | marking only the field |
+| A big diagram on a wide screen | nodes keep their content width (160–264 px, Agent 304 px), columns as wide as their widest node, the whole diagram centred; while the panel is closed the stage keeps `--oaf-canvas-ribbon-room` at both ends so the ribbon never covers a node | nodes stretched to fill each column |
 
+**Reversed in v1.11:** v1.7's "Use stays separate (a one-tab container, no Edit or Try draft next to it)". The worry
+was a tab bar mixing the published agent and the draft; the target selector at the top of Chat (and "To: …" on the
+composer, with its own border for Draft) now says which version a message goes to, so one Chat tab covers both.
 
 ## Motion (v1.7)
 
@@ -127,9 +137,10 @@ wait. Tokens and the per-surface table: TOKENS.md §6f; live demo: `screens/comp
 | Situation | Use | Not |
 |---|---|---|
 | A menu, popover or select list opens | scale from `scale-from` + fade from the trigger's side, `duration-normal`; closes back to it in `duration-fast` | a slide across the screen, a bounce |
-| A panel, the right container or a sheet opens | slide + fade in `duration-enter` (`ease-out`); out in `duration-exit` (`ease-in`, faster) | the same speed both ways, an exit that keeps focus or blocks clicks |
-| The right container closes | it slides out, then the ribbon slides in on the edge | the ribbon appearing before the container has left |
-| Another view replaces the current one inside the container (v1.8) | the content crossfades in `duration-swap`; the container stays put | sliding the container out and in again |
+| A panel, the right panel or a sheet opens | slide + fade in `duration-enter` (`ease-out`); out in `duration-exit` (`ease-in`, faster) | the same speed both ways, an exit that keeps focus or blocks clicks |
+| **Direction (v1.11): the movement matches the action** | the right panel enters from the right edge moving left and leaves moving right; the nav drawer enters from the left moving right and leaves moving left; a bottom sheet rises and falls; the ribbon travels **with** its panel (arrives moving right as the panel leaves, leaves moving left as the panel arrives; below 600 px: down / up); a menu or popover grows out of its trigger (below it: from slightly above; `--up`: from below; in the rail, to the right: from the left) and closes back toward it. `tools/check-motion.mjs` asserts the start and end of each | a ribbon sliding against its panel, a menu above its trigger dropping down |
+| The right panel closes | it slides out, then the ribbon slides in on the edge | the ribbon appearing before the panel has left |
+| Another tab replaces the current one (v1.11) | the indicator slides, the content crossfades in `duration-swap`; the panel stays put | sliding the panel out and in again |
 | Opening a panel moves the diagram | the layout changes at once, the diagram **glides** to its new centre (transform) | animating padding, width or grid columns (text reflows every frame) |
 | Switching tabs | the indicator slides to the new tab; the content crossfades in `duration-swap` | sliding whole panels sideways |
 | A value updates in place (the last-step line, a status) | a short rise + fade (`duration-swap`), announced once by the live region | counting or typewriter effects, motion on every streamed token |

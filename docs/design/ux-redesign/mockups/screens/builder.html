@@ -1,17 +1,21 @@
 <!doctype html>
 <!-- C5 · Build with the assistant. Proposal §3.5 (phase 2b, builder-steps round), on the agent page's structure
      (phase 2a): immersive shell, main.oaf-canvas. The CANVAS is the agent diagram growing node by node (main
-     component, whole viewport); the assistant is the CHAT DRAWER (v1.5, the same component as Use and Try
-     draft): it slides over the canvas from the right edge, narrow or wide, closes with × or Esc and leaves a handle;
-     "Assistant" in the bar opens and closes it. Inside: the last-step line (ONLY the last step done; opens the modal
+     component, whole viewport); the assistant is the first tab of the agent page's ONE right panel (v1.11: tabs
+     Assistant · Edit; the same component as Chat · Edit · Runs · Versions): it slides over the canvas from the right
+     edge, narrow or wide, closes with × or Esc and leaves a ribbon named after the last tab (Alt+Shift+A / E open a
+     tab). Why only Assistant · Edit: a draft never published has no Runs and no Versions yet (the assistant's tries
+     are in its own thread), and Chat on the draft would duplicate the assistant's try; Edit is the same form by hand,
+     and each node opens it on its field. The builder opens with the panel OPEN on Assistant: the assistant is what
+     this page is for (entering an existing agent opens it closed). Inside: the last-step line (ONLY the last step done; opens the modal
      "Step history" with every step, status, time, what changed and a link to the node), the conversation, and the
      approval dock + composer at its foot. The diagram is centred in what the drawer leaves free; below 600 px the
-     drawer is a bottom sheet (a step link slides it out so the node shows). Floating bar: back · name + state ·
-     autosave · Assistant · ⋯ (Edit by hand, Delete). "Needs you" lives only in the approval dock. v1.8 (team
+     drawer is a bottom sheet (a step link slides it out so the node shows). v1.11: no floating bar: an identity chip (name + state ·
+     autosave · ⋯: Edit by hand, Delete); back is the nav drawer and the browser. "Needs you" lives only in the approval dock. v1.8 (team
      decision, proposal §9 #8): the assistant ALWAYS asks before publishing, external tools or not (publishing changes
      what others use and turns on schedules and webhooks), so there is no "Publish without asking"; draft edits never
      ask (autosave, undoable). With external-effect tools the card lists them, one line each ("Will be able to send
-     email as Acme mail"); this agent has none, and the card says so. ?drawer=closed shows the handle.
+     email as Acme mail"); this agent has none, and the card says so. ?drawer=closed shows the ribbon.
      Story: the agent's first day, so its first publish creates v1. The description is never auto-sent.
      States: needs-you (default; = diagram-review) · building (= diagram-building) · published · diagram-building ·
        diagram-review. ?demo=diagram plays diagram-start → diagram-building → diagram-testing → diagram-review and
@@ -33,6 +37,9 @@
     .c5-laststep { padding: var(--oaf-space-inset-sm) var(--oaf-space-inset-md); border-bottom: var(--oaf-border-width) solid var(--oaf-color-border); }
     .c5-scroll { flex-direction: column-reverse; } /* one child: starts scrolled to the latest message */
     .c5-who { display: flex; align-items: center; gap: var(--oaf-space-inline-sm); color: var(--oaf-color-fg-muted); font-size: var(--oaf-text-caption-size); line-height: var(--oaf-text-caption-line); }
+    .c5-form { display: flex; flex-direction: column; gap: var(--oaf-space-stack-lg); }
+    .c5-instructions { min-height: calc(var(--oaf-text-ui-line) * 7 + 2 * var(--oaf-space-stack-sm)); }
+    .c5-adv { display: flex; flex-direction: column; gap: var(--oaf-space-stack-lg); }
     .c5-steps-head { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--oaf-space-stack-xs); }
   </style>
 </head>
@@ -95,9 +102,9 @@
 
     <div class="oaf-main">
       <main id="main" class="oaf-canvas" tabindex="-1">
-        <!-- Floating bar (COMPONENTS.md § Canvas): back · name + status · autosave · ⋯ (secondary actions) -->
-        <header class="oaf-canvas__bar">
-          <a class="oaf-btn oaf-btn--ghost oaf-btn--icon" href="agents.html" aria-label="Back to Agents"><span class="oaf-icon" data-icon="arrow-left" aria-hidden="true"></span></a>
+        <!-- v1.11 identity chip (COMPONENTS.md § Canvas): name + state · autosave · ⋯. No back (the nav drawer and the
+             browser), no Assistant button (the panel's tab and its ribbon) -->
+        <header class="oaf-canvas__chip">
           <div class="oaf-canvas__title">
             <h1 class="oaf-canvas__name">Daily news</h1>
             <span class="oaf-badge" data-states="needs-you building diagram-start diagram-building diagram-testing diagram-review"><span class="oaf-icon" data-icon="dot-empty" aria-hidden="true"></span>Draft</span>
@@ -108,20 +115,16 @@
               <span class="oaf-inline-status" data-tone="success" data-states="needs-you published diagram-review"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span>Saved · 3 s ago</span>
               <span class="oaf-inline-status" data-tone="busy" data-states="building diagram-start diagram-building diagram-testing" hidden><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span>Saving…</span>
             </span>
-            <!-- v1.5: opens and closes the assistant's chat drawer -->
-            <button class="oaf-btn oaf-btn--secondary" type="button" data-drawer-open="c5-assistant" aria-controls="c5-assistant" aria-expanded="true"><span class="oaf-icon" data-icon="assistant" aria-hidden="true"></span>Assistant</button>
           </div>
           <div class="oaf-canvas__more">
-              <span class="oaf-menu-anchor">
-                <button class="oaf-btn oaf-btn--ghost oaf-btn--icon" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="c5-menu" aria-label="More actions for Daily news">
-                  <span class="oaf-icon" data-icon="more" aria-hidden="true"></span>
-                </button>
-                <div class="oaf-menu" id="c5-menu" role="menu" aria-label="More actions" hidden>
-                  <a class="oaf-menu__item" role="menuitem" href="agent-edit.html"><span class="oaf-icon" data-icon="pencil" aria-hidden="true"></span>Edit by hand</a>
-                  <hr class="oaf-menu__sep">
-                  <button class="oaf-menu__item oaf-menu__item--danger" role="menuitem" type="button"><span class="oaf-icon" data-icon="trash" aria-hidden="true"></span>Delete draft</button>
-                </div>
-              </span>
+            <span class="oaf-menu-anchor">
+              <button class="oaf-btn oaf-btn--ghost oaf-btn--icon" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="c5-menu" aria-label="More actions for Daily news"><span class="oaf-icon" data-icon="more" aria-hidden="true"></span></button>
+              <div class="oaf-menu" id="c5-menu" role="menu" aria-label="More actions for Daily news" hidden>
+                <button class="oaf-menu__item" role="menuitem" type="button" data-drawer-open="c5-assistant" data-drawer-tab="c5-tab-edit"><span class="oaf-icon" data-icon="pencil" aria-hidden="true"></span>Edit by hand</button>
+                <hr class="oaf-menu__sep">
+                <button class="oaf-menu__item oaf-menu__item--danger" role="menuitem" type="button"><span class="oaf-icon" data-icon="trash" aria-hidden="true"></span>Delete draft</button>
+              </div>
+            </span>
           </div>
         </header>
 
@@ -136,7 +139,7 @@
                 <div class="oaf-diagram-view__content">
                   <div class="oaf-diagram-view__graph">
                         <section class="oaf-diagram" aria-label="Daily news diagram, being built" data-flow-by-state="diagram-testing:conv>agent,agent>search*">
-    <p class="oaf-sr-only">Read it from left to right: inputs, agent, capabilities and output. Each item opens its settings.</p>
+    <p class="oaf-sr-only">Read it from left to right: inputs, agent, capabilities and output. Each item opens its settings in the Edit tab.</p>
     <ol class="oaf-diagram__stages">
       <li class="oaf-diagram__stage" aria-labelledby="c5d-st-inputs">
         <h3 class="oaf-diagram__stage-title" id="c5d-st-inputs"><span class="oaf-sr-only">1 of 4: </span>Inputs <span class="oaf-diagram__stage-count">1</span></h3>
@@ -145,7 +148,7 @@
             <div class="oaf-diagram__node" data-status-by-state="diagram-testing:running published:idle">
               <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="conversation" aria-hidden="true"></span></span>
               <span class="oaf-diagram__body">
-                <button class="oaf-diagram__open" type="button" id="c5d-n-conv">Conversation</button>
+                <a class="oaf-diagram__open" href="#c5-e-triggers" id="c5d-n-conv">Conversation</a>
                 <span class="oaf-diagram__kind">Always available</span>
                 
                 <span class="oaf-diagram__meta"><span class="oaf-run-status" data-status="running" data-states="diagram-testing" hidden><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span>Trying…</span></span>
@@ -164,37 +167,37 @@
               <div class="oaf-diagram__head">
                 <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span></span>
                 <span class="oaf-diagram__body">
-                  <button class="oaf-diagram__open" type="button" id="c5d-n-agent">Daily news</button>
+                  <a class="oaf-diagram__open" href="#c5-e-name" id="c5d-n-agent">Daily news</a>
                   <span class="oaf-diagram__kind"><span data-states="-published">Agent · Draft</span><span data-states="published" hidden>Agent · Published v1</span></span>
                   <span class="oaf-diagram__meta"><span class="oaf-badge" data-tone="success" data-states="diagram-start" hidden><span class="oaf-icon" data-icon="plus" aria-hidden="true"></span>New</span></span>
                   <span class="oaf-diagram__note" data-states="diagram-start" hidden>Name taken from your description.</span>
                 </span>
               </div>
               <ul class="oaf-diagram__facets" aria-label="Agent parts">
-                <li><button class="oaf-diagram__facet" type="button" id="c5d-f-instr" data-status="added" data-status-by-state="diagram-start:adding building:added diagram-building:added diagram-testing:added needs-you:added diagram-review:added published:idle">
+                <li><a class="oaf-diagram__facet" href="#c5-e-instr" id="c5d-f-instr" data-status="added" data-status-by-state="diagram-start:adding building:added diagram-building:added diagram-testing:added needs-you:added diagram-review:added published:idle">
                   <span class="oaf-icon" data-icon="file-text" aria-hidden="true"></span>
                   <span class="oaf-diagram__facet-text"><span class="oaf-diagram__facet-label">Instructions</span><span class="oaf-diagram__facet-value" data-states="diagram-start" hidden>Writing…</span><span class="oaf-diagram__facet-value" data-states="-diagram-start">Tech editor · 5 rules</span></span>
                   <span class="oaf-diagram__meta"><span class="oaf-badge" data-tone="success" data-states="building diagram-building diagram-testing needs-you diagram-review"><span class="oaf-icon" data-icon="plus" aria-hidden="true"></span>New</span></span>
                   <span class="oaf-diagram__note" data-states="building diagram-building needs-you diagram-review">5 stories, two sentences each, with source, in English, flag rumors.</span>
-                </button></li>
-                <li><button class="oaf-diagram__facet" type="button" id="c5d-f-model">
+                </a></li>
+                <li><a class="oaf-diagram__facet" href="#c5-e-model" id="c5d-f-model">
                   <span class="oaf-icon" data-icon="model" aria-hidden="true"></span>
                   <span class="oaf-diagram__facet-text"><span class="oaf-diagram__facet-label">Model</span><span class="oaf-diagram__facet-value">gpt-x (Acme default)</span></span>
                   
                   
-                </button></li>
-                <li><button class="oaf-diagram__facet" type="button" id="c5d-f-memory">
+                </a></li>
+                <li><a class="oaf-diagram__facet" href="#c5-e-mem" id="c5d-f-memory">
                   <span class="oaf-icon" data-icon="memory" aria-hidden="true"></span>
                   <span class="oaf-diagram__facet-text"><span class="oaf-diagram__facet-label">Memory</span><span class="oaf-diagram__facet-value">No memory</span></span>
                   
                   
-                </button></li>
-                <li><button class="oaf-diagram__facet" type="button" id="c5d-f-limits">
+                </a></li>
+                <li><a class="oaf-diagram__facet" href="#c5-e-limits" id="c5d-f-limits">
                   <span class="oaf-icon" data-icon="gauge" aria-hidden="true"></span>
                   <span class="oaf-diagram__facet-text"><span class="oaf-diagram__facet-label">Limits</span><span class="oaf-diagram__facet-value">Acme’s limits</span></span>
                   
                   
-                </button></li>
+                </a></li>
               </ul>
             </div>
           </li>
@@ -207,7 +210,7 @@
             <div class="oaf-diagram__node" data-status="added" data-status-by-state="building:adding diagram-building:adding diagram-testing:added needs-you:added diagram-review:added published:idle">
               <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="tool" aria-hidden="true"></span></span>
               <span class="oaf-diagram__body">
-                <button class="oaf-diagram__open" type="button" id="c5d-n-search"><code class="oaf-mono">web_search</code></button>
+                <a class="oaf-diagram__open" href="#c5-e-t-search" id="c5d-n-search"><code class="oaf-mono">web_search</code></a>
                 <span class="oaf-diagram__kind">Tool · read-only</span>
                 
                 <span class="oaf-diagram__meta"><span class="oaf-run-status" data-status="running" data-states="building diagram-building" hidden><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span>Adding…</span><span class="oaf-badge" data-tone="success" data-states="diagram-testing needs-you diagram-review"><span class="oaf-icon" data-icon="plus" aria-hidden="true"></span>New</span></span>
@@ -226,7 +229,7 @@
             <div class="oaf-diagram__node">
               <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="file-text" aria-hidden="true"></span></span>
               <span class="oaf-diagram__body">
-                <button class="oaf-diagram__open" type="button" id="c5d-n-format">Formatted text</button>
+                <a class="oaf-diagram__open" href="#c5-e-output" id="c5d-n-format">Formatted text</a>
                 <span class="oaf-diagram__kind">Format · default</span>
                 
                 <span class="oaf-diagram__meta"></span>
@@ -239,7 +242,7 @@
             <div class="oaf-diagram__node">
               <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="send" aria-hidden="true"></span></span>
               <span class="oaf-diagram__body">
-                <button class="oaf-diagram__open" type="button" id="c5d-n-dest">Replies to the sender</button>
+                <a class="oaf-diagram__open" href="#c5-e-output" id="c5d-n-dest">Replies to the sender</a>
                 <span class="oaf-diagram__kind">Destination · default</span>
                 
                 <span class="oaf-diagram__meta"></span>
@@ -261,7 +264,7 @@
             <li class="oaf-list__row" data-status-by-state="diagram-testing:running published:idle">
               <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="conversation" aria-hidden="true"></span></span>
               <div class="oaf-list__main">
-                <button class="oaf-list__title" type="button" data-alt-for="c5d-n-conv">Conversation</button>
+                <a class="oaf-list__title" href="#c5-e-triggers" data-alt-for="c5d-n-conv">Conversation</a>
                 <p class="oaf-list__meta"><span class="oaf-diagram__account">Always available</span></p>
                 <span class="oaf-diagram__note" data-states="diagram-testing" hidden>“give me today’s news”</span>
                 
@@ -276,7 +279,7 @@
             <li class="oaf-list__row" data-status-by-state="diagram-start:added published:idle">
               <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span></span>
               <div class="oaf-list__main">
-                <button class="oaf-list__title" type="button" data-alt-for="c5d-n-agent">Daily news</button>
+                <a class="oaf-list__title" href="#c5-e-name" data-alt-for="c5d-n-agent">Daily news</a>
                 <p class="oaf-list__meta"><span class="oaf-diagram__account"><span data-states="-published">Agent · Draft</span><span data-states="published" hidden>Agent · Published v1</span></span></p>
                 <span class="oaf-diagram__note" data-states="diagram-start" hidden>Name taken from your description.</span>
                 
@@ -286,7 +289,7 @@
             <li class="oaf-list__row" data-status="added" data-status-by-state="diagram-start:adding building:added diagram-building:added diagram-testing:added needs-you:added diagram-review:added published:idle">
               <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="file-text" aria-hidden="true"></span></span>
               <div class="oaf-list__main">
-                <button class="oaf-list__title" type="button" data-alt-for="c5d-f-instr">Instructions</button>
+                <a class="oaf-list__title" href="#c5-e-instr" data-alt-for="c5d-f-instr">Instructions</a>
                 <p class="oaf-list__meta"><span class="oaf-diagram__account"><span data-states="diagram-start" hidden>Writing…</span><span data-states="-diagram-start">Tech editor · 5 rules</span></span></p>
                 <span class="oaf-diagram__note" data-states="building diagram-building needs-you diagram-review">5 stories, two sentences each, with source, in English, flag rumors.</span>
                 
@@ -296,7 +299,7 @@
             <li class="oaf-list__row">
               <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="model" aria-hidden="true"></span></span>
               <div class="oaf-list__main">
-                <button class="oaf-list__title" type="button">Model</button>
+                <a class="oaf-list__title" href="#c5-e-model">Model</a>
                 <p class="oaf-list__meta"><span class="oaf-diagram__account"><span>gpt-x (Acme default)</span></span></p>
                 
                 
@@ -306,7 +309,7 @@
             <li class="oaf-list__row">
               <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="memory" aria-hidden="true"></span></span>
               <div class="oaf-list__main">
-                <button class="oaf-list__title" type="button">Memory</button>
+                <a class="oaf-list__title" href="#c5-e-mem">Memory</a>
                 <p class="oaf-list__meta"><span class="oaf-diagram__account"><span>No memory</span></span></p>
                 
                 
@@ -316,7 +319,7 @@
             <li class="oaf-list__row">
               <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="gauge" aria-hidden="true"></span></span>
               <div class="oaf-list__main">
-                <button class="oaf-list__title" type="button">Limits</button>
+                <a class="oaf-list__title" href="#c5-e-limits">Limits</a>
                 <p class="oaf-list__meta"><span class="oaf-diagram__account"><span>Acme’s limits</span></span></p>
                 
                 
@@ -331,7 +334,7 @@
             <li class="oaf-list__row" data-status="added" data-status-by-state="building:adding diagram-building:adding diagram-testing:added needs-you:added diagram-review:added published:idle" data-states="building diagram-building diagram-testing needs-you diagram-review published">
               <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="tool" aria-hidden="true"></span></span>
               <div class="oaf-list__main">
-                <button class="oaf-list__title" type="button" data-alt-for="c5d-n-search"><code class="oaf-mono">web_search</code></button>
+                <a class="oaf-list__title" href="#c5-e-t-search" data-alt-for="c5d-n-search"><code class="oaf-mono">web_search</code></a>
                 <p class="oaf-list__meta"><span class="oaf-diagram__account">Tool · read-only</span></p>
                 <span class="oaf-diagram__note" data-states="diagram-testing needs-you diagram-review">Finds news from the last 24 hours.</span>
                 
@@ -346,7 +349,7 @@
             <li class="oaf-list__row">
               <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="file-text" aria-hidden="true"></span></span>
               <div class="oaf-list__main">
-                <button class="oaf-list__title" type="button">Formatted text</button>
+                <a class="oaf-list__title" href="#c5-e-output">Formatted text</a>
                 <p class="oaf-list__meta"><span class="oaf-diagram__account">Format · default</span></p>
                 
                 
@@ -356,7 +359,7 @@
             <li class="oaf-list__row">
               <span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="send" aria-hidden="true"></span></span>
               <div class="oaf-list__main">
-                <button class="oaf-list__title" type="button">Replies to the sender</button>
+                <a class="oaf-list__title" href="#c5-e-output">Replies to the sender</a>
                 <p class="oaf-list__meta"><span class="oaf-diagram__account">Destination · default</span></p>
                 
                 
@@ -371,17 +374,23 @@
               </div>
         </section>
 
-        <!-- The chat drawer (v1.5): the assistant. Last-step line (opens "Step history") · conversation · approval dock + composer -->
-        <section class="oaf-dock oaf-dock--drawer" id="c5-assistant" aria-labelledby="c5-a-title" data-live-scope>
+        <!-- v1.11 the agent page's ONE right panel, here with tabs Assistant · Edit (see the comment at the top). The
+             Assistant tab: last-step line (opens "Step history") · conversation · approval dock + composer -->
+        <section class="oaf-dock oaf-dock--drawer" id="c5-assistant" aria-label="Daily news panel">
           <header class="oaf-dock__head">
-            <span class="oaf-icon" data-icon="assistant" aria-hidden="true"></span>
-            <h2 class="oaf-dock__title" id="c5-a-title" tabindex="-1">Assistant</h2>
+            <div class="oaf-tabs oaf-dock__tabs" role="tablist" aria-label="Daily news panel">
+              <button class="oaf-tab" type="button" role="tab" id="c5-tab-assistant" aria-controls="c5-p-assistant" aria-selected="true" tabindex="0" data-label="Assistant" data-shortcut="KeyA" aria-keyshortcuts="Alt+Shift+A"><span class="oaf-icon" data-icon="assistant" aria-hidden="true"></span><span class="oaf-tab__label">Assistant</span></button>
+              <button class="oaf-tab" type="button" role="tab" id="c5-tab-edit" aria-controls="c5-p-edit" aria-selected="false" tabindex="-1" data-label="Edit" data-shortcut="KeyE" aria-keyshortcuts="Alt+Shift+E"><span class="oaf-icon" data-icon="pencil" aria-hidden="true"></span><span class="oaf-tab__label">Edit</span></button>
+            </div>
             <div class="oaf-dock__actions">
               <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm" type="button" data-drawer-size aria-pressed="false" aria-label="Wide panel"><span class="oaf-icon" data-icon="maximize" aria-hidden="true"></span></button>
-              <a class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm" href="builder.html?drawer=closed" data-drawer-close aria-label="Close assistant" aria-keyshortcuts="Escape"><span class="oaf-icon" data-icon="x" aria-hidden="true"></span></a>
+              <a class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm" href="builder.html?drawer=closed" data-drawer-close aria-label="Close panel" aria-keyshortcuts="Escape"><span class="oaf-icon" data-icon="x" aria-hidden="true"></span></a>
             </div>
           </header>
-          <div class="oaf-dock__content" id="c5-dock-content">
+          <div class="oaf-dock__content">
+            <div class="oaf-dock__panel" role="tabpanel" id="c5-p-assistant" aria-labelledby="c5-tab-assistant">
+            <div class="oaf-dock__view" id="c5-v-assistant" data-live-scope>
+            <h2 class="oaf-sr-only" id="c5-a-title">Assistant</h2>
             <p class="oaf-sr-only" role="status" data-live></p>
             <div class="c5-laststep">
             <button class="oaf-last-step" type="button" data-status="done" data-dialog-open="c5-steps" aria-haspopup="dialog" aria-controls="c5-steps" aria-expanded="false">
@@ -474,9 +483,65 @@
               </form>
               </div>
             </div>
+            </div>
+            </div>
+            <!-- Edit: the same settings by hand (the form IS the node settings: each node opens it on its field). It
+                 autosaves like agent-edit; while the assistant is changing the draft, a line says so -->
+            <div class="oaf-dock__panel" role="tabpanel" id="c5-p-edit" aria-labelledby="c5-tab-edit" hidden>
+            <div class="oaf-dock__view" id="c5-v-edit">
+              <h2 class="oaf-sr-only" id="c5-e-title">Edit</h2>
+              <div class="oaf-dock__body">
+                <p class="oaf-text-caption oaf-muted">The assistant’s draft, by hand. It saves on its own and shows on the diagram.</p>
+                <p class="oaf-inline-status" data-tone="busy" data-states="building diagram-start diagram-building diagram-testing" hidden><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span>The assistant is changing the draft: your edits join after its current step.</p>
+                <form class="c5-form" aria-label="Edit Daily news" novalidate>
+                  <div class="oaf-field">
+                    <label class="oaf-label" for="c5-e-name">Name <span class="oaf-label__req">(required)</span></label>
+                    <input class="oaf-input" id="c5-e-name" value="Daily news" required>
+                  </div>
+                  <div class="oaf-field">
+                    <label class="oaf-label" for="c5-e-instr">Instructions <span class="oaf-label__opt">(recommended)</span></label>
+                    <textarea class="oaf-textarea c5-instructions" id="c5-e-instr" rows="7">You are a tech editor. Every morning, find the tech news from the last 24 hours.
+
+- Pick the 5 most relevant for a general audience.
+- Summarize each one in two sentences, without jargon.
+- Include the link to the original source.
+- Always answer in English.
+- If a story is a rumor or not confirmed, say so.</textarea>
+                  </div>
+                  <div class="oaf-field">
+                    <label class="oaf-label" for="c5-e-model">Model <span class="oaf-label__req">(required)</span></label>
+                    <span class="oaf-select-wrap"><select class="oaf-select" id="c5-e-model"><option selected>Default model (gpt-x)</option><option>gpt-x mini</option></select></span>
+                  </div>
+                  <fieldset class="oaf-fieldset" id="c5-e-tools">
+                    <legend class="oaf-label">Tools</legend>
+                    <label class="oaf-check"><input type="checkbox" id="c5-e-t-search" checked><span>Search the web <code class="oaf-mono">web_search</code></span></label>
+                  </fieldset>
+                  <label class="oaf-switch-row"><input class="oaf-switch" type="checkbox" role="switch" id="c5-e-mem">Remember earlier messages</label>
+                  <details class="oaf-disclosure" id="c5-e-triggers">
+                    <summary><span class="oaf-icon" data-icon="chevron-right" aria-hidden="true"></span>Triggers</summary>
+                    <div class="oaf-disclosure__body"><p class="oaf-muted">Conversation: always available. Schedules and webhooks turn on when published.</p></div>
+                  </details>
+                  <details class="oaf-disclosure" id="c5-e-adv">
+                    <summary><span class="oaf-icon" data-icon="chevron-right" aria-hidden="true"></span>Advanced</summary>
+                    <div class="oaf-disclosure__body c5-adv">
+                      <div class="oaf-field">
+                        <label class="oaf-label" for="c5-e-limits">Time per run</label>
+                        <span class="oaf-select-wrap"><select class="oaf-select" id="c5-e-limits"><option selected>Acme’s limit (5 minutes)</option><option>1 minute</option></select></span>
+                      </div>
+                      <div class="oaf-field">
+                        <label class="oaf-label" for="c5-e-output">Answer format</label>
+                        <span class="oaf-select-wrap"><select class="oaf-select" id="c5-e-output"><option selected>Formatted text (markdown)</option><option>Plain text</option></select></span>
+                        <p class="oaf-hint">It replies to whoever started the run.</p>
+                      </div>
+                    </div>
+                  </details>
+                </form>
+              </div>
+            </div>
+            </div>
           </div>
         </section>
-        <button class="oaf-dock__handle" type="button" data-drawer-open="c5-assistant" aria-controls="c5-assistant" aria-expanded="true"><span class="oaf-icon" data-icon="assistant" aria-hidden="true"></span><span>Assistant</span><span class="oaf-icon" data-icon="chevron-left" aria-hidden="true"></span></button>
+        <button class="oaf-dock__handle" type="button" data-drawer-open="c5-assistant" aria-controls="c5-assistant" aria-expanded="true" aria-keyshortcuts="Alt+Shift+A"><span class="oaf-icon" data-icon="assistant" data-handle-icon aria-hidden="true"></span><span data-handle-label>Assistant</span><span class="oaf-icon" data-icon="chevron-left" aria-hidden="true"></span></button>
       </main>
     </div>
   </div>

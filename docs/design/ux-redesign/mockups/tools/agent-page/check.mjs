@@ -2,8 +2,11 @@ import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-// Interaction checks for the agent page (v1.9: SVG edges with arrowheads, run paths, the selected node in every view; v1.8: ONE right container for Use, Edit | Try draft, Runs, Versions, a run and a
-// node's details; compact diagram; node → its field; Publish modal; nav drawer; mobile sheet). Starts and stops its own server.
+// Interaction checks for the agent page (v1.11: ONE right panel with tabs Chat · Edit · Runs · Versions (tablist ARIA,
+// roving tabindex, shortcuts, each tab keeps its state), permissions (use-only viewers: Chat and Runs), the ribbon named
+// after the last tab, the panel closed on entry, the Chat target selector, the identity chip; v1.9: SVG edges with
+// arrowheads, run paths, the selected node; compact diagram; node → its field; Publish modal; nav drawer; mobile
+// sheet). Starts and stops its own server.
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 process.env.PLAYWRIGHT_BROWSERS_PATH = `${ROOT}/../walk/browsers`;
 const require = createRequire(`${ROOT}/../../oaf-ui/package.json`);
@@ -20,40 +23,120 @@ try {
   const base = `http://127.0.0.1:${port}/screens/`;
   const active = () => page.evaluate(() => document.activeElement?.id || document.activeElement?.getAttribute("aria-label") || document.activeElement?.textContent.trim().slice(0, 30));
   const box = (sel) => page.locator(sel).first().evaluate((e) => { const r = e.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), w: Math.round(r.width) }; });
-  // 1. agent-use (v1.5): the conversation is the chat drawer over the canvas, right edge; the diagram stays in view
+  // v1.11 the panel: one tablist (Chat · Edit · Runs · Versions); state = { open, tab, view }
+  const settle = () => page.waitForFunction(() => !document.querySelector(".oaf-motion-ghost")); // tab crossfade copies gone
+  const P = (id) => page.evaluate((id) => {
+    const d = document.getElementById(id);
+    const t = d.querySelector('[role="tab"][aria-selected="true"]');
+    const p = t && document.getElementById(t.getAttribute("aria-controls"));
+    const v = p && [...p.querySelectorAll(":scope > .oaf-dock__view")].find((x) => !x.hidden);
+    return { open: !d.hasAttribute("data-closed") && getComputedStyle(d).visibility !== "hidden", tab: t?.dataset.label, view: v?.id, tabs: [...d.querySelectorAll('[role="tab"]')].filter((x) => !x.hidden).map((x) => x.dataset.label).join("|") };
+  }, id);
+  // 1. agent-use: the conversation is the Chat tab of the panel over the canvas, right edge; the diagram stays in view
   await page.goto(base + "agent-use.html?state=done&chrome=0&freeze=1");
   await page.evaluate(() => localStorage.clear());
   const drawer = page.locator("#r1-dock");
   const dr0 = await box("#r1-dock");
-  ok(dr0.r === 1440 && dr0.w === 440, `drawer flush to the right edge, narrow 440 (${JSON.stringify(dr0)})`);
-  const g0 = await page.locator(".oaf-diagram__stages").evaluate((e) => { const k = [...e.children].map((c) => c.getBoundingClientRect()); return { l: Math.round(k[0].left), r: Math.round(k[k.length - 1].right) }; });
-  ok(g0.r < dr0.l, `diagram ends before the drawer (${g0.r} < ${dr0.l})`);
-  ok(Math.abs(g0.l - 0 - (dr0.l - g0.r)) < 80, `diagram centred in what the drawer leaves (left ${g0.l}, right gap ${dr0.l - g0.r})`);
-  const usar = page.locator('.oaf-canvas__views a[data-drawer-view="r1-v-use"]');
-  ok((await usar.getAttribute("aria-expanded")) === "true" && (await usar.getAttribute("aria-controls")) === "r1-dock", "Use in the bar controls the drawer (aria-expanded=true)");
+  ok(dr0.r === 1440 && dr0.w === 440, `panel flush to the right edge, narrow 440 (${JSON.stringify(dr0)})`);
+  const stages = ".oaf-diagram__stages:visible";
+  const g0 = await page.locator(stages).first().evaluate((e) => { const k = [...e.children].map((c) => c.getBoundingClientRect()); return { l: Math.round(k[0].left), r: Math.round(k[k.length - 1].right) }; });
+  ok(g0.r < dr0.l, `diagram ends before the panel (${g0.r} < ${dr0.l})`);
+  ok(Math.abs(g0.l - 0 - (dr0.l - g0.r)) < 80, `diagram centred in what the panel leaves (left ${g0.l}, right gap ${dr0.l - g0.r})`);
+  let s1 = await P("r1-dock");
+  ok(s1.open && s1.tab === "Chat" && s1.tabs === "Chat|Edit|Runs|Versions", `agent-use: open on Chat; tabs ${s1.tabs}`);
+  ok((await page.locator(".oaf-canvas__bar, .oaf-canvas__views").count()) === 0 && (await page.locator(".oaf-canvas__chip h1").count()) === 1, "no floating bar and no view buttons: an identity chip holds the h1");
+  const tablist = page.locator("#r1-dock [role=tablist]");
+  ok((await tablist.getAttribute("aria-label")) && (await page.locator("#r1-dock [role=tab]").evaluateAll((ts) => ts.every((t) => t.getAttribute("aria-controls") && document.getElementById(t.getAttribute("aria-controls"))?.getAttribute("role") === "tabpanel" && document.getElementById(t.getAttribute("aria-controls")).getAttribute("aria-labelledby") === t.id && /^Alt\+Shift\+[A-Z]$/.test(t.getAttribute("aria-keyshortcuts") ?? "")))), "tablist ARIA: every tab controls a tabpanel labelled by it, with aria-keyshortcuts");
+  ok((await page.locator("#r1-dock [role=tab][tabindex='0']").count()) === 1, "roving tabindex: one tab in the Tab order");
   await page.locator('#r1-dock [data-drawer-close]:visible').click();
-  ok((await drawer.getAttribute("data-closed")) !== null && (await page.locator(".oaf-dock__handle").isVisible()), "× closes; the handle shows");
-  ok((await active()) === "Conversation" && (await usar.getAttribute("aria-expanded")) === "false", "focus to the handle, Use aria-expanded=false: " + (await active()));
+  const r1h = page.locator('.oaf-dock__handle[aria-controls="r1-dock"]');
+  ok((await drawer.getAttribute("data-closed")) !== null && (await r1h.isVisible()) && (await r1h.textContent()).trim() === "Chat", "× closes; the ribbon shows, named Chat");
+  ok((await active()) === "Chat" && (await r1h.getAttribute("aria-expanded")) === "false", "focus to the ribbon, aria-expanded=false: " + (await active()));
   await page.waitForTimeout(300);
-  const stageW = await page.locator(".oaf-canvas__stage").evaluate((e) => e.clientWidth - parseFloat(getComputedStyle(e).paddingRight));
-  ok(stageW > 1300, `closed: the stage takes the width (${Math.round(stageW)})`);
+  const stg = await page.locator(".oaf-canvas__stage").evaluate((e) => { const c = getComputedStyle(e); return { w: e.clientWidth - parseFloat(c.paddingRight), l: parseFloat(c.paddingLeft), r: parseFloat(c.paddingRight) }; });
+  ok(stg.w > 1250 && stg.l === stg.r && stg.r === 112, `closed: the stage takes the width, keeping the ribbon's room (--oaf-canvas-ribbon-room) at both ends (${JSON.stringify(stg)})`);
   await page.keyboard.press("Enter");
-  ok((await drawer.getAttribute("data-closed")) === null && (await active()) === "conv-title", "the handle opens it, focus to its title: " + (await active()));
+  ok((await drawer.getAttribute("data-closed")) === null && (await active()) === "r1-tab-chat", "the ribbon opens it, focus to the selected tab: " + (await active()));
   await page.locator("#r1-dock .oaf-run-card__actions a").first().focus();
   await page.keyboard.press("Escape");
-  ok((await drawer.getAttribute("data-closed")) !== null && (await active()) === "Conversation", "Esc (on a button) closes, focus back to the opener: " + (await active()));
-  await usar.click();
-  ok((await drawer.getAttribute("data-closed")) === null && (await usar.getAttribute("aria-expanded")) === "true", "Use reopens it");
+  ok((await drawer.getAttribute("data-closed")) !== null && (await active()) === "Chat", "Esc (on a button) closes, focus to the ribbon: " + (await active()));
+  await r1h.click();
+  ok((await drawer.getAttribute("data-closed")) === null && (await r1h.getAttribute("aria-expanded")) === "true", "the ribbon reopens it");
   await page.locator('#r1-dock [data-drawer-size]:visible').click();
   await page.waitForTimeout(300);
   const dr1 = await box("#r1-dock");
-  const g1 = await page.locator(".oaf-diagram__stages").evaluate((e) => Math.round(e.lastElementChild.getBoundingClientRect().right));
+  const g1 = await page.locator(stages).first().evaluate((e) => Math.round(e.lastElementChild.getBoundingClientRect().right));
   ok(dr1.w === 640 && (await page.locator('#r1-dock [data-drawer-size]:visible').getAttribute("aria-pressed")) === "true", `wide toggle: 640 px, aria-pressed=true (${dr1.w})`);
-  ok(g1 <= dr1.l, `wide: the diagram still ends before the drawer (${g1} <= ${dr1.l})`);
-  await page.locator("#r1-dock .oaf-composer__input").first().focus();
+  ok(g1 <= dr1.l, `wide: the diagram still ends before the panel (${g1} <= ${dr1.l})`);
+  await page.locator("#r1-dock .oaf-composer__input:visible").first().focus();
   await page.keyboard.press("Escape");
   ok((await drawer.getAttribute("data-closed")) === null, "Esc inside the composer does not close it");
   await page.evaluate(() => localStorage.clear());
+  // 1b. v1.11 tabs: arrows skip nothing for editors; Esc from any tab closes; shortcuts open each tab; each tab keeps its state
+  await page.goto(base + "agent-use.html?state=done&chrome=0&freeze=1");
+  await page.locator("#r1-tab-chat").focus();
+  const seq = [];
+  for (let i = 0; i < 4; i++) { await page.keyboard.press("ArrowRight"); seq.push((await P("r1-dock")).tab); }
+  ok(seq.join(">") === "Edit>Runs>Versions>Chat" && (await active()) === "r1-tab-chat", `ArrowRight cycles the tabs and wraps (${seq.join(" > ")})`);
+  await page.keyboard.press("End");
+  ok((await P("r1-dock")).tab === "Versions", "End: the last tab");
+  await page.keyboard.press("Home");
+  ok((await P("r1-dock")).tab === "Chat" && (await page.locator("#r1-tab-versions").getAttribute("tabindex")) === "-1", "Home: the first tab; roving tabindex");
+  for (const t of ["edit", "runs", "versions"]) {
+    await page.locator(`#r1-tab-${t}`).click();
+    await page.keyboard.press("Escape");
+    ok((await P("r1-dock")).open === false && (await r1h.textContent()).trim() === t[0].toUpperCase() + t.slice(1) && (await active()) === t[0].toUpperCase() + t.slice(1), `Esc from ${t}: closes the whole panel; the ribbon is named after it and focused`);
+    await page.keyboard.press("Enter");
+    ok((await P("r1-dock")).tab.toLowerCase() === t && (await active()) === `r1-tab-${t}`, `the ribbon reopens ${t}`);
+  }
+  await page.locator("#r1-tab-edit").click();
+  await page.locator("#c4-name").fill("Daily news (kept)");
+  await page.locator("#r1-tab-chat").click();
+  await page.locator("#r1-msg-pub, #r1-dock .oaf-composer__input:visible").first().fill("and science?");
+  await page.locator("#r1-tab-edit").click();
+  await page.locator("#r1-tab-chat").click();
+  ok((await page.locator("#c4-name").inputValue()) === "Daily news (kept)" && (await page.locator("#r1-dock .oaf-composer__input:visible").first().inputValue()) === "and science?", "each tab keeps its state (form field, chat message)");
+  // shortcuts (not inside a text field)
+  await page.locator('#r1-dock [data-drawer-close]:visible').click();
+  await page.locator("body").press("Alt+Shift+KeyR");
+  ok((await P("r1-dock")).open && (await P("r1-dock")).tab === "Runs" && (await active()) === "r1-tab-runs", "Alt+Shift+R opens the panel on Runs (focus on the tab)");
+  await page.keyboard.press("Alt+Shift+KeyV");
+  ok((await P("r1-dock")).tab === "Versions", "Alt+Shift+V: Versions while open");
+  await page.keyboard.press("Alt+Shift+KeyE");
+  ok((await P("r1-dock")).tab === "Edit", "Alt+Shift+E: Edit");
+  await page.locator("#c4-name").focus();
+  await page.keyboard.press("Alt+Shift+KeyC");
+  ok((await P("r1-dock")).tab === "Edit", "inside a text field the shortcut types (no tab switch)");
+  await page.locator("#r1-tab-edit").focus();
+  await page.keyboard.press("Alt+Shift+KeyC");
+  ok((await P("r1-dock")).tab === "Chat", "Alt+Shift+C: Chat");
+  // Chat target (editors): Published v3 | Draft, remembered; the draft composer says so and has its own border
+  const target = () => page.evaluate(() => { const c = document.querySelector("#r1-dock [data-remember] input:checked"); const f = [...document.querySelectorAll("#r1-dock .oaf-composer")].find((x) => x.getClientRects().length); return { v: c?.value, ctx: f?.querySelector(".oaf-composer__context")?.textContent, border: f && getComputedStyle(f).borderTopColor, draft: f?.dataset.target }; });
+  let tg = await target();
+  ok(tg.v === "published" && tg.ctx === "To: Published v3", `Chat target: Published v3 by default, composer “${tg.ctx}”`);
+  await settle();
+  await page.locator('#r1-p-chat label:has(input[value="draft"])').click();
+  tg = await target();
+  const warn = await page.evaluate(() => { const d = document.createElement("div"); d.style.color = "var(--oaf-composer-border-draft)"; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; });
+  ok(tg.v === "draft" && tg.ctx === "To: Draft" && tg.draft === "draft" && tg.border === warn, `Draft: composer “${tg.ctx}”, border token --oaf-composer-border-draft (${tg.border})`);
+  await page.reload();
+  ok((await target()).v === "draft", "the choice is remembered (reload: still Draft)");
+  await page.evaluate(() => localStorage.clear());
+  // viewers (use-only): Chat and Runs only (Edit and Versions absent), no selector; arrows skip the absent tabs
+  await page.goto(base + "agent-use.html?state=done&role=viewer&chrome=0&freeze=1");
+  s1 = await P("r1-dock");
+  ok(s1.tabs === "Chat|Runs" && (await page.locator("#r1-tab-edit, #r1-tab-versions").evaluateAll((x) => x.every((t) => t.hidden))), `viewer: tabs ${s1.tabs} (Edit and Versions absent, not disabled)`);
+  ok(!(await page.locator("#r1-dock [data-remember]").isVisible()) && (await page.locator("#r1-dock .oaf-composer:visible .oaf-composer__context").first().textContent()) === "To: Published v3", "viewer: no target selector, always Published");
+  await page.locator("#r1-tab-chat").focus();
+  await page.keyboard.press("ArrowRight");
+  ok((await active()) === "r1-tab-runs", "viewer: ArrowRight skips the absent tabs (Chat → Runs)");
+  await page.keyboard.press("ArrowRight");
+  ok((await active()) === "r1-tab-chat", "viewer: and wraps back to Chat");
+  await page.keyboard.press("Alt+Shift+KeyE");
+  ok((await P("r1-dock")).tab === "Chat", "viewer: Alt+Shift+E does nothing (no Edit tab)");
+  await page.locator("#r1-tab-runs").click();
+  ok((await page.locator("#r1-v-runs").innerText()).includes("Your runs") && !(await page.locator("#r1-v-runs").innerText()).includes("Marta Gil"), "viewer: Runs lists only their own runs");
+  await page.locator("#r1-tab-chat").click();
   // 2. compact nodes (v1.5): width from content between min and max; one width per column; centred
   for (const w of [1440, 1920]) {
     await page.setViewportSize({ width: w, height: w === 1920 ? 1080 : 900 });
@@ -65,77 +148,81 @@ try {
     ok(Math.abs(st.left - st.right) < 24, `${w}: centred (left ${Math.round(st.left)}, right ${Math.round(st.right)})`);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
-  // 4. v1.8 agent-diagram: a node opens the ONE right container on the Edit tab, focused on its field (no second panel);
-  //    Esc returns focus to the node; the ribbon (none before anything was shown) reopens the last view
+  // 4. v1.11 agent-diagram: entering an agent, the panel is CLOSED (ribbon "Chat"); a node opens it on the Edit tab,
+  //    focused on its field; Esc returns focus to the node; the ribbon reopens the last tab
   await page.goto(base + "agent-diagram.html?chrome=0");
-  const d1 = () => page.evaluate(() => { const d = document.getElementById("d1-panel"); const v = [...d.querySelectorAll(":scope > .oaf-dock__view")].find((x) => !x.hidden); return { open: !d.hasAttribute("data-closed") && getComputedStyle(d).visibility !== "hidden", view: v?.id, edit: !document.getElementById("c4-edit").hidden }; });
+  await page.evaluate(() => localStorage.clear());
+  const d1 = () => P("d1-panel");
   const ribbon = page.locator('.oaf-dock__handle[aria-controls="d1-panel"]');
-  ok(!(await d1()).open && !(await ribbon.isVisible()) && (await page.locator(".oaf-canvas__views [aria-current]").count()) === 0, "entry: nothing open, no ribbon yet, no view marked current");
+  ok(!(await d1()).open && (await ribbon.isVisible()) && (await ribbon.textContent()).trim() === "Chat" && (await ribbon.getAttribute("aria-expanded")) === "false", "entry: the panel is closed; its ribbon “Chat” on the right edge (aria-expanded=false)");
   await page.locator("#d1-n-email").focus();
   await page.keyboard.press("Enter");
   let st = await d1();
-  ok(st.open && st.view === "d1-v-draft" && st.edit && (await active()) === "c4-t-email", "node Enter: container on Edit, focus on email.send's field: " + (await active()));
+  ok(st.open && st.tab === "Edit" && st.view === "d1-v-edit" && (await active()) === "c4-t-email", "node Enter: panel on Edit, focus on email.send's field: " + (await active()));
   ok((await page.locator("[data-node-target]").evaluate((e) => e.contains(document.getElementById("c4-t-email")) && e.textContent.includes("team@acme.com"))), "the node's fields are marked as one block (tool + its safeguard)");
-  ok((await page.locator(".oaf-dock").count()) === 1, "one container on the page (no side dock)");
+  ok((await page.locator("#d1-n-email").getAttribute("aria-current")) === "true", "the node stays highlighted (aria-current) while its field shows");
+  ok((await page.locator(".oaf-dock").count()) === 1, "one panel on the page (no side dock)");
   await page.keyboard.press("Escape");
   ok(!(await d1()).open && (await active()) === "d1-n-email", "Esc (from the field) closes, focus back to the node: " + (await active()));
-  ok((await ribbon.isVisible()) && (await ribbon.textContent()).trim() === "Edit", "the ribbon appears, named after the last view: " + (await ribbon.textContent()).trim());
+  ok((await ribbon.textContent()).trim() === "Edit", "the ribbon is named after the last tab: " + (await ribbon.textContent()).trim());
   await page.locator("#d1-f-model").click();
   ok((await active()) === "c4-model" && (await page.evaluate(() => location.hash)) === "#c4-model", "facet click: focus on the Model field");
   await page.locator("#d1-panel [data-drawer-close]:visible").click();
   ok((await active()) === "d1-f-model", "× returns focus to the node too: " + (await active()));
   await page.locator("#d1-n-format").click();
   ok((await page.locator("#c4-adv").evaluate((e) => e.open)) && (await active()) === "c4-limit", "a node whose field is in a closed disclosure opens it: " + (await active()));
-  await page.locator('.oaf-canvas__views [data-drawer-view="d1-v-runs"]').first().click();
+  await page.locator("#d1-tab-runs").click();
   st = await d1();
-  ok(st.open && st.view === "d1-v-runs" && (await active()) === "d1-runs-title" && (await page.locator('.oaf-canvas__views [data-drawer-view="d1-v-runs"]').first().getAttribute("aria-current")) === "page", "bar Runs: same container, Runs view, aria-current on Runs: " + (await active()));
+  ok(st.open && st.tab === "Runs" && st.view === "d1-v-runs" && (await active()) === "d1-tab-runs" && (await page.locator("#d1-tab-runs").getAttribute("aria-selected")) === "true", "Runs tab: same panel, aria-selected on Runs");
   await page.keyboard.press("Escape");
   ok(!(await d1()).open && (await active()) === "Runs" && (await ribbon.textContent()).trim() === "Runs", "Esc in Runs: closes; focus + label on the ribbon (Runs)");
   await page.keyboard.press("Enter");
-  ok((await d1()).view === "d1-v-runs" && (await active()) === "d1-runs-title", "ribbon reopens the last view (Runs)");
+  ok((await d1()).tab === "Runs" && (await active()) === "d1-tab-runs", "ribbon reopens the last tab (Runs)");
   await page.locator('#d1-v-runs a[data-set-state="run-trace"]').click();
-  ok((await page.evaluate(() => document.documentElement.dataset.state)) === "run-trace" && (await d1()).view === "d1-v-run" && (await active()) === "d1-run-title", "a run from Runs draws on the diagram; its steps are the run view: " + (await active()));
+  ok((await page.evaluate(() => document.documentElement.dataset.state)) === "run-trace" && (await d1()).view === "d1-v-run" && (await active()) === "d1-run-title", "a run from Runs lights its path on the diagram; its steps are a drill-in of Runs: " + (await active()));
+  ok((await page.locator('#d1-v-run a[href="run.html"]').isVisible()), "the run links to the full run page");
   await page.locator("#d1-v-run .oaf-dock__back").click();
-  ok((await page.evaluate(() => document.documentElement.dataset.state)) === "default" && (await d1()).view === "d1-v-runs" && (await d1()).open, "back: the Runs list again, the trace cleared");
+  ok((await page.evaluate(() => document.documentElement.dataset.state)) === "default" && (await d1()).view === "d1-v-runs" && (await d1()).open, "back: the Runs list again, the path cleared");
   ok((await page.locator('#d1-v-runs a[href="run.html"]').count()) === 1, "a run can still open as the full run page");
-  // old ?state= URLs map to the container
-  for (const [u, view, extra] of [["agent-diagram.html?state=node-selected", "d1-v-draft", "c4-t-email"], ["agent-diagram.html?state=run-trace", "d1-v-run"], ["agent-diagram.html?state=viewer-node", "d1v-d-email"]]) {
+  // state URLs map to the panel's tabs
+  for (const [u, tab, view, extra] of [["agent-diagram.html?state=node-selected", "Edit", "d1-v-edit", "c4-t-email"], ["agent-diagram.html?state=run-trace", "Runs", "d1-v-run"], ["agent-diagram.html?state=viewer-node", "Chat", "d1v-d-email"]]) {
     await page.goto(base + u + "&chrome=0");
     await page.waitForTimeout(200);
     const r = await d1();
     const mark = extra ? await page.evaluate((id) => !!document.getElementById(id).closest("[data-node-target]"), extra) : true;
-    ok(r.open && r.view === view && mark, `${u}: container open on ${view}${extra ? ", " + extra + " marked" : ""}`);
+    ok(r.open && r.tab === tab && r.view === view && mark, `${u}: panel open on ${tab} › ${view}${extra ? ", " + extra + " marked" : ""}`);
   }
-  // viewers: a node opens its read-only details, never the form
+  // viewers: Chat and Runs only; a node opens its read-only details inside Chat, never the form
   await page.goto(base + "agent-diagram.html?state=viewer&chrome=0");
+  ok((await d1()).tabs === "Chat|Runs" && !(await d1()).open, "viewer: closed on entry, tabs Chat|Runs");
   await page.locator("#d1v-n-search").click();
-  ok((await d1()).view === "d1v-d-search" && (await active()) === "d1v-d-search-title" && (await page.locator("#d1v-d-search input, #d1v-d-search textarea").count()) === 0, "viewer: node → read-only details, focus on its title");
+  ok((await d1()).tab === "Chat" && (await d1()).view === "d1v-d-search" && (await active()) === "d1v-d-search-title" && (await page.locator("#d1v-d-search input, #d1v-d-search textarea").count()) === 0, "viewer: node → read-only details in Chat, focus on its title");
   await page.keyboard.press("Escape");
-  ok((await active()) === "d1v-n-search" && (await ribbon.textContent()).trim() === "web_search", "viewer: Esc → node; ribbon “web_search”");
-  // Use: a node opens its details beside the conversation (back to the conversation; Esc → the node)
+  ok((await active()) === "d1v-n-search" && (await ribbon.textContent()).trim() === "Chat", "viewer: Esc → node; ribbon “Chat”");
+  // agent-use: an editor's node opens Edit on its field; a viewer's its details inside Chat (back to the chat)
   await page.goto(base + "agent-use.html?state=needs-you&chrome=0&freeze=1");
   await page.locator("#r1-n-email").click();
-  const r1v = () => page.evaluate(() => [...document.querySelectorAll("#r1-dock > .oaf-dock__view")].find((x) => !x.hidden)?.id);
-  ok((await r1v()) === "r1-d-email" && (await page.locator("#r1-d-email").getByText("Needs you").isVisible()), "Use: node → its details, with what it is doing in this run (Needs you)");
-  ok((await page.locator('.oaf-canvas__views [data-drawer-view="r1-v-use"]').getAttribute("aria-current")) === "page", "Use stays the current bar view while a node's details show");
-  await page.locator("#r1-d-email .oaf-dock__back").click();
-  ok((await r1v()) === "r1-v-use" && (await active()) === "conv-title", "back to the conversation (kept, mounted)");
-  await page.locator("#r1-n-search").click();
+  ok((await P("r1-dock")).tab === "Edit" && (await active()) === "c4-t-email", "agent-use editor: node → Edit on its field");
+  await page.goto(base + "agent-use.html?state=needs-you&role=viewer&chrome=0&freeze=1");
+  await page.locator("#r1v-n-email").click();
+  ok((await P("r1-dock")).view === "r1v-d-email" && (await page.locator("#r1v-d-email").getByText("Needs you").isVisible()), "agent-use viewer: node → its details, with what it is doing in this run (Needs you)");
+  await page.locator("#r1v-d-email .oaf-dock__back").click();
+  ok((await P("r1-dock")).view === "r1-v-chat", "back to the conversation (kept, mounted)");
+  await page.locator("#r1v-n-search").click();
   await page.keyboard.press("Escape");
-  ok((await active()) === "r1-n-search" && (await page.locator(".oaf-dock__handle").textContent()).trim() === "web_search", "Use: Esc → node; the ribbon names the details it showed");
-  await page.locator(".oaf-canvas__views [data-drawer-view=\"r1-v-use\"]").click();
-  ok((await r1v()) === "r1-v-use" && (await page.locator("#r1-dock").getAttribute("data-closed")) === null, "Use in the bar reopens the conversation");
-  // anatomy states map to views of the container
-  for (const [st2, view] of [["default", "r3-v-notes"], ["runs", "r3-v-runs"], ["versions", "r3-v-versions"]]) {
+  ok((await active()) === "r1v-n-search" && (await page.locator(".oaf-dock__handle").textContent()).trim() === "Chat", "viewer: Esc → node; the ribbon names the tab (Chat)");
+  // anatomy states map to tabs; default and menu: closed
+  for (const [st2, tab] of [["default", null], ["menu", null], ["runs", "Runs"], ["versions", "Versions"]]) {
     await page.goto(base + `agent-anatomy.html?state=${st2}&chrome=0`);
-    const v = await page.evaluate(() => { const d = document.getElementById("r3-panel"); return !d.hasAttribute("data-closed") && [...d.children].find((x) => x.matches(".oaf-dock__view") && !x.hidden)?.id; });
-    ok(v === view, `agent-anatomy ?state=${st2}: container on ${view}`);
+    const v = await P("r3-panel");
+    ok(tab ? v.open && v.tab === tab : !v.open, `agent-anatomy ?state=${st2}: ${tab ? "panel on " + tab : "panel closed"}`);
   }
-  await page.goto(base + "agent-anatomy.html?state=menu&chrome=0");
-  ok((await page.locator("#r3-panel").getAttribute("data-closed")) !== null, "agent-anatomy ?state=menu: container closed (the menu overlaps nothing)");
+  // entering any agent page with a closed panel: closed means really out of view and out of the tab order
+  await page.goto(base + "agent-diagram.html?chrome=0");
+  ok(await page.locator("#d1-panel").evaluate((d) => getComputedStyle(d).visibility === "hidden" && d.getBoundingClientRect().left >= innerWidth - 1), "closed panel: off the right edge, visibility hidden (out of the Tab order)");
   // 5. agent-edit: Publish modal
   await page.goto(base + "agent-edit.html?chrome=0");
-  const pub = page.locator('.oaf-canvas__end a[data-dialog-open="c4-publish"]');
+  const pub = page.locator('.oaf-canvas__chip a[data-dialog-open="c4-publish"]:visible');
   await pub.focus(); await page.keyboard.press("Enter");
   ok(await page.locator("#c4-publish").isVisible(), "Publish opens the sheet in place");
   ok((await page.locator(".oaf-main").evaluate((e) => e.closest(".oaf-app").inert)), "background inert");
@@ -156,89 +243,88 @@ try {
   ok((await page.evaluate(() => location.hash)) === "#c4-model", "node link targets its field");
   // 7b. Publish sheet names version 4 (v3 agent)
   ok((await page.locator("#c4-publish").textContent()).includes("Publish version 4"), "Publish sheet: version 4");
-  // 7c. v1.7: ONE right container (drawer) with tabs Edit | Try draft; each tab keeps its state; the ribbon reopens it
-  // on the last tab and is labelled after it; × / Esc close the whole container and focus returns to the ribbon
-  const panes = () => page.evaluate(() => { const d = document.getElementById("c4-panel"); const open = !d.hidden && !d.hasAttribute("data-closed") && getComputedStyle(d).visibility !== "hidden"; return [open, !document.getElementById("c4-edit").hidden, !document.getElementById("c4-try").hidden]; });
+  // 7c. v1.11: agent-edit opens on Edit; Chat replaces Try draft; entering Chat from Edit with unpublished changes
+  // suggests Draft but never switches by itself
   const ltr = () => page.evaluate(() => { const k = [...document.querySelectorAll(".oaf-diagram__stage")].filter((s) => s.getClientRects().length).map((s) => s.getBoundingClientRect()); return k.length === 4 && k.every((r, i) => !i || (r.left > k[i - 1].right && Math.abs(r.top - k[0].top) < 2)); });
-  ok((await page.locator(".oaf-dock").count()) === 1 && (await page.locator(".oaf-dock--drawer").count()) === 1, "agent-edit: a single right container (one .oaf-dock, the drawer)");
+  ok((await page.locator(".oaf-dock").count()) === 1 && (await page.locator(".oaf-dock--drawer").count()) === 1, "agent-edit: a single right panel (one .oaf-dock)");
   for (const w of [1280, 1440, 1680, 1920]) {
     await page.setViewportSize({ width: w, height: 900 });
     await page.goto(base + "agent-edit.html?chrome=0");
-    ok(JSON.stringify(await panes()) === "[true,true,false]" && (await ltr()), `${w}: container open on Edit, diagram left to right`);
+    let s = await P("c4-panel");
+    ok(s.open && s.tab === "Edit" && (await ltr()), `${w}: panel open on Edit, diagram left to right`);
     await page.goto(base + "agent-edit.html?state=try&chrome=0");
-    ok(JSON.stringify(await panes()) === "[true,false,true]" && (await ltr()), `${w} try: container open on Try draft, diagram left to right`);
+    s = await P("c4-panel");
+    ok(s.open && s.tab === "Chat" && (await page.locator('#c4-p-chat input[value="draft"]').isChecked()) && (await ltr()), `${w} try: Chat on Draft, diagram left to right`);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(base + "agent-edit.html?chrome=0");
-  ok((await page.locator('#c4-panel [role="tablist"] [role="tab"]').allTextContents()).map((t) => t.trim()).join("|") === "Edit|Try draft", "tabs Edit | Try draft at the container's top");
-  await page.locator("#c4-edit .oaf-input").first().fill("Daily news (test)");
-  await page.locator("#c4-tab-try").click();
-  ok(JSON.stringify(await panes()) === "[true,false,true]" && (await active()) === "c4-tab-try" && (await page.locator("#c4-tab-try").getAttribute("aria-selected")) === "true", "click Try draft: its panel, aria-selected, focus on the tab: " + (await active()));
-  await page.locator("#c4-try .oaf-composer__input").first().fill("and science?");
-  await page.locator("#c4-tab-try").focus();
-  await page.keyboard.press("ArrowLeft");
-  ok(JSON.stringify(await panes()) === "[true,true,false]" && (await active()) === "c4-tab-edit", "ArrowLeft: Edit, focus moves with it: " + (await active()));
-  await page.keyboard.press("End");
-  ok((await active()) === "c4-tab-try" && JSON.stringify(await panes()) === "[true,false,true]", "End: Try draft");
-  await page.keyboard.press("Home");
-  ok((await active()) === "c4-tab-edit" && (await page.locator("#c4-tab-try").getAttribute("tabindex")) === "-1", "Home: Edit; roving tabindex");
-  ok((await page.locator("#c4-edit .oaf-input").first().inputValue()) === "Daily news (test)" && (await page.locator("#c4-try .oaf-composer__input").first().inputValue()) === "and science?", "each tab kept its state (form field, draft message)");
-  ok((await page.locator(".oaf-canvas__end").getByText("Try draft").count()) === 0, "no 'Try draft' button in the bar");
-  await page.locator("#c4-tab-try").click();
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  ok((await P("c4-panel")).tabs === "Chat|Edit|Runs|Versions", "tabs Chat | Edit | Runs | Versions at the panel's top (no Edit | Try draft)");
+  ok((await page.getByText("Try draft", { exact: true }).count()) === 0, "no “Try draft” left on the page");
+  const sug = page.locator("#c4-p-chat [data-suggest]");
+  await page.locator("#c4-tab-chat").click();
+  ok((await sug.isVisible()) && (await page.locator('#c4-p-chat input[value="published"]').isChecked()), "from Edit with unpublished changes: Chat suggests Draft, Published stays selected (no switch by itself)");
+  await settle();
+  await sug.getByRole("button").click();
+  ok((await page.locator('#c4-p-chat input[value="draft"]').isChecked()) && !(await sug.isVisible()) && (await page.locator("#c4-panel .oaf-composer:visible .oaf-composer__context").first().textContent()) === "To: Draft", "“Send to Draft” picks Draft: the composer says “To: Draft”, the hint goes");
+  await settle();
+  await page.locator('#c4-p-chat label:has(input[value="published"])').click();
+  await page.locator("#c4-tab-runs").click();
+  await page.locator("#c4-tab-chat").click();
+  ok(!(await sug.isVisible()), "the suggestion only comes from Edit (not from Runs)");
+  await page.evaluate(() => localStorage.clear());
+  await page.goto(base + "agent-edit.html?chrome=0");
   await page.locator("#c4-panel [data-drawer-close]:visible").click();
-  const handle = page.locator('.oaf-dock__handle[aria-controls="c4-panel"]');
-  ok((await panes())[0] === false && (await handle.isVisible()) && (await active()) === "Try draft", "× closes the whole container (not a tab switch); focus on the ribbon: " + (await active()));
-  ok((await handle.textContent()).trim() === "Try draft" && (await handle.locator("[data-handle-icon]").getAttribute("data-icon")) === "conversation", "ribbon label + icon follow the last tab (Try draft)");
-  await page.keyboard.press("Enter");
-  ok(JSON.stringify(await panes()) === "[true,false,true]" && (await active()) === "c4-tab-try", "ribbon reopens on the last tab, focus on it: " + (await active()));
-  ok((await page.locator("#c4-try .oaf-composer__input").first().inputValue()) === "and science?", "reopened: Try draft kept its message");
-  await page.keyboard.press("ArrowLeft");
-  await page.keyboard.press("Escape");
-  ok((await panes())[0] === false && (await active()) === "Edit" && (await handle.textContent()).trim() === "Edit", "Esc on the tabs closes the container; focus on the ribbon, now labelled Edit: " + (await active()));
-  await page.keyboard.press("Enter");
-  ok(JSON.stringify(await panes()) === "[true,true,false]" && (await active()) === "c4-tab-edit", "ribbon reopens on Edit");
-  await page.locator("#c4-tab-try").click();
-  await page.locator(".oaf-canvas__views a[data-drawer-tab]").click();
-  ok(JSON.stringify(await panes()) === "[true,true,false]", "Edit in the bar switches the container to Edit");
-  await page.locator("#c4-panel [data-drawer-close]:visible").click();
-  await page.locator("#c4-tab-try").evaluate((t) => t.click()); // select Try draft while closed (state kept)
   await page.locator("#c4-f-model").click();
-  ok(JSON.stringify(await panes()) === "[true,true,false]", "a node link opens the container on Edit (its field)");
-  // 7d. builder: the assistant uses the same chat drawer
+  ok((await P("c4-panel")).tab === "Edit" && (await active()) === "c4-model", "a node link opens the panel on Edit (its field)");
+  await page.locator("#c4-tab-chat").click();
+  await page.locator("#c4-f-model").click();
+  ok((await P("c4-panel")).tab === "Edit", "a node link switches from Chat to Edit");
+  // 7d. builder: the same panel with Assistant · Edit; open on Assistant
   await page.goto(base + "builder.html?chrome=0&freeze=1");
-  const asis = page.locator('.oaf-canvas__end [data-drawer-open="c5-assistant"]');
-  await asis.click();
-  ok((await page.locator("#c5-assistant").getAttribute("data-closed")) !== null && (await asis.getAttribute("aria-expanded")) === "false", "builder: Assistant in the bar closes the drawer");
-  await asis.click();
-  ok((await page.locator("#c5-assistant").getAttribute("data-closed")) === null && (await active()) === "c5-a-title", "builder: reopens, focus to Assistant title: " + (await active()));
-  await page.locator(".oaf-last-step").click();
+  const b5 = () => P("c5-assistant");
+  ok((await b5()).open && (await b5()).tab === "Assistant" && (await b5()).tabs === "Assistant|Edit", "builder: panel open on Assistant; tabs Assistant|Edit");
+  await page.locator("#c5-assistant [data-drawer-close]:visible").click();
+  const b5h = page.locator('.oaf-dock__handle[aria-controls="c5-assistant"]');
+  ok(!(await b5()).open && (await b5h.textContent()).trim() === "Assistant" && (await active()) === "Assistant", "builder: × closes; ribbon “Assistant”, focused");
+  await page.keyboard.press("Enter");
+  ok((await b5()).open && (await active()) === "c5-tab-assistant", "builder: reopens, focus to the Assistant tab: " + (await active()));
+  await page.locator("#c5d-n-search").click();
+  ok((await b5()).tab === "Edit" && (await active()) === "c5-e-t-search", "builder: a node opens Edit on its field");
+  await page.locator("body").press("Alt+Shift+KeyA");
+  ok((await b5()).tab === "Assistant", "builder: Alt+Shift+A back to the Assistant");
+  await settle();
+  await page.locator("#c5-p-assistant .oaf-last-step").click();
   ok(await page.locator("#c5-steps").isVisible(), "builder: last step still opens the step history");
   await page.keyboard.press("Escape");
-  ok((await page.locator("#c5-assistant .oaf-approval-dock").isVisible()), "builder: approval dock at the drawer's foot");
-  // 8. mobile agent-use: sheet + no overflow; collapse shows views
+  ok((await page.locator("#c5-assistant .oaf-approval-dock").isVisible()), "builder: approval dock at the panel's foot");
+  // 8. mobile agent-use: bottom sheet with the same tabs + no overflow
   const m = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   await m.goto(base + "agent-use.html?state=needs-you&chrome=0&freeze=1");
   const r = await m.evaluate(() => {
     const d = document.getElementById("r1-dock").getBoundingClientRect();
-    const conv = document.querySelector("#r1-dock .oaf-dock__body").getBoundingClientRect();
-    return { top: Math.round(d.top), convH: Math.round(conv.height), views: getComputedStyle(document.querySelector(".oaf-canvas__views")).display };
+    const conv = [...document.querySelectorAll("#r1-dock .oaf-dock__body")].find((x) => x.getClientRects().length).getBoundingClientRect();
+    const tabs = [...document.querySelectorAll("#r1-dock [role=tab]")].filter((t) => t.getClientRects().length).length;
+    return { top: Math.round(d.top), convH: Math.round(conv.height), tabs, over: document.documentElement.scrollWidth - innerWidth };
   });
-  ok(r.convH / 844 >= 0.4, `mobile needs-you: conversation ${r.convH}px = ${Math.round((r.convH / 844) * 100)}% (sheet top ${r.top}, views ${r.views})`);
+  ok(r.convH >= 200 && r.tabs === 4 && r.over <= 0, `mobile needs-you: the sheet with 4 tabs, conversation ${r.convH}px (sheet top ${r.top}), no overflow`);
   await m.locator("#r1-dock [data-drawer-close]:visible").click();
-  ok((await m.locator(".oaf-canvas__views").isVisible()) && (await m.locator(".oaf-dock__handle").isVisible()), "closing the sheet brings the views back and leaves the handle bar");
+  ok((await m.locator(".oaf-dock__handle").isVisible()) && (await m.locator(".oaf-canvas__chip").isVisible()), "closing the sheet leaves the handle bar; the chip stays");
   await m.locator(".oaf-dock__handle").click();
   ok((await m.locator("#r1-dock").isVisible()), "the handle bar reopens the sheet");
-  // 8b. v1.8 mobile: the same container is the bottom sheet; a node (outline row) opens it on its field; Esc → the row
+  // 8b. mobile: a node (outline row) opens the sheet on its field; Esc → the row
   await m.goto(base + "agent-diagram.html?chrome=0");
-  const row = m.locator('.oaf-diagram-view__outline a[href="#c4-t-email"]').first();
+  const row = m.locator('.oaf-diagram-view__outline a[href="#c4-t-email"]:visible').first();
   await row.click();
   const sh = await m.evaluate(() => { const d = document.getElementById("d1-panel").getBoundingClientRect(); return { top: Math.round(d.top), bottom: Math.round(d.bottom), w: Math.round(d.width), active: document.activeElement.id }; });
   ok(sh.w >= 390 && sh.bottom >= 840 && sh.active === "c4-t-email", `mobile: node → bottom sheet on its field (${JSON.stringify(sh)})`);
   await m.keyboard.press("Escape");
   ok(await row.evaluate((e) => e === document.activeElement), "mobile: Esc → focus back on the outline row");
-  ok((await m.locator(".oaf-dock__handle").isVisible()) && (await m.locator(".oaf-dock__handle").textContent()).trim() === "Edit", "mobile: the handle bar names the last view (Edit)");
-  await m.locator('.oaf-canvas__views [data-drawer-view="d1-v-versions"]').first().click();
-  ok(await m.locator("#d1-v-versions").isVisible(), "mobile: Versions opens in the same sheet");
+  ok((await m.locator(".oaf-dock__handle").isVisible()) && (await m.locator(".oaf-dock__handle").textContent()).trim() === "Edit", "mobile: the handle bar names the last tab (Edit)");
+  await m.locator(".oaf-dock__handle").click();
+  await m.locator("#d1-tab-versions").click();
+  ok(await m.locator("#d1-v-versions").isVisible(), "mobile: Versions is a tab of the same sheet");
   // 9. v1.5: the diagram is centred in the visible canvas (canvas minus the open panel or drawer), +-3 px, drawer open or closed
   for (const w of [1440, 1920, 2560]) {
     await page.setViewportSize({ width: w, height: 900 });
@@ -269,7 +355,7 @@ try {
   ok(await page.getByText("Ran on v2 — current is v3").isVisible() && (await page.locator('#d1-v-run a[href*="state=versions"]').isVisible()), "run-trace: “Ran on v2 — current is v3” + link to that version");
   await page.goto(base + "agent-diagram.html?state=node-selected&chrome=0");
   await page.waitForTimeout(200);
-  ok(await page.locator("#c4-edit").getByText("side_effect: external").isVisible(), "node settings (the Edit form): one line on external effects (Needs approval)");
+  ok(await page.locator("#d1-v-edit").getByText("side_effect: external").isVisible(), "node settings (the Edit form): one line on external effects (Needs approval)");
   ok((await page.evaluate(() => document.body.innerText)).match(/Requires approval/) === null, "no “Requires approval” left");
   // 11. v1.9: edges (SVG paths, an arrowhead into every node, left to right), the selected node in every view, more air
   const edgeInfo = () => page.evaluate(() => {
@@ -405,19 +491,19 @@ try {
     await page.waitForTimeout(200);
     ok(!(await selInfo()).cur.length, `${u}: × clears the selection`);
     await page.locator("#" + n1).click();
-    await page.locator('.oaf-canvas__views [data-drawer-view$="-v-runs"]:visible').first().click();
+    await page.locator('.oaf-dock--drawer [role=tab][data-label="Runs"]').first().click();
     await page.waitForTimeout(200);
-    ok(!(await selInfo()).cur.length, `${u}: another view (Runs) clears the selection`);
+    ok(!(await selInfo()).cur.length, `${u}: another tab (Runs) clears the selection`);
   }
-  await page.goto(base + "agent-use.html?state=done&chrome=0&freeze=1");
+  await page.goto(base + "agent-use.html?state=done&role=viewer&chrome=0&freeze=1");
   await page.waitForTimeout(250);
-  await page.locator("#r1-n-search").click();
+  await page.locator("#r1v-n-search").click();
   await page.waitForTimeout(200);
   let su = await selInfo();
-  ok(su.cur.includes("r1-n-search"), "Use: the node whose details show is selected");
+  ok(su.cur.includes("r1v-n-search"), "Chat (viewer): the node whose details show is selected");
   await page.locator('#r1-dock .oaf-dock__back:visible').first().click();
   await page.waitForTimeout(200);
-  ok(!(await selInfo()).cur.length, "Use: back to the conversation clears it");
+  ok(!(await selInfo()).cur.length, "Chat (viewer): back to the conversation clears it");
   await page.goto(base + "agent-diagram.html?state=node-selected&chrome=0&freeze=1");
   await page.waitForTimeout(300);
   su = await selInfo();

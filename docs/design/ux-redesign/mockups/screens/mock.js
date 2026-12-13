@@ -18,7 +18,8 @@
  *   ?shell=expanded|rail|immersive  forces the shell mode (preview); otherwise the screen's data-shell, and for
  *                              expanded|rail the user's last choice (localStorage "oaf.shell")
  *   ?nav=open                  opens the overlay drawer (< 1024 px or immersive), for screenshots
- *   ?drawer=closed|wide        (v1.5) the chat drawer starts closed (its handle shows) or wide, for screenshots
+ *   ?drawer=closed|wide        (v1.5) the right panel starts closed (its ribbon shows) or wide, for screenshots
+ *   ?variant=<name>            (v1.11) one of the screen's design options (<meta name="oaf-variants">)
  *
  * Markup hooks
  *   <meta name="oaf-states" content="a b c">     states offered in the mockup bar (first = default)
@@ -57,30 +58,36 @@
  *   input[data-checked-states="a b"]             a radio/checkbox checked in those states (the option a state starts on)
  *   iframe[data-mock-backdrop]                   the page drawn behind a modal-state URL (new-agent.html over
  *                                                agents.html): gets ?chrome=0 plus the current theme and freeze
- *   .oaf-dock--drawer                            the ONE right container over the canvas, right edge (v1.5 drawer; v1.7
- *                                                tabs; v1.8 views). Non-modal. v1.8 removed the side dock (.oaf-dock
- *                                                without --drawer: collapse toggle, resize separator)
- *     [data-drawer-open="<id>"]                  opens/closes it (aria-expanded on every opener and the handle); on
- *                                                open focus goes to the current view's selected tab, [data-drawer-focus]
- *                                                or .oaf-dock__title
- *     [data-drawer-close]                        closes it; Esc inside it does too (not in a text field, no menu open);
- *                                                focus returns to the node that opened it (below), else the ribbon
- *     .oaf-dock__view                            (v1.8) one view of the container (Use, the draft, Runs, Versions, a
- *                                                run, a node's details), one shown at a time; [data-label] /
- *                                                [data-icon] name it on the ribbon; [data-parent="<view id>"] marks
- *                                                which bar item stays current (a run → Runs)
- *     [data-drawer-view="<view id>"]             (v1.8) on an opener (the bar's Use / Edit / Runs / Versions): opens the
- *                                                container on that view (closed → open on it; open on another view →
- *                                                switch; open on it → close); aria-current follows the view shown
- *     [data-drawer-show="<view id>"]             (v1.8) switches to that view inside the container (a back button)
- *     a[href="#<id inside the container>"]       (v1.7/v1.8) a diagram node: opens the container on the view and tab
- *                                                that hold the target, focuses its field (opens a <details>), marks it
+ *   .oaf-dock--drawer                            the ONE right panel over the canvas, right edge, full height (v1.5
+ *                                                drawer; v1.8 views; v1.11 tabs). Non-modal. Its head holds a
+ *                                                tablist (Chat · Edit · Runs · Versions; builder: Assistant · Edit):
+ *                                                [role=tab][aria-controls=<panel>] with a roving tabindex (arrows,
+ *                                                Home/End; hidden tabs, e.g. Edit and Versions for viewers, are
+ *                                                skipped, and a hidden selected tab hands over to the first shown)
+ *     .oaf-dock__panel[role=tabpanel]            one per tab, all mounted (each keeps its state); holds .oaf-dock__view
+ *                                                × n: its own view first, then its drill-ins (a run, a node's details)
+ *     [data-drawer-open="<id>"]                  the ribbon: opens it on the selected tab (focus to that tab);
+ *                                                aria-expanded on every opener and the ribbon. [data-drawer-tab="<tab
+ *                                                id>"] on an opener opens it on that tab
+ *     [role=tab][data-shortcut="KeyC"]           (v1.11) Alt+Shift+<key> (Option+Shift on a Mac) opens the panel on that
+ *                                                tab (C Chat, E Edit, R Runs, V Versions; builder A Assistant); never
+ *                                                inside a text field, a modal or the open nav. aria-keyshortcuts says it
+ *     [data-drawer-close]                        closes it; Esc inside it does too, from any tab (not in a text field,
+ *                                                no menu open); focus returns to the node that opened it, else the ribbon
+ *     [data-drawer-show="<view id>"]             switches to that view (a drill-in, or back to its tab's own view)
+ *     a[href="#<id inside the panel>"]           a diagram node: opens the panel on the tab and view that hold the
+ *                                                target, focuses its field (opens a <details>), marks it
  *                                                [data-node-target] and remembers the node: × / Esc return focus to it,
  *                                                and Esc works from that field too (not from a composer)
- *     [data-open-states="a b"] on the container  (v1.8) open in those states, on the .oaf-dock__view whose
+ *     [data-open-states="a b"] on the panel      open in those states, on the .oaf-dock__view whose
  *     [data-view-states="a"] on a view           data-view-states matches ([data-state-target="id"]: marked and scrolled
  *                                                into view); leaving them closes a state-driven view
  *     [data-drawer-size]                         wide <-> narrow (data-size="wide", aria-pressed), remembered ("oaf.drawer")
+ *     [data-remember="<key>"] > input[data-show]  (v1.11) the Chat target (Published vN | Draft): the checked radio's pane
+ *                                                (#id in data-show) shows, the others hide; remembered in localStorage
+ *                                                (not when a ?state= picks the target: data-checked-states). [data-target-pick="draft"] checks
+ *                                                it. [data-suggest="<tab id>"] shows when Chat is entered from that tab
+ *                                                (Edit) with Published chosen; it never switches by itself
  *   .oaf-diagram                                 (v1.9) gets an SVG edge layer (.oaf-diagram__edges, aria-hidden) drawn from its
  *                                                nodes' boxes, redrawn on resize: one path per edge, an arrowhead into
  *                                                the node: inputs -> agent -> capabilities, and (v1.10) agent -> output
@@ -107,16 +114,18 @@
  *   .cat-pair                                    (catalogue) shows the block in light and dark side by side
  *   [role=tab][data-tab-states="a b"]            (v1.7) the tab selected in those states (agent-edit: Try draft in
  *                                                ?state=try); otherwise tabs keep what the user picked
- *   [data-drawer-tab="<tab id>"]                 (v1.7) on a [data-drawer-open] opener: opens the container on that tab
- *                                                (closed → open on it; open on another tab → switch; open on it → close)
- *   .oaf-dock__handle [data-handle-label]        (v1.7) the ribbon's label (and [data-handle-icon]) follow what the
- *                                                container last showed: its view, or the draft's tab ("Edit" / "Try
- *                                                draft"). A handle written `hidden` (nothing shown yet) appears on
- *                                                the first open
+ *   .oaf-dock__handle [data-handle-label]        the ribbon's label (and [data-handle-icon]) follow the selected tab
+ *                                                (v1.11: named after the last tab; it reopens it). It shows from entry
+ *                                                (v1.11: the panel starts closed, and the ribbon is how to open it);
+ *                                                as the panel opens it leaves moving left ([data-leaving])
+ *   ?variant=<name> + <meta name="oaf-variants">  (v1.11) design options of one screen, first = the default:
+ *   data-variants="a -b"                         shown only in (or except in) those variants, like data-states;
+ *   data-look-by-variant="b:hidden-visually"     sets data-look per variant (the chip, visually hidden in ?variant=none)
  *
  * Motion (v1.7; TOKENS.md "motion", PATTERNS.md "Motion"). Nothing waits for an animation: state, focus and ARIA change
  * at once, then:
  *   leave(el)     a menu, sheet, dialog or scrim gets [data-leaving] (inert, CSS exit animation) and `hidden` after it
+ *   ribbon        (v1.11) the panel's ribbon leaves with the arriving panel ([data-leaving], moving left / up)
  *   ghost(el)     a tab panel or last-step line is hidden at once and a visual copy (.oaf-motion-ghost,
  *                 aria-hidden, inert) animates out where it was
  *   glide(fn)     FLIP: the diagram (and the tools island) glide from where they were to where a layout change put
@@ -177,6 +186,8 @@
     for (const n of [c, ...c.querySelectorAll("[id]")]) n.removeAttribute("id");
     for (const n of c.querySelectorAll("[role=status], [aria-live]")) { n.removeAttribute("role"); n.removeAttribute("aria-live"); }
     c.removeAttribute("data-states");
+    // v1.11: a cloned radio keeps its name and would take "checked" from the real group (the Chat target)
+    for (const n of c.querySelectorAll("input[name]")) n.removeAttribute("name");
     c.hidden = false;
     if (cls) c.classList.add(cls);
     wrap.append(c);
@@ -314,6 +325,7 @@
   const states = meta("oaf-states");
   const roles = meta("oaf-roles");
   const levels = meta("oaf-levels");
+  const variants = meta("oaf-variants"); // v1.11: design options of one screen (first = the recommended default)
   if (q.get("demo")) {
     q.set("play", "1");
     q.delete("state");
@@ -324,7 +336,8 @@
     return neg.length ? !neg.includes(value) : items.includes(value);
   };
   let tabState = null;
-  let drawerStates = () => {}; // v1.8: set by the right container section below
+  let drawerStates = () => {}; // v1.8: set by the right panel section below
+  let syncTargets = () => {}; // v1.11: set by the right panel section below (Chat target)
   let onStateEdges = () => {}; // v1.9: set by the diagram edges section below
   const edgeRuns = new Map(); // v1.9 diagram edges: diagram -> Map(edge key -> "run" | "live" | "failed")
   const hotNode = new Map(); // v1.9: diagram -> { hover, focus } slot keys
@@ -334,11 +347,13 @@
     const s = html.dataset.state ?? "";
     const r = html.dataset.role ?? "";
     const l = html.dataset.level ?? "";
-    for (const el of document.querySelectorAll("[data-states],[data-roles],[data-levels]")) {
+    const vr = html.dataset.variant ?? "";
+    for (const el of document.querySelectorAll("[data-states],[data-roles],[data-levels],[data-variants]")) {
       const okS = !el.dataset.states || match(el.dataset.states, s);
       const okR = !el.dataset.roles || match(el.dataset.roles, r);
       const okL = !el.dataset.levels || match(el.dataset.levels, l);
-      const show = okS && okR && okL;
+      const okV = !el.dataset.variants || match(el.dataset.variants, vr);
+      const show = okS && okR && okL && okV;
       const was = !el.hidden;
       if (!show && was && el.matches(".oaf-last-step__text > *")) ghost(el, "oaf-last-step__ghost");
       el.hidden = !show;
@@ -356,6 +371,18 @@
     }
     for (const el of document.querySelectorAll("details[data-open-levels]")) el.open = match(el.dataset.openLevels, l);
     for (const el of document.querySelectorAll("input[data-checked-states]")) el.checked = match(el.dataset.checkedStates, s);
+    // v1.11: data-look-by-variant="none:hidden-visually" sets data-look in that variant (the chip in ?variant=none)
+    for (const el of document.querySelectorAll("[data-look-by-variant]")) {
+      const hit = el.dataset.lookByVariant.split(/\s+/).map((x) => x.split(":")).find(([k]) => k === vr);
+      if (hit) el.dataset.look = hit[1];
+      else delete el.dataset.look;
+    }
+    // a tab hidden by the role or state (Edit and Versions for viewers) never stays selected: the first shown tab is
+    for (const list of document.querySelectorAll('[role="tablist"]')) {
+      const sel = list.querySelector('[role="tab"][aria-selected="true"]');
+      if (sel && sel.hidden) { const first = [...list.querySelectorAll('[role="tab"]')].find((t) => !t.hidden); if (first) selectTab(first, { focus: false }); }
+    }
+    syncTargets();
     onStateEdges();
   }
   function announce(el) {
@@ -370,6 +397,8 @@
   if (!html.dataset.state && states.length) html.dataset.state = states[0];
   if (q.get("role")) html.dataset.role = q.get("role");
   if (q.get("level")) html.dataset.level = q.get("level");
+  if (q.get("variant")) html.dataset.variant = q.get("variant");
+  if (!html.dataset.variant && variants.length) html.dataset.variant = variants[0];
   const named = q.get("demo") && document.querySelector(`meta[name="oaf-sequence-${CSS.escape(q.get("demo"))}"]`);
   const sequence = meta(named ? named.name : "oaf-sequence").map((p) => p.split(":")).map(([s, t]) => [s, Number(t)]);
   if (q.get("play") && sequence.length) html.dataset.state = sequence[0][0];
@@ -437,30 +466,29 @@
     }
   });
 
-  // ---- the right container (v1.5 drawer, v1.7 tabs, v1.8 views): .oaf-dock--drawer over the canvas; non-modal
+  // ---- the right panel (v1.5 drawer, v1.8 views, v1.11 ONE panel with tabs): .oaf-dock--drawer over the canvas;
+  // non-modal. head > [role=tablist] > [role=tab][aria-controls] (Chat · Edit · Runs · Versions; the builder:
+  // Assistant · Edit); content > .oaf-dock__panel[role=tabpanel] (all mounted: each tab keeps its state) >
+  // .oaf-dock__view × n (the tab's own view first, then the drill-ins it opened: a run, a node's details)
   const DRAWER_KEY = "oaf.drawer";
   const drawerOpener = new Map();
-  const nodeReturn = new Map(); // container id -> { node, view }: opened from a diagram node; × / Esc go back to it
+  const nodeReturn = new Map(); // panel id -> { node, view }: opened from a diagram node; × / Esc go back to it
   // function declarations: tab selection (selectTab → syncHandle) can run before this section, on the first apply()
   function shown(el) { return el.getClientRects().length > 0; }
-  function viewsOf(d) { return [...d.querySelectorAll(":scope > .oaf-dock__view")]; }
-  function currentView(d) { return viewsOf(d).find((v) => !v.hidden) ?? null; }
+  function tabsOf(d) { return [...d.querySelectorAll('[role="tablist"] [role="tab"]')]; }
+  function selectedTab(d) { return tabsOf(d).find((t) => t.getAttribute("aria-selected") === "true") ?? null; }
+  function tabOfPanel(p) { return document.querySelector(`[role="tab"][aria-controls="${p.id}"]`); }
+  function viewsIn(p) { return p ? [...p.querySelectorAll(":scope > .oaf-dock__view")] : []; }
+  function currentView(d) {
+    const t = selectedTab(d);
+    const p = t ? document.getElementById(t.getAttribute("aria-controls")) : d.querySelector(":scope > .oaf-dock__content");
+    return viewsIn(p).find((v) => !v.hidden) ?? null;
+  }
   function handleOf(d) { return document.querySelector(`.oaf-dock__handle[aria-controls="${d.id}"]`); }
   function returnNode(d) { const r = nodeReturn.get(d.id); return r && r.view === currentView(d) && r.node.isConnected && shown(r.node) ? r.node : null; }
   function syncDrawer(d) {
     const open = !d.hasAttribute("data-closed");
-    const v = currentView(d);
-    for (const b of document.querySelectorAll(`[data-drawer-open="${d.id}"]`)) {
-      const want = b.dataset.drawerView;
-      b.setAttribute("aria-expanded", String(open && (!want || (!!v && (v.id === want || v.dataset.parent === want)))));
-    }
-    // the bar marks the view the container shows (or last showed); nothing before it has shown anything
-    const pristine = !open && handleOf(d)?.hidden;
-    if (v)
-      for (const a of document.querySelectorAll(`.oaf-canvas__views [data-drawer-open="${d.id}"][data-drawer-view]`)) {
-        if (!pristine && (a.dataset.drawerView === v.id || a.dataset.drawerView === v.dataset.parent)) a.setAttribute("aria-current", "page");
-        else a.removeAttribute("aria-current");
-      }
+    for (const b of document.querySelectorAll(`[data-drawer-open="${d.id}"]`)) b.setAttribute("aria-expanded", String(open));
     const wide = d.dataset.size === "wide";
     for (const b of d.querySelectorAll("[data-drawer-size]")) {
       b.setAttribute("aria-pressed", String(wide));
@@ -470,46 +498,66 @@
     syncHandle(d);
     syncPicked(d);
   }
-  // the ribbon's label and icon follow what the container shows: the selected tab of the draft, else the view
+  // the ribbon's label and icon follow the selected tab (v1.11: named after the last tab, and it reopens it)
   function syncHandle(el) {
     const d = el?.closest?.(".oaf-dock--drawer");
     const h = d && handleOf(d);
-    if (!h) return;
-    const v = currentView(d) ?? d;
-    const tab = v.querySelector('[role="tab"][aria-selected="true"]');
-    if (!tab && v === d) return;
-    const text = tab ? tab.dataset.label ?? tab.textContent.trim() : v.dataset.label ?? v.querySelector(".oaf-dock__title")?.textContent.trim();
-    const iconName = tab ? tab.querySelector(".oaf-icon")?.dataset.icon : v.dataset.icon;
+    const tab = d && selectedTab(d);
+    if (!h || !tab) return;
     const label = h.querySelector("[data-handle-label]"), icon = h.querySelector("[data-handle-icon]");
-    if (label && text) label.textContent = text;
+    if (label) label.textContent = tab.dataset.label ?? tab.textContent.trim();
+    const iconName = tab.querySelector(".oaf-icon")?.dataset.icon;
     if (icon && iconName) icon.dataset.icon = iconName;
+    if (tab.getAttribute("aria-keyshortcuts")) h.setAttribute("aria-keyshortcuts", tab.getAttribute("aria-keyshortcuts"));
   }
+  // show a view: select the tab that holds it, then show it among its panel's views (a drill-in or back)
   function showView(d, v) {
-    if (!v || currentView(d) === v) return;
-    for (const x of viewsOf(d)) x.hidden = x !== v;
-    const t = v.querySelector(".oaf-dock__title");
-    if (t?.id) d.setAttribute("aria-labelledby", t.id);
+    if (!v) return;
+    const p = v.closest(".oaf-dock__panel");
+    const t = p && tabOfPanel(p);
+    if (t && t.getAttribute("aria-selected") !== "true") selectTab(t, { focus: false });
+    if (v.hidden) for (const x of viewsIn(p ?? v.parentElement)) x.hidden = x !== v;
     syncDrawer(d);
   }
-  const focusInto = (d) => {
-    const v = currentView(d) ?? d;
-    ([...v.querySelectorAll('[role="tab"][aria-selected="true"], [data-drawer-focus]')].find(shown) ?? v.querySelector(".oaf-dock__title"))?.focus();
+  // focus on open: the selected tab; inside a drill-in (a run, a node's details), its title
+  const focusInto = (d, { title = false } = {}) => {
+    const v = currentView(d);
+    const drill = v && v.previousElementSibling?.matches(".oaf-dock__view");
+    const tab = selectedTab(d);
+    if (!title && !drill && tab) return tab.focus();
+    ([...(v?.querySelectorAll("[data-drawer-focus]") ?? [])].find(shown) ?? v?.querySelector(".oaf-dock__title") ?? tab)?.focus();
   };
-  // Open: focus to the current view's selected tab (the last one used), else [data-drawer-focus], else the title.
-  // Closed by × or Esc: focus to the node that opened it (when it still shows that view), else the ribbon. Closed by an
-  // opener that toggles (Use, Assistant in the bar): focus stays on that opener.
+  // v1.11: the ribbon travels with its panel: it leaves moving left as the panel arrives ([data-leaving], CSS)
+  function ribbonLeave(h) {
+    const token = (h._leave = (h._leave ?? 0) + 1);
+    h.setAttribute("data-leaving", "");
+    h.inert = true;
+    setTimeout(() => { if (h._leave !== token) return; h.removeAttribute("data-leaving"); h.inert = false; }, animMs(h) + 20);
+  }
+  // Open: focus to the selected tab (the last one used). Closed by × or Esc: focus to the node that opened it (when it
+  // still shows that view), else the ribbon. Closed by an opener that toggles: focus stays on that opener.
   function setDrawer(d, open, { focus = true, opener = null } = {}) {
     if (open && opener) drawerOpener.set(d.id, opener);
     const back = open ? null : returnNode(d);
     if (!open) nodeReturn.delete(d.id);
-    if (open) { const h = handleOf(d); if (h) h.hidden = false; } // a ribbon only once something was shown
+    const h = handleOf(d);
+    const ribbonWasShown = !!h && shown(h);
+    if (h) { h.hidden = false; if (!open) { h._leave = (h._leave ?? 0) + 1; h.removeAttribute("data-leaving"); h.inert = false; } }
     glide(() => {
       d.toggleAttribute("data-closed", !open);
       syncDrawer(d);
     });
+    if (open && h && ribbonWasShown && motionOK()) ribbonLeave(h);
     if (!focus) return;
     if (open) focusInto(d);
-    else (back ?? handleOf(d))?.focus();
+    else (back ?? h)?.focus();
+  }
+  // open the panel on a tab (a shortcut, an opener with data-drawer-tab); already open: select it and focus it
+  function openTab(d, tab, { opener = null } = {}) {
+    const closed = d.hasAttribute("data-closed") || d.hidden;
+    if (tab.getAttribute("aria-selected") !== "true") selectTab(tab, { focus: false });
+    if (closed) setDrawer(d, true, { opener });
+    else tab.focus();
   }
   // a field a node opened: its block is marked, scrolled into view, and its first control focused
   const FIELD = 'input:not([type="hidden"]), select, textarea, button, a[href], [tabindex]:not([tabindex="-1"])';
@@ -529,24 +577,29 @@
     if (q.get("drawer") === "closed") d.setAttribute("data-closed", "");
     syncDrawer(d);
   }
-  // v1.8: states open the container on a view (agent-diagram node-selected, run-trace, viewer-node; agent-anatomy runs)
+  // v1.8: states open the panel on a view (agent-diagram node-selected, run-trace, viewer-node; agent-anatomy runs)
   let drawerState = null;
   drawerStates = (s) => {
     if (s === drawerState) return;
     drawerState = s;
     for (const d of document.querySelectorAll(".oaf-dock--drawer[data-open-states]")) {
-      const v = viewsOf(d).find((x) => x.dataset.viewStates && match(x.dataset.viewStates, s));
+      const v = [...d.querySelectorAll(".oaf-dock__view[data-view-states]")].find((x) => match(x.dataset.viewStates, s));
       if (v && match(d.dataset.openStates, s)) {
         showView(d, v);
         if (d.hasAttribute("data-closed")) setDrawer(d, true, { focus: false });
         const t = document.getElementById(v.dataset.stateTarget ?? "");
         if (t) requestAnimationFrame(() => markTarget(t, { focus: false }));
         if (t) pickNode(d, `#${t.id}`, { user: false }); // v1.10: marked by the state: selected look, static edges
-      } else if (!d.hasAttribute("data-closed") && currentView(d)?.dataset.viewStates) setDrawer(d, false, { focus: false });
+      } else if (!d.hasAttribute("data-closed") && currentView(d)?.dataset.viewStates) {
+        // leaving a state-driven view: back to its tab's own view, and closed
+        const root = viewsIn(currentView(d).parentElement)[0];
+        if (root && root !== currentView(d)) showView(d, root);
+        setDrawer(d, false, { focus: false });
+      }
     }
   };
   drawerStates(html.dataset.state ?? "");
-  // a link to something inside the container (a diagram node → its field or its details) opens it there first
+  // a link to something inside the panel (a diagram node → its field or its details) opens it there first
   document.addEventListener("click", (e) => {
     const a = e.target.closest('a[href^="#"]:not([href="#"])');
     const t = a && document.getElementById(decodeURIComponent(a.getAttribute("href").slice(1)));
@@ -556,7 +609,7 @@
     const v = t.closest(".oaf-dock__view");
     if (v && currentView(d) !== v) { nodeReturn.delete(d.id); showView(d, v); }
     const panel = t.closest('[role="tabpanel"]');
-    const tab = panel && document.querySelector(`[role="tab"][aria-controls="${panel.id}"]`);
+    const tab = panel && tabOfPanel(panel);
     if (tab && tab.getAttribute("aria-selected") !== "true") selectTab(tab, { focus: false });
     if (d.hasAttribute("data-closed")) setDrawer(d, true, { focus: false });
     if (a.closest(".oaf-diagram, .oaf-diagram-outline")) {
@@ -571,21 +624,9 @@
     const d = o && document.getElementById(o.dataset.drawerOpen);
     if (d) {
       e.preventDefault();
-      const closed = d.hasAttribute("data-closed") || d.hidden;
-      const view = o.dataset.drawerView && document.getElementById(o.dataset.drawerView);
       const tab = o.dataset.drawerTab && document.getElementById(o.dataset.drawerTab);
-      if (view && currentView(d) !== view) {
-        // the bar picks another view: switch (or open on it)
-        nodeReturn.delete(d.id);
-        showView(d, view);
-        if (tab) selectTab(tab, { focus: false });
-        if (closed) setDrawer(d, true, { opener: o });
-        else focusInto(d);
-        return;
-      }
-      if (tab && closed) selectTab(tab, { focus: false });
-      if (tab && !closed && tab.getAttribute("aria-selected") !== "true") { selectTab(tab); return; }
-      if (closed) setDrawer(d, true, { opener: o });
+      if (tab) { nodeReturn.delete(d.id); openTab(d, tab, { opener: o }); return; }
+      if (d.hasAttribute("data-closed") || d.hidden) setDrawer(d, true, { opener: o });
       else setDrawer(d, false, { focus: o.matches(".oaf-dock__handle") });
       return;
     }
@@ -597,7 +638,7 @@
       nodeReturn.delete(sd.id);
       showView(sd, sv);
       if (sd.hasAttribute("data-closed")) setDrawer(sd, true);
-      else focusInto(sd);
+      else focusInto(sd, { title: true });
       return;
     }
     const c = e.target.closest("[data-drawer-close]");
@@ -615,17 +656,63 @@
       glide(() => syncDrawer(zd));
     }
   });
-  // Esc closes the container (never switches tabs or views), not from a text field or with a menu open; when a node
-  // opened it, Esc also works from the node's field (not from a composer) and focus goes back to that node
+  // Esc closes the whole panel from any tab (never switches tabs or views), not from a text field or with a menu open;
+  // when a node opened it, Esc also works from the node's field (not from a composer) and focus goes back to the node
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || dialog || app?.dataset.nav === "open") return;
     const d = e.target.closest?.(".oaf-dock--drawer:not([data-closed])");
     if (!d || document.querySelector('[aria-haspopup="menu"][aria-expanded="true"]:not([data-mock-static])')) return;
-    if (e.target.matches("input, textarea, select") && !(returnNode(d) && !e.target.closest(".oaf-composer"))) return;
+    if (e.target.matches("input:not([type=radio]):not([type=checkbox]), textarea, select") && !(returnNode(d) && !e.target.closest(".oaf-composer"))) return;
     e.stopImmediatePropagation();
     e.preventDefault();
     setDrawer(d, false);
   }, true);
+  // v1.11 shortcuts: Alt+Shift+<letter> (Option+Shift on a Mac) opens the panel on that tab: C Chat, E Edit, R Runs,
+  // V Versions; the builder A Assistant. [role=tab][data-shortcut="KeyC"] + aria-keyshortcuts. Matched on the physical
+  // key (e.code), never inside a text field (so Option+Shift still types there), not with a modal or the nav open.
+  // Alt+Shift+letter is free in Chrome, Firefox, Safari and Edge on every OS and in NVDA, JAWS and VoiceOver (unlike
+  // Alt+digit, which switches browser tabs in Firefox on Linux, or Ctrl/Cmd+letter).
+  document.addEventListener("keydown", (e) => {
+    if (!e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey || !/^Key[A-Z]$/.test(e.code) || dialog || app?.dataset.nav === "open") return;
+    if (e.target.matches?.('input:not([type=radio]):not([type=checkbox]), textarea, select, [contenteditable=""], [contenteditable="true"]')) return;
+    const tab = [...document.querySelectorAll(`.oaf-dock--drawer [role="tab"][data-shortcut="${e.code}"]`)].find((t) => !t.hidden && !t.closest("[hidden]"));
+    if (!tab) return;
+    e.preventDefault();
+    const d = tab.closest(".oaf-dock--drawer");
+    nodeReturn.delete(d.id);
+    openTab(d, tab, { opener: document.activeElement });
+  });
+  // v1.11 Chat target: "Published vN | Draft" radios [data-show="<pane id>"] in a [data-remember="<key>"] group: the
+  // pane of the checked one shows (each target keeps its own conversation), the choice is remembered. A
+  // [data-suggest="<tab id>"] line appears when Chat is entered from that tab (Edit) while Published is chosen: it
+  // suggests Draft and never switches by itself
+  function syncTarget(g) {
+    for (const r of g.querySelectorAll("input[data-show]")) { const p = document.getElementById(r.dataset.show); if (p) p.hidden = !r.checked; }
+    const sug = g.closest(".oaf-dock__view")?.querySelector("[data-suggest]");
+    if (sug && g.querySelector('input[value="draft"]:checked')) sug.hidden = true;
+  }
+  syncTargets = () => { for (const g of document.querySelectorAll("[data-remember]")) syncTarget(g); };
+  for (const g of document.querySelectorAll("[data-remember]")) {
+    let saved = null;
+    try { saved = localStorage.getItem(g.dataset.remember); } catch {}
+    const r = saved && !(q.get("state") && g.querySelector("[data-checked-states]")) && g.querySelector(`input[data-show][value="${CSS.escape(saved)}"]`);
+    if (r) r.checked = true;
+    syncTarget(g);
+  }
+  document.addEventListener("change", (e) => {
+    const g = e.target.closest?.("[data-remember]");
+    if (!g || !e.target.matches("input[data-show]")) return;
+    try { localStorage.setItem(g.dataset.remember, e.target.value); } catch {}
+    syncTarget(g);
+  });
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-target-pick]");
+    const r = b && document.querySelector(`input[data-show][value="${CSS.escape(b.dataset.targetPick)}"]`);
+    if (!r) return;
+    r.checked = true;
+    r.dispatchEvent(new Event("change", { bubbles: true }));
+    r.focus();
+  });
 
   // ---- diagram edges (v1.9): one SVG path per edge, left to right, an arrowhead into every node. Inputs -> agent and
   // agent -> capabilities join adjacent stages through a bus in the middle of the gap; v1.10: the agent -> output edges
@@ -985,7 +1072,11 @@
       panel.hidden = !on;
     }
     slideIndicator(prev, tab);
-    syncHandle(list);
+    const d = list.closest(".oaf-dock--drawer");
+    if (d) syncDrawer(d); // the ribbon's name, the chosen node (cleared on another tab)
+    // v1.11: entering Chat from Edit while Published is chosen: the line that suggests Draft (never switches by itself)
+    const sug = document.getElementById(tab.getAttribute("aria-controls"))?.querySelector("[data-suggest]");
+    if (sug && prev && prev !== tab && prev.id === sug.dataset.suggest && !sug.closest(".oaf-dock__view")?.querySelector('input[value="draft"]:checked')) sug.hidden = false;
     if (focus) tab.focus();
   }
   document.addEventListener("keydown", (e) => {
@@ -1018,7 +1109,7 @@
     }
     const tab = e.target.closest?.('[role="tab"]');
     if (tab && ["ArrowRight", "ArrowLeft", "Home", "End"].includes(e.key)) {
-      const tabs = [...tab.closest('[role="tablist"]').querySelectorAll('[role="tab"]')];
+      const tabs = [...tab.closest('[role="tablist"]').querySelectorAll('[role="tab"]')].filter((t) => !t.hidden); // v1.11: absent tabs (viewers) are skipped
       const i = tabs.indexOf(tab);
       const next = e.key === "Home" ? tabs[0] : e.key === "End" ? tabs[tabs.length - 1] : tabs[(i + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length];
       selectTab(next);
@@ -1074,6 +1165,10 @@
       bar.append(label("Role"));
       bar.append(link("normal", { role: null }, !html.dataset.role));
       for (const r of roles) bar.append(link(r, { role: r }, html.dataset.role === r));
+    }
+    if (variants.length) {
+      bar.append(label("Variant"));
+      for (const v of variants) bar.append(link(v === variants[0] ? `${v} (default)` : v, { variant: v === variants[0] ? null : v }, html.dataset.variant === v));
     }
     if (levels.length) {
       bar.append(label("Level"));

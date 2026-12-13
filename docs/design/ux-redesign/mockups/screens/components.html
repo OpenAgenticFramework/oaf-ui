@@ -79,7 +79,7 @@
       <a class="oaf-link" href="#shell">Shell</a>
       <a class="oaf-link" href="#cajon">Drawer, rail and immersive</a>
       <a class="oaf-link" href="#pasos">Assistant steps</a>
-      <a class="oaf-link" href="#lienzo">Canvas: diagram and drawer</a>
+      <a class="oaf-link" href="#lienzo">Canvas: diagram, right panel and chip</a>
       <a class="oaf-link" href="#movimiento">Motion</a>
     </nav>
   </header>
@@ -107,7 +107,7 @@
         <p class="oaf-text-caption">Caption 12/16 · 5 s ago · ⌘⏎ Send</p>
         <p class="oaf-text-ui">UI 14/20 · Labels, controls, tables and navigation.</p>
         <p class="oaf-text-body">Body 16/24 · Messages, agent answers and prose.</p>
-        <p class="oaf-h2">Title 18/26 · Try draft</p>
+        <p class="oaf-h2">Title 18/26 · Chat on Draft</p>
         <p class="oaf-h1">Heading 22/28 · Daily news</p>
         <p class="oaf-h1 oaf-h1--display">Display 28/34 · Connect a provider</p>
       </div>
@@ -329,7 +329,7 @@
           <button class="oaf-tab" role="tab" type="button" id="t-cfg" aria-selected="false" aria-controls="p-cfg" tabindex="-1">Agent</button>
         </div>
         <div id="p-try" role="tabpanel" aria-labelledby="t-try" class="oaf-muted" style="padding-top: var(--oaf-space-stack-md)">Conversation with the assistant.</div>
-        <div id="p-cfg" role="tabpanel" aria-labelledby="t-cfg" class="oaf-muted" style="padding-top: var(--oaf-space-stack-md)" hidden>Try draft and agent settings.</div>
+        <div id="p-cfg" role="tabpanel" aria-labelledby="t-cfg" class="oaf-muted" style="padding-top: var(--oaf-space-stack-md)" hidden>Chat and agent settings.</div>
       </div>
     </div>
   </section>
@@ -617,7 +617,7 @@
 
   <!-- ================================================================ COMPOSER -->
   <section class="cat-section" id="compositor" aria-labelledby="h-comp">
-    <header><h2 class="oaf-h2" id="h-comp">Composer and approval panel</h2><p class="oaf-muted">The same component for “Try draft” and “Use”; the context label says which version the message goes to. ⌘/Ctrl+⏎ sends. Send is an ink icon button, never the screen’s primary action. While a run needs you, the approval panel stays pinned above the composer (desktop and mobile); the detail and the comment stay collapsed.</p></header>
+    <header><h2 class="oaf-h2" id="h-comp">Composer and approval panel</h2><p class="oaf-muted">The same component for Chat on Published and on Draft and for the assistant; the context label says where the message goes (“To: Published v3”, “To: Draft”), and the Draft composer has its own border (<code class="oaf-mono">--oaf-composer-border-draft</code>). ⌘/Ctrl+⏎ sends. Send is an ink icon button, never the screen’s primary action. While a run needs you, the approval panel stays pinned above the composer (desktop and mobile); the detail and the comment stay collapsed.</p></header>
     <div class="cat-pair">
       <div class="oaf-stack">
         <form class="oaf-composer" aria-label="Message the draft">
@@ -938,7 +938,7 @@
 
   <!-- ================================================================ CANVAS (v1.5): compact diagram + chat drawer -->
   <section class="cat-section" id="lienzo" aria-labelledby="h-canvas">
-    <header><h2 class="oaf-h2" id="h-canvas">Canvas: compact diagram, its edges and the right container (v1.5, v1.8, v1.9)</h2><p class="oaf-muted"><strong>Edges (v1.9):</strong> SVG paths, left to right, each ending in an arrowhead on the next node’s border, bending at a bus in the middle of a wider gap (<code class="oaf-mono">--oaf-diagram-link-gap</code> 64 px, 48 next to the container, 32 at 960–1279 px): inputs → agent → capabilities, and (v1.10) agent → output, which leaves the agent level with its name and goes around the capabilities column, over its title (capabilities only connect to the agent). Pointing at, focusing or choosing a node makes its edges flow slowly in the data direction while the others step back (v1.10: a node the page state marks as selected keeps its look, its edges stay still); a run draws the edges it took in step order and leaves the failed one red and still; idle edges never move; the flow pauses in a hidden tab and is a static stroke under reduced motion. Tokens <code class="oaf-mono">--oaf-diagram-edge-*</code>. The selected node keeps the selected look in Edit too (<code class="oaf-mono">aria-current="true"</code> on its link while its field or details show). <strong>Compact diagram:</strong> each node takes only the width its content needs, between 160 and 264 px (Agent, 304 px), and the text wraps at the maximum. Each column is as wide as its widest node and all its nodes take that width, so the connector stays straight; the diagram is centred on the canvas and always runs left to right, also next to a panel. <strong>The right container</strong> (<code class="oaf-mono">.oaf-dock--drawer</code>): v1.8, the ONLY panel of the agent page. Use, Edit | Try draft, Runs, Versions, a run and a node’s details are its views (<code class="oaf-mono">.oaf-dock__view</code>), picked by the floating bar; a node opens the Edit tab on its own field (<a class="oaf-link" href="agent-diagram.html?state=node-selected">see</a>) or, for viewers and in Use, its read-only details (<a class="oaf-link" href="agent-diagram.html?state=viewer-node">see</a>); Esc returns to the node. The side panel (resizable, collapsible) is retired. Also the builder’s assistant. It slides in from the right over the canvas, is narrow (440 px) or wide (640 px), closes with × or Esc (focus returns to the ribbon) and leaves a ribbon on the edge; v1.7: it is the ONE right container, so in Edit it holds the tabs “Edit | Try draft” and the ribbon reopens it on the last tab, named after it; the diagram stays centred in the space left free and the run keeps lighting up its nodes. It is not modal. Below 600 px it is a bottom sheet. One panel at a time: <a class="oaf-link" href="agent-use.html?state=working">Use</a> · <a class="oaf-link" href="agent-use.html?state=working&amp;drawer=closed">closed</a> · <a class="oaf-link" href="agent-use.html?state=done&amp;drawer=wide">wide</a> · <a class="oaf-link" href="agent-edit.html?state=try">Try draft</a> · <a class="oaf-link" href="builder.html">assistant</a>.</p></header>
+    <header><h2 class="oaf-h2" id="h-canvas">Canvas: compact diagram, its edges, the right panel and the identity chip (v1.5, v1.9, v1.11)</h2><p class="oaf-muted"><strong>Edges (v1.9):</strong> SVG paths, left to right, each ending in an arrowhead on the next node’s border, bending at a bus in the middle of a wider gap (<code class="oaf-mono">--oaf-diagram-link-gap</code> 64 px, 48 next to the container, 32 at 960–1279 px): inputs → agent → capabilities, and (v1.10) agent → output, which leaves the agent level with its name and goes around the capabilities column, over its title (capabilities only connect to the agent). Pointing at, focusing or choosing a node makes its edges flow slowly in the data direction while the others step back (v1.10: a node the page state marks as selected keeps its look, its edges stay still); a run draws the edges it took in step order and leaves the failed one red and still; idle edges never move; the flow pauses in a hidden tab and is a static stroke under reduced motion. Tokens <code class="oaf-mono">--oaf-diagram-edge-*</code>. The selected node keeps the selected look in Edit too (<code class="oaf-mono">aria-current="true"</code> on its link while its field or details show). <strong>Compact diagram:</strong> each node takes only the width its content needs, between 160 and 264 px (Agent, 304 px), and the text wraps at the maximum. Each column is as wide as its widest node and all its nodes take that width, so the connector stays straight; the diagram is centred on the canvas and always runs left to right, also next to a panel. <strong>The right panel</strong> (<code class="oaf-mono">.oaf-dock--drawer</code>): v1.11, the ONLY panel of the agent page, with tabs <strong>Chat · Edit · Runs · Versions</strong> (<code class="oaf-mono">.oaf-dock__tabs</code>, a real tablist: arrow keys, Home and End, roving tabindex; Alt+Shift+C / E / R / V open the panel on a tab). Every tab stays mounted and keeps its state; a tab’s drill-ins (a run, a node’s details) are its own <code class="oaf-mono">.oaf-dock__view</code>s with a back button. Chat replaces Use and Try draft: editors pick “Published v3 | Draft” at its top (remembered, never switched by itself; the Draft composer says “To: Draft” and has the border <code class="oaf-mono">--oaf-composer-border-draft</code>). A node opens Edit on its own field and stays selected (<a class="oaf-link" href="agent-diagram.html?state=node-selected">see</a>); for use-only viewers it opens its read-only details inside Chat (<a class="oaf-link" href="agent-diagram.html?state=viewer-node">see</a>); viewers have only Chat and Runs. × or Esc close the whole panel from any tab; focus returns to the node or the ribbon, which is named after the last tab and reopens it. It slides in from the right edge, moving left, and leaves moving right; narrow (440 px, icon + label tabs) or wide (640 px); 960–1279 px, 320 px with icon-only tabs (tooltip + accessible name). Entering an agent, it is closed. Not modal. Below 600 px it is a bottom sheet with the same tabs, rising from the bottom. The builder uses the same panel with Assistant · Edit. <strong>Identity chip</strong> (<code class="oaf-mono">.oaf-canvas__chip</code>, v1.11): the floating bar reduced to the page’s h1, status and version, autosave, the one primary (Publish) and ⋯; no back (the nav drawer and the browser), no view buttons (the tabs). Options <code class="oaf-mono">?variant=panel</code> and <code class="oaf-mono">?variant=none</code> on agent-edit and agent-diagram. One panel at a time: <a class="oaf-link" href="agent-use.html?state=working">Chat</a> · <a class="oaf-link" href="agent-use.html?state=working&amp;drawer=closed">closed</a> · <a class="oaf-link" href="agent-use.html?state=done&amp;drawer=wide">wide</a> · <a class="oaf-link" href="agent-edit.html?state=try">Chat on Draft</a> · <a class="oaf-link" href="builder.html">assistant</a>.</p></header>
     <div class="cat-pair cat-pair--stack">
       <div class="cat-item"><span class="cat-cap">.oaf-diagram · fit-content(node-width-max) columns, centred</span>
         <section class="oaf-diagram" aria-label="Sample diagram, compact">
@@ -1014,17 +1014,17 @@
         <span class="oaf-select-wrap"><select class="oaf-select" id="cat-motion-select"><option selected>Default model (gpt-x)</option><option>gpt-x-mini</option></select></span>
       </div>
       <div class="cat-motion-tabs">
-        <h3 class="oaf-h3">Container tabs</h3>
-        <div class="oaf-segmented" role="tablist" aria-label="Draft (sample)">
+        <h3 class="oaf-h3">Segmented tabs</h3>
+        <div class="oaf-segmented" role="tablist" aria-label="Sample">
           <button class="oaf-segmented__item" type="button" role="tab" id="cat-mt-edit" aria-controls="cat-mp-edit" aria-selected="true" tabindex="0"><span class="oaf-icon" data-icon="pencil" aria-hidden="true"></span>Edit</button>
-          <button class="oaf-segmented__item" type="button" role="tab" id="cat-mt-try" aria-controls="cat-mp-try" aria-selected="false" tabindex="-1"><span class="oaf-icon" data-icon="conversation" aria-hidden="true"></span>Try draft</button>
+          <button class="oaf-segmented__item" type="button" role="tab" id="cat-mt-try" aria-controls="cat-mp-try" aria-selected="false" tabindex="-1"><span class="oaf-icon" data-icon="conversation" aria-hidden="true"></span>Chat</button>
         </div>
         <div role="tabpanel" id="cat-mp-edit" aria-labelledby="cat-mt-edit"><p class="oaf-muted">The form. Arrow keys, Home and End move between tabs.</p></div>
-        <div role="tabpanel" id="cat-mp-try" aria-labelledby="cat-mt-try" hidden><p class="oaf-muted">The draft conversation, kept while you edit.</p></div>
+        <div role="tabpanel" id="cat-mp-try" aria-labelledby="cat-mt-try" hidden><p class="oaf-muted">The conversation, kept while you edit.</p></div>
       </div>
       <div>
-        <h3 class="oaf-h3">Container, ribbon and glide</h3>
-        <p class="oaf-muted"><a class="oaf-link" href="agent-edit.html">Open the draft editor</a>, close the container with × and reopen it from the ribbon.</p>
+        <h3 class="oaf-h3">Panel, ribbon and glide</h3>
+        <p class="oaf-muted"><a class="oaf-link" href="agent-edit.html">Open the draft editor</a>, close the panel with × (it leaves to the right, the ribbon arrives moving right) and reopen it from the ribbon (the panel arrives from the right, the ribbon leaves moving left).</p>
       </div>
     </div>
   </section>

@@ -17,7 +17,7 @@ export const between = (s, a, b, { incl = true, from = 0 } = {}) => {
 };
 
 // ---- page context: default state + all states (for hidden + data-status fill)
-export const ctx = { def: "", all: [], defRole: "" };
+export const ctx = { def: "", all: [], defRole: "", defVariant: "" };
 export const matchList = (list, v) => {
   const items = list.split(/\s+/).filter(Boolean);
   const neg = items.filter((i) => i.startsWith("-")).map((i) => i.slice(1));
@@ -25,6 +25,8 @@ export const matchList = (list, v) => {
 };
 export const vis = (states) => (states ? ` data-states="${states}"${matchList(states, ctx.def) ? "" : " hidden"}` : "");
 export const roles = (r) => (r ? ` data-roles="${r}"${matchList(r, ctx.defRole) ? "" : " hidden"}` : "");
+// v1.11: design options of one screen (?variant=, <meta name="oaf-variants">); the first is the default
+export const variants = (v) => (v ? ` data-variants="${v}"${matchList(v, ctx.defVariant) ? "" : " hidden"}` : "");
 export const ic = (n, md) => `<span class="oaf-icon${md ? " oaf-icon--md" : ""}" data-icon="${n}" aria-hidden="true"></span>`;
 export const step = (n, st) => `<span class="oaf-diagram__step"${vis(st)}><span class="oaf-sr-only">Step </span>${n}</span>`;
 export const badge = (tone, icon, text, st, outline) =>
@@ -208,31 +210,44 @@ ${after}
 </html>
 `;
 
-// ---- floating bar
-// views: [{ states, roles, current, panel, inView: { use|edit|runs|versions: view id }, tabs: { edit: tab id }, open,
-// noEdit }] one nav per group. v1.8: a view the page holds opens in the ONE right container (data-drawer-view); the
-// others are links to the page that holds it (in the product, one page). mock.js keeps aria-current on the view shown.
-const VIEWS = [
-  ["use", "agent-use.html", "conversation", "Use"],
-  ["edit", "agent-edit.html", "pencil", "Edit"],
-  ["runs", "agent-anatomy.html?state=runs", "runs", "Runs"],
-  ["versions", "agent-anatomy.html?state=versions", "versions", "Versions"],
-];
-export function views(groups, P) {
-  return groups
-    .map(
-      (g) => `
-        <nav class="oaf-segmented oaf-canvas__views" aria-label="Agent views"${vis(g.states)}${g.roles ? roles(g.roles) : ""}>${VIEWS.filter(([k]) => !(g.noEdit && k === "edit"))
-          .map(([k, href, icon, label]) => {
-            const v = g.inView?.[k];
-            const drawer = v ? ` data-drawer-open="${g.panel}" data-drawer-view="${v}" aria-controls="${g.panel}" aria-expanded="${!!g.open && g.current === k}"${g.tabs?.[k] ? ` data-drawer-tab="${g.tabs[k]}"` : ""}` : "";
-            return `
-          <a class="oaf-segmented__item" href="${href}"${g.current === k ? ' aria-current="page"' : ""}${drawer}${k === "edit" && !g.noEdit && !g.roles ? roles("-viewer") : ""}>${ic(icon)}${label}</a>`;
-          })
-          .join("")}
-        </nav>`,
-    )
-    .join("");
+// ---- v1.11 the identity chip (the floating bar reduced to it): the page header, top start, content-width.
+// h1 (name) + status/version badges · autosave + the one primary (Publish) · ⋯. No back button (the nav drawer and the
+// browser), no view switch (the panel's tabs). With `opts` (agent-diagram, agent-edit) it also writes the variants:
+//   chip (default, recommended)  everything in the chip
+//   panel                        the chip keeps name + status; autosave, Publish and ⋯ move to the panel head
+//   none                         no chrome on the canvas: the chip is visually hidden (its h1 stays for AT); name,
+//                                status, autosave, Publish and ⋯ all live in the panel head
+export function chip({ badges, end = "", more = "", opts = false }) {
+  const b = opts ? badges.replace(/<span class="oaf-badge/g, '<span data-variants="-none" class="oaf-badge') : badges;
+  return `
+        <!-- v1.11 identity chip (COMPONENTS.md § Canvas): the page header. The floating bar is gone: back = the nav drawer
+             (Agents) and the browser; the views are the right panel's tabs (Chat · Edit · Runs · Versions) -->
+        <header class="oaf-canvas__chip"${opts ? ' data-look-by-variant="none:hidden-visually"' : ""}>
+          <div class="oaf-canvas__title">
+            <h1 class="oaf-canvas__name">Daily news</h1>
+            ${b}
+          </div>${end ? `
+          <div class="oaf-canvas__end"${opts ? variants("chip") : ""}>${end}
+          </div>` : ""}${more ? `
+          <div class="oaf-canvas__more"${opts ? variants("chip") : ""}>${more}
+          </div>` : ""}
+        </header>`;
+}
+// the same identity, in the panel head (?variant=panel: autosave + Publish + ⋯; ?variant=none: + name and status).
+// ids are suffixed (-p) so the copy never repeats the chip's
+export function identityRow({ badges, end = "", more = "" }) {
+  const sfx = (h) => h.replace(/\b(id|aria-controls|aria-describedby|aria-labelledby)="([^"]+)"/g, (m, k, v) => `${k}="${v.split(" ").map((x) => x + "-p").join(" ")}"`);
+  return `
+            <div class="oaf-dock__identity"${variants("panel none")}>
+              <div class="oaf-canvas__title"${variants("none")}>
+                <span class="oaf-dock__name" aria-hidden="true">Daily news</span>
+                ${sfx(badges)}
+              </div>${end ? `
+              <div class="oaf-canvas__end">${sfx(end)}
+              </div>` : ""}${more ? `
+              <div class="oaf-canvas__more">${sfx(more)}
+              </div>` : ""}
+            </div>`;
 }
 
 export const AGENT_MENU = (id, { draft = false, viewer = false, open = false } = {}) => `
@@ -247,22 +262,6 @@ export const AGENT_MENU = (id, { draft = false, viewer = false, open = false } =
               <button class="oaf-menu__item oaf-menu__item--danger" role="menuitem" type="button">${ic("trash")}${draft ? "Delete draft" : "Delete"}</button>`}
             </div>
           </span>`;
-
-export function bar({ badges, viewsHtml, end = "", more, moreRaw }) {
-  return `
-        <!-- Floating bar (COMPONENTS.md § Canvas): back · name + status/version · views · status + the one primary · ⋯ -->
-        <header class="oaf-canvas__bar">
-          <a class="oaf-btn oaf-btn--ghost oaf-btn--icon" href="agents.html" aria-label="Back to Agents">${ic("arrow-left")}</a>
-          <div class="oaf-canvas__title">
-            <h1 class="oaf-canvas__name">Daily news</h1>
-            ${badges}
-          </div>${viewsHtml}
-          <div class="oaf-canvas__end">${end}</div>
-${moreRaw ?? `
-          <div class="oaf-canvas__more">${more}
-          </div>`}
-        </header>`;
-}
 
 export function stage({ P, title, live = false, tools = "", graph, outline }) {
   return `
@@ -295,55 +294,70 @@ export const LIST_SWITCH = (outlineState) =>
             <label class="oaf-switch-row oaf-diagram-view__as-list"><input class="oaf-switch" type="checkbox" role="switch">View as list</label>
             <label class="oaf-switch-row oaf-diagram-view__as-graph"><input class="oaf-switch" type="checkbox" role="switch">View diagram</label>`;
 
-// ---- the ONE right container (v1.5 drawer, v1.7 tabs, v1.8 views). Everything that opens beside the diagram is a view
-// of it: Use, the draft (tabs Edit | Try draft), Runs, Versions, a run, a node's read-only details.
-// c: { id, noun, closeHref, closed, pristine (no ribbon until it opens), openStates, current (view id), views: [view] }
-// view: { id, label, icon, title, titleId, titleSr, headExtra (the tablist), actions, back: { view, label, state },
-//   parent (bar view that stays current), viewStates, stateTarget, live, body, foot, panels: [{ id, tab, body, foot,
-//   live, selected }], bodyLabel }
-export function container(c) {
-  const cur = c.views.find((v) => v.id === c.current) ?? c.views[0];
-  const tools = `
+// ---- v1.11 the ONE right panel with tabs: Chat · Edit · Runs · Versions (team decision). Each tab is a tabpanel holding
+// its own view and the drill-ins it opens (Runs → a run; Chat → a node's details for viewers), all mounted so each tab
+// keeps its state. × / Esc close the whole panel from any tab; the ribbon is named after the last tab and reopens it.
+// c: { id, P, label, closed, openStates, identity, tabs: [tab] }
+// tab: { key, label, icon, key letter `shortcut`, attrs (data-states / data-roles), states (data-tab-states), selected,
+//        views: [view] }
+// view: { id, title, titleId, icon, back: { view, label, state }, viewStates, stateTarget, live, tools, body, foot, raw }
+//   the first view of a tab is its own (an sr-only h2); the others are drill-ins (a subhead: back · icon · h2)
+export const TAB_SHORTCUT = { chat: "C", edit: "E", runs: "R", versions: "V", assistant: "A" };
+export function panel(c) {
+  const sel = c.tabs.find((t) => t.selected) ?? c.tabs[0];
+  const actions = `
+              <div class="oaf-dock__actions">
                 <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm" type="button" data-drawer-size aria-pressed="false" aria-label="Wide panel">${ic("maximize")}</button>
-                <a class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm" href="${c.closeHref ?? "#"}" data-drawer-close aria-label="Close ${c.noun}" aria-keyshortcuts="Escape">${ic("x")}</a>`;
+                <a class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm" href="${c.closeHref ?? "#"}" data-drawer-close aria-label="Close panel" aria-keyshortcuts="Escape">${ic("x")}</a>
+              </div>`;
   const body = (b) => `${b.live ? `
-              <p class="oaf-sr-only" role="status" data-live></p>` : ""}
-              <div class="oaf-dock__body"${b.bodyLabel ? ` tabindex="0" aria-label="${b.bodyLabel}"` : ""}>${b.body}
-              </div>${b.foot ? `
-              <div class="oaf-dock__foot">${b.foot}
-              </div>` : ""}`;
-  const view = (v) => {
-    const back = v.back
-      ? `
-              <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm oaf-dock__back" type="button" data-drawer-show="${v.back.view}"${v.back.state ? ` data-set-state="${v.back.state}"` : ""} aria-label="Back to ${v.back.label}">${ic("arrow-left")}</button>`
-      : "";
+                <p class="oaf-sr-only" role="status" data-live></p>` : ""}${b.tools ? `
+                <div class="oaf-dock__body">
+                <div class="oaf-dock__tools">${b.tools}
+                </div>${b.body}
+                </div>` : `
+                <div class="oaf-dock__body">${b.body}
+                </div>`}${b.foot ? `
+                <div class="oaf-dock__foot">${b.foot}
+                </div>` : ""}`;
+  const view = (v, i) => {
     const attrs = [
-      v.label && ` data-label="${v.label}"`,
-      v.icon && ` data-icon="${v.icon}"`,
-      v.parent && ` data-parent="${v.parent}"`,
       v.viewStates && ` data-view-states="${v.viewStates}"`,
       v.stateTarget && ` data-state-target="${v.stateTarget}"`,
-      v.live && !v.panels && " data-live-scope",
-      v === cur ? "" : " hidden",
+      v.live && " data-live-scope",
+      i ? " hidden" : "",
     ].filter(Boolean).join("");
+    const head = i
+      ? `
+                <header class="oaf-dock__subhead">${v.back ? `
+                  <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm oaf-dock__back" type="button" data-drawer-show="${v.back.view}"${v.back.state ? ` data-set-state="${v.back.state}"` : ""} aria-label="Back to ${v.back.label}">${ic("arrow-left")}</button>` : ""}
+                  ${ic(v.icon)}
+                  <h2 class="oaf-dock__title" id="${v.titleId}" tabindex="-1">${v.title}</h2>
+                </header>`
+      : `
+                <h2 class="oaf-sr-only" id="${v.titleId}">${v.title}</h2>`;
     return `
-          <div class="oaf-dock__view" id="${v.id}"${attrs}>
-            <header class="oaf-dock__head">${back}
-              ${v.headExtra || v.back ? "" : ic(v.icon)}
-              <h2 class="oaf-dock__title${v.titleSr ? " oaf-sr-only" : ""}" id="${v.titleId}" tabindex="-1">${v.title}</h2>${v.headExtra ?? ""}
-              <div class="oaf-dock__actions">${v.actions ?? ""}${tools}
-              </div>
-            </header>
-            <div class="oaf-dock__content">${v.panels ? v.panels.map((p) => `
-              <div class="oaf-dock__panel" role="tabpanel" id="${p.id}" aria-labelledby="${p.tab}"${p.live ? " data-live-scope" : ""}${p.selected ? "" : " hidden"}>${body(p).replace(/\n {14}/g, "\n                ")}
-              </div>`).join("") : body(v)}
-            </div>
-          </div>`;
+              <div class="oaf-dock__view" id="${v.id}"${attrs}>${head}${v.raw ?? body(v)}
+              </div>`;
   };
-  const sel = cur.panels?.find((p) => p.selected);
-  const handle = sel ? { label: sel.tabLabel, icon: sel.tabIcon } : { label: cur.label, icon: cur.icon };
+  const tabEl = (t) => {
+    const on = t === sel;
+    const k = t.shortcut ?? TAB_SHORTCUT[t.key];
+    return `
+                <button class="oaf-tab" type="button" role="tab" id="${c.P}-tab-${t.key}" aria-controls="${c.P}-p-${t.key}" aria-selected="${on}" tabindex="${on ? 0 : -1}" data-label="${t.label}"${k ? ` data-shortcut="Key${k}" aria-keyshortcuts="Alt+Shift+${k}"` : ""}${t.states ? ` data-tab-states="${t.states}"` : ""}${t.attrs ?? ""}>${ic(t.icon)}<span class="oaf-tab__label">${t.label}</span></button>`;
+  };
+  const panelEl = (t) => `
+            <div class="oaf-dock__panel" role="tabpanel" id="${c.P}-p-${t.key}" aria-labelledby="${c.P}-tab-${t.key}"${t === sel ? "" : " hidden"}>${t.views.map(view).join("")}
+            </div>`;
+  const k = sel.shortcut ?? TAB_SHORTCUT[sel.key];
   return `
-        <section class="oaf-dock oaf-dock--drawer" id="${c.id}" aria-labelledby="${cur.titleId}"${c.closed ? " data-closed" : ""}${c.openStates ? ` data-open-states="${c.openStates}"` : ""}>${c.views.map(view).join("")}
+        <section class="oaf-dock oaf-dock--drawer" id="${c.id}" aria-label="${c.label}"${c.closed ? " data-closed" : ""}${c.openStates ? ` data-open-states="${c.openStates}"` : ""}>
+          <header class="oaf-dock__head">${c.identity ?? ""}
+            <div class="oaf-tabs oaf-dock__tabs" role="tablist" aria-label="${c.label}">${c.tabs.map(tabEl).join("")}
+            </div>${actions}
+          </header>
+          <div class="oaf-dock__content">${c.tabs.map(panelEl).join("")}
+          </div>
         </section>
-        <button class="oaf-dock__handle" type="button" data-drawer-open="${c.id}" aria-controls="${c.id}" aria-expanded="${!c.closed}"${c.pristine ? " hidden" : ""}><span class="oaf-icon" data-icon="${handle.icon}" data-handle-icon aria-hidden="true"></span><span data-handle-label>${handle.label}</span>${ic("chevron-left")}</button>`;
+        <button class="oaf-dock__handle" type="button" data-drawer-open="${c.id}" aria-controls="${c.id}" aria-expanded="${!c.closed}"${k ? ` aria-keyshortcuts="Alt+Shift+${k}"` : ""}><span class="oaf-icon" data-icon="${sel.icon}" data-handle-icon aria-hidden="true"></span><span data-handle-label>${sel.label}</span>${ic("chevron-left")}</button>`;
 }
