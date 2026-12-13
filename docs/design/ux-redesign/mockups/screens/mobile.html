@@ -1,0 +1,71 @@
+<!doctype html>
+<!--
+  R4 · mobile.html — the agent page (outline first, dock as a bottom sheet), R1 and C5 framed at 390 × 844 so they can be reviewed side by
+  side without resizing the browser (§3.5, §7). Each frame is the real screen with ?chrome=0. Opening each screen
+  in a 390 px window gives the same result.
+  Theme: dark by default (v1.5); ?theme=light switches to the light frames. The other theme's frames are display:none and loading="lazy",
+  so they never load. No script.
+-->
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mobile 390 px · OAF</title>
+  <link rel="stylesheet" href="../tokens/tokens.css">
+  <link rel="stylesheet" href="../components/components.css">
+  <script src="mock.js" defer></script>
+  <style>
+    /* layout only */
+    .r4-grid { display: flex; flex-wrap: wrap; gap: var(--oaf-space-stack-xl); align-items: flex-start; }
+    .r4-frame { display: flex; flex-direction: column; gap: var(--oaf-space-stack-sm); }
+    .r4-frame iframe {
+      display: block; max-width: 100%;
+      border: var(--oaf-border-width) solid var(--oaf-color-border);
+      border-radius: var(--oaf-radius-lg);
+      background: var(--oaf-color-bg-page);
+    }
+    [data-theme="dark"] .r4-light, [data-theme="light"] .r4-dark { display: none; }
+  </style>
+</head>
+<body>
+<main id="main" class="oaf-page oaf-page--split" tabindex="-1">
+  <header class="oaf-page-header">
+    <a class="oaf-page-header__back" href="../index.html"><span class="oaf-icon" data-icon="arrow-left" aria-hidden="true"></span>Gallery</a>
+    <div class="oaf-page-header__row">
+      <div class="oaf-page-header__title">
+        <h1 class="oaf-h1">Mobile · 390 px</h1>
+        <p class="oaf-muted">The agent at 390 px: its diagram as a list first (with “View diagram”); Use, Edit, Runs and Versions open as a bottom sheet that collapses to its header. R1 and C5 must be fully usable; a pending approval is answered in the fixed panel above the composer, not in another tab (§3.5, §4.5).</p>
+      </div>
+    </div>
+  </header>
+
+  <div class="r4-grid">
+    <figure class="r4-frame">
+      <figcaption><strong>On opening an agent</strong> <span class="oaf-muted">· the list first, “View diagram” close at hand</span></figcaption>
+      <iframe class="r4-light" title="Agent, diagram list, light" src="agent-diagram.html?chrome=0&amp;theme=light" width="390" height="844" loading="lazy"></iframe>
+      <iframe class="r4-dark" title="Agent, diagram list, dark" src="agent-diagram.html?chrome=0&amp;theme=dark" width="390" height="844" loading="lazy"></iframe>
+    </figure>
+    <figure class="r4-frame">
+      <figcaption><strong>R1 · Needs you</strong> <span class="oaf-muted">· conversation in a bottom sheet; approval above the composer</span></figcaption>
+      <iframe class="r4-light" title="Use, needs you, light" src="agent-use.html?state=needs-you&amp;chrome=0&amp;theme=light" width="390" height="844" loading="lazy"></iframe>
+      <iframe class="r4-dark" title="Use, needs you, dark" src="agent-use.html?state=needs-you&amp;chrome=0&amp;theme=dark" width="390" height="844" loading="lazy"></iframe>
+    </figure>
+    <figure class="r4-frame">
+      <figcaption><strong>R1 · Timeline</strong> <span class="oaf-muted">· §4.2 live (<a class="oaf-link" href="agent-use.html?demo=timeline">open</a>)</span></figcaption>
+      <iframe class="r4-light" title="Use, timeline, light" src="agent-use.html?demo=timeline&amp;chrome=0&amp;theme=light" width="390" height="844" loading="lazy"></iframe>
+      <iframe class="r4-dark" title="Use, timeline, dark" src="agent-use.html?demo=timeline&amp;chrome=0&amp;theme=dark" width="390" height="844" loading="lazy"></iframe>
+    </figure>
+    <figure class="r4-frame">
+      <figcaption><strong>R1 · Failed</strong> <span class="oaf-muted">· two-layer error</span></figcaption>
+      <iframe class="r4-light" title="Use, failed, light" src="agent-use.html?state=failed&amp;chrome=0&amp;theme=light" width="390" height="844" loading="lazy"></iframe>
+      <iframe class="r4-dark" title="Use, failed, dark" src="agent-use.html?state=failed&amp;chrome=0&amp;theme=dark" width="390" height="844" loading="lazy"></iframe>
+    </figure>
+    <figure class="r4-frame">
+      <figcaption><strong>C5 · Build with the assistant</strong> <span class="oaf-muted">· Needs you: publish version 1</span></figcaption>
+      <iframe class="r4-light" title="Build with the assistant, light" src="builder.html?chrome=0&amp;theme=light" width="390" height="844" loading="lazy"></iframe>
+      <iframe class="r4-dark" title="Build with the assistant, dark" src="builder.html?chrome=0&amp;theme=dark" width="390" height="844" loading="lazy"></iframe>
+    </figure>
+  </div>
+</main>
+</body>
+</html>

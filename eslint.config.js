@@ -9,7 +9,7 @@ import oaf from "./eslint-rules/oaf.js";
 
 export default tseslint.config(
   // `.vite` is Vite's dependency cache (bundled third-party code) when it lands beside the sources.
-  { ignores: ["dist", "dist-csp", "coverage", "playwright-report", "test-results", ".vite", "src/api/schema.d.ts"] },
+  { ignores: ["dist", "dist-csp", "coverage", "playwright-report", "test-results", ".vite", "src/api/schema.d.ts", "docs/design"] },
   {
     files: ["**/*.{ts,tsx,js}"],
     extends: [js.configs.recommended, ...tseslint.configs.recommended, reactHooks.configs.flat.recommended],
