@@ -15,8 +15,8 @@
  *    what an imported agent may reach before it exists), the service's password warning, and
  *    anything this install does not have.
  * 3. **the blanks**: one connection and one model per blank the file lists. The connection control
- *    is the Templates form's, which links to Connections when nothing fits
- *    (`shared/ConnectionChoice`).
+ *    offers the connections that fit and links to Connections when none does
+ *    (`./ConnectionChoice`, which says why it is no longer the Templates form's own control).
  * 4. **the drafts it made**, each a link, and that they still have to be published.
  *
  * **`missing` is not empty means the import will be refused**, so step 2 says so and offers no
@@ -39,7 +39,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
-import { ADD_CONNECTION_PATH, ConnectionChoice } from "../shared/ConnectionChoice";
+import { ADD_CONNECTION_PATH, ConnectionChoice } from "./ConnectionChoice";
 import { FileProblemMessage, Refusal } from "./Refusal";
 import {
   answersComplete,

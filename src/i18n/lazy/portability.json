@@ -96,7 +96,10 @@
       },
       "filter": "Narrow this list by name",
       "no_match": "No name here matches that.",
-      "more_than_read": "Only the first {count} of each are listed here. Narrow the list to find another."
+      "more_than_read": "Only the first {count} of each are listed here. Narrow the list to find another.",
+      "pick_account": "Choose one",
+      "no_account": "You have no account this blank can use.",
+      "add_account": "Add one in Connections"
     }
   },
   "es": {
@@ -196,7 +199,10 @@
       },
       "filter": "Filtrar esta lista por nombre",
       "no_match": "Ningún nombre de aquí coincide con eso.",
-      "more_than_read": "Aquí solo aparecen los primeros {count} de cada uno. Filtra la lista para encontrar otro."
+      "more_than_read": "Aquí solo aparecen los primeros {count} de cada uno. Filtra la lista para encontrar otro.",
+      "pick_account": "Elige una",
+      "no_account": "No tienes una cuenta que este blanco pueda usar.",
+      "add_account": "Agrega una en Conexiones"
     }
   }
 }
