@@ -4,7 +4,7 @@
 /**
  * **A person's own key for one outside service** (oaf-ui#78), pasted in a template's form. The template
  * says everything else the connection needs, so this makes it, lists its requests and tests it. One the
- * service refuses is removed again: nothing is left behind that looks ready and is not.
+ * service refuses is removed again, so it is not offered as if it worked.
  *
  * It stands inside the template's form, so it is not a form: Enter saves the key and not the template.
  */
