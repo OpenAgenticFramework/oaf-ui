@@ -14,7 +14,8 @@
  * - **The header's action row carries every action, in every state** (#597): Edit (when the draft
  *   is not being edited by this person), Change with the assistant, Unpublish (`stopWorkflow`),
  *   Copy and Delete. The lock's status box only informs. The versions, with the live one marked
- *   and roll back, are under the canvas (`WorkflowVersions`).
+ *   and roll back, are under the canvas (`WorkflowVersions`), and then what it remembers between
+ *   its runs, when it keeps anything (`WorkflowMemory`).
  * - **Somebody else's lock** shows "<name> is editing" over a read-only canvas that follows their
  *   saves (a 2–3 s poll), with **Take over** for whoever `listRoles` gives `workflow.lock_takeover`.
  *   A save refused for the lock (`workflow.locked`, `workflow.lock_not_held`) drops to that view; a
@@ -69,6 +70,7 @@ import { TargetConnections } from "../m05/TargetConnections";
 import { WorkflowTestRun } from "./WorkflowTestRun";
 import { Placement } from "../m15/placement";
 import { CopyWorkflow, DeleteWorkflow, StopWorkflow } from "./WorkflowActions";
+import { WorkflowMemory } from "./WorkflowMemory";
 import { WorkflowSettingsPanel } from "./WorkflowSettingsPanel";
 import { WorkflowTriggers } from "./WorkflowTriggers";
 import { WorkflowVersions } from "./WorkflowVersions";
@@ -311,6 +313,7 @@ export default function WorkflowEditor({
         />
       )}
       {!embedding && <WorkflowVersions workflow={workflow} />}
+      {!embedding && <WorkflowMemory workflowId={workflow.id} />}
     </Page>
   );
 }

@@ -103,6 +103,8 @@ export class FakeWorkflows {
   readonly rows: Omit<FakeWorkflow, "lock" | "problems">[] = [];
   readonly locks = new Map<string, Lock>();
   readonly versions = new Map<string, FakeWorkflowVersion[]>();
+  /** What a workflow keeps between its runs (oaf-api#112), by workflow id. */
+  readonly memory = new Map<string, Schemas["WorkflowMemoryEntry"][]>();
   /**
    * `last_test` per workflow (OpenAgenticFramework#628), only for the workflows a test plants one for:
    * those answer it, and their publish refuses `workflow.test_not_passed` unless it passed or a reason
@@ -347,7 +349,7 @@ export class FakeWorkflows {
     }
     const migrate = /^\/v1\/workflows\/([^/]+)\/versions\/(\d+)\/migrate$/.exec(path);
     if (migrate && req.method === "POST") return this.migrate(req, migrate[1], Number(migrate[2]));
-    const m = /^\/v1\/workflows\/([^/]+)(\/(copy|stop|rollback|lock|lock\/takeover|versions)|\/versions\/(\d+))?$/.exec(path);
+    const m = /^\/v1\/workflows\/([^/]+)(\/(copy|stop|rollback|lock|lock\/takeover|versions|memory)|\/versions\/(\d+))?$/.exec(path);
     if (!m) return null;
     const id = m[1];
     const sub = m[3] ?? (m[4] !== undefined ? "version" : "");
@@ -445,6 +447,13 @@ export class FakeWorkflows {
         return new Response(null, { status: 204 });
       }
       return null;
+    }
+    if (sub === "memory" && req.method === "GET") return h.json({ items: this.memory.get(id) ?? [] });
+    if (sub === "memory" && req.method === "DELETE") {
+      if (!this.can("workflow.edit")) return h.error(403, "auth.forbidden");
+      const key = req.query.get("key");
+      this.memory.set(id, key === null ? [] : (this.memory.get(id) ?? []).filter((e) => e.key !== key));
+      return new Response(null, { status: 204 });
     }
     if (sub === "versions" && req.method === "GET") {
       const rows = [...(this.versions.get(id) ?? [])].reverse().map(({ frozen: _frozen, ...summary }) => {

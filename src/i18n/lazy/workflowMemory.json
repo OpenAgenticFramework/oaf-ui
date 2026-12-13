@@ -1,0 +1,32 @@
+{
+  "en": {
+    "workflowMemory": {
+      "title": "What it remembers",
+      "about": "Text this workflow kept for its next runs. Clear it to start fresh.",
+      "list": "What this workflow remembers",
+      "characters": "{count} characters",
+      "from_run": "Saved by this run",
+      "clear": "Clear",
+      "clear_named": "Clear {key}",
+      "clear_all": "Clear all",
+      "clear_title": "Clear {key}?",
+      "clear_all_title": "Clear everything this workflow remembers?",
+      "clear_body": "The next run will not find it. This cannot be undone."
+    }
+  },
+  "es": {
+    "workflowMemory": {
+      "title": "Lo que recuerda",
+      "about": "Texto que este flujo guardó para sus próximas ejecuciones. Bórralo para empezar de cero.",
+      "list": "Lo que recuerda este flujo",
+      "characters": "{count} caracteres",
+      "from_run": "Guardado por esta ejecución",
+      "clear": "Borrar",
+      "clear_named": "Borrar {key}",
+      "clear_all": "Borrar todo",
+      "clear_title": "¿Borrar {key}?",
+      "clear_all_title": "¿Borrar todo lo que recuerda este flujo?",
+      "clear_body": "La próxima ejecución no lo encontrará. No se puede deshacer."
+    }
+  }
+}

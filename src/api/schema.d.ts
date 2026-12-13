@@ -2424,6 +2424,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/memory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Memory
+         * @description What this run's workflow or agent keeps under a key, from this run or an earlier one.
+         *     For a run only. ``found`` is false when nothing is kept there.
+         */
+        get: operations["readMemory"];
+        /**
+         * Save Memory
+         * @description Keep a text under a key for the next runs of this run's workflow or agent, in place of
+         *     what was there. For a run only.
+         */
+        put: operations["saveMemory"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/model-defaults": {
         parameters: {
             query?: never;
@@ -4597,6 +4623,30 @@ export interface paths {
          */
         post: operations["takeOverWorkflowLock"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{workflow_id}/memory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Workflow Memory
+         * @description Everything a workflow remembers between its runs, newest first.
+         */
+        get: operations["listWorkflowMemory"];
+        put?: never;
+        post?: never;
+        /**
+         * Clear Workflow Memory
+         * @description Make a workflow forget one key, or everything when no key is given.
+         */
+        delete: operations["clearWorkflowMemory"];
         options?: never;
         head?: never;
         patch?: never;
@@ -10544,6 +10594,23 @@ export interface components {
             url: string;
         };
         /**
+         * RememberedText
+         * @description ``readMemory``'s answer. Nothing kept under the key is an answer, not an error.
+         */
+        RememberedText: {
+            /** Found */
+            found: boolean;
+            /** Key */
+            key: string;
+            /** Saved At */
+            saved_at: string | null;
+            /**
+             * Text
+             * @description What was kept under the key, or an empty text.
+             */
+            text: string;
+        };
+        /**
          * ReplaceConnectionSecretRequest
          * @description ``replaceConnectionSecret``'s body: the new secret, **write-only**.
          */
@@ -11039,6 +11106,35 @@ export interface components {
             text: string;
             /** Thread Id */
             thread_id?: string | null;
+        };
+        /**
+         * SaveMemoryRequest
+         * @description ``saveMemory``: what the run's own workflow or agent shall remember under ``key``.
+         */
+        SaveMemoryRequest: {
+            /**
+             * Key
+             * @description The name the text is kept under, for example a page's address.
+             */
+            key: string;
+            /**
+             * Text
+             * @description The text to keep. It replaces whatever was kept under this key.
+             */
+            text: string;
+        };
+        /**
+         * SavedMemory
+         * @description ``saveMemory``'s answer.
+         */
+        SavedMemory: {
+            /** Key */
+            key: string;
+            /**
+             * Saved At
+             * Format: date-time
+             */
+            saved_at: string;
         };
         /**
          * ScheduleSpec
@@ -12766,6 +12862,42 @@ export interface components {
             edges?: components["schemas"]["Edge"][];
             /** Nodes */
             nodes?: components["schemas"]["Node"][];
+        };
+        /**
+         * WorkflowMemory
+         * @description ``listWorkflowMemory``'s answer: everything the workflow remembers, newest first.
+         */
+        WorkflowMemory: {
+            /** Items */
+            items: components["schemas"]["WorkflowMemoryEntry"][];
+        };
+        /**
+         * WorkflowMemoryEntry
+         * @description One thing a workflow remembers, as a person sees it.
+         */
+        WorkflowMemoryEntry: {
+            /**
+             * Characters
+             * @description The length of the whole text.
+             */
+            characters: number;
+            /** Key */
+            key: string;
+            /**
+             * Preview
+             * @description The start of the text.
+             */
+            preview: string;
+            /**
+             * Run Id
+             * @description The run that saved it.
+             */
+            run_id: string;
+            /**
+             * Saved At
+             * Format: date-time
+             */
+            saved_at: string;
         };
         /**
          * WorkflowNewerVersions
@@ -19695,6 +19827,89 @@ export interface operations {
             };
         };
     };
+    readMemory: {
+        parameters: {
+            query: {
+                /** @description The name the text is kept under, for example a page's address. */
+                key: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RememberedText"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    saveMemory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveMemoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedMemory"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getModelDefaults: {
         parameters: {
             query?: never;
@@ -25736,6 +25951,86 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Lock"];
                 };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listWorkflowMemory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflow_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowMemory"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    clearWorkflowMemory: {
+        parameters: {
+            query?: {
+                key?: string | null;
+            };
+            header?: never;
+            path: {
+                workflow_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
             422: {
