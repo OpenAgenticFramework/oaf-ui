@@ -16,7 +16,7 @@ export function Tooltip(props: { content: ReactNode; children: ReactNode } & Com
       <TooltipPrimitive.Portal>
         <TooltipPrimitive.Content
           sideOffset={4}
-          className={cn("z-50 rounded-md bg-fg px-2 py-1 text-xs text-page shadow-md data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0", className)}
+          className={cn("z-tooltip rounded-md bg-fg px-2 py-1 text-xs text-page shadow-popover data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0", className)}
           {...rest}
         >
           {content}

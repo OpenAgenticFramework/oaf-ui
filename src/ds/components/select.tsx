@@ -18,7 +18,7 @@ export function SelectTrigger({ className, children, ...props }: ComponentProps<
   return (
     <SelectPrimitive.Trigger
       className={cn(
-        "inline-flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-border-strong bg-surface px-3 text-sm text-fg data-[placeholder]:text-fg-muted [&>span]:min-w-0 [&>span]:truncate",
+        "inline-flex h-control-md w-full min-w-0 items-center justify-between gap-2 rounded-md border border-border-strong bg-surface px-inline-md text-sm text-fg data-[placeholder]:text-fg-muted [&>span]:min-w-0 [&>span]:truncate",
         className,
       )}
       {...props}
@@ -37,7 +37,7 @@ export function SelectContent({ className, children, position = "popper", ...pro
       <SelectPrimitive.Content
         position={position}
         className={cn(
-          "z-50 max-h-80 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-md border border-border bg-surface text-fg shadow-md data-[state=open]:animate-in data-[state=open]:fade-in-0",
+          "z-popover max-h-80 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-md border border-border bg-surface text-fg shadow-popover data-[state=open]:animate-in data-[state=open]:fade-in-0",
           className,
         )}
         sideOffset={4}
@@ -53,7 +53,7 @@ export function SelectItem({ className, children, ...props }: ComponentProps<typ
   return (
     <SelectPrimitive.Item
       className={cn(
-        "relative flex cursor-default select-none items-center rounded-sm py-1.5 pr-2 pl-8 text-sm outline-none data-[highlighted]:bg-surface-muted data-[disabled]:opacity-60",
+        "relative flex cursor-default select-none items-center rounded-sm py-1.5 pr-2 pl-8 text-sm outline-none data-[highlighted]:bg-surface-hover data-[disabled]:opacity-60",
         className,
       )}
       {...props}
