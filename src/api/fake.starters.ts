@@ -11,6 +11,7 @@ export interface StartersHost {
   json(body: unknown, status?: number): Response;
   error(status: number, code: string, details?: Record<string, unknown>): Response;
   draftWorkflow(name: string): string;
+  draftAgent(name: string): { id: string; name: string; state: string };
 }
 
 const both = (en: string, es: string) => ({ en, es });
@@ -76,6 +77,9 @@ export class FakeStarters {
   /** The next `useStarter` is refused with these details. */
   refuseNext: { field: string; reason: string } | null = null;
 
+  /** The agent the next `useStarter` finds already made, instead of making one. */
+  existing: { id: string; name: string; state: string } | null = null;
+
   constructor(private readonly host: StartersHost) {}
 
   route(req: { method: string; body: unknown }, path: string): Response | null {
@@ -93,6 +97,8 @@ export class FakeStarters {
     }
     const { values } = req.body as Schemas["UseStarterRequest"];
     const workflow_id = starter.kind === "workflow" ? h.draftWorkflow(String(values.name)) : null;
-    return h.json({ workflow_id, agent_ids: starter.slug === FAKE_LEADS.slug ? [] : ["agt_reader"] }, 201);
+    const agent = starter.slug === FAKE_LEADS.slug ? null : (this.existing ?? h.draftAgent(`${String(values.name)}: feed reader`));
+    const agents = agent ? [{ id: agent.id, name: agent.name, state: agent.state, reused: agent === this.existing }] : [];
+    return h.json({ workflow_id, agent_ids: agents.map((a) => a.id), agents }, 201);
   }
 }

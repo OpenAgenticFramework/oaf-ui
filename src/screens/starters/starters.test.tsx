@@ -70,10 +70,11 @@ test("Create waits for every required field, sends lists as lists, and ends on t
   await user.click(screen.getByRole("button", { name: "Create" }));
 
   const next = await screen.findByRole("status");
-  expect(within(next).getByRole("link", { name: "Open the agent" })).toHaveAttribute("href", "/agents/agt_reader");
+  const reader = fake.agents.at(-1)!;
+  expect(within(next).getByRole("link", { name: "Newsletter: feed reader" })).toHaveAttribute("href", `/agents/${reader.id}`);
+  expect(within(next).getByText("It is not published yet.")).toBeVisible();
   const made = fake.workflows.rows.at(-1)!;
   expect(made.name).toBe("Newsletter");
-  expect(within(next).getByRole("link", { name: "Open the workflow," })).toHaveAttribute("href", `/workflows/${made.id}`);
   const account = fake.connections.connections.find((c) => c.name === "News mailbox")!;
   expect(fake.requestsTo(USE, "POST")).toHaveLength(1);
   expect(fake.requestsTo(USE, "POST")[0].body).toEqual({
@@ -87,6 +88,43 @@ test("Create waits for every required field, sends lists as lists, and ends on t
       auto_send: false,
     },
   });
+
+  // One button publishes the agent and opens the workflow.
+  await user.click(within(next).getByRole("button", { name: "Publish the agent and open the workflow" }));
+  await waitFor(() => expect(window.location.pathname).toBe(`/workflows/${made.id}`));
+  expect(reader.state).toBe("published");
+  expect(fake.requestsTo(`/v1/agents/${reader.id}/lock`, "DELETE")).toHaveLength(1);
+});
+
+async function useNewsletter(fake: FakeApi) {
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <UseStarter slug="newsletter" />);
+  await fill(user);
+  await user.click(screen.getByRole("button", { name: "Create" }));
+  return { user, next: within(await screen.findByRole("status")) };
+}
+
+test("an agent that was there and is published is named, and the workflow is the only step", async () => {
+  const fake = withAccount();
+  const mine = fake.publishAgent({ name: "Old news: feed reader" });
+  fake.starters.existing = mine;
+  const { user, next } = await useNewsletter(fake);
+  expect(next.getByText("You already had this one, so it is used again. It is published.")).toBeVisible();
+  expect(next.queryByRole("button", { name: /Publish/ })).toBeNull();
+  await user.click(next.getByRole("button", { name: "Open the workflow" }));
+  expect(window.location.pathname).toBe(`/workflows/${fake.workflows.rows.at(-1)!.id}`);
+  expect(fake.requestsTo(`/v1/agents/${mine.id}/publish`, "POST")).toHaveLength(0);
+});
+
+test("an agent that cannot be published says why and stays on the page", async () => {
+  const fake = withAccount();
+  const { user, next } = await useNewsletter(fake);
+  const reader = fake.agents.at(-1)!;
+  fake.agents.splice(fake.agents.indexOf(reader), 1);
+  await user.click(next.getByRole("button", { name: "Publish the agent and open the workflow" }));
+  expect(await next.findByRole("alert")).toBeVisible();
+  expect(window.location.pathname).toBe("/");
+  expect(next.getByRole("button", { name: "Publish the agent and open the workflow" })).toBeEnabled();
 });
 
 test("a template that makes only an agent says what to do before publishing it", async () => {
@@ -94,7 +132,8 @@ test("a template that makes only an agent says what to do before publishing it",
   await renderSignedIn(new FakeApi(), () => <UseStarter slug="answers-from-documents" />);
   await user.click(await screen.findByRole("button", { name: "Create" }, SLOW));
   const next = await screen.findByRole("status");
-  expect(within(next).getAllByRole("listitem").map((l) => l.textContent)).toEqual(["Add your files under Knowledge first.", "Open the agent and publish it."]);
+  expect(within(next).getByText("Add your files under Knowledge first.")).toBeVisible();
+  expect(within(next).getAllByRole("button").map((b) => b.textContent)).toEqual(["Open the agent"]);
 });
 
 test("only accounts the template can use are offered", async () => {
@@ -150,7 +189,7 @@ test("the page and the request follow the language chosen here", async () => {
   await user.click(screen.getByRole("combobox", { name: "Cuenta de correo" }));
   await user.click(await screen.findByRole("option", { name: "News mailbox" }));
   await user.click(screen.getByRole("button", { name: "Crear" }));
-  expect(await screen.findByText("Está listo para revisar")).toBeVisible();
+  expect(await screen.findByText("Está listo para probar")).toBeVisible();
   expect(fake.requestsTo(USE, "POST")[0].headers.get("accept-language")).toBe("es");
 });
 
@@ -186,7 +225,8 @@ test("a template for an outside service asks for the key alone and makes the con
 
   await user.click(screen.getByRole("button", { name: "Create" }));
   const next = await screen.findByRole("status");
-  expect(within(next).getAllByRole("listitem").map((l) => l.textContent)).toEqual(["Open the workflow, test it, then publish it."]);
+  expect(within(next).queryAllByRole("listitem")).toEqual([]);
+  expect(within(next).getAllByRole("button").map((b) => b.textContent)).toEqual(["Open the workflow"]);
   expect(fake.requestsTo(LEADS_USE, "POST")[0].body).toEqual({ values: { name: "Lead finder", connection_id: made.id } });
 });
 

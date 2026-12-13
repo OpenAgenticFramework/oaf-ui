@@ -623,6 +623,7 @@ export class FakeApi {
     json: (body, status) => json(body, status),
     error: (status, code, details) => errorResponse(status, code, {}, details),
     draftWorkflow: (name) => this.workflows.draft(name).id,
+    draftAgent: (name) => this.draftAgent(name),
   });
   /**
    * The definition export and import (oaf-api#98). It reads the agents, workflows, connections,
