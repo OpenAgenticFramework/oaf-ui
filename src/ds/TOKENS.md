@@ -1,0 +1,191 @@
+# Tokens: which class to use
+
+For people and LLMs writing screens and components in `oaf-ui`. The values live in
+[`tokens.css`](./tokens.css); [`../index.css`](../index.css) turns them into Tailwind classes. Why each value is what it
+is (rationale, motion rules, diagram and panel anatomy): the mockups'
+[`TOKENS.md`](../../docs/design/ux-redesign/mockups/tokens/TOKENS.md).
+
+## Rules
+
+1. **Classes, not values.** Use the Tailwind classes below. No hex, `rgb()`, palette classes (`bg-red-500` does not
+   exist: the palette is off), `z-[60]`, `text-[11px]`, `duration-[250ms]` or other arbitrary values. `oaf/no-raw-colours`
+   fails the lint on colours.
+2. **Layers.** `--oaf-ref-*` is read only by `tokens.css`. Semantic tokens (`--oaf-color-*`, `--oaf-space-*`, ...) are
+   what classes map to. Component tokens (`--oaf-button-*`, `--oaf-diagram-*`, `--oaf-canvas-*`, `--oaf-shell-*`,
+   `--oaf-run-status-*`) are read only by that component. Plain CSS (like `canvas/canvas.css`) reads `var(--oaf-*)`
+   semantic or component tokens, never `ref`.
+3. **Missing a value?** Add a token to `tokens.css` (both themes if it is a colour), map it in `index.css`, list its
+   pairs in `contrast.ts`, document it here. Never write the value in place.
+4. **Colour never carries meaning alone.** Every status also has an icon and a word.
+5. **One accent.** `accent` is for the primary action, links, focus and the current item, and the Working state.
+   Never decoration, headings or illustrations.
+6. **Brand.** An installation may override only `--oaf-brand-accent`, `--oaf-brand-accent-dark`,
+   `--oaf-brand-radius-scale`, `--oaf-brand-font-sans`, `--oaf-brand-font-display`. Accent hover, selected fill,
+   selection and focus derive from the accent through `color-mix`.
+
+## Themes
+
+Dark is the default. Light is the root (`:root`); dark is the `dark` class on `<html>` (`theme.tsx`, which also offers
+light and "follow the system"). `index.html` starts with `class="dark"` so the first paint is dark. Write one class
+per role (`bg-surface`), never `dark:` overrides for colours: the token already changes. `dark:` is only for a
+structural difference between themes, which should be rare.
+
+## Colour
+
+Background classes (`bg-*`), and where they go:
+
+| Class | Use | Don't use for |
+|---|---|---|
+| `bg-page` | App background, main area | Inside cards or panels |
+| `bg-surface` | Cards, panels, inputs, dialogs, menus | Hover or selected fills |
+| `bg-subtle` | Quiet fills: table head, inline code, user bubble, skeleton | Anything that must look clickable at rest |
+| `bg-surface-hover` | `hover:` of ghost/secondary controls, rows, menu items | At rest |
+| `bg-surface-active` | `active:` (pressed) of neutral controls | Selection |
+| `bg-inset` | Recessed: code blocks, raw technical detail | Whole sections |
+| `bg-selected` | The current item: nav item, tab, option, row | Decoration or status |
+| `bg-disabled` | Disabled controls (with `text-fg-disabled`) | Read-only content |
+| `bg-overlay` | Scrim behind modal dialogs and sheets | Behind popovers and menus |
+| `bg-canvas` | The diagram / edit canvas ground | Anything else |
+| `bg-success-bg` `bg-warning-bg` `bg-danger-bg` `bg-info-bg` | Tint behind a banner or badge of that tone | Large areas |
+
+Text and icon classes (`text-*`, also `fill-*`/`stroke-*`):
+
+| Class | Use | Don't use for |
+|---|---|---|
+| `text-fg` | Default text and icons | On accent or danger fills |
+| `text-fg-muted` | Secondary text: hints, meta, inactive tabs, idle icons | The only copy of essential information |
+| `text-fg-subtle` | Placeholders, timestamps, keyboard hints | Body copy; on hover/active fills |
+| `text-fg-disabled` | Disabled controls only (contrast-exempt; add the reason) | Anything usable |
+| `text-fg-on-accent` | On `bg-accent` / `bg-accent-hover` | Anywhere else |
+| `text-fg-on-danger` | On `bg-danger` / `bg-danger-hover` | Anywhere else |
+| `text-accent` | Links, the current item's label | Headings, decoration |
+| `text-success` `text-warning` `text-danger` `text-info` | Outcome text and icons, with a word or icon | Primary actions (accent), validation before the person acted |
+
+Lines: `border-border` is decorative (card edges, dividers). `border-border-strong` marks a control a person must find
+(input, select, checkbox, composer; ≥ 3:1). `border-success-border` etc. edge a tinted banner. Focus:
+`outline-focus` / `ring-focus`, but the global `:focus-visible` rule already draws the ring (`focus-ring` utility for a
+wrapper).
+
+Fills that are actions: `bg-accent hover:bg-accent-hover text-fg-on-accent` (one primary action per region),
+`bg-danger hover:bg-danger-hover text-fg-on-danger` (destructive confirm).
+
+**Allowed pairings** are exactly the pairs in [`contrast.ts`](./contrast.ts) (`TEXT_PAIRS` ≥ 4.5:1, `NON_TEXT_PAIRS`
+≥ 3:1), checked in both themes by `pnpm check:contrast` and the unit test. In short:
+
+| On | Text | Icons, control edges (≥ 3:1) |
+|---|---|---|
+| `page`, `surface`, `subtle`, `canvas` | `fg`, `fg-muted`, `fg-subtle`, `accent`, `success/warning/danger/info` (not on canvas) | `border-strong`, `accent`, `focus`, status colours |
+| `surface-hover`, `inset`, `selected` | `fg`, `fg-muted` (`accent` on `selected`) | `border-strong` (not on `selected`), `focus` |
+| `surface-active` | `fg` only | — |
+| `accent`, `accent-hover` | `fg-on-accent` | — |
+| `danger`, `danger-hover` | `fg-on-danger` | — |
+| `success-bg` … `info-bg` | `fg`, `fg-muted`, the matching tone | the matching tone |
+| `fg` (inverted chip, tooltip) | `page`, `surface` | — |
+
+A pair that is not listed is not allowed: add it to `contrast.ts` and make it pass first.
+
+### Run and node status
+
+One vocabulary (mockups TOKENS.md §5). Each state has three colours: `run-<state>` (icon and line, ≥ 3:1), `run-<state>-bg`
+(fill), `run-<state>-fg` (text on that fill).
+
+| API state | Classes | Label | Tone |
+|---|---|---|---|
+| `queued` | `run-queued*` | Queued | neutral |
+| `starting` | `run-starting*` | Starting | neutral |
+| `running` | `run-running*` | Working | accent |
+| `waiting` | `run-waiting*` | Needs you | info |
+| `succeeded` | `run-succeeded*` | Done | success |
+| `failed` | `run-failed*` | Failed | danger |
+| `timed_out` | `run-timed-out*` | Timed out | warning |
+| `cancelled` | `run-cancelled*` | Cancelled | neutral |
+| (node) `skipped` | `run-skipped*` | Skipped | neutral, fill dimmed |
+
+The workflow node states keep their classes, which map onto the same tokens: `status-waiting` → queued,
+`status-running` → running, `status-done` → succeeded, `status-failed` → failed, `status-skipped` → skipped,
+`status-waiting_for_person` → waiting. Use `StatusBadge` rather than composing these by hand.
+
+Diagram lines (component use only): `stroke-diagram-link`, `-edge-dim`, `-edge-active`, `-edge-failed`, `-edge-passed`.
+QR codes: `bg-qr-light` / `fill-qr-dark`, black on white in both themes on purpose.
+
+## Space (4 px base)
+
+The numeric scale stays: `p-1` = 4 px, `gap-2` = 8 px, `p-4` = 16 px. Prefer the steps 1, 2, 3, 4, 6, 8, 12, 16; avoid
+`.5` steps in new code. Semantic names say why a space is there and are preferred in new components:
+
+| Class suffix | Value | Use |
+|---|---|---|
+| `inline-xs` / `-sm` / `-md` / `-lg` | 4 / 8 / 12 / 16 | Gaps on a line: icon–label, items in a group, control padding-x, unrelated groups |
+| `stack-xs` / `-sm` / `-md` / `-lg` / `-xl` / `-2xl` | 4 / 8 / 16 / 24 / 32 / 48 | Vertical: label–hint, label–control, between fields, panel sections, page sections, empty states |
+| `inset-sm` / `-md` / `-lg` | 8 / 16 / 24 | Padding: menus and compact rows, cards and banners, dialogs and panels |
+| `gutter` | 32 (16 on mobile/touch) | Page padding left and right |
+
+Examples: `gap-inline-sm`, `px-inline-md`, `space-y-stack-md`, `p-inset-lg`, `px-gutter`.
+
+## Type
+
+Six roles, each a size with its line height (one class sets both). Weights: `font-normal` (`font-regular`), `font-medium`,
+`font-semibold`; nothing else exists. Families: `font-sans` (all UI), `font-display` (h1/h2; set by the base layer),
+`font-mono` (code, ids, data only, never as a style).
+
+| Class | Size/line | Weight | Use | Don't use for |
+|---|---|---|---|---|
+| `text-caption` | 12/16 | regular, medium in badges | Badges, meta, timestamps | Body copy, anything essential |
+| `text-ui` | 14/20 | regular, medium for labels/buttons | **Default app text**: controls, labels, tables, nav | Long prose |
+| `text-body` | 16/24 | regular | Messages, agent answers, prose | Dense tables |
+| `text-title` | 18/26 | semibold | h2, dialog and panel titles | The page title |
+| `text-heading` | 22/28 | semibold | The page h1 (one per view) | Section titles |
+| `text-display` | 28/34 | semibold | h1 of first-use, empty and welcome views | Ordinary pages |
+
+Legacy aliases (existing screens; new code uses the role): `text-xs` = caption, `text-sm` = ui, `text-base` = body,
+`text-lg` = title, `text-xl` and `text-2xl` = heading. `text-3xl` and up do not exist.
+
+## Shape, depth, layers
+
+- Radius: `rounded-sm` 4 (badges, checkboxes, kbd), `rounded-md` 6 (buttons, inputs, menu items, tabs), `rounded-lg` 10
+  (cards, dialogs, panels, toasts), `rounded-pill` / `rounded-full` (pills, avatars). Bare `rounded` = sm. Scaled by
+  `--oaf-brand-radius-scale`.
+- Shadow: only floating layers. `shadow-popover` (menus, selects, popovers, tooltips), `shadow-dialog` (dialogs,
+  sheets), `shadow-toast`. Legacy `shadow`, `shadow-sm`, `shadow-md` = popover. Surfaces in the page are flat: a border,
+  no shadow.
+- Borders: 1 px (`border`); 2 px (`border-2`) only for a selected-tab indicator or current-step marker, and canvas
+  nodes.
+- z-index, never a number: `z-raised` (10, inside a component), `z-sticky` (100), `z-header` (200), `z-dropdown` (300,
+  in-page, not portalled), `z-overlay` (400, scrim), `z-dialog` (410), `z-popover` (420: menus, selects, popovers; they
+  are portalled and may open from a dialog), `z-toast` (500), `z-tooltip` (600).
+
+## Sizes and widths
+
+- Controls: `h-control-sm` / `-md` / `-lg` (28 / 36 / 44; sm and md become 44 on mobile and touch). Square icon buttons:
+  `size-control-md`. Minimum target: `min-h-target min-w-target` (24, 44 on touch). Header: `h-header` (56).
+- Icons: `size-icon-sm` (16, in controls and text) and `size-icon-md` (20, standalone). One linear set (lucide).
+- Widths (`max-w-*`, `w-*`): `dialog` 440, `sheet` / `form` 640, `content` 760 (default page column), `list` 1040,
+  `split` 1280, `prose` 68ch, `toast` 380, `sidebar` 232 (nav drawer), `rail` 56, and the right panel: `panel` 440
+  (narrow), `panel-wide` 640, `panel-tight` 336 (960–1279 px). Tailwind's `max-w-sm` … `max-w-7xl` still exist for
+  existing screens; new layouts use the names.
+- Breakpoints: `tablet:` ≥ 600 px, `desktop:` ≥ 960 px (the redesign's: mobile < 600, tablet < 960, desktop ≥ 960); the
+  shell docks its drawer at `lg:` (1024). Tailwind's `sm:`/`md:`/`lg:`/`xl:` still exist.
+
+## Motion
+
+Only to show a change of state or where something comes from or goes. Animate `transform` and `opacity` only.
+
+- Durations: `duration-fast` 120 (small exits, swaps), `duration-normal` 160 (menus enter; the default transition),
+  `duration-slow` 200, `duration-enter` 200 (panels, sheets, dialogs enter), `duration-exit` 140 (they leave: exit is
+  always faster), `duration-swap` 120 (tab content crossfade). Never above `duration-slow`; nothing loops except spinners
+  and skeletons. The numeric `duration-300` etc. still exist for existing screens; new code uses the names.
+- Easings: `ease-out` (entering), `ease-in` (leaving), `ease-in-out` (moving between two places).
+- `prefers-reduced-motion: reduce` collapses every duration token to 0 and a global rule cuts any other animation:
+  still write `motion-safe:` on decorative animations (`motion-safe:animate-spin`). No surface may rely on motion.
+- Component CSS may read `--oaf-motion-distance-sm/md` and `--oaf-motion-scale-from` (enter from 4/8 px, scale 0.96).
+
+## Focus
+
+The base layer draws a 2 px `focus` outline, 2 px offset, on every `:focus-visible`. Don't remove it
+(`outline-none` only where the component draws its own ring with `focus-ring` or `ring-focus`).
+
+## Changing a token
+
+Edit `tokens.css` (and the light and dark blocks together for a colour), then run `pnpm check:contrast`, `pnpm test
+src/ds`, and update this file. If you rename a class in `index.css`, keep the old one as an alias until no screen uses
+it, and update `cn.ts` if the class is not a Tailwind default shape (tailwind-merge must know it).
