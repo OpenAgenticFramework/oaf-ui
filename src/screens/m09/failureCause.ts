@@ -13,7 +13,8 @@
  * - **The step**: the failed step's node (the event's `node_id`, or the node its `run.step.started`
  *   named), else the `failed_node` / `failed_step` the run's own failure carries, else a step that was
  *   still open when the run ended (the box stopped under it).
- * - **The words**: the failed step's error message, else the run's failure error message, else the
+ * - **The words**: what a code step raised, from the end of its own traceback ("The code in this step
+ *   raised an error" alone sends nobody anywhere; oaf-ui#78), else the failed step's error message, else the run's failure error message, else the
  *   last log line. Text as it came, capped at `MAX_CAUSE_CHARS`; rendered as text, never markup.
  */
 import type { RunEvent } from "../../api/runs";
@@ -40,8 +41,17 @@ function errorParts(error: unknown): { code: string | null; message: string | nu
   return { code: null, message: null };
 }
 
+/** What a Python traceback ends on, after its indented frames. A `ValueError` is a message somebody wrote, so it stands alone. */
+function raised(log: string | undefined): string | null {
+  if (!log?.startsWith("Traceback (most recent call last)")) return null;
+  const lines = log.split("\n");
+  const frames = lines.reduce((at, line, i) => (line.startsWith("  ") ? i : at), -1);
+  return str(lines.slice(frames + 1).join("\n").trim().replace(/^ValueError: /, ""));
+}
+
 export function failureCause(events: readonly RunEvent[]): FailureCause | null {
   const nodeOfStep = new Map<string, string>();
+  const logOfStep = new Map<string, string>();
   const open = new Map<string, string>(); // step id -> node, steps started and not ended
   let failed: { node: string | null; code: string | null; message: string | null } | null = null;
   let runFailure: { node: string | null; code: string | null; message: string | null } | null = null;
@@ -67,12 +77,13 @@ export function failureCause(events: readonly RunEvent[]): FailureCause | null {
         if (p.will_retry === true) break;
         if (step) open.delete(step);
         const { code, message } = errorParts(p.error);
-        failed = { node: str(p.node_id) ?? (step ? (nodeOfStep.get(step) ?? null) : null), code, message };
+        failed = { node: str(p.node_id) ?? (step ? (nodeOfStep.get(step) ?? null) : null), code, message: (code === "step.code_error" && step ? raised(logOfStep.get(step)) : null) ?? message };
         break;
       }
       case "run.log.appended": {
         const line = str(p.line);
         if (line !== null) lastLog = line;
+        if (line !== null && step) logOfStep.set(step, line);
         break;
       }
       case "run.run.failed":

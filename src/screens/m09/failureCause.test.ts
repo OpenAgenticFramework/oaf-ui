@@ -37,3 +37,19 @@ test("nothing to say is null, and long words are capped", () => {
   const cause = failureCause([ev("run.log.appended", { line: "x".repeat(MAX_CAUSE_CHARS + 50) })]);
   expect(cause!.text!.length).toBe(MAX_CAUSE_CHARS + 1);
 });
+
+const FRAMES = 'Traceback (most recent call last):\n  File "<code node>", line 26, in run\n    value = run(x)\n            ^^^^^^\n';
+test.each([
+  ["ValueError: this city was not found: Nowhere\n", "this city was not found: Nowhere"],
+  ["KeyError: 'price'\n", "KeyError: 'price'"],
+  ["", "The code in this step raised an error."],
+])("a code step says what it raised: %j", (end, text) => {
+  const cause = failureCause([
+    ev("run.step.started", { step_id: "s1", node_id: "pages" }),
+    ev("run.log.appended", { step_id: "s0", line: "another step's" }),
+    ev("run.log.appended", { step_id: "s1", line: FRAMES + end }),
+    ev("run.step.failed", { step_id: "s1", error: { code: "step.code_error", message: "The code in this step raised an error." } }),
+    ev("run.run.failed", { reason: "step_failed" }),
+  ]);
+  expect(cause).toEqual({ node: "pages", code: "step.code_error", text });
+});
