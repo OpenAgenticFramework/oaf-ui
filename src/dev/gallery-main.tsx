@@ -657,6 +657,53 @@ if (spendLimit === "passed") fake.spendLimits = [{ period: "month", amount: "5.0
 if (spendLimit === "clear") fake.spendLimits = [{ period: "month", amount: "500.000000", currency: "USD" }];
 (window as unknown as { __oafUsageRows: FakeApi["usageRows"] }).__oafUsageRows = (groupBy, from, to) => fake.usageRows(groupBy, from, to);
 
+// ---- export and import of definitions (oaf-ui#73) ----------------------------------------------
+// `?portability` plants what a file has something to say about: a provider, the `http.get` tool, a
+// key, an agent ("Reader") with two allowed hosts, its own model, a knowledge file and a note, and a
+// workflow ("Digest") that calls that agent, calls the tool with the key, and holds a variable
+// somebody typed by hand. So the review has a dependency, a "left out" list and a password warning,
+// and the import has one connection blank and one model blank to fill.
+//
+// `window.__oafEmptyWorkspace()` deletes every agent and workflow and leaves the key, the provider
+// and the tool: **what the install importing the file looks like.** A browser test cannot have two
+// workspaces in one page, and this is the half that matters — the file carries no id, so an import
+// into an install that holds none of these is the thing the issue is done when.
+//
+// `window.__oafDefinitions()` answers what is in the workspace now, by name, with what each draft
+// ended up pointing at.
+if (params.has("portability")) {
+  const provider = fake.addProvider({ kind: "anthropic", name: "Anthropic here", status: "ok" });
+  fake.tools.push({ tool_id: "http.get", name: "Fetch a web page", description: "Reads one page.", effect: "read", source: "builtin", schema_version: 1, connection_kind: "http_api_key", general: false });
+  const key = fake.connections.plant({ name: "Billing API", kind: "http_api_key", status: "ok" });
+  const reader = fake.draftAgent("Reader");
+  reader.model = { provider_id: provider.id, model_name: "model-1" };
+  reader.allowed_hosts = ["billing.example.test", "docs.example.test"];
+  fake.plantKnowledge(reader.id, { name: "Handbook", tokens: 400 });
+  fake.plantNote(reader.id, "The customer prefers email.");
+  const digest = fake.workflows.draft("Digest", {
+    nodes: [
+      { id: "start", kind: { slug: "trigger.manual", version: 1 }, settings: {}, position: { x: 0, y: 0 }, mode: "all_items" },
+      { id: "ask", kind: { slug: "agent.published", version: 1 }, settings: { agent_id: reader.id }, position: { x: 260, y: 0 }, mode: "per_item" },
+      { id: "fetch", kind: { slug: "tool.call", version: 1 }, settings: { tool: { tool_id: "http.get", schema_version: 1 }, connection_id: key.id, args: { fields: { token: "'abc'" } } }, position: { x: 520, y: 0 }, mode: "per_item" },
+    ],
+    edges: [
+      { from_node: "start", from_port: "main", to_node: "ask", to_port: "main" },
+      { from_node: "ask", from_port: "main", to_node: "fetch", to_port: "main" },
+    ],
+  });
+  fake.workflows.row(digest.id)!.settings = { allowed_hosts: [], runner_labels: [], summary_only: false, vars: { api_key: "typed-by-hand" } };
+  fake.draftAgent("Lonely bot");
+  (window as unknown as { __oafEmptyWorkspace(): void }).__oafEmptyWorkspace = () => {
+    fake.agents.length = 0;
+    fake.workflows.rows.length = 0;
+  };
+  (window as unknown as { __oafDefinitions(): unknown }).__oafDefinitions = () => ({
+    agents: fake.agents.map((a) => ({ name: a.name, state: a.state, model: a.model, allowed_hosts: a.allowed_hosts, connections: a.connections })),
+    workflows: fake.workflows.rows.map((w) => ({ name: w.name, state: w.state, vars: w.settings.vars, nodes: (w.graph.nodes ?? []).map((n) => ({ id: n.id, settings: n.settings })) })),
+    connectionId: key.id,
+    providerId: provider.id,
+  });
+}
 // ---- connections (oaf-ui#13) --------------------------------------------------------------------
 // `?connections` plants the workspace's Google OAuth app, five connections (one working Gmail, one
 // untested GitHub token, one HTTP key that needs attention, an IMAP/SMTP mailbox that may enter the

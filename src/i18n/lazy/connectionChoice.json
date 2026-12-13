@@ -1,0 +1,16 @@
+{
+  "en": {
+    "connection_choice": {
+      "choose": "Choose one",
+      "none": "You have no account this can use.",
+      "add": "Add one in Connections"
+    }
+  },
+  "es": {
+    "connection_choice": {
+      "choose": "Elige una",
+      "none": "No tienes una cuenta que esto pueda usar.",
+      "add": "Agrega una en Conexiones"
+    }
+  }
+}

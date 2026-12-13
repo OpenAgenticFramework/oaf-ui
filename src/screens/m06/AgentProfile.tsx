@@ -97,6 +97,8 @@ const VersionsPanel = lazyRoute(() => import("./VersionsPanel"));
 const ChangeWithAssistantButton = lazyRoute(() => import("../m15/ChangeWithAssistant"));
 // Test and Publish (OpenAgenticFramework#643) load with the first page that offers them.
 const DraftActions = lazyRoute(() => import("./DraftActions"));
+// Export this one agent (oaf-ui#73): a link to the export screen, with the words it needs.
+const ExportOne = lazyRoute(() => import("../portability/ExportOne"));
 
 interface Loaded {
   agent: Agent;
@@ -487,6 +489,13 @@ export default function AgentProfile({
         {/* Unpublish, Copy and Delete wrap as one group at the row's end (OpenAgenticFramework#654):
             in Spanish the row is longer, and Delete had wrapped onto a line of its own. */}
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+          {/* Export needs the edit action, as the lists' own Export does: a file carries every
+              value a person typed into the agent, which is more than its page shows a reader. */}
+          {actions.has(AGENT_EDIT) && (
+            <Suspense fallback={null}>
+              <ExportOne kind="agent" id={agent.id} size="sm" />
+            </Suspense>
+          )}
           {published && actions.has(AGENT_STOP) && <StopAgent agent={agent} onStopped={reload} />}
           {published && actions.has(AGENT_COPY) && <CopyAgent agent={agent} />}
           {/* Not while somebody else is editing it: deleting a draft out from under its holder. */}

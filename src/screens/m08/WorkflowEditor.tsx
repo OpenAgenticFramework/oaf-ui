@@ -38,12 +38,15 @@
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, CheckCircle2, CircleAlert, FilePen, LoaderCircle, Pencil } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
 import { hasUnpublishedChanges } from "../../api/liveVersion";
 import { useApi, useMe, useMyActions } from "../../api/react";
+import { lazyRoute } from "../../lazyRoute";
+// Export this one workflow (oaf-ui#73): a link to the export screen, with the words it needs.
+const ExportOne = lazyRoute(() => import("../portability/ExportOne"));
 import { Button } from "../../ds/components/button";
 import { Canvas, OutlineDisclosure, addNode, kindOf, indexKinds, problemsFor, undisplay, useWorkflowDraft } from "../../ds/canvas";
 import type { CanvasTarget, GraphProblem, WorkflowGraph, WorkflowNode } from "../../ds/canvas/graph";
@@ -271,6 +274,13 @@ export default function WorkflowEditor({
               <span ref={setDraftActionsSlot} className="contents" />
               <ChangeWithAssistantButton target={{ kind: "workflow", id: workflow.id }} size="md" />
               {published && actions.has(WORKFLOW_PUBLISH) && <StopWorkflow workflow={workflow} onStopped={reread} />}
+              {/* Export (oaf-ui#73), gated like the workflows list's own: a file carries the
+                  variables and the tool arguments somebody typed, not only the graph. */}
+              {actions.has(WORKFLOW_EDIT) && (
+                <Suspense fallback={null}>
+                  <ExportOne kind="workflow" id={workflow.id} />
+                </Suspense>
+              )}
               {canEdit && <CopyWorkflow workflow={workflow} />}
               {actions.has(WORKFLOW_DELETE) && !heldByOther && <DeleteWorkflow workflow={workflow} />}
             </>

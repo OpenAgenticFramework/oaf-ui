@@ -49,6 +49,7 @@ import { AppShell } from "./shell/AppShell";
 import { activeItem, navItems } from "./shell/nav";
 import { PlaceholderPage } from "./shell/pages";
 import { redirect, usePath } from "./shell/router";
+import { AGENT_EXPORT_PATH, AGENT_IMPORT_PATH, WORKFLOW_EXPORT_PATH, WORKFLOW_IMPORT_PATH } from "./screens/portability/paths";
 import { lazyRoute } from "./lazyRoute";
 
 // The workflow screens carry the canvas (React Flow), which the rest of the app does not need: they
@@ -75,6 +76,12 @@ const Connections = lazyRoute(() => import("./screens/m05/Connections"));
 const People = lazyRoute(() => import("./screens/settings/People"));
 // Templates (oaf-ui#68): the ready-made workflows, and the form of one.
 const Templates = lazyRoute(() => import("./screens/starters/Templates"));
+// Export and import of agents and workflows (oaf-ui#73). Opened from the two lists and from one
+// agent's or workflow's own page, and nowhere else, so both screens load with their address — and
+// so does `ListActions`, the two buttons, because the agents list is in the first load and the
+// first load has about a kilobyte of its budget left.
+const ExportScreen = lazyRoute(() => import("./screens/portability/ExportScreen"));
+const ImportScreen = lazyRoute(() => import("./screens/portability/ImportScreen"));
 const ChangePassword = lazyRoute(() => import("./screens/m01/ChangePassword"));
 const SignUpPolicy = lazyRoute(() => import("./screens/operator/SignUpPolicy"));
 // Operator console → Email: opened rarely, so it loads with its route.
@@ -386,6 +393,12 @@ function SignedInPage({ path }: { path: string }) {
   // otherwise read "new" as an agent id.
   if (path === "/agents") return <AgentsList />;
   if (path === "/agents/new") return <TryAgent />;
+  // Export and import (oaf-ui#73), before the profile's pattern, which would read "export" as an
+  // agent id. `/agents/export/<id>` is the Export action on one agent's own page.
+  if (path === AGENT_EXPORT_PATH) return <ExportScreen area="agents" />;
+  if (path === AGENT_IMPORT_PATH) return <ImportScreen area="agents" />;
+  const exportingAgent = /^\/agents\/export\/([^/]+)$/.exec(path);
+  if (exportingAgent) return <ExportScreen area="agents" preselect={decodeURIComponent(exportingAgent[1])} />;
   // The agent builder (Phase 3 Task 8c): before the profile's pattern, which would read "build" as
   // an agent id.
   if (path === "/agents/build") return <AgentBuildStart />;
@@ -395,6 +408,11 @@ function SignedInPage({ path }: { path: string }) {
   if (agent) return <AgentProfile key={agent[1]} agentId={decodeURIComponent(agent[1])} extraTabs={AGENT_EXTRA_TABS} />;
   // Workflows (Phase 4 Task 6): the list, and one workflow in the editor.
   if (path === "/workflows") return <WorkflowList />;
+  // Export and import (oaf-ui#73), before the editor's pattern, as on the agents side.
+  if (path === WORKFLOW_EXPORT_PATH) return <ExportScreen area="workflows" />;
+  if (path === WORKFLOW_IMPORT_PATH) return <ImportScreen area="workflows" />;
+  const exportingWorkflow = /^\/workflows\/export\/([^/]+)$/.exec(path);
+  if (exportingWorkflow) return <ExportScreen area="workflows" preselect={decodeURIComponent(exportingWorkflow[1])} />;
   // The workflow builder (Phase 4 Task 8c): before the editor's pattern, which would read "build" as
   // a workflow id.
   if (path === "/workflows/build") return <WorkflowBuildStart />;
