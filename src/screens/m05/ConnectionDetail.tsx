@@ -32,7 +32,7 @@ import { ConnectionStatus, ENTERS_BOX, When, useMayManage } from "./parts";
 import { ConnectionError, KEY_NOT_CHECKED } from "./ConnectionError";
 import { ConnectionLimits } from "./ConnectionLimits";
 import { ConnectionUsers } from "./ConnectionUsers";
-import { hasNoRoute, takesLimits, type ConnectionLimit } from "./requestRules";
+import { cannotBeTested, hasNoRoute, takesLimits, type ConnectionLimit } from "./requestRules";
 import { CONNECTIONS_KEY, useConnectionKinds, type Connection } from "./data";
 
 export function ConnectionDetail({ connectionId, onClose, onRemoved }: { connectionId: string; onClose(): void; onRemoved(name: string): void }) {
@@ -171,7 +171,7 @@ function Detail({ connectionId, onRemoved }: { connectionId: string; onRemoved(n
       {saidAt === "top" && error && <ConnectionError error={error} />}
       {manage && (
         <div className="flex flex-wrap gap-2">
-          {!oauth && (
+          {!oauth && !cannotBeTested(connection.kind) && (
             <Button variant="secondary" disabled={busy} onClick={() => void test()}>
               <TestTube aria-hidden />
               {t("connections.detail.test")}
@@ -182,6 +182,7 @@ function Detail({ connectionId, onRemoved }: { connectionId: string; onRemoved(n
           </Button>
         </div>
       )}
+      {cannotBeTested(connection.kind) && <p className="text-sm text-fg-muted">{t("connection_form.saved_body")}</p>}
       {manage && <SecretHosts hosts={connection.secret_hosts} busy={busy} onSave={async (hosts) => (await patch({ secret_hosts: hosts }, "connections.detail.hosts_saved"))?.secret_hosts ?? null} />}
       {manage && takesLimits(connection.kind) && connection.limits && (
         <Block title={t("connection_limits.title")}>

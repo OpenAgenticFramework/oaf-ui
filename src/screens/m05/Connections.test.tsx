@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
+import { ConnectionDetail } from "./ConnectionDetail";
 import { ConnectionSetup } from "./ConnectionSetup";
 import Connections from "./Connections";
 
@@ -490,4 +491,16 @@ test("a_generic_web_api_shows_no_key_page", async () => {
   await renderSignedIn(new FakeApi(), () => <ConnectionSetup kind="http_api_key" onDone={vi.fn()} />);
   await screen.findByLabelText("API key");
   expect(screen.queryByRole("link", { name: /Get a key/ })).toBeNull();
+});
+
+test.each([
+  ["imap_smtp", false],
+  ["github_token", true],
+])("a saved %s connection offers its test: %s", async (kind, offered) => {
+  const fake = new FakeApi();
+  const { id } = fake.connections.plant({ name: "Planted", kind });
+  await renderSignedIn(fake, () => <ConnectionDetail connectionId={id} onClose={() => {}} onRemoved={() => {}} />);
+  expect(await screen.findByRole("button", { name: "Replace the key" })).toBeVisible();
+  expect(screen.queryAllByRole("button", { name: "Test" })).toHaveLength(offered ? 1 : 0);
+  expect(screen.queryAllByText("An email account cannot be tested here. The first message it sends will show whether it works.")).toHaveLength(offered ? 0 : 1);
 });
