@@ -140,6 +140,27 @@ test("a file this server cannot use is refused in plain words, not as a broken f
   await expect(page.getByRole("alert")).toContainText("upgraded");
 });
 
+test("Export on one agent's page, and on one workflow's, opens the screen with it already ticked", async ({ page }) => {
+  await visit(page, "/agents", "&theme=light");
+  await page.locator("#main").getByRole("link", { name: "Reader" }).click();
+  await expect(page.getByRole("heading", { name: "Reader" })).toBeVisible();
+  await page.getByRole("link", { name: "Export" }).click();
+
+  await expect(page.getByRole("heading", { name: "Export agents and workflows" })).toBeVisible();
+  await expect(page).toHaveURL(/\/agents\/export\/agt_/);
+  await expect(page.getByRole("checkbox", { name: /^Reader/ })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: /^Lonely bot/ })).not.toBeChecked();
+  await expect(page.getByText("Picked: 1 agents, 0 workflows.")).toBeVisible();
+
+  // The same action on a workflow, from the editor.
+  await visit(page, "/workflows", "&theme=light");
+  await page.locator("#main").getByRole("link", { name: "Digest" }).click();
+  await page.getByRole("link", { name: "Export" }).click();
+  await expect(page).toHaveURL(/\/workflows\/export\/wf_/);
+  await expect(page.getByRole("checkbox", { name: /^Digest/ })).toBeChecked();
+  await expect(page.getByText("Picked: 0 agents, 1 workflows.")).toBeVisible();
+});
+
 test("neither screen is offered to somebody who cannot create agents and workflows", async ({ page }) => {
   await visit(page, "/agents", "&role=viewer&theme=light");
   await expect(page.getByRole("heading", { name: "Agents" })).toBeVisible();

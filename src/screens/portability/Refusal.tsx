@@ -21,7 +21,7 @@ import { useState } from "react";
 import type { ApiErrorBody } from "../../api/errors";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
-import { refusalOf } from "./portability";
+import { refusalOf, type FileProblem } from "./portability";
 
 export function Refusal({ error }: { error: ApiErrorBody }) {
   const t = useT();
@@ -48,7 +48,7 @@ export function Refusal({ error }: { error: ApiErrorBody }) {
 }
 
 /** A problem with the chosen file: no request was made, so there is no code and no reference. */
-export function FileProblemMessage({ problem }: { problem: string }) {
+export function FileProblemMessage({ problem }: { problem: FileProblem }) {
   const t = useT();
   return (
     <div role="alert" className="flex items-start gap-2 rounded-md border border-danger bg-surface px-3 py-2 text-sm text-danger">

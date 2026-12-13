@@ -104,6 +104,28 @@ export default function ExportScreen({ area, preselect }: { area: Area; preselec
 
   const total = pickedAgents.length + pickedWorkflows.length;
   const reading = !agents.data || !workflows.data;
+  const agentSection = (
+    <PickSection
+      key="agents"
+      title={t("portability.agents")}
+      items={agents.data ?? []}
+      picked={pickedAgents}
+      onPicked={setPickedAgents}
+      filter={filter}
+      stateKey="agents.list"
+    />
+  );
+  const workflowSection = (
+    <PickSection
+      key="workflows"
+      title={t("portability.workflows")}
+      items={workflows.data ?? []}
+      picked={pickedWorkflows}
+      onPicked={setPickedWorkflows}
+      filter={filter}
+      stateKey="workflows.list"
+    />
+  );
   const empty = (agents.data?.length ?? 0) === 0 && (workflows.data?.length ?? 0) === 0;
   return (
     <Page>
@@ -126,30 +148,9 @@ export default function ExportScreen({ area, preselect }: { area: Area; preselec
             onChange={(e) => setFilter(e.target.value)}
             className="max-w-sm"
           />
-          {/* The section the screen was opened from comes first. */}
-          {(area === "agents" ? ["agents", "workflows"] : ["workflows", "agents"]).map((section) =>
-            section === "agents" ? (
-              <PickSection
-                key="agents"
-                title={t("portability.agents")}
-                items={agents.data ?? []}
-                picked={pickedAgents}
-                onPicked={setPickedAgents}
-                filter={filter}
-                stateKey="agents.list"
-              />
-            ) : (
-              <PickSection
-                key="workflows"
-                title={t("portability.workflows")}
-                items={workflows.data ?? []}
-                picked={pickedWorkflows}
-                onPicked={setPickedWorkflows}
-                filter={filter}
-                stateKey="workflows.list"
-              />
-            ),
-          )}
+          {/* The section the screen was opened from comes first; both are always pickable, so a
+              workflow's agent can be taken on its own and an agent can be added to a workflow. */}
+          {(area === "agents" ? [agentSection, workflowSection] : [workflowSection, agentSection]).map((section) => section)}
           <p className="text-sm text-fg-muted">{t("portability.picked", { agents: pickedAgents.length, workflows: pickedWorkflows.length })}</p>
           {error && <Refusal error={error} />}
           <Button className="w-fit" disabled={busy || total === 0} onClick={() => void asked()}>
@@ -243,11 +244,11 @@ function WhatGoesIn({ bundle, picked, onChange }: { bundle: DefinitionBundle; pi
   const leftOut = leftOutOf(bundle);
   const secrets = mayHoldSecretsOf(bundle);
   const blanks = { connections: (bundle.connections ?? []).length, models: (bundle.models ?? []).length };
-  const added_ = new Set([...added.agents, ...added.workflows]);
+  const cameAlong = new Set([...added.agents, ...added.workflows]);
   const row = (name: string) => (
     <li key={name} className="wrap-anywhere">
       {name}
-      {added_.has(name) && <span className="text-fg-muted"> — {t("portability.also_in")}</span>}
+      {cameAlong.has(name) && <span className="text-fg-muted"> — {t("portability.also_in")}</span>}
     </li>
   );
   return (
