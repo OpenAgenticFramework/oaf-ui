@@ -8,9 +8,12 @@
  * resource when somebody switches theme or language from the top bar — so sending the whole form
  * would let this screen put back a value the shell had just changed in another tab.
  *
- * Two things are deliberately absent. The **email** is shown and not editable: the published
- * document has no operation that changes it. **Two-factor enrolment** is not mentioned at all; its
- * screens are deferred with oaf-api#130, and a control that cannot work is worse than none.
+ * The **email** is shown and not editable: the published document has no operation that changes it.
+ *
+ * **Two-factor verification has a card and not a control.** Setting it up and removing it are a
+ * screen of their own (`/account/two-factor`, oaf-ui#56), loaded with its address: a QR code
+ * encoder, an enrolment and a removal are not things every first page load should carry for a
+ * screen most people open once.
  */
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -145,6 +148,14 @@ export default function Profile() {
           </Link>
         </h2>
         <p className="text-sm text-fg-muted">{t("auth.account.password_summary")}</p>
+      </section>
+      <section className="grid gap-1 rounded-lg border border-border bg-surface p-4" aria-labelledby="account-two-factor">
+        <h2 id="account-two-factor" className="text-base font-semibold">
+          <Link href="/account/two-factor" className="text-accent underline-offset-4 hover:underline">
+            {t("auth.account.two_factor_title")}
+          </Link>
+        </h2>
+        <p className="text-sm text-fg-muted">{t("auth.account.two_factor_summary")}</p>
       </section>
       <section className="grid gap-1 rounded-lg border border-border bg-surface p-4" aria-labelledby="account-notifications">
         <h2 id="account-notifications" className="text-base font-semibold">

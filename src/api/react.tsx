@@ -103,6 +103,21 @@ export function useSessionState(): SessionState {
   );
 }
 
+/**
+ * Whether this session has been refused for want of two-factor enrolment (`enrolmentRequired`).
+ *
+ * A hook rather than a read, because the answer arrives from a *refusal* and not from a render: the
+ * screen that is on when it lands is whichever one asked, and it has to be replaced by the enrolment
+ * screen without anybody navigating.
+ */
+export function useEnrolmentRequired(): boolean {
+  const session = useSessionHolder();
+  return useSyncExternalStore(
+    (cb) => session.subscribe(cb),
+    () => session.enrolmentRequired,
+  );
+}
+
 /** Throws the API error body so an error boundary (or the caller) can show it by `message_key`. */
 function unwrap<T>(result: { data?: T; error?: unknown }): T {
   if (result.data === undefined) throw result.error;

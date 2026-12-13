@@ -82,7 +82,9 @@
       "save": "Guardar",
       "saved": "Guardado",
       "password_title": "Cambiar contraseña",
-      "password_summary": "Cambia la contraseña con la que inicias sesión."
+      "password_summary": "Cambia la contraseña con la que inicias sesión.",
+      "two_factor_title": "Verificación en dos pasos",
+      "two_factor_summary": "Configura un código de una app de autenticación, o quítalo."
     },
     "invitation": {
       "title": "Uniéndote al espacio de trabajo",

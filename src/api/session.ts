@@ -19,7 +19,7 @@ export const SESSION_CHANNEL = "oaf-session";
 export type SessionState = "signed_out" | "signing_in" | "signed_in" | "refreshing" | "step_up" | "switching";
 
 export interface SessionEvent {
-  type: "state" | "switched" | "token";
+  type: "state" | "switched" | "token" | "enrolment";
   state: SessionState;
   /** A UI error code to tell the person about (`ui.session_expired`). */
   notice?: "ui.session_expired";
@@ -87,6 +87,11 @@ function verifierMissing(): ApiErrorBody {
 }
 
 const STEP_UP_REQUIRED = "auth.step_up_required";
+/**
+ * M01's refusal to a session that must enrol in two-factor before it may do anything else: the
+ * first admin mid-setup, and — since oaf-api#122 — a member of a workspace whose owner requires it.
+ */
+export const ENROLMENT_REQUIRED = "auth.two_factor_enrolment_required";
 const SESSION_AUTH_CALLS = new Set(["switch", "logout", "logout-all"]);
 const UNAUTHENTICATED = "auth.unauthenticated";
 
@@ -118,6 +123,7 @@ export class SessionHolder {
   /** The `attempt_id` of a login the service stopped for a second factor; see `pendingSecondFactor`. */
   #attempt: string | null = null;
   #stepUp: Promise<boolean> | null = null;
+  #enrolmentRequired = false;
   #prompter: StepUpPrompter | null = null;
   readonly #fetch: typeof fetch;
   readonly #locks: LockManagerLike | null;
@@ -147,6 +153,29 @@ export class SessionHolder {
 
   get state(): SessionState {
     return this.#state;
+  }
+
+  /**
+   * Whether this session has been answered `auth.two_factor_enrolment_required`.
+   *
+   * **It is read from a refusal and not from the profile**, because nothing the session may read
+   * says it. A member in this state is refused everything but their profile, the two enrolment
+   * calls, refresh and logout — so the workspace setting that put them here is one of the things
+   * they cannot read, and the only honest signal is the refusal itself.
+   *
+   * It is never unset by a later answer: a call that succeeds does not mean enrolment is no longer
+   * wanted (reading the profile always succeeds). `enrolled()` is what clears it, once a code has
+   * actually been confirmed, and a sign-out clears it with everything else.
+   */
+  get enrolmentRequired(): boolean {
+    return this.#enrolmentRequired;
+  }
+
+  /** Two-factor has been enrolled on this session: whatever was refused for want of it may be retried. */
+  enrolled(): void {
+    if (!this.#enrolmentRequired) return;
+    this.#enrolmentRequired = false;
+    this.#emit({ type: "enrolment" });
   }
 
   /**
@@ -241,6 +270,7 @@ export class SessionHolder {
       const response = await this.#send(request, used);
       if (response.ok || !this.#retryable(input.url)) return response;
       const code = await errorCodeOf(response);
+      if (code === ENROLMENT_REQUIRED) this.#noteEnrolmentRequired();
       let recovered = false;
       if (code === UNAUTHENTICATED && response.status === 401 && used !== null && !refreshed) {
         refreshed = true;
@@ -260,6 +290,12 @@ export class SessionHolder {
     for (const l of this.#listeners) l({ ...event, state: this.#state });
   }
 
+  #noteEnrolmentRequired(): void {
+    if (this.#enrolmentRequired) return;
+    this.#enrolmentRequired = true;
+    this.#emit({ type: "enrolment" });
+  }
+
   #setState(state: SessionState, notice?: SessionEvent["notice"]): void {
     this.#state = state;
     this.#emit({ type: "state", notice });
@@ -274,6 +310,9 @@ export class SessionHolder {
   #signOut(notice?: SessionEvent["notice"], broadcast = false): void {
     this.#token = null;
     this.#attempt = null;
+    // The refusal belonged to the session that is ending. Keeping it would meet the next person to
+    // sign in on this page with an enrolment screen their own session never asked for.
+    this.#enrolmentRequired = false;
     if (broadcast) this.#channel?.postMessage({ type: "signed_out" } satisfies ChannelMessage);
     this.#setState("signed_out", notice);
   }

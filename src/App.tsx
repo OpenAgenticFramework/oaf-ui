@@ -8,7 +8,7 @@ import { I18nextProvider } from "react-i18next";
 import { APPROVAL_PATH, takeApprovalLink } from "./api/approvalLink";
 import { createApiClient } from "./api/client";
 import { uiError, type ApiErrorBody } from "./api/errors";
-import { ApiProvider, useMe, useMyActions, useSession } from "./api/react";
+import { ApiProvider, useEnrolmentRequired, useMe, useMyActions, useSession } from "./api/react";
 import { SessionHolder, type FragmentLogin } from "./api/session";
 import { TooltipProvider } from "./ds/components/tooltip";
 import { ToastProvider } from "./ds/components/toast";
@@ -43,7 +43,6 @@ import NotificationChannels from "./screens/m13/NotificationChannels";
 import Usage, { USAGE_READ } from "./screens/m13/Usage";
 import AlertRules, { ALERT_READ } from "./screens/settings/AlertRules";
 import Workspace from "./screens/settings/Workspace";
-import SetupWizard from "./screens/setup/SetupWizard";
 import { takeSetupToken } from "./screens/setup/setup";
 import { AppShell } from "./shell/AppShell";
 import { activeItem, navItems } from "./shell/nav";
@@ -83,6 +82,19 @@ const Templates = lazyRoute(() => import("./screens/starters/Templates"));
 const ExportScreen = lazyRoute(() => import("./screens/portability/ExportScreen"));
 const ImportScreen = lazyRoute(() => import("./screens/portability/ImportScreen"));
 const ChangePassword = lazyRoute(() => import("./screens/m01/ChangePassword"));
+// Account -> Two-factor verification, and the enrolment a workspace that requires it walks a member
+// through (oaf-ui#56). Both carry the QR encoder and their own catalogue, so both load with their
+// moment rather than with every first page.
+const TwoFactor = lazyRoute(() => import("./screens/m01/TwoFactor"));
+const TwoFactorRequired = lazyRoute(() => import("./screens/m01/TwoFactorRequired"));
+/**
+ * The first-run wizard, reached at `/setup` and nowhere else, so it loads with that address
+ * (oaf-ui#107's shape). Measured: it takes the initial JavaScript from **299.7 KB to 295.7 KB
+ * gzip**, which is what pays for the two screens above rather than spending the budget's last
+ * kilobyte. Seven step screens and the operator recovery leave the first load with it; the setup
+ * words stay, because `en.json` and `es.json` are in the first load whatever imports them.
+ */
+const SetupWizard = lazyRoute(() => import("./screens/setup/SetupWizard"));
 const SignUpPolicy = lazyRoute(() => import("./screens/operator/SignUpPolicy"));
 // Operator console → Email: opened rarely, so it loads with its route.
 const EmailDelivery = lazyRoute(() => import("./screens/operator/EmailDelivery"));
@@ -264,7 +276,12 @@ export function Routes({ session, apiBaseUrl }: { session: SessionHolder; apiBas
   // sign-in: its first step has no session and its later steps act with the operator's. And
   // outside `AppShell`, because until the first admin confirms two-factor enrolment their session
   // cannot read the workspace the shell's top bar draws (M01's first-admin exception).
-  if (path === "/setup") return <SetupWizard />;
+  if (path === "/setup")
+    return (
+      <Suspense fallback={<p className="p-8 text-fg-muted">{t("shell.loading")}</p>}>
+        <SetupWizard />
+      </Suspense>
+    );
   // Before the signed-out branch: a login waiting on a second-factor code is not a session, so the
   // holder is signed out while the challenge is on screen.
   if (path === CALLBACK_PATH) return <CallbackRoute login={login} signedIn={state === "signed_in"} />;
@@ -280,14 +297,24 @@ export function Routes({ session, apiBaseUrl }: { session: SessionHolder; apiBas
 }
 
 /**
- * Keeps the first admin out of the shell until two-factor enrolment is done (M01's first-admin
- * exception). Their session is refused everything the shell reads, so on any path but `/setup` the
- * shell would show a refusal whose only offer is a retry that is refused again. Instead every path
- * sends them into the wizard, which is where enrolment is finished.
+ * Keeps a session that has to enrol in two-factor out of the shell, for the two reasons there are.
  *
- * Reached by more than typing the root address: the handoff after `createFirstAdmin` can fail, and
- * the way back from that is signing in with the new account's password — which lands on `/sign-in`
- * signed in, and from here on `/setup`.
+ * **The first admin** (M01's first-admin exception). Their session is refused everything the shell
+ * reads, so on any path but `/setup` the shell would show a refusal whose only offer is a retry that
+ * is refused again. Instead every path sends them into the wizard, which is where enrolment is
+ * finished. Reached by more than typing the root address: the handoff after `createFirstAdmin` can
+ * fail, and the way back from that is signing in with the new account's password — which lands on
+ * `/sign-in` signed in, and from here on `/setup`.
+ *
+ * **A member of a workspace that requires two-factor** (oaf-api#122, oaf-ui#56). Nothing they may
+ * read says so — the workspace setting is one of the things they are refused — so the signal is the
+ * refusal itself, which the holder keeps and this gate watches. The first refusal is therefore a
+ * call the shell already made: it is answered, the gate re-renders, and the enrolment screen
+ * replaces the shell without anybody navigating.
+ *
+ * **The operator's branch is read first**, because an operator who is not enrolled is refused the
+ * same way and `/setup` is where their enrolment is. Both branches at once would otherwise show them
+ * a member's screen, which cannot record the setup step their install is waiting on.
  */
 function EnrolmentGate({ children }: { children: ReactNode }) {
   const t = useT();
@@ -302,9 +329,13 @@ function EnrolmentGate({ children }: { children: ReactNode }) {
 
 function MeGate({ children }: { children: ReactNode }) {
   const me = useMe();
-  // Enrolled, or not the installation operator: the first-admin exception does not apply.
-  if (me.two_factor_enrolled || !me.is_operator) return children;
-  return <SetupGate />;
+  const enrolmentRequired = useEnrolmentRequired();
+  // The installation operator's own exception, whose enrolment lives in the wizard.
+  if (!me.two_factor_enrolled && me.is_operator) return <SetupGate />;
+  // A member this workspace asks to enrol. The refusal outlives nothing: once a code is confirmed
+  // the screen tells the holder, and this gate stops standing in the way on the same render.
+  if (!me.two_factor_enrolled && enrolmentRequired) return <TwoFactorRequired />;
+  return children;
 }
 
 /**
@@ -363,6 +394,8 @@ function SignedInPage({ path }: { path: string }) {
 
   if (path === "/account") return <Profile />;
   if (path === "/account/password") return <ChangePassword />;
+  // Account -> Two-factor verification (oaf-ui#56): enrol, and remove.
+  if (path === "/account/two-factor") return <TwoFactor />;
   // Account → My notifications (Task 7d): the person's own Mattermost channels.
   if (path === "/account/notifications") return <NotificationChannels />;
   // The areas whose screens have landed. The rest still answer with their placeholder, which is
