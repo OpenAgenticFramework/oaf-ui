@@ -34,6 +34,16 @@ export function hasNoRoute(kind: string): boolean {
   return kind === "http_basic";
 }
 
+/** Where a person gets their key, for a service with one place to get it. */
+const KEY_PAGES: Readonly<Record<string, string>> = {
+  serpapi: "https://serpapi.com/manage-api-key",
+  yt2txt: "https://yt2txt.com",
+};
+
+export function keyPage(kind: string): string | undefined {
+  return Object.hasOwn(KEY_PAGES, kind) ? KEY_PAGES[kind] : undefined;
+}
+
 /** A mailbox or mail relay: there is no request that tests it, so its first message is its test. */
 export function cannotBeTested(kind: string): boolean {
   return kind === "imap_smtp";

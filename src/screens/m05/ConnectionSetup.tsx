@@ -42,7 +42,7 @@ import connectionWords from "../../i18n/lazy/connectionForm.json";
 import { ConnectionError, KEY_NOT_CHECKED } from "./ConnectionError";
 import { ConnectionLimits } from "./ConnectionLimits";
 import { ConnectionUsers } from "./ConnectionUsers";
-import { admitsNothing, cannotBeTested, hasNoRoute, takesLimits, type ConnectionLimit } from "./requestRules";
+import { admitsNothing, cannotBeTested, hasNoRoute, keyPage, takesLimits, type ConnectionLimit } from "./requestRules";
 import { CONNECTIONS_KEY, OAUTH_DONE_PATH, httpsUrl, secretFieldsOf, settingFieldsOf, useConnectionKinds, type Connection, type SecretField, type SettingField } from "./data";
 
 addCatalogue(connectionWords);
@@ -359,6 +359,12 @@ export function ConnectionSetup({ kind: kindName, connection: existing, onDone, 
     <Section box={box}>
       {title(existing ? (oauth ? "connections.setup.reconnect_title" : "connections.setup.replace_title") : "connections.setup.title", { name: existing?.name ?? t(`connections.kind.${kind.kind}`) })}
       <p className="text-sm text-fg-muted">{t(oauth ? "connections.setup.oauth_body" : "connections.setup.key_body")}</p>
+      {keyPage(kind.kind) && (
+        <a className="inline-flex w-fit items-center gap-1 text-sm text-accent underline underline-offset-4" href={keyPage(kind.kind)} target="_blank" rel="noopener noreferrer">
+          <ExternalLink aria-hidden className="size-4" />
+          {t("connections.setup.get_key", { service: t(`connections.kind.${kind.kind}`) })}
+        </a>
+      )}
       {!existing && kind.setup_needed && kind.setup_needed.length > 0 && (
         <div role="note" data-testid="connection-setup-needed" className="grid gap-1 rounded-md border border-border bg-surface-muted p-3 text-sm text-fg">
           <p className="font-semibold">{t("connection_form.setup_needed.title")}</p>

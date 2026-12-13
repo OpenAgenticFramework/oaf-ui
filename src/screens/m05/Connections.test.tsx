@@ -466,3 +466,28 @@ test("a new key for a connection whose requests are set offers no Test again, si
   expect(screen.queryByRole("button", { name: "Test again" })).toBeNull();
   expect(screen.queryByRole("heading", { name: "What it may be used for" })).toBeNull();
 });
+
+test.each([
+  ["serpapi", "SerpApi (Google search)", "https://serpapi.com/manage-api-key"],
+  ["yt2txt", "yt2txt (YouTube transcripts)", "https://yt2txt.com"],
+])("%s_asks_only_for_its_key_and_says_where_to_get_one", async (kind, name, page) => {
+  const fake = new FakeApi();
+  const done = vi.fn();
+  await renderSignedIn(fake, () => <ConnectionSetup kind={kind} onDone={done} />);
+  const user = userEvent.setup();
+
+  expect(await screen.findByLabelText("Name")).toHaveValue(name);
+  expect(screen.queryByLabelText("Address")).toBeNull();
+  expect(screen.getByRole("link", { name: `Get a key from ${name}` })).toHaveAttribute("href", page);
+  await user.type(screen.getByLabelText("API key"), KEY);
+  await user.click(screen.getByRole("button", { name: "Save and continue" }));
+  await user.click(await screen.findByRole("button", { name: "Test" }));
+  await screen.findByRole("heading", { name: `${name} is connected` });
+  expect(fake.connections.storedSecrets.get(fake.connections.connections[0].id)).toEqual({ api_key: KEY });
+});
+
+test("a_generic_web_api_shows_no_key_page", async () => {
+  await renderSignedIn(new FakeApi(), () => <ConnectionSetup kind="http_api_key" onDone={vi.fn()} />);
+  await screen.findByLabelText("API key");
+  expect(screen.queryByRole("link", { name: /Get a key/ })).toBeNull();
+});
