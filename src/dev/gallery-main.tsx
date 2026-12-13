@@ -60,6 +60,17 @@ if (params.has("act_without_asking")) fake.assistantSettings = { act_without_ask
       body: JSON.stringify({ act_without_asking: true }),
     })
   ).status;
+// ---- M01 two-factor (oaf-ui#56) ----------------------------------------------------------------
+// `?not_enrolled` is somebody whose account has no two-factor, for the account screen's enrolment.
+// `?require_two_factor` turns the workspace's policy on, for the settings section and for the
+// account screen's reason not to offer a removal the server would refuse.
+// `?enrolment_required` is both at once, which is the state the gate reacts to: the whole root is
+// drawn rather than the shell, because what is shown is decided by the shell's own first read being
+// refused — a harness that drew the enrolment screen directly would prove nothing about the gate.
+if (params.has("not_enrolled") || params.has("enrolment_required")) fake.me = { ...fake.me, two_factor_enrolled: false };
+if (params.has("require_two_factor") || params.has("enrolment_required")) fake.requireTwoFactor.add(fake.me.membership_id);
+const enrolmentRequired = params.has("enrolment_required");
+
 // `?providers` seeds the connections screen: one key that works, one that was refused, and an
 // Ollama that needs none. `?reject=<value>` makes the fake refuse that key, as a provider does.
 if (params.has("providers")) {
@@ -898,7 +909,7 @@ async function start(): Promise<void> {
   const verifier = params.has("returned") ? sessionStorage.getItem(VERIFIER_KEY) : null;
   if (verifier) await fake.issueHandoffCodeForVerifier(HANDOFF_CODE, verifier);
 
-  if (signedOut || setupThrough !== null || params.has("returned")) {
+  if (signedOut || setupThrough !== null || params.has("returned") || enrolmentRequired) {
     root.render(
       <StrictMode>
         <Providers session={session}>
