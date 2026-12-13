@@ -93,7 +93,7 @@ test("the review says what is left out, what is left blank, and where a password
 
   const leftOut = (await screen.findByRole("heading", { name: "What is left out" }, SLOW)).closest("section")!;
   // The service's own words for what an export does not carry, said in plain words.
-  expect(within(leftOut).getByText("Reader: its knowledge files, its notes")).toBeVisible();
+  expect(within(leftOut).getByText("Reader: its knowledge files, its notes, conversation memory, its run history, its tests, its published versions")).toBeVisible();
   // One account and one model were emptied, and the screen counts them.
   expect(within(leftOut).getByText(/1 accounts and 1 models/)).toBeVisible();
 
@@ -129,6 +129,18 @@ test("one agent's own Export action arrives with that agent already ticked", asy
   expect(screen.getByRole("checkbox", { name: /Lonely bot/ })).not.toBeChecked();
   expect(screen.getByText("Picked: 1 agents, 0 workflows.")).toBeVisible();
 });
+
+test("agents and workflows share the one limit of a file", async () => {
+  const user = userEvent.setup();
+  const { fake } = workspace();
+  for (let n = 0; n < 60; n++) fake.draftAgent(`Bulk ${n}`);
+  await renderSignedIn(fake, () => <ExportScreen area="workflows" />);
+  await user.click(await screen.findByRole("checkbox", { name: /Digest/ }, SLOW));
+  const agents = screen.getByRole("heading", { name: "Agents" }).closest("section")!;
+  await user.click(within(agents).getByRole("button", { name: "Pick every one listed here" }));
+  expect(screen.getByText("Picked: 49 agents, 1 workflows.")).toBeVisible();
+  expect(within(agents).getByText("That is 50, as many as one file takes. Clear one to pick another.")).toBeVisible();
+}, 20_000);
 
 test("nothing ticked offers no export, and the filter narrows the lists", async () => {
   const user = userEvent.setup();

@@ -85,6 +85,15 @@ export default function ImportScreen({ area }: { area: Area }) {
     if (input.current) input.current.value = "";
   };
 
+  /** Another file was chosen: what is on screen belongs to the last one, and Create would make it. */
+  const chooseAnother = () => {
+    setBundle(null);
+    setPreview(null);
+    setAnswers(noAnswers());
+    setProblem(null);
+    setError(null);
+  };
+
   const read = async () => {
     const file = input.current?.files?.[0];
     if (!file) return;
@@ -156,7 +165,7 @@ export default function ImportScreen({ area }: { area: Area }) {
         }}
       >
         <Field label={t("portability.file_label")} description={t("portability.file_help")}>
-          {(p) => <input {...p} ref={input} type="file" accept="application/json,.json" className="text-sm text-fg" onChange={() => setProblem(null)} />}
+          {(p) => <input {...p} ref={input} type="file" accept="application/json,.json" className="text-sm text-fg" disabled={busy} onChange={chooseAnother} />}
         </Field>
         <Button type="submit" variant="secondary" className="w-fit" disabled={busy}>
           <FileUp aria-hidden />

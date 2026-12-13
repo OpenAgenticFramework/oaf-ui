@@ -141,7 +141,7 @@ describe("a refusal in plain words", () => {
 
 describe("what the review shows", () => {
   const file = bundle({
-    agents: [bundleAgent({ name: "Reader" }), bundleAgent({ name: "Summariser", left_out: ["knowledge", "notes"] })],
+    agents: [bundleAgent({ name: "Reader" }), bundleAgent({ name: "Summariser", left_out: ["knowledge_files", "notes"] })],
     workflows: [bundleWorkflow({ name: "Digest", may_hold_secrets: ["settings.vars.api_key"] })],
   });
 
@@ -153,7 +153,7 @@ describe("what the review shows", () => {
   });
 
   test("only the items that left something behind are listed as leaving something behind", () => {
-    expect(leftOutOf(file)).toEqual([{ name: "Summariser", things: ["knowledge", "notes"] }]);
+    expect(leftOutOf(file)).toEqual([{ name: "Summariser", things: ["knowledge_files", "notes"] }]);
     expect(leftOutOf(bundle())).toEqual([]);
   });
 
@@ -164,7 +164,7 @@ describe("what the review shows", () => {
   test("a left-out thing with words of its own gets them, and one without is still named", () => {
     const t = (key: string) => translate("en", key);
     const exists = (key: string) => i18n.exists(key);
-    expect(leftOutText(t, exists, "knowledge")).toBe("its knowledge files");
+    expect(leftOutText(t, exists, "knowledge_files")).toBe("its knowledge files");
     expect(leftOutText(t, exists, "pinned_samples_of_some_future_kind")).toBe("pinned_samples_of_some_future_kind");
   });
 

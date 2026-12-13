@@ -87,7 +87,7 @@ export interface DefinitionsHost {
   nodeKinds(): { slug: string; version: number }[];
   /** The agent types this install lists (`listAgentSpecialisations`); one it lacks is dropped. */
   specialisations(): string[];
-  /** What this fake knows an agent left behind: knowledge, notes, tests, published versions. */
+  /** What an export never carries, in the service's own names for it. */
   leftOutOfAgent(agentId: string): string[];
   leftOutOfWorkflow(workflowId: string): string[];
   /** Creates a draft agent and answers its id; the import writes the file's fields onto it. */

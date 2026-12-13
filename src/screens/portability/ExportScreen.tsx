@@ -111,6 +111,7 @@ export default function ExportScreen({ area, preselect }: { area: Area; preselec
       items={agents.data ?? []}
       picked={pickedAgents}
       onPicked={setPickedAgents}
+      room={PICK_CAP - total}
       filter={filter}
       stateKey="agents.list"
     />
@@ -122,6 +123,7 @@ export default function ExportScreen({ area, preselect }: { area: Area; preselec
       items={workflows.data ?? []}
       picked={pickedWorkflows}
       onPicked={setPickedWorkflows}
+      room={PICK_CAP - total}
       filter={filter}
       stateKey="workflows.list"
     />
@@ -173,6 +175,7 @@ function PickSection({
   items,
   picked,
   onPicked,
+  room,
   filter,
   stateKey,
 }: {
@@ -180,6 +183,8 @@ function PickSection({
   items: Pickable[];
   picked: readonly string[];
   onPicked(next: readonly string[]): void;
+  /** How many more the file takes: the two sections share one limit. */
+  room: number;
   filter: string;
   /** Where the draft and published words live: both lists already have them.  */
   stateKey: "agents.list" | "workflows.list";
@@ -188,7 +193,7 @@ function PickSection({
   const needle = filter.trim().toLowerCase();
   const shown = useMemo(() => (needle === "" ? items : items.filter((item) => item.name.toLowerCase().includes(needle))), [items, needle]);
   const chosen = new Set(picked);
-  const full = picked.length >= PICK_CAP;
+  const full = room <= 0;
   const toggle = (id: string, on: boolean) => onPicked(on ? [...picked, id] : picked.filter((held) => held !== id));
   return (
     <section className={CARD} aria-labelledby={`pick-${stateKey}`}>
@@ -205,8 +210,8 @@ function PickSection({
             variant="secondary"
             size="sm"
             className="w-fit"
-            disabled={shown.every((item) => chosen.has(item.id))}
-            onClick={() => onPicked([...new Set([...picked, ...shown.map((item) => item.id)])].slice(0, PICK_CAP))}
+            disabled={full || shown.every((item) => chosen.has(item.id))}
+            onClick={() => onPicked([...new Set([...picked, ...shown.map((item) => item.id)])].slice(0, picked.length + room))}
           >
             {t("portability.select_all")}
           </Button>

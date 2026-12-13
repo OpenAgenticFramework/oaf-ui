@@ -47,7 +47,7 @@ async function exportDigest(page: Page): Promise<string> {
   const inFile = page.locator("section", { has: page.getByRole("heading", { name: "What goes in the file" }) });
   await expect(inFile.getByRole("listitem")).toHaveText(["Reader — with it, because it is used", "Digest"]);
   // What is left out, in words rather than in the service's slugs.
-  await expect(page.getByText("Reader: its knowledge files, its notes")).toBeVisible();
+  await expect(page.getByText("Reader: its knowledge files, its notes, conversation memory, its run history, its tests, its published versions")).toBeVisible();
   // And the warning about typed values, above the download.
   const warning = page.getByRole("alert").filter({ hasText: "Look at these before you share the file" });
   await expect(warning).toBeVisible();

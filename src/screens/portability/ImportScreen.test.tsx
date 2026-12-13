@@ -219,3 +219,15 @@ test("the import is in Spanish for somebody reading in Spanish", async () => {
   expect(await screen.findByRole("heading", { name: "Qué va a crear esto" }, SLOW)).toBeVisible();
   expect(screen.getByRole("button", { name: "Crear los borradores" })).toBeDisabled();
 });
+
+test("choosing another file clears what the last one would make", async () => {
+  const user = userEvent.setup();
+  const file = await exportedFile();
+  await renderSignedIn(receiver(), () => <ImportScreen area="workflows" />);
+  await choose(user, file);
+  expect(await screen.findByRole("button", { name: "Create the drafts" }, SLOW)).toBeVisible();
+
+  await user.upload(screen.getByLabelText("The file"), asFile("{}", "another.json"));
+  expect(screen.queryByRole("button", { name: "Create the drafts" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "What this will make" })).toBeNull();
+});

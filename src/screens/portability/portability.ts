@@ -61,7 +61,7 @@ export {
 } from "./paths";
 
 /**
- * How many of each kind one file takes (`ExportDefinitionsRequest`, `maxItems: 50`).
+ * How many agents and workflows one file takes, counted together.
  *
  * Held here as well as by the service so the screen can say so before the call rather than after a
  * refusal: `too_many_items` with fifty-one ticked is a round trip that teaches nothing. **What the

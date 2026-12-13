@@ -642,23 +642,9 @@ export class FakeApi {
     tools: () => this.tools.map((t) => ({ tool_id: t.tool_id, schema_version: t.schema_version })),
     nodeKinds: () => FAKE_NODE_KINDS.map((k) => ({ slug: k.slug, version: k.version })),
     specialisations: () => this.specialisations.map((s) => s.id),
-    leftOutOfAgent: (agentId) => {
-      const out: string[] = [];
-      if ((this.knowledgeSources.get(agentId) ?? []).length > 0) out.push("knowledge");
-      if (this.notes.some((n) => n.agent_id === agentId)) out.push("notes");
-      if ((this.agentTests.get(agentId) ?? []).length > 0) out.push("tests");
-      if ((this.agentVersions.get(agentId) ?? []).length > 0) out.push("versions");
-      if (this.agents.find((a) => a.id === agentId)?.memory?.conversation) out.push("conversation_memory");
-      return out;
-    },
-    leftOutOfWorkflow: (workflowId) => {
-      const out: string[] = [];
-      if (this.workflowSamples.samples.some((s) => s.workflow_id === workflowId)) out.push("samples");
-      if (this.workflowSamples.tests.some((t) => t.workflow_id === workflowId)) out.push("tests");
-      if ((this.workflows.versions.get(workflowId) ?? []).length > 0) out.push("versions");
-      if (this.triggers.some((t) => t.target.kind === "workflow" && t.target.id === workflowId)) out.push("triggers");
-      return out;
-    },
+    // The service's own lists (`AGENT_LEFT_OUT`, `WORKFLOW_LEFT_OUT`): the same for every item, held or not.
+    leftOutOfAgent: () => ["knowledge_files", "notes", "conversation_memory", "runs", "tests", "published_versions"],
+    leftOutOfWorkflow: () => ["pinned_samples", "runs", "tests", "published_versions", "trigger_registrations"],
     createAgent: (name) => this.draftAgent(name.slice(0, 120)).id,
     writeAgent: (agentId, fields) => {
       const agent = this.agents.find((a) => a.id === agentId);
