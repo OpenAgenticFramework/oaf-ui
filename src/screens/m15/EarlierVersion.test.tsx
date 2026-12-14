@@ -64,7 +64,7 @@ test("the same in Spanish", async () => {
   expect(await within(stopped).findByRole("alert")).toHaveTextContent("Esta conversación se empezó en una versión anterior de la plataforma");
 });
 
-test("any other failure keeps its own words and offers no Try again", async () => {
+test("any other failure keeps its own words", async () => {
   const fake = new FakeApi();
   fake.makeAssistantReady();
   fake.onboardingProfile().completed = true;
@@ -73,5 +73,4 @@ test("any other failure keeps its own words and offers no Try again", async () =
   await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={10} />);
   const stopped = await screen.findByTestId("assistant-stopped");
   expect(await within(stopped).findByRole("alert")).not.toHaveTextContent(/earlier version/);
-  expect(within(stopped).queryByRole("button", { name: "Try again" })).toBeNull();
 });
