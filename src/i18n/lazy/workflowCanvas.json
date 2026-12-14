@@ -61,6 +61,43 @@
         "step": "Step",
         "connection": "Connection",
         "opening": "Opening the draft…"
+      },
+      "run": {
+        "target_group": "Run which version",
+        "target_published": "Published v{version}",
+        "target_draft": "Draft",
+        "intro_published": "Runs started here show here; every run is in Runs.",
+        "intro_draft_only": "Not published yet: every run uses the draft.",
+        "intro_draft": "Runs the draft as you see it (anything pending is saved first), never what's published.",
+        "empty": "No runs from here yet. Fill in the form and run it: each step shows here and on the canvas as it happens.",
+        "form": "Run form",
+        "start_as": "Start as",
+        "start_as_option": "{kind} · {name}",
+        "starts_as": "Starts as {name}",
+        "fire_hint": "It runs once now with what the trigger gives by itself (a feed's newest item, the schedule's current slot).",
+        "to": "To: {target}",
+        "run": "Run",
+        "next_run": "Next run:",
+        "change_input": "Change input",
+        "no_input": "no input",
+        "steps": "Steps of this run",
+        "step_line": "{name} · {state}",
+        "run_again": "Run again",
+        "try_again": "Try again with the same input",
+        "save_as_test": "Save as test",
+        "you_started": "You · {target} · {time}",
+        "cannot_run": "You can see this workflow's runs, but not start one.",
+        "state": {
+          "waiting": "not reached",
+          "running": "working",
+          "done": "done",
+          "failed": "failed",
+          "skipped": "skipped",
+          "waiting_for_person": "waits for you"
+        },
+        "paused_title": "Triggers are paused",
+        "paused_body": "Its triggers won't start runs until they start again. You can still run it here.",
+        "start_triggers": "Start triggers"
       }
     }
   },
@@ -126,6 +163,43 @@
         "step": "Paso",
         "connection": "Conexión",
         "opening": "Abriendo el borrador…"
+      },
+      "run": {
+        "target_group": "Qué versión ejecutar",
+        "target_published": "Publicado v{version}",
+        "target_draft": "Borrador",
+        "intro_published": "Las ejecuciones iniciadas aquí se ven aquí; todas están en Ejecuciones.",
+        "intro_draft_only": "Aún sin publicar: cada ejecución usa el borrador.",
+        "intro_draft": "Ejecuta el borrador tal como lo ves (lo pendiente se guarda antes), nunca lo publicado.",
+        "empty": "Aún no hay ejecuciones desde aquí. Rellena el formulario y ejecútalo: cada paso se ve aquí y en el lienzo mientras ocurre.",
+        "form": "Formulario de ejecución",
+        "start_as": "Empezar como",
+        "start_as_option": "{kind} · {name}",
+        "starts_as": "Empieza como {name}",
+        "fire_hint": "Se ejecuta una vez ahora con lo que el activador da por sí mismo (el elemento más reciente de un feed, la franja actual del horario).",
+        "to": "A: {target}",
+        "run": "Ejecutar",
+        "next_run": "Próxima ejecución:",
+        "change_input": "Cambiar la entrada",
+        "no_input": "sin entrada",
+        "steps": "Pasos de esta ejecución",
+        "step_line": "{name} · {state}",
+        "run_again": "Ejecutar de nuevo",
+        "try_again": "Reintentar con la misma entrada",
+        "save_as_test": "Guardar como prueba",
+        "you_started": "Tú · {target} · {time}",
+        "cannot_run": "Puedes ver las ejecuciones de este flujo de trabajo, pero no iniciar una.",
+        "state": {
+          "waiting": "no alcanzado",
+          "running": "trabajando",
+          "done": "hecho",
+          "failed": "falló",
+          "skipped": "omitido",
+          "waiting_for_person": "te espera"
+        },
+        "paused_title": "Los activadores están en pausa",
+        "paused_body": "Sus activadores no iniciarán ejecuciones hasta que vuelvan a iniciarse. Aun así puedes ejecutarlo aquí.",
+        "start_triggers": "Iniciar activadores"
       }
     }
   }

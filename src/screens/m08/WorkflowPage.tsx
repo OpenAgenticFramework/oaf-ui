@@ -45,8 +45,7 @@ import { EDIT_ROOT, EditTab, type EditView } from "./EditTab";
 import { LOCK_CODES, useWorkflowEditLock } from "./editLock";
 import { EmptyCanvas } from "./EmptyCanvas";
 import { NodePanel } from "./NodePanel";
-import { RunNow } from "./RunNow";
-import { WorkflowTestRun } from "./WorkflowTestRun";
+import { RunTab, traceStates, type RunTrace } from "./RunTab";
 import type { DraftSync } from "./samples";
 import { SaveStatus } from "./SaveStatus";
 import { PublishWithTests } from "./TestsPanel";
@@ -153,6 +152,9 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
   const [refusal, setRefusal] = useState<string | null>(null);
   const [menuError, setMenuError] = useState<ApiErrorBody | null>(null);
   const lastNode = useRef<string | null>(null);
+  // The latest run started from Run, drawn on the canvas while Run is the tab (decision 21).
+  const [trace, setTrace] = useState<RunTrace | null>(null);
+  const [addTestFrom, setAddTestFrom] = useState<{ runId: string; at: number } | undefined>(undefined);
 
   // Losing the lock with changes the API has not accepted drops them: say so once the view is read-only.
   const isEditing = lock.state.kind === "editing";
@@ -355,14 +357,28 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
   const index = indexKinds(kindList);
   const detailNode = details ? graph.nodes.find((n) => n.id === details) : undefined;
   const run = (
-    <div className="grid content-start gap-4 p-4" data-testid="workflow-run-tab">
-      {menuError && <ApiErrorMessage error={menuError} />}
-      {detailNode && (
-        <NodePanel node={detailNode} kind={kindOf(index, detailNode)} problems={problemsFor(problems, detailNode.id)} editable={false} onChange={() => undefined} onClose={() => setDetails(null)} />
-      )}
-      {published && <RunNow workflow={workflow} />}
-      {canEdit && (workflow.state === "draft" || editable) && <WorkflowTestRun workflow={workflow} sync={sync} />}
-    </div>
+    <RunTab
+      workflow={workflow}
+      graph={graph}
+      kinds={kindList}
+      canEdit={canEdit}
+      editable={editable}
+      sync={sync}
+      onTrace={setTrace}
+      onSaveAsTest={(runId) => {
+        setAddTestFrom({ runId, at: Date.now() });
+        setEditView({ kind: "section", section: "tests" });
+        setTab("edit");
+      }}
+      top={
+        <>
+          {menuError && <ApiErrorMessage error={menuError} />}
+          {detailNode && (
+            <NodePanel node={detailNode} kind={kindOf(index, detailNode)} problems={problemsFor(problems, detailNode.id)} editable={false} onChange={() => undefined} onClose={() => setDetails(null)} />
+          )}
+        </>
+      }
+    />
   );
   const edit = (
     <EditTab
@@ -379,6 +395,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
       notices={notices}
       heldBy={heldByOther ? (holderName ?? t("workflows.editor.another_member")) : null}
       opening={canEdit && !heldByOther && !editable && (lock.state.kind === "opening" || (isEditing && !live))}
+      addTestFrom={addTestFrom}
     />
   );
 
@@ -391,6 +408,8 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     problems,
     onOpen: openTarget,
     label: workflow.name,
+    // Run's latest run marks its path on the canvas while Run is the tab.
+    states: tab === "run" && trace ? traceStates(graph, trace) : undefined,
   };
   const stage = listView ? (
     <div className="oaf-wf-page__list">

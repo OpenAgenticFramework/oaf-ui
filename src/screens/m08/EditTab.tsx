@@ -115,6 +115,8 @@ export interface EditTabProps {
   heldBy?: string | null;
   /** Opening the draft (the lock is being taken). */
   opening?: boolean;
+  /** A run card's "Save as test": Tests opens Add a test started from that run. */
+  addTestFrom?: { runId: string; at: number };
 }
 
 export function EditTab(props: EditTabProps) {
@@ -168,7 +170,7 @@ export function EditTab(props: EditTabProps) {
   if (view.kind === "section") {
     let body: ReactNode = null;
     if (view.section === "tests")
-      body = <TestsPanel workflow={workflow} graph={graph} sync={sync} canRun={canEdit} canWrite={editable && canEdit} canPublish={false} actionsAbove={false} problems={props.problems} />;
+      body = <TestsPanel workflow={workflow} graph={graph} sync={sync} canRun={canEdit} canWrite={editable && canEdit} canPublish={false} actionsAbove problems={props.problems} addFrom={props.addTestFrom} />;
     if (view.section === "triggers") body = <WorkflowTriggers workflow={workflow} graph={workflow.unpublished_changes === true ? null : (workflow.graph as unknown as WorkflowGraph)} />;
     if (view.section === "settings")
       body = (
