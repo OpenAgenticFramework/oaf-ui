@@ -3,7 +3,8 @@
 
 /**
  * Configuration → Output (OpenAgenticFramework#601) on the agent profile, over `FakeApi`: a draft's
- * output format and examples are written by a person and saved with `updateAgentDraft`.
+ * output format and examples are written by a person and saved with `updateAgentDraft`, by autosave
+ * (slice C3b): no Save button, a value that fails its own check is not written and the head says so.
  */
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -11,16 +12,20 @@ import { afterEach, expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
-import { fillIn } from "./agentPageTest";
+import { AUTOSAVE, allSaved, fillIn, savedChange } from "./agentPageTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
-const FAST = { pollMs: 5 };
+const FAST = { pollMs: 5, lockRenewMs: 40, lockPollMs: 25, ...AUTOSAVE };
 
-async function startEditing(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await screen.findByRole("button", { name: "Edit" }));
-  await screen.findByText(/You're editing this draft/);
+/** A free draft is open for writing at once (no Edit button since slice C3b): the first change takes the lock. */
+async function startEditing() {
+  await screen.findByTestId("save-state");
 }
+
+/** The head says the change is held back for a field that fails its own check. */
+const notSaved = () => waitFor(() => expect(screen.getByTestId("save-state")).toHaveAttribute("data-state", "invalid"));
+const patches = (fake: FakeApi, id: string) => fake.requestsTo(`/v1/agents/${id}`, "PATCH");
 
 const output = () => screen.getByTestId("agent-output");
 const lastPatch = (fake: FakeApi, id: string) => fake.requestsTo(`/v1/agents/${id}`, "PATCH").at(-1)!.body as Record<string, unknown>;
@@ -35,36 +40,40 @@ test("a draft's Output saves a two-field structured output as JSON Schema", asyn
   const agent = fake.draftAgent("Stars counter");
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
-  await startEditing(user);
+  await startEditing();
   await screen.findByTestId("agent-output");
 
   expect(within(output()).getByRole("radio", { name: /Free text/ })).toBeChecked();
   await user.click(within(output()).getByRole("radio", { name: /Structured/ }));
-  // One empty field to start with: nothing can be saved until it has a name.
-  const save = screen.getByRole("button", { name: "Save changes" });
-  expect(save).toBeDisabled();
+  // One empty field to start with: nothing is saved until it has a name. (No schema yet is no change
+  // from Free text, so the head does not say "fix the marked field" here; it does once one is named.)
   expect(within(output()).getByText("Name this field.")).toBeVisible();
+  await new Promise((r) => setTimeout(r, 60));
+  expect(patches(fake, agent.id)).toHaveLength(0);
   // A list that is not a schema yet cannot be shown as one: the JSON would drop the unnamed field.
   expect(within(output()).getByRole("button", { name: "Edit as JSON" })).toBeDisabled();
 
   const list = within(output()).getByRole("list", { name: "Output fields" });
   await fillIn(user, within(list).getAllByLabelText("Field name")[0], "repo");
+  await allSaved();
   await user.click(within(output()).getByRole("button", { name: "Add a field" }));
+  // The new, unnamed field holds the change back.
+  await notSaved();
+  const before = patches(fake, agent.id).length;
   await fillIn(user, within(list).getAllByLabelText("Field name")[1], "stars");
   await chooseType(user, within(list).getAllByRole("listitem")[1], "Whole number");
   await user.click(within(list).getAllByRole("checkbox", { name: "Always there" })[1]);
 
-  expect(save).toBeEnabled();
-  await user.click(save);
-  await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")).toHaveLength(1));
+  await allSaved();
+  expect(patches(fake, agent.id).length).toBeGreaterThan(before);
   expect(lastPatch(fake, agent.id).output_schema).toEqual({
     type: "object",
     properties: { repo: { type: "string" }, stars: { type: "integer" } },
     required: ["repo"],
     additionalProperties: false,
   });
-  // Only what changed is sent.
-  expect(Object.keys(lastPatch(fake, agent.id))).toEqual(["output_schema"]);
+  // Only what changed is sent, in every write along the way.
+  for (const write of patches(fake, agent.id)) expect(Object.keys(write.body as object)).toEqual(["output_schema"]);
   expect(fake.agents.find((a) => a.id === agent.id)!.output_schema).toEqual(lastPatch(fake, agent.id).output_schema);
 });
 
@@ -74,7 +83,7 @@ test("a list of items is written with fields of its own, and back to Free text c
   agent.output_schema = { type: "object", properties: { total: { type: "integer" } }, required: ["total"], additionalProperties: false };
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
-  await startEditing(user);
+  await startEditing();
   await screen.findByTestId("agent-output");
   expect(within(output()).getByRole("radio", { name: /Structured/ })).toBeChecked();
   expect(within(output()).getByLabelText("Field name")).toHaveValue("total");
@@ -85,17 +94,16 @@ test("a list of items is written with fields of its own, and back to Free text c
   await chooseType(user, within(list).getAllByRole("listitem")[1], "List of items");
   const items = within(output()).getByRole("list", { name: "repos" });
   await fillIn(user, within(items).getByLabelText("Field name"), "name");
-  await user.click(screen.getByRole("button", { name: "Save changes" }));
-  await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")).toHaveLength(1));
+  await allSaved();
   expect((lastPatch(fake, agent.id).output_schema as { properties: Record<string, unknown> }).properties.repos).toEqual({
     type: "array",
     items: { type: "object", properties: { name: { type: "string" } }, required: ["name"], additionalProperties: false },
   });
 
   await user.click(within(output()).getByRole("radio", { name: /Free text/ }));
-  await user.click(screen.getByRole("button", { name: "Save changes" }));
-  await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")).toHaveLength(2));
-  expect(lastPatch(fake, agent.id)).toEqual({ output_schema: null });
+  await waitFor(() => expect(lastPatch(fake, agent.id)).toEqual({ output_schema: null }));
+  await allSaved();
+  expect(fake.agents.find((a) => a.id === agent.id)!.output_schema).toBeNull();
 });
 
 test("the JSON view saves a raw schema, and one the fields cannot show stays JSON", async () => {
@@ -104,7 +112,7 @@ test("the JSON view saves a raw schema, and one the fields cannot show stays JSO
   agent.output_schema = { type: "object", properties: { level: { type: "string", enum: ["low", "high"] } } };
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
-  await startEditing(user);
+  await startEditing();
   await screen.findByTestId("agent-output");
   // Opened as JSON, with the reason, and no way back to fields that would drop the enum.
   expect(within(output()).getByText("Only JSON can show all of this schema.")).toBeVisible();
@@ -115,12 +123,12 @@ test("the JSON view saves a raw schema, and one the fields cannot show stays JSO
   await user.click(json);
   await user.paste("{ not json");
   expect(within(output()).getByText("This is not valid JSON.")).toBeVisible();
-  expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  await notSaved();
+  expect(patches(fake, agent.id)).toHaveLength(0);
 
   await user.clear(json);
   await user.paste('{"type":"object","properties":{"level":{"type":"string","enum":["low","mid","high"]}}}');
-  await user.click(screen.getByRole("button", { name: "Save changes" }));
-  await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")).toHaveLength(1));
+  await allSaved();
   expect(lastPatch(fake, agent.id).output_schema).toEqual({ type: "object", properties: { level: { type: "string", enum: ["low", "mid", "high"] } } });
 });
 
@@ -129,16 +137,17 @@ test("examples entered on the page are saved, and one with a side left empty is 
   const agent = fake.draftAgent("Stars counter");
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
-  await startEditing(user);
+  await startEditing();
   await screen.findByTestId("agent-output");
 
   await user.click(within(output()).getByRole("button", { name: "Add an example" }));
   await fillIn(user, within(output()).getByLabelText("Example 1: input"), "SemClone");
-  expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  await notSaved();
+  expect(patches(fake, agent.id)).toHaveLength(0);
   await fillIn(user, within(output()).getByLabelText("Example 1: expected output"), "semclone-core: 120 stars");
-  await user.click(screen.getByRole("button", { name: "Save changes" }));
-  await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")).toHaveLength(1));
+  await allSaved();
   expect(lastPatch(fake, agent.id)).toEqual({ examples: [{ input: "SemClone", output: "semclone-core: 120 stars" }] });
+  expect(savedChange(fake, agent.id)).toEqual({ examples: [{ input: "SemClone", output: "semclone-core: 120 stars" }] });
 });
 
 test("a structured example's output can be filled in by field, as the schema's JSON", async () => {
@@ -148,7 +157,7 @@ test("a structured example's output can be filled in by field, as the schema's J
   agent.examples = [{ input: "SemClone", output: "" }];
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
-  await startEditing(user);
+  await startEditing();
   await screen.findByTestId("agent-output");
 
   await user.click(within(output()).getByRole("button", { name: "Fill in example 1 by field" }));
@@ -161,7 +170,7 @@ test("a structured example's output can be filled in by field, as the schema's J
   await user.clear(within(output()).getByLabelText("stars (required)"));
   await fillIn(user, within(output()).getByLabelText("stars (required)"), "many");
   expect(within(output()).getByLabelText("Example 1: expected output")).toHaveValue("");
-  expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  await notSaved();
 });
 
 test("a model without structured output or tool calling is warned about on the Output section", async () => {

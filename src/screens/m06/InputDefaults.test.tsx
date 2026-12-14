@@ -13,11 +13,11 @@ import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
 // Also compiles the profile's lazy sections while the file is collected, not inside the first test.
-import { fillIn } from "./agentPageTest";
+import { AUTOSAVE, allSaved, fillIn } from "./agentPageTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
-const FAST = { lockRenewMs: 40, lockPollMs: 25, pollMs: 5 };
+const FAST = { lockRenewMs: 40, lockPollMs: 25, pollMs: 5, ...AUTOSAVE };
 const STARS = {
   type: "object",
   properties: { org: { type: "string", default: "SemClone" }, limit: { type: "integer", default: 10 } },
@@ -34,8 +34,8 @@ test("the Input section saves a field with a default as input_schema", async () 
   const agent = fake.draftAgent("Star checker");
   const user = userEvent.setup({ delay: null });
   const fill = (field: HTMLElement, text: string) => fillIn(user, field, text);
-  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} />);
-  await user.click(await screen.findByRole("button", { name: "Edit" }));
+  // Autosave at test speed; no Edit button since slice C3b: the first change takes the lock.
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...AUTOSAVE} />);
   const input = await screen.findByTestId("agent-input");
   expect(within(input).getByRole("radio", { name: /No input/ })).toBeChecked();
   await user.click(within(input).getByRole("radio", { name: /Input fields/ }));
@@ -48,13 +48,14 @@ test("the Input section saves a field with a default as input_schema", async () 
   await user.click(await screen.findByRole("option", { name: "Whole number" }));
   await fill(within(list).getAllByLabelText("Default")[1], "2.5");
   expect(within(input).getByText("Enter a whole number.")).toBeVisible();
-  expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  await waitFor(() => expect(screen.getByTestId("save-state")).toHaveAttribute("data-state", "invalid"));
   await fill(within(list).getAllByLabelText("Default")[1], "10");
   await user.click(within(list).getAllByRole("checkbox", { name: "Always there" })[1]);
 
-  await user.click(screen.getByRole("button", { name: "Save changes" }));
-  await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")).toHaveLength(1));
-  expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")[0].body).toEqual({ input_schema: STARS });
+  await allSaved();
+  // Saved along the way as it became valid; what was written last is the whole schema.
+  await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH").at(-1)!.body).toEqual({ input_schema: STARS }));
+  expect(fake.agents.find((a) => a.id === agent.id)!.input_schema).toEqual(STARS);
 });
 
 test("an input schema with defaults reads back into fields, and the output editor offers no default", async () => {
@@ -62,14 +63,14 @@ test("an input schema with defaults reads back into fields, and the output edito
   const agent = fake.draftAgent("Star checker");
   agent.input_schema = STARS;
   agent.output_schema = { type: "object", properties: { total: { type: "integer" } }, required: ["total"], additionalProperties: false };
-  const user = userEvent.setup({ delay: null });
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
-  await user.click(await screen.findByRole("button", { name: "Edit" }));
   const input = await screen.findByTestId("agent-input");
   expect(within(input).getAllByLabelText("Default").map((e) => (e as HTMLInputElement).value)).toEqual(["SemClone", "10"]);
   expect(within(screen.getByTestId("agent-output")).queryByLabelText("Default")).toBeNull();
-  // Nothing typed, nothing to save.
-  expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  // Nothing typed, nothing saved (reading the schema back into fields is no change).
+  await new Promise((r) => setTimeout(r, 60));
+  expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")).toHaveLength(0);
+  expect(screen.getByTestId("save-state")).not.toHaveAttribute("data-state", "pending");
 });
 
 test("the Run form starts from the defaults, and a run sent without a value is filled by the platform", async () => {
@@ -77,7 +78,8 @@ test("the Run form starts from the defaults, and a run sent without a value is f
   const agent = fake.publishAgent({ name: "Star checker", inputSchema: STARS });
   const user = userEvent.setup({ delay: null });
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
-  const run = await screen.findByRole("button", { name: "Run" });
+  // An agent with an input form keeps its Run button, named for the form (slice C3b).
+  const run = await screen.findByRole("button", { name: "Run with the input form" });
   await waitFor(() => expect(run).toBeEnabled());
   await user.click(run);
   const dialog = await screen.findByRole("dialog", { name: "Run Star checker" });

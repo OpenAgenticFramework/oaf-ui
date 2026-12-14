@@ -3,7 +3,9 @@
 
 /**
  * The profile's edit lock, draft saves and lifecycle actions (oaf-ui#14) over `FakeApi`, at fast
- * lock and poll intervals: the same code the screen runs at 30 s and 2.5 s.
+ * lock and poll intervals: the same code the screen runs at 30 s and 2.5 s. Since slice C3b the page
+ * autosaves: there is no Edit, Save or Done; the first change takes the lock, a pause writes it, and a
+ * quiet while gives the lock back.
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -12,17 +14,17 @@ import { FakeApi } from "../../api/fake";
 import { createQueryClient } from "../../api/react";
 import { provideQueryClient, renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
-import { chooseAction, menuActions, openSection, fillIn } from "./agentPageTest";
+import { AUTOSAVE, allSaved, chooseAction, menuActions, openSection, fillIn, savedChange } from "./agentPageTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
 /** For a test about the lock itself: it is renewed and polled at the pace of a test, not of a minute. */
-const FAST = { lockRenewMs: 40, lockPollMs: 25, pollMs: 5 };
+const FAST = { lockRenewMs: 40, lockPollMs: 25, pollMs: 5, ...AUTOSAVE };
 /**
  * For every other test: the lock keeps its own timers. A lock renewed every 40 ms adds a request and a
  * render of the whole profile each time, which under a full suite's load took these tests past 5 s.
  */
-const CALM = { pollMs: 5 };
+const CALM = { pollMs: 5, ...AUTOSAVE };
 
 function seed(fake: FakeApi) {
   fake.members.push({ user_id: "usr_2", membership_id: "mem_9", name: "Bruno Díaz", email: "bruno@example.test", role: "builder", language: "es" });
@@ -34,10 +36,14 @@ function seed(fake: FakeApi) {
 
 const instructions = () => screen.getByLabelText("Instructions") as HTMLTextAreaElement;
 
-/** Opening a draft takes no lock (oaf-ui#112): the person chooses Edit, and then it is theirs. */
-async function startEditing() {
-  await userEvent.setup().click(await screen.findByRole("button", { name: "Edit" }));
-  await screen.findByText(/You're editing this draft/);
+/** The PATCH bodies sent for the agent, in order. */
+const patches = (fake: FakeApi, agentId: string) => fake.requestsTo(`/v1/agents/${agentId}`, "PATCH").map((r) => r.body);
+
+/** Opening a draft takes no lock (oaf-ui#112): the person's first change does, and then it is theirs. */
+async function takeTheLock(fake: FakeApi, agentId: string) {
+  await fillIn(userEvent.setup(), await screen.findByLabelText("Instructions"), "Mine now.");
+  await waitFor(() => expect(fake.agentLocks.get(agentId)?.holder).toBe(fake.me.user_id));
+  await allSaved();
 }
 
 test("second_editor_sees_ana_is_editing_and_live_updates", async () => {
@@ -79,15 +85,15 @@ test("test_edit_lock_viewer_polls_with_if_none_match_and_updates", async () => {
   await waitFor(() => expect(polls().at(-1)!.headers.get("if-none-match")).toBe(second));
 });
 
-test("opening_a_draft_takes_no_lock_and_edit_takes_renews_and_done_releases_it", async () => {
+test("opening_a_draft_takes_no_lock_the_first_change_takes_it_and_a_quiet_while_gives_it_back", async () => {
   const fake = new FakeApi();
   seed(fake);
   const agent = fake.draftAgent("Open draft");
-  const { unmount } = await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
-  // Viewing: read-only, current, and nothing taken, however long it stays open (oaf-ui#112: the
-  // assistant's own lock call failed while the person only watched the builder).
-  expect(await screen.findByText("You're viewing this draft, so it updates as others and the assistant change it. Choose Edit to make changes.")).toBeVisible();
-  expect(instructions()).toHaveAttribute("readonly");
+  const { unmount } = await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} lockIdleMs={600} />);
+  // Viewing: current, and nothing taken, however long it stays open (oaf-ui#112: the assistant's own
+  // lock call failed while the person only watched the builder). No Edit, Save or Done to choose.
+  await screen.findByRole("heading", { level: 1, name: "Open draft" });
+  for (const gone of [/^Edit$/, /^Save changes$/, /^Done$/]) expect(screen.queryByRole("button", { name: gone })).toBeNull();
   await new Promise((r) => setTimeout(r, 150));
   expect(fake.requestsTo(`/v1/agents/${agent.id}/lock`, "POST")).toHaveLength(0);
   expect(fake.agentLocks.has(agent.id)).toBe(false);
@@ -95,36 +101,33 @@ test("opening_a_draft_takes_no_lock_and_edit_takes_renews_and_done_releases_it",
   fake.saveAsHolder(agent.id, { prompt: "Written while viewed." });
   await waitFor(() => expect(instructions()).toHaveValue("Written while viewed."));
 
-  // Edit takes it; it is renewed while held.
-  await startEditing();
-  expect(fake.agentLocks.get(agent.id)?.holder).toBe(fake.me.user_id);
-  expect(instructions()).not.toHaveAttribute("readonly");
-  await waitFor(() => expect(fake.lockCalls.renew).toBeGreaterThanOrEqual(2));
-
-  // Done gives it back, and only with nothing unsaved.
+  // The first change takes it, the pause writes it, and it is renewed while held.
   const user = userEvent.setup();
-  await fillIn(user, instructions(), " More.");
-  expect(screen.getByRole("button", { name: "Done" })).toBeDisabled();
-  await user.clear(instructions());
-  await fillIn(user, instructions(), "Written while viewed.");
-  await user.click(screen.getByRole("button", { name: "Done" }));
+  await fillIn(user, instructions(), "Written by me.");
+  await waitFor(() => expect(fake.lockCalls.acquire).toBe(1));
+  await allSaved();
+  expect(fake.agents[0].prompt).toBe("Written by me.");
+  expect(fake.lockCalls.acquire).toBe(1);
+
+  // Nothing left to save: a quiet while gives it back, and the field stays open for the next change.
   await waitFor(() => expect(fake.agentLocks.has(agent.id)).toBe(false));
   expect(fake.lockCalls.release).toBe(1);
-  expect(instructions()).toHaveAttribute("readonly");
-  expect(screen.getByRole("button", { name: "Edit" })).toBeVisible();
+  expect(instructions()).not.toHaveAttribute("readonly");
 
-  // Edit again, then leave: closing releases it too.
-  await startEditing();
+  // The next change takes it again; leaving gives it back too.
+  await fillIn(user, instructions(), "Written again.");
+  await waitFor(() => expect(fake.lockCalls.acquire).toBe(2));
+  await allSaved();
   unmount();
-  await waitFor(() => expect(fake.lockCalls.release).toBe(2));
-  expect(fake.agentLocks.has(agent.id)).toBe(false);
+  await waitFor(() => expect(fake.agentLocks.has(agent.id)).toBe(false));
+  expect(fake.agents[0].prompt).toBe("Written again.");
 }, 15_000);
 test("a_lock_lost_on_renewal_turns_the_profile_read_only", async () => {
   const fake = new FakeApi();
   seed(fake);
   const agent = fake.draftAgent("Open draft");
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
-  await startEditing();
+  await takeTheLock(fake, agent.id);
   // An admin takes it over behind the screen.
   fake.plantLock(agent.id, "usr_2");
   expect(await screen.findByText(/Bruno Díaz is editing/)).toBeVisible();
@@ -148,8 +151,8 @@ test("an_admin_takes_over_and_a_builder_is_not_offered_it", async () => {
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   const user = userEvent.setup();
   await user.click(await screen.findByRole("button", { name: "Take over editing" }));
-  expect(await screen.findByText(/You're editing this draft/)).toBeVisible();
-  expect(fake.agentLocks.get(agent.id)?.holder).toBe(fake.me.user_id);
+  await waitFor(() => expect(fake.agentLocks.get(agent.id)?.holder).toBe(fake.me.user_id));
+  await waitFor(() => expect(instructions()).not.toHaveAttribute("readonly"));
   expect(fake.requestsTo(`/v1/agents/${agent.id}/lock/takeover`, "POST")).toHaveLength(1);
 });
 
@@ -157,20 +160,22 @@ test("a_save_sends_only_what_changed_with_the_revision_it_was_read_at", async ()
   const fake = new FakeApi();
   seed(fake);
   const agent = fake.draftAgent("Open draft");
-  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...CALM} />);
-  await startEditing();
+  // A pause long enough that only leaving the field writes it.
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...CALM} autosaveMs={60_000} />);
+  await screen.findByRole("heading", { level: 1, name: "Open draft" });
   const user = userEvent.setup();
-  const save = screen.getByRole("button", { name: "Save changes" });
-  expect(save).toBeDisabled();
   const before = fake.agentRevisions.get(agent.id);
   await fillIn(user, instructions(), "Answer briefly.");
+  await waitFor(() => expect(fake.agentLocks.get(agent.id)?.holder).toBe(fake.me.user_id));
   // Publishing waits for the save.
   expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
-  await user.click(save);
-  await waitFor(() => expect(fake.agents[0].prompt).toBe("Answer briefly."));
-  const patch = fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")[0];
-  expect(patch.body).toEqual({ prompt: "Answer briefly." });
-  expect(patch.headers.get("if-match")).toBe(before);
+  await user.click(screen.getByLabelText("Guidelines"));
+  await allSaved();
+  expect(fake.agents[0].prompt).toBe("Answer briefly.");
+  const sent = fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH");
+  expect(sent).toHaveLength(1);
+  expect(sent[0].body).toEqual({ prompt: "Answer briefly." });
+  expect(sent[0].headers.get("if-match")).toBe(before);
 
   // Publish names the revision the save answered with.
   await user.click(screen.getByRole("button", { name: "Publish" }));
@@ -185,8 +190,7 @@ test("publish_errors_are_shown_by_their_message_key", async () => {
   fake.publishRefusal = { status: 409, code: "agent.model_lacks_capability" };
   const agent = fake.draftAgent("Open draft");
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...CALM} />);
-  await startEditing();
-  await userEvent.setup().click(screen.getByRole("button", { name: "Publish" }));
+  await userEvent.setup().click(await screen.findByRole("button", { name: "Publish" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("The chosen model cannot do what this agent asks of it.");
   expect(fake.agents[0].state).toBe("draft");
 });
@@ -202,8 +206,9 @@ test("published_agent_shows_stop_and_copy_not_edit", async () => {
   expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Publish" })).toBeNull();
   await openSection(user, "Configuration");
-  expect(instructions()).toHaveAttribute("readonly");
-  // No lock is asked for: a published agent has no draft to lock.
+  // Open for the next version, and no lock is asked for until a change is made.
+  expect(instructions()).not.toHaveAttribute("readonly");
+  expect(screen.getByTestId("autosave-hint")).toHaveTextContent("Changes save on their own as the next version");
   expect(fake.requestsTo(`/v1/agents/${agent.id}/lock`)).toHaveLength(0);
 
   // Stop, cancelling running runs: a draft again, and editable once its lock is taken.
@@ -212,8 +217,8 @@ test("published_agent_shows_stop_and_copy_not_edit", async () => {
   await user.click(within(dialog).getByLabelText("Also cancel runs in progress"));
   await user.click(within(dialog).getByRole("button", { name: "Unpublish" }));
   await waitFor(() => expect(fake.lastStop).toEqual({ agentId: agent.id, cancelRunning: true }));
-  await startEditing();
-  expect(screen.getByRole("button", { name: "Save changes" })).toBeVisible();
+  await takeTheLock(fake, agent.id);
+  expect(savedChange(fake, agent.id)).toEqual({ prompt: "Mine now." });
 });
 
 test("copy_opens_the_new_draft", async () => {
@@ -260,14 +265,15 @@ test("approval_off_and_safe_after_untrusted_shown_on_profile", async () => {
   const user = userEvent.setup();
   await openSection(user, "AI & Tools");
   const rows = await screen.findAllByTestId("agent-tool");
-  // Read-only, and still plain to see: this tool acts without asking, even after untrusted input.
+  // Plain to see: this tool acts without asking, even after untrusted input.
   expect(rows[0]).toHaveTextContent("Send an email");
   expect(within(rows[0]).getByText("Runs without asking")).toBeVisible();
   // The badge, and the switch's own label beside it.
   expect(within(rows[0]).getAllByText("Safe after untrusted input")).toHaveLength(2);
   expect(within(rows[0]).getByLabelText("Safe after untrusted input")).toBeChecked();
   expect(within(rows[0]).getByLabelText("Ask before running")).not.toBeChecked();
-  expect(within(rows[0]).getByLabelText("Ask before running")).toBeDisabled();
+  // Nothing was taken or written by looking.
+  expect(fake.requestsTo(`/v1/agents/${agent.id}/lock`, "POST")).toHaveLength(0);
   // A read tool is never asked about, so it has no approval switch and no warning.
   expect(within(rows[1]).queryByLabelText("Ask before running")).toBeNull();
   expect(within(rows[1]).queryByText("Runs without asking")).toBeNull();
@@ -278,7 +284,6 @@ test("tools_are_added_and_their_switches_saved", async () => {
   seed(fake);
   const agent = fake.draftAgent("Open draft");
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...CALM} />);
-  await startEditing();
   const user = userEvent.setup();
   await openSection(user, "AI & Tools");
   await user.click(await screen.findByRole("combobox", { name: "Add a tool" }));
@@ -288,11 +293,14 @@ test("tools_are_added_and_their_switches_saved", async () => {
   expect(within(row).getByLabelText("Ask before running")).toBeChecked();
   await user.click(within(row).getByLabelText("Ask before running"));
   expect(within(row).getByText("Runs without asking")).toBeVisible();
-  await user.click(screen.getByRole("button", { name: "Save changes" }));
-  await waitFor(() => expect(fake.agents[0].tools).toHaveLength(1));
-  expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")[0].body).toEqual({
-    tools: [{ tool_id: "email.send", schema_version: 2, approval_off: true, safe_after_untrusted: false }],
-  });
+  // The add may still be in flight when the switch changes: the switch is written after it.
+  await waitFor(() =>
+    expect(savedChange(fake, agent.id)).toEqual({
+      tools: [{ tool_id: "email.send", schema_version: 2, approval_off: true, safe_after_untrusted: false }],
+    }),
+  );
+  await allSaved();
+  expect(fake.agents[0].tools).toHaveLength(1);
 });
 
 test("versions_tab_lists_versions_and_opens_one", async () => {
@@ -325,7 +333,7 @@ test("newer_child_versions_are_reported_not_applied", async () => {
 
 // The lease ends two real seconds after the test starts, so this test cannot be faster than that: it is
 // given room for a loaded run to add its own time on top, rather than the 5 s default.
-test("a_free_draft_is_offered_with_edit_and_never_taken_unasked", { timeout: 15_000 }, async () => {
+test("a_free_draft_opens_for_typing_and_is_never_taken_unasked", { timeout: 15_000 }, async () => {
   const fake = new FakeApi();
   seed(fake);
   const agent = fake.draftAgent("Invoice reader");
@@ -333,17 +341,18 @@ test("a_free_draft_is_offered_with_edit_and_never_taken_unasked", { timeout: 15_
   fake.plantLock(agent.id, "usr_2", 118_000);
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   await screen.findByText(/Bruno Díaz is editing/);
+  expect(instructions()).toHaveAttribute("readonly");
   // No save happened, so every conditional poll answers 304: the lease's end is what frees it.
-  expect(await screen.findByText("Nobody is editing this draft now. Choose Edit to make changes.", {}, { timeout: 12_000 })).toBeVisible();
+  await waitFor(() => expect(instructions()).not.toHaveAttribute("readonly"), { timeout: 12_000 });
+  expect(screen.queryByText(/Bruno Díaz is editing/)).toBeNull();
+  // No Edit to choose: the field is open, and the lock waits for the first change.
+  expect(screen.queryByRole("button", { name: /^Edit$/ })).toBeNull();
   const acquiresBefore = fake.lockCalls.acquire;
   await new Promise((r) => setTimeout(r, 200));
-  // Several polls later it is still not taken: only the person's choice takes it.
+  // Several polls later it is still not taken: only the person's change takes it.
   expect(fake.lockCalls.acquire).toBe(acquiresBefore);
   expect(fake.agentLocks.get(agent.id)?.holder).toBe("usr_2");
-  expect(instructions()).toHaveAttribute("readonly");
-  await userEvent.setup().click(screen.getByRole("button", { name: "Edit" }));
-  expect(await screen.findByText(/You're editing this draft/)).toBeVisible();
-  expect(fake.agentLocks.get(agent.id)?.holder).toBe(fake.me.user_id);
+  await takeTheLock(fake, agent.id);
 });
 
 test("a_lock_granted_after_the_profile_closed_is_released", async () => {
@@ -353,7 +362,7 @@ test("a_lock_granted_after_the_profile_closed_is_released", async () => {
   let grant: (r: Response) => void = () => undefined;
   fake.on("POST", `/v1/agents/${agent.id}/lock`, () => new Promise<Response>((resolve) => (grant = resolve)));
   const { unmount } = await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
-  await userEvent.setup().click(await screen.findByRole("button", { name: "Edit" }));
+  await userEvent.setup().type(await screen.findByLabelText("Instructions"), "x");
   await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}/lock`, "POST")).toHaveLength(1));
   unmount();
   // The service grants it after the profile has gone.
@@ -363,40 +372,41 @@ test("a_lock_granted_after_the_profile_closed_is_released", async () => {
   expect(fake.agentLocks.has(agent.id)).toBe(false);
 });
 
-test("a_profile_closed_while_edit_reads_the_draft_gives_the_lock_back", async () => {
+test("a_profile_closed_while_the_first_change_reads_the_draft_gives_the_lock_back", async () => {
   const fake = new FakeApi();
   seed(fake);
   const agent = fake.draftAgent("Open draft");
-  // No viewer polls in the way: the only read after Edit is its own fresh read.
-  const { unmount } = await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} lockPollMs={60_000} />);
-  await screen.findByRole("button", { name: "Edit" });
+  // No viewer polls in the way: the only read after taking the lock is its own fresh read.
+  const { unmount } = await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} lockPollMs={60_000} autosaveMs={60_000} />);
+  await screen.findByLabelText("Instructions");
   // The lock is granted; the fresh read after it hangs until the profile has gone.
   let answer: () => void = () => undefined;
   fake.on("GET", `/v1/agents/${agent.id}`, (req) => new Promise<Response>((resolve) => (answer = () => resolve(fake.answerUnheld(req)))));
-  await userEvent.setup().click(screen.getByRole("button", { name: "Edit" }));
+  await userEvent.setup().type(instructions(), "x");
   await waitFor(() => expect(fake.agentLocks.get(agent.id)?.holder).toBe(fake.me.user_id));
   unmount();
   answer();
   await waitFor(() => expect(fake.agentLocks.has(agent.id)).toBe(false));
 });
 
-test("unsaved_changes_are_discarded_and_said_so_when_the_lock_is_lost", async () => {
+test("unsaved_changes_are_kept_and_said_so_when_the_lock_is_lost", async () => {
   const fake = new FakeApi();
   seed(fake);
   const agent = fake.draftAgent("Open draft");
-  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
-  await startEditing();
-  await userEvent.setup().type(instructions(), "Half typed");
+  // A pause long enough that the change is still unsaved when the lock goes.
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} autosaveMs={60_000} />);
+  await userEvent.setup().type(await screen.findByLabelText("Instructions"), "Half typed");
+  await waitFor(() => expect(fake.agentLocks.get(agent.id)?.holder).toBe(fake.me.user_id));
   // An admin takes it over behind the screen.
   fake.plantLock(agent.id, "usr_2");
-  expect(await screen.findByText("Someone else took over editing, so your unsaved changes were discarded.")).toBeVisible();
-  expect(instructions()).toHaveValue("");
+  const kept = await screen.findByTestId("kept-edits");
+  expect(kept).toHaveTextContent("Your latest changes were not saved");
+  // Named once the holder is read.
+  await waitFor(() => expect(screen.getByTestId("save-state")).toHaveTextContent("Not saved: Bruno Díaz is editing"));
+  // Nothing was written over their work, and the field is read-only while they hold it.
+  // (A write that raced the takeover is refused by the service, so nothing lands.)
   expect(fake.agents[0].prompt).toBe("");
-  // Taking it back starts from the draft as it stands, not from what was typed before the loss.
-  await userEvent.setup().click(screen.getByRole("button", { name: "Take over editing" }));
-  await screen.findByText(/You're editing this draft/);
-  expect(instructions()).toHaveValue("");
-  expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  expect(instructions()).toHaveAttribute("readonly");
 });
 
 test("actions_follow_the_role_and_delete_is_hidden_while_someone_else_edits", async () => {
@@ -433,15 +443,11 @@ test("conversation_memory_is_offered_and_saved_on_an_engine_that_declares_it", a
   // one does. `listEngines` is served now, so the setting it vouches for is offered (oaf-ui#58).
   const agent = fake.draftAgent("Open draft");
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...CALM} />);
-  await startEditing();
   const user = userEvent.setup();
   await openSection(user, "AI & Tools");
   await user.click(await screen.findByLabelText("Remember earlier turns of a conversation"));
-  await user.click(screen.getByRole("button", { name: "Save changes" }));
-  await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")).toHaveLength(1));
-  expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")[0].body).toEqual({
-    memory: { conversation: true, notes: false, notes_scope: "agent" },
-  });
+  await allSaved();
+  expect(patches(fake, agent.id)).toEqual([{ memory: { conversation: true, notes: false, notes_scope: "agent" } }]);
 });
 
 test("a_memory_setting_the_engine_does_not_declare_is_not_offered", async () => {
@@ -453,7 +459,6 @@ test("a_memory_setting_the_engine_does_not_declare_is_not_offered", async () => 
   const agent = fake.draftAgent("Open draft");
   agent.engine = { engine_id: "plain", version: "1.0.0" };
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...CALM} />);
-  await startEditing();
   await openSection(userEvent.setup(), "AI & Tools");
   await screen.findByRole("heading", { name: "Engine" });
   // The absence means something only once the descriptor has actually been read: a read in flight
@@ -468,7 +473,6 @@ test("notes_memory_needs_memory_notes_on_the_descriptor_and_carries_its_scope", 
   seed(fake);
   const agent = fake.draftAgent("Open draft");
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...CALM} />);
-  await startEditing();
   const user = userEvent.setup();
   await openSection(user, "AI & Tools");
   // minimal 0.4.0 lists `memory.conversation` and NOT `memory.notes`, which is exactly the real
@@ -483,18 +487,14 @@ test("notes_memory_is_set_with_its_scope_once_the_engine_declares_it", async () 
   fake.engines[0].supported_settings = [...fake.engines[0].supported_settings, "memory.notes"];
   const agent = fake.draftAgent("Open draft");
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...CALM} />);
-  await startEditing();
   const user = userEvent.setup();
   await openSection(user, "AI & Tools");
   await user.click(await screen.findByLabelText("Let it keep notes for later runs"));
   // The scope appears with the switch and goes with the save.
   await user.click(await screen.findByLabelText("Who the notes belong to"));
   await user.click(await screen.findByRole("option", { name: "One conversation: notes stay in the thread that saved them" }));
-  await user.click(screen.getByRole("button", { name: "Save changes" }));
-  await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")).toHaveLength(1));
-  expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")[0].body).toEqual({
-    memory: { conversation: false, notes: true, notes_scope: "thread" },
-  });
+  await allSaved();
+  expect(savedChange(fake, agent.id)).toEqual({ memory: { conversation: false, notes: true, notes_scope: "thread" } });
 });
 
 test("a_summary_only_agent_cannot_also_remember_a_conversation_and_the_save_says_so", async () => {
@@ -502,17 +502,18 @@ test("a_summary_only_agent_cannot_also_remember_a_conversation_and_the_save_says
   seed(fake);
   const agent = fake.draftAgent("Open draft");
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...CALM} />);
-  await startEditing();
   const user = userEvent.setup();
   await openSection(user, "AI & Tools");
   await user.click(await screen.findByLabelText("Remember earlier turns of a conversation"));
   await user.click(screen.getByLabelText("Keep only a summary of each run"));
   // `publishAgent` refuses the pair (S30-1), so the save is held and not merely warned about.
   expect(await screen.findByText(/can't remember a conversation/)).toBeVisible();
-  expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  await waitFor(() => expect(screen.getByTestId("save-state")).toHaveTextContent("Not saved: fix the marked field"));
+  const held = patches(fake, agent.id) as { summary_only?: boolean; memory?: { conversation: boolean } }[];
+  expect(held.some((b) => b.summary_only === true)).toBe(false);
   // Dropping either one releases it.
   await user.click(screen.getByLabelText("Keep only a summary of each run"));
-  await waitFor(() => expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled());
+  await allSaved();
 });
 
 // --- model settings on a draft (oaf-ui#52) -----------------------------------------------------
@@ -528,23 +529,20 @@ test("creativity_and_max_tokens_are_set_on_a_draft_and_saved", async () => {
   onModel(fake);
   const agent = fake.draftAgent("Open draft");
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...CALM} />);
-  await startEditing();
   const user = userEvent.setup();
   await openSection(user, "AI & Tools");
   const creativity = await screen.findByLabelText("Creativity");
-  const save = screen.getByRole("button", { name: "Save changes" });
 
   // Out of range: said so, and not saved.
   await fillIn(user, creativity, "2");
   expect(await screen.findByText("Enter a number from 0 to 1.")).toBeVisible();
-  expect(save).toBeDisabled();
+  await waitFor(() => expect(screen.getByTestId("save-state")).toHaveTextContent("Not saved: fix the marked field"));
+  expect((patches(fake, agent.id) as { creativity?: unknown }[]).some((b) => b.creativity === 2)).toBe(false);
 
-  await user.clear(creativity);
   await fillIn(user, creativity, "0.3");
   await fillIn(user, screen.getByLabelText("Longest answer (tokens)"), "2000");
-  await user.click(save);
-  await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")).toHaveLength(1));
-  expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")[0].body).toEqual({ creativity: 0.3, max_tokens: 2000 });
+  await allSaved();
+  expect(savedChange(fake, agent.id)).toEqual({ creativity: 0.3, max_tokens: 2000 });
 });
 
 /**
@@ -556,7 +554,6 @@ test("creativity_and_max_tokens_are_set_on_a_draft_and_saved", async () => {
  */
 async function openAiTab(fake: FakeApi, agentId: string) {
   await renderSignedIn(fake, () => <AgentProfile agentId={agentId} {...CALM} />);
-  await startEditing();
   await screen.findByRole("heading", { name: "Repository checkout" });
   await openSection(userEvent.setup(), "AI & Tools");
   await screen.findByLabelText("Creativity");
@@ -595,9 +592,8 @@ test("reasoning_strategy_is_offered_and_saved_when_the_engine_and_the_model_supp
   const user = userEvent.setup();
   await user.click(screen.getByLabelText("Reasoning strategy"));
   await user.click(await screen.findByRole("option", { name: "high" }));
-  await user.click(screen.getByRole("button", { name: "Save changes" }));
-  await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")).toHaveLength(1));
-  expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")[0].body).toEqual({ reasoning_strategy: "high" });
+  await allSaved();
+  expect(patches(fake, agent.id)).toEqual([{ reasoning_strategy: "high" }]);
 });
 
 test("a_held_reasoning_strategy_the_engine_does_not_declare_can_be_cleared_but_not_changed", async () => {
@@ -613,12 +609,11 @@ test("a_held_reasoning_strategy_the_engine_does_not_declare_can_be_cleared_but_n
   // Only the held value and "none": not the model's other mode, which publish would refuse here.
   expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual(["Model default", "low"]);
   await user.click(screen.getByRole("option", { name: "Model default" }));
-  await user.click(screen.getByRole("button", { name: "Save changes" }));
-  await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")).toHaveLength(1));
-  expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")[0].body).toEqual({ reasoning_strategy: null });
+  await allSaved();
+  expect(patches(fake, agent.id)).toEqual([{ reasoning_strategy: null }]);
 });
 
-test("switching_to_a_model_without_the_mode_and_back_keeps_the_stored_reasoning_strategy", async () => {
+test("switching_to_a_model_without_the_mode_writes_the_switch_and_clears_the_reasoning_strategy", async () => {
   const fake = new FakeApi();
   seed(fake);
   onModel(fake);
@@ -632,15 +627,16 @@ test("switching_to_a_model_without_the_mode_and_back_keeps_the_stored_reasoning_
     await user.click(screen.getByRole("combobox", { name: "Model" }));
     await user.click(await screen.findByRole("option", { name }));
   };
-  // model-2 has no reasoning modes: the strategy goes with the switch.
+  // model-2 has no reasoning modes: the strategy goes with the switch, and autosave writes both
+  // (before C3b an unsaved switch back to model-1 brought "low" back; now each choice is saved).
   await pick("model-2");
   await waitFor(() => expect(screen.queryByLabelText("Reasoning strategy")).toBeNull());
-  // Back to model-1: the stored "low" returns, so nothing about reasoning is sent.
+  await allSaved();
+  expect(patches(fake, agent.id)).toEqual([{ model: { provider_id: "prv_1", model_name: "model-2" }, reasoning_strategy: null }]);
+  // Back to model-1: the model is written, and the strategy stays cleared until chosen again.
   await pick("model-1");
-  expect(await screen.findByLabelText("Reasoning strategy")).toHaveTextContent("low");
-  // Another edit is saved, and reasoning is not part of it.
-  await fillIn(user, screen.getByLabelText("Creativity"), "0.3");
-  await user.click(screen.getByRole("button", { name: "Save changes" }));
-  await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")).toHaveLength(1));
-  expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")[0].body).toEqual({ creativity: 0.3 });
+  expect(await screen.findByLabelText("Reasoning strategy")).toHaveTextContent("Model default");
+  await allSaved();
+  expect(patches(fake, agent.id).at(-1)).toEqual({ model: { provider_id: "prv_1", model_name: "model-1" } });
+  expect(fake.agents[0].reasoning_strategy).toBeNull();
 });

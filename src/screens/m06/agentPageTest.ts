@@ -6,9 +6,10 @@
  * former profile tabs are sections of the panel's Edit tab, and Unpublish, Copy, Delete and Export are
  * in the panel head's ⋯ menu.
  */
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
-import { vi } from "vitest";
+import { expect, vi } from "vitest";
+import type { FakeApi } from "../../api/fake";
 // The profile loads these behind `lazy()`. Imported here, they are compiled while a test file is
 // collected, not inside its first test's 5 s budget (a full suite's load makes that compile several
 // times slower than alone); the profile's own `import()` then finds them ready. A test file of the
@@ -61,4 +62,27 @@ export async function menuActions(user: UserEvent): Promise<string[]> {
   const names = (await screen.findAllByRole("menuitem")).map((item) => item.textContent ?? "");
   await user.keyboard("{Escape}");
   return names;
+}
+
+/**
+ * **Autosave in a test** (slice C3b): a short pause rather than 800 ms, and quick lock timers. Spread into
+ * the profile's props (`{...AUTOSAVE}`); a file's own `FAST` may add to it.
+ */
+export const AUTOSAVE = { autosaveMs: 15 };
+
+/** Waits until the agent page's save state says everything this person changed is written. */
+export async function allSaved(): Promise<void> {
+  await waitFor(() => {
+    const now = screen.getByTestId("save-state");
+    // Names the state it is in instead, so a test stuck in "conflict" or "offline" says so.
+    expect(`${now.getAttribute("data-state")}: ${now.textContent}`).toMatch(/^saved: /);
+  });
+}
+
+/**
+ * What autosave wrote to the agent, every `PATCH` merged in order: one change may take more than one
+ * write (a field left, then the pause after the next), and a test cares what reached the draft.
+ */
+export function savedChange(fake: FakeApi, agentId: string): Record<string, unknown> {
+  return Object.assign({}, ...fake.requestsTo(`/v1/agents/${agentId}`, "PATCH").map((r) => r.body as Record<string, unknown>));
 }
