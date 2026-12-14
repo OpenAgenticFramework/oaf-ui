@@ -14,7 +14,8 @@ import { provideQueryClient, renderSignedIn } from "../harness";
 import { AgentRunsTab } from "./AgentRunsTab";
 import { exampleBody } from "./ApiExample";
 import { McpNameRow } from "./McpNameRow";
-import { TRIGGERS_TAB, TriggersAndApiTab } from "./TriggersAndApiTab";
+import { TriggersAndApiTab } from "./TriggersAndApi";
+import { TRIGGERS_TAB } from "./TriggersAndApiTab";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 

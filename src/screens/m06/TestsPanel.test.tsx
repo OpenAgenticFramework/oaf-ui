@@ -13,7 +13,8 @@ import { renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
 import { assertionProblems, assertionsOf, draftOf } from "./AssertionEditor";
 import { failingTestsOf } from "./PublishDialog";
-import { TESTS_TAB, TestsPanel } from "./TestsPanel";
+import { TestsPanel } from "./AgentTestsPanel";
+import { TESTS_TAB } from "./TestsPanel";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
