@@ -14,6 +14,10 @@
  *   assistive technology: the order is in the stage headings and in "View as list", which shows the
  *   same nodes as four lists under headings, opening with a sentence that says the order. Pointing at
  *   or focusing a node brings its lines forward; nothing moves by itself.
+ * - **A draft run in Chat moves along it** (slice C3c, `run`): the edges it took stay highlighted, the one
+ *   it is on now carries a slow flow, the node it works in is marked, and the edge into a failed node is
+ *   red and still. Under reduced motion the flow is a static 2 px stroke (agentPage.css). The words are
+ *   Chat's (the run's status and what it is doing); the lines only show where.
  * - **Below 960 px** the stages stack top to bottom without lines; below 600 px the list is first.
  */
 import {
@@ -41,6 +45,7 @@ import { memo, useCallback, useLayoutEffect, useRef, useState, type ReactNode } 
 import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
 import type { AgentDiagramData, AgentFacet, DiagramNode, NodeIcon } from "./agentDiagramModel";
+import { edgeKey, type RunHighlight } from "./runTrace";
 import "./agentPage.css";
 
 const ICONS: Record<NodeIcon, LucideIcon> = {
@@ -84,7 +89,13 @@ interface Edge {
  */
 export const AgentDiagram = memo(
   AgentDiagramView,
-  (a, b) => a.selected === b.selected && a.listView === b.listView && a.idPrefix === b.idPrefix && a.onOpen === b.onOpen && JSON.stringify(a.data) === JSON.stringify(b.data),
+  (a, b) =>
+    a.selected === b.selected &&
+    a.listView === b.listView &&
+    a.idPrefix === b.idPrefix &&
+    a.onOpen === b.onOpen &&
+    JSON.stringify(a.run ?? null) === JSON.stringify(b.run ?? null) &&
+    JSON.stringify(a.data) === JSON.stringify(b.data),
 );
 
 function AgentDiagramView({
@@ -94,6 +105,7 @@ function AgentDiagramView({
   listView,
   onOpen,
   toolbar,
+  run = null,
 }: {
   data: AgentDiagramData;
   /** Prefix of every node's element id, so focus can be sent back to the node that opened the panel. */
@@ -103,6 +115,8 @@ function AgentDiagramView({
   onOpen(open: OpenNode): void;
   /** The "View as list" switch, drawn in the floating island at the bottom start. */
   toolbar: ReactNode;
+  /** Where the latest draft run is, from Chat (`runHighlight`). */
+  run?: RunHighlight | null;
 }) {
   const t = useT();
   const [hover, setHover] = useState<string | null>(null);
@@ -190,6 +204,8 @@ function AgentDiagramView({
   }, [measure, listView]);
 
   const active = (edge: Edge) => hover !== null && (edge.from === hover || edge.to === hover || (hover.startsWith("facet-") && edge.from === "agent"));
+  const runOf = (edge: Edge) => run?.edges[edgeKey(edge.from, edge.to)];
+  const nodeRun = (id: string) => (run?.live === id ? "live" : run?.failed === id ? "failed" : undefined);
   const pointer = (id: string) => ({
     onPointerEnter: () => setHover(id),
     onPointerLeave: () => setHover((h) => (h === id ? null : h)),
@@ -200,7 +216,7 @@ function AgentDiagramView({
   const nodeView = (node: DiagramNode) => {
     const Icon = ICONS[node.icon];
     return (
-      <div className="oaf-ad__node" data-node-id={node.id} data-status={selected === node.id ? "selected" : node.status} {...pointer(node.id)}>
+      <div className="oaf-ad__node" data-node-id={node.id} data-status={selected === node.id ? "selected" : node.status} data-run={nodeRun(node.id)} {...pointer(node.id)}>
         <span className="oaf-ad__icon" aria-hidden>
           <Icon />
         </span>
@@ -235,7 +251,7 @@ function AgentDiagramView({
   };
 
   const agentView = (
-    <div className="oaf-ad__node oaf-ad__node--agent" data-node-id="agent" data-status={selected === "agent" ? "selected" : undefined} {...pointer("agent")}>
+    <div className="oaf-ad__node oaf-ad__node--agent" data-node-id="agent" data-status={selected === "agent" ? "selected" : undefined} data-run={nodeRun("agent")} {...pointer("agent")}>
       <div className="oaf-ad__head">
         <span className="oaf-ad__icon" aria-hidden>
           <Bot />
@@ -317,17 +333,29 @@ function AgentDiagramView({
               <marker id={`${idPrefix}-head-active`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
                 <path d="M0,0 L8,4 L0,8 z" className="oaf-ad__head-mark oaf-ad__head-mark--active" />
               </marker>
+              <marker id={`${idPrefix}-head-failed`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+                <path d="M0,0 L8,4 L0,8 z" className="oaf-ad__head-mark oaf-ad__head-mark--failed" />
+              </marker>
             </defs>
-            {edges.list.map((edge) => (
-              <path
-                key={`${edge.from}>${edge.to}`}
-                d={edge.d}
-                className="oaf-ad__line"
-                data-active={active(edge) || undefined}
-                data-dim={(hover !== null && !active(edge)) || undefined}
-                markerEnd={`url(#${idPrefix}-head${active(edge) ? "-active" : ""})`}
-              />
-            ))}
+            {edges.list.map((edge) => {
+              const taken = runOf(edge);
+              const lit = active(edge) || taken === "run" || taken === "live";
+              const head = taken === "failed" ? "-failed" : lit ? "-active" : "";
+              return (
+                <g key={edgeKey(edge.from, edge.to)}>
+                  <path
+                    d={edge.d}
+                    className="oaf-ad__line"
+                    data-active={active(edge) || undefined}
+                    data-run={taken}
+                    data-dim={(hover !== null && !active(edge) && taken === undefined) || undefined}
+                    markerEnd={`url(#${idPrefix}-head${head})`}
+                  />
+                  {/* The run is on this edge now: dashes travel along it, in the data's direction. */}
+                  {taken === "live" && <path d={edge.d} className="oaf-ad__flow" data-testid="edge-flow" />}
+                </g>
+              );
+            })}
           </svg>
           <ol className="oaf-ad__stages">
             {stages.map((stage) => (

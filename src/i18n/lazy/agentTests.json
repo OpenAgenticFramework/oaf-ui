@@ -58,15 +58,8 @@
         "save": "Save test",
         "panel_title": "Test {name}",
         "panel_body": "Send an input to the draft as it is now and watch it work. Nothing here is published.",
-        "input": "Input",
-        "pick_example": "Pick an example",
-        "pick_example_placeholder": "Choose an example…",
         "run": "Run",
         "run_again": "Run again",
-        "this_run": "This test run",
-        "run_status": "Status",
-        "output": "Output",
-        "no_output": "This run kept no output.",
         "save_as_test": "Save as test",
         "saved_as": "Saved as {name}.",
         "publish_title": "Publish with failing tests?",
@@ -75,7 +68,9 @@
         "override_reason_hint": "Required. It's kept in the audit log with the failing tests.",
         "override_reason_required": "Give a reason to publish anyway.",
         "publish_anyway": "Publish anyway",
-        "not_run_at_revision": "Not run at this revision"
+        "not_run_at_revision": "Not run at this revision",
+        "run_in_chat": "Run in Chat",
+        "run_in_chat_named": "Run in Chat: {name}"
       }
     }
   },
@@ -138,15 +133,8 @@
         "save": "Guardar prueba",
         "panel_title": "Probar {name}",
         "panel_body": "Envía una entrada al borrador tal como está ahora y mira cómo trabaja. Nada de esto se publica.",
-        "input": "Entrada",
-        "pick_example": "Elige un ejemplo",
-        "pick_example_placeholder": "Elige un ejemplo…",
         "run": "Ejecutar",
         "run_again": "Ejecutar de nuevo",
-        "this_run": "Esta ejecución de prueba",
-        "run_status": "Estado",
-        "output": "Salida",
-        "no_output": "Esta ejecución no guardó salida.",
         "save_as_test": "Guardar como prueba",
         "saved_as": "Se guardó como {name}.",
         "publish_title": "¿Publicar con pruebas que fallan?",
@@ -155,7 +143,9 @@
         "override_reason_hint": "Obligatorio. Se guarda en el registro de auditoría junto con las pruebas que fallan.",
         "override_reason_required": "Indica un motivo para publicar igual.",
         "publish_anyway": "Publicar igual",
-        "not_run_at_revision": "Sin ejecutar en esta revisión"
+        "not_run_at_revision": "Sin ejecutar en esta revisión",
+        "run_in_chat": "Ejecutar en Chat",
+        "run_in_chat_named": "Ejecutar en Chat: {name}"
       }
     }
   }

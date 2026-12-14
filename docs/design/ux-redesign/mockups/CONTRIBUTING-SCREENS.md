@@ -99,6 +99,13 @@ Never create classes starting with `oaf-`, because that prefix belongs to the fo
    catalogue. A missing icon is a FOUNDATION-REQUEST. Until it is added, use the closest existing icon;
    never use emoji or glyphs.
 6. **Inline `style=""`** is allowed only with `var(--oaf-…)` values, and only for one-off placement.
+7. **One place for each thing; modals only for forms that need immediate attention** (v1.14, proposal
+   decision 20). Use a modal (`oaf-sheet` or `oaf-dialog`) only for a form that must be answered now and needs no other
+   context in view: create an agent, confirm publish, confirm delete or discard. **Never** put a run, a
+   trace, a step list, a history or anything that benefits from seeing the diagram or the page in a modal;
+   show it in the right panel (Chat, Runs, Versions) or on its own page. Testing the draft is Chat on
+   **"To: Draft"** (the run in the chat turn, the diagram marking its path), never a "Test" dialog. Before you
+   add a dialog, ask: does the person need to see anything else to answer it? If yes, it is not a modal.
 
 ## 4. States, roles and timing with mock.js
 

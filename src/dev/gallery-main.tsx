@@ -289,7 +289,12 @@ if (params.has("agent_tests")) {
     assertions: [{ type: "reviewer_judges", reviewer: { kind: "agent", id: "agt_reviewer", version: 1 }, criteria: "Friendly and short" }],
   });
   (window as unknown as { __oafPublishOverride(): unknown }).__oafPublishOverride = () => fake.lastPublishOverride;
+  // Slice C3c: with `?run_tools` the draft has the tools its test runs call, so a run in Chat moves along
+  // their edges on the diagram; `?run_step_ms=N` slows each streamed step so the run can be seen working.
+  if (params.has("run_tools"))
+    tested.tools = ["files.list", "files.read", "files.write", "git.open_pull_request"].map((tool_id) => ({ tool_id, schema_version: 1, approval_off: false, safe_after_untrusted: false }));
 }
+if (params.has("run_step_ms")) fake.streamStepMs = Number(params.get("run_step_ms")) || fake.streamStepMs;
 // ---- the workflow run view (oaf-ui#26) --------------------------------------------------------
 // `?workflow_run` publishes E1 ("Support intake": webhook, agent, branch, approval, output) and plants
 // four runs of it: `live` (moving, one step per poll), `past` (ended), `summary` (ended, summary-only)
