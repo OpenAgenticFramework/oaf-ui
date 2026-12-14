@@ -546,7 +546,7 @@ if (params.has("calls_first")) fake.assistantStoresCallsFirst = true;
   const id = fake.plantPendingAction({ run_id: conversation.run_id, created_by_run: conversation.run_id, subject, tool_id: "workflows.create" });
   fake.runEmits(conversation.run_id, "run.pending_action.created", { kind: "tool_approval", pending_action_id: id });
 };
-// `?agent_builder` (oaf-ui#20) lets the assistant build agents in the split view at `/agents/build`
+// `?agent_builder` (oaf-ui#20) lets the assistant build agents in the builder at `/agents/build/<id>`
 // (with `?assistant=ready`), and gives the workspace its Google OAuth app but no Gmail connection, so
 // an inbox agent pauses for one. `window.__oafAgentAssistantCalls()` is every API call its runs made.
 if (params.has("agent_builder")) {
@@ -554,6 +554,13 @@ if (params.has("agent_builder")) {
   if (!params.has("connections")) fake.connections.plantOAuthApp("google");
 }
 (window as unknown as { __oafAgentAssistantCalls(): unknown[] }).__oafAgentAssistantCalls = () => fake.agentAssistant.calls;
+// `window.__oafAssistantRunFails(code)` (OpenAgenticFramework#53): the newest conversation's run fails with
+// `code`, one the UI may not know, and the service closes the conversation, as its run-end job does.
+(window as unknown as { __oafAssistantRunFails(code: string): void }).__oafAssistantRunFails = (code) => {
+  const conversation = fake.assistantConversations.at(-1);
+  if (!conversation) throw new Error("no conversation");
+  fake.assistantRunFails(conversation.id, code);
+};
 // `window.__oafFloodBuild(n)` (OpenAgenticFramework#600): the newest conversation's run says `n`
 // more things and makes `n` more calls, alternating two tools so no two log lines group; what a long
 // build looks like, to prove the panels keep their height and scroll on their own.

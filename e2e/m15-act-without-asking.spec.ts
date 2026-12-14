@@ -13,6 +13,7 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 import { axe, settled } from "./helpers";
+import { startAgentBuild } from "./builder-helpers";
 
 const HARNESS = "/ds-gallery.html";
 
@@ -64,14 +65,9 @@ test("an admin turns it on, builds and publishes an agent and a workflow with no
   await expect(banner.getByTestId("yolo-turn-off")).toBeVisible();
 
   // The agent builder: the banner, the switch's own value with the line beside it, and a build
-  // that tests and publishes with nobody asked.
-  // The banner is the builder's (the split view), not the start form's; the line beside the switch
-  // is on both.
+  // that tests and publishes with nobody asked. A build starts in the New agent modal (redesign C4b).
   await go(page, "/agents/build");
-  await expect(main(page).getByTestId("build-switch-workspace-on")).toHaveText(EN.switchNote);
-  await main(page).getByLabel("What should the agent do?").fill("Answer questions about our refund policy.");
-  await main(page).getByRole("button", { name: "Start building" }).click();
-  await expect(main(page).getByTestId("split-panes")).toBeVisible();
+  await startAgentBuild(page, "Answer questions about our refund policy.");
   await expect.poll(async () => (await ops(page, "__oafAgentAssistantCalls")).filter((o) => o === "publishAgent").length).toBe(1);
   await expect(cards(page)).toHaveCount(0);
   await expect(main(page).getByTestId("build-switch")).not.toBeChecked();
@@ -110,7 +106,7 @@ test("in Spanish: the confirmation, the banner and the line beside the switch", 
   const banner = main(page).getByTestId("yolo-banner");
   await expect(banner.locator("p").first()).toHaveText(ES.banner);
   await expect(banner.getByTestId("yolo-turn-off")).toHaveText("Desactivar");
-  await go(page, "/agents/build");
+  await go(page, "/workflows/build");
   await expect(main(page).getByTestId("build-switch-workspace-on")).toHaveText(ES.switchNote);
 });
 
