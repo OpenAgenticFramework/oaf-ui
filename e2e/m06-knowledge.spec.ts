@@ -33,9 +33,8 @@ test("knowledge_shows_mode_and_text_only_reason", async ({ page }) => {
 
 test("a_text_source_is_added_by_the_lock_holder_and_becomes_ready", async ({ page }) => {
   await openAgent(page, "Handbook bot");
-  // Opening a draft takes no lock (oaf-ui#112): Edit takes it.
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await expect(page.getByText(/You're editing this draft/)).toBeVisible();
+  // Opening a draft takes no lock (oaf-ui#112): adding a source takes it (slice C3b).
+  await expect(page.getByTestId("autosave-hint")).toBeVisible();
   const section = page.getByTestId("knowledge-section");
   await section.getByLabel("Text to add").fill("Holidays are 20 days a year.");
   await section.getByLabel(/^Name/).fill("Holidays");
@@ -101,9 +100,8 @@ test("test_knowledge_and_memory_pass_axe_and_the_keyboard", async ({ page }) => 
 
   // Keyboard: the add form is reached and used without a pointer.
   await openAgent(page, "Handbook bot");
-  // Opening a draft takes no lock (oaf-ui#112): Edit takes it.
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await expect(page.getByText(/You're editing this draft/)).toBeVisible();
+  // Opening a draft takes no lock (oaf-ui#112): adding a source takes it (slice C3b).
+  await expect(page.getByTestId("autosave-hint")).toBeVisible();
   const section = page.getByTestId("knowledge-section");
   await section.getByRole("radio", { name: "Text" }).focus();
   await page.keyboard.press("ArrowRight");

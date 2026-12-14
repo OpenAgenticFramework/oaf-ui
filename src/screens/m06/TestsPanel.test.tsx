@@ -15,11 +15,11 @@ import { assertionProblems, assertionsOf, draftOf } from "./AssertionEditor";
 import { failingTestsOf } from "./PublishDialog";
 import { TestsPanel } from "./AgentTestsPanel";
 import { TESTS_TAB } from "./TestsPanel";
-import { openSection, fillIn } from "./agentPageTest";
+import { AUTOSAVE, openSection, fillIn } from "./agentPageTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
-const FAST = { lockRenewMs: 40, lockPollMs: 25, pollMs: 5 };
+const FAST = { lockRenewMs: 40, lockPollMs: 25, pollMs: 5, ...AUTOSAVE };
 /** The Tests tab at test speed: results read every 10 ms, the run panel's run polled every 5 ms. */
 const FAST_TESTS = { ...TESTS_TAB, render: (p: Parameters<typeof TESTS_TAB.render>[0]) => <TestsPanel {...p} pollMs={10} runPollMs={5} /> };
 
@@ -30,10 +30,13 @@ async function openTests(fake: FakeApi, agentId: string) {
   return user;
 }
 
-/** Opening a draft takes no lock (oaf-ui#112): the person chooses Edit, and then it is theirs. */
+/**
+ * Opening a draft takes no lock (oaf-ui#112), and there is no Edit button any more (slice C3b): the
+ * first change takes it. A free draft offers its writing actions straight away; the action itself
+ * takes the lock (`ensureLock`).
+ */
 const editing = async () => {
-  await userEvent.setup().click(await screen.findByRole("button", { name: "Edit" }));
-  await screen.findByText(/You're editing this draft/);
+  await screen.findByRole("group", { name: "Test actions" });
 };
 
 test("test_panel_streams_steps_and_saves_the_run_as_a_test", async () => {
@@ -119,9 +122,12 @@ test("publish_blocked_then_override_with_reason", async () => {
   expect(publishes[1].body).toEqual({ override_failing_tests: { reason: "Greeting copy is changing next week." } });
   expect(fake.lastPublishOverride).toEqual({ reason: "Greeting copy is changing next week.", failing: [testId] });
   expect(agent.state).toBe("published");
-  // Published, the lock given back: the next version is offered on Edit, not a read-only dead end (#597).
+  // Published, the lock given back: Edit is still writable, as the next version, not a read-only dead
+  // end (#597); with autosave there is no "Edit next version" step, the field is simply open.
   await user.click(await screen.findByRole("tab", { name: "Edit" }));
-  expect(await screen.findByRole("button", { name: "Edit next version" })).toBeVisible();
+  expect(await screen.findByTestId("autosave-hint")).toHaveTextContent("as the next version");
+  await openSection(user, "Configuration");
+  expect(screen.getByLabelText("Instructions")).not.toHaveAttribute("readonly");
 }, 20_000);
 
 test("publish_with_passing_tests_needs_no_dialog_and_other_refusals_stay_inline", async () => {

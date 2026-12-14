@@ -14,16 +14,18 @@ import { uploadLinkQuery } from "../../api/upload";
 import { renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
 import { knowledgeSearch, type AgentKnowledge } from "./KnowledgeSection";
-import { openSection, fillIn } from "./agentPageTest";
+import { AUTOSAVE, allSaved, openSection, fillIn } from "./agentPageTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
-const FAST = { pollMs: 5, knowledgePollMs: 10 };
+const FAST = { pollMs: 5, knowledgePollMs: 10, lockRenewMs: 40, lockPollMs: 25, ...AUTOSAVE };
 
-/** Opening a draft takes no lock (oaf-ui#112): the person chooses Edit, and then it is theirs. */
+/**
+ * Opening a draft takes no lock (oaf-ui#112), and there is no Edit to choose (slice C3b): the section
+ * is open to change while the lock is free, and adding or removing a source takes it first.
+ */
 async function startEditing() {
-  await userEvent.setup().click(await screen.findByRole("button", { name: "Edit" }));
-  await screen.findByText(/You're editing this draft/);
+  await screen.findByTestId("knowledge-section");
 }
 
 async function openDraft(fake: FakeApi, name = "Open draft") {
@@ -112,12 +114,12 @@ test("adding_text_builds_the_set_and_the_next_save_names_the_new_revision", asyn
   expect(screen.getByTestId("knowledge-mode")).toHaveTextContent("Goes into the prompt");
 
   // The source moved the draft revision; the profile re-read it, so a save is not stale.
+  // Adding it took the lock first.
+  expect(fake.lockCalls.acquire).toBe(1);
   await fillIn(user, screen.getByLabelText("Instructions"), "Answer leave questions.");
-  await user.click(screen.getByRole("button", { name: "Save changes" }));
-  const saves = fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH");
-  await waitFor(() => expect(saves).toHaveLength(1));
-  await waitFor(() => expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled());
-  expect(screen.queryByText(/changed this agent while you were working/)).toBeNull();
+  await allSaved();
+  expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH").at(-1)!.body).toEqual({ prompt: "Answer leave questions." });
+  expect(screen.queryByTestId("save-conflict")).toBeNull();
 }, 20_000);
 
 test("a_file_is_uploaded_under_the_agent_and_its_own_id_is_the_source", async () => {
@@ -230,6 +232,8 @@ test("removing_a_source_rebuilds_and_rereads_the_draft", async () => {
   expect(fake.requestsTo(`/v1/agents/${agent.id}/knowledge/sources/ksrc_1`, "DELETE")).toHaveLength(1);
   expect(reads()).toBeGreaterThan(before);
   expect(section().getByText("No knowledge yet.")).toBeVisible();
+  // Removing it took the lock first.
+  expect(fake.lockCalls.acquire).toBe(1);
 });
 
 test("knowledge_is_read_only_without_the_lock_or_the_role_and_a_published_agent_changes_it_through_its_next_version", async () => {
@@ -260,8 +264,8 @@ test("knowledge_is_read_only_without_the_lock_or_the_role_and_a_published_agent_
   expect(screen.queryByTestId("knowledge-section")).toBeNull();
   second.unmount();
 
-  // Published (OpenAgenticFramework#597): read-only until Edit next version, then its next
-  // version's knowledge is changed like a draft's.
+  // Published (OpenAgenticFramework#597): its next version's knowledge is changed like a draft's,
+  // in place (slice C3b: no Edit next version).
   const pub = new FakeApi();
   const agent = pub.publishAgent({ name: "Triage bot" });
   pub.plantKnowledge(agent.id, { name: "Rules", tokens: 10 });
@@ -269,10 +273,9 @@ test("knowledge_is_read_only_without_the_lock_or_the_role_and_a_published_agent_
   const user = userEvent.setup();
   await openSection(user, "Configuration");
   await screen.findByTestId("knowledge-section");
-  expect(await section().findByText("Edit the agent to change its knowledge.")).toBeVisible();
-  expect(section().queryByRole("button", { name: /Remove/ })).toBeNull();
-  await user.click(screen.getByRole("button", { name: "Edit next version" }));
   expect(await section().findByRole("button", { name: "Add" })).toBeVisible();
+  expect(section().getByRole("button", { name: "Remove Rules" })).toBeVisible();
+  expect(pub.lockCalls.acquire).toBe(0);
 });
 
 test("a_new_source_shows_processing_until_its_set_is_built_and_failed_if_it_fails", async () => {

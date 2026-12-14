@@ -13,6 +13,10 @@
  *
  * These drive the real profile rather than mounting `Chat` directly, for the reason the other tests
  * in this folder give: a screen nobody renders passes a unit test.
+ *
+ * Since slice C3b a published version with memory off is not sent a thread at all (each message is its
+ * own run, `RunChat`), so the refusal is reached only when the service disagrees with the version the
+ * screen read (a version published in between): it is planted here with `failNext`.
  */
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -41,7 +45,8 @@ async function ask(question: string) {
 
 test("the_chat_says_why_a_message_was_refused_and_what_to_do", async () => {
   const fake = new FakeApi();
-  const agent = fake.publishAgent({ name: "Invoice reader", memory: false });
+  const agent = fake.publishAgent({ name: "Invoice reader", memory: true });
+  fake.failNext("POST", "/v1/runs", 409, "agent.memory_off");
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   await ask("hello");
 
@@ -67,4 +72,16 @@ test("an_agent_whose_memory_is_on_shows_no_refusal", async () => {
 
   await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   expect(screen.queryByText(/Conversation memory is off/)).toBeNull();
+});
+
+test("a_published_version_with_memory_off_is_answered_message_by_message_and_says_it_does_not_remember", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Invoice reader", memory: false });
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  expect(await screen.findByTestId("chat-memory")).toHaveTextContent("Doesn't remember earlier messages");
+  await ask("hello");
+  await waitFor(() => expect(fake.requestsTo("/v1/runs", "POST").length).toBe(1));
+  expect(fake.requestsTo("/v1/runs", "POST")[0].body).not.toHaveProperty("thread_key");
+  expect(await screen.findByTestId("chat-turn")).toHaveTextContent("hello");
+  expect(screen.queryByRole("alert")).toBeNull();
 });

@@ -7,7 +7,9 @@
  *
  * - **The panel's head is the page header**: the name as the h1 (two lines at most, the full name in its
  *   title), the status and version badges, ⋯, wide and ×; a second row only while there is a draft (the
- *   save state, Save, and Publish as the one primary when there is something to publish).
+ *   autosave state and Publish as the one primary when there is something to publish; slice C3b).
+ * - **Leaving a field, a section or the Edit tab writes what is pending** (`onLeaveField`,
+ *   `onTabChange`): autosave's "on blur" of section 3.4.
  * - **Tabs Chat · Edit · Runs · Versions** (Alt+Shift+C/E/R/V). Whoever only uses the agent sees Chat
  *   and Runs: Edit and Versions are left out, never disabled. The panel is open on entry, on Chat, or on
  *   Edit when the address (`?tab=edit`) or the draft says so; × and Esc close it and its ribbon, with
@@ -95,6 +97,12 @@ export interface CanvasPageProps {
   versions: ReactNode;
   /** Moves the panel to a tab from outside (after a publish: Chat). */
   tabRequest?: { tab: PanelTabId; at: number };
+  /** Moves the Edit tab to a section from outside (the "no model" notice: AI & Tools). */
+  sectionRequest?: { section: string; at: number };
+  /** Hears each change of tab, with the tab left (Chat suggests the draft when entered from Edit). */
+  onTabChange?(next: PanelTabId, previous: PanelTabId): void;
+  /** A field of the Edit tab lost focus, or its section changed: write what is pending. */
+  onLeaveField?(): void;
 }
 
 export function AgentCanvasPage(props: CanvasPageProps) {
@@ -121,6 +129,15 @@ export function AgentCanvasPage(props: CanvasPageProps) {
   const [visited, setVisited] = useState<ReadonlySet<PanelTabId>>(() => new Set([tab]));
   if (!visited.has(tab)) setVisited(new Set([...visited, tab]));
 
+  // Whatever moved the tab (a click, a shortcut, a node, a request), the page hears it once.
+  const tabNow = useRef(tab);
+  useLayoutEffect(() => {
+    if (tabNow.current !== tab) {
+      const previous = tabNow.current;
+      tabNow.current = tab;
+      props.onTabChange?.(tab, previous);
+    }
+  });
   const setTab = useCallback((next: string) => {
     setTabState(next as PanelTabId);
     setSelected(null);
@@ -140,6 +157,12 @@ export function AgentCanvasPage(props: CanvasPageProps) {
       setTabState(request.tab);
       setSelected(null);
     }
+  }
+  const sectionAsked = props.sectionRequest;
+  const [seenSection, setSeenSection] = useState(sectionAsked?.at);
+  if (sectionAsked && sectionAsked.at !== seenSection) {
+    setSeenSection(sectionAsked.at);
+    if (sections.some((s) => s.id === sectionAsked.section)) setSection(sectionAsked.section);
   }
 
   const openPanel = (next: boolean) => {
@@ -246,9 +269,22 @@ export function AgentCanvasPage(props: CanvasPageProps) {
       icon: Pencil,
       shortcut: "E",
       content: visited.has("edit") && (
-        <div className="grid gap-4 p-4">
+        <div
+          className="grid gap-4 p-4"
+          onBlur={(e) => {
+            // A field left for another place (not a click inside the same control's popover).
+            if (e.target.matches("input, textarea, select, [role='combobox']")) props.onLeaveField?.();
+          }}
+        >
           {editTop}
-          <Tabs value={section} onValueChange={setSection} data-edit-sections="">
+          <Tabs
+            value={section}
+            onValueChange={(next) => {
+              setSection(next);
+              props.onLeaveField?.();
+            }}
+            data-edit-sections=""
+          >
             <TabsList aria-label={t("agent_page.edit_sections")} className="flex-wrap">
               {sections.map((s) => (
                 <TabsTrigger key={s.id} value={s.id}>

@@ -57,12 +57,15 @@ export function RunAgent({
   version,
   inputSchema,
   ready = true,
+  label,
 }: {
   agent: Agent;
   version: number;
   inputSchema: JsonSchema | null | undefined;
   /** False until the version's declaration is known, so a quick click cannot run it without one. */
   ready?: boolean;
+  /** The button's words when "Run" alone would not say enough (the agent page: "Run with the input form"). */
+  label?: string;
 }) {
   const t = useT();
   const client = useApi();
@@ -137,7 +140,7 @@ export function RunAgent({
         }}
       >
         <Play aria-hidden />
-        {t("agents.profile.run")}
+        {label ?? t("agents.profile.run")}
       </Button>
       {/* Closed while (or after) it ran: the run stays in view on the profile, live. */}
       {started && !open && (

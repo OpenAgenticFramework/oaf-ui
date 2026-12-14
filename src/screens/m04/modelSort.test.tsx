@@ -95,8 +95,8 @@ test("an agent's AI & Tools tab lists providers and models by name", async () =>
   const agent = fake.draftAgent("Sorter");
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} lockRenewMs={40} lockPollMs={25} pollMs={5} />);
-  await user.click(await screen.findByRole("button", { name: "Edit" }));
-  await screen.findByText(/You're editing this draft/);
+  // A draft opens on Edit, writable: the first change takes the lock and saves itself.
+  await screen.findByRole("heading", { level: 1, name: "Sorter" });
   await openSection(user, "AI & Tools");
   expect(await options(user, await screen.findByRole("combobox", { name: "Provider" }))).toEqual(["Acme", "zulu"]);
   await user.click(screen.getByRole("combobox", { name: "Provider" }));
@@ -110,8 +110,8 @@ test("a long model list opens with a search box that narrows it and keeps the ch
   const agent = fake.draftAgent("Sorter");
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} lockRenewMs={40} lockPollMs={25} pollMs={5} />);
-  await user.click(await screen.findByRole("button", { name: "Edit" }));
-  await screen.findByText(/You're editing this draft/);
+  // A draft opens on Edit, writable: the first change takes the lock and saves itself.
+  await screen.findByRole("heading", { level: 1, name: "Sorter" });
   await openSection(user, "AI & Tools");
   await user.click(await screen.findByRole("combobox", { name: "Provider" }));
   await user.click(await screen.findByRole("option", { name: "zulu" }));

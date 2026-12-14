@@ -51,7 +51,7 @@ import agentTestsWords from "../../i18n/lazy/agentTests.json";
 
 addCatalogue(agentTestsWords);
 
-export function TestsPanel({ agent, version, editable, pollMs = RESULTS_POLL_MS, runPollMs }: ProfileTabProps & { pollMs?: number; runPollMs?: number }) {
+export function TestsPanel({ agent, version, editable, ensureLock, pollMs = RESULTS_POLL_MS, runPollMs }: ProfileTabProps & { pollMs?: number; runPollMs?: number }) {
   const t = useT();
   const id = useId();
   const client = useApi();
@@ -79,6 +79,8 @@ export function TestsPanel({ agent, version, editable, pollMs = RESULTS_POLL_MS,
   });
   const remove = async (test: AgentTest) => {
     setError(null);
+    // The agent page takes the edit lock with the first write (slice C3b).
+    if (ensureLock && !(await ensureLock())) return;
     const { error: refused, response } = await client.DELETE("/v1/agents/{agent_id}/tests/{test_id}", { params: { path: { agent_id: agent.id, test_id: test.id } } });
     if (!response.ok) setError(asErrorBody(refused));
     else await changed();
@@ -132,8 +134,8 @@ export function TestsPanel({ agent, version, editable, pollMs = RESULTS_POLL_MS,
         </ul>
       )}
       {!canWrite && agent.state === "draft" && <p className="text-sm text-fg-muted">{t("agents.tests.edit_to_change")}</p>}
-      {panel && <TestRunPanel agent={agent} version={version} tests={list} canSave={canWrite} onClose={() => setPanel(false)} pollMs={runPollMs} />}
-      {editing && <TestEditor agentId={agent.id} test={editing === "new" ? null : editing} onClose={() => setEditing(null)} onSaved={changed} />}
+      {panel && <TestRunPanel agent={agent} version={version} tests={list} canSave={canWrite} ensureLock={ensureLock} onClose={() => setPanel(false)} pollMs={runPollMs} />}
+      {editing && <TestEditor agentId={agent.id} test={editing === "new" ? null : editing} onClose={() => setEditing(null)} onSaved={changed} ensureLock={ensureLock} />}
     </section>
   );
 }
@@ -222,7 +224,19 @@ function TestRow({
 }
 
 /** New test, or an existing one edited: its name, its message and its assertions. */
-function TestEditor({ agentId, test, onClose, onSaved }: { agentId: string; test: AgentTest | null; onClose(): void; onSaved(): Promise<void> }) {
+function TestEditor({
+  agentId,
+  test,
+  onClose,
+  onSaved,
+  ensureLock,
+}: {
+  agentId: string;
+  test: AgentTest | null;
+  onClose(): void;
+  onSaved(): Promise<void>;
+  ensureLock?: () => Promise<boolean>;
+}) {
   const t = useT();
   const client = useApi();
   const [name, setName] = useState(test?.name ?? "");
@@ -244,6 +258,7 @@ function TestEditor({ agentId, test, onClose, onSaved }: { agentId: string; test
     setBusy(true);
     setError(null);
     try {
+      if (ensureLock && !(await ensureLock())) return;
       const assertions = assertionsOf(drafts);
       const label = name.trim() === "" ? null : name.trim();
       const { data, error: refused } = test

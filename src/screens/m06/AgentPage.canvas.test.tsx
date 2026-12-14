@@ -12,11 +12,11 @@ import { afterEach, expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
-import { fillIn } from "./agentPageTest";
+import { allSaved, AUTOSAVE, fillIn, savedChange } from "./agentPageTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
-const FAST = { pollMs: 5 };
+const FAST = { pollMs: 5, ...AUTOSAVE };
 const tabNames = () => within(screen.getByRole("tablist", { name: "Agent views" })).getAllByRole("tab").map((tab) => tab.textContent);
 const panel = () => screen.getByRole("region", { name: "Agent panel" });
 
@@ -26,7 +26,7 @@ test("a published agent opens on Chat beside its diagram, and the panel's head i
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   const heading = await screen.findByRole("heading", { level: 1, name: "Triage bot" });
   expect(heading).toHaveAttribute("title", "Triage bot");
-  expect(within(panel()).getByText("Published v1")).toBeVisible();
+  expect(within(within(panel()).getByRole("banner")).getByText("Published v1")).toBeVisible();
   expect(tabNames()).toEqual(["Chat", "Edit", "Runs", "Versions"]);
   expect(screen.getByRole("tab", { name: "Chat" })).toHaveAttribute("aria-selected", "true");
   // Nothing to publish: no second row, no Publish.
@@ -37,7 +37,7 @@ test("a published agent opens on Chat beside its diagram, and the panel's head i
   expect(within(diagram).getByRole("button", { name: /^Model/ })).toHaveTextContent("model-1");
 });
 
-test("a draft opens on Edit with its save state and Publish as the head's one primary", async () => {
+test("a draft opens on Edit with its save state and Publish as the head's one primary, and saves on its own", async () => {
   const fake = new FakeApi();
   const draft = fake.draftAgent("Open draft");
   await renderSignedIn(fake, () => <AgentProfile agentId={draft.id} {...FAST} />);
@@ -46,17 +46,22 @@ test("a draft opens on Edit with its save state and Publish as the head's one pr
   expect(screen.getByTestId("save-state")).toHaveTextContent("Draft, not published");
   const publish = await screen.findByRole("button", { name: "Publish" });
   expect(within(panel()).getByRole("banner")).toContainElement(publish);
+  // No Edit, Save or Done: the fields take typing, and nothing is locked until the first change.
+  for (const gone of ["Edit", "Save changes", "Done", "Test"]) expect(screen.queryByRole("button", { name: gone })).toBeNull();
+  expect(screen.getByLabelText("Instructions")).not.toHaveAttribute("readonly");
+  expect(fake.lockCalls.acquire).toBe(0);
 
   const user = userEvent.setup();
-  await user.click(within(screen.getByRole("group", { name: "Agent actions" })).getByRole("button", { name: "Edit" }));
-  await screen.findByText(/You're editing this draft/);
-  expect(screen.getByTestId("save-state")).toHaveTextContent("All changes saved");
   await fillIn(user, screen.getByLabelText("Instructions"), "Answer briefly.");
-  expect(screen.getByTestId("save-state")).toHaveTextContent("Unsaved changes");
   // The diagram follows what is on screen.
   expect(screen.getByRole("button", { name: /^Instructions/ })).toHaveTextContent("Answer briefly.");
-  await user.click(screen.getByRole("button", { name: "Save changes" }));
-  await waitFor(() => expect(screen.getByTestId("save-state")).toHaveTextContent("All changes saved"));
+  await allSaved();
+  expect(screen.getByTestId("save-state")).toHaveTextContent("All changes saved");
+  // The first change took the lock, once; the write named the revision it was read at.
+  expect(fake.lockCalls.acquire).toBe(1);
+  expect(savedChange(fake, draft.id)).toEqual({ prompt: "Answer briefly." });
+  expect(fake.requestsTo(`/v1/agents/${draft.id}`, "PATCH").every((r) => r.headers.get("if-match"))).toBe(true);
+  expect(screen.getByLabelText("Instructions")).toHaveValue("Answer briefly.");
 });
 
 test("a node opens Edit at its field, and Esc from that field closes the panel and goes back to the node", async () => {

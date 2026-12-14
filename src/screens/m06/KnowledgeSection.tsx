@@ -120,12 +120,18 @@ const LANGUAGES: readonly Language[] = ["english", "spanish", "simple"];
 export function KnowledgeSection({
   agent,
   editable,
+  ensureLock,
   onDraftChanged,
   pollMs = KNOWLEDGE_POLL_MS,
 }: {
   agent: Agent;
-  /** True only while this person holds the draft's edit lock and their role allows `agent.edit`. */
+  /**
+   * True while this person may change the draft and their role allows `agent.edit`: they hold its edit
+   * lock, or (the agent page) it is free and `ensureLock` takes it before a write.
+   */
   editable: boolean;
+  /** The agent page: takes the edit lock before a source is added or removed (slice C3b). */
+  ensureLock?: () => Promise<boolean>;
   onDraftChanged(): Promise<void> | void;
   pollMs?: number;
 }) {
@@ -157,6 +163,7 @@ export function KnowledgeSection({
     setRemoving(source.id);
     setError(null);
     try {
+      if (ensureLock && !(await ensureLock())) return;
       const { error: refused, response } = await client.DELETE("/v1/agents/{agent_id}/knowledge/sources/{source_id}", {
         params: { path: { agent_id: agent.id, source_id: source.id } },
       });
@@ -264,7 +271,7 @@ export function KnowledgeSection({
           {error && <ApiErrorMessage error={error} />}
 
           {editable ? (
-            <AddSource agentId={agent.id} onAdded={changed} />
+            <AddSource agentId={agent.id} onAdded={changed} ensureLock={ensureLock} />
           ) : (
             <p className="text-sm text-fg-muted">
               {t("agents.knowledge.edit_to_change")}
@@ -282,7 +289,7 @@ function failedReason(t: (key: string) => string, exists: (key: string) => boole
 }
 
 /** The form that adds one source: text, a file, or a web page. */
-function AddSource({ agentId, onAdded }: { agentId: string; onAdded(): Promise<void> }) {
+function AddSource({ agentId, onAdded, ensureLock }: { agentId: string; onAdded(): Promise<void>; ensureLock?: () => Promise<boolean> }) {
   const t = useT();
   const id = useId();
   const client = useApi();
@@ -315,6 +322,7 @@ function AddSource({ agentId, onAdded }: { agentId: string; onAdded(): Promise<v
     setBusy(true);
     setError(null);
     try {
+      if (ensureLock && !(await ensureLock())) return;
       const label = name.trim() === "" ? null : name.trim();
       let source: components["schemas"]["AddKnowledgeSourceRequest"];
       if (kind === "file") {

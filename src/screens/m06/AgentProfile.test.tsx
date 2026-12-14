@@ -47,7 +47,8 @@ test("test_agent_page_follow_up_shows_both_turns_in_one_thread", async () => {
   expect(screen.getByRole("button", { name: /^Memory/ })).toHaveTextContent("Remembers the conversation");
 
   await ask(user, "Where is Lima?");
-  await waitFor(() => expect(history()).toEqual(["user: Where is Lima?", "assistant: Re: Where is Lima? (0 earlier turns)"]));
+  // A whole page read back from nothing: given longer than the default second, which a loaded suite outruns.
+  await waitFor(() => expect(history()).toEqual(["user: Where is Lima?", "assistant: Re: Where is Lima? (0 earlier turns)"]), { timeout: 5000 });
   // The box is cleared once the turn is kept.
   expect(screen.getByLabelText("Your message")).toHaveValue("");
 
@@ -88,7 +89,8 @@ test("test_agent_page_reload_keeps_history", async () => {
   queryClientOf(fake).clear();
   await renderSignedIn(fake, () => <AgentPage agentId={agent.id} pollMs={POLL} />);
   // The newest conversation of the person's own opens, read back from the service.
-  await waitFor(() => expect(history()).toEqual(["user: Where is Lima?", "assistant: Re: Where is Lima? (0 earlier turns)"]));
+  // A whole page read back from nothing: given longer than the default second, which a loaded suite outruns.
+  await waitFor(() => expect(history()).toEqual(["user: Where is Lima?", "assistant: Re: Where is Lima? (0 earlier turns)"]), { timeout: 5000 });
   const reads = fake.requestsTo(`/v1/threads/${fake.threads[0].id}/messages`, "GET");
   expect(reads.length).toBeGreaterThan(0);
 
@@ -131,17 +133,25 @@ test("test_agent_page_shows_thread_busy_and_memory_off_by_their_text", async () 
   expect(screen.getByLabelText("Your message")).toHaveValue("Hello");
 });
 
-test("test_agent_page_memory_off_agent_is_refused_with_the_catalogue_text", async () => {
+test("test_agent_page_memory_off_agent_answers_each_message_as_its_own_run", async () => {
+  // Slice C3b: a version that does not remember gets one message = one run with no thread, instead of
+  // the thread-keeping chat that the service would only refuse (`agent.memory_off`).
   const fake = new FakeApi();
   const agent = fake.publishAgent({ name: "Forgetful", memory: false });
   await renderSignedIn(fake, () => <AgentPage agentId={agent.id} pollMs={POLL} />);
   const user = userEvent.setup();
   await screen.findByRole("heading", { name: "Forgetful" });
   expect(screen.getByRole("button", { name: /^Memory/ })).toHaveTextContent("No memory");
+  expect(await screen.findByTestId("chat-memory")).toHaveTextContent("Doesn't remember earlier messages");
   await ask(user, "Hello");
-  // The fake's own refusal, not a scripted one: the agent's setting is what produced it.
-  expect(await screen.findByRole("alert")).toHaveTextContent("Conversation memory is off for this agent.");
-  expect(fake.runs.size).toBe(0);
+  const turn = await screen.findByTestId("chat-turn");
+  expect(turn).toHaveTextContent("Hello");
+  await waitFor(() => expect(within(turn).getByTestId("live-run")).toHaveAttribute("aria-busy", "false"));
+  const [sent] = fake.requestsTo("/v1/runs", "POST");
+  expect(sent.body).toMatchObject({ definition: { kind: "agent", id: agent.id, version: 1 }, input: { message: "Hello" }, test: false });
+  expect(sent.body).not.toHaveProperty("thread_key");
+  expect(fake.runs.size).toBe(1);
+  expect(screen.queryByRole("alert")).toBeNull();
 });
 
 test("test_agent_page_failed_turn_adds_nothing_and_says_so", async () => {
@@ -172,7 +182,7 @@ test("test_agent_page_new_chat_uses_a_fresh_key_and_the_picker_returns_to_the_ol
   const older = fake.plantThread(agent.id, "older-key", [["Old question", "Old answer"]]);
   await renderSignedIn(fake, () => <AgentPage agentId={agent.id} pollMs={POLL} />);
   const user = userEvent.setup();
-  await waitFor(() => expect(history()).toEqual(["user: Old question", "assistant: Old answer"]));
+  await waitFor(() => expect(history()).toEqual(["user: Old question", "assistant: Old answer"]), { timeout: 5000 });
 
   await user.click(screen.getByRole("button", { name: "New chat" }));
   expect(history()).toEqual([]);
@@ -220,16 +230,28 @@ test("test_agent_page_another_members_thread_is_read_only_for_an_admin", async (
   expect(screen.queryByLabelText("Your message")).toBeNull();
 });
 
-test("test_agent_page_draft_cannot_be_chatted_with", async () => {
+test("test_agent_page_draft_is_chatted_with_as_the_draft_only", async () => {
+  // Slice C3b: a never-published draft is chatted with as Draft (one message, one test run); whoever
+  // only uses agents has nothing to chat with until it is published.
   const fake = new FakeApi();
   const draft = fake.draftAgent("Half built");
-  await renderSignedIn(fake, () => <AgentPage agentId={draft.id} pollMs={POLL} />);
-  // A draft opens on Edit; the chat is one tab away, and offers Test instead.
+  const page = await renderSignedIn(fake, () => <AgentPage agentId={draft.id} pollMs={POLL} />);
+  // A draft opens on Edit; the chat is one tab away.
   await userEvent.setup().click(await screen.findByRole("tab", { name: "Chat" }));
+  const chat = screen.getByRole("tabpanel", { name: "Chat" });
+  expect(await within(chat).findByText("Not published yet: each message is a run of the draft.")).toBeVisible();
+  expect(within(chat).getByTestId("composer-target")).toHaveTextContent("To: Draft");
+  expect(within(chat).queryByRole("radiogroup")).toBeNull();
+  expect(within(chat).queryByRole("button", { name: "Test" })).toBeNull();
+  page.unmount();
+
+  const viewing = new FakeApi();
+  viewing.me.role = "viewer";
+  const theirs = viewing.draftAgent("Half built");
+  await renderSignedIn(viewing, () => <AgentPage agentId={theirs.id} pollMs={POLL} />);
+  await screen.findByRole("heading", { name: "Half built" });
   expect(await screen.findByText("Publish this agent before chatting with it.")).toBeVisible();
   expect(screen.queryByLabelText("Your message")).toBeNull();
-  expect(screen.getByText("Draft")).toBeVisible();
-  expect(await within(screen.getByRole("tabpanel", { name: "Chat" })).findByRole("button", { name: "Test" })).toBeVisible();
 });
 
 test("test_agent_page_runs_tab_lists_only_this_agents_runs", async () => {
@@ -314,7 +336,7 @@ test("test_agent_page_opens_the_thread_the_address_names_even_on_a_later_page", 
   window.history.pushState(null, "", `/agents/${agent.id}?thread=${target.id}`);
   await renderSignedIn(fake, () => <AgentPage agentId={agent.id} pollMs={POLL} />);
   const user = userEvent.setup();
-  await waitFor(() => expect(history()).toEqual(["user: Old question", "assistant: Old answer"]));
+  await waitFor(() => expect(history()).toEqual(["user: Old question", "assistant: Old answer"]), { timeout: 5000 });
   expect(fake.requestsTo(`/v1/agents/${agent.id}/threads`, "GET").some((r) => r.query.get("cursor") !== null)).toBe(true);
 
   await ask(user, "Follow-up");

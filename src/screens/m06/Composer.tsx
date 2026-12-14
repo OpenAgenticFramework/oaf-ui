@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * **The composer** (COMPONENTS.md Composer; proposal v1 section 4.1, decision 15): the one message box of
+ * Chat, to the published version or to the draft. It repeats where the message goes ("To: Published v3",
+ * "To: Draft"), and the Draft one has its own frame (`--oaf-composer-border-draft`), never colour alone:
+ * the words say it too. ⌘/Ctrl+Enter sends, Enter adds a line. Send is never the page's primary, so the
+ * panel keeps one (Publish).
+ */
+import { Send } from "lucide-react";
+import { useId, type FormEvent, type KeyboardEvent } from "react";
+import { Button } from "../../ds/components/button";
+import { Textarea } from "../../ds/components/input";
+import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import words from "../../i18n/lazy/agentPage.json";
+
+addCatalogue(words);
+
+export function Composer({
+  label,
+  value,
+  onChange,
+  onSend,
+  disabled = false,
+  busy = false,
+  sending = false,
+  context,
+  draft = false,
+  placeholder,
+}: {
+  /** The form's name for assistive technology ("Message Triage bot"). */
+  label: string;
+  value: string;
+  onChange(value: string): void;
+  onSend(): void;
+  /** Nothing can be typed yet (the conversation is not decided). */
+  disabled?: boolean;
+  /** A message is on its way or being answered: Send waits. */
+  busy?: boolean;
+  /** The message's run is being started: Send says "Sending…". */
+  sending?: boolean;
+  /** Where the message goes, shown in the bar. */
+  context?: string;
+  draft?: boolean;
+  placeholder?: string;
+}) {
+  const t = useT();
+  const id = useId();
+  const empty = value.trim() === "";
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!disabled && !busy && !empty) onSend();
+  };
+  const keys = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      if (!disabled && !busy && !empty) onSend();
+    }
+  };
+  return (
+    <form aria-label={label} className="oaf-composer" data-target={draft ? "draft" : "published"} data-testid="composer" onSubmit={submit} aria-busy={sending}>
+      <label htmlFor={`${id}-text`} className="sr-only">
+        {t("agents.chat.message")}
+      </label>
+      <Textarea
+        id={`${id}-text`}
+        className="oaf-composer__input"
+        rows={2}
+        value={value}
+        disabled={disabled}
+        placeholder={placeholder}
+        aria-keyshortcuts="Meta+Enter Control+Enter"
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={keys}
+      />
+      <div className="oaf-composer__bar">
+        {context && (
+          <span className="oaf-composer__context" data-testid="composer-target">
+            {context}
+          </span>
+        )}
+        <span className="oaf-composer__hint" aria-hidden>
+          {t("agent_page.chat.send_hint")}
+        </span>
+        <Button type="submit" size="sm" variant="secondary" className="ms-auto" disabled={disabled || busy || empty} aria-busy={sending}>
+          <Send aria-hidden />
+          {sending ? t("agents.chat.sending") : t("agents.chat.send")}
+        </Button>
+      </div>
+    </form>
+  );
+}

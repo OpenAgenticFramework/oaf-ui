@@ -45,12 +45,15 @@
  *   bubble and the starting card (`RunStarting`) appear, while `startRun` is still out; once the run
  *   has an id, its turn shows the live status and what the agent is doing, read from the event stream
  *   with the poll as the fallback (`useLiveRun`).
+ * - **The draft's conversations are not listed here** (slice C3b): a message to the draft (`DraftChat`)
+ *   that remembers earlier messages names its thread `draft.<uuid>`, so this list, the published
+ *   version's conversations, leaves those out.
  * - **Somebody else's thread is read-only.** A workspace admin may read every thread of an agent but
  *   write into none but their own (M06 section 2), so the ask box is not offered on one; sending its
  *   key would start a different thread, the admin's own, under the same name.
  */
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, MessageSquarePlus, Send } from "lucide-react";
+import { ExternalLink, MessageSquarePlus } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -61,8 +64,6 @@ import { isRunOver, topLevelRun, type RunStatus } from "../../api/runs";
 import { useApi, useMe } from "../../api/react";
 import type { Run, Thread, ThreadMessage, ThreadPage } from "../../api/runs";
 import { Button } from "../../ds/components/button";
-import { Field, Form } from "../../ds/components/form";
-import { Textarea } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { StructuredValue } from "../../ds/patterns/StructuredValue";
@@ -71,6 +72,7 @@ import { Link } from "../../shell/router";
 import { RunActivity, RunStarting } from "../m09/LiveRun";
 import { RunStatusBadge, failureOf } from "../m09/runStatus";
 import type { Agent } from "./agents";
+import { Composer } from "./Composer";
 import { RUN_INPUT_FIELD } from "./runInput";
 import { TURNS_WAIT, holdsAnswerOf, useTurnsWait, writeHistory, type TurnsWait } from "./turnsWait";
 
@@ -93,6 +95,9 @@ export const MAX_REPOLLS = 6;
 const MAX_REPOLL_DELAY_MS = 30_000;
 /** How many pages of conversations are read looking for one the address names (`?thread=`). */
 const MAX_SEEK_PAGES = 10;
+
+/** The key a draft conversation's thread starts with (`DraftChat`): not a conversation with the published version. */
+export const DRAFT_THREAD_PREFIX = "draft.";
 
 /** The picker's value for a conversation that has no thread yet. Thread ids are `thr_…`, so it cannot collide. */
 const UNSAVED = "new";
@@ -286,11 +291,14 @@ export function Chat({
   pollMs = RUN_POLL_MS,
   openThreadId = null,
   turnsWait = TURNS_WAIT,
+  context,
 }: {
   agent: Agent;
   pollMs?: number;
   openThreadId?: string | null;
   turnsWait?: TurnsWait;
+  /** Where a message goes ("To: Published v3"), when the panel offers more than one target. */
+  context?: string;
 }) {
   const t = useT();
   const { i18n } = useTranslation();
@@ -310,7 +318,7 @@ export function Chat({
       return data;
     },
   });
-  const threadList: Thread[] = threads.data?.pages.flatMap((p) => p.items) ?? [];
+  const threadList: Thread[] = threads.data?.pages.flatMap((p) => p.items).filter((th) => !th.thread_key.startsWith(DRAFT_THREAD_PREFIX)) ?? [];
 
   /**
    * `null` until the person chooses. Then the conversation the address names (`?thread=`, from the
@@ -636,20 +644,16 @@ export function Chat({
       ) : readOnly ? (
         <p className="text-sm text-fg-muted">{t("agents.chat.read_only")}</p>
       ) : (
-        <Form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void send();
-          }}
-        >
-          <Field label={t("agents.chat.message")}>
-            {(p) => <Textarea {...p} value={question} disabled={!decided} onChange={(e) => setQuestion(e.target.value)} />}
-          </Field>
-          <Button type="submit" className="w-fit" disabled={!decided || busy || question.trim() === ""} aria-busy={sending}>
-            <Send aria-hidden />
-            {sending ? t("agents.chat.sending") : t("agents.chat.send")}
-          </Button>
-        </Form>
+        <Composer
+          label={t("agent_page.chat.composer_label", { name: agent.name })}
+          value={question}
+          onChange={setQuestion}
+          onSend={() => void send()}
+          disabled={!decided}
+          busy={busy}
+          sending={sending}
+          context={context}
+        />
       )}
     </section>
   );

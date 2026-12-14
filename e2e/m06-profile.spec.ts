@@ -21,8 +21,10 @@ async function visit(page: Page, at: string, query = "") {
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
 }
 
-async function openAgent(page: Page, name: string, query = "&theme=light") {
+async function openAgent(page: Page, name: string, query = "&theme=light", lockedBy = false) {
   await visit(page, "/agents", query);
+  // Somebody else (Bruno Díaz) holds its lock: the published version is shown read-only, as it stands.
+  if (lockedBy) await page.evaluate((agent) => (window as unknown as { __oafLockAs(name: string): void }).__oafLockAs(agent), name);
   await page.locator("#main").getByRole("link", { name }).click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
 }
@@ -77,33 +79,35 @@ test("settings_hidden_when_model_or_engine_lacks_them", async ({ page }) => {
   await openSection(page, "AI & Tools");
   await expect(page.getByRole("heading", { name: "Model", exact: true })).toBeVisible();
   for (const label of ["Reasoning strategy", "Creativity", "Longest answer (tokens)"]) await expect(page.getByText(label)).toHaveCount(0);
-  // A published version that set none of them shows none of them either.
-  await openAgent(page, "Triage bot");
+  // A published version that set none of them shows none of them either (read-only while another edits it:
+  // with the lock free an editor sees the draft, saved as typed).
+  await openAgent(page, "Triage bot", "&theme=light", true);
   await openSection(page, "AI & Tools");
   await expect(page.getByText("If the model fails")).toBeVisible();
   for (const label of ["Reasoning strategy", "Creativity", "Longest answer (tokens)"]) await expect(page.getByText(label)).toHaveCount(0);
 });
 
-test("published_agent_shows_stop_and_copy_not_edit", async ({ page }) => {
+test("published_agent_shows_stop_and_copy_and_is_changed_in_place", async ({ page }) => {
   await openAgent(page, "Triage bot");
   expect(await menuActions(page)).toEqual(expect.arrayContaining(["Unpublish", "Copy"]));
-  await expect(page.getByRole("button", { name: "Save changes" })).toHaveCount(0);
+  // No Edit, Save or Done (slice C3b): with the lock free the fields take typing, and nothing to publish yet.
+  for (const gone of ["Save changes", "Edit", "Edit next version", "Done"]) await expect(page.getByRole("button", { name: gone, exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Publish", exact: true })).toHaveCount(0);
   await openSection(page, "Configuration");
-  await expect(page.getByLabel("Instructions")).toHaveAttribute("readonly", "");
+  await expect(page.getByLabel("Instructions")).not.toHaveAttribute("readonly", "");
 
   await chooseAction(page, "Copy");
   const dialog = page.getByRole("dialog", { name: "Copy this agent" });
   await expect(dialog.getByLabel("Name of the copy")).toHaveValue("Triage bot (copy)");
   await dialog.getByRole("button", { name: "Copy" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Triage bot (copy)" })).toBeVisible();
-  // Opening a draft takes no lock (oaf-ui#112): Edit takes it.
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await expect(page.getByText(/You're editing this draft/)).toBeVisible();
+  // The copy is a draft, opened on Edit, saved as it is typed.
+  await expect(page.getByTestId("autosave-hint")).toBeVisible();
 });
 
 test("approval_off_and_safe_after_untrusted_shown_on_profile", async ({ page }) => {
-  await openAgent(page, "Triage bot");
+  // Read-only while somebody else holds the lock: with it free the fields take typing (slice C3b).
+  await openAgent(page, "Triage bot", "&theme=light", true);
   await openSection(page, "AI & Tools");
   const row = page.getByTestId("agent-tool");
   await expect(row).toContainText("Send an email");
@@ -175,9 +179,8 @@ for (const theme of ["light", "dark"] as const) {
     test.setTimeout(AXE_SWEEP_BUDGET_MS);
     await openAgent(page, "Open draft", `&theme=${theme}`);
     await inTheme(page, theme);
-    // Opening a draft takes no lock (oaf-ui#112): Edit takes it.
-    await page.getByRole("button", { name: "Edit", exact: true }).click();
-    await expect(page.getByText(/You're editing this draft/)).toBeVisible();
+    // Opening a draft takes no lock (oaf-ui#112): the first change does, so the fields take typing.
+    await expect(page.getByTestId("autosave-hint")).toBeVisible();
     await walkTabs(page, `${theme} draft`);
   });
 
