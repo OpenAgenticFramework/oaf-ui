@@ -70,7 +70,7 @@
         "publish_anyway": "Publish anyway",
         "not_run_at_revision": "Not run at this revision",
         "run_in_chat": "Run in Chat",
-        "run_in_chat_named": "Run {name} in Chat"
+        "run_in_chat_named": "Run in Chat: {name}"
       }
     }
   },
@@ -145,7 +145,7 @@
         "publish_anyway": "Publicar igual",
         "not_run_at_revision": "Sin ejecutar en esta revisión",
         "run_in_chat": "Ejecutar en Chat",
-        "run_in_chat_named": "Ejecutar {name} en Chat"
+        "run_in_chat_named": "Ejecutar en Chat: {name}"
       }
     }
   }

@@ -74,13 +74,14 @@ export function TestsPanel({ agent, editable, ensureLock, testInChat, pollMs = R
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setEditing(next);
   };
-  const stopEditing = () => {
-    setEditing(null);
+  const stopEditing = () => setEditing(null);
+  // Once the list is back (and its buttons enabled again), focus goes back to the one that opened the form.
+  useEffect(() => {
+    if (editing !== null || !opener.current) return;
     const back = opener.current;
     opener.current = null;
-    // After the list is back on the page.
-    requestAnimationFrame(() => back?.isConnected && back.focus());
-  };
+    if (back.isConnected) back.focus();
+  }, [editing]);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const changed = useTestsChanged(agent.id);
   const list = tests.data ?? [];

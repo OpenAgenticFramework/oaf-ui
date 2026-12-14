@@ -103,7 +103,7 @@ test("run_in_chat_sends_a_saved_tests_message_to_the_draft", async () => {
   fake.plantAgentTest(agent.id, { name: "Refund", input: { message: "I want a refund" }, assertions: [{ type: "contains", path: "answer", text: "refund", case_sensitive: false }] });
   const user = await openTests(fake, agent.id);
   await editing();
-  await user.click(await screen.findByRole("button", { name: "Run Refund in Chat" }));
+  await user.click(await screen.findByRole("button", { name: "Run in Chat: Refund" }));
 
   // The person chose to run this test: its message is sent, once.
   await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}/test-runs`, "POST")).toHaveLength(1));
