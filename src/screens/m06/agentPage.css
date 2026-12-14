@@ -1,0 +1,248 @@
+/*
+ * The agent page (slice C3a): the canvas host, the diagram and its list (proposal v1 sections 4.5 and 4.7;
+ * mockups components.css "AgentDiagram" and COMPONENTS.md "Canvas page"). Tokens only (TOKENS.md rule 2):
+ * `--oaf-diagram-*` and `--oaf-canvas-*` are read here and by the canvas alone.
+ */
+
+/* ---------- the host: one viewport tall, `relative` for the right panel and its ribbon (LAYOUT.md) */
+.oaf-agent-page {
+  position: relative;
+  height: 100dvh;
+  overflow: hidden;
+  background-color: var(--oaf-color-bg-canvas);
+  background-image: radial-gradient(circle, var(--oaf-diagram-dot-color) 1px, transparent 1.5px);
+  background-size: var(--oaf-canvas-dot-gap) var(--oaf-canvas-dot-gap);
+}
+
+/* the stage scrolls on its own; it starts below the ribbons' line and keeps the ribbons' room at both ends */
+.oaf-agent-page__stage {
+  height: 100%;
+  overflow: auto;
+  padding-block: calc(var(--oaf-shell-ribbon-top) + var(--oaf-size-control-md) + var(--oaf-space-stack-md)) var(--oaf-space-stack-xl);
+  padding-block-end: calc(var(--oaf-space-stack-xl) + var(--oaf-size-control-md) + var(--oaf-agent-peek, 0px));
+  padding-inline: var(--oaf-canvas-ribbon-room);
+}
+/* while the panel is open (≥ 960 px) the stage pads its end by the panel's width, so the diagram stays beside it */
+@media (min-width: 960px) {
+  .oaf-agent-page[data-panel="open"] .oaf-agent-page__stage {
+    padding-inline: var(--oaf-space-inline-lg) calc(var(--oaf-canvas-drawer-width) + var(--oaf-space-inline-lg));
+  }
+  .oaf-agent-page[data-panel="open"][data-wide] .oaf-agent-page__stage {
+    padding-inline-end: calc(var(--oaf-canvas-drawer-width-wide) + var(--oaf-space-inline-lg));
+  }
+}
+@media (min-width: 960px) and (max-width: 1279px) {
+  .oaf-agent-page[data-panel="open"] .oaf-agent-page__stage,
+  .oaf-agent-page[data-panel="open"][data-wide] .oaf-agent-page__stage {
+    padding-inline: var(--oaf-canvas-gutter-tight) calc(var(--oaf-canvas-panel-width-tight) + var(--oaf-canvas-gutter-tight));
+  }
+}
+@media (max-width: 959px) {
+  .oaf-agent-page__stage { padding-inline: var(--oaf-space-inline-lg); }
+}
+
+/* ---------- the diagram */
+.oaf-ad { --_gap: var(--oaf-diagram-link-gap); --_pad: var(--oaf-diagram-node-padding); min-height: 100%; display: flex; flex-direction: column; }
+@media (min-width: 960px) and (max-width: 1279px) {
+  .oaf-agent-page[data-panel="open"] .oaf-ad { --_gap: var(--oaf-diagram-link-gap-tight); --_pad: var(--oaf-space-inset-sm); }
+}
+.oaf-ad__graph { --oaf-ad-lines: draw; position: relative; margin: auto; min-width: 0; max-width: 100%; }
+.oaf-ad__lines { position: absolute; inset-block-start: 0; inset-inline-start: 0; pointer-events: none; overflow: visible; }
+.oaf-ad__line {
+  fill: none;
+  stroke: var(--oaf-diagram-link-color);
+  stroke-width: var(--oaf-diagram-link-width);
+  transition: stroke var(--oaf-motion-duration-fast) var(--oaf-motion-ease-out), opacity var(--oaf-motion-duration-fast) var(--oaf-motion-ease-out);
+}
+.oaf-ad__line[data-active] { stroke: var(--oaf-diagram-edge-color-active); stroke-width: var(--oaf-diagram-edge-width-active); }
+.oaf-ad__line[data-dim] { stroke: var(--oaf-diagram-edge-color-dim); }
+.oaf-ad__head-mark { fill: var(--oaf-diagram-link-color); }
+.oaf-ad__head-mark--active { fill: var(--oaf-diagram-edge-color-active); }
+
+.oaf-ad__stages {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns:
+    fit-content(var(--oaf-diagram-node-width-max)) fit-content(var(--oaf-diagram-node-width-max-agent))
+    fit-content(var(--oaf-diagram-node-width-max)) fit-content(var(--oaf-diagram-node-width-max));
+  justify-content: safe center;
+  column-gap: var(--_gap);
+}
+.oaf-ad__stage { display: flex; flex-direction: column; gap: var(--oaf-space-stack-sm); min-width: var(--oaf-diagram-node-width-min); }
+@media (min-width: 960px) and (max-width: 1279px) {
+  .oaf-agent-page[data-panel="open"] .oaf-ad__stage { min-width: var(--oaf-diagram-node-width-min-tight); }
+}
+.oaf-ad__stage-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--oaf-space-inline-xs);
+  margin: 0;
+  color: var(--oaf-color-fg-muted);
+  font-size: var(--oaf-text-caption-size);
+  line-height: var(--oaf-text-caption-line);
+  font-weight: var(--oaf-font-weight-semibold);
+}
+.oaf-ad__stage-count { font-weight: var(--oaf-font-weight-regular); font-variant-numeric: tabular-nums; }
+.oaf-ad__nodes {
+  flex: 1;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--oaf-diagram-node-gap);
+}
+
+/* below 960 px the stages stack top to bottom, without lines */
+@media (max-width: 959px) {
+  .oaf-ad__graph { --oaf-ad-lines: none; margin: 0 auto; width: min(100%, var(--oaf-diagram-node-width-max-agent)); }
+  .oaf-ad__lines { display: none; }
+  .oaf-ad__stages { grid-template-columns: minmax(0, 1fr); row-gap: var(--oaf-space-stack-lg); }
+}
+
+/* a node: the workflow canvas's node (kind tile + name + kind line), 1 px border-strong because it is a control */
+.oaf-ad__node {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--oaf-space-inline-sm);
+  padding: var(--_pad);
+  background: var(--oaf-color-bg-surface);
+  border: var(--oaf-border-width) solid var(--oaf-color-border-strong);
+  border-radius: var(--oaf-diagram-node-radius);
+  min-width: 0;
+  transition: background-color var(--oaf-motion-duration-fast) var(--oaf-motion-ease-out);
+}
+.oaf-ad__node:not(.oaf-ad__node--agent):has(.oaf-ad__open:hover) { background: var(--oaf-color-bg-hover); }
+.oaf-ad__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--oaf-diagram-icon-tile);
+  height: var(--oaf-diagram-icon-tile);
+  border-radius: var(--oaf-radius-md);
+  background: var(--oaf-color-bg-subtle);
+  color: var(--oaf-color-fg-muted);
+}
+.oaf-ad__icon > svg { width: var(--oaf-size-icon-sm); height: var(--oaf-size-icon-sm); }
+.oaf-ad__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--oaf-space-stack-xs); }
+/* the name is the node's button; its ::after covers the whole node */
+.oaf-ad__open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-align: start;
+  color: var(--oaf-color-fg);
+  font-weight: var(--oaf-font-weight-medium);
+  overflow-wrap: anywhere;
+}
+.oaf-ad__open::after { content: ""; position: absolute; inset: 0; border-radius: var(--oaf-diagram-node-radius); }
+.oaf-ad__open:focus-visible { outline: none; }
+.oaf-ad__open:focus-visible::after { outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus); outline-offset: var(--oaf-focus-ring-offset); }
+.oaf-ad__kind { display: flex; flex-direction: column; gap: var(--oaf-space-stack-xs); color: var(--oaf-color-fg-muted); font-size: var(--oaf-text-caption-size); line-height: var(--oaf-text-caption-line); }
+.oaf-ad__note { font-style: italic; }
+.oaf-ad__note[data-tone="danger"] { color: var(--oaf-color-danger); font-style: normal; }
+.oaf-ad__badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--oaf-space-inline-xs);
+  width: fit-content;
+  padding: 0 var(--oaf-space-inline-sm);
+  border: var(--oaf-border-width) solid var(--oaf-color-border-strong);
+  border-radius: var(--oaf-radius-pill);
+  color: var(--oaf-color-fg);
+  font-size: var(--oaf-text-caption-size);
+  line-height: var(--oaf-text-caption-line);
+}
+.oaf-ad__badge > svg { width: var(--oaf-size-icon-sm); height: var(--oaf-size-icon-sm); }
+
+/* the agent node: a head (its name) and one row per facet (instructions, model, memory, limits) */
+.oaf-ad__node--agent { flex-direction: column; align-items: stretch; gap: var(--oaf-space-stack-sm); }
+.oaf-ad__head { display: flex; align-items: flex-start; gap: var(--oaf-space-inline-sm); min-width: 0; }
+.oaf-ad__node--agent .oaf-ad__open::after { content: none; }
+.oaf-ad__node--agent .oaf-ad__open:focus-visible { outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus); outline-offset: var(--oaf-focus-ring-offset); }
+.oaf-ad__facets { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-top: var(--oaf-border-width) solid var(--oaf-color-border); }
+.oaf-ad__facets > li + li { border-top: var(--oaf-border-width) solid var(--oaf-color-border); }
+.oaf-ad__facet {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--oaf-space-inline-sm);
+  align-items: start;
+  width: 100%;
+  min-height: var(--oaf-size-target-min);
+  padding: var(--oaf-space-stack-xs) var(--oaf-space-inline-xs);
+  margin: 0;
+  border: var(--oaf-border-width) solid transparent;
+  border-radius: var(--oaf-radius-md);
+  background: none;
+  color: var(--oaf-color-fg);
+  text-align: start;
+  cursor: pointer;
+  font: inherit;
+}
+.oaf-ad__facet:hover { background: var(--oaf-color-bg-hover); }
+.oaf-ad__facet-icon { margin-top: var(--oaf-space-stack-xs); width: var(--oaf-size-icon-sm); height: var(--oaf-size-icon-sm); color: var(--oaf-color-fg-muted); }
+.oaf-ad__facet-text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.oaf-ad__facet-label { color: var(--oaf-color-fg-muted); font-size: var(--oaf-text-caption-size); line-height: var(--oaf-text-caption-line); }
+
+.oaf-ad__placeholder {
+  padding: var(--_pad);
+  color: var(--oaf-color-fg-muted);
+  font-size: var(--oaf-text-caption-size);
+  line-height: var(--oaf-text-caption-line);
+  border: var(--oaf-border-width) dashed var(--oaf-color-border-strong);
+  border-radius: var(--oaf-diagram-node-radius);
+}
+
+/* states: the colour is never alone, every state also writes its words */
+.oaf-ad [data-status="off"] { border-style: dashed; background: var(--oaf-color-bg-page); }
+.oaf-ad [data-status="off"] .oaf-ad__open { color: var(--oaf-color-fg-muted); font-weight: var(--oaf-font-weight-regular); }
+.oaf-ad [data-status="problem"] { border-color: var(--oaf-color-danger); box-shadow: inset 0 0 0 var(--oaf-border-width) var(--oaf-color-danger); }
+.oaf-ad [data-status="selected"] { border-color: var(--oaf-color-accent); background: var(--oaf-color-bg-selected); box-shadow: inset 0 0 0 var(--oaf-border-width) var(--oaf-color-accent); }
+
+/* ---------- "View as list": the same nodes as four lists under headings */
+.oaf-ad__outline { display: grid; gap: var(--oaf-space-stack-lg); width: min(100%, 36rem); margin-inline: auto; }
+.oaf-ad__order { margin: 0; color: var(--oaf-color-fg-muted); font-size: var(--oaf-text-caption-size); line-height: var(--oaf-text-caption-line); }
+.oaf-ad__outline-stage { display: grid; gap: var(--oaf-space-stack-sm); }
+.oaf-ad__outline .oaf-ad__nodes { justify-content: flex-start; }
+
+/* ---------- the floating island at the bottom start: "View as list" */
+.oaf-ad__tools {
+  position: absolute;
+  z-index: var(--oaf-z-raised);
+  inset-block-end: var(--oaf-space-stack-md);
+  inset-inline-start: var(--oaf-space-inline-lg);
+  display: flex;
+  align-items: center;
+  gap: var(--oaf-space-inline-sm);
+  padding: var(--oaf-space-stack-xs) var(--oaf-space-inline-sm);
+  background: var(--oaf-color-bg-surface);
+  border: var(--oaf-border-width) solid var(--oaf-color-border);
+  border-radius: var(--oaf-radius-md);
+  box-shadow: var(--oaf-shadow-popover);
+}
+/* on a phone the switch sits beside the Menu ribbon, above the sheet's peek */
+@media (max-width: 599px) {
+  .oaf-ad__tools {
+    inset-block: var(--oaf-shell-ribbon-top) auto;
+    inset-inline-start: var(--oaf-shell-ribbon-room);
+    min-height: var(--oaf-size-control-md);
+    box-shadow: none;
+  }
+}
+
+/* the read-only details of one part (a drill-in of Chat for whoever only uses the agent) */
+.oaf-ad-details { display: grid; gap: var(--oaf-space-stack-sm); padding: var(--oaf-space-inset-md); border: var(--oaf-border-width) solid var(--oaf-color-border); border-radius: var(--oaf-radius-lg); background: var(--oaf-color-bg-subtle); }
+
+@media (prefers-reduced-motion: reduce) {
+  .oaf-ad__line, .oaf-ad__node { transition: none; }
+}
