@@ -272,7 +272,7 @@ export function AgentCanvasPage(props: CanvasPageProps) {
   const tabLabel = panelTabs.find((p) => p.value === tab)?.label ?? panelTabs[0].label;
 
   return (
-    <div className="oaf-agent-page" data-canvas-page="" data-panel={open ? "open" : "closed"} data-wide={wide || undefined} style={{ ["--oaf-agent-peek" as string]: `${peek}px` }}>
+    <div className="oaf-agent-page" data-canvas-page="" style={{ ["--oaf-agent-peek" as string]: `${peek}px` }}>
       {/* The panel comes first: its head is the page header, so the h1 is the first heading and Tab reaches
           Publish and ⋯ before the diagram. */}
       <RightPanel

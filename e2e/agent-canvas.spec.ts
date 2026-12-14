@@ -61,6 +61,99 @@ test("agent_canvas_fills_the_view_without_a_horizontal_scroll", async ({ page })
   }
 });
 
+/**
+ * What the diagram occupies, in the page's own pixels: each node's box at the stage's start (scrolled fully left)
+ * and at its end (scrolled fully right), the stage's box, the panel's, and the two ribbons' rooms read from tokens.
+ */
+async function layout(page: Page) {
+  return page.evaluate(() => {
+    const stage = document.querySelector<HTMLElement>(".oaf-agent-page__stage")!;
+    const panelEl = document.querySelector(".oaf-rpanel")!;
+    const css = getComputedStyle(document.documentElement);
+    const px = (name: string) => parseFloat(css.getPropertyValue(name));
+    const boxes = () => [...stage.querySelectorAll(".oaf-ad__node")].map((n) => n.getBoundingClientRect());
+    stage.scrollLeft = 0;
+    const atStart = boxes();
+    stage.scrollLeft = stage.scrollWidth;
+    const atEnd = boxes();
+    stage.scrollLeft = 0;
+    return {
+      open: panelEl.getAttribute("data-state") === "open",
+      panelLeft: panelEl.getBoundingClientRect().left,
+      stageRight: stage.getBoundingClientRect().right,
+      scrolls: stage.scrollWidth > stage.clientWidth,
+      menuRoom: px("--oaf-shell-ribbon-room"),
+      panelRibbonRoom: px("--oaf-canvas-ribbon-room"),
+      width: window.innerWidth,
+      nodes: atStart.length,
+      minLeft: Math.min(...atStart.map((r) => r.left)),
+      maxRight: Math.max(...atEnd.map((r) => r.right)),
+    };
+  });
+}
+
+/*
+ * Never under the panel (review of C3a): at every width the panel takes, open narrow, open wide and closed, each
+ * node starts right of the Menu ribbon's room and, scrolled to the stage's end, ends left of the open panel (or of
+ * the closed panel's ribbon room). The stage itself ends at the panel, so what does not fit scrolls inside it.
+ */
+for (const agent of ["Triage bot", "Open draft"]) {
+  test(`agent_canvas_never_puts_a_node_under_the_panel_or_a_ribbon (${agent})`, async ({ page }) => {
+    test.setTimeout(120_000);
+    for (const width of [960, 1100, 1279, 1280, 1440, 1920]) {
+      for (const mode of ["narrow", "wide", "closed"] as const) {
+        const where = `${width} ${mode}`;
+        await page.setViewportSize({ width, height: 800 });
+        await openAgent(page, agent);
+        await expect(panel(page)).toHaveAttribute("data-state", "open");
+        if (mode === "wide") {
+          // 960–1279 px has one panel width and no wide toggle.
+          const toggle = panel(page).getByRole("button", { name: "Wide panel" });
+          if (width >= 1280) {
+            await toggle.click();
+            await expect(panel(page)).toHaveAttribute("data-wide");
+          } else await expect(toggle).toHaveCount(0);
+        }
+        if (mode === "closed") {
+          await panel(page).getByRole("button", { name: "Close panel" }).click();
+          await expect(panel(page)).toHaveAttribute("data-state", "closed");
+        }
+        await settled(page);
+        const g = await layout(page);
+        expect(g.nodes, where).toBeGreaterThanOrEqual(5);
+        expect(g.minLeft, where).toBeGreaterThanOrEqual(g.menuRoom);
+        if (g.open) {
+          expect(g.stageRight, where).toBeLessThanOrEqual(g.panelLeft);
+          expect(g.maxRight, where).toBeLessThanOrEqual(g.panelLeft);
+        } else {
+          expect(g.maxRight, where).toBeLessThanOrEqual(g.width - g.panelRibbonRoom);
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), where).toBe(true);
+      }
+    }
+  });
+}
+
+test("agent_canvas_scrolls_inside_the_stage_when_the_diagram_does_not_fit, and the keyboard reaches it", async ({ page }) => {
+  // 960 px with the panel open leaves the stage less than the four columns need, even compressed.
+  await page.setViewportSize({ width: 960, height: 800 });
+  await openAgent(page, "Triage bot");
+  const before = await layout(page);
+  expect(before.scrolls).toBe(true);
+  // The last output is clipped by the stage at the panel's edge, never drawn under the panel; Tab brings it in.
+  const reply = page.getByRole("button", { name: "Answers whoever asked" });
+  await reply.focus();
+  await expect(reply).toBeFocused();
+  const box = (await reply.boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(before.panelLeft);
+  expect(await page.locator(".oaf-agent-page__stage").evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  // And the words stay whole: no column narrower than its longest word, so nothing overflows its node.
+  const spills = await page.evaluate(() =>
+    [...document.querySelectorAll(".oaf-ad__node")].filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent),
+  );
+  expect(spills).toEqual([]);
+});
+
 test("agent_canvas_node_opens_its_field_and_esc_goes_back_to_the_node", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openAgent(page, "Open draft");

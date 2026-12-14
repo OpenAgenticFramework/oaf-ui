@@ -169,7 +169,10 @@ function AgentDiagramView({
         d: `M${agent.right},${startY} H${lane - r} Q${lane},${startY} ${lane},${startY - r} V${over + r} Q${lane},${over} ${lane + r},${over} H${down - r} Q${down},${over} ${down},${over + r} V${b.mid - r} Q${down},${b.mid} ${down + r},${b.mid} H${b.left - 1}`,
       });
     }
-    const next = { width: root.scrollWidth, height: root.scrollHeight, list };
+    // Sized from the stages, never from the graph's own scroll size: that counts this svg, so an old, wider
+    // svg would keep itself (and a needless scroll of the stage) after the graph narrows.
+    const stages = box(root.querySelector(".oaf-ad__stages"));
+    const next = { width: Math.ceil(stages?.right ?? 0), height: Math.ceil(stages?.bottom ?? 0), list };
     setEdges((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next));
     // `shape` stands for `data`, read through its ref.
     // eslint-disable-next-line react-hooks/exhaustive-deps

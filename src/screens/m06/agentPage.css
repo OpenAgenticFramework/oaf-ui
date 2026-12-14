@@ -14,27 +14,37 @@
   background-size: var(--oaf-canvas-dot-gap) var(--oaf-canvas-dot-gap);
 }
 
-/* the stage scrolls on its own; it starts below the ribbons' line and keeps the ribbons' room at both ends */
+/*
+ * The stage scrolls on its own, in both axes. It starts below the ribbons' line and never sits under a ribbon
+ * or under the open panel (LAYOUT.md): its box ENDS at the panel's edge (a margin of the panel's width, read
+ * from the panel's own `data-state` / `data-wide`), so what does not fit scrolls inside the stage instead of
+ * passing under the panel. Its start keeps the Menu ribbon's room; closed, the end keeps the panel ribbon's.
+ */
 .oaf-agent-page__stage {
+  container: agent-stage / inline-size;
   height: 100%;
   overflow: auto;
   padding-block: calc(var(--oaf-shell-ribbon-top) + var(--oaf-size-control-md) + var(--oaf-space-stack-md)) var(--oaf-space-stack-xl);
   padding-block-end: calc(var(--oaf-space-stack-xl) + var(--oaf-size-control-md) + var(--oaf-agent-peek, 0px));
   padding-inline: var(--oaf-canvas-ribbon-room);
 }
-/* while the panel is open (≥ 960 px) the stage pads its end by the panel's width, so the diagram stays beside it */
 @media (min-width: 960px) {
-  .oaf-agent-page[data-panel="open"] .oaf-agent-page__stage {
-    padding-inline: var(--oaf-space-inline-lg) calc(var(--oaf-canvas-drawer-width) + var(--oaf-space-inline-lg));
+  .oaf-agent-page:has(.oaf-rpanel[data-state="open"]) .oaf-agent-page__stage {
+    padding-inline: var(--oaf-shell-ribbon-room) var(--oaf-space-inline-lg);
+    margin-inline-end: var(--oaf-canvas-drawer-width);
   }
-  .oaf-agent-page[data-panel="open"][data-wide] .oaf-agent-page__stage {
-    padding-inline-end: calc(var(--oaf-canvas-drawer-width-wide) + var(--oaf-space-inline-lg));
+  .oaf-agent-page:has(.oaf-rpanel[data-state="open"][data-wide]) .oaf-agent-page__stage {
+    margin-inline-end: var(--oaf-canvas-drawer-width-wide);
   }
 }
+/* 960–1279 px: the panel is one 336 px width, wide or not */
 @media (min-width: 960px) and (max-width: 1279px) {
-  .oaf-agent-page[data-panel="open"] .oaf-agent-page__stage,
-  .oaf-agent-page[data-panel="open"][data-wide] .oaf-agent-page__stage {
-    padding-inline: var(--oaf-canvas-gutter-tight) calc(var(--oaf-canvas-panel-width-tight) + var(--oaf-canvas-gutter-tight));
+  .oaf-agent-page:has(.oaf-rpanel[data-state="open"]) .oaf-agent-page__stage {
+    padding-inline-end: var(--oaf-canvas-gutter-tight);
+    margin-inline-end: var(--oaf-canvas-panel-width-tight);
+  }
+  .oaf-agent-page:has(.oaf-rpanel[data-state="open"][data-wide]) .oaf-agent-page__stage {
+    margin-inline-end: var(--oaf-canvas-panel-width-tight);
   }
 }
 @media (max-width: 959px) {
@@ -42,11 +52,19 @@
 }
 
 /* ---------- the diagram */
-.oaf-ad { --_gap: var(--oaf-diagram-link-gap); --_pad: var(--oaf-diagram-node-padding); min-height: 100%; display: flex; flex-direction: column; }
-@media (min-width: 960px) and (max-width: 1279px) {
-  .oaf-agent-page[data-panel="open"] .oaf-ad { --_gap: var(--oaf-diagram-link-gap-tight); --_pad: var(--oaf-space-inset-sm); }
-}
-.oaf-ad__graph { --oaf-ad-lines: draw; position: relative; margin: auto; min-width: 0; max-width: 100%; }
+.oaf-ad { --_gap: var(--oaf-diagram-link-gap); --_pad: var(--oaf-diagram-node-padding); --_min: var(--oaf-diagram-node-width-min); min-height: 100%; display: flex; flex-direction: column; }
+/*
+ * When the four columns do not fit the stage's free width, the diagram compresses first, by steps read from
+ * the stage's own width (not the viewport's: the open panel takes part of it). The thresholds are the tokens'
+ * sums, since a container query cannot read a custom property: four 160 px nodes plus three gaps of
+ * 64 px (link-gap) = 832, of 48 px (compact) = 784, of 24 px (tight) = 712. Below 712 the nodes may narrow to
+ * 112 px (node-width-min-tight). Past that the graph keeps its min-content width and the stage scrolls.
+ */
+@container agent-stage (width < 832px) { .oaf-ad { --_gap: var(--oaf-diagram-link-gap-compact); } }
+@container agent-stage (width < 784px) { .oaf-ad { --_gap: var(--oaf-diagram-link-gap-tight); --_pad: var(--oaf-space-inset-sm); } }
+@container agent-stage (width < 712px) { .oaf-ad { --_min: var(--oaf-diagram-node-width-min-tight); } }
+/* min-width wins over max-width: a graph wider than the stage overflows its box, and the stage scrolls to it */
+.oaf-ad__graph { --oaf-ad-lines: draw; position: relative; margin: auto; min-width: min-content; max-width: 100%; }
 .oaf-ad__lines { position: absolute; inset-block-start: 0; inset-inline-start: 0; pointer-events: none; overflow: visible; }
 .oaf-ad__line {
   fill: none;
@@ -71,10 +89,9 @@
   justify-content: safe center;
   column-gap: var(--_gap);
 }
-.oaf-ad__stage { display: flex; flex-direction: column; gap: var(--oaf-space-stack-sm); min-width: var(--oaf-diagram-node-width-min); }
-@media (min-width: 960px) and (max-width: 1279px) {
-  .oaf-agent-page[data-panel="open"] .oaf-ad__stage { min-width: var(--oaf-diagram-node-width-min-tight); }
-}
+/* the minimum sits on the list, not on the grid item: an item's own min-width would replace its min-content as the
+   column's floor, and the column could then narrow below its longest word and break it mid-word */
+.oaf-ad__stage { display: flex; flex-direction: column; gap: var(--oaf-space-stack-sm); }
 .oaf-ad__stage-title {
   display: flex;
   align-items: baseline;
@@ -95,6 +112,7 @@
   flex-direction: column;
   justify-content: center;
   gap: var(--oaf-diagram-node-gap);
+  min-width: var(--_min);
 }
 
 /* below 960 px the stages stack top to bottom, without lines */
@@ -142,12 +160,12 @@
   text-align: start;
   color: var(--oaf-color-fg);
   font-weight: var(--oaf-font-weight-medium);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .oaf-ad__open::after { content: ""; position: absolute; inset: 0; border-radius: var(--oaf-diagram-node-radius); }
 .oaf-ad__open:focus-visible { outline: none; }
 .oaf-ad__open:focus-visible::after { outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus); outline-offset: var(--oaf-focus-ring-offset); }
-.oaf-ad__kind { display: flex; flex-direction: column; gap: var(--oaf-space-stack-xs); color: var(--oaf-color-fg-muted); font-size: var(--oaf-text-caption-size); line-height: var(--oaf-text-caption-line); }
+.oaf-ad__kind { display: flex; flex-direction: column; overflow-wrap: break-word; gap: var(--oaf-space-stack-xs); color: var(--oaf-color-fg-muted); font-size: var(--oaf-text-caption-size); line-height: var(--oaf-text-caption-line); }
 .oaf-ad__note { font-style: italic; }
 .oaf-ad__note[data-tone="danger"] { color: var(--oaf-color-danger); font-style: normal; }
 .oaf-ad__badge {
@@ -174,7 +192,7 @@
 .oaf-ad__facets > li + li { border-top: var(--oaf-border-width) solid var(--oaf-color-border); }
 .oaf-ad__facet {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(min-content, 1fr);
   column-gap: var(--oaf-space-inline-sm);
   align-items: start;
   width: 100%;
@@ -191,7 +209,7 @@
 }
 .oaf-ad__facet:hover { background: var(--oaf-color-bg-hover); }
 .oaf-ad__facet-icon { margin-top: var(--oaf-space-stack-xs); width: var(--oaf-size-icon-sm); height: var(--oaf-size-icon-sm); color: var(--oaf-color-fg-muted); }
-.oaf-ad__facet-text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.oaf-ad__facet-text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: break-word; }
 .oaf-ad__facet-label { color: var(--oaf-color-fg-muted); font-size: var(--oaf-text-caption-size); line-height: var(--oaf-text-caption-line); }
 
 .oaf-ad__placeholder {
