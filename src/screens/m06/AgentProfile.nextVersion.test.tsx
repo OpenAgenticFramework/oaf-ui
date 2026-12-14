@@ -14,6 +14,7 @@ import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import ChangeWithAssistantButton from "../m15/ChangeWithAssistant";
 import AgentProfile from "./AgentProfile";
+import { menuActions, openSection } from "./agentPageTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 vi.setConfig({ testTimeout: 20_000 });
@@ -44,10 +45,12 @@ test("edit_and_change_with_the_assistant_are_in_the_action_row_in_every_state_an
   pub.makeAssistantReady();
   const agent = pub.publishAgent({ name: "Triage bot" });
   const second = await renderSignedIn(pub, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  // A published agent opens on Chat; its Edit tab holds the lifecycle actions, ⋯ the rest.
+  await userEvent.setup().click(await screen.findByRole("tab", { name: "Edit" }));
   expect(await screen.findByText(/Published. The live version keeps serving./)).toBeVisible();
   expect(within(actionRow()).getByRole("button", { name: "Edit next version" })).toBeVisible();
   expect(await within(actionRow()).findByRole("button", { name: "Change with the assistant" })).toBeVisible();
-  expect(within(actionRow()).getByRole("button", { name: "Unpublish" })).toBeVisible();
+  expect(await menuActions(userEvent.setup())).toContain("Unpublish");
   expect(screen.queryByText(/read-only/)).toBeNull();
   second.unmount();
 
@@ -66,9 +69,10 @@ test("edit_next_version_takes_the_lock_saves_the_draft_shows_unpublished_changes
   const agent = fake.publishAgent({ name: "Triage bot" });
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   const user = userEvent.setup();
-  expect(await screen.findByText("Published")).toBeVisible();
+  expect(await screen.findByText("Published v1")).toBeVisible();
   expect(fake.requestsTo(`/v1/agents/${agent.id}/lock`, "POST")).toHaveLength(0);
 
+  await user.click(screen.getByRole("tab", { name: "Edit" }));
   await user.click(within(actionRow()).getByRole("button", { name: "Edit next version" }));
   await screen.findByText(/You're editing this draft/);
   expect(fake.requestsTo(`/v1/agents/${agent.id}/lock`, "POST")).toHaveLength(1);
@@ -76,7 +80,7 @@ test("edit_next_version_takes_the_lock_saves_the_draft_shows_unpublished_changes
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(agent.state).toBe("published");
 
-  await user.click(screen.getByRole("tab", { name: "Configuration" }));
+  await openSection(user, "Configuration");
   await user.clear(instructions());
   await user.type(instructions(), "Sort tickets by urgency.");
   await user.click(screen.getByRole("button", { name: "Save changes" }));
@@ -86,7 +90,10 @@ test("edit_next_version_takes_the_lock_saves_the_draft_shows_unpublished_changes
   await user.click(screen.getByRole("button", { name: "Publish" }));
   await waitFor(() => expect(agent.current_version).toBe(2));
   expect(agent.state).toBe("published");
-  // The publish ended the edit: the lock is given back and the next version is offered again.
+  // The publish ended the edit and brought the panel back to Chat; the lock is given back and the next
+  // version is offered again on Edit.
+  await waitFor(() => expect(screen.getByRole("tab", { name: "Chat" })).toHaveAttribute("aria-selected", "true"));
+  await user.click(screen.getByRole("tab", { name: "Edit" }));
   expect(await within(actionRow()).findByRole("button", { name: "Edit next version" })).toBeVisible();
   await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}/lock`, "DELETE").length).toBeGreaterThanOrEqual(1));
   await waitFor(() => expect(screen.queryByTestId("unpublished-changes")).toBeNull());
@@ -97,7 +104,9 @@ test("change_with_the_assistant_opens_a_change_agent_conversation_about_this_age
   fake.makeAssistantReady();
   const agent = fake.publishAgent({ name: "Triage bot" });
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
-  await userEvent.setup().click(await within(await screen.findByRole("group", { name: "Agent actions" })).findByRole("button", { name: "Change with the assistant" }));
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("tab", { name: "Edit" }));
+  await user.click(await within(await screen.findByRole("group", { name: "Agent actions" })).findByRole("button", { name: "Change with the assistant" }));
   await waitFor(() => expect(window.location.pathname).toMatch(/^\/agents\/build\/asc_/));
   const started = fake.requestsTo("/v1/assistant/conversations", "POST");
   expect(started).toHaveLength(1);
@@ -110,8 +119,11 @@ test("change_with_the_assistant_and_edit_next_version_are_hidden_from_a_viewer",
   fake.me.role = "viewer";
   const agent = fake.publishAgent({ name: "Triage bot" });
   const page = await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
-  await screen.findByRole("group", { name: "Agent actions" });
+  // A viewer has no Edit tab at all (decision 15), so neither action is anywhere on the page.
+  await screen.findByRole("tab", { name: "Chat" });
+  expect(screen.queryByRole("tab", { name: "Edit" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Edit next version" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Change with the assistant" })).toBeNull();
   page.unmount();
 
   // The button itself, rendered directly (on the page it loads lazily, so an absence there could be
@@ -199,13 +211,15 @@ test("a_draft_agent_page_offers_test_and_publish_and_publish_takes_the_lock_and_
   expect(fake.requestsTo(`/v1/agents/${draft.id}/test-runs`, "POST")).toHaveLength(1);
   await user.keyboard("{Escape}");
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  await user.click(within(actionRow()).getByRole("button", { name: "Publish" }));
-  await waitFor(() => expect(screen.getByText("Published")).toBeVisible());
+  // Publish is the head's one primary, not in the action row; no test run is needed first.
+  await user.click(screen.getByRole("button", { name: "Publish" }));
+  await waitFor(() => expect(screen.getByText("Published v1")).toBeVisible());
   expect(fake.requestsTo(`/v1/agents/${draft.id}/lock`, "POST")).toHaveLength(1);
   expect(fake.requestsTo(`/v1/agents/${draft.id}/publish`, "POST")).toHaveLength(1);
   expect(fake.requestsTo(`/v1/agents/${draft.id}/lock`, "DELETE").length).toBeGreaterThanOrEqual(1);
   // Published: Run replaces Test and Publish.
-  expect(within(actionRow()).queryByRole("button", { name: "Publish" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Publish" })).toBeNull();
+  expect(await screen.findByRole("button", { name: "Run" })).toBeVisible();
 });
 
 test("inside the builder a published agent opens on Configuration, not a second chat (OpenAgenticFramework#643)", async () => {

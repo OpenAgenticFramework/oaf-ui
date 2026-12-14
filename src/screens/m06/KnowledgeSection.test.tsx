@@ -14,6 +14,7 @@ import { uploadLinkQuery } from "../../api/upload";
 import { renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
 import { knowledgeSearch, type AgentKnowledge } from "./KnowledgeSection";
+import { openSection } from "./agentPageTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
@@ -247,14 +248,16 @@ test("knowledge_is_read_only_without_the_lock_or_the_role_and_a_published_agent_
   expect(section().getByText("Edit the agent to change its knowledge.")).toBeVisible();
   unmount();
 
-  // A viewer: listRoles gives no agent.edit.
+  // A viewer: listRoles gives no agent.edit, so there is no Edit tab and no section to change it in
+  // (decision 15); the diagram still names the knowledge the agent reads.
   const viewer = new FakeApi();
   viewer.me.role = "viewer";
   const draft = viewer.draftAgent("Open draft");
+  viewer.plantKnowledge(draft.id, { name: "Handbook", tokens: 20 });
   const second = await renderSignedIn(viewer, () => <AgentProfile agentId={draft.id} {...FAST} />);
-  await screen.findByTestId("knowledge-section");
-  expect(await section().findByText("No knowledge yet.")).toBeVisible();
-  expect(section().queryByRole("button", { name: "Add" })).toBeNull();
+  expect(await screen.findByRole("button", { name: "Knowledge" })).toBeVisible();
+  expect(screen.queryByRole("tab", { name: "Edit" })).toBeNull();
+  expect(screen.queryByTestId("knowledge-section")).toBeNull();
   second.unmount();
 
   // Published (OpenAgenticFramework#597): read-only until Edit next version, then its next
@@ -264,7 +267,7 @@ test("knowledge_is_read_only_without_the_lock_or_the_role_and_a_published_agent_
   pub.plantKnowledge(agent.id, { name: "Rules", tokens: 10 });
   await renderSignedIn(pub, () => <AgentProfile agentId={agent.id} {...FAST} />);
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("tab", { name: "Configuration" }));
+  await openSection(user, "Configuration");
   await screen.findByTestId("knowledge-section");
   expect(await section().findByText("Edit the agent to change its knowledge.")).toBeVisible();
   expect(section().queryByRole("button", { name: /Remove/ })).toBeNull();

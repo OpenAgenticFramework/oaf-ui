@@ -42,7 +42,8 @@ test("test_agent_page_follow_up_shows_both_turns_in_one_thread", async () => {
   await renderSignedIn(fake, () => <AgentPage agentId={agent.id} pollMs={POLL} />);
   const user = userEvent.setup();
   expect(await screen.findByRole("heading", { name: "Support bot" })).toBeVisible();
-  expect(screen.getByTestId("agent-memory")).toHaveTextContent("On");
+  // The diagram's Memory row says it, where the summary box used to.
+  expect(screen.getByRole("button", { name: /^Memory/ })).toHaveTextContent("Remembers the conversation");
 
   await ask(user, "Where is Lima?");
   await waitFor(() => expect(history()).toEqual(["user: Where is Lima?", "assistant: Re: Where is Lima? (0 earlier turns)"]));
@@ -135,7 +136,7 @@ test("test_agent_page_memory_off_agent_is_refused_with_the_catalogue_text", asyn
   await renderSignedIn(fake, () => <AgentPage agentId={agent.id} pollMs={POLL} />);
   const user = userEvent.setup();
   await screen.findByRole("heading", { name: "Forgetful" });
-  expect(screen.getByTestId("agent-memory")).toHaveTextContent("Off");
+  expect(screen.getByRole("button", { name: /^Memory/ })).toHaveTextContent("No memory");
   await ask(user, "Hello");
   // The fake's own refusal, not a scripted one: the agent's setting is what produced it.
   expect(await screen.findByRole("alert")).toHaveTextContent("Conversation memory is off for this agent.");
@@ -222,11 +223,12 @@ test("test_agent_page_draft_cannot_be_chatted_with", async () => {
   const fake = new FakeApi();
   const draft = fake.draftAgent("Half built");
   await renderSignedIn(fake, () => <AgentPage agentId={draft.id} pollMs={POLL} />);
-  // A draft opens on its configuration; the chat is one tab away.
+  // A draft opens on Edit; the chat is one tab away, and offers Test instead.
   await userEvent.setup().click(await screen.findByRole("tab", { name: "Chat" }));
   expect(await screen.findByText("Publish this agent before chatting with it.")).toBeVisible();
   expect(screen.queryByLabelText("Your message")).toBeNull();
-  expect(screen.getByText("Not published")).toBeVisible();
+  expect(screen.getByText("Draft")).toBeVisible();
+  expect(await within(screen.getByRole("tabpanel", { name: "Chat" })).findByRole("button", { name: "Test" })).toBeVisible();
 });
 
 test("test_agent_page_runs_tab_lists_only_this_agents_runs", async () => {

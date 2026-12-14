@@ -44,6 +44,7 @@ export default function DraftActions({
   dirty,
   onPublished,
   onLockRefused,
+  primary = false,
 }: {
   agent: Agent;
   canTest: boolean;
@@ -56,6 +57,8 @@ export default function DraftActions({
   onPublished(): Promise<void>;
   /** A publish refused while this person held the lock (`agent.lock_not_held`, `agent.locked`). */
   onLockRefused(body: ApiErrorBody): void;
+  /** Publish as the page's one primary whoever holds the lock (the agent page's panel head, slice C3a). */
+  primary?: boolean;
 }) {
   const t = useT();
   const client = useApi();
@@ -125,7 +128,7 @@ export default function DraftActions({
         </Button>
       )}
       {canPublish && (
-        <Button size="sm" variant={holding ? "secondary" : "primary"} onClick={() => void publish()} disabled={busy || dirty}>
+        <Button size="sm" variant={primary || !holding ? "primary" : "secondary"} onClick={() => void publish()} disabled={busy || dirty}>
           <Rocket aria-hidden />
           {t("agents.profile.publish")}
         </Button>

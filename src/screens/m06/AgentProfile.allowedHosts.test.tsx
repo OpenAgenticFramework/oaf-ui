@@ -14,6 +14,7 @@ import { afterEach, expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
+import { openSection } from "./agentPageTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
@@ -32,7 +33,7 @@ async function openDraft(fake: FakeApi, hosts: string[] = []) {
 }
 
 async function openAiTab(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await screen.findByRole("tab", { name: "AI & Tools" }));
+  await openSection(user, "AI & Tools");
   await screen.findByRole("heading", { name: "Where and how it runs" });
 }
 
@@ -180,7 +181,7 @@ test("a_stored_host_this_screen_would_not_save_is_named_and_holds_only_a_changed
   expect(screen.getByText("https://old.example.com is not a host name this screen can save. Remove it to save your changes.")).toBeVisible();
 
   // An untouched list is not sent at all, so one odd entry cannot hold every other save.
-  await user.click(screen.getByRole("tab", { name: "Configuration" }));
+  await openSection(user, "Configuration");
   await user.type(screen.getByLabelText("Purpose"), "Read a page.");
   expect(await save(user, fake, agent.id)).toEqual({ purpose: "Read a page." });
 

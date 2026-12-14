@@ -12,6 +12,7 @@ import { FakeApi } from "../../api/fake";
 import { createQueryClient } from "../../api/react";
 import { provideQueryClient, renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
+import { chooseAction, menuActions, openSection } from "./agentPageTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
@@ -169,7 +170,7 @@ test("a_save_sends_only_what_changed_with_the_revision_it_was_read_at", async ()
   await user.click(screen.getByRole("button", { name: "Publish" }));
   await waitFor(() => expect(fake.agents[0].state).toBe("published"));
   expect(fake.requestsTo(`/v1/agents/${agent.id}/publish`, "POST")[0].headers.get("if-match")).toBe(fake.revisionTag(fake.agents[0].revision - 1));
-  expect(await screen.findByRole("button", { name: "Unpublish" })).toBeVisible();
+  await waitFor(async () => expect(await menuActions(user)).toContain("Unpublish"));
 });
 
 test("publish_errors_are_shown_by_their_message_key", async () => {
@@ -189,18 +190,18 @@ test("published_agent_shows_stop_and_copy_not_edit", async () => {
   seed(fake);
   const agent = fake.publishAgent({ name: "Triage bot" });
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
-  expect(await screen.findByRole("button", { name: "Unpublish" })).toBeVisible();
-  expect(screen.getByRole("button", { name: "Copy" })).toBeVisible();
+  const user = userEvent.setup();
+  await screen.findByRole("heading", { level: 1, name: "Triage bot" });
+  expect(await menuActions(user)).toEqual(expect.arrayContaining(["Unpublish", "Copy"]));
   expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Publish" })).toBeNull();
-  const user = userEvent.setup();
-  await user.click(screen.getByRole("tab", { name: "Configuration" }));
+  await openSection(user, "Configuration");
   expect(instructions()).toHaveAttribute("readonly");
   // No lock is asked for: a published agent has no draft to lock.
   expect(fake.requestsTo(`/v1/agents/${agent.id}/lock`)).toHaveLength(0);
 
   // Stop, cancelling running runs: a draft again, and editable once its lock is taken.
-  await user.click(screen.getByRole("button", { name: "Unpublish" }));
+  await chooseAction(user, "Unpublish");
   const dialog = await screen.findByRole("dialog", { name: "Unpublish Triage bot?" });
   await user.click(within(dialog).getByLabelText("Also cancel runs in progress"));
   await user.click(within(dialog).getByRole("button", { name: "Unpublish" }));
@@ -215,7 +216,7 @@ test("copy_opens_the_new_draft", async () => {
   const agent = fake.publishAgent({ name: "Triage bot" });
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("button", { name: "Copy" }));
+  await chooseAction(user, "Copy");
   const dialog = await screen.findByRole("dialog", { name: "Copy this agent" });
   expect(within(dialog).getByLabelText("Name of the copy")).toHaveValue("Triage bot (copy)");
   await user.click(within(dialog).getByRole("button", { name: "Copy" }));
@@ -232,7 +233,7 @@ test("delete_refused_while_referenced_lists_the_referrers", async () => {
   fake.agentReferrers.set(agent.id, [{ kind: "workflow", id: "wf_7", version: 3 }]);
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("button", { name: "Delete" }));
+  await chooseAction(user, "Delete");
   const dialog = await screen.findByRole("dialog", { name: "Delete Triage bot?" });
   await user.click(within(dialog).getByRole("button", { name: "Delete" }));
   expect(await within(dialog).findByRole("alert")).toHaveTextContent("Something still uses this agent, so it can't be deleted.");
@@ -251,7 +252,7 @@ test("approval_off_and_safe_after_untrusted_shown_on_profile", async () => {
   fake.publishDraft(agent.id);
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("tab", { name: "AI & Tools" }));
+  await openSection(user, "AI & Tools");
   const rows = await screen.findAllByTestId("agent-tool");
   // Read-only, and still plain to see: this tool acts without asking, even after untrusted input.
   expect(rows[0]).toHaveTextContent("Send an email");
@@ -273,7 +274,7 @@ test("tools_are_added_and_their_switches_saved", async () => {
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   await startEditing();
   const user = userEvent.setup();
-  await user.click(screen.getByRole("tab", { name: "AI & Tools" }));
+  await openSection(user, "AI & Tools");
   await user.click(await screen.findByRole("combobox", { name: "Add a tool" }));
   await user.click(await screen.findByRole("option", { name: "Send an email" }));
   const row = await screen.findByTestId("agent-tool");
@@ -310,7 +311,7 @@ test("newer_child_versions_are_reported_not_applied", async () => {
   fake.newerChildAgents.set(agent.id, [{ agent_id: "agt_child", pinned: 1, newer: 3 }]);
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("tab", { name: "AI & Tools" }));
+  await openSection(user, "AI & Tools");
   const notice = await screen.findByRole("status", { name: "Newer versions are available" });
   expect(notice).toHaveTextContent("uses version 1; version 3 is published");
   expect(notice).toHaveTextContent("Nothing changes until you publish this agent again.");
@@ -397,14 +398,15 @@ test("actions_follow_the_role_and_delete_is_hidden_while_someone_else_edits", as
   fake.me.role = "viewer";
   const first = await renderSignedIn(fake, () => <AgentProfile agentId={published.id} {...FAST} />);
   await screen.findByRole("heading", { name: "Triage bot" });
-  // A viewer's role allows none of them.
-  for (const name of ["Unpublish", "Copy", "Delete"]) expect(screen.queryByRole("button", { name })).toBeNull();
+  // A viewer's role allows none of them: there is no ⋯ menu at all.
+  expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
   first.unmount();
 
   fake.me.role = "builder";
   provideQueryClient(fake, createQueryClient());
   const second = await renderSignedIn(fake, () => <AgentProfile agentId={published.id} {...FAST} />);
-  for (const name of ["Unpublish", "Copy", "Delete"]) expect(await screen.findByRole("button", { name })).toBeVisible();
+  await screen.findByRole("heading", { name: "Triage bot" });
+  expect(await menuActions(userEvent.setup())).toEqual(expect.arrayContaining(["Unpublish", "Copy", "Delete"]));
   second.unmount();
 
   // A draft somebody else holds: no Delete.
@@ -413,7 +415,7 @@ test("actions_follow_the_role_and_delete_is_hidden_while_someone_else_edits", as
   provideQueryClient(fake, createQueryClient());
   await renderSignedIn(fake, () => <AgentProfile agentId={locked.id} {...FAST} />);
   await screen.findByText(/Bruno Díaz is editing/);
-  expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+  expect(await menuActions(userEvent.setup())).not.toContain("Delete");
 });
 
 test("conversation_memory_is_offered_and_saved_on_an_engine_that_declares_it", async () => {
@@ -425,7 +427,7 @@ test("conversation_memory_is_offered_and_saved_on_an_engine_that_declares_it", a
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   await startEditing();
   const user = userEvent.setup();
-  await user.click(screen.getByRole("tab", { name: "AI & Tools" }));
+  await openSection(user, "AI & Tools");
   await user.click(await screen.findByLabelText("Remember earlier turns of a conversation"));
   await user.click(screen.getByRole("button", { name: "Save changes" }));
   await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")).toHaveLength(1));
@@ -444,7 +446,7 @@ test("a_memory_setting_the_engine_does_not_declare_is_not_offered", async () => 
   agent.engine = { engine_id: "plain", version: "1.0.0" };
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   await startEditing();
-  await userEvent.setup().click(screen.getByRole("tab", { name: "AI & Tools" }));
+  await openSection(userEvent.setup(), "AI & Tools");
   await screen.findByRole("heading", { name: "Engine" });
   // The absence means something only once the descriptor has actually been read: a read in flight
   // looks exactly like an engine that excludes the setting.
@@ -460,7 +462,7 @@ test("notes_memory_needs_memory_notes_on_the_descriptor_and_carries_its_scope", 
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   await startEditing();
   const user = userEvent.setup();
-  await user.click(screen.getByRole("tab", { name: "AI & Tools" }));
+  await openSection(user, "AI & Tools");
   // minimal 0.4.0 lists `memory.conversation` and NOT `memory.notes`, which is exactly the real
   // engine's own declaration — so notes is absent while conversation memory is offered.
   expect(await screen.findByLabelText("Remember earlier turns of a conversation")).toBeVisible();
@@ -475,7 +477,7 @@ test("notes_memory_is_set_with_its_scope_once_the_engine_declares_it", async () 
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   await startEditing();
   const user = userEvent.setup();
-  await user.click(screen.getByRole("tab", { name: "AI & Tools" }));
+  await openSection(user, "AI & Tools");
   await user.click(await screen.findByLabelText("Let it keep notes for later runs"));
   // The scope appears with the switch and goes with the save.
   await user.click(await screen.findByLabelText("Who the notes belong to"));
@@ -494,7 +496,7 @@ test("a_summary_only_agent_cannot_also_remember_a_conversation_and_the_save_says
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   await startEditing();
   const user = userEvent.setup();
-  await user.click(screen.getByRole("tab", { name: "AI & Tools" }));
+  await openSection(user, "AI & Tools");
   await user.click(await screen.findByLabelText("Remember earlier turns of a conversation"));
   await user.click(screen.getByLabelText("Keep only a summary of each run"));
   // `publishAgent` refuses the pair (S30-1), so the save is held and not merely warned about.
@@ -520,7 +522,7 @@ test("creativity_and_max_tokens_are_set_on_a_draft_and_saved", async () => {
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   await startEditing();
   const user = userEvent.setup();
-  await user.click(screen.getByRole("tab", { name: "AI & Tools" }));
+  await openSection(user, "AI & Tools");
   const creativity = await screen.findByLabelText("Creativity");
   const save = screen.getByRole("button", { name: "Save changes" });
 
@@ -548,7 +550,7 @@ async function openAiTab(fake: FakeApi, agentId: string) {
   await renderSignedIn(fake, () => <AgentProfile agentId={agentId} {...FAST} />);
   await startEditing();
   await screen.findByRole("heading", { name: "Repository checkout" });
-  await userEvent.setup().click(screen.getByRole("tab", { name: "AI & Tools" }));
+  await openSection(userEvent.setup(), "AI & Tools");
   await screen.findByLabelText("Creativity");
 }
 

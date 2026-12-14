@@ -145,10 +145,11 @@ test("New agent is not offered in the drawer to a role that may not create one",
   expect(screen.queryByRole("button", { name: "New agent" })).toBeNull();
 });
 
-test("immersive routes are the canvas and split views, not the pages beside them", () => {
+test("immersive routes are the canvas pages and split views, not the pages beside them", () => {
   expect(isImmersive("/workflows/wf_1")).toBe(true);
+  expect(isImmersive("/agents/agt_1")).toBe(true);
   expect(isImmersive("/workflows/build/conv_1")).toBe(true);
   expect(isImmersive("/agents/build/conv_1")).toBe(true);
-  for (const path of ["/", "/agents", "/agents/agt_1", "/agents/build", "/workflows", "/workflows/build", "/workflows/export", "/workflows/import", "/workflows/export/wf_1", "/runs/run_1"])
+  for (const path of ["/", "/agents", "/agents/new", "/agents/export", "/agents/import", "/agents/export/agt_1", "/agents/build", "/workflows", "/workflows/build", "/workflows/export", "/workflows/import", "/workflows/export/wf_1", "/runs/run_1"])
     expect(isImmersive(path), path).toBe(false);
 });
