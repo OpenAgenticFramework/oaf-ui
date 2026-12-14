@@ -2,8 +2,11 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * **Pending actions** (oaf-ui#10, M09 *Pending actions*): the list at `/runs/pending` and one action
- * at `/runs/pending/<id>`, where it is approved or rejected with a comment.
+ * **Needs you** (oaf-ui#10, M09 *Pending actions*; renamed by oaf-ui#108, proposal v1 decision 9): the
+ * workspace's inbox at `/runs/pending` and one request at `/runs/pending/<id>`, where it is approved or
+ * rejected with a comment. The same request is answered where its run is — in Chat's run card and on the
+ * run's page — with the same body (`PendingActionInline`); this page stays for links from email and for
+ * requests without a run.
  *
  * **Open first.** `listPendingActions` answers newest first whatever the status, so the list opens
  * filtered to `open` — what is waiting on somebody — and "All" shows the rest in the service's own
@@ -25,8 +28,7 @@
  * from the action's `form_schema` and `submitPendingActionForm` sends them.
  */
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, X } from "lucide-react";
-import { Suspense, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, isApiErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useMe, type Me } from "../../api/react";
@@ -39,17 +41,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge, type BadgeTone } from "../../ds/patterns/Badge";
-import { DETAILS_CLASS } from "../../ds/patterns/Details";
 import { Page, PageHeader } from "../../ds/patterns/Page";
-import { useT, type Translate } from "../../i18n";
-import { lazyRoute } from "../../lazyRoute";
+import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { useActionSubject } from "./approvalSubject";
-import { connectionKindOf } from "./connectionForm";
-import { FormAnswer } from "./FormAnswer";
+import { PendingActionInline, creatorText, usePendingAction, usePersonName } from "./PendingActionInline";
 import { PagerControls, usePager } from "../shared/Pager";
-
-const InlineConnectionSetup = lazyRoute(() => import("../m15/InlineConnectionSetup"));
 
 export type PendingAction = components["schemas"]["PendingAction"];
 type PendingStatus = PendingAction["status"];
@@ -78,14 +75,7 @@ function PendingStatusBadge({ status }: { status: PendingStatus }) {
   );
 }
 
-function creatorText(action: PendingAction, me: Me, t: Translate): string {
-  if (action.created_by_kind === "run") return t("runs.pending.created_by_run");
-  if (isOwnAction(action, me)) return t("runs.pending.created_by_you");
-  const id = action.created_by_subject ?? "";
-  return action.created_by_kind === "api_key" ? t("runs.pending.created_by_key", { id }) : t("runs.pending.created_by_person", { id });
-}
-
-function Deadline({ action }: { action: PendingAction }) {
+export function Deadline({ action }: { action: PendingAction }) {
   const t = useT();
   const { i18n } = useTranslation();
   if (!action.deadline) return <span className="text-fg-muted">{t("runs.pending.no_deadline")}</span>;
@@ -103,7 +93,7 @@ function Deadline({ action }: { action: PendingAction }) {
   );
 }
 
-function RunLink({ runId }: { runId: string | null }) {
+export function RunLink({ runId }: { runId: string | null }) {
   const t = useT();
   if (!runId) return <span className="text-fg-muted">{t("runs.pending.no_run")}</span>;
   return (
@@ -119,6 +109,7 @@ export default function PendingActions() {
   const client = useApi();
   const me = useMe();
   const subjectOf = useActionSubject();
+  const nameOf = usePersonName();
   const [status, setStatus] = useState<PendingStatus | typeof ALL>("open");
   const pager = usePager(status);
   const list = useQuery({
@@ -190,7 +181,7 @@ export default function PendingActions() {
                   <TableCell>
                     <Deadline action={action} />
                   </TableCell>
-                  <TableCell>{creatorText(action, me, t)}</TableCell>
+                  <TableCell>{creatorText(action, me, t, nameOf)}</TableCell>
                   <TableCell>
                     <PendingStatusBadge status={action.status} />
                   </TableCell>
@@ -205,24 +196,11 @@ export default function PendingActions() {
   );
 }
 
-/** `/runs/pending/<id>`: one pending action, and its answer. */
+/** `/runs/pending/<id>`: one request, and its answer, with the same body as the run's card. */
 export function PendingActionPage({ actionId }: { actionId: string }) {
   const t = useT();
-  const { i18n } = useTranslation();
-  const client = useApi();
-  const me = useMe();
-  const query = useQuery({
-    queryKey: [...PENDING_KEY, "one", actionId],
-    queryFn: async () => {
-      const { data, error } = await client.GET("/v1/pending-actions/{action_id}", { params: { path: { action_id: actionId } } });
-      if (!data) throw error;
-      return data;
-    },
-  });
-  const [deciding, setDeciding] = useState<"approve" | "reject" | null>(null);
-  const [done, setDone] = useState<"approved" | "rejected" | "submitted" | null>(null);
+  const query = usePendingAction(actionId);
   const subjectOf = useActionSubject();
-  const queryClient = useQueryClient();
 
   const back = (
     <Link href="/runs/pending" className="text-sm text-accent underline-offset-4 hover:underline">
@@ -239,113 +217,13 @@ export function PendingActionPage({ actionId }: { actionId: string }) {
     );
 
   const action = query.data;
-  const own = isOwnAction(action, me);
-  const isForm = action.kind === "form";
-  const dateTime = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
-
   return (
     <Page className="gap-6">
       {back}
       <PageHeader title={subjectOf(action)}>
         <PendingStatusBadge status={action.status} />
       </PageHeader>
-      <section className="grid gap-3 rounded-lg border border-border bg-surface p-4" aria-labelledby="pending-about">
-        <h2 id="pending-about" className="text-base font-semibold text-fg">
-          {t("runs.pending.description")}
-        </h2>
-        {action.description && <p className="text-sm whitespace-pre-wrap text-fg">{action.description}</p>}
-        <dl className={DETAILS_CLASS}>
-          <dt className="text-fg-muted">{t("runs.pending.kind_label")}</dt>
-          <dd>{t(`runs.pending.kind.${action.kind}`)}</dd>
-          <dt className="text-fg-muted">{t("runs.pending.run")}</dt>
-          <dd>
-            <RunLink runId={action.run_id} />
-          </dd>
-          <dt className="text-fg-muted">{t("runs.pending.deadline")}</dt>
-          <dd>
-            <Deadline action={action} />
-          </dd>
-          <dt className="text-fg-muted">{t("runs.pending.creator")}</dt>
-          <dd data-testid="pending-creator">{creatorText(action, me, t)}</dd>
-        </dl>
-        {action.change_diff && (
-          <>
-            <h3 className="text-sm font-semibold text-fg">{t("runs.pending.change")}</h3>
-            <pre className="overflow-x-auto rounded-md border border-border bg-surface-muted p-3 font-mono text-xs whitespace-pre text-fg">{action.change_diff}</pre>
-          </>
-        )}
-      </section>
-
-      {action.status !== "open" ? (
-        <section className="grid gap-2 rounded-lg border border-border bg-surface p-4" aria-labelledby="pending-answer" data-testid="pending-answer">
-          <h2 id="pending-answer" className="text-base font-semibold text-fg">
-            {t("runs.pending.answered")}
-          </h2>
-          {done && (
-            <p role="status" className="text-sm text-fg">
-              {t(done === "submitted" ? "runs.form.done" : done === "approved" ? "runs.pending.done_approved" : "runs.pending.done_rejected")}
-            </p>
-          )}
-          <dl className={DETAILS_CLASS}>
-            <dt className="text-fg-muted">{t("runs.pending.answered_by")}</dt>
-            <dd>{action.answered_by_kind === "deadline" ? t("runs.pending.by_deadline") : (action.answered_by?.id ?? "")}</dd>
-            {action.answered_at && (
-              <>
-                <dt className="text-fg-muted">{t("runs.pending.answered_at")}</dt>
-                <dd>
-                  <time dateTime={action.answered_at}>{dateTime.format(new Date(action.answered_at))}</time>
-                </dd>
-              </>
-            )}
-            <dt className="text-fg-muted">{t("runs.pending.comment")}</dt>
-            <dd data-testid="pending-comment" className="whitespace-pre-wrap">
-              {action.comment || <span className="text-fg-muted">{t("runs.pending.no_comment")}</span>}
-            </dd>
-          </dl>
-        </section>
-      ) : connectionKindOf(action) !== null ? (
-        <Suspense>
-          <InlineConnectionSetup action={action} />
-        </Suspense>
-      ) : isForm ? (
-        <>
-          {own && <p className="text-sm text-fg-muted" data-testid="pending-self-note">{t("runs.pending.self_note")}</p>}
-          <FormAnswer
-            action={action}
-            disabled={own}
-            onAnswered={(answered) => {
-              queryClient.setQueryData([...PENDING_KEY, "one", action.id], answered);
-              setDone("submitted");
-            }}
-          />
-        </>
-      ) : (
-        <section className="grid gap-3" aria-label={t("runs.pending.answered")}>
-          {own && <p className="text-sm text-fg-muted" data-testid="pending-self-note">{t("runs.pending.self_note")}</p>}
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => setDeciding("approve")} disabled={own}>
-              <Check aria-hidden />
-              {t("runs.pending.approve")}
-            </Button>
-            <Button variant="secondary" onClick={() => setDeciding("reject")} disabled={own}>
-              <X aria-hidden />
-              {t("runs.pending.reject")}
-            </Button>
-          </div>
-        </section>
-      )}
-
-      {deciding && (
-        <AnswerDialog
-          action={action}
-          decision={deciding}
-          onClose={() => setDeciding(null)}
-          onAnswered={(answered) => {
-            setDone(answered.status === "approved" ? "approved" : "rejected");
-            setDeciding(null);
-          }}
-        />
-      )}
+      <PendingActionInline action={action} variant="page" />
     </Page>
   );
 }

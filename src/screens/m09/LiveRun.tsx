@@ -16,6 +16,10 @@
  *   (`useLiveRun`): its status, its activity, why it failed, and its answer. A screen reader hears
  *   status **changes** and "Answer ready", never each event.
  *
+ * - When the run **needs you**, what it waits on is answered in the card itself (`RunNeedsYou`, oaf-ui#108;
+ *   section 4.3): the approval with Approve / Reject, the form, or the connection to make, so a person
+ *   never leaves Chat to answer.
+ *
  * The answer is plain text, line breaks kept: no markdown renderer ships in this build (no dependency
  * was added for it), so a markdown answer reads as its source.
  */
@@ -36,8 +40,23 @@ import { formatDuration } from "./RunDetails";
 import { failureOf, RunStatusBadge } from "./runStatus";
 import { addCatalogue } from "../../i18n/lazy";
 import liveRunWords from "../../i18n/lazy/liveRun.json";
+import { pendingEventsOf } from "./conversationRun";
+import { RunNeedsYou } from "./PendingActionInline";
 
 addCatalogue(liveRunWords);
+
+/**
+ * What a run asks of a person, in place, from the first time it waits until the card goes: once answered
+ * here, the answer stays in view while the run goes on.
+ */
+export function NeedsYouInCard({ run, events }: { run: Run | undefined; events: readonly RunEvent[] }) {
+  const [asked, setAsked] = useState(false);
+  if (run?.status === "waiting" && !asked) setAsked(true);
+  if (!run || !asked) return null;
+  return (
+    <RunNeedsYou runId={run.id} status={run.status} seen={pendingEventsOf(events)} />
+  );
+}
 
 /** How long a start may take before the card says it is slower than usual (section 4.3). */
 export const SLOW_START_MS = 5000;
@@ -93,6 +112,30 @@ export function RunStarting({ slowAfterMs = SLOW_START_MS }: { slowAfterMs?: num
       )}
       <Announce text={slow ? t("runs.live.slow_start") : t("runs.live.started")} />
     </div>
+  );
+}
+
+/**
+ * When a waiting run began to wait: its latest request to a person (`run.pending_action.created`),
+ * else its latest event. Null with no events read yet.
+ */
+export function waitingSinceOf(events: readonly RunEvent[]): string | null {
+  const asked = events.filter((e) => e.type === "run.pending_action.created").at(-1);
+  return (asked ?? events.at(-1))?.time ?? null;
+}
+
+/** "Waiting since 10:04", with the date as well when it was not today. */
+function WaitingSince({ at }: { at: string }) {
+  const t = useT();
+  const { i18n } = useTranslation();
+  const when = new Date(at);
+  if (Number.isNaN(when.getTime())) return null;
+  const today = when.toDateString() === new Date().toDateString();
+  const format = new Intl.DateTimeFormat(i18n.language, today ? { timeStyle: "short" } : { dateStyle: "medium", timeStyle: "short" });
+  return (
+    <time dateTime={at} data-testid="run-waiting-since" className="text-xs text-fg-muted">
+      {t("runs.live.waiting_since", { time: format.format(when) })}
+    </time>
   );
 }
 
@@ -192,7 +235,9 @@ export function LiveRunCard({
   const t = useT();
   const { run, events, error, stopped, retrying } = useLiveRun(runId, { intervalMs: pollMs });
   const over = run !== undefined && isRunOver(run);
-  const startedAt = run?.started_at && !over ? Date.parse(run.started_at) : null;
+  // A run that waits on a person says since when, not a clock that counts hours (oaf-ui#108).
+  const waitingSince = run?.status === "waiting" ? waitingSinceOf(events) : null;
+  const startedAt = run?.started_at && !over && run.status !== "waiting" ? Date.parse(run.started_at) : null;
   const seconds = useElapsed(startedAt !== null && !Number.isNaN(startedAt) ? startedAt : null);
   const failure = run ? failureOf(run, events) : null;
   const answered = run !== undefined && answerOf(run, events) !== null;
@@ -211,6 +256,7 @@ export function LiveRunCard({
         {run ? <RunStatusBadge status={run.status} /> : <StatusBadge state="running" icon={LoaderCircle} label={t("runs.live.starting")} />}
         {run && <RunActivity run={run} events={events} />}
         {startedAt !== null && <span className="font-mono text-xs text-fg-muted tabular-nums">{t("runs.live.elapsed", { seconds })}</span>}
+        {waitingSince !== null && <WaitingSince at={waitingSince} />}
         <Link href={`/runs/${encodeURIComponent(runId)}`} className="ml-auto text-sm font-medium text-accent underline-offset-4 hover:underline">
           {t("runs.live.open_run")}
         </Link>
@@ -219,6 +265,7 @@ export function LiveRunCard({
       {error && <ApiErrorMessage error={error} />}
       {failure && <ApiErrorMessage error={failure} />}
       {run && steps?.(run, events)}
+      <NeedsYouInCard run={run} events={events} />
       {run && <RunAnswer run={run} events={events} />}
       {actions}
       <RunAnnouncer run={run} answered={answered} />

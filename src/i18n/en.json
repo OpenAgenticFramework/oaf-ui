@@ -1412,8 +1412,7 @@
       "pull_request_branch": "Branch {branch}",
       "tool_failed": "The tool failed",
       "agent": "Agent: {name}",
-      "waiting_for_person": "Needs you.",
-      "open_pending_action": "Open the pending action"
+      "waiting_for_person": "Needs you."
     },
     "event": {
       "run_queued": "Queued",
@@ -1465,14 +1464,12 @@
       "title": "Runs",
       "run": "Run",
       "status": "Status",
-      "agent": "Agent",
       "started": "Started",
       "filter": "Status",
       "all": "All statuses",
       "not_started": "Not started yet",
-      "kind": "{kind} run",
       "no_match_title": "No runs match",
-      "no_match_body": "Try another status or time.",
+      "no_match_body": "Try another status, time, agent or workflow.",
       "time_filter": "Started",
       "time": {
         "any": "Any time",
@@ -1485,7 +1482,21 @@
       "all_agents": "All agents",
       "agent_search": "Find an agent",
       "more_agents": "More agents",
-      "conversation": "Assistant conversation"
+      "workflow_filter": "Workflow",
+      "all_workflows": "All workflows",
+      "workflow_search": "Find a workflow",
+      "more_workflows": "More workflows",
+      "untitled": {
+        "agent": "Agent run",
+        "workflow": "Workflow run"
+      },
+      "source": {
+        "test": "Test",
+        "workflow": "Workflow",
+        "trigger": "Trigger",
+        "chat": "Chat",
+        "person": "Manual"
+      }
     },
     "status": {
       "queued": "Queued",
@@ -1560,11 +1571,11 @@
       }
     },
     "pending": {
-      "title": "Pending actions",
-      "link": "Pending actions",
-      "intro": "Things runs and people are waiting on somebody to approve or reject.",
+      "title": "Needs you",
+      "link": "Needs you",
+      "intro": "Approvals and forms that runs and people are waiting on. You can also answer each one where its run is: in Chat or on the run's page.",
       "filter": "Show",
-      "filter_open": "Open",
+      "filter_open": "Needs you",
       "filter_all": "All",
       "subject": "Subject",
       "kind_label": "Kind",
@@ -1578,12 +1589,12 @@
       "created_by_run": "A run",
       "created_by_you": "You",
       "created_by_key": "API key {id}",
-      "created_by_person": "Person {id}",
+      "created_by_person": "{name}",
       "empty_open_title": "Nothing is waiting on you",
       "empty_open_body": "When a run or a person asks for an approval, it appears here.",
-      "empty_title": "No pending actions",
+      "empty_title": "Nothing here",
       "empty_body": "Nothing in this workspace has asked for an approval yet.",
-      "back": "All pending actions",
+      "back": "Everything that needs you",
       "description": "What is asked",
       "change": "The change",
       "answered": "Answer",
@@ -1594,7 +1605,7 @@
       "by_deadline": "Its deadline",
       "approve": "Approve",
       "reject": "Reject",
-      "self_note": "You cannot answer a pending action you created. Somebody else in this workspace has to.",
+      "self_note": "You cannot answer a request you created. Somebody else in this workspace has to.",
       "confirm_approve_title": "Approve this?",
       "confirm_reject_title": "Reject this?",
       "confirm_approve_body": "Approving lets what is waiting on it go ahead. An answer cannot be changed.",
@@ -1614,7 +1625,7 @@
         "unknown_outcome": "Unknown outcome"
       },
       "status": {
-        "open": "Open",
+        "open": "Needs you",
         "approved": "Approved",
         "rejected": "Rejected",
         "expired": "Expired",
@@ -1626,7 +1637,16 @@
         "fail_run": "the run fails"
       },
       "tool_subject": "Allow the agent to use {tool}",
-      "unknown_outcome_subject": "Check whether {tool} went through"
+      "unknown_outcome_subject": "Check whether {tool} went through",
+      "link_count": "Needs you ({count})",
+      "link_count_more": "Needs you ({count}+)",
+      "inline_label": "Needs you: {subject}",
+      "inline_deadline": "Answer by {when}, then {outcome}.",
+      "inline_answered_approved": "Approved by {name}.",
+      "inline_answered_rejected": "Rejected by {name}.",
+      "inline_answered_expired": "It passed its deadline.",
+      "inline_answered_cancelled": "It was withdrawn.",
+      "inline_you": "you"
     },
     "trace": {
       "title": "Steps",
@@ -1642,7 +1662,7 @@
       "child_awaited": "Child run (waited for)",
       "child_detached": "Child run (not waited for)",
       "open_child": "Open {id}",
-      "approval_waiting": "Waiting for approval",
+      "approval_waiting": "Needs you",
       "approval_approved": "Approved",
       "approval_rejected": "Rejected",
       "approval_expired": "Expired",
@@ -2725,7 +2745,7 @@
   "approval_link": {
     "title": "Approval",
     "cannot_use_title": "This link can't be used",
-    "cannot_use_body": "If something still needs your answer, open it from Pending actions in your workspace, or ask for the request to be sent again.",
+    "cannot_use_body": "If something still needs your answer, open it from Needs you in your workspace, or ask for the request to be sent again.",
     "incomplete": "This page no longer has the link's key. For your safety it is read once and then removed from the address, so a reload loses it. Open the link again from the message it came in.",
     "expired": "This link has expired. Approval links work for a limited time.",
     "used": "This link has already been used, or it isn't for you. Each link answers one request once, for the person it was sent to.",

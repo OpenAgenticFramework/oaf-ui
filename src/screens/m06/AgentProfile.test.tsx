@@ -9,6 +9,11 @@ import { queryClientOf, renderSignedIn } from "../harness";
 import AgentPage from "./AgentProfile";
 import { fillIn } from "./agentPageTest";
 
+/** A runs row's way in, by the run it opens: its words are the run's title, not its id. */
+function runLinkIn(container: HTMLElement, runId: string): HTMLElement | null {
+  return container.querySelector<HTMLElement>(`a[href="/runs/${encodeURIComponent(runId)}"]`);
+}
+
 // A test that puts `?thread=` in the address must not leave it for the next one, pass or fail.
 afterEach(() => window.history.pushState(null, "", "/"));
 
@@ -265,8 +270,8 @@ test("test_agent_page_runs_tab_lists_only_this_agents_runs", async () => {
   await screen.findByRole("heading", { name: "Support bot" });
   await user.click(screen.getByRole("tab", { name: "Runs" }));
   const table = await screen.findByRole("table", { name: "Runs" });
-  await waitFor(() => expect(within(table).getByRole("link", { name: mine })).toBeVisible());
-  expect(within(table).queryByRole("link", { name: theirs })).toBeNull();
+  await waitFor(() => expect(runLinkIn(table, mine)).toBeVisible());
+  expect(runLinkIn(table, theirs)).toBeNull();
   expect(fake.requestsTo("/v1/runs", "GET").at(-1)!.query.get("agent_id")).toBe(agent.id);
   // No agent column: it would say the same name on every row.
   expect(within(table).queryByRole("columnheader", { name: "Agent" })).toBeNull();

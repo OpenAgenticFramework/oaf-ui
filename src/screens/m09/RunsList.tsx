@@ -6,15 +6,18 @@
  * with a status filter and a page at a time. The same table is the agent page's Runs tab, there
  * narrowed to one agent with `listRuns?agent_id=` (narrowing oaf-ui#17).
  *
- * `RunSummary` names an agent run's definition by id only, so the agent's name is read with
- * `getAgent`, **once per distinct id** and cached (`useAgent`): a page of fifty runs of one agent is
- * one read, not fifty. A name that cannot be read (the agent was deleted, or is not this person's to
- * see) shows the id rather than nothing, so the row still says which agent it was.
+ * Each row is headed by the run's **title** ("Triage bot · Chat · 5 min ago", `runTitle.tsx`): the
+ * agent's name read **once per distinct id** and cached (`useAgent`), a workflow's name from what the
+ * page has already read, how it started and when. The run id is the row's second line, never its
+ * headline; a name that cannot be read says "Agent run" or "Workflow run" instead.
  *
  * A time filter narrows it to runs started within the last hour, day, week or month
  * (`started_after`), fixed at the moment it is chosen so a page and the next one ask the same
- * question. Workflow and trigger filters wait for the phases that add workflows and triggers (the
- * 2026-11-02 ruling on oaf-ui#9).
+ * question. The agent and workflow filters (`agent_id`, `workflow_id`; oaf-ui#108) each pick one
+ * definition, searched on the server; a run is one or the other, so choosing one clears the other.
+ *
+ * The header links to **Needs you** (`/runs/pending`, decision 9) with how many requests are waiting
+ * there: one page of open ones is counted, and a fuller page reads "25+".
  */
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
@@ -35,6 +38,8 @@ import { Link } from "../../shell/router";
 import { useAgent } from "../m06/agents";
 import { PagerControls, usePager } from "../shared/Pager";
 import { ConversationAwareBadge, isConversationRun, useOpenAction } from "./conversationRun";
+import { RunTitle } from "./runTitle";
+import { PENDING_KEY, PENDING_PAGE } from "./PendingActions";
 
 /** A screenful; `listRuns` allows 1..200. */
 export const RUNS_PAGE = 25;
@@ -58,13 +63,6 @@ export function AgentName({ agentId }: { agentId: string }) {
   return <span data-testid="run-agent">{agent.data?.name ?? agentId}</span>;
 }
 
-function definitionLabel(run: RunSummary, t: ReturnType<typeof useT>) {
-  if (run.definition.kind === "agent") return <AgentName agentId={run.definition.id} />;
-  // An assistant run is a conversation with the assistant, and says so (OpenAgenticFramework#594).
-  if (isConversationRun(run)) return <span className="text-fg-muted">{t("runs.list.conversation")}</span>;
-  return <span className="text-fg-muted">{t("runs.list.kind", { kind: run.definition.kind })}</span>;
-}
-
 /**
  * A row's status. A waiting assistant run asks the service whether it waits on a pending action
  * (one cached read per run); with none, it reads as an idle conversation rather than as work waiting
@@ -76,8 +74,7 @@ function RowStatus({ run }: { run: RunSummary }) {
 }
 
 /**
- * A page of runs, with the status filter and the pager. `agentId` narrows it to one agent's runs and
- * drops the agent column, which would say the same thing on every row.
+ * A page of runs, with the status filter and the pager. `agentId` narrows it to one agent's runs.
  */
 export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: { agentId?: string; emptyState?: ReactNode; refreshMs?: number }) {
   const t = useT();
@@ -86,18 +83,27 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
   const [status, setStatus] = useState<RunStatus | typeof ALL>(ALL);
   // The agent filter, on the workspace's runs list only: the agent page's tab is one agent already.
   const [agentFilter, setAgentFilter] = useState<string>(ALL);
+  const [workflowFilter, setWorkflowFilter] = useState<string>(ALL);
   const narrowTo = agentId ?? (agentFilter === ALL ? undefined : agentFilter);
+  const narrowToWorkflow = agentId === undefined && workflowFilter !== ALL ? workflowFilter : undefined;
   // The window and the instant it starts from, set together when it is chosen.
   const [time, setTime] = useState<{ window: TimeWindow; since: string | undefined }>({ window: "any", since: undefined });
-  const pager = usePager(`${narrowTo ?? ""}|${status}|${time.window}|${time.since ?? ""}`);
+  const pager = usePager(`${narrowTo ?? ""}|${narrowToWorkflow ?? ""}|${status}|${time.window}|${time.since ?? ""}`);
   const runs = useQuery({
-    queryKey: ["runs", { agentId: narrowTo ?? null, status, since: time.since ?? null, cursor: pager.cursor }],
+    queryKey: ["runs", { agentId: narrowTo ?? null, workflowId: narrowToWorkflow ?? null, status, since: time.since ?? null, cursor: pager.cursor }],
     placeholderData: keepPreviousData,
     refetchInterval: (query) => (query.state.data?.items.some((run) => !isRunOver(run)) ? refreshMs : false),
     queryFn: async () => {
       const { data, error } = await client.GET("/v1/runs", {
         params: {
-          query: { limit: RUNS_PAGE, cursor: pager.cursor, agent_id: narrowTo, status: status === ALL ? undefined : status, started_after: time.since },
+          query: {
+            limit: RUNS_PAGE,
+            cursor: pager.cursor,
+            agent_id: narrowTo,
+            workflow_id: narrowToWorkflow,
+            status: status === ALL ? undefined : status,
+            started_after: time.since,
+          },
         },
       });
       if (!data) throw error;
@@ -107,7 +113,7 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
   const dateTime = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "medium" });
   const items = runs.data?.items;
 
-  if (emptyState && items && items.length === 0 && status === ALL && agentFilter === ALL && time.window === "any" && !pager.hasPrevious) return <>{emptyState}</>;
+  if (emptyState && items && items.length === 0 && status === ALL && agentFilter === ALL && workflowFilter === ALL && time.window === "any" && !pager.hasPrevious) return <>{emptyState}</>;
 
   return (
     <div className="grid gap-3">
@@ -149,7 +155,26 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
             ))}
           </SelectContent>
         </Select>
-        {agentId === undefined && <AgentFilter value={agentFilter} onChange={setAgentFilter} />}
+        {agentId === undefined && (
+          <>
+            <DefinitionFilter
+              kind="agent"
+              value={agentFilter}
+              onChange={(id) => {
+                setAgentFilter(id);
+                if (id !== ALL) setWorkflowFilter(ALL);
+              }}
+            />
+            <DefinitionFilter
+              kind="workflow"
+              value={workflowFilter}
+              onChange={(id) => {
+                setWorkflowFilter(id);
+                if (id !== ALL) setAgentFilter(ALL);
+              }}
+            />
+          </>
+        )}
       </div>
       {runs.isError && <ApiErrorMessage error={asErrorBody(runs.error)} />}
       {items && items.length === 0 ? (
@@ -164,7 +189,6 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
               <TableRow>
                 <TableHead>{t("runs.list.run")}</TableHead>
                 <TableHead>{t("runs.list.status")}</TableHead>
-                {agentId === undefined && <TableHead>{t("runs.list.agent")}</TableHead>}
                 <TableHead>{t("runs.list.started")}</TableHead>
               </TableRow>
             </TableHeader>
@@ -172,15 +196,20 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
               {items.map((run) => (
                 <TableRow key={run.id} data-run-id={run.id}>
                   <TableCell>
-                    {/* The row's way in is a real link, so it opens from the keyboard and in a new tab. */}
-                    <Link href={`/runs/${encodeURIComponent(run.id)}`} className="font-mono text-xs text-accent underline-offset-4 hover:underline">
-                      {run.id}
-                    </Link>
+                    <div className="grid gap-0.5">
+                      {/* The row's way in is a real link, so it opens from the keyboard and in a new tab. Its
+                          words are the run's title; the id is the line below, plain text to copy. */}
+                      <Link href={`/runs/${encodeURIComponent(run.id)}`} className="w-fit font-medium text-accent underline-offset-4 hover:underline">
+                        <RunTitle run={run} />
+                      </Link>
+                      <span data-testid="run-id" className="w-fit select-all font-mono text-xs text-fg-muted">
+                        {run.id}
+                      </span>
+                    </div>
                   </TableCell>
                   <TableCell>
                     <RowStatus run={run} />
                   </TableCell>
-                  {agentId === undefined && <TableCell>{definitionLabel(run, t)}</TableCell>}
                   <TableCell>
                     {run.started_at ? (
                       <time dateTime={run.started_at} className="text-fg-muted">
@@ -201,73 +230,97 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
   );
 }
 
-/** One page of the agent picker (`listAgents` allows 1..200). */
+/** One page of the agent or workflow picker (`listAgents` and `listWorkflows` allow 1..200). */
 export const AGENT_PICK_PAGE = 25;
 
+const PICKER = {
+  agent: { path: "/v1/agents", key: "agents", label: "runs.list.agent_filter", all: "runs.list.all_agents", search: "runs.list.agent_search", more: "runs.list.more_agents" },
+  workflow: { path: "/v1/workflows", key: "workflows", label: "runs.list.workflow_filter", all: "runs.list.all_workflows", search: "runs.list.workflow_search", more: "runs.list.more_workflows" },
+} as const;
+
 /**
- * The agents a run can be narrowed to: **searched on the server** (`listAgents?q=`) and paged with its
- * cursor ("More agents"), so an agent past the first page is as reachable as the first one. The
- * chosen agent stays selectable while the search changes, so narrowing the list never drops it.
+ * The agents (or workflows) a run can be narrowed to: **searched on the server** (`q=`) and paged with
+ * its cursor ("More agents"), so one past the first page is as reachable as the first one. The chosen
+ * one stays selectable while the search changes, so narrowing the list never drops it.
  */
-function AgentFilter({ value, onChange }: { value: string; onChange(agentId: string): void }) {
+function DefinitionFilter({ kind, value, onChange }: { kind: keyof typeof PICKER; value: string; onChange(id: string): void }) {
   const t = useT();
   const client = useApi();
+  const words = PICKER[kind];
   const [search, setSearch] = useState("");
   const q = search.trim();
   const [chosen, setChosen] = useState<{ id: string; name: string } | null>(null);
-  const agents = useInfiniteQuery({
-    queryKey: ["agents", { picker: true, q }],
+  const found = useInfiniteQuery({
+    queryKey: [words.key, { picker: true, q }],
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last: { next_cursor?: string | null }) => last.next_cursor ?? undefined,
     queryFn: async ({ pageParam }) => {
-      const { data, error } = await client.GET("/v1/agents", {
-        params: { query: { limit: AGENT_PICK_PAGE, cursor: pageParam, q: q === "" ? undefined : q } },
-      });
+      const query = { limit: AGENT_PICK_PAGE, cursor: pageParam, q: q === "" ? undefined : q };
+      const { data, error } = kind === "agent" ? await client.GET("/v1/agents", { params: { query } }) : await client.GET("/v1/workflows", { params: { query } });
       if (!data) throw error;
-      return data;
+      return data as { items: { id: string; name: string }[]; next_cursor?: string | null };
     },
   });
-  const found = agents.data?.pages.flatMap((page) => page.items) ?? [];
-  const options = chosen && !found.some((a) => a.id === chosen.id) ? [chosen, ...found] : found;
+  const listed = found.data?.pages.flatMap((page) => page.items) ?? [];
+  const options = chosen && !listed.some((a) => a.id === chosen.id) ? [chosen, ...listed] : listed;
+  const labelId = `runs-${kind}-filter`;
   return (
     <>
-      <Input
-        type="search"
-        className="w-48"
-        aria-label={t("runs.list.agent_search")}
-        placeholder={t("runs.list.agent_search")}
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-      />
-      <span id="runs-agent-filter" className="text-sm text-fg-muted">
-        {t("runs.list.agent_filter")}
+      <Input type="search" className="w-48" aria-label={t(words.search)} placeholder={t(words.search)} value={search} onChange={(e) => setSearch(e.target.value)} />
+      <span id={labelId} className="text-sm text-fg-muted">
+        {t(words.label)}
       </span>
       <Select
         value={value}
         onValueChange={(id) => {
-          const agent = options.find((a) => a.id === id);
-          setChosen(agent ? { id: agent.id, name: agent.name } : null);
+          const picked = options.find((a) => a.id === id);
+          setChosen(picked ? { id: picked.id, name: picked.name } : null);
           onChange(id);
         }}
       >
-        <SelectTrigger aria-labelledby="runs-agent-filter" className="w-48">
+        <SelectTrigger aria-labelledby={labelId} className="w-48">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={ALL}>{t("runs.list.all_agents")}</SelectItem>
-          {options.map((agent) => (
-            <SelectItem key={agent.id} value={agent.id}>
-              {agent.name}
+          <SelectItem value={ALL}>{t(words.all)}</SelectItem>
+          {options.map((item) => (
+            <SelectItem key={item.id} value={item.id}>
+              {item.name}
             </SelectItem>
           ))}
         </SelectContent>
       </Select>
-      {agents.hasNextPage && (
-        <Button variant="ghost" size="sm" disabled={agents.isFetchingNextPage} onClick={() => void agents.fetchNextPage()}>
-          {t("runs.list.more_agents")}
+      {found.hasNextPage && (
+        <Button variant="ghost" size="sm" disabled={found.isFetchingNextPage} onClick={() => void found.fetchNextPage()}>
+          {t(words.more)}
         </Button>
       )}
     </>
+  );
+}
+
+/**
+ * "Needs you" with how many requests wait on somebody: one page of open ones counted, "25+" past it.
+ * Just the words while the count is not known (or cannot be read).
+ */
+function NeedsYouLink() {
+  const t = useT();
+  const client = useApi();
+  const open = useQuery({
+    queryKey: [...PENDING_KEY, { status: "open", cursor: undefined }],
+    queryFn: async () => {
+      const { data, error } = await client.GET("/v1/pending-actions", { params: { query: { limit: PENDING_PAGE, status: "open" } } });
+      if (!data) throw error;
+      return data;
+    },
+  });
+  const count = open.data?.items.length ?? 0;
+  const more = Boolean(open.data?.next_cursor);
+  const text = count === 0 ? t("runs.pending.link") : t(more ? "runs.pending.link_count_more" : "runs.pending.link_count", { count });
+  return (
+    <Link href="/runs/pending" data-testid="needs-you-link" data-count={count} className="text-sm text-accent underline-offset-4 hover:underline">
+      {text}
+    </Link>
   );
 }
 
@@ -277,11 +330,7 @@ export default function RunsList() {
     <Page>
       <PageHeader
         title={t("runs.list.title")}
-        action={
-          <Link href="/runs/pending" className="text-sm text-accent underline-offset-4 hover:underline">
-            {t("runs.pending.link")}
-          </Link>
-        }
+        action={<NeedsYouLink />}
       />
       {/* No runs at all is a workspace that has not run anything: the area's teaching empty state,
           as before this screen existed. A filter that matches nothing says so instead. */}

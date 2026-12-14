@@ -21,7 +21,8 @@
           "failed": "The run did not finish.",
           "cancelled": "The run was cancelled.",
           "timed_out": "The run reached its time limit."
-        }
+        },
+        "waiting_since": "Waiting since {time}"
       }
     }
   },
@@ -47,7 +48,8 @@
           "failed": "La ejecución no terminó.",
           "cancelled": "La ejecución se canceló.",
           "timed_out": "La ejecución alcanzó su límite de tiempo."
-        }
+        },
+        "waiting_since": "Esperando desde {time}"
       }
     }
   }

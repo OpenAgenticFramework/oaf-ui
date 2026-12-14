@@ -12,7 +12,7 @@ import { RUN_STATUSES, type Run, type RunEvent, type RunStatus } from "../../api
 import en from "../../i18n/en.json";
 import es from "../../i18n/es.json";
 import { renderSignedIn } from "../harness";
-import { LiveRunCard, RunActivity, RunStarting } from "./LiveRun";
+import { LiveRunCard, RunActivity, RunStarting, waitingSinceOf } from "./LiveRun";
 import { RunStatusBadge } from "./runStatus";
 
 test("the_starting_card_says_starting_announces_it_and_says_when_the_start_is_slow", async () => {
@@ -127,4 +127,24 @@ test("a_failed_run_on_the_live_card_says_why_once", async () => {
   await waitFor(() => expect(card.querySelector("[data-run-status]")?.getAttribute("data-run-status")).toBe("failed"), { timeout: 8000 });
   expect(within(card).getAllByRole("alert")).toHaveLength(1);
   expect(within(card).getByText("Failed")).toBeVisible();
+});
+
+test("a_waiting_run_on_the_live_card_says_since_when_instead_of_a_clock", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Report bot" });
+  const { runId } = fake.plantWaitingRun({ agentId: agent.id });
+  await renderSignedIn(fake, () => <LiveRunCard runId={runId} pollMs={5} />);
+  const card = await screen.findByTestId("live-run");
+  await waitFor(() => expect(card.querySelector("[data-run-status]")?.getAttribute("data-run-status")).toBe("waiting"));
+  const since = await within(card).findByTestId("run-waiting-since");
+  expect(since).toHaveTextContent(/^Waiting since /);
+  expect(since.getAttribute("dateTime")).toBe(waitingSinceOf(fake.runs.get(runId)!.events as RunEvent[]));
+  expect(within(card).queryByText(/^\d+ s$/)).toBeNull();
+});
+
+test("waiting_since_is_the_latest_request_or_else_the_latest_event", () => {
+  const at = (type: string, time: string) => ({ type, time }) as RunEvent;
+  expect(waitingSinceOf([])).toBeNull();
+  expect(waitingSinceOf([at("run.run.started", "2026-12-14T10:00:00Z"), at("run.pending_action.created", "2026-12-14T10:01:00Z"), at("run.log", "2026-12-14T10:02:00Z")])).toBe("2026-12-14T10:01:00Z");
+  expect(waitingSinceOf([at("run.run.started", "2026-12-14T10:00:00Z"), at("run.log", "2026-12-14T10:02:00Z")])).toBe("2026-12-14T10:02:00Z");
 });

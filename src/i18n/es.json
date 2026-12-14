@@ -1412,8 +1412,7 @@
       "pull_request_branch": "Rama {branch}",
       "tool_failed": "La herramienta falló",
       "agent": "Agente: {name}",
-      "waiting_for_person": "Te necesita.",
-      "open_pending_action": "Abrir la acción pendiente"
+      "waiting_for_person": "Te necesita."
     },
     "event": {
       "run_queued": "En cola",
@@ -1465,14 +1464,12 @@
       "title": "Ejecuciones",
       "run": "Ejecución",
       "status": "Estado",
-      "agent": "Agente",
       "started": "Hora de inicio",
       "filter": "Estado",
       "all": "Todos los estados",
       "not_started": "Sin iniciar",
-      "kind": "Ejecución de {kind}",
       "no_match_title": "Ninguna ejecución coincide",
-      "no_match_body": "Prueba con otro estado u otro período.",
+      "no_match_body": "Prueba otro estado, periodo, agente o flujo de trabajo.",
       "time_filter": "Iniciada",
       "time": {
         "any": "Cualquier momento",
@@ -1485,7 +1482,21 @@
       "all_agents": "Todos los agentes",
       "agent_search": "Buscar un agente",
       "more_agents": "Más agentes",
-      "conversation": "Conversación con el asistente"
+      "workflow_filter": "Flujo de trabajo",
+      "all_workflows": "Todos los flujos de trabajo",
+      "workflow_search": "Buscar un flujo de trabajo",
+      "more_workflows": "Más flujos de trabajo",
+      "untitled": {
+        "agent": "Ejecución de agente",
+        "workflow": "Ejecución de flujo de trabajo"
+      },
+      "source": {
+        "test": "Prueba",
+        "workflow": "Flujo de trabajo",
+        "trigger": "Disparador",
+        "chat": "Chat",
+        "person": "Manual"
+      }
     },
     "status": {
       "queued": "En cola",
@@ -1560,11 +1571,11 @@
       }
     },
     "pending": {
-      "title": "Acciones pendientes",
-      "link": "Acciones pendientes",
-      "intro": "Lo que las ejecuciones y las personas esperan que alguien apruebe o rechace.",
+      "title": "Te necesita",
+      "link": "Te necesita",
+      "intro": "Aprobaciones y formularios que las ejecuciones y las personas esperan. También puedes responder cada uno donde está su ejecución: en Chat o en la página de la ejecución.",
       "filter": "Mostrar",
-      "filter_open": "Abiertas",
+      "filter_open": "Te necesita",
       "filter_all": "Todas",
       "subject": "Asunto",
       "kind_label": "Tipo",
@@ -1578,12 +1589,12 @@
       "created_by_run": "Una ejecución",
       "created_by_you": "Tú",
       "created_by_key": "Clave de API {id}",
-      "created_by_person": "Persona {id}",
+      "created_by_person": "{name}",
       "empty_open_title": "Nada te está esperando",
       "empty_open_body": "Cuando una ejecución o una persona pida una aprobación, aparecerá aquí.",
-      "empty_title": "No hay acciones pendientes",
+      "empty_title": "Nada por aquí",
       "empty_body": "Nada en este espacio de trabajo ha pedido una aprobación todavía.",
-      "back": "Todas las acciones pendientes",
+      "back": "Todo lo que te necesita",
       "description": "Qué se pide",
       "change": "El cambio",
       "answered": "Respuesta",
@@ -1594,7 +1605,7 @@
       "by_deadline": "El plazo",
       "approve": "Aprobar",
       "reject": "Rechazar",
-      "self_note": "No puedes responder una acción pendiente que creaste. Tiene que hacerlo otra persona de este espacio de trabajo.",
+      "self_note": "No puedes responder una solicitud que creaste. Tiene que hacerlo otra persona de este espacio de trabajo.",
       "confirm_approve_title": "¿Aprobar esto?",
       "confirm_reject_title": "¿Rechazar esto?",
       "confirm_approve_body": "Al aprobar, lo que espera esta respuesta sigue adelante. Una respuesta no se puede cambiar.",
@@ -1614,7 +1625,7 @@
         "unknown_outcome": "Resultado desconocido"
       },
       "status": {
-        "open": "Abierta",
+        "open": "Te necesita",
         "approved": "Aprobada",
         "rejected": "Rechazada",
         "expired": "Vencida",
@@ -1626,7 +1637,16 @@
         "fail_run": "la ejecución falla"
       },
       "tool_subject": "Permitir que el agente use {tool}",
-      "unknown_outcome_subject": "Revisa si {tool} se completó"
+      "unknown_outcome_subject": "Revisa si {tool} se completó",
+      "link_count": "Te necesita ({count})",
+      "link_count_more": "Te necesita ({count}+)",
+      "inline_label": "Te necesita: {subject}",
+      "inline_deadline": "Responde antes de {when}; luego {outcome}.",
+      "inline_answered_approved": "Aprobada por {name}.",
+      "inline_answered_rejected": "Rechazada por {name}.",
+      "inline_answered_expired": "Venció su plazo.",
+      "inline_answered_cancelled": "Se retiró.",
+      "inline_you": "ti"
     },
     "trace": {
       "title": "Pasos",
@@ -1642,7 +1662,7 @@
       "child_awaited": "Ejecución hija (con espera)",
       "child_detached": "Ejecución hija (sin espera)",
       "open_child": "Abrir {id}",
-      "approval_waiting": "Esperando aprobación",
+      "approval_waiting": "Te necesita",
       "approval_approved": "Aprobada",
       "approval_rejected": "Rechazada",
       "approval_expired": "Vencida",
@@ -2725,7 +2745,7 @@
   "approval_link": {
     "title": "Aprobación",
     "cannot_use_title": "Este enlace no se puede usar",
-    "cannot_use_body": "Si algo todavía necesita tu respuesta, ábrelo desde Acciones pendientes en tu espacio de trabajo, o pide que te vuelvan a enviar la solicitud.",
+    "cannot_use_body": "Si algo todavía necesita tu respuesta, ábrelo desde Te necesita en tu espacio de trabajo, o pide que te vuelvan a enviar la solicitud.",
     "incomplete": "Esta página ya no tiene la clave del enlace. Por seguridad se lee una sola vez y luego se quita de la dirección, así que al recargar se pierde. Vuelve a abrir el enlace desde el mensaje en que llegó.",
     "expired": "Este enlace venció. Los enlaces de aprobación funcionan por un tiempo limitado.",
     "used": "Este enlace ya se usó, o no es para ti. Cada enlace responde una sola solicitud una vez, y solo para la persona a quien se envió.",

@@ -31,7 +31,7 @@ test("the list opens on open actions, with kind, subject, run, deadline and its 
   const { fake, runId } = seeded();
   await renderSignedIn(fake, () => <PendingActions />);
 
-  const table = await screen.findByRole("table", { name: "Pending actions" });
+  const table = await screen.findByRole("table", { name: "Needs you" });
   const rows = within(table).getAllByRole("row").slice(1);
   expect(rows).toHaveLength(1);
   const row = rows[0];
@@ -40,7 +40,7 @@ test("the list opens on open actions, with kind, subject, run, deadline and its 
   expect(within(row).getByRole("link", { name: runId })).toHaveAttribute("href", `/runs/${runId}`);
   expect(within(row).getByTestId("pending-deadline")).toHaveTextContent("then rejected");
   expect(row).toHaveTextContent("A run");
-  expect(row).toHaveTextContent("Open");
+  expect(row).toHaveTextContent("Needs you");
   expect(fake.requestsTo("/v1/pending-actions", "GET").at(-1)?.query.get("status")).toBe("open");
   expect(screen.queryByText("Old one")).toBeNull();
 });
@@ -72,7 +72,7 @@ test("own_pending_action_cannot_be_answered", async () => {
   const id = fake.plantPendingAction({ kind: "workflow_approval", subject: "Publish it", created_by_kind: "session", created_by_subject: fake.me.user_id });
   await renderSignedIn(fake, () => <PendingActionPage actionId={id} />);
 
-  expect(await screen.findByTestId("pending-self-note")).toHaveTextContent("You cannot answer a pending action you created.");
+  expect(await screen.findByTestId("pending-self-note")).toHaveTextContent("You cannot answer a request you created.");
   expect(screen.getByTestId("pending-creator")).toHaveTextContent("You");
   expect(screen.getByRole("button", { name: "Approve" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Reject" })).toBeDisabled();

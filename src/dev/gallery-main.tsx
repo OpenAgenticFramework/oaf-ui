@@ -97,6 +97,18 @@ if (params.has("migration_refused")) {
   fake.workflows.migrationRefusal = { status: 409, code: "workflow.migration_refused", details: { missing: [{ kind: "quick_agent", name: "classify" }, missing[1]] } };
 }
 if (params.has("run_fails")) fake.runOutcome = "failed";
+// `?run_waits` (oaf-ui#108): every run started stops at a person's answer, and
+// `window.__oafRunAsks(runId, action?)` plants what that run asks (a tool approval by default), so the
+// answer can be given in Chat's run card and on the run's page.
+if (params.has("run_waits")) fake.runOutcome = "waits";
+(window as unknown as { __oafRunAsks(runId: string, action?: Record<string, unknown>): string }).__oafRunAsks = (runId, action = {}) =>
+  fake.plantPendingAction({
+    run_id: runId,
+    created_by_run: runId,
+    subject: "Send the summary by email",
+    description: "The agent wants to call email.send with 14 recipients.",
+    ...action,
+  });
 if (params.has("run_tools")) fake.runOutcome = "tools";
 // `?run_summary_only` plants it as a summary-only run, and `?run_held` keeps every run where it is
 // (queued) until it is cancelled, so the cancel button and its dialog can be reached in a browser.
@@ -381,6 +393,12 @@ if (params.has("entry_points")) {
 // `window.__oafAnswerElsewhere(id)` answers one behind the screen, as a second person would.
 if (params.has("pending")) {
   const agent = fake.publishAgent({ name: "Report bot" });
+  // The people the actions name, so they read by name rather than by id (oaf-ui#108).
+  for (const member of [
+    { user_id: "usr_2", membership_id: "mem_9", name: "Bruno Díaz", email: "bruno@example.test", role: "builder", language: "es" },
+    { user_id: "usr_3", membership_id: "mem_10", name: "Carla Ruiz", email: "carla@example.test", role: "builder", language: "es" },
+  ] as const)
+    if (!fake.members.some((m) => m.user_id === member.user_id)) fake.members.push(member);
   fake.plantPendingAction({
     id: "pact_done",
     kind: "workflow_approval",
@@ -435,7 +453,7 @@ if (params.has("assistant_runs")) {
 // would hold them: "the second open of a link says it was used" is two documents, and a fake rebuilt
 // from the query string would hand the second one a fresh, unanswered action.
 //
-// `?form` plants a form (`pact_form`) the signed-in person can answer from Pending actions.
+// `?form` plants a form (`pact_form`) the signed-in person can answer from Needs you.
 // `?mattermost` and `?telegram` connect those adapters; `?mm_channel` gives the person a confirmed
 // Mattermost channel. `window.__oafSentCode(address)` is the code the person would read on a channel.
 const APPROVAL_KEY = "oaf.dev.approvals";
