@@ -28,17 +28,17 @@
  *   (each write moves the draft revision). A refusal or a request with no answer is shown here.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, ListChecks, LoaderCircle, Plus, Rocket, Trash2, XCircle } from "lucide-react";
-import { useId, useState } from "react";
+import { CheckCircle2, CircleAlert, ListChecks, LoaderCircle, Plus, Rocket, Trash2, XCircle } from "lucide-react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { walkPages } from "../../api/paging";
 import { useApi } from "../../api/react";
 import { Button } from "../../ds/components/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../../ds/components/dialog";
 import { Field, Form } from "../../ds/components/form";
 import { Input, Textarea } from "../../ds/components/input";
-import type { WorkflowGraph } from "../../ds/canvas/graph";
+import type { GraphProblem, WorkflowGraph } from "../../ds/canvas/graph";
+import { problemText } from "../../ds/canvas/problems";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { useT } from "../../i18n";
@@ -53,8 +53,10 @@ import { workflowTriggersKey } from "./WorkflowWebhook";
 import { WorkflowTestRun } from "./WorkflowTestRun";
 import { addCatalogue } from "../../i18n/lazy";
 import agentTestsWords from "../../i18n/lazy/agentTests.json";
+import workflowPageWords from "../../i18n/lazy/workflowPage.json";
 
 addCatalogue(agentTestsWords);
+addCatalogue(workflowPageWords);
 
 const PAGE = 200;
 /** How often results are read again while started test runs have not reported. */
@@ -70,10 +72,13 @@ export function TestsPanel({
   canWrite,
   canPublish,
   actionsAbove = false,
+  problems,
   pollMs = TEST_RESULTS_POLL_MS,
 }: {
   workflow: Workflow;
   graph: WorkflowGraph;
+  /** The graph problems of the draft on screen, which keep Publish off; the workflow's own if not given. */
+  problems?: readonly GraphProblem[];
   /** The editor's draft flush and refresh; without it, the revision on screen and a re-read. */
   sync?: DraftSync;
   canRun: boolean;
@@ -90,6 +95,18 @@ export function TestsPanel({
   const queryClient = useQueryClient();
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const [adding, setAdding] = useState(false);
+  // Closing the form gives the focus back to "Add a test", which is drawn again once the form is gone.
+  const addButton = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (adding || !refocus.current) return;
+    refocus.current = false;
+    addButton.current?.focus();
+  }, [adding]);
+  const closeAdd = () => {
+    refocus.current = true;
+    setAdding(false);
+  };
   // Runs started from here that have not reported yet, and when they started.
   const [waiting, setWaiting] = useState<{ runIds: string[]; since: number } | null>(null);
   const sync: DraftSync = given ?? {
@@ -175,8 +192,8 @@ export function TestsPanel({
             {t("workflows.tests.run")}
           </Button>
         )}
-        {canWrite && (
-          <Button variant="secondary" onClick={() => setAdding(true)}>
+        {canWrite && !adding && (
+          <Button ref={addButton} variant="secondary" onClick={() => setAdding(true)}>
             <Plus aria-hidden />
             {t("workflows.tests.add")}
           </Button>
@@ -184,6 +201,8 @@ export function TestsPanel({
       </div>
       {/* A draft, or the next version's draft of a published workflow being edited (#597). */}
       {canRun && !actionsAbove && (workflow.state === "draft" || canWrite) && <WorkflowTestRun workflow={workflow} sync={sync} />}
+      {/* Inline, beside the canvas, never a dialog (decision 20): "What it checks" picks a step on it. */}
+      {adding && canWrite && <AddTest id={`${id}-add`} workflowId={workflow.id} graph={graph} guarded={guarded} onClose={closeAdd} />}
       {tests.isError && <ApiErrorMessage error={asErrorBody(tests.error)} />}
       {(tests.isError || results.isError) && (
         <div className="grid gap-2">
@@ -202,8 +221,7 @@ export function TestsPanel({
           ))}
         </ul>
       )}
-      {canPublish && !actionsAbove && <PublishWithTests workflow={workflow} sync={sync} ready={tests.isSuccess && results.isSuccess} />}
-      {adding && <AddTest workflowId={workflow.id} graph={graph} guarded={guarded} onClose={() => setAdding(false)} />}
+      {canPublish && !actionsAbove && <PublishWithTests workflow={workflow} sync={sync} ready={tests.isSuccess && results.isSuccess} problems={problems} />}
     </section>
   );
 }
@@ -272,19 +290,31 @@ function parseObject(text: string): Record<string, unknown> | null {
   }
 }
 
-/** A new test: its name, the run's input, the step it checks (or the output) and its assertions. */
+/** How many recent runs "Start from a run" offers. */
+export const FROM_RUN_PAGE = 10;
+
+/**
+ * A new test: its name, the run's input, the step it checks (or the output) and its assertions.
+ * Inline in the Tests section (oaf-ui#107; decision 20): the canvas stays in view to pick the step.
+ * Its heading takes the focus when it opens; Esc or Cancel closes it and the caller gives the focus
+ * back to "Add a test". The input can start from a recent run of this workflow ("Start from a run":
+ * that run's input, read with `getRun`), which is how a run becomes a test.
+ */
 function AddTest({
+  id,
   workflowId,
   graph,
   guarded,
   onClose,
 }: {
+  id: string;
   workflowId: string;
   graph: WorkflowGraph;
   guarded(write: () => Promise<void>): Promise<boolean>;
   onClose(): void;
 }) {
   const t = useT();
+  const { i18n } = useTranslation();
   const client = useApi();
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
@@ -294,8 +324,37 @@ function AddTest({
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
+  const [fromRun, setFromRun] = useState("");
+  const [fromRunNote, setFromRunNote] = useState<string | null>(null);
   const parsed = parseObject(input);
   const invalid = name.trim() === "" || parsed === null || drafts.length === 0 || assertionProblems(drafts).some((p) => p !== null);
+  const section = useRef<HTMLElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
+
+  const recent = useQuery({
+    queryKey: ["runs", { workflowId, recent: FROM_RUN_PAGE }],
+    retry: false,
+    queryFn: async () => {
+      const { data, error: refused } = await client.GET("/v1/runs", { params: { query: { limit: FROM_RUN_PAGE, workflow_id: workflowId } } });
+      if (!data) throw refused;
+      return data.items;
+    },
+  });
+  const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
+  const pickRun = async (runId: string) => {
+    setFromRun(runId);
+    setFromRunNote(null);
+    if (runId === "") return;
+    try {
+      const { data, error: refused } = await client.GET("/v1/runs/{run_id}", { params: { path: { run_id: runId } } });
+      if (!data) throw refused;
+      if (data.input === null) setFromRunNote(t("workflowPage.tests.from_run_no_input"));
+      else setInput(JSON.stringify(data.input, null, 2));
+    } catch (thrown) {
+      setError(asErrorBody(thrown));
+    }
+  };
 
   const save = async () => {
     setTried(true);
@@ -311,7 +370,7 @@ function AddTest({
         });
         if (!data) throw refused;
       } catch (thrown) {
-        // Shown in the dialog, which stays open, rather than behind it in the panel.
+        // Shown in the form, which stays open, rather than above it in the panel.
         refusal = asErrorBody(thrown);
         return;
       }
@@ -321,55 +380,111 @@ function AddTest({
     if (refusal) setError(refusal);
     else if (done) onClose();
   };
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    // Only a key pressed in the form itself: a menu it opened (drawn elsewhere) closes on its own.
+    if (e.key !== "Escape" || busy || !section.current?.contains(e.target as Node)) return;
+    e.preventDefault();
+    onClose();
+  };
+  const runs = recent.data ?? [];
 
   return (
-    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent className="max-w-2xl">
-        <DialogTitle>{t("workflows.tests.add_title")}</DialogTitle>
-        <DialogDescription>{t("workflows.tests.add_body")}</DialogDescription>
-        <Form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void save();
-          }}
-        >
-          <Field label={t("workflows.tests.name")} error={tried && name.trim() === "" ? t("workflows.tests.name_required") : undefined}>
-            {(p) => <Input {...p} value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />}
-          </Field>
-          <Field label={t("workflows.tests.input")} description={t("workflows.tests.input_hint")} error={tried && parsed === null ? t("workflows.tests.input_invalid") : undefined}>
-            {(p) => <Textarea {...p} rows={4} className="font-mono" value={input} onChange={(e) => setInput(e.target.value)} />}
-          </Field>
-          <Field label={t("workflows.tests.checks")}>
+    <section
+      ref={section}
+      id={id}
+      aria-labelledby={`${id}-title`}
+      aria-describedby={`${id}-body`}
+      className="grid max-w-[40rem] gap-3 rounded-md border border-border-strong bg-surface p-4"
+      data-testid="add-workflow-test"
+      onKeyDown={onKeyDown}
+    >
+      <div className="grid gap-1">
+        <h3 ref={heading} id={`${id}-title`} tabIndex={-1} className="text-base font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          {t("workflows.tests.add_title")}
+        </h3>
+        <p id={`${id}-body`} className="text-sm text-fg-muted">
+          {t("workflows.tests.add_body")} {t("workflowPage.tests.form_hint")}
+        </p>
+      </div>
+      <Form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+      >
+        <Field label={t("workflows.tests.name")} error={tried && name.trim() === "" ? t("workflows.tests.name_required") : undefined}>
+          {(p) => <Input {...p} value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />}
+        </Field>
+        {runs.length > 0 && (
+          <Field label={t("workflowPage.tests.from_run")} description={fromRunNote ?? t("workflowPage.tests.from_run_hint")}>
             {(p) => (
-              <select {...p} className={SELECT_CLASS} value={nodeId} onChange={(e) => setNodeId(e.target.value)}>
-                <option value="">{t("workflows.tests.checks_output")}</option>
-                {graph.nodes.map((n) => (
-                  <option key={n.id} value={n.id}>
-                    {t("workflows.tests.checks_step", { step: n.id })}
-                  </option>
-                ))}
+              <select {...p} className={SELECT_CLASS} value={fromRun} onChange={(e) => void pickRun(e.target.value)}>
+                <option value="">{t("workflowPage.tests.from_run_none")}</option>
+                {runs.map((run) => {
+                  const status = t(`runs.status.${run.status}`);
+                  return (
+                    <option key={run.id} value={run.id}>
+                      {run.started_at
+                        ? t("workflowPage.tests.from_run_option", { when: date.format(new Date(run.started_at)), status })
+                        : t("workflowPage.tests.from_run_not_started", { status })}
+                    </option>
+                  );
+                })}
               </select>
             )}
           </Field>
-          <AssertionEditor drafts={drafts} onChange={setDrafts} showProblems={tried} />
-          {error && <ApiErrorMessage error={error} />}
-          <DialogFooter>
-            <Button variant="secondary" onClick={onClose} disabled={busy}>
-              {t("ds.cancel")}
-            </Button>
-            <Button type="submit" disabled={busy}>
-              {t("workflows.tests.save")}
-            </Button>
-          </DialogFooter>
-        </Form>
-      </DialogContent>
-    </Dialog>
+        )}
+        <Field label={t("workflows.tests.input")} description={t("workflows.tests.input_hint")} error={tried && parsed === null ? t("workflows.tests.input_invalid") : undefined}>
+          {(p) => <Textarea {...p} rows={4} className="font-mono" value={input} onChange={(e) => setInput(e.target.value)} />}
+        </Field>
+        <Field label={t("workflows.tests.checks")}>
+          {(p) => (
+            <select {...p} className={SELECT_CLASS} value={nodeId} onChange={(e) => setNodeId(e.target.value)}>
+              <option value="">{t("workflows.tests.checks_output")}</option>
+              {graph.nodes.map((n) => (
+                <option key={n.id} value={n.id}>
+                  {t("workflows.tests.checks_step", { step: n.id })}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <AssertionEditor drafts={drafts} onChange={setDrafts} showProblems={tried} />
+        {error && <ApiErrorMessage error={error} />}
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" disabled={busy}>
+            {t("workflows.tests.save")}
+          </Button>
+          <Button variant="secondary" onClick={onClose} disabled={busy}>
+            {t("ds.cancel")}
+          </Button>
+        </div>
+      </Form>
+    </section>
   );
 }
 
 /** Publish the draft on screen; when tests fail, publish anyway with a reason. */
-export function PublishWithTests({ workflow, sync, ready, className = "border-t border-border pt-4" }: { workflow: Workflow; sync: DraftSync; ready: boolean; className?: string }) {
+export function PublishWithTests({
+  workflow,
+  sync,
+  ready,
+  problems = (workflow.problems ?? []) as GraphProblem[],
+  className = "border-t border-border pt-4",
+}: {
+  workflow: Workflow;
+  sync: DraftSync;
+  ready: boolean;
+  /**
+   * The draft's graph problems (the draft on screen's, while editing). With any, Publish is off and
+   * says why (oaf-ui#107): the service would refuse it (`workflow.graph_invalid`).
+   */
+  problems?: readonly GraphProblem[];
+  className?: string;
+}) {
   const t = useT();
+  const { i18n } = useTranslation();
+  const reasonId = useId();
   const client = useApi();
   const queryClient = useQueryClient();
   const [failing, setFailing] = useState(false);
@@ -379,6 +494,7 @@ export function PublishWithTests({ workflow, sync, ready, className = "border-t 
   const [published, setPublished] = useState<number | null>(null);
   const gate = testGateOf(workflow);
   const [gated, setGated] = useState(false);
+  const blocked = problems.length > 0;
 
   const publish = useMutation({
     mutationFn: async (override: string | null) => {
@@ -453,7 +569,7 @@ export function PublishWithTests({ workflow, sync, ready, className = "border-t 
             {(p) => <Textarea {...p} rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />}
           </Field>
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" variant="danger" disabled={publish.isPending || !ready}>
+            <Button type="submit" variant="danger" disabled={publish.isPending || !ready || blocked} aria-describedby={blocked ? reasonId : undefined}>
               {t("workflows.tests.publish_anyway")}
             </Button>
             <Button variant="secondary" onClick={() => setFailing(false)} disabled={publish.isPending}>
@@ -462,10 +578,16 @@ export function PublishWithTests({ workflow, sync, ready, className = "border-t 
           </div>
         </form>
       ) : (
-        <Button className="w-fit" onClick={() => publish.mutate(null)} disabled={publish.isPending || !ready}>
+        <Button className="w-fit" onClick={() => publish.mutate(null)} disabled={publish.isPending || !ready || blocked} aria-describedby={blocked ? reasonId : undefined}>
           <Rocket aria-hidden />
           {t("workflows.tests.publish")}
         </Button>
+      )}
+      {blocked && (
+        <p id={reasonId} className="inline-flex max-w-prose items-start gap-1.5 text-sm text-fg-muted" data-testid="publish-blocked">
+          <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" />
+          <span>{t("workflowPage.publish.blocked_count", { count: problems.length, first: problemText(t, (k) => i18n.exists(k), problems[0]) })}</span>
+        </p>
       )}
     </div>
   );

@@ -24,6 +24,18 @@ async function openWorkflow(page: Page, name: string) {
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible({ timeout: FIRST_PAINT_MS });
 }
 
+/**
+ * The gallery's "Lead routing" has a message step without the settings the service requires (tool,
+ * to, body), so its draft has a graph problem and Publish is off with the reason (oaf-ui#107). The
+ * webhook step is what these tests publish: take the message step out first.
+ */
+async function makePublishable(page: Page) {
+  await showSteps(page);
+  await page.getByRole("button", { name: "Remove step notify" }).click();
+  await expect(page.getByTestId("publish-blocked")).toHaveCount(0);
+  await expect(page.getByTestId("save-status")).toHaveAttribute("data-status", "saved");
+}
+
 const send = (page: Page, url: string, init: { method: string; headers: Record<string, string>; body: string }) =>
   page.evaluate(([u, i]) => (window as unknown as { __oafSendFromOutside(url: string, init: RequestInit): Promise<{ status: number; body: unknown }> }).__oafSendFromOutside(u, i), [url, init] as const);
 
@@ -34,6 +46,7 @@ function signed(secret: string, body: string, key = randomUUID(), at = Math.floo
 
 test("a published webhook step gives its address and a signing secret, and a call signed with them starts the workflow (oaf-ui#129)", async ({ page }) => {
   await openWorkflow(page, "Lead routing");
+  await makePublishable(page);
   await page.getByTestId("workflow-draft-actions").getByRole("button", { name: "Publish" }).click();
   await page.getByTestId("workflow-draft-actions").getByLabel("Why publish with failing tests?").fill("Calling it from outside");
   await page.getByTestId("workflow-draft-actions").getByRole("button", { name: "Publish anyway" }).click();
@@ -83,6 +96,7 @@ test("a published webhook step gives its address and a signing secret, and a cal
 
 test("test_every_screen_passes_axe (the published webhook step)", async ({ page }) => {
   await openWorkflow(page, "Lead routing");
+  await makePublishable(page);
   await page.getByTestId("workflow-draft-actions").getByRole("button", { name: "Publish" }).click();
   await page.getByTestId("workflow-draft-actions").getByLabel("Why publish with failing tests?").fill("axe");
   await page.getByTestId("workflow-draft-actions").getByRole("button", { name: "Publish anyway" }).click();

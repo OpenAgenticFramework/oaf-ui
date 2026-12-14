@@ -77,6 +77,8 @@ import { WorkflowMemory } from "./WorkflowMemory";
 import { WorkflowSettingsPanel } from "./WorkflowSettingsPanel";
 import { WorkflowTriggers } from "./WorkflowTriggers";
 import { WorkflowVersions } from "./WorkflowVersions";
+import { WorkflowRunsTab } from "./WorkflowRunsTab";
+import { EmptyCanvas } from "./EmptyCanvas";
 import { WorkflowStateBadge } from "./WorkflowList";
 import {
   ApiDraftSource,
@@ -322,6 +324,7 @@ export default function WorkflowEditor({
           embedding={embedding}
         />
       )}
+      {!embedding && <WorkflowRunsTab workflow={workflow} />}
       {!embedding && <WorkflowVersions workflow={workflow} />}
       {!embedding && <WorkflowMemory workflowId={workflow.id} />}
     </Page>
@@ -418,7 +421,7 @@ function DraftEditor(props: {
         createPortal(
           <div className="flex flex-wrap items-center gap-2" data-testid="workflow-draft-actions">
             <WorkflowTestRun workflow={props.workflow} sync={sync} />
-            <PublishWithTests workflow={props.workflow} sync={sync} ready className="" />
+            <PublishWithTests workflow={props.workflow} sync={sync} ready problems={draft.problems} className="" />
           </div>,
           props.actionsSlot,
         )}
@@ -546,8 +549,9 @@ function Workspace(props: {
     <div className={props.embedding ? "grid gap-4 2xl:grid-cols-[12rem_minmax(0,1fr)]" : "grid gap-4 lg:grid-cols-[14rem_minmax(0,1fr)_22rem]"}>
       {props.editable && props.onAdd ? <NodePalette kinds={props.kinds} onAdd={props.onAdd} /> : props.embedding ? null : <div className="hidden lg:block" />}
       <div className={props.embedding && !(props.editable && props.onAdd) ? "grid min-w-0 content-start gap-4 2xl:col-span-2" : "grid min-w-0 content-start gap-4"}>
-        <div className="h-[520px] rounded-lg border border-border">
+        <div className="relative h-[520px] rounded-lg border border-border">
           <Canvas {...shared} appear={props.embedding !== undefined} readableZoom={props.embedding !== undefined} />
+          {!props.embedding && graph.nodes.length === 0 && <EmptyCanvas kinds={props.kinds} onAdd={props.editable ? props.onAdd : undefined} />}
         </div>
         <OutlineDisclosure {...shared} />
       </div>
@@ -590,6 +594,7 @@ function Workspace(props: {
           canWrite={props.editable && props.canEdit}
           canPublish={props.editable && props.canEdit}
           actionsAbove={!props.embedding && props.editable && props.canEdit}
+          problems={props.problems}
         />
         {/* The workflow's own settings (oaf-ui#59): on the page, not in the builder's split view. */}
         {!props.embedding && (

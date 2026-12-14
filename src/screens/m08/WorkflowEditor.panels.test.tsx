@@ -35,18 +35,25 @@ test("a draft's page carries Test run and Publish above the canvas, not twice (O
   expect(within(tests).queryByRole("button", { name: "Publish" })).toBeNull();
 });
 
+/** LEAD_ROUTING with its message step's required settings, so the graph has no problem and can be published. */
+const PUBLISHABLE = {
+  ...LEAD_ROUTING,
+  nodes: LEAD_ROUTING.nodes.map((n) => (n.id === "notify" ? { ...n, settings: { tool: "mail.send", to: "ops@example.test", subject: "New lead", body: "A lead" } } : n)),
+};
+
 test("Publish saves the pending change first and names the revision that save returned", async () => {
   const user = userEvent.setup();
   const fake = new FakeApi();
-  const wf = fake.workflows.draft("Intake", LEAD_ROUTING);
+  const wf = fake.workflows.draft("Intake", PUBLISHABLE);
   // A save delay far past the test: without the flush, the change would still be pending at publish.
   await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} lockRenewMs={60_000} lockPollMs={60_000} saveDelayMs={600_000} />);
-  await user.click(within(await palette()).getByRole("button", { name: "Add Approval" }));
+  // A second trigger: a step with no problem, so Publish stays on (an unconnected step would turn it off).
+  await user.click(within(await palette()).getByRole("button", { name: "Add Manual start" }));
   await waitFor(() => expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "saving"));
   await user.click(within(screen.getByTestId("workflow-draft-actions")).getByRole("button", { name: "Publish" }));
   await waitFor(() => expect(fake.workflows.versions.get(wf.id)).toHaveLength(1));
   // The version holds the step added just before Publish, and publish named the saved revision.
-  expect(fake.workflows.versions.get(wf.id)![0].frozen.nodes.map((n) => n.id)).toContain("approval");
+  expect(fake.workflows.versions.get(wf.id)![0].frozen.nodes.map((n) => n.id)).toContain("manual");
   const save = fake.requestsTo(`/v1/workflows/${wf.id}`, "PATCH");
   expect(save).toHaveLength(1);
   const publish = fake.requestsTo(`/v1/workflows/${wf.id}/publish`, "POST");

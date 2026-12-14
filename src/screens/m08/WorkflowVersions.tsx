@@ -10,12 +10,17 @@
  * Any version can also be moved to the current release (`migrateWorkflowGeneration`,
  * OpenAgenticFramework#35) by a role with the publish action: a new version is made from it and
  * becomes live, and it keeps running unchanged.
+ *
+ * Below 600 px (`MOBILE_QUERY`) the versions are stacked rows rather than a table (oaf-ui#107): one
+ * row per version with its actions under it, so no button is cut off on a phone. Only one of the two
+ * is drawn, so each version's actions exist once.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
 import { useApi, useMyActions } from "../../api/react";
+import { MOBILE_QUERY, useMediaQuery } from "../../ds/components/layoutShared";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
@@ -75,6 +80,14 @@ export function WorkflowVersions({ workflow }: { workflow: Pick<Workflow, "id" |
   };
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
   const items = versions.data?.items;
+  const phone = useMediaQuery(MOBILE_QUERY);
+  const by = (row: { published_by: string }) => names.data?.get(row.published_by) ?? t("versions.a_member");
+  const actionsOf = (version: number) => (
+    <div className="flex flex-wrap items-start gap-2">
+      {mayRollBack && <LiveVersionAction version={version} isLive={version === live} rollback={rollback} />}
+      {mayPublish && <MigrateVersionAction version={version} migrate={(reason) => migrate(version, reason)} onClosed={afterMigrate} />}
+    </div>
+  );
 
   return (
     <section aria-labelledby={`${id}-versions`} className="grid gap-3 rounded-lg border border-border bg-surface p-4" data-testid="workflow-versions">
@@ -83,7 +96,23 @@ export function WorkflowVersions({ workflow }: { workflow: Pick<Workflow, "id" |
       </h2>
       {versions.isError && <ApiErrorMessage error={asErrorBody(versions.error)} />}
       {items && items.length === 0 && <p className="text-sm text-fg-muted">{t("versions.none")}</p>}
-      {items && items.length > 0 && (
+      {items && items.length > 0 && phone && (
+        <ul aria-label={t("versions.title")} className="grid divide-y divide-border" data-testid="workflow-versions-stacked">
+          {items.map((row) => (
+            <li key={row.version} className="grid gap-2 py-3 text-sm first:pt-0 last:pb-0">
+              <span className="inline-flex flex-wrap items-center gap-2 font-medium text-fg">
+                {t("versions.version_n", { version: row.version })}
+                {row.version === live && <LiveBadge />}
+              </span>
+              <span className="text-fg-muted">
+                {by(row)} · <time dateTime={row.published_at}>{date.format(new Date(row.published_at))}</time>
+              </span>
+              {(mayRollBack || mayPublish) && actionsOf(row.version)}
+            </li>
+          ))}
+        </ul>
+      )}
+      {items && items.length > 0 && !phone && (
         <Table aria-label={t("versions.title")}>
           <TableHeader>
             <TableRow>
@@ -104,16 +133,11 @@ export function WorkflowVersions({ workflow }: { workflow: Pick<Workflow, "id" |
                     {row.version === live && <LiveBadge />}
                   </span>
                 </TableCell>
-                <TableCell>{names.data?.get(row.published_by) ?? t("versions.a_member")}</TableCell>
+                <TableCell>{by(row)}</TableCell>
                 <TableCell>
                   <time dateTime={row.published_at}>{date.format(new Date(row.published_at))}</time>
                 </TableCell>
-                <TableCell>
-                  <div className="flex flex-wrap items-start gap-2">
-                    {mayRollBack && <LiveVersionAction version={row.version} isLive={row.version === live} rollback={rollback} />}
-                    {mayPublish && <MigrateVersionAction version={row.version} migrate={(reason) => migrate(row.version, reason)} onClosed={afterMigrate} />}
-                  </div>
-                </TableCell>
+                <TableCell>{actionsOf(row.version)}</TableCell>
               </TableRow>
             ))}
           </TableBody>

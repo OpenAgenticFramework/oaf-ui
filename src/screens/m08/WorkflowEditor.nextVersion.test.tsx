@@ -23,7 +23,7 @@ const FAST = { lockRenewMs: 40, lockPollMs: 25, saveDelayMs: 5 };
 const sample: WorkflowGraph = {
   nodes: [
     { id: "start", kind: { slug: "trigger.manual", version: 1 }, settings: {}, position: { x: 0, y: 0 }, mode: "all_items" },
-    { id: "notify", kind: { slug: "output.message", version: 1 }, settings: { subject: "Order synced" }, position: { x: 280, y: 0 }, mode: "per_item" },
+    { id: "notify", kind: { slug: "output.message", version: 1 }, settings: { tool: "mail.send", to: "ops@example.test", subject: "Order synced", body: "Done" }, position: { x: 280, y: 0 }, mode: "per_item" },
   ],
   edges: [{ from_node: "start", from_port: "main", to_node: "notify", to_port: "main" }],
 };
@@ -90,7 +90,8 @@ test("publishing the next version leaves edit mode and releases the lock (OpenAg
   await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
   await user.click(within(await actionRow()).getByRole("button", { name: "Edit next version" }));
   expect(await screen.findByText(/You're editing the next version/)).toBeVisible();
-  await user.click(within(await palette()).getByRole("button", { name: "Add Approval" }));
+  // A second trigger: a change with no graph problem, which Publish would be off for.
+  await user.click(within(await palette()).getByRole("button", { name: "Add Manual start" }));
   await waitFor(() => expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "saved"));
   await user.click(within(screen.getByTestId("workflow-draft-actions")).getByRole("button", { name: "Publish" }));
   await waitFor(() => expect(fake.workflows.row(wf.id)!.published_version).toBe(2));
