@@ -169,17 +169,25 @@ function RunAnnouncer({ run, answered }: { run: Run | undefined; answered: boole
  * A run as it happens (section 4.3): status, what it is doing, the clock while it works, why it
  * failed, the answer when it comes, and the way to the full run page. `onSettled` hears the run once
  * it has ended, or the read that stopped without an ending.
+ *
+ * For a draft run in the agent page's Chat (slice C3c), `steps` draws the run's steps between its status
+ * and its answer, and `onProgress` hears each read of the run (the diagram follows it), from the same one
+ * read of the run, never a second stream.
  */
 export function LiveRunCard({
   runId,
   pollMs = RUN_POLL_MS,
   onSettled,
   actions,
+  steps,
+  onProgress,
 }: {
   runId: string;
   pollMs?: number;
   onSettled?: (run: Run | undefined, error: ApiErrorBody | null) => void;
   actions?: ReactNode;
+  steps?: (run: Run, events: readonly RunEvent[]) => ReactNode;
+  onProgress?: (run: Run, events: readonly RunEvent[]) => void;
 }) {
   const t = useT();
   const { run, events, error, stopped, retrying } = useLiveRun(runId, { intervalMs: pollMs });
@@ -194,6 +202,9 @@ export function LiveRunCard({
     settled.current = true;
     onSettled?.(run, error);
   }, [stopped, run, error, onSettled]);
+  useEffect(() => {
+    if (run) onProgress?.(run, events);
+  }, [run, events, onProgress]);
   return (
     <div data-testid="live-run" data-run-id={runId} aria-busy={!over} className="grid gap-2 rounded-lg border border-border bg-surface p-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -207,6 +218,7 @@ export function LiveRunCard({
       {retrying && <p className="text-sm text-fg-muted">{t("runs.run.reconnecting")}</p>}
       {error && <ApiErrorMessage error={error} />}
       {failure && <ApiErrorMessage error={failure} />}
+      {run && steps?.(run, events)}
       {run && <RunAnswer run={run} events={events} />}
       {actions}
       <RunAnnouncer run={run} answered={answered} />

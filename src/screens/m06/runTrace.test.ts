@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/** A draft run on the agent diagram (slice C3c): which edges it took, the one it is on, where it failed. */
+import { describe, expect, test, vi } from "vitest";
+import type { Run, RunEvent } from "../../api/runs";
+import type { AgentDiagramData, DiagramNode } from "./agentDiagramModel";
+import { createRunTraceStore, runHighlight } from "./runTrace";
+
+const node = (id: string): DiagramNode => ({ id, icon: "tool", title: id, kind: "", notes: [], target: { section: "ai_tools" } });
+const DATA: AgentDiagramData = {
+  inputs: [node("in-conversation"), node("in-api")],
+  agent: { id: "agent", title: "Bot", kind: "Agent", facets: [], target: { section: "configuration" } },
+  capabilities: [node("cap-tool-http.get"), node("cap-tool-email.send")],
+  outputs: [node("out-format"), node("out-reply")],
+};
+
+let seq = 0;
+const event = (type: string, payload: Record<string, unknown> = {}) => ({ id: `evt_${++seq}`, seq, type, payload }) as unknown as RunEvent;
+const run = (status: Run["status"]) => ({ id: "run_1", status }) as Run;
+const started = (tool: string) => event("run.tool_call.started", { tool_id: tool });
+const done = (tool: string) => event("run.tool_call.completed", { tool_id: tool, output: {} });
+const failed = (tool: string) => event("run.tool_call.completed", { tool_id: tool, error: { code: "tool.failed" } });
+
+describe("runHighlight", () => {
+  test("nothing_without_a_run", () => {
+    expect(runHighlight(DATA, null)).toBeNull();
+  });
+
+  test("thinking_the_agent_works_and_the_edge_in_is_live", () => {
+    expect(runHighlight(DATA, { run: run("running"), events: [] })).toEqual({ edges: { "in-conversation>agent": "live" }, live: "agent", failed: null });
+  });
+
+  test("a_tool_call_open_is_the_live_edge_and_the_way_in_is_taken", () => {
+    const h = runHighlight(DATA, { run: run("running"), events: [started("http.get")] });
+    expect(h).toEqual({ edges: { "in-conversation>agent": "run", "agent>cap-tool-http.get": "live" }, live: "cap-tool-http.get", failed: null });
+  });
+
+  test("done_the_path_stays_and_reaches_the_outputs", () => {
+    const h = runHighlight(DATA, { run: run("succeeded"), events: [started("http.get"), done("http.get")] });
+    expect(h).toEqual({
+      edges: { "in-conversation>agent": "run", "agent>cap-tool-http.get": "run", "agent>out-format": "run", "agent>out-reply": "run" },
+      live: null,
+      failed: null,
+    });
+  });
+
+  test("a_failed_run_is_red_on_the_tool_that_failed_last_else_on_the_agent", () => {
+    expect(runHighlight(DATA, { run: run("failed"), events: [failed("email.send")] })).toEqual({
+      edges: { "in-conversation>agent": "run", "agent>cap-tool-email.send": "failed" },
+      live: null,
+      failed: "cap-tool-email.send",
+    });
+    // A later call of the same tool that worked clears it: the run failed in the agent.
+    expect(runHighlight(DATA, { run: run("timed_out"), events: [failed("http.get"), done("http.get")] })).toEqual({
+      edges: { "in-conversation>agent": "failed", "agent>cap-tool-http.get": "run" },
+      live: null,
+      failed: "agent",
+    });
+  });
+
+  test("a_cancelled_run_keeps_its_path_and_nothing_is_red", () => {
+    expect(runHighlight(DATA, { run: run("cancelled"), events: [done("http.get")] })).toEqual({
+      edges: { "in-conversation>agent": "run", "agent>cap-tool-http.get": "run" },
+      live: null,
+      failed: null,
+    });
+  });
+
+  test("a_tool_the_diagram_does_not_show_is_left_out", () => {
+    expect(runHighlight(DATA, { run: run("running"), events: [started("files.read")] })?.edges).toEqual({ "in-conversation>agent": "live" });
+  });
+});
+
+test("the_store_tells_its_readers_each_new_read_once", () => {
+  const store = createRunTraceStore();
+  const heard = vi.fn();
+  const stop = store.subscribe(heard);
+  const trace = { run: run("running"), events: [] };
+  store.set(trace);
+  store.set({ ...trace });
+  expect(heard).toHaveBeenCalledTimes(1);
+  expect(store.get()).toBe(trace);
+  store.set(null);
+  stop();
+  store.set(trace);
+  expect(heard).toHaveBeenCalledTimes(2);
+});

@@ -20,6 +20,9 @@
  *   of Chat for a viewer. The node stays marked until the panel closes or shows another tab, and focus
  *   goes back to it on close.
  *
+ * - **A draft run in Chat moves along the diagram** (slice C3c, `runTrace`): the diagram alone reads the
+ *   latest draft run and marks its path; a request for a tab (Edit › Tests → Chat) also opens the panel.
+ *
  * Everything the page does with the agent (the lock, the save, publish, run, chat, the actions) is the
  * profile's (`AgentProfile`), handed in as slots: this component only arranges it.
  */
@@ -35,6 +38,7 @@ import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/agentPage.json";
 import { AgentDiagram, nodeDomId, type OpenNode } from "./AgentDiagram";
+import { runHighlight, useRunTrace, type RunTraceStore } from "./runTrace";
 import type { AgentDiagramData, EditSection, NodeTarget } from "./agentDiagramModel";
 import type { ProfileTab, ProfileTabProps } from "./profile";
 
@@ -103,6 +107,14 @@ export interface CanvasPageProps {
   onTabChange?(next: PanelTabId, previous: PanelTabId): void;
   /** A field of the Edit tab lost focus, or its section changed: write what is pending. */
   onLeaveField?(): void;
+  /** The latest draft run in Chat, which the diagram follows. */
+  runTrace?: RunTraceStore;
+}
+
+/** The diagram with the latest draft run on it: only this re-renders as the run's events arrive. */
+function DiagramWithRun({ store, ...props }: Omit<Parameters<typeof AgentDiagram>[0], "run"> & { store?: RunTraceStore }) {
+  const trace = useRunTrace(store);
+  return <AgentDiagram {...props} run={runHighlight(props.data, trace)} />;
 }
 
 export function AgentCanvasPage(props: CanvasPageProps) {
@@ -156,6 +168,9 @@ export function AgentCanvasPage(props: CanvasPageProps) {
     if (allowed.includes(request.tab)) {
       setTabState(request.tab);
       setSelected(null);
+      setDetails(null);
+      // Asked for from inside the page (a test in Chat): the panel shows it, also from its peek.
+      setOpen(true);
     }
   }
   const sectionAsked = props.sectionRequest;
@@ -328,7 +343,8 @@ export function AgentCanvasPage(props: CanvasPageProps) {
         header={<PanelHeader title={name} badges={badges} actions={menu} below={below} />}
       />
       <div className="oaf-agent-page__stage">
-        <AgentDiagram
+        <DiagramWithRun
+          store={props.runTrace}
           data={diagram}
           idPrefix={prefix}
           selected={selected}

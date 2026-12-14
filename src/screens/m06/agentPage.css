@@ -265,6 +265,36 @@
   .oaf-ad__line, .oaf-ad__node { transition: none; }
 }
 
+/*
+ * A draft run in Chat on the diagram (slice C3c; PATTERNS.md "A run moves along the diagram"): the edges it took
+ * stay highlighted and still; the edge it is on now is a thin highlighted line with dashes travelling along it
+ * (the data's direction); the edge into a failed node is red and still. The node it works in has an accent ring
+ * outside its border (the selected mark stays its own), a failed one a danger ring. Reduced motion: no flow, the
+ * live edge is a static 2 px stroke.
+ */
+.oaf-ad__line[data-run="run"] { stroke: var(--oaf-diagram-edge-color-active); stroke-width: var(--oaf-diagram-edge-width-active); }
+.oaf-ad__line[data-run="live"] { stroke: var(--oaf-diagram-edge-color-active); }
+.oaf-ad__line[data-run="failed"] { stroke: var(--oaf-diagram-edge-color-failed); stroke-width: var(--oaf-diagram-edge-width-active); }
+.oaf-ad__head-mark--failed { fill: var(--oaf-diagram-edge-color-failed); }
+@keyframes oaf-ad-edge-flow {
+  from { stroke-dashoffset: calc(var(--oaf-diagram-edge-dash) + var(--oaf-diagram-edge-dash-gap)); }
+  to { stroke-dashoffset: 0; }
+}
+.oaf-ad__flow {
+  fill: none;
+  stroke: var(--oaf-diagram-edge-color-active);
+  stroke-width: var(--oaf-diagram-edge-width-active);
+  stroke-linecap: round;
+  stroke-dasharray: var(--oaf-diagram-edge-dash) var(--oaf-diagram-edge-dash-gap);
+  animation: oaf-ad-edge-flow var(--oaf-diagram-edge-flow-duration) linear infinite;
+}
+.oaf-ad__node[data-run="live"] { outline: var(--oaf-diagram-edge-width-active) solid var(--oaf-color-accent); outline-offset: var(--oaf-focus-ring-offset); }
+.oaf-ad__node[data-run="failed"] { outline: var(--oaf-diagram-edge-width-active) solid var(--oaf-diagram-edge-color-failed); outline-offset: var(--oaf-focus-ring-offset); }
+@media (prefers-reduced-motion: reduce) {
+  .oaf-ad__flow { display: none; }
+  .oaf-ad__line[data-run="live"] { stroke-width: var(--oaf-diagram-edge-width-active); }
+}
+
 /* ---------- Chat (slice C3b): the target selector and the composer (COMPONENTS.md "Chat target", Composer) */
 .oaf-segmented {
   display: inline-flex;
