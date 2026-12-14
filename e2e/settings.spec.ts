@@ -21,10 +21,16 @@ import { AXE_SWEEP_BUDGET_MS, axe, inTheme, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
 
-async function visit(page: Page, query = "") {
-  await page.goto(`${HARNESS}?screens&path=%2Fsettings${query}`);
-  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+/** `at` and not `path`: `path` pins the screen, and the section links must move between addresses. */
+async function visit(page: Page, query = "", path = "/settings") {
+  await page.goto(`${HARNESS}?screens&at=${encodeURIComponent(path)}${query}`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 }
+
+const sectionLink = (page: Page, name: string) => page.getByRole("navigation", { name: "Settings sections" }).getByRole("link", { name, exact: true });
+
+/** Settings → Delete workspace, where the deletion is (oaf-ui#109). */
+const DANGER = "/settings/danger";
 
 test("the workspace is shown, and its name is not a field", async ({ page }) => {
   await visit(page, "&theme=light");
@@ -39,7 +45,7 @@ test("the workspace is shown, and its name is not a field", async ({ page }) => 
 });
 
 test("delete_workspace_confirms_name", async ({ page }) => {
-  await visit(page, "&theme=light");
+  await visit(page, "&theme=light", DANGER);
 
   // The part nobody expects is said before the button is reached.
   await expect(page.getByText(/Connection keys and stored files are destroyed immediately/)).toBeVisible();
@@ -67,7 +73,10 @@ test("delete_workspace_confirms_name", async ({ page }) => {
 });
 
 test("the deletion is not offered to a role whose grant does not allow it", async ({ page }) => {
-  await visit(page, "&role=admin");
+  // Its address opens General for them, and no link leads to it.
+  await visit(page, "&role=admin", DANGER);
+  await expect(sectionLink(page, "General")).toHaveAttribute("aria-current", "page");
+  await expect(sectionLink(page, "Delete workspace")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Workspace settings" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Delete workspace" })).toHaveCount(0);
 });
@@ -84,7 +93,7 @@ test("a workspace inside its grace says when it is erased", async ({ page }) => 
 });
 
 test("the confirmation is usable from the keyboard alone", async ({ page }) => {
-  await visit(page, "&theme=light");
+  await visit(page, "&theme=light", DANGER);
   await page.getByRole("button", { name: "Delete workspace" }).focus();
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog");
@@ -99,14 +108,64 @@ test("the confirmation is usable from the keyboard alone", async ({ page }) => {
 
 // One test per theme, not one test over both: the halves share nothing, and as a single test they
 // shared a budget they outgrew — see `AXE_SWEEP_BUDGET_MS`, and oaf-ui#75 for the measurement.
+/** Every section an owner is offered, and the content each one draws once its read answered. */
+const SECTIONS = [
+  { name: "General", path: "/settings", ready: "text=ten_1" },
+  { name: "Models", path: "/settings/models", ready: "role=heading[name='Models']" },
+  { name: "Runs", path: "/settings/runs", ready: "role=textbox[name='Keep ended runs for (days)']" },
+  { name: "Usage", path: "/settings/usage", ready: "role=table[name='Usage by provider']" },
+  { name: "Alerts", path: "/settings/alerts", ready: 'role=heading[name="Rules" s]' },
+  { name: "Notifications", path: "/settings/notifications", ready: "role=heading[name='Mattermost']" },
+  { name: "Security", path: "/settings/security", ready: "role=heading[name='Acting without asking']" },
+  { name: "Delete workspace", path: DANGER, ready: "role=button[name='Delete workspace']" },
+] as const;
+
+test("each section is a link at its own address, and the open one is marked", async ({ page }) => {
+  await visit(page, "&theme=light&usage&alert_rules&mattermost");
+  const sections = page.getByRole("navigation", { name: "Settings sections" });
+  await expect(sections.getByRole("link")).toHaveText(SECTIONS.map((s) => s.name));
+  for (const section of SECTIONS) {
+    await sections.getByRole("link", { name: section.name, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`${section.path.replace(/\//g, "\\/")}$`));
+    await expect(sections.getByRole("link", { name: section.name, exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(page.locator("#main").locator(section.ready).first(), section.name).toBeVisible();
+    // One heading for the whole page, whichever section is open.
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Workspace settings");
+  }
+  // People is in the navigation only, not a card here as well.
+  await expect(page.getByRole("link", { name: "Invite people" })).toHaveCount(0);
+});
+
+test("an address opens its own section", async ({ page }) => {
+  // The harness's address is its own page, so a reload is not measured here; each section's
+  // address opening that section is what a reload, a bookmark and a new tab depend on.
+  await visit(page, "&theme=light", "/settings/runs");
+  await expect(sectionLink(page, "Runs")).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("textbox", { name: "Keep ended runs for (days)" })).toBeVisible();
+});
+
+test("the sections wrap on a phone and the page does not scroll sideways", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const section of SECTIONS) {
+    await visit(page, "&theme=light&usage&alert_rules&mattermost", section.path);
+    await expect(page.locator("#main").locator(section.ready).first(), section.name).toBeVisible();
+    const widths = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, screen: window.innerWidth }));
+    expect(widths.page, section.name).toBeLessThanOrEqual(widths.screen);
+  }
+});
+
+// One test per theme, not one test over both: the halves share nothing, and as a single test they
+// shared a budget they outgrew — see `AXE_SWEEP_BUDGET_MS`, and oaf-ui#75 for the measurement.
 for (const theme of ["light", "dark"] as const) {
   test(`test_every_screen_passes_axe (workspace settings, ${theme})`, async ({ page }) => {
     test.setTimeout(AXE_SWEEP_BUDGET_MS);
-    await visit(page, `&theme=${theme}`);
-    await expect(page.getByRole("heading", { name: "Workspace settings" })).toBeVisible();
-    await inTheme(page, theme);
-    await settled(page);
-    expect(await axe(page), `${theme} /settings`).toEqual([]);
+    for (const section of SECTIONS) {
+      await visit(page, `&theme=${theme}&usage&alert_rules&mattermost`, section.path);
+      await expect(page.locator("#main").locator(section.ready).first(), section.name).toBeVisible();
+      await inTheme(page, theme);
+      await settled(page);
+      expect(await axe(page), `${theme} ${section.path}`).toEqual([]);
+    }
 
     // The confirmation is a modal layer: while it is open the rest of the page is hidden on purpose.
     await page.getByRole("button", { name: "Delete workspace" }).click();

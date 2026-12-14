@@ -49,10 +49,10 @@ test("operator_sees_what_would_break_before_upgrade", async ({ page }) => {
   await expect(page.getByText(/^oaf-admin upgrade-check --to 0\.3\.0 /)).toBeVisible();
   await expect(page.getByText(/^oaf-admin rollback --project /)).toBeVisible();
   await expect(page.getByText(/^oaf-admin upgrade --to /)).toHaveCount(0);
-  // Nothing in the upgrade check starts, retries or rolls back anything — it is read-only, and the
-  // only button on this page belongs to the isolation check below it, which runs its own check.
-  await expect(page.locator('section[aria-labelledby^="upgrade-check"]').getByRole("button")).toHaveCount(0);
-  await expect(page.locator("#main").getByRole("button")).toHaveText(["Run the check"]);
+  // Nothing on this page starts, retries or rolls back anything — it is read-only. The isolation
+  // check is run on Platform health, and only there (oaf-ui#109): this page links to it.
+  await expect(page.locator("#main").getByRole("button")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Run it on Platform health" })).toHaveAttribute("href", "/operator/health");
 });
 
 test("a passing check shows the upgrade command, and the entry is in the navigation", async ({ page }) => {
@@ -84,9 +84,12 @@ test("somebody who is not the operator who opens the maintenance address gets Ho
 });
 
 test("operator_runs_the_isolation_check_and_reads_each_problem", async ({ page }) => {
-  // The same check setup step 6 runs, offered after the install — for a host whose Docker, network
-  // or box image changed since. Nothing runs until the operator asks: it starts containers.
+  // The same check setup step 6 runs, offered after the install on Platform health — for a host
+  // whose Docker, network or box image changed since. Nothing runs until the operator asks: it
+  // starts containers. Maintenance leads there.
   await visit(page, "&runner=box_reached_host&theme=light");
+  await page.getByRole("link", { name: "Run it on Platform health" }).click();
+  await expect(page.getByRole("heading", { name: "Platform health", level: 1 })).toBeVisible();
   await expect(page.getByText("This check has not run since you opened this page.")).toBeVisible();
   const calls = await page.evaluate(() => (window as unknown as { __oafRequests(): string[] }).__oafRequests());
   expect(calls.filter((c) => c.includes("/v1/setup/runner-check"))).toEqual([]);
@@ -188,7 +191,8 @@ test("admin_creates_watcher_stopped_email_rule", async ({ page }) => {
   // The owner reaches Alerts from workspace settings; an admin and up holds `alert_rule.manage`.
   await page.goto(`${HARNESS}?screens&at=/settings&theme=light`);
   await page.getByRole("link", { name: "Alerts" }).click();
-  await expect(page.getByRole("heading", { name: "Alerts", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Alerts" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { name: "Rules", exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Add a rule" }).click();
   await page.getByRole("combobox", { name: "When" }).click();

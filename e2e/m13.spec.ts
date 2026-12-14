@@ -195,7 +195,9 @@ test("my_notifications_says_when_mattermost_is_not_connected", async ({ page }) 
 
 test("admin_connects_mattermost_and_the_token_is_never_shown", async ({ page }) => {
   await visit(page, "/settings/notifications", "&role=admin&theme=light");
-  await expect(page.getByRole("heading", { name: "Notifications", level: 1 })).toBeVisible();
+  // A section of the settings page (oaf-ui#109).
+  await expect(page.getByRole("heading", { name: "Workspace settings", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Notifications", exact: true })).toHaveAttribute("aria-current", "page");
   await page.getByLabel("Server address").fill("https://chat.example.com");
   const token = page.getByLabel("Bot token");
   await token.fill("mm-secret-token-1");
@@ -251,7 +253,7 @@ for (const theme of ["light", "dark"] as const) {
 
     for (const [at, query, ready] of [
       ["/account/notifications", "&mattermost&mm_channel", "My notifications"],
-      ["/settings/notifications", "&role=admin&mattermost", "Notifications"],
+      ["/settings/notifications", "&role=admin&mattermost", "Workspace settings"],
     ] as const) {
       await visit(page, at, `${query}&theme=${theme}`);
       await expect(page.getByRole("heading", { name: ready, level: 1 })).toBeVisible();

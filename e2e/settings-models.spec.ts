@@ -19,8 +19,9 @@ const HARNESS = "/ds-gallery.html";
 const MODEL = (n: number) => `model-${n} (Anthropic)`;
 const ref = (n: number) => expect.objectContaining({ model_name: `model-${n}` });
 
-async function visit(page: Page, query = "", theme: "light" | "dark" = "light") {
-  await page.goto(`${HARNESS}?screens&assistant=ready&onboarded&agent_builder&model_defaults&theme=${theme}${query}&at=${encodeURIComponent("/settings")}`);
+/** Settings → Models, the one place the assistant's model is changed (oaf-ui#109). */
+async function visit(page: Page, query = "", theme: "light" | "dark" = "light", path = "/settings/models") {
+  await page.goto(`${HARNESS}?screens&assistant=ready&onboarded&agent_builder&model_defaults&theme=${theme}${query}&at=${encodeURIComponent(path)}`);
   await expect(models(page)).toBeVisible();
 }
 
@@ -65,6 +66,18 @@ test("an owner changes the assistant's model, and the next assistant run uses it
 
   await build(page);
   await expect.poll(() => runModel(page)).toEqual(ref(2));
+});
+
+test("Home names the assistant's model, and Change model leads to Settings, Models", async ({ page }) => {
+  await page.goto(`${HARNESS}?screens&assistant=ready&onboarded&agent_builder&model_defaults&theme=light&at=%2F`);
+  const change = page.locator("#main").getByRole("link", { name: "Change model" });
+  await expect(change).toHaveAttribute("href", "/settings/models");
+  // No second picker on Home once the assistant can work.
+  await expect(page.locator("#main").getByRole("combobox")).toHaveCount(0);
+  await change.click();
+  await expect(models(page)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Models", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(models(page).getByRole("combobox", { name: "The assistant's model" })).toBeVisible();
 });
 
 test("an owner changes the new-agent model, and an agent the assistant creates carries it", async ({ page }) => {

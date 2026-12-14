@@ -77,7 +77,7 @@ test("second_answer_shows_already_answered", async ({ page }) => {
 
 test("retention_out_of_range_shows_message", async ({ page }) => {
   await visit(page, "/settings", "&theme=light");
-  await page.getByRole("link", { name: "Run settings" }).click();
+  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("link", { name: "Runs", exact: true }).click();
   const field = page.getByLabel("Keep ended runs for (days)");
   await expect(field).toHaveValue("30");
   await field.fill("400");
@@ -108,7 +108,7 @@ test("test_every_screen_passes_axe (pending actions, run settings, run limits)",
       ["/runs/pending/pact_tool", "The agent wants to call email.send with 12 recipients."],
       ["/runs/pending/pact_mine", "You cannot answer a pending action you created. Somebody else in this workspace has to."],
       ["/runs/pending/pact_done", "Fine by me."],
-      ["/settings/runs", "Run settings"],
+      ["/settings/runs", "How long runs are kept"],
     ] as const) {
       await visit(page, at, `&theme=${theme}`);
       await expect(page.getByText(ready, { exact: true }).first()).toBeVisible();
