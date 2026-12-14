@@ -1183,7 +1183,17 @@
       "new_body": "Give it a name. You can change everything else on its profile.",
       "new_name": "Name",
       "create": "Create draft",
-      "build_with_assistant": "Build with the assistant"
+      "build_with_assistant": "Build with the assistant",
+      "published_version": "Published v{version}",
+      "unpublished": "Unpublished changes",
+      "author": "Author",
+      "author_you": "You",
+      "filter_author": "Filter by author",
+      "filter_all": "All",
+      "filter_mine": "Mine",
+      "mine_on_page": "Showing the agents on this page that you created.",
+      "no_mine_title": "None of these are yours",
+      "no_mine_body": "No agent on this page was created by you. Try the next page, or show all."
     },
     "page": {
       "back": "All agents",

@@ -63,7 +63,7 @@ test("test_every_screen_passes_axe (agents list, agent page, runs list)", async 
   test.setTimeout(120_000);
   for (const theme of ["light", "dark"] as const) {
     await visit(page, "/agents", `&theme=${theme}`);
-    await expect(page.getByRole("table", { name: "Agents" })).toBeVisible();
+    await expect(page.getByRole("list", { name: "Agents" })).toBeVisible();
     await inTheme(page, theme);
     await settled(page);
     expect(await axe(page), `${theme} /agents`).toEqual([]);
