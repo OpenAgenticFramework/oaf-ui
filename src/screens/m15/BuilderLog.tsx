@@ -180,6 +180,7 @@ export function BuilderLog({
   onUndone,
   onAsk,
   approvalRules,
+  description,
 }: {
   lines: readonly LogLine[];
   changes: readonly Change[];
@@ -187,6 +188,8 @@ export function BuilderLog({
   onAsk?(message: string): void;
   /** Which rule approved each action nobody was asked about (`approvalRulesOf`). */
   approvalRules?: ReadonlyMap<string, string>;
+  /** A line under the heading saying what the log holds (the agent builder's Steps tab). */
+  description?: string;
 }) {
   const t = useT();
   const lines = approvalRules ? withoutCardlessAsks(all, approvalRules) : all;
@@ -195,6 +198,7 @@ export function BuilderLog({
       <h2 id={BUILDER_LOG_TITLE_ID} tabIndex={-1} className="text-base font-semibold text-fg">
         {t("assistant.workflow_builder.log_title")}
       </h2>
+      {description && <p className="text-sm text-fg-muted">{description}</p>}
       {/* The steps and the changes scroll inside the panel, newest at the bottom, and stick there (#600). */}
       <StickyScroll count={lines.length + changes.length} label={t("assistant.workflow_builder.steps_scroll")} newLabel={t("assistant.workflow_builder.new_steps")}>
       <div className="grid gap-4 pr-1">
