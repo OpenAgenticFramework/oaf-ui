@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
+import { plantE1Run } from "../../api/fake.workflowRuns";
 import RunsList, { RUNS_PAGE, RunsTable } from "./RunsList";
 
 function rows() {
@@ -148,4 +149,43 @@ test("a_run_that_has_not_ended_is_read_again_until_it_has", async () => {
   const reads = fake.requestsTo("/v1/runs", "GET").length;
   await new Promise((r) => setTimeout(r, 150));
   expect(fake.requestsTo("/v1/runs", "GET").length).toBe(reads);
+});
+
+test("filter_runs_by_workflow_through_the_service_and_one_of_agent_or_workflow_at_a_time", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot" });
+  fake.plantRun({ agentId: agent.id });
+  const { workflowId, runId } = plantE1Run(fake);
+  await renderSignedIn(fake, () => <RunsList />);
+  const user = userEvent.setup();
+  await waitFor(() => expect(rows()).toHaveLength(2));
+
+  await choose(user, "Workflow", "Support intake");
+  await waitFor(() => expect(rows()).toHaveLength(1));
+  expect(within(rows()[0]).getByRole("link", { name: runId })).toBeVisible();
+  expect(fake.requestsTo("/v1/runs", "GET").at(-1)!.query.get("workflow_id")).toBe(workflowId);
+  expect(fake.requestsTo("/v1/runs", "GET").at(-1)!.query.get("agent_id")).toBeNull();
+
+  // A run is one or the other: choosing an agent lets go of the workflow.
+  await choose(user, "Agent", "Support bot");
+  await waitFor(() => expect(fake.requestsTo("/v1/runs", "GET").at(-1)!.query.get("agent_id")).toBe(agent.id));
+  expect(fake.requestsTo("/v1/runs", "GET").at(-1)!.query.get("workflow_id")).toBeNull();
+  expect(screen.getByRole("combobox", { name: "Workflow" })).toHaveTextContent("All workflows");
+});
+
+test("the_header_links_to_needs_you_with_how_many_wait", async () => {
+  const fake = new FakeApi();
+  fake.plantWaitingRun();
+  fake.plantWaitingRun();
+  fake.plantPendingAction({ status: "approved" });
+  await renderSignedIn(fake, () => <RunsList />);
+  const link = await screen.findByRole("link", { name: "Needs you (2)" });
+  expect(link).toHaveAttribute("href", "/runs/pending");
+});
+
+test("needs_you_has_no_count_when_nothing_waits", async () => {
+  const fake = new FakeApi();
+  await renderSignedIn(fake, () => <RunsList />);
+  await waitFor(() => expect(fake.requestsTo("/v1/pending-actions", "GET").length).toBeGreaterThan(0));
+  expect(await screen.findByRole("link", { name: "Needs you" })).toHaveAttribute("href", "/runs/pending");
 });
