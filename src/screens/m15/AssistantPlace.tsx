@@ -14,7 +14,8 @@
  * **Building happens in the agent builder** (`/agents/build/<conversation>`), never in a chat on
  * Home: the assistant's requests (create, test, publish) wait for a person on approval cards, and
  * only the builder shows them. A chat here left the first `agents.create` waiting on a card nobody
- * could see (oaf-ui#112). "Build an agent" opens the conversation and goes to the builder.
+ * could see (oaf-ui#112). "Build an agent" opens the New agent modal (redesign C4a), whose assistant
+ * option opens the conversation with the description as its first message and goes to the builder.
  *
  * Every write it offers is gated by what `listRoles` gives the person's role, and the server
  * decides each call either way. Here that is `assistant.converse`, which `discardAssistantConversation`
@@ -34,13 +35,13 @@ import type { components } from "../../api/schema";
 import { Button } from "../../ds/components/button";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
-import { Link, navigate } from "../../shell/router";
+import { Link } from "../../shell/router";
 import AssistantNotInstalled, { useAssistantPackage } from "./AssistantNotInstalled";
 import { BuilderModelLine } from "./BuilderModelLine";
 import ModelCannotUseTools from "./ModelCannotUseTools";
 import OnboardingWizard, { BuildChoice, useOfferedSuggestion } from "./OnboardingWizard";
 import ProviderFormGate from "./ProviderFormGate";
-import { ASSISTANT_CONVERSE, BUILDS_KEY, agentBuilderPath, useAssistantStatus, useOnboardingProfile, type Conversation } from "./assistant";
+import { ASSISTANT_CONVERSE, BUILDS_KEY, agentBuilderPath, useAssistantStatus, useOnboardingProfile } from "./assistant";
 
 type Build = components["schemas"]["AssistantBuild"];
 
@@ -59,35 +60,31 @@ function ReadyPlace() {
   const assistantPackage = useAssistantPackage();
   /** `"choice"` after "Start a new one". */
   const [choosing, setChoosing] = useState(false);
-  // A conversation "Build an agent" opened is built in the agent builder, where its requests show.
-  const started = (conversation: Conversation) => navigate(agentBuilderPath(conversation.id));
-  return <ReadyBody choosing={choosing} setChoosing={setChoosing} started={started} profile={profile} assistantPackage={assistantPackage} />;
+  return <ReadyBody choosing={choosing} setChoosing={setChoosing} profile={profile} assistantPackage={assistantPackage} />;
 }
 
 function ReadyBody({
   choosing,
   setChoosing,
-  started,
   profile,
   assistantPackage,
 }: {
   choosing: boolean;
   setChoosing(v: boolean): void;
-  started(conversation: Conversation): void;
   profile: ReturnType<typeof useOnboardingProfile>;
   assistantPackage: ReturnType<typeof useAssistantPackage>;
 }) {
   const t = useT();
-  if (choosing) return <BuildChoice onStarted={started} />;
+  if (choosing) return <BuildChoice />;
   if (!profile.completed && !profile.skipped) {
     // `unreadable` keeps the wizard: a refused read of the package list says nothing about this
     // installation, and must not print a permanent verdict. `loading` holds the wizard back rather
     // than starting a conversation we may be about to replace.
     if (assistantPackage === "absent") return <AssistantNotInstalled />;
     if (assistantPackage === "loading") return <p className="text-sm text-fg-muted">{t("assistant.onboarding.starting")}</p>;
-    return <OnboardingWizard onStarted={started} />;
+    return <OnboardingWizard />;
   }
-  return <Latest onStarted={started} onNew={() => setChoosing(true)} />;
+  return <Latest onNew={() => setChoosing(true)} />;
 }
 
 /**
@@ -95,7 +92,7 @@ function ReadyBody({
  * builds are in progress is the server's answer (`listAssistantBuilds`, OpenAgenticFramework#664): a
  * draft never published, or a conversation waiting on the person. An open conversation alone is not.
  */
-function Latest({ onStarted, onNew }: { onStarted(conversation: Conversation): void; onNew(): void }) {
+function Latest({ onNew }: { onNew(): void }) {
   const client = useApi();
   const latest = useSuspenseQuery({
     queryKey: BUILDS_KEY,
@@ -108,11 +105,11 @@ function Latest({ onStarted, onNew }: { onStarted(conversation: Conversation): v
   // A suggestion still offered is shown first, with Continue building under it, never hidden by
   // the open build (OpenAgenticFramework#569).
   const offered = useOfferedSuggestion();
-  if (!latest) return <BuildChoice onStarted={onStarted} />;
+  if (!latest) return <BuildChoice />;
   if (!offered) return <Building build={latest} onNew={onNew} showModel />;
   return (
     <div className="grid gap-6">
-      <BuildChoice onStarted={onStarted} />
+      <BuildChoice />
       <Building build={latest} />
     </div>
   );
