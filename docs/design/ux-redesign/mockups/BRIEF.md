@@ -20,6 +20,7 @@ OAF (OpenAgenticFramework) is a self-hosted platform to build, run and govern AI
 2. First run is on the draft, no publish needed (§3.3).
 3. Autosave with status indicator; no Save/Done buttons; edit lock taken on first change (§3.4).
 4. Branding is later, but brand tokens exist now (§6.5): `--oaf-brand-*` feeds the accent family.
+5. One place for each thing (v1.14, decision 20). A **modal is only for a form that needs immediate attention and needs no other context in view** (create an agent, confirm publish, confirm delete). **Never** show runs, traces, step histories or anything that reads better next to the diagram or the page in a modal: they go in the right panel (Chat, Runs) or on their own page. Testing the draft is **Chat with the Draft target**: Test opens Chat on "To: Draft" with the message ready, the run streams in the chat turn and the diagram marks where it is.
 Open questions — use these defaults: system fonts; comfortable density only; `/agents/new` retired; assistant approvals only for publish and external effects.
 
 ## Token system (must be used by every component; no raw values outside token files)

@@ -371,7 +371,7 @@
 
   <!-- ================================================================ DIALOG / SHEET -->
   <section class="cat-section" id="dialogo" aria-labelledby="h-dlg">
-    <header><h2 class="oaf-h2" id="h-dlg">Dialog and sheet</h2><p class="oaf-muted">Sheet: tasks with content (New agent: name, short description, how to start; <a class="oaf-link" href="new-agent.html">see the modal</a>; Step history). Dialog: only to confirm what can’t be undone. Both with <code class="oaf-mono">aria-modal</code>, trapped focus, Esc closes. On mobile the sheet slides up from the bottom.</p></header>
+    <header><h2 class="oaf-h2" id="h-dlg">Dialog and sheet</h2><p class="oaf-muted">Sheet: tasks with content (New agent: name, short description, how to start; <a class="oaf-link" href="new-agent.html">see the modal</a>; Step history). Dialog: only to confirm what can’t be undone. Never a run, a trace or a history in either (v1.14, decision 20: a modal is only for a form that needs immediate attention and no other context; testing the draft is Chat on “To: Draft”). The Step history sheet is under review against that rule. Both with <code class="oaf-mono">aria-modal</code>, trapped focus, Esc closes. On mobile the sheet slides up from the bottom.</p></header>
     <div class="cat-pair">
       <div class="cat-stage">
         <div class="oaf-sheet oaf-sheet--static" role="dialog" aria-modal="true" aria-labelledby="sh-title">
