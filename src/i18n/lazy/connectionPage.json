@@ -1,0 +1,22 @@
+{
+  "en": {
+    "connection_page": {
+      "back": "All connections",
+      "about": "About this connection",
+      "not_found_title": "Connection not found",
+      "not_found_body": "This address names no connection. It may have been removed, or the link may be cut short.",
+      "renew_title": "{action}: {name}",
+      "remove_section": "Remove"
+    }
+  },
+  "es": {
+    "connection_page": {
+      "back": "Todas las conexiones",
+      "about": "Sobre esta conexión",
+      "not_found_title": "No se encontró la conexión",
+      "not_found_body": "Esta dirección no corresponde a ninguna conexión. Puede que se haya quitado o que el enlace esté incompleto.",
+      "renew_title": "{action}: {name}",
+      "remove_section": "Quitar"
+    }
+  }
+}
