@@ -2,11 +2,11 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * **A draft run's steps in its Chat turn** (slice C3c; decision 20): what the test-run modal showed,
- * now inline under the run's status, compact. Each step is one line, drawn by the run page's own rows
- * (`LlmCallRow`, `ToolCallRow`, `ChildRunRow`), so a tool call's input and output stay one click away
- * ("Show details"). Only the latest `SHOWN` steps are listed until the person asks for all of them; the
- * whole trace is the run's page ("Open run").
+ * **A run's steps in its Chat turn** (slice C3c; decision 20): a draft run's, or a run of the input
+ * form's; what the test-run modal showed, now inline under the run's status, compact. Each step is one
+ * line, drawn by the run page's own rows (`LlmCallRow`, `ToolCallRow`, `ChildRunRow`), so a tool call's
+ * input and output stay one click away ("Show details"). Only the latest `SHOWN` steps are listed until
+ * the person asks for all of them; the whole trace is the run's page ("Open the run").
  */
 import { Hand, ShieldAlert } from "lucide-react";
 import { useId, useState } from "react";

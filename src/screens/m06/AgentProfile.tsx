@@ -79,7 +79,7 @@ import { creativityValid, maxTokensValid } from "./modelSettings";
 import { useEditLock } from "./editLock";
 import { CONFIRM_CODES, LOCK_CODES, editsSince, nextEdits, useAutosave, withEdits, type Edits, type SaveStatus, type WriteOutcome } from "./autosave";
 import { ConflictNotice, KeptEdits, SaveIndicator } from "./SaveState";
-import { ChatPanel, type ChatRequest } from "./ChatPanel";
+import { ChatPanel, type ChatRequest, type FormRun } from "./ChatPanel";
 import { createRunTraceStore } from "./runTrace";
 import { useNeedsYou } from "./needsYou";
 import { fieldsOf } from "../../ds/patterns/schemaFormModel";
@@ -299,6 +299,8 @@ export default function AgentProfile({
   const [chatRequest, setChatRequest] = useState<ChatRequest | undefined>(undefined);
   /** The latest draft run, from Chat to the diagram (only the diagram re-renders with its events). */
   const [runTrace] = useState(createRunTraceStore);
+  /** The latest run "Run with the input form" started: Chat shows it as a turn (decision 20). */
+  const [formRunStarted, setFormRunStarted] = useState<FormRun | undefined>(undefined);
   /** Chat was entered from Edit: with unpublished changes, it suggests the Draft target (decision 15). */
   const [fromEdit, setFromEdit] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -648,13 +650,12 @@ export default function AgentProfile({
     // After a publish the agent goes back to its conversation (proposal v1 section 3.3).
     if (!liveFill) setTabRequest({ tab: "chat", at: Date.now() });
   };
-  const draftActions = (test: boolean, publish: boolean, primary = false) =>
+  const draftActions = (publish: boolean, primary = false) =>
     draftShown &&
-    (test || publish) && (
+    publish && (
       <Suspense fallback={null}>
         <DraftActions
           agent={agent}
-          canTest={test}
           canPublish={publish}
           holding={holding}
           dirty={canvas ? saveBlocks : editable && dirty}
@@ -677,6 +678,7 @@ export default function AgentProfile({
       ready={version.isSuccess}
       inputSchema={inputSchema}
       label={canvas ? t("agent_page.run_with_form") : undefined}
+      onStarted={canvas ? (started) => setFormRunStarted((last) => ({ ...started, at: (last?.at ?? 0) + 1 })) : undefined}
     />
   );
 
@@ -713,7 +715,7 @@ export default function AgentProfile({
           idle={t(published ? (unpublished ? "agent_page.flag_unpublished_long" : "agent_page.save_state_saved") : "agent_page.save_state_draft")}
           holderName={state.kind === "lock_lost" ? otherName(state.holder) : null}
         />
-        {showPublish && <span className="ms-auto flex flex-wrap items-center gap-2">{draftActions(false, true, true)}</span>}
+        {showPublish && <span className="ms-auto flex flex-wrap items-center gap-2">{draftActions(true, true)}</span>}
       </>
     );
     const keepMine = () => {
@@ -794,6 +796,7 @@ export default function AgentProfile({
             turnsWait={turnsWait}
             publishedMemory={version.isSuccess ? version.data.definition.memory?.conversation === true : undefined}
             request={chatRequest}
+            formRun={formRunStarted}
             trace={runTrace}
             // Saving a run as a test writes the draft's tests: as the Tests section allows it.
             saveTest={canType && canEdit && agent.state === "draft" ? { ensureLock: takeLock } : null}
@@ -911,7 +914,7 @@ export default function AgentProfile({
             {dirty && <span className="text-sm text-fg-muted">{t("agents.profile.save_before_publish")}</span>}
           </>
         )}
-        {draftActions(actions.has(AGENT_TEST), canPublish)}
+        {draftActions(canPublish)}
         {runButton}
         {/* Unpublish, Copy and Delete wrap as one group at the row's end (OpenAgenticFramework#654):
             in Spanish the row is longer, and Delete had wrapped onto a line of its own. */}

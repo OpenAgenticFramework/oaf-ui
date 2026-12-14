@@ -88,6 +88,9 @@ test("the Run form starts from the defaults, and a run sent without a value is f
   await user.click(within(dialog).getByRole("button", { name: "Start the run" }));
   await waitFor(() => expect(fake.requestsTo("/v1/runs", "POST")).toHaveLength(1));
   expect(fake.requestsTo("/v1/runs", "POST")[0].body).toMatchObject({ input: { org: "SemClone", limit: 10 } });
+  // The form's dialog closes; the run is a turn in Chat with what was sent (decision 20).
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(await screen.findByTestId("form-run-turn")).toHaveTextContent(/org: SemClone\s*limit: 10/);
 
   // A schedule or webhook sends nothing: the run's input still shows the default.
   const response = await fake.fetch("http://api.test/v1/runs", {
