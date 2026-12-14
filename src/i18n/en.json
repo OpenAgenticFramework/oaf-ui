@@ -124,7 +124,11 @@
     "group_workspace": "Workspace",
     "group_admin": "Admin",
     "group_server": "Server",
-    "invite": "Invite people"
+    "invite": "Invite people",
+    "drawer": "Main navigation",
+    "menu": "Menu",
+    "collapse": "Collapse navigation",
+    "expand": "Expand navigation"
   },
   "shell": {
     "skip_to_content": "Skip to content",
@@ -143,7 +147,8 @@
     "logout_everywhere": "Sign out everywhere",
     "loading": "Loading…",
     "switch_failed": "Could not switch workspace.",
-    "create_workspace": "Create workspace…"
+    "create_workspace": "Create workspace…",
+    "account_suffix": ", your account"
   },
   "pages": {
     "home": {

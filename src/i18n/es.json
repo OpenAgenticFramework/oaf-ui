@@ -124,7 +124,11 @@
     "group_workspace": "Espacio de trabajo",
     "group_admin": "Administración",
     "group_server": "Servidor",
-    "invite": "Invitar personas"
+    "invite": "Invitar personas",
+    "drawer": "Navegación principal",
+    "menu": "Menú",
+    "collapse": "Contraer la navegación",
+    "expand": "Expandir la navegación"
   },
   "shell": {
     "skip_to_content": "Ir al contenido",
@@ -143,7 +147,8 @@
     "logout_everywhere": "Cerrar sesión en todas partes",
     "loading": "Cargando…",
     "switch_failed": "No se pudo cambiar de espacio de trabajo.",
-    "create_workspace": "Crear espacio de trabajo…"
+    "create_workspace": "Crear espacio de trabajo…",
+    "account_suffix": ", tu cuenta"
   },
   "pages": {
     "home": {
