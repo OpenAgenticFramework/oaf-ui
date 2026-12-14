@@ -55,6 +55,58 @@ test("on a server that sends email the admin is told it went, and no link is sho
   expect(within(section).queryByRole("textbox", { name: "Invite code" })).toBeNull();
 });
 
+test("the operator is told the email went, and still gets the link and code to copy", async () => {
+  const fake = admin();
+  fake.me = { ...fake.me, is_operator: true };
+  await renderSignedIn(fake, () => <People />);
+  const user = userEvent.setup();
+
+  const section = await invite(user, "nina@example.test");
+
+  expect(await within(section).findByText(/^Invite sent to nina@example\.test\./)).toBeVisible();
+  expect(within(section).queryByText(/does not send email/)).toBeNull();
+  expect(within(section).getByRole("textbox", { name: "Invite link" })).toHaveValue(`${window.location.origin}/auth/invitation#token=tok_inv_1`);
+  await user.click(within(section).getByRole("button", { name: "Copy link" }));
+  expect(await navigator.clipboard.readText()).toBe(`${window.location.origin}/auth/invitation#token=tok_inv_1`);
+  await user.click(within(section).getByRole("button", { name: "Copy code" }));
+  expect(await navigator.clipboard.readText()).toBe("K7P2-0001");
+});
+
+test("the operator can send a new link to somebody already waiting, and the old one stops working", async () => {
+  const fake = admin();
+  fake.me = { ...fake.me, is_operator: true };
+  fake.invitationRows.push({ invitation_id: "inv_1", email: "nina@example.test", role: "viewer", team_ids: [], state: "pending", expires_at: new Date(Date.now() + 86_400_000).toISOString(), token: "tok_inv_1" });
+  fake.issueInvitation("tok_inv_1", "nina@example.test");
+  await renderSignedIn(fake, () => <People />);
+  const user = userEvent.setup();
+  const pending = await screen.findByRole("region", { name: "Waiting to join" });
+
+  await user.click(await within(pending).findByRole("button", { name: "Send new link to nina@example.test" }));
+
+  expect(await within(pending).findByRole("textbox", { name: "Invite link" })).toHaveValue(`${window.location.origin}/auth/invitation#token=tok_inv_2`);
+  expect(within(pending).getByRole("textbox", { name: "Invite code" })).toHaveValue("K7P2-0002");
+  expect(fake.invitationRows.map((r) => [r.role, r.state])).toEqual([["viewer", "revoked"], ["viewer", "pending"]]);
+
+  // Taking the new one back takes its link off the screen too.
+  await user.click(await within(pending).findByRole("button", { name: "Take back the invite for nina@example.test" }));
+  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Take back" }));
+  await waitFor(() => expect(within(pending).queryByRole("textbox", { name: "Invite link" })).toBeNull());
+});
+
+test("when a new link cannot be made, the invite already out keeps working", async () => {
+  const fake = admin();
+  fake.me = { ...fake.me, is_operator: true };
+  // An owner made it: the caller is an admin, who may not invite owners.
+  fake.invitationRows.push({ invitation_id: "inv_1", email: "nina@example.test", role: "owner", team_ids: [], state: "pending", expires_at: new Date(Date.now() + 86_400_000).toISOString(), token: "tok_inv_1" });
+  await renderSignedIn(fake, () => <People />);
+  const pending = await screen.findByRole("region", { name: "Waiting to join" });
+
+  await userEvent.setup().click(await within(pending).findByRole("button", { name: "Send new link to nina@example.test" }));
+
+  expect(await within(pending).findByRole("alert")).toBeVisible();
+  expect(fake.invitationRows.map((r) => r.state)).toEqual(["pending"]);
+});
+
 test("an admin cannot pick a role above their own", async () => {
   const fake = admin();
   await renderSignedIn(fake, () => <People />);

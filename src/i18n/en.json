@@ -424,7 +424,11 @@
       "card_body": "Invite people to this workspace and see who is still invited.",
       "code_label": "Invite code",
       "code_body": "They type this code the first time they sign in. Send it a different way than the link, for example in a chat message.",
-      "copy_code": "Copy code"
+      "copy_code": "Copy code",
+      "link_mailed": "Invite sent to {email}. If the email does not reach them, send them this link and code yourself.",
+      "code_body_mailed": "They need this code only if the email to confirm their address does not arrive. Send it a different way than the link, for example in a chat message.",
+      "new_link": "Send new link",
+      "new_link_named": "Send new link to {email}"
     }
   },
   "connections": {

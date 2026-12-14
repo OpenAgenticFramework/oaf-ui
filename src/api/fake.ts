@@ -2038,7 +2038,6 @@ export class FakeApi {
           // invite accepted, as the emailed link would.
           const body = req.body as { email: string; password: string; code: string };
           const refuse = () => errorResponse(400, "auth.invitation_code_invalid");
-          if (this.verificationDelivery !== "not_configured") return refuse();
           const account = this.accounts.get(body.email);
           if (!account || account.verified || account.password !== body.password || !account.invitation_token) return refuse();
           const row = this.invitationRows.find((r) => r.token === account.invitation_token);
@@ -4434,11 +4433,13 @@ export class FakeApi {
       const token = `tok_${id}`;
       const workspace_name = this.tenants[this.me.membership_id]?.name;
       const noEmail = this.verificationDelivery === "not_configured";
-      const code = noEmail ? `K7P2-${String(this.invitationRows.length + 1).padStart(4, "0")}` : undefined;
+      // The operator gets the link and a code on a server with email too.
+      const shown = noEmail || this.me.is_operator;
+      const code = shown ? `K7P2-${String(this.invitationRows.length + 1).padStart(4, "0")}` : undefined;
       const row = { invitation_id: id, email, role, team_ids: body?.team_ids ?? [], state: "pending" as const, expires_at: new Date(this.clockAt + 7 * 86_400_000).toISOString(), token, workspace_name, code, code_guesses: 0 };
       this.invitationRows.push(row);
       this.invitations.set(token, { email, used: false });
-      return json({ ...invitationView(row), link: noEmail ? `/auth/invitation#token=${token}` : null, code: code ?? null }, 201);
+      return json({ ...invitationView(row), link: shown ? `/auth/invitation#token=${token}` : null, code: code ?? null, sent: !noEmail }, 201);
     }
     const one = /^\/v1\/invitations\/([^/]+)$/.exec(path);
     if (one && req.method === "DELETE") {

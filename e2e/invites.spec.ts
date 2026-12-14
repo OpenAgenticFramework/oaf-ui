@@ -67,3 +67,24 @@ for (const theme of ["light", "dark"] as const) {
     expect(await axe(page), `${theme} /operator/sign-up`).toEqual([]);
   });
 }
+
+test("the operator copies an invite's link and code on a server that sends email", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto(`${HARNESS}?screens&operator&at=${encodeURIComponent("/settings/people")}&theme=light`);
+  await page.getByLabel("Email").fill("nina@example.test");
+  await page.getByRole("button", { name: "Send invite" }).click();
+  await expect(page.getByText(/^Invite sent to nina@example\.test\./)).toBeVisible();
+  const link = await page.getByRole("textbox", { name: "Invite link" }).inputValue();
+  await page.getByRole("button", { name: "Copy link" }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+  await page.getByRole("button", { name: "Copy code" }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/^[0-9A-Z]{4}-[0-9A-Z]{4}$/);
+  await settled(page);
+  expect(await axe(page), "/settings/people as the operator").toEqual([]);
+  await page.screenshot({ path: process.env.SHOT ?? "test-results/operator-invite.png", fullPage: true });
+
+  await page.getByRole("button", { name: "Send new link to nina@example.test" }).click();
+  const pending = page.getByRole("region", { name: "Waiting to join" });
+  await expect(pending.getByRole("textbox", { name: "Invite link" })).toBeVisible();
+  await expect(pending.getByRole("textbox", { name: "Invite link" })).not.toHaveValue(link);
+});
