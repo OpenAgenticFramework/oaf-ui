@@ -21,7 +21,7 @@ import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
-import { RUN_STATUSES, type RunStatus, type RunSummary } from "../../api/runs";
+import { RUN_STATUSES, isRunOver, type RunStatus, type RunSummary } from "../../api/runs";
 import { Button } from "../../ds/components/button";
 import { Input } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
@@ -38,6 +38,12 @@ import { ConversationAwareBadge, isConversationRun, useOpenAction } from "./conv
 
 /** A screenful; `listRuns` allows 1..200. */
 export const RUNS_PAGE = 25;
+/**
+ * How often the page on screen is read again while any run on it has not ended, so a run started a
+ * moment ago moves from Queued to Working to Done without a reload. A page of ended runs is not
+ * re-read: nothing on it can change.
+ */
+export const RUNS_REFRESH_MS = 5000;
 
 /** The filter's "every status" choice. Radix's select has no empty value, so it is a word of its own. */
 const ALL = "all";
@@ -73,7 +79,7 @@ function RowStatus({ run }: { run: RunSummary }) {
  * A page of runs, with the status filter and the pager. `agentId` narrows it to one agent's runs and
  * drops the agent column, which would say the same thing on every row.
  */
-export function RunsTable({ agentId, emptyState }: { agentId?: string; emptyState?: ReactNode }) {
+export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: { agentId?: string; emptyState?: ReactNode; refreshMs?: number }) {
   const t = useT();
   const { i18n } = useTranslation();
   const client = useApi();
@@ -87,6 +93,7 @@ export function RunsTable({ agentId, emptyState }: { agentId?: string; emptyStat
   const runs = useQuery({
     queryKey: ["runs", { agentId: narrowTo ?? null, status, since: time.since ?? null, cursor: pager.cursor }],
     placeholderData: keepPreviousData,
+    refetchInterval: (query) => (query.state.data?.items.some((run) => !isRunOver(run)) ? refreshMs : false),
     queryFn: async () => {
       const { data, error } = await client.GET("/v1/runs", {
         params: {

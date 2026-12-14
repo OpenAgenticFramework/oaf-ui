@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
-import RunsList, { RUNS_PAGE } from "./RunsList";
+import RunsList, { RUNS_PAGE, RunsTable } from "./RunsList";
 
 function rows() {
   return within(screen.getByRole("table", { name: "Runs" })).getAllByRole("row").slice(1);
@@ -38,7 +38,7 @@ test("test_runs_list_shows_status_agent_and_start_resolving_each_agent_once", as
   const last = rows()[3];
   expect(within(last).getByRole("link", { name: first })).toBeVisible();
   expect(last.querySelector("[data-run-status]")?.getAttribute("data-run-status")).toBe("queued");
-  expect(within(last).getByText("Waiting")).toBeVisible();
+  expect(within(last).getByText("Queued")).toBeVisible();
   expect(last.querySelector("time")?.getAttribute("dateTime")).toBe(fake.runs.get(first)!.run.started_at);
 
   // The row leads to the run.
@@ -129,4 +129,23 @@ test("a time filter that matches nothing says so, not the empty workspace's teac
   await choose(user, "Started", "In the last hour");
   expect(await screen.findByRole("heading", { name: "No runs match" })).toBeVisible();
   expect(screen.queryByRole("heading", { name: "No runs yet" })).toBeNull();
+});
+
+test("a_run_that_has_not_ended_is_read_again_until_it_has", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot" });
+  const runId = fake.plantRun({ agentId: agent.id });
+  await renderSignedIn(fake, () => <RunsTable agentId={agent.id} refreshMs={30} />);
+  const status = () => rows()[0].querySelector("[data-run-status]")?.getAttribute("data-run-status");
+  await waitFor(() => expect(status()).toBe("queued"));
+  // The run moves on elsewhere (its own page reading its events), and the list catches up by itself.
+  for (let i = 0; i < 10; i += 1)
+    await fake.fetch(`http://api.test/v1/runs/${runId}/events?after=${fake.runs.get(runId)!.epoch}.${fake.runs.get(runId)!.events.length}`, {
+      headers: { authorization: `Bearer ${fake.lastToken}` },
+    });
+  await waitFor(() => expect(status()).toBe("succeeded"));
+  // And once every run on the page has ended, the page is not read again.
+  const reads = fake.requestsTo("/v1/runs", "GET").length;
+  await new Promise((r) => setTimeout(r, 150));
+  expect(fake.requestsTo("/v1/runs", "GET").length).toBe(reads);
 });

@@ -42,7 +42,7 @@ test("a paused assistant run reads as a conversation and links to it, never as w
   expect(notice).toHaveAttribute("data-waiting-on", "conversation");
   await waitFor(() => expect(notice).toHaveTextContent("Conversation: paused. It resumes when you write."));
   expect(within(notice).getByRole("link", { name: "Open the conversation" })).toHaveAttribute("href", `/agents/build/${conversationId}`);
-  expect(document.body).not.toHaveTextContent("Waiting for a person");
+  expect(document.body).not.toHaveTextContent("Needs you");
   // It asked whether the run waits on an open action, by run id.
   const asked = fake.requestsTo("/v1/pending-actions", "GET").map((r) => [r.query.get("run_id"), r.query.get("status")]);
   expect(asked).toContainEqual([runId, "open"]);
@@ -59,7 +59,7 @@ test("a waiting assistant run with an open pending action still waits for a pers
   expect(notice).toHaveAttribute("data-waiting-on", "person");
   expect(within(notice).getByRole("link", { name: "Open the pending action" })).toHaveAttribute("href", `/runs/pending/${actionId}`);
   const status = screen.getByTestId("run-status");
-  expect(within(status).getByText("Waiting for a person")).toBeVisible();
+  expect(within(status).getByText("Needs you")).toBeVisible();
   expect(status).not.toHaveAttribute("data-conversation");
   expect(screen.queryByText("Open the conversation")).toBeNull();
 });
@@ -70,7 +70,7 @@ test("an agent run waiting on an approval links to the card from the top of the 
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   const notice = await screen.findByTestId("run-waiting-on");
   expect(within(notice).getByRole("link", { name: "Open the pending action" })).toHaveAttribute("href", `/runs/pending/${actionId}`);
-  expect(within(screen.getByTestId("run-status")).getByText("Waiting for a person")).toBeVisible();
+  expect(within(screen.getByTestId("run-status")).getByText("Needs you")).toBeVisible();
 });
 
 test("an action raised while the page is open turns the conversation into a wait on a person, and back once answered", async () => {
@@ -110,7 +110,7 @@ test("until the pending-action answer is in, or if it is refused, the run keeps 
   await waitFor(() => expect(fake.requestsTo("/v1/pending-actions", "GET").length).toBeGreaterThan(0));
   // Let the refused answer land and the run poll a few more times: nothing asks again, nothing guesses.
   await new Promise((r) => setTimeout(r, 50));
-  expect(within(status).getByText("Waiting for a person")).toBeVisible();
+  expect(within(status).getByText("Needs you")).toBeVisible();
   expect(status).not.toHaveAttribute("data-conversation");
   expect(screen.queryByTestId("run-waiting-on")).toBeNull();
 });
@@ -127,13 +127,13 @@ test("the runs list labels idle assistant conversations as conversations, and ke
   const row = (id: string) => rows().find((r) => r.getAttribute("data-run-id") === id)!;
   await waitFor(() => expect(within(row(idle.runId)).getByText("Waiting for a message")).toBeVisible());
   expect(within(row(idle.runId)).getByText("Assistant conversation")).toBeVisible();
-  expect(within(row(idle.runId)).queryByText("Waiting for a person")).toBeNull();
+  expect(within(row(idle.runId)).queryByText("Needs you")).toBeNull();
   expect(row(idle.runId).querySelector("[data-run-status]")).toHaveAttribute("data-run-status", "waiting");
 
   // An assistant run with an open card, and an agent run waiting on an approval, both wait on a person.
   await waitFor(() => expect(fake.requestsTo("/v1/pending-actions", "GET").some((r) => r.query.get("run_id") === asking.runId)).toBe(true));
-  expect(within(row(asking.runId)).getByText("Waiting for a person")).toBeVisible();
-  expect(within(row(waiting.runId)).getByText("Waiting for a person")).toBeVisible();
+  expect(within(row(asking.runId)).getByText("Needs you")).toBeVisible();
+  expect(within(row(waiting.runId)).getByText("Needs you")).toBeVisible();
   // The agent run is not asked about: only a waiting assistant run needs the answer.
   expect(fake.requestsTo("/v1/pending-actions", "GET").some((r) => r.query.get("run_id") === waiting.runId)).toBe(false);
 

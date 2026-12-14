@@ -1358,8 +1358,6 @@
       "run_message": "Mensaje",
       "run_no_input": "Vacío, el agente se ejecuta sin datos de entrada.",
       "run_start": "Iniciar la ejecución",
-      "run_started": "La ejecución ha comenzado.",
-      "run_open": "Abrir la ejecución",
       "unpublished_changes": "Publicado, con cambios sin publicar",
       "viewing_published": "Publicado. La versión activa sigue funcionando.",
       "edit_next_version": "Editar la próxima versión"
@@ -1475,7 +1473,7 @@
       "saved": "Pruebas guardadas",
       "edit_to_change": "Edita el agente para agregar o cambiar sus pruebas.",
       "not_run": "Sin ejecutar",
-      "result_pending": "En curso",
+      "result_pending": "Trabajando",
       "result_passed": "Pasó",
       "result_failed": "Falló",
       "edit_named": "Editar {name}",
@@ -1557,14 +1555,14 @@
       "pull_request_branch": "Rama {branch}",
       "tool_failed": "La herramienta falló",
       "agent": "Agente: {name}",
-      "waiting_for_person": "Esperando a una persona.",
+      "waiting_for_person": "Te necesita.",
       "open_pending_action": "Abrir la acción pendiente"
     },
     "event": {
       "run_queued": "En cola",
       "run_starting": "Iniciando",
       "run_started": "Ejecutándose en un entorno aislado",
-      "run_waiting": "Esperando",
+      "run_waiting": "Te necesita",
       "run_resumed": "Continuando",
       "run_succeeded": "Terminó",
       "run_failed": "Falló",
@@ -1634,11 +1632,11 @@
     },
     "status": {
       "queued": "En cola",
-      "starting": "Iniciando",
-      "running": "En curso",
-      "waiting": "En espera",
-      "succeeded": "Completada",
-      "failed": "Fallida",
+      "starting": "Preparando",
+      "running": "Trabajando",
+      "waiting": "Te necesita",
+      "succeeded": "Lista",
+      "failed": "Falló",
       "cancelled": "Cancelada",
       "timed_out": "Tiempo agotado"
     },
@@ -1897,6 +1895,28 @@
     },
     "failure": {
       "at_step": "Falló en el paso {name}."
+    },
+    "live": {
+      "starting": "Iniciando…",
+      "started": "Ejecución iniciada",
+      "slow_start": "El arranque está tardando más de lo habitual.",
+      "elapsed": "{seconds} s",
+      "answer_ready": "Respuesta lista",
+      "answer": "Respuesta",
+      "open_run": "Abrir la ejecución",
+      "status_now": "Estado: {status}",
+      "using_tool": "Usando {tool}…",
+      "thinking": "Pensando…",
+      "supporting": {
+        "queued": "Esperando un hueco libre.",
+        "starting": "Preparando el entorno del agente.",
+        "running": "Trabajando en ello…",
+        "waiting": "Necesita tu aprobación o una respuesta.",
+        "succeeded": "Tardó {duration}.",
+        "failed": "La ejecución no terminó.",
+        "cancelled": "La ejecución se canceló.",
+        "timed_out": "La ejecución alcanzó su límite de tiempo."
+      }
     }
   },
   "operator": {

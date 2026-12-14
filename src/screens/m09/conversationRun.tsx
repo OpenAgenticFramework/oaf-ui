@@ -29,7 +29,7 @@ import type { Run, RunStatus } from "../../api/runs";
 import { useApi } from "../../api/react";
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { useT } from "../../i18n";
-import { STATE_OF } from "./runStatus";
+import { RunStatusBadge } from "./runStatus";
 
 type Conversation = components["schemas"]["Conversation"];
 type Mode = Conversation["mode"];
@@ -130,7 +130,7 @@ export function ConversationAwareBadge({ run, openAction }: { run: { status: Run
   const idle = isConversationRun(run) && run.status === "waiting" && openAction === null;
   return (
     <span data-run-status={run.status} data-conversation={idle ? "idle" : undefined} className="inline-flex">
-      {idle ? <StatusBadge state="waiting" icon={MessageCircle} label={t("runs.conversation.badge")} /> : <StatusBadge state={STATE_OF[run.status]} />}
+      {idle ? <StatusBadge state="waiting" icon={MessageCircle} label={t("runs.conversation.badge")} /> : <RunStatusBadge status={run.status} />}
     </span>
   );
 }

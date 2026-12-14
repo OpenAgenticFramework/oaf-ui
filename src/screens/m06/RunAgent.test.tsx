@@ -10,7 +10,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
-import { FakeApi } from "../../api/fake";
+import { FAKE_RUN_ANSWER, FakeApi } from "../../api/fake";
 import { createQueryClient } from "../../api/react";
 import { provideQueryClient, renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
@@ -31,6 +31,7 @@ const FEED = {
 
 test("an_agent_with_no_declared_input_offers_a_message_and_sends_it_as_the_runs_input", async () => {
   const fake = new FakeApi();
+  fake.liveRunStreams = "full";
   const agent = fake.publishAgent({ name: "Website to CSV" });
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   const user = userEvent.setup();
@@ -39,8 +40,11 @@ test("an_agent_with_no_declared_input_offers_a_message_and_sends_it_as_the_runs_
   expect(fake.requestsTo("/v1/runs", "POST")).toHaveLength(0);
   await user.type(within(dialog).getByLabelText("Message"), "https://news.ycombinator.com");
   await user.click(within(dialog).getByRole("button", { name: "Start the run" }));
-  expect(await screen.findByTestId("run-started")).toHaveTextContent("The run has started.");
-  expect(screen.queryByRole("dialog")).toBeNull();
+  // The dialog stays on the run: its live status, then its answer, where the question was asked.
+  const live = await within(dialog).findByTestId("live-run");
+  await waitFor(() => expect(live.querySelector("[data-run-status]")?.getAttribute("data-run-status")).toBe("succeeded"), { timeout: 8000 });
+  expect(within(live).getByText("Done")).toBeVisible();
+  expect(within(live).getByTestId("run-answer")).toHaveTextContent(FAKE_RUN_ANSWER);
   const [start] = fake.requestsTo("/v1/runs", "POST");
   expect(start.body).toEqual({
     definition: { kind: "agent", id: agent.id, version: 1 },
@@ -48,8 +52,42 @@ test("an_agent_with_no_declared_input_offers_a_message_and_sends_it_as_the_runs_
     test: false,
   });
   expect(start.headers.get("idempotency-key")).toBeTruthy();
-  const link = screen.getByRole("link", { name: "Open the run" });
+  const link = within(live).getByRole("link", { name: "Open the run" });
   expect(link.getAttribute("href")).toMatch(/^\/runs\/run_/);
+  // Closed, the run stays in view on the profile.
+  // The footer's Close (the dialog's own × is named the same).
+  await user.click(within(dialog).getAllByRole("button", { name: "Close" }).at(-1)!);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(within(await screen.findByTestId("run-started")).getByRole("link", { name: "Open the run" })).toHaveAttribute("href", link.getAttribute("href"));
+}, 15_000);
+
+test("while_the_start_is_out_the_dialog_says_starting_and_announces_it", async () => {
+  const fake = new FakeApi();
+  fake.liveRunStreams = "full";
+  const agent = fake.publishAgent({ name: "Slow starter" });
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  fake.on("POST", "/v1/runs", async (req) => {
+    await held;
+    return fake.answerUnheld(req);
+  });
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  const user = userEvent.setup();
+  await user.click(await runButton());
+  const dialog = await screen.findByRole("dialog", { name: "Run Slow starter" });
+  await user.click(within(dialog).getByRole("button", { name: "Start the run" }));
+  // At once, before the service has answered: a busy button, the starting card, and an announcement.
+  expect(await within(dialog).findByRole("button", { name: "Starting…" })).toBeDisabled();
+  const starting = within(dialog).getByTestId("run-starting");
+  expect(starting).toHaveTextContent("Starting…");
+  await waitFor(() => expect(within(starting).getByTestId("run-announce")).toHaveTextContent("Run started"));
+  release();
+  // The id came back: the starting card gives way to the run itself.
+  const live = await within(dialog).findByTestId("live-run");
+  expect(within(dialog).queryByTestId("run-starting")).toBeNull();
+  await waitFor(() => expect(live.querySelector("[data-run-status]")?.getAttribute("data-run-status")).toBe("succeeded"));
+  // Read from the event stream, not by polling the list every second.
+  expect(fake.requestsTo(`${live.getAttribute("data-run-id") ? `/v1/runs/${live.getAttribute("data-run-id")}/events/stream` : ""}`).length).toBeGreaterThanOrEqual(1);
 });
 
 test("an_empty_message_says_the_agent_runs_with_no_input_and_sends_none", async () => {
@@ -65,7 +103,7 @@ test("an_empty_message_says_the_agent_runs_with_no_input_and_sends_none", async 
   expect(field).not.toHaveAccessibleDescription("Empty, the agent runs with no input.");
   await user.clear(field);
   await user.click(within(dialog).getByRole("button", { name: "Start the run" }));
-  expect(await screen.findByTestId("run-started")).toBeVisible();
+  expect(await within(dialog).findByTestId("live-run")).toBeVisible();
   const [start] = fake.requestsTo("/v1/runs", "POST");
   expect(start.body).toEqual({ definition: { kind: "agent", id: agent.id, version: 1 }, test: false });
 });
@@ -85,10 +123,9 @@ test("a_declared_input_is_a_form_that_refuses_to_start_until_its_required_fields
   await user.type(within(dialog).getByLabelText("Topic (required)"), "Licensing");
   await user.type(within(dialog).getByLabelText("How many"), "4");
   await user.click(within(dialog).getByRole("button", { name: "Start the run" }));
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(await within(dialog).findByTestId("live-run")).toBeVisible();
   const [start] = fake.requestsTo("/v1/runs", "POST");
   expect(start.body).toMatchObject({ definition: { kind: "agent", id: agent.id, version: 1 }, input: { topic: "Licensing", count: 4 } });
-  expect(await screen.findByTestId("run-started")).toBeVisible();
 });
 
 test("the_services_refusal_of_an_input_is_shown_in_the_form_by_its_message_key", async () => {

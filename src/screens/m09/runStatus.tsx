@@ -5,9 +5,11 @@
  * A run's status on M16's six-state badge, shared by the run page, the runs list and the agent page's
  * chat and runs tab, so the three cannot disagree about what a status looks like.
  */
+import { CheckCircle2, Clock, Hand, LoaderCircle, OctagonX, TimerOff, XCircle, type LucideIcon } from "lucide-react";
 import type { ApiErrorBody } from "../../api/errors";
 import type { Run, RunStatus } from "../../api/runs";
 import { StatusBadge, type RunNodeState } from "../../ds/patterns/StatusBadge";
+import { useT } from "../../i18n";
 
 /**
  * M09's eight run statuses on M16's six states (6.8).
@@ -29,11 +31,33 @@ export const STATE_OF: Record<RunStatus, RunNodeState> = {
   timed_out: "failed",
 };
 
-/** The badge for one run status, carrying the exact status as `data-run-status`. */
+/**
+ * Each run status's own icon (proposal v1 section 2): the badge keeps M16's six colours, and the icon
+ * and the word say which of the eight it is, so no two statuses that share a colour look alike.
+ */
+const ICON_OF: Record<RunStatus, LucideIcon> = {
+  queued: Clock,
+  starting: LoaderCircle,
+  running: LoaderCircle,
+  waiting: Hand,
+  succeeded: CheckCircle2,
+  failed: XCircle,
+  cancelled: OctagonX,
+  timed_out: TimerOff,
+};
+
+/**
+ * The badge for one run status, carrying the exact status as `data-run-status`.
+ *
+ * The words are the run's own (`runs.status.*`: Queued, Starting, Working, Needs you, Done, Failed,
+ * Cancelled, Timed out; decision 9), not the node states' `status.*`: "Needs you" is the one label
+ * for a run waiting on a person, and a cancelled run says so rather than "Skipped".
+ */
 export function RunStatusBadge({ status }: { status: RunStatus }) {
+  const t = useT();
   return (
     <span data-run-status={status} className="inline-flex">
-      <StatusBadge state={STATE_OF[status]} />
+      <StatusBadge state={STATE_OF[status]} icon={ICON_OF[status]} label={t(`runs.status.${status}`)} />
     </span>
   );
 }

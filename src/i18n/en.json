@@ -1358,8 +1358,6 @@
       "run_message": "Message",
       "run_no_input": "Empty, the agent runs with no input.",
       "run_start": "Start the run",
-      "run_started": "The run has started.",
-      "run_open": "Open the run",
       "unpublished_changes": "Published, with unpublished changes",
       "viewing_published": "Published. The live version keeps serving.",
       "edit_next_version": "Edit next version"
@@ -1475,7 +1473,7 @@
       "saved": "Saved tests",
       "edit_to_change": "Edit the agent to add or change its tests.",
       "not_run": "Not run",
-      "result_pending": "Running",
+      "result_pending": "Working",
       "result_passed": "Passed",
       "result_failed": "Failed",
       "edit_named": "Edit {name}",
@@ -1557,14 +1555,14 @@
       "pull_request_branch": "Branch {branch}",
       "tool_failed": "The tool failed",
       "agent": "Agent: {name}",
-      "waiting_for_person": "Waiting for a person.",
+      "waiting_for_person": "Needs you.",
       "open_pending_action": "Open the pending action"
     },
     "event": {
       "run_queued": "Queued",
       "run_starting": "Starting",
       "run_started": "Running in a sealed box",
-      "run_waiting": "Waiting",
+      "run_waiting": "Needs you",
       "run_resumed": "Carrying on",
       "run_succeeded": "Finished",
       "run_failed": "Failed",
@@ -1635,9 +1633,9 @@
     "status": {
       "queued": "Queued",
       "starting": "Starting",
-      "running": "Running",
-      "waiting": "Waiting",
-      "succeeded": "Succeeded",
+      "running": "Working",
+      "waiting": "Needs you",
+      "succeeded": "Done",
       "failed": "Failed",
       "cancelled": "Cancelled",
       "timed_out": "Timed out"
@@ -1897,6 +1895,28 @@
     },
     "failure": {
       "at_step": "It failed at step {name}."
+    },
+    "live": {
+      "starting": "Starting…",
+      "started": "Run started",
+      "slow_start": "Starting is taking longer than usual.",
+      "elapsed": "{seconds} s",
+      "answer_ready": "Answer ready",
+      "answer": "Answer",
+      "open_run": "Open the run",
+      "status_now": "Status: {status}",
+      "using_tool": "Using {tool}…",
+      "thinking": "Thinking…",
+      "supporting": {
+        "queued": "Waiting for a free slot.",
+        "starting": "Getting the agent ready.",
+        "running": "Working on it…",
+        "waiting": "Needs your approval or an answer.",
+        "succeeded": "Took {duration}.",
+        "failed": "The run did not finish.",
+        "cancelled": "The run was cancelled.",
+        "timed_out": "The run reached its time limit."
+      }
     }
   },
   "operator": {

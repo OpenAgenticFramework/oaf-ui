@@ -44,10 +44,10 @@ test("test_ask_agent_and_see_answer_live", async () => {
   await waitFor(() => expect(status()).toHaveTextContent("Done"));
   watch.stop();
 
-  // The states arrived in the order a run passes through them, with no reload in between. `queued`
-  // and `starting` are both "Waiting" on the six-state badge, which is why the status is recorded
-  // beside the words: the sequence a person sees and the sequence the service reported, together.
-  expect(watch.seen).toEqual(["queued/Waiting", "running/Running", "succeeded/Done"]);
+  // The states arrived in the order a run passes through them, with no reload in between, each in
+  // the run's own words (Queued, Working, Done): the sequence a person sees and the sequence the
+  // service reported, together.
+  expect(watch.seen).toEqual(["queued/Queued", "running/Working", "succeeded/Done"]);
 
   // The timeline kept every step, oldest first, and the answer is on screen.
   const rows = within(screen.getByRole("list", { name: "What happened" })).getAllByRole("listitem");
@@ -124,7 +124,8 @@ test("a page of events answered twice puts each event on the timeline once", asy
     configurable: true,
     value: async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
       const request = input instanceof Request ? input : new Request(input, init);
-      const isEvents = request.url.includes("/events");
+      // The list (`listRunEvents`), not the stream: this run page falls back to it, as the stream is not served here.
+      const isEvents = request.url.includes("/events") && !request.url.includes("/events/stream");
       if (isEvents && previous !== null && !replayed) {
         replayed = true;
         return new Response(previous, { status: 200, headers: { "content-type": "application/json" } });
@@ -397,4 +398,20 @@ test("a diagnostic run offers no 'Ask another question': it asked none", async (
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveAttribute("data-run-status", "succeeded"));
   expect(screen.queryByRole("button", { name: "Ask another question" })).toBeNull();
+});
+
+test("the_run_page_follows_a_run_over_the_event_stream_with_the_same_timeline", async () => {
+  const fake = new FakeApi();
+  fake.liveRunStreams = "full";
+  fake.publishAgent({ name: "Trial agent" });
+  const runId = fake.plantRun();
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"), { timeout: 8000 });
+  const rows = within(screen.getByRole("list", { name: "What happened" })).getAllByRole("listitem");
+  // The same seven events the poll shows, each once.
+  expect(rows).toHaveLength(7);
+  expect(screen.getByText(FAKE_RUN_ANSWER)).toBeVisible();
+  expect(fake.requestsTo(`/v1/runs/${runId}/events/stream`).length).toBeGreaterThanOrEqual(1);
+  // The list was read only to make sure the timeline was whole at the end (StrictMode mounts twice).
+  expect(fake.requestsTo(`/v1/runs/${runId}/events`).length).toBeLessThanOrEqual(4);
 });

@@ -7,7 +7,8 @@
  *
  * - The run is `startAgentTestRun` (oaf-api#491): one test run on a snapshot of the draft frozen now,
  *   through M9 with `test: true`. Its steps are M9's run events, read as the run page reads them
- *   (`usePolledRun`) and drawn by the same trace (`AgentTrace`).
+ *   (`useLiveRun`: the event stream, the poll as the fallback) and drawn by the same trace
+ *   (`AgentTrace`). While the start is out the button says "Starting…" and the starting card shows.
  * - **Examples** are the inputs the person can pick instead of typing: the published version's
  *   examples and the saved tests' inputs.
  * - **Save as test** (`createAgentTestFromRun`) keeps a finished run as a saved test in one click: its
@@ -19,7 +20,7 @@
 import { Play, Save } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
-import { RUN_POLL_MS, usePolledRun } from "../../api/poll";
+import { RUN_POLL_MS, useLiveRun } from "../../api/poll";
 import { useApi } from "../../api/react";
 import { isRunOver } from "../../api/runs";
 import { Button } from "../../ds/components/button";
@@ -28,10 +29,10 @@ import { Field, Form } from "../../ds/components/form";
 import { Textarea } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
-import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { useT } from "../../i18n";
 import { AgentTrace } from "../m09/AgentTrace";
-import { failureOf, STATE_OF } from "../m09/runStatus";
+import { RunActivity, RunStarting } from "../m09/LiveRun";
+import { failureOf, RunStatusBadge } from "../m09/runStatus";
 import { messageOf, useTestsChanged, type AgentTest } from "./agentTests";
 import type { Agent } from "./agents";
 import type { AgentVersion } from "./profile";
@@ -129,11 +130,12 @@ export function TestRunPanel({
             {(p) => <Textarea {...p} rows={3} value={message} onChange={(e) => setMessage(e.target.value)} />}
           </Field>
           {error && <ApiErrorMessage error={error} />}
-          <Button type="submit" className="w-fit" disabled={busy}>
+          <Button type="submit" className="w-fit" disabled={busy} aria-busy={busy}>
             <Play aria-hidden />
-            {runId ? t("agents.tests.run_again") : t("agents.tests.run")}
+            {busy ? t("runs.live.starting") : runId ? t("agents.tests.run_again") : t("agents.tests.run")}
           </Button>
         </Form>
+        {busy && <RunStarting />}
         {runId && <TestRunWatch key={runId} agentId={agent.id} runId={runId} canSave={canSave} pollMs={pollMs} />}
       </DialogContent>
     </Dialog>
@@ -145,12 +147,12 @@ function TestRunWatch({ agentId, runId, canSave, pollMs }: { agentId: string; ru
   const t = useT();
   const client = useApi();
   const changed = useTestsChanged(agentId);
-  const { run, events, error } = usePolledRun(runId, { intervalMs: pollMs });
+  const { run, events, error } = useLiveRun(runId, { intervalMs: pollMs });
   const [saved, setSaved] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState<ApiErrorBody | null>(null);
   const over = run ? isRunOver(run) : false;
-  const failure = run ? failureOf(run) : null;
+  const failure = run ? failureOf(run, events) : null;
   const output = run?.output ?? null;
   const answer = typeof output?.answer === "string" ? output.answer : null;
 
@@ -176,7 +178,8 @@ function TestRunWatch({ agentId, runId, canSave, pollMs }: { agentId: string; ru
     <section aria-label={t("agents.tests.this_run")} className="grid gap-3" data-testid="test-run">
       <div className="flex flex-wrap items-center gap-2 text-sm" role="status" aria-live="polite">
         <span className="text-fg-muted">{t("agents.tests.run_status")}</span>
-        {run && <StatusBadge state={STATE_OF[run.status]} />}
+        {run && <RunStatusBadge status={run.status} />}
+        {run && <RunActivity run={run} events={events} />}
       </div>
       {error && <ApiErrorMessage error={error} />}
       {failure && <ApiErrorMessage error={failure} />}
