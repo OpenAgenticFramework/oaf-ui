@@ -15,7 +15,6 @@
  * use it, and none of its settings or controls (oaf-ui#13 ruling 2). An admin is recognised by
  * `connection.enters_box`, the admin-only M05 action `listRoles` reports for their role.
  */
-import { redirect } from "../../shell/router";
 import { CircleAlert, Plus, RefreshCw, Settings2, Users } from "lucide-react";
 import { Suspense, useState } from "react";
 import { lazyRoute } from "../../lazyRoute";
@@ -28,12 +27,12 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import { Badge } from "../../ds/patterns/Badge";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { useT } from "../../i18n";
+import { Link } from "../../shell/router";
 import { ConnectionsFrame, type ConnectionsSection } from "../connections/ConnectionsFrame";
 import Providers from "../connections/Providers";
-import { ConnectionDetail } from "./ConnectionDetail";
 import { ConnectionSetup } from "./ConnectionSetup";
 import { CONNECTION_MANAGE, ConnectionStatus, When, useMayManage } from "./parts";
-import { useConnectionKinds, useConnections, type Connection } from "./data";
+import { connectionPage, useConnectionKinds, useConnections, type Connection } from "./data";
 import { waitsForRequests } from "./requestRules";
 import Extensions from "./Extensions";
 import McpServers from "./McpServers";
@@ -41,6 +40,8 @@ import OAuthApps from "./OAuthApps";
 
 // Its own chunk, loaded when the section opens (OpenAgenticFramework#598).
 const Apis = lazyRoute(() => import("./Apis"));
+// One connection's page, its own chunk too (oaf-ui#103).
+const ConnectionPage = lazyRoute(() => import("./ConnectionPage"));
 
 
 const SECTION_OF: Record<string, ConnectionsSection> = {
@@ -51,7 +52,11 @@ const SECTION_OF: Record<string, ConnectionsSection> = {
   "/connections/extensions": "extensions",
 };
 
-/** One service connection's page: `/connections/services/<id>` (OpenAgenticFramework#671 slice 1c). */
+/**
+ * One service connection's page: `/connections/services/<id>` (OpenAgenticFramework#671 slice 1c). A
+ * page of its own since oaf-ui#103, with its own heading and a link back to the list; it was a modal
+ * over the list before (decision 20: settings are not a modal).
+ */
 const SERVICE_PAGE = /^\/connections\/services\/([^/]+)$/;
 
 /** The id in a connection page's address; one that does not decode names nothing, and opens nothing. */
@@ -67,12 +72,19 @@ function pageId(segment: string): string | null {
 export default function Connections({ path }: { path: string }) {
   const actions = useMyActions();
   const page = SERVICE_PAGE.exec(path);
-  const section = page ? "services" : (SECTION_OF[path] ?? "providers");
+  if (page) {
+    return (
+      <Suspense fallback={null}>
+        <ConnectionPage key={page[1]} connectionId={pageId(page[1])} />
+      </Suspense>
+    );
+  }
+  const section = SECTION_OF[path] ?? "providers";
   if (section === "providers" || (section === "oauth_apps" && !actions.has("oauth_app.manage"))) return <Providers />;
   return (
     <ConnectionsFrame current={section}>
       <Suspense fallback={null}>
-        {section === "services" && <Services key={page?.[1] ?? ""} openId={page ? pageId(page[1]) : null} />}
+        {section === "services" && <Services />}
         {section === "mcp" && <McpServers />}
         {section === "apis" && <Apis />}
         {section === "oauth_apps" && <OAuthApps />}
@@ -82,19 +94,14 @@ export default function Connections({ path }: { path: string }) {
   );
 }
 
-type Open = { at: "add" } | { at: "detail"; id: string } | { at: "reconnect"; connection: Connection };
+type Open = { at: "add" } | { at: "reconnect"; connection: Connection };
 
-function Services({ openId }: { openId: string | null }) {
+function Services() {
   const t = useT();
   const actions = useMyActions();
   const connections = useConnections();
   const mayManage = useMayManage();
-  // A connection's own address opens its page; closing it goes back to the list's address.
-  const [open, setOpenState] = useState<Open | null>(openId ? { at: "detail", id: openId } : null);
-  const setOpen = (next: Open | null) => {
-    setOpenState(next);
-    if (next === null && openId !== null) redirect("/connections/services");
-  };
+  const [open, setOpen] = useState<Open | null>(null);
   const [notice, setNotice] = useState("");
 
   const finished = (connection: Connection) => {
@@ -160,9 +167,12 @@ function Services({ openId }: { openId: string | null }) {
                         </Button>
                       )}
                       {manage ? (
-                        <Button size="sm" variant="secondary" aria-label={t("connections.services.settings", { name: c.name })} onClick={() => setOpen({ at: "detail", id: c.id })}>
-                          <Settings2 aria-hidden />
-                          {t("connection_limits.row_settings")}
+                        // A link: the settings are the connection's own page, and open in a new tab too.
+                        <Button asChild size="sm" variant="secondary">
+                          <Link href={connectionPage(c.id)} aria-label={t("connections.services.settings", { name: c.name })}>
+                            <Settings2 aria-hidden />
+                            {t("connection_limits.row_settings")}
+                          </Link>
                         </Button>
                       ) : (
                         <Badge tone="neutral" icon={Users}>
@@ -198,16 +208,6 @@ function Services({ openId }: { openId: string | null }) {
             </Suspense>
           </DialogContent>
         </Dialog>
-      )}
-      {open?.at === "detail" && (
-        <ConnectionDetail
-          connectionId={open.id}
-          onClose={() => setOpen(null)}
-          onRemoved={(name) => {
-            setOpen(null);
-            setNotice(t("connections.detail.removed", { name }));
-          }}
-        />
       )}
     </>
   );

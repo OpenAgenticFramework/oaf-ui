@@ -3,12 +3,14 @@
 
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
-import { ConnectionDetail } from "./ConnectionDetail";
+import ConnectionPage from "./ConnectionPage";
 import { ConnectionSetup } from "./ConnectionSetup";
 import Connections from "./Connections";
+import { connectionPage, openSettings, renderConnections } from "./connectionsTesting";
+import { i18n } from "../../i18n";
 
 const KEY = "conn-pasted-secret-4b1d";
 
@@ -181,8 +183,12 @@ test("builder_sees_use_but_not_settings_of_shared_connection", async () => {
   const shared = await screen.findByRole("row", { name: /Team calendar/ });
   expect(within(shared).getByText("Shared with you: you can use it")).toBeVisible();
   expect(within(shared).queryByRole("button")).toBeNull();
-  // Their own connection is theirs to change.
-  expect(within(screen.getByRole("row", { name: /Billing API/ })).getByRole("button", { name: "Settings for Billing API" })).toBeVisible();
+  expect(within(shared).queryByRole("link")).toBeNull();
+  // Their own connection is theirs to change, on its own page.
+  expect(within(screen.getByRole("row", { name: /Billing API/ })).getByRole("link", { name: "Settings for Billing API" })).toHaveAttribute(
+    "href",
+    `/connections/services/${fake.connections.connections.find((c) => c.name === "Billing API")!.id}`,
+  );
   // One shared for use only is never listed: its settings are not theirs to see.
   expect(screen.queryByRole("row", { name: /Finance ledger/ })).toBeNull();
 });
@@ -191,47 +197,41 @@ test("enters_box_switch_hidden_for_builder", async () => {
   const fake = new FakeApi();
   fake.me.role = "builder";
   seed(fake);
-  await renderSignedIn(fake, () => <Connections path="/connections/services" />);
-  const user = userEvent.setup();
-  await user.click(await screen.findByRole("button", { name: "Settings for Office mail" }));
-  const dialog = await screen.findByRole("dialog");
-  await within(dialog).findByRole("heading", { name: "Where its key may be sent" });
-  expect(within(dialog).queryByRole("switch")).toBeNull();
-  expect(within(dialog).queryByText(/Enters the box/)).toBeNull();
+  await renderConnections(fake);
+  const page = await openSettings(userEvent.setup(), "Office mail");
+  await page.findByRole("heading", { name: "Where its key may be sent" });
+  expect(page.queryByRole("switch")).toBeNull();
+  expect(page.queryByText(/Enters the box/)).toBeNull();
 });
 
 test("an admin turns enters-the-box on beside the warning, and only for a kind that can", async () => {
   const fake = new FakeApi();
   seed(fake);
-  await renderSignedIn(fake, () => <Connections path="/connections/services" />);
+  await renderConnections(fake);
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("button", { name: "Settings for Office mail" }));
-  let dialog = await screen.findByRole("dialog");
-  const toggle = await within(dialog).findByRole("switch", { name: "Hand this connection's password to the box" });
+  let page = await openSettings(user, "Office mail");
+  const toggle = await page.findByRole("switch", { name: "Hand this connection's password to the box" });
   expect(toggle).toHaveAccessibleDescription(/can read it until the run ends/);
   await user.click(toggle);
   await waitFor(() => expect(fake.connections.connections.find((c) => c.name === "Office mail")!.enters_box).toBe(true));
-  await user.keyboard("{Escape}");
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await user.click(page.getByRole("link", { name: "All connections" }));
 
-  await user.click(screen.getByRole("button", { name: "Settings for Billing API" }));
-  dialog = await screen.findByRole("dialog");
-  await within(dialog).findByRole("heading", { name: "Where its key may be sent" });
-  expect(within(dialog).queryByRole("switch")).toBeNull();
+  page = await openSettings(user, "Billing API");
+  await page.findByRole("heading", { name: "Where its key may be sent" });
+  expect(page.queryByRole("switch")).toBeNull();
 });
 
 test("the creator changes where the key may be sent, and only that is sent", async () => {
   const fake = new FakeApi();
   fake.me.role = "builder";
   seed(fake);
-  await renderSignedIn(fake, () => <Connections path="/connections/services" />);
+  await renderConnections(fake);
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("button", { name: "Settings for Billing API" }));
-  const dialog = await screen.findByRole("dialog");
-  await user.type(await within(dialog).findByLabelText("Add an address"), "api.billing.example.test");
-  await user.click(within(dialog).getByRole("button", { name: "Add" }));
-  await user.click(within(dialog).getByRole("button", { name: "Save the addresses" }));
-  await within(dialog).findByText("The addresses for Billing API are saved.");
+  const page = await openSettings(user, "Billing API");
+  await user.type(await page.findByLabelText("Add an address"), "api.billing.example.test");
+  await user.click(page.getByRole("button", { name: "Add" }));
+  await user.click(page.getByRole("button", { name: "Save the addresses" }));
+  await page.findByText("The addresses for Billing API are saved.");
   const patch = fake.requests.find((r) => r.method === "PATCH")!;
   expect(patch.body).toEqual({ secret_hosts: ["billing.example.test", "api.billing.example.test"] });
 });
@@ -239,10 +239,9 @@ test("the creator changes where the key may be sent, and only that is sent", asy
 test("while the addresses are being saved nothing can be added or removed, and what the service kept is shown", async () => {
   const fake = new FakeApi();
   const { id } = fake.connections.plant({ name: "Billing API", kind: "http_api_key", secret_hosts: ["billing.example.test"] });
-  await renderSignedIn(fake, () => <Connections path="/connections/services" />);
+  await renderConnections(fake);
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("button", { name: "Settings for Billing API" }));
-  const dialog = within(await screen.findByRole("dialog"));
+  const dialog = await openSettings(user, "Billing API");
   const address = await dialog.findByLabelText("Add an address");
   await user.type(address, "api.billing.example.test");
   await user.click(dialog.getByRole("button", { name: "Add" }));
@@ -285,10 +284,9 @@ test("addresses the service refuses stay on screen, not saved", async () => {
       headers: { "content-type": "application/json" },
     }),
   );
-  await renderSignedIn(fake, () => <Connections path="/connections/services" />);
+  await renderConnections(fake);
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("button", { name: "Settings for Billing API" }));
-  const dialog = within(await screen.findByRole("dialog"));
+  const dialog = await openSettings(user, "Billing API");
   await user.type(await dialog.findByLabelText("Add an address"), "api.billing.example.test");
   await user.click(dialog.getByRole("button", { name: "Add" }));
   await user.click(dialog.getByRole("button", { name: "Save the addresses" }));
@@ -353,9 +351,9 @@ test.each([
       headers: { "content-type": "application/json" },
     }),
   );
-  await renderSignedIn(fake, () => <Connections path="/connections/services" />);
+  await renderConnections(fake);
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("button", { name: "Settings for Billing API" }));
+  await openSettings(user, "Billing API");
   await user.click(await screen.findByRole("button", { name: "Test" }));
   const alert = await screen.findByRole("alert");
   expect(alert).toHaveTextContent("The connection test failed.");
@@ -433,9 +431,9 @@ test("a connection's own Test says when the key was not checked (OpenAgenticFram
   const fake = new FakeApi();
   fake.connections.plant({ name: "Router", kind: "http_bearer", status: "ok", settings: { repository: null, base_url: "https://public.example.test" }, secret_hosts: ["public.example.test"] });
   fake.connections.storedSecrets.set(fake.connections.connections[0].id, { token: "sk-deliberately-wrong-000" });
-  await renderSignedIn(fake, () => <Connections path="/connections/services" />);
+  await renderConnections(fake);
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("button", { name: "Settings for Router" }));
+  await openSettings(user, "Router");
   await user.click(await screen.findByRole("button", { name: "Test" }));
   expect(
     await screen.findByText(
@@ -444,7 +442,7 @@ test("a connection's own Test says when the key was not checked (OpenAgenticFram
   ).toBeVisible();
   expect(screen.queryByText("Router did not accept its stored key.")).toBeNull();
   // The "Working" from an earlier test does not stand beside it.
-  await waitFor(() => expect(within(screen.getByRole("dialog")).queryByText("Working")).toBeNull());
+  await waitFor(() => expect(screen.queryByText("Working")).toBeNull());
   expect(fake.connections.connections[0].status).toBe("untested");
 });
 
@@ -499,8 +497,137 @@ test.each([
 ])("a saved %s connection offers its test: %s", async (kind, offered) => {
   const fake = new FakeApi();
   const { id } = fake.connections.plant({ name: "Planted", kind });
-  await renderSignedIn(fake, () => <ConnectionDetail connectionId={id} onClose={() => {}} onRemoved={() => {}} />);
+  await renderSignedIn(fake, () => <ConnectionPage connectionId={id} />);
   expect(await screen.findByRole("button", { name: "Replace the key" })).toBeVisible();
   expect(screen.queryAllByRole("button", { name: "Test" })).toHaveLength(offered ? 1 : 0);
   expect(screen.queryAllByText("An email account cannot be tested here. The first message it sends will show whether it works.")).toHaveLength(offered ? 0 : 1);
+});
+
+describe("a connection's own page (oaf-ui#103)", () => {
+  test("its address opens a page, not a modal: its own heading and title, and a link back to the list", async () => {
+    const fake = new FakeApi();
+    seed(fake);
+    const billing = fake.connections.connections.find((c) => c.name === "Billing API")!;
+    await renderConnections(fake, `/connections/services/${billing.id}`);
+    const page = await connectionPage("Billing API");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(document.title).toBe("Billing API - OpenAgenticFramework");
+    expect(page.getByText("Web API (API key)")).toBeVisible();
+    for (const block of ["About this connection", "Where its key may be sent", "What it may be used for", "Who may use this", "Remove"]) {
+      expect(page.getByRole("region", { name: block })).toBeVisible();
+    }
+    const back = page.getByRole("link", { name: "All connections" });
+    expect(back).toHaveAttribute("href", "/connections/services");
+    await userEvent.setup().click(back);
+    expect(await screen.findByRole("heading", { level: 1, name: "Connections" })).toBeVisible();
+    expect(window.location.pathname).toBe("/connections/services");
+  });
+
+  test("Settings on a row leads to the page, and the browser's Back returns to the list", async () => {
+    const fake = new FakeApi();
+    seed(fake);
+    await renderConnections(fake);
+    await openSettings(userEvent.setup(), "Office mail");
+    expect(window.location.pathname).toMatch(/^\/connections\/services\/.+/);
+    window.history.back();
+    expect(await screen.findByRole("row", { name: /Office mail/ })).toBeVisible();
+  });
+
+  test("Remove asks first; confirmed, it goes, and the list says so without it", async () => {
+    const fake = new FakeApi();
+    seed(fake);
+    await renderConnections(fake);
+    const user = userEvent.setup();
+    const page = await openSettings(user, "Billing API");
+    await user.click(page.getByRole("button", { name: "Remove this connection" }));
+    let confirm = await screen.findByRole("dialog", { name: "Remove Billing API?" });
+    expect(confirm).toHaveAccessibleDescription("Its stored key is destroyed. Agents and workflows that use it stop working.");
+    await user.click(within(confirm).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(fake.requests.filter((r) => r.method === "DELETE")).toEqual([]);
+
+    await user.click(page.getByRole("button", { name: "Remove this connection" }));
+    confirm = await screen.findByRole("dialog", { name: "Remove Billing API?" });
+    await user.click(within(confirm).getByRole("button", { name: "Remove it" }));
+    expect(await screen.findByText("Billing API is removed.")).toBeVisible();
+    expect(await screen.findByRole("heading", { level: 1, name: "Connections" })).toBeVisible();
+    expect(window.location.pathname).toBe("/connections/services");
+    await waitFor(() => expect(screen.queryByRole("row", { name: /Billing API/ })).toBeNull());
+    expect(fake.connections.connections.some((c) => c.name === "Billing API")).toBe(false);
+    // The removed connection was not asked for again on the way out.
+    const id = fake.requests.find((r) => r.method === "DELETE")!.path;
+    expect(fake.requests.filter((r) => r.method === "GET" && r.path === id)).toHaveLength(1);
+  });
+
+  test("a refused removal is said in the confirmation, which stays open", async () => {
+    const fake = new FakeApi();
+    const { id } = fake.connections.plant({ name: "Billing API", kind: "http_api_key" });
+    fake.failNext("DELETE", `/v1/connections/${id}`, 403, "auth.forbidden");
+    await renderConnections(fake, `/connections/services/${id}`);
+    const user = userEvent.setup();
+    const page = await connectionPage("Billing API");
+    await user.click(page.getByRole("button", { name: "Remove this connection" }));
+    const confirm = await screen.findByRole("dialog", { name: "Remove Billing API?" });
+    await user.click(within(confirm).getByRole("button", { name: "Remove it" }));
+    expect(await within(confirm).findByRole("alert")).toBeVisible();
+    expect(window.location.pathname).toBe(`/connections/services/${id}`);
+  });
+
+  test("a new key is typed in a short dialog over the page, and the page stays", async () => {
+    const fake = new FakeApi();
+    seed(fake);
+    const billing = fake.connections.connections.find((c) => c.name === "Billing API")!;
+    await renderConnections(fake, `/connections/services/${billing.id}`);
+    const user = userEvent.setup();
+    const page = await connectionPage("Billing API");
+    // Needing attention, a new key is the one primary action.
+    await user.click(page.getByRole("button", { name: "Replace the key" }));
+    const dialog = await screen.findByRole("dialog", { name: "Replace the key: Billing API" });
+    await user.type(await within(dialog).findByLabelText("API key"), KEY);
+    await user.click(within(dialog).getByRole("button", { name: "Save the new key" }));
+    await user.click(await within(dialog).findByRole("button", { name: "Test" }));
+    await user.click(await within(dialog).findByRole("button", { name: "Done" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await page.findAllByText("Working")).not.toHaveLength(0);
+    expect(screen.getByRole("heading", { level: 1, name: "Billing API" })).toBeVisible();
+    expect(document.body.textContent).not.toContain(KEY);
+  });
+
+  test("a builder sees a connection shared with them, and none of its controls", async () => {
+    const fake = new FakeApi();
+    fake.me.role = "builder";
+    seed(fake);
+    const shared = fake.connections.connections.find((c) => c.name === "Team calendar")!;
+    await renderConnections(fake, `/connections/services/${shared.id}`);
+    const page = await connectionPage("Team calendar");
+    expect(page.getByRole("region", { name: "Who may use this" })).toBeVisible();
+    expect(page.queryByRole("button", { name: /Remove|Replace|Reconnect|Test/ })).toBeNull();
+    expect(page.queryByRole("region", { name: "Where its key may be sent" })).toBeNull();
+  });
+
+  test.each([
+    ["an id nobody has", "/connections/services/con_missing"],
+    ["an address that does not decode", "/connections/services/%E0%A4%A"],
+  ])("%s says so, with the way back", async (_, path) => {
+    await renderConnections(new FakeApi(), path);
+    expect(await screen.findByRole("heading", { level: 1, name: "Connection not found" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "All connections" })).toHaveAttribute("href", "/connections/services");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  test("the page is in Spanish for a person who reads Spanish", async () => {
+    const fake = new FakeApi();
+    fake.me.language = "es";
+    const { id } = fake.connections.plant({ name: "Facturas", kind: "http_api_key" });
+    await i18n.changeLanguage("es");
+    try {
+      await renderConnections(fake, `/connections/services/${id}`);
+      const page = await connectionPage("Facturas");
+      expect(page.getByRole("link", { name: "Todas las conexiones" })).toBeVisible();
+      expect(page.getByRole("region", { name: "Sobre esta conexión" })).toBeVisible();
+    } finally {
+      await i18n.changeLanguage("en");
+    }
+  });
 });
