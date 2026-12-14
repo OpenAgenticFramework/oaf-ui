@@ -18,9 +18,8 @@ async function openTests(page: Page, query = "&theme=light") {
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
   await page.locator("#main").getByRole("link", { name: "Tested bot" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Tested bot" })).toBeVisible();
-  // Opening a draft takes no lock (oaf-ui#112): Edit takes it.
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await expect(page.getByText(/You're editing this draft/)).toBeVisible();
+  // Opening a draft takes no lock (oaf-ui#112): the first change does (slice C3b), and a draft opens on Edit.
+  await expect(page.getByTestId("autosave-hint")).toBeVisible();
   await openSection(page, "Tests");
 }
 
@@ -52,9 +51,8 @@ test("publish_blocked_then_override_with_reason", async ({ page }) => {
   await dialog.getByLabel("Why publish anyway?").fill("Greeting copy changes next week.");
   await dialog.getByRole("button", { name: "Publish anyway" }).click();
   await expect(dialog).toBeHidden();
-  // Published, the edit ended and the panel is back on Chat: the next version is offered under Edit (OpenAgenticFramework#597).
-  await openSection(page, "Edit");
-  await expect(page.getByRole("button", { name: "Edit next version" })).toBeVisible();
+  // Published: the panel is back on Chat, now with the published version to talk to.
+  await expect(page.getByRole("radiogroup", { name: "Send messages to" }).getByRole("radio", { name: "Published v1" })).toBeChecked();
   const override = await page.evaluate(() => (window as unknown as { __oafPublishOverride(): { reason: string; failing: string[] } }).__oafPublishOverride());
   expect(override.reason).toBe("Greeting copy changes next week.");
   expect(override.failing).toHaveLength(2);

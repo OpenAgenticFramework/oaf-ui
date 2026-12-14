@@ -22,7 +22,7 @@ async function openAgent(page: Page, name: string) {
 
 test("a_draft_saves_input_fields_with_a_default_and_a_two_field_structured_output", async ({ page }) => {
   await openAgent(page, "Star checker");
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  // A draft opens on Edit: the first change takes the lock, and each pause saves.
 
   const input = page.getByTestId("agent-input");
   await input.getByRole("radio", { name: /Input fields/ }).check();
@@ -44,8 +44,7 @@ test("a_draft_saves_input_fields_with_a_default_and_a_two_field_structured_outpu
   await settled(page);
   expect(await axe(page)).toEqual([]);
 
-  await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  await expect(page.getByTestId("save-state")).toHaveText("All changes saved", { timeout: 10_000 });
   const agentId = page.url().split("/agents/")[1];
   const saved = (await page.evaluate((id) => (window as unknown as { __oafAgentOf(id: string): Record<string, unknown> }).__oafAgentOf(id), agentId)) as Record<string, unknown>;
   expect(saved.input_schema).toEqual({ type: "object", properties: { org: { type: "string", default: "SemClone" } }, required: ["org"], additionalProperties: false });
@@ -60,7 +59,7 @@ test("a_draft_saves_input_fields_with_a_default_and_a_two_field_structured_outpu
 
 test("the_run_form_starts_from_the_default_and_the_run_input_shows_it", async ({ page }) => {
   await openAgent(page, "Stars report");
-  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await page.getByRole("button", { name: "Run with the input form", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Run Stars report" });
   await expect(dialog.getByLabel("org (required)")).toHaveValue("SemClone");
   await dialog.getByRole("button", { name: "Start the run" }).click();

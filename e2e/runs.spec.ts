@@ -61,15 +61,15 @@ test("ask_agent_and_see_answer_live", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Digest bot" })).toBeVisible();
 
   await watchRunStates(page);
-  await page.getByRole("button", { name: "Run", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Run Digest bot" });
-  await dialog.getByLabel("Message").fill(QUESTION);
-  await dialog.getByRole("button", { name: "Start the run" }).click();
+  // No input form: the agent is asked from its Chat, one message one run (slice C3b).
+  const chat = page.getByTestId("chat-published");
+  await chat.getByLabel("Your message").fill(QUESTION);
+  await chat.getByRole("button", { name: "Send" }).click();
   // The live card says each state as it comes, recorded by a watcher a reload would have erased.
-  await expect(dialog.getByTestId("live-run").getByText("Done", { exact: true })).toBeVisible({ timeout: 60_000 });
+  const turn = chat.getByTestId("chat-turn");
+  await expect(turn.getByTestId("live-run").getByText("Done", { exact: true })).toBeVisible({ timeout: 60_000 });
   expect(await runStates(page)).toEqual(["queued/Queued", "running/Working", "succeeded/Done"]);
-  await dialog.getByText("Close", { exact: true }).click();
-  await page.getByRole("link", { name: "Open the run" }).click();
+  await turn.getByRole("link", { name: "Open the run" }).click();
 
   // The run page, reached without leaving the document.
   await expect(page.getByRole("heading", { name: /^Run run_/ })).toBeVisible();
