@@ -14,7 +14,7 @@
  * saves it. Read-only (a published workflow, or somebody else's lock) shows the same fields, unchanged.
  * Problems the last save reported for this step are listed at the top, by their M08 text.
  */
-import { X } from "lucide-react";
+import { ArrowLeft, X } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../ds/components/button";
@@ -41,6 +41,11 @@ interface Props {
   editable: boolean;
   onChange(node: WorkflowNode): void;
   onClose(): void;
+  /**
+   * Shown as a view of the workflow page's Edit tab (oaf-ui#114): no box of its own, and the way out is a
+   * back arrow before the title, named by this text ("Back to Edit"), instead of ×.
+   */
+  back?: string;
 }
 
 /** The setting's plain label; a property this catalogue does not know shows its own name. */
@@ -49,7 +54,7 @@ export function settingLabel(t: Translate, exists: (key: string) => boolean, nam
   return exists(key) ? t(key) : name;
 }
 
-export function NodePanel({ node, kind, problems, editable, onChange, onClose }: Props) {
+export function NodePanel({ node, kind, problems, editable, onChange, onClose, back }: Props) {
   const t = useT();
   const id = useId();
   const kindName = kind ? t(kind.label_key) : t("canvas.kind_unknown", { kind: `${node.kind.slug}@${node.kind.version}` });
@@ -59,15 +64,26 @@ export function NodePanel({ node, kind, problems, editable, onChange, onClose }:
   const retry = { ...RETRY_DEFAULTS, ...(node.retry ?? {}) };
 
   return (
-    <section aria-labelledby={`${id}-title`} className="grid content-start gap-4 rounded-lg border border-border bg-surface p-4" data-testid="node-panel">
+    <section
+      aria-labelledby={`${id}-title`}
+      className={back ? "grid content-start gap-4" : "grid content-start gap-4 rounded-lg border border-border bg-surface p-4"}
+      data-testid="node-panel"
+    >
       <div className="flex items-start gap-2">
+        {back && (
+          <Button size="sm" variant="ghost" onClick={onClose} aria-label={back}>
+            <ArrowLeft aria-hidden />
+          </Button>
+        )}
         <NodeKindIcon kind={kind} className="mt-1 size-4 text-fg-muted" />
         <h2 id={`${id}-title`} className="mr-auto min-w-0 text-base font-semibold wrap-anywhere">
           {t("workflows.panel.title", { name: node.id, kind: kindName })}
         </h2>
-        <Button size="sm" variant="ghost" onClick={onClose} aria-label={t("workflows.panel.close")}>
-          <X aria-hidden />
-        </Button>
+        {!back && (
+          <Button size="sm" variant="ghost" onClick={onClose} aria-label={t("workflows.panel.close")}>
+            <X aria-hidden />
+          </Button>
+        )}
       </div>
       <ProblemList problems={problems} />
       {!kind && <p className="text-sm text-fg-muted">{t("workflows.panel.unknown_kind")}</p>}

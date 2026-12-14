@@ -169,6 +169,13 @@ export const AXE_SWEEP_BUDGET_MS = 90_000;
  * person does. A list already open (the choice is remembered) is left open.
  */
 export async function showSteps(page: Page): Promise<void> {
+  // The workflow page (oaf-ui#114): the canvas toolbar's "View as list" switch shows the list instead.
+  const viewAsList = page.getByRole("switch", { name: "View as list" });
+  if (await viewAsList.count()) {
+    await viewAsList.check();
+    await expect(viewAsList).toBeChecked();
+    return;
+  }
   const toggle = page.getByRole("button", { name: /^(Show steps as a list|Hide the list of steps)$/ });
   await expect(toggle).toBeVisible();
   if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();

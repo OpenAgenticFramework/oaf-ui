@@ -38,13 +38,13 @@
  * the graph through `display`, which is where the builder lays out the assistant's new nodes.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, CheckCircle2, CircleAlert, FilePen, LoaderCircle, Pencil } from "lucide-react";
+import { ArrowLeft, FilePen, Pencil } from "lucide-react";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
 import { hasUnpublishedChanges } from "../../api/liveVersion";
 import { useApi, useMe, useMyActions } from "../../api/react";
+import { workflowQuery, type Loaded } from "./workflowQuery";
 import { lazyRoute } from "../../lazyRoute";
 // Export this one workflow (oaf-ui#73): a link to the export screen, with the words it needs.
 const ExportOne = lazyRoute(() => import("../portability/ExportOne"));
@@ -64,6 +64,7 @@ import { LOCK_CODES, useWorkflowEditLock } from "./editLock";
 import { NodePalette } from "./NodePalette";
 import { NodePanel } from "./NodePanel";
 import { RunNow } from "./RunNow";
+import { SaveStatus } from "./SaveStatus";
 import { WorkflowWebhook } from "./WorkflowWebhook";
 import { EdgeMappingPanel } from "./EdgeMappingPanel";
 import type { DraftSync } from "./samples";
@@ -100,29 +101,7 @@ export interface EditorEmbedding {
   display(graph: WorkflowGraph): WorkflowGraph;
 }
 
-export interface Loaded {
-  workflow: Workflow;
-  /** The ETag it came with (revision and lock): what the viewer's poll sends as `If-None-Match`. */
-  etag: string | null;
-}
-
-/**
- * The editor's read of one workflow, as query options: the builder reads the same cache entry (the
- * revision a request was asked at is compared with it), which every save of the editor updates.
- */
-export function workflowQuery(client: ReturnType<typeof useApi>, workflowId: string) {
-  return {
-    queryKey: workflowKey(workflowId),
-    retry: false,
-    queryFn: async (): Promise<Loaded> => {
-      // Never from the browser's cache: a revalidation the service answers 304 for keeps the body
-      // read before, and a test ending moves neither the revision nor the lock (#779).
-      const { data, error, response } = await client.GET("/v1/workflows/{workflow_id}", { params: { path: { workflow_id: workflowId } }, cache: "no-store" });
-      if (!data) throw error;
-      return { workflow: data, etag: response.headers.get("etag") };
-    },
-  };
-}
+export { workflowQuery, type Loaded } from "./workflowQuery";
 
 export default function WorkflowEditor({
   workflowId,
@@ -447,27 +426,6 @@ function DraftEditor(props: {
         embedding={props.embedding}
       />
     </>
-  );
-}
-
-function SaveStatus({ status, error, onReload }: { status: string; error: string | null; onReload(): void }) {
-  const t = useT();
-  const { i18n } = useTranslation();
-  const errorKey = error && i18n.exists(`errors.${error}`) ? `errors.${error}` : error ? error : null;
-  return (
-    <div className="flex flex-wrap items-center gap-3 text-sm" data-testid="save-status" data-status={status}>
-      <p role="status" className="inline-flex items-center gap-1.5 text-fg-muted">
-        {status === "saving" && <LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />}
-        {status === "saved" && <CheckCircle2 aria-hidden className="size-4" />}
-        {status === "error" && <CircleAlert aria-hidden className="size-4 text-danger" />}
-        {status === "error" && errorKey ? t(errorKey) : t(`workflows.editor.status_${status}`)}
-      </p>
-      {error === "workflow.stale_draft" && (
-        <Button size="sm" variant="secondary" onClick={onReload}>
-          {t("workflows.editor.load_newest")}
-        </Button>
-      )}
-    </div>
   );
 }
 

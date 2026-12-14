@@ -13,7 +13,7 @@
  *
  * Below 600 px (`MOBILE_QUERY`) the versions are stacked rows rather than a table (oaf-ui#107): one
  * row per version with its actions under it, so no button is cut off on a phone. Only one of the two
- * is drawn, so each version's actions exist once.
+ * is drawn, so each version's actions exist once. In the workflow page's panel (`list`) they are always rows.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId } from "react";
@@ -33,7 +33,7 @@ import { WORKFLOW_PUBLISH, workflowKey, workflowVersionsKey, type Workflow } fro
 
 const VERSIONS_PAGE = 25;
 
-export function WorkflowVersions({ workflow }: { workflow: Pick<Workflow, "id" | "state" | "published_version"> }) {
+export function WorkflowVersions({ workflow, list = false }: { workflow: Pick<Workflow, "id" | "state" | "published_version">; list?: boolean }) {
   const t = useT();
   const id = useId();
   const { i18n } = useTranslation();
@@ -80,7 +80,8 @@ export function WorkflowVersions({ workflow }: { workflow: Pick<Workflow, "id" |
   };
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
   const items = versions.data?.items;
-  const phone = useMediaQuery(MOBILE_QUERY);
+  // In the workflow page's panel (oaf-ui#114) the versions are always a list: a table does not fit 440 px.
+  const phone = useMediaQuery(MOBILE_QUERY) || list;
   const by = (row: { published_by: string }) => names.data?.get(row.published_by) ?? t("versions.a_member");
   const actionsOf = (version: number) => (
     <div className="flex flex-wrap items-start gap-2">

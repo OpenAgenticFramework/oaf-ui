@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * The workflow page as a canvas page (oaf-ui#114) over `FakeApi`: one right panel whose head is the page header,
+ * tabs Run · Edit · Runs · Versions (Run and Runs for whoever only uses it), the Edit tab's parts and a step
+ * opened as a view of it, the lock taken silently when Edit opens, and somebody else's lock in the head.
+ */
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, expect, test, vi } from "vitest";
+import { FakeApi } from "../../api/fake";
+import type { WorkflowGraph } from "../../ds/canvas/graph";
+import { renderSignedIn } from "../harness";
+import WorkflowPage from "./WorkflowPage";
+
+afterEach(() => window.history.pushState(null, "", "/"));
+vi.setConfig({ testTimeout: 20_000 });
+
+const FAST = { lockRenewMs: 40, lockPollMs: 25, saveDelayMs: 5 };
+
+const sample: WorkflowGraph = {
+  nodes: [
+    { id: "start", kind: { slug: "trigger.manual", version: 1 }, settings: {}, position: { x: 0, y: 0 }, mode: "all_items" },
+    { id: "notify", kind: { slug: "output.message", version: 1 }, settings: { subject: "Order synced" }, position: { x: 280, y: 0 }, mode: "per_item" },
+  ],
+  edges: [{ from_node: "start", from_port: "main", to_node: "notify", to_port: "main" }],
+};
+
+function seed(fake: FakeApi, role: FakeApi["me"]["role"] = "owner") {
+  fake.me.role = role;
+  fake.members.push({ user_id: "usr_2", membership_id: "mem_9", name: "Bruno Díaz", email: "bruno@example.test", role: "builder", language: "es" });
+}
+
+const tabs = () => screen.getAllByRole("tab").map((tab) => tab.textContent?.trim());
+const heading = (name: string) => screen.findByRole("heading", { level: 1, name }, { timeout: 5_000 });
+/** Turns on "View as list", the canvas's keyboard and screen-reader twin. */
+async function asList(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.click(screen.getByRole("switch", { name: "View as list" }));
+  return screen.findByRole("region", { name: `Outline of ${name}` });
+}
+
+test("a draft opens as a canvas page: the panel's head is the h1, four tabs, Edit first, and no palette or back link", async () => {
+  const fake = new FakeApi();
+  seed(fake);
+  const wf = fake.workflows.draft("Intake", sample);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await heading("Intake");
+  expect(tabs()).toEqual(["Run", "Edit", "Runs", "Versions"]);
+  expect(screen.getByRole("tab", { name: "Edit" })).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByText("Draft")).toBeVisible();
+  // The parts of the workflow are the Edit tab's root; the steps are on the canvas.
+  const root = await screen.findByTestId("edit-root");
+  expect(within(root).getByRole("button", { name: /^Tests/ })).toBeVisible();
+  expect(within(root).getByRole("button", { name: /^Settings/ })).toBeVisible();
+  expect(screen.queryByRole("navigation", { name: "Add a step" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "All workflows" })).toBeNull();
+  // The draft is taken on open, and its save state is the head's second row.
+  await waitFor(() => expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "saved"));
+  expect(fake.workflows.locks.get(wf.id)?.holder).toBe(fake.me.user_id);
+});
+
+test("whoever only uses the workflow sees Run and Runs, never asks for the lock, and has no ⋯", async () => {
+  const fake = new FakeApi();
+  seed(fake, "viewer");
+  const wf = fake.workflows.draft("Intake", sample);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await heading("Intake");
+  expect(tabs()).toEqual(["Run", "Runs"]);
+  expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
+  await new Promise((r) => setTimeout(r, 80));
+  expect(fake.requestsTo(`/v1/workflows/${wf.id}/lock`)).toEqual([]);
+});
+
+test("a step opened from the list opens its settings as a view of Edit, and Back to Edit returns to the parts", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  seed(fake);
+  const wf = fake.workflows.draft("Intake", sample);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await heading("Intake");
+  await waitFor(() => expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "saved"));
+  const outline = await asList(user, "Intake");
+  await user.click(within(outline).getByRole("button", { name: "Open step notify" }));
+  const step = await screen.findByTestId("edit-step");
+  const subject = within(step).getByLabelText("Subject");
+  expect(subject).not.toHaveAttribute("readonly");
+  await user.clear(subject);
+  await user.type(subject, "Shipped");
+  await waitFor(() => expect(fake.workflows.saves.get(wf.id)?.at(-1)?.nodes.find((n) => n.id === "notify")?.settings).toEqual({ subject: "Shipped" }));
+  await user.click(within(step).getByRole("button", { name: "Back to Edit" }));
+  expect(await screen.findByTestId("edit-root")).toBeVisible();
+});
+
+test("a published workflow opens on Run with no lock; opening Edit takes it silently and edits the next version", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  seed(fake);
+  const wf = fake.workflows.draft("Order sync", sample);
+  fake.workflows.publishAsSomebody(wf.id);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await heading("Order sync");
+  expect(screen.getByRole("tab", { name: "Run" })).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByTestId("workflow-status")).toHaveTextContent("Published v1");
+  expect(screen.queryByRole("button", { name: /Edit next version/ })).toBeNull();
+  await new Promise((r) => setTimeout(r, 80));
+  expect(fake.requestsTo(`/v1/workflows/${wf.id}/lock`)).toEqual([]);
+
+  await user.click(screen.getByRole("tab", { name: "Edit" }));
+  await waitFor(() => expect(fake.workflows.locks.get(wf.id)?.holder).toBe(fake.me.user_id));
+  expect(await screen.findByText("Editing the next version")).toBeVisible();
+  const outline = await asList(user, "Order sync");
+  await user.click(within(outline).getByRole("button", { name: "Open step notify" }));
+  expect(within(await screen.findByTestId("edit-step")).getByLabelText("Subject")).not.toHaveAttribute("readonly");
+});
+
+test("somebody else's lock is one line in the head with Take over, and Edit says why it is read-only", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  seed(fake);
+  const wf = fake.workflows.draft("Intake", sample);
+  fake.workflows.plantLock(wf.id, "usr_2");
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await heading("Intake");
+  expect(await screen.findByTestId("workflow-lock")).toHaveTextContent("Bruno Díaz is editing");
+  expect(await screen.findByTestId("edit-locked")).toHaveTextContent("Bruno Díaz is editing. You can look");
+  // Their saves are followed while looking.
+  const outline = await asList(user, "Intake");
+  fake.workflows.saveAsHolder(wf.id, { ...sample, nodes: [...sample.nodes, { ...sample.nodes[1], id: "archive" }] });
+  await waitFor(() => expect(within(outline).getByRole("heading", { name: /archive/ })).toBeVisible());
+  await user.click(within(outline).getByRole("button", { name: "Open step notify" }));
+  expect(within(await screen.findByTestId("edit-step")).getByLabelText("Subject")).toHaveAttribute("readonly");
+
+  await user.click(screen.getByRole("button", { name: "Take over" }));
+  await waitFor(() => expect(fake.workflows.locks.get(wf.id)?.holder).toBe(fake.me.user_id));
+  expect(fake.workflows.lockCalls.takeover).toBe(1);
+  await waitFor(() => expect(screen.queryByTestId("workflow-lock")).toBeNull());
+});
+
+test("⋯ carries the actions that are not the primary: Unpublish on a published workflow, Delete apart", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  seed(fake);
+  const wf = fake.workflows.draft("Order sync", sample);
+  fake.workflows.publishAsSomebody(wf.id);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await heading("Order sync");
+  await user.click(screen.getByRole("button", { name: "More actions" }));
+  const items = (await screen.findAllByRole("menuitem")).map((i) => i.textContent);
+  expect(items).toEqual(expect.arrayContaining(["Export", "Copy", "Unpublish", "Delete"]));
+  await user.click(screen.getByRole("menuitem", { name: "Unpublish" }));
+  const dialog = await screen.findByRole("dialog");
+  await user.click(within(dialog).getByRole("button", { name: "Unpublish" }));
+  await waitFor(() => expect(fake.requestsTo(`/v1/workflows/${wf.id}/stop`, "POST")).toHaveLength(1));
+});
