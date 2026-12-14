@@ -22,7 +22,7 @@
  * Undoing a deletion is not offered here: `restoreCurrentTenant` needs the restore session an owner
  * signs in through, which is the sign-in screen's path and not this one's.
  */
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { TENANT_KEY, useApi, useCurrentTenant, useMe, useMyActions, type CurrentTenant } from "../../api/react";
@@ -35,6 +35,7 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
+import { lazyRoute } from "../../lazyRoute";
 import { Link } from "../../shell/router";
 import { NOTIFICATION_SETTINGS_MANAGE } from "../m13/ChatAdapterSettings";
 import { USAGE_READ } from "../m13/Usage";
@@ -43,6 +44,12 @@ import { ModelDefaults } from "../m04/ModelDefaults";
 import { PROVIDER_MANAGE } from "../m15/assistant";
 import { ActWithoutAskingSetting, ASSISTANT_SETTINGS_MANAGE } from "../m15/actWithoutAsking";
 import { ALERT_READ } from "./AlertRules";
+
+/**
+ * Require two-factor for all members (oaf-ui#56). Loaded when this page draws it, with its own
+ * catalogue, so a setting two roles out of five ever see is not in every first page load.
+ */
+const RequireTwoFactor = lazyRoute(() => import("./RequireTwoFactor"));
 
 const DELETE_ACTION = "tenancy.delete";
 /** M04: the model defaults are read with this and changed with `provider.manage`. */
@@ -136,6 +143,13 @@ export default function Workspace() {
       )}
 
       {actions.has(ASSISTANT_SETTINGS_MANAGE) && <ActWithoutAskingSetting />}
+
+      {/* Admins see it; only an owner may change it, which the section itself says. */}
+      {mayInvite(me.role) && (
+        <Suspense fallback={null}>
+          <RequireTwoFactor />
+        </Suspense>
+      )}
 
       {actions.has(DELETE_ACTION) && (
         <section className="grid gap-3 rounded-lg border border-danger bg-surface p-4" aria-labelledby="workspace-danger">

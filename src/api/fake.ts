@@ -121,6 +121,17 @@ const NEEDS_BASE_URL = new Set<string>(["ollama", "openai_compatible"]);
  */
 const FIRST_ADMIN_ALLOWED = new Set<string>(["GET /v1/me", "POST /v1/me/two-factor", "POST /v1/me/two-factor/confirmation", "GET /v1/setup"]);
 
+/**
+ * What a **member** of a workspace that requires two-factor may call before they have enrolled
+ * (oaf-api#122, oaf-ui#56): reading their own profile and the two enrolment calls. `/v1/auth/*` is
+ * handled before this check, so refresh and logout are already past — which is what lets the
+ * enrolment screen offer a way out without enrolling.
+ *
+ * Narrower than `FIRST_ADMIN_ALLOWED` by `getSetupStatus`, which is not an exception of either: it
+ * is answered before any credential is looked at.
+ */
+const ENROLMENT_ALLOWED = new Set<string>(["GET /v1/me", "POST /v1/me/two-factor", "POST /v1/me/two-factor/confirmation"]);
+
 /** One agent's draft as `exportDefinitions` reads it: the fields a definition document carries. */
 function exportableAgent(agent: FakeAgent): ExportableAgent {
   return {
@@ -810,6 +821,16 @@ export class FakeApi {
   lastToken: string | null = null;
   /** Membership ids whose switch or refresh needs a step-up first. */
   readonly stepUpRequired = new Set<string>();
+  /**
+   * The workspaces that require two-factor of every member (`getTenantAuthPolicy`), by **membership
+   * id** — the same key `tenants` uses, so a switch can ask about the workspace being switched into
+   * rather than only about the one the session is in.
+   *
+   * Held as the set of workspaces that require it rather than as a flag on the current one, because
+   * the two behaviours the screens depend on are about *another* workspace: switching into one that
+   * requires it, and a removal refused while the one you are in does.
+   */
+  readonly requireTwoFactor = new Set<string>();
   stepUpDone = false;
   refreshCalls = 0;
   private tokenSeq = 0;
@@ -1682,6 +1703,8 @@ export class FakeApi {
       tenants: this.tenants,
       refreshCookie: this.refreshCookie,
       stepUpDone: this.stepUpDone,
+      // Which workspaces require two-factor is a row, not a process fact, so it outlives a restart.
+      requireTwoFactor: [...this.requireTwoFactor],
       signInOptions: this.signInOptions,
       // The host's own shape: a hidden Docker socket is still hidden after a restart, so the next
       // check in the restored page finds what the one before it found.
@@ -1719,6 +1742,8 @@ export class FakeApi {
     this.tenants = s.tenants;
     this.refreshCookie = s.refreshCookie;
     this.stepUpDone = s.stepUpDone;
+    this.requireTwoFactor.clear();
+    for (const id of (s.requireTwoFactor ?? []) as string[]) this.requireTwoFactor.add(id);
     this.signInOptions = s.signInOptions;
     this.runnerProblems = s.runnerProblems ?? [];
     this.runnerUnavailable = s.runnerUnavailable ?? false;
@@ -2077,6 +2102,14 @@ export class FakeApi {
           if (!this.bearer(req) || !cookie) return errorResponse(401, "auth.unauthenticated");
           const id = (req.body as { membership_id: string }).membership_id;
           if (!this.tenants[id]) return errorResponse(404, "auth.membership_not_found");
+          // Switching into a workspace that requires two-factor (oaf-api#122): the same refusal as
+          // every other call for somebody who has not enrolled, and a step-up for somebody who has
+          // but gave no code in this sign-in. The order matters — an unenrolled person cannot
+          // answer a step-up, so asking them for a code would be a prompt with no way to satisfy it.
+          if (this.requireTwoFactor.has(id)) {
+            if (!this.me.two_factor_enrolled) return errorResponse(403, "auth.two_factor_enrolment_required");
+            if (!this.stepUpDone) return errorResponse(401, "auth.step_up_required");
+          }
           if (this.stepUpRequired.has(id) && !this.stepUpDone) return errorResponse(403, "auth.step_up_required");
           this.me = { ...this.me, membership_id: id };
           return json(this.tokenBody(id));
@@ -2125,6 +2158,14 @@ export class FakeApi {
       return errorResponse(403, "auth.two_factor_enrolment_required");
     }
 
+    // **A member of a workspace that requires two-factor, who has not enrolled** (oaf-api#122). The
+    // same refusal as the first-admin exception and a narrower allowance: no `getSetupStatus`. The
+    // session is good for enrolling and for leaving, and for nothing else — so a shell that read the
+    // workspace or the memberships would be refused, which is exactly what the gate reacts to.
+    if (this.requireTwoFactor.has(membershipId) && !this.me.two_factor_enrolled && !ENROLMENT_ALLOWED.has(`${req.method} ${p}`)) {
+      return errorResponse(403, "auth.two_factor_enrolment_required");
+    }
+
     const setupRoute = this.routeSetup(req, p);
     if (setupRoute) return setupRoute;
 
@@ -2140,6 +2181,20 @@ export class FakeApi {
     if (req.method === "GET" && p === "/v1/me/memberships") return this.listMemberships(req);
     if (req.method === "POST" && p === "/v1/me/workspaces") return this.createMyWorkspace(req);
     if (req.method === "GET" && p === "/v1/tenant") return json(this.tenants[membershipId]);
+    // M01 `getTenantAuthPolicy` / `updateTenantAuthPolicy` (oaf-ui#56). Read by any member, changed
+    // by the owner alone — an admin is refused `auth.forbidden`, which is why the screen shows them
+    // the value and no switch.
+    if (p === "/v1/tenant/auth-policy") {
+      if (req.method === "GET") return json({ require_two_factor: this.requireTwoFactor.has(membershipId) });
+      if (req.method === "PUT") {
+        if (this.me.role !== "owner") return errorResponse(403, "auth.forbidden");
+        const on = (req.body as { require_two_factor: boolean }).require_two_factor;
+        // Nobody's session ends here: the service asks people for a code at their next sign-in.
+        if (on) this.requireTwoFactor.add(membershipId);
+        else this.requireTwoFactor.delete(membershipId);
+        return json({ require_two_factor: on });
+      }
+    }
     if (req.method === "GET" && p === "/v1/roles") {
       return json(Object.entries(ROLE_ACTIONS).map(([role, actions]) => ({ role, actions })));
     }
@@ -2344,6 +2399,21 @@ export class FakeApi {
       // It records the factor's time on the family exactly as a successful step-up does, so
       // `require_operator` passes straight after without a separate step-up (M01 section 2).
       this.stepUpDone = true;
+      return new Response(null, { status: 204 });
+    }
+    // `removeTwoFactor` (oaf-ui#56): a current code, and refused while something requires the
+    // enrolment — the workspace's policy, or being the installation operator (design 6.1). Both
+    // answer `auth.two_factor_required_for_role`, which is why the screens say *why* themselves
+    // rather than leaning on one sentence to cover two reasons.
+    if (call === "DELETE /v1/me/two-factor") {
+      // Nothing to remove. The document does not say what the service answers, and no screen can
+      // reach it: removal is offered only to somebody the profile says is enrolled.
+      if (!this.me.two_factor_enrolled) return errorResponse(404, "request.not_found");
+      if (this.me.is_operator) return errorResponse(409, "auth.two_factor_required_for_role");
+      if (this.requireTwoFactor.has(this.me.membership_id)) return errorResponse(409, "auth.two_factor_required_for_role");
+      const { code } = req.body as { code: string };
+      if (code !== FAKE_STEP_UP_CODE) return errorResponse(400, "auth.second_factor_invalid");
+      this.me = { ...this.me, two_factor_enrolled: false };
       return new Response(null, { status: 204 });
     }
 
