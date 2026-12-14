@@ -9,15 +9,16 @@
  * nobody can hand out a role above their own (`auth.role_too_high`), so the role list offers only
  * those. The refusals are still the service's to make and are shown as it words them.
  *
- * **The link is shown only when the server cannot send email.** That is when the service returns
- * it, and then the admin has to pass it on themselves. It is shown once, with a copy button, because
- * the list never carries it again. Beside it is a one-time code: email cannot confirm the person's
- * address on such a server, so they type the code at their first sign-in instead.
+ * **The link is shown when the server cannot send email, and always to the installation operator.**
+ * That is when the service returns it, to be passed on by hand. It is shown once, with a copy button,
+ * because the list never carries it again. Beside it is a one-time code, which the person types at
+ * their first sign-in when no email can confirm their address.
  *
  * **An invite whose email was not delivered** says so in the list, with the reason the mail server
  * gave (`delivery_error`), and offers **Send again**: the old invite is taken back and a new one sent
  * to the same address and role. On a server with no email that new one comes back as a link and a
- * code to pass on, as any invite does there.
+ * code to pass on, as any invite does there. The operator has the same on every waiting invite, as
+ * **Send new link**: the old link cannot be shown again, so a new one is the way to get it.
  *
  * **Members** lists who is in the workspace, with what an admin may do to anyone ranked no higher
  * than the caller: pick their **role** (`updateMemberRole`, applied as soon as it is picked), **Reset
@@ -179,7 +180,7 @@ function Made({ invitation }: { invitation: Invitation }) {
   const link = new URL(invitation.link, window.location.origin).toString();
   return (
     <div role="status" className="grid gap-2">
-      <p className="text-sm text-fg">{t("settings.people.link_body", { email: invitation.email })}</p>
+      <p className="text-sm text-fg">{t(invitation.sent ? "settings.people.link_mailed" : "settings.people.link_body", { email: invitation.email })}</p>
       <div className="flex flex-wrap items-center gap-2">
         <Input readOnly aria-label={t("settings.people.link_label")} value={link} className="font-mono sm:w-[32rem]" onFocus={(e) => e.target.select()} />
         <Button variant="secondary" onClick={() => void copy(link)}>
@@ -187,7 +188,7 @@ function Made({ invitation }: { invitation: Invitation }) {
           {copied ? t("settings.people.copied") : t("settings.people.copy")}
         </Button>
       </div>
-      {invitation.code && <InviteCode code={invitation.code} />}
+      {invitation.code && <InviteCode code={invitation.code} mailed={invitation.sent === true} />}
       <p className="text-xs text-fg-muted">{t("settings.people.link_once")}</p>
     </div>
   );
@@ -206,8 +207,8 @@ function usePendingInvites() {
   });
 }
 
-/** The one-time code the invited person types at their first sign-in, on a server without email. */
-function InviteCode({ code }: { code: string }) {
+/** The one-time code the invited person types at their first sign-in, when no email confirmed them. */
+function InviteCode({ code, mailed }: { code: string; mailed: boolean }) {
   const t = useT();
   const [copied, copy] = useCopy();
   return (
@@ -219,7 +220,7 @@ function InviteCode({ code }: { code: string }) {
           {copied ? t("settings.people.copied") : t("settings.people.copy_code")}
         </Button>
       </div>
-      <p className="text-sm text-fg">{t("settings.people.code_body")}</p>
+      <p className="text-sm text-fg">{t(mailed ? "settings.people.code_body_mailed" : "settings.people.code_body")}</p>
     </div>
   );
 }
@@ -227,6 +228,7 @@ function InviteCode({ code }: { code: string }) {
 function PendingInvites({ onTakenBack }: { onTakenBack(id: string): void }) {
   const t = useT();
   const client = useApi();
+  const isOperator = useMe().is_operator;
   const queryClient = useQueryClient();
   const [revoking, setRevoking] = useState<Invitation | null>(null);
   const [resending, setResending] = useState<string | null>(null);
@@ -234,7 +236,7 @@ function PendingInvites({ onTakenBack }: { onTakenBack(id: string): void }) {
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const invites = usePendingInvites();
 
-  // Take the undelivered invite back and send a new one to the same address and role.
+  // Take the invite back and send a new one to the same address and role.
   const resend = async (inv: Invitation) => {
     setResending(inv.invitation_id);
     setError(null);
@@ -295,15 +297,15 @@ function PendingInvites({ onTakenBack }: { onTakenBack(id: string): void }) {
                 <TableCell>{t(`settings.people.role_${inv.role}`)}</TableCell>
                 <TableCell>{new Date(inv.expires_at).toLocaleDateString()}</TableCell>
                 <TableCell className="text-right">
-                  {inv.delivery_error && (
+                  {(inv.delivery_error || isOperator) && (
                     <Button
                       variant="secondary"
                       className="mr-2"
                       disabled={resending !== null}
                       onClick={() => void resend(inv)}
-                      aria-label={t("email_delivery.invite.resend_named", { email: inv.email })}
+                      aria-label={t(inv.delivery_error ? "email_delivery.invite.resend_named" : "settings.people.new_link_named", { email: inv.email })}
                     >
-                      {t("email_delivery.invite.resend")}
+                      {t(inv.delivery_error ? "email_delivery.invite.resend" : "settings.people.new_link")}
                     </Button>
                   )}
                   <Button variant="secondary" onClick={() => setRevoking(inv)} aria-label={t("settings.people.revoke_named", { email: inv.email })}>
@@ -315,7 +317,16 @@ function PendingInvites({ onTakenBack }: { onTakenBack(id: string): void }) {
           </TableBody>
         </Table>
       )}
-      {revoking && <ConfirmRevoke invitation={revoking} onTakenBack={onTakenBack} onClose={() => setRevoking(null)} />}
+      {revoking && (
+        <ConfirmRevoke
+          invitation={revoking}
+          onTakenBack={(id) => {
+            onTakenBack(id);
+            setResent((shown) => (shown?.invitation_id === id ? null : shown));
+          }}
+          onClose={() => setRevoking(null)}
+        />
+      )}
     </section>
   );
 }
