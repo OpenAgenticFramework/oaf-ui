@@ -20,7 +20,7 @@
   <header class="oaf-page-header">
     <div class="oaf-page-header__title">
       <h1 class="oaf-h1 oaf-h1--display">Redesign mockups</h1>
-      <p class="oaf-text-body oaf-muted">Flows <em>create an agent</em> and <em>run it</em>. Each screen links to the section of the proposal (<code class="oaf-mono">proposal/v1.md</code>) it illustrates. All in dark (the default theme since v1.5) and in light with <code class="oaf-mono">?theme=light</code> or from the account menu in the drawer; the R4 ones also at 390 px. English is the default language (v1.6); Spanish is the translation.</p>
+      <p class="oaf-text-body oaf-muted">Flows <em>create an agent</em> and <em>run it</em>, and (v1.15) the <a href="#g-workflows">workflow views</a>. Each screen links to the section of the proposal (<code class="oaf-mono">proposal/v1.md</code>) it illustrates. All in dark (the default theme since v1.5) and in light with <code class="oaf-mono">?theme=light</code> or from the account menu in the drawer; the R4 ones also at 390 px. English is the default language (v1.6); Spanish is the translation.</p>
     </div>
   </header>
 
@@ -315,6 +315,121 @@
           <div class="gal-states">
             <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-diagram.html?state=run-trace&amp;level=technical" title="Decision 2 · technical level: Technical details open">run-trace technical</a>
             <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-diagram.html?state=run-trace&amp;theme=light">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+    </ul>
+  </section>
+  <section class="oaf-stack" aria-labelledby="g-workflows">
+    <h2 class="oaf-h2" id="g-workflows">Workflows</h2>
+    <p class="oaf-muted">v1.15: the workflow views designed before they are rebuilt (oaf-ui#106). The agent page’s pattern applied to a workflow: canvas + one right panel. Proposal section <a class="oaf-link" href="../proposal/v1.md">§4.8 Workflows</a>, decisions 21–27. Story: <strong>Weekly newsletter</strong> (Published v3), the workflow that calls Daily news on Mondays.</p>
+    <ul class="oaf-list">
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">W1</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/workflow.html">Workflow page</a> <code class="oaf-mono">workflow.html</code></h3>
+          <p class="oaf-muted">The agent page’s pattern for a workflow (v1.15): the canvas fills the view, ONE right panel open on entry with Run · Edit · Runs · Versions; its head is the page header (name, Published v3 / Draft / Unpublished / Paused, ⋯; row 2 with a draft: save state and Publish, or who holds the lock). On the canvas only the Menu ribbon, “Add step” and “View as list”; no back link, no row of buttons, no palette column · <a class="oaf-link" href="../proposal/v1.md">§4.8, decisions 21–27</a></p>
+          <p class="oaf-text-caption oaf-subtle">Default state: published (panel on Run, the form ready)</p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow.html?state=draft-empty" title="a new workflow: “Add a trigger” on the empty canvas, the panel on Edit, no Publish yet">draft-empty</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow.html?state=draft" title="never published, with steps: Run on Draft only; the “No” output still open with its “+”">draft</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow.html?state=locked" title="Luis Romero is editing: one line in the head with Take over; Edit read-only">locked</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow.html?state=needs-you" title="a run waits at “Email the newsletter”: answered in Run, the canvas marks the path">needs-you</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow.html?state=paused" title="triggers paused: badge, ribbon flag, on the schedule node and a banner in Run">paused</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow.html?drawer=closed" title="panel closed: the ribbon “Run” on the right edge">closed</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow.html?state=paused&amp;drawer=closed" title="closed while paused: the ribbon keeps a “Paused” flag">paused closed</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow.html?theme=light" title="light theme">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">W2</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/workflow-run.html">Run tab</a> <code class="oaf-mono">workflow-run.html</code></h3>
+          <p class="oaf-muted">The workflow’s Chat (decision 21): the entry trigger’s form sent to “Published v3 | Draft” (“Start as” picks another trigger); each run is a card that streams its steps while the canvas marks the path; an approval is answered here, above the form (decision 24). Replaces Run now (dialog + jump to the run page) and Test run · <a class="oaf-link" href="../proposal/v1.md">§4.8, decisions 20, 21, 24</a></p>
+          <p class="oaf-text-caption oaf-subtle">Default state: ready (the form, To: Published v3)</p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-run.html?state=draft" title="target Draft: “To: Draft”, its own border">draft</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-run.html?state=working" title="the run card streams its steps; the edge it is on moves">working</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-run.html?state=needs-you" title="the approval in the dock above the form">needs-you</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-run.html?state=done" title="Done: what was sent, Save as test, Run again">done</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-run.html?state=failed" title="two-layer error, Try again with the same input; the failed edge in red">failed</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-run.html?state=done&amp;theme=light" title="light theme">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">W3</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/workflow-edit.html">Edit tab and Add step</a> <code class="oaf-mono">workflow-edit.html</code></h3>
+          <p class="oaf-muted">Edit beside the canvas (decision 21): a step opens its settings (Esc back to the step), an edge its mapping with previews; Tests with the new test inline (it was a modal); Triggers; Settings autosaved per field (no Save button); Memory. The palette (decision 22): “Add step” on the canvas toolbar and “+” on a step’s open output open the same searchable, grouped menu · <a class="oaf-link" href="../proposal/v1.md">§4.8, decisions 3, 20–23</a></p>
+          <p class="oaf-text-caption oaf-subtle">Default state: step (“Summarize the week” open)</p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-edit.html?state=edge" title="the mapping into “Email the newsletter”">edge</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-edit.html?state=tests" title="saved tests with their last result; “Run” goes to Run on Draft; the new test’s form inline">tests</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-edit.html?state=triggers" title="on and off in one place; Pause triggers is in ⋯">triggers</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-edit.html?state=settings" title="autosaved on leaving a field; a field with a problem is not saved">settings</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-edit.html?state=memory" title="what runs keep, each with the run that wrote it">memory</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-edit.html?state=add-step" title="the toolbar’s Add step menu: search and groups">add-step</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-edit.html?state=add-after" title="the “+” on “Email the newsletter”’s open output">add-after</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-edit.html?theme=light" title="light theme">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">W4</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/workflow-runs.html">Runs tab</a> <code class="oaf-mono">workflow-runs.html</code></h3>
+          <p class="oaf-muted">The runs of this workflow (there was no list anywhere; the API filters by workflow_id): a title draws the run on the canvas with its steps, what was not reached and a link to the run page · <a class="oaf-link" href="../proposal/v1.md">§4.8, decision 21</a></p>
+          <p class="oaf-text-caption oaf-subtle">Default state: list</p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-runs.html?state=run" title="the 10:41 AM run drawn on the canvas">run</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-runs.html?theme=light" title="light theme">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">W5</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/workflow-versions.html">Versions tab</a> <code class="oaf-mono">workflow-versions.html</code></h3>
+          <p class="oaf-muted">The published versions as a list (the old table cut its buttons at 390 px); ⋯ per version: Show on canvas, Compare, Restore as draft, Make live… · <a class="oaf-link" href="../proposal/v1.md">§4.8, decision 21</a></p>
+          <p class="oaf-text-caption oaf-subtle">Default state: list</p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-versions.html?state=menu" title="version 2’s actions">menu</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-versions.html?theme=light" title="light theme">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">W6</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/workflow-builder.html">Build a workflow with the assistant</a> <code class="oaf-mono">workflow-builder.html</code></h3>
+          <p class="oaf-muted">The same canvas and ONE panel, Assistant · Edit · Steps · History, like the agent builder (#101): the last-step line, the conversation, the approval above the composer; Steps with Show on canvas and Undo; every step the assistant added is marked New on the canvas; publishing asks once, in the card · <a class="oaf-link" href="../proposal/v1.md">§3.5, §4.8, decisions 8, 20, 27</a></p>
+          <p class="oaf-text-caption oaf-subtle">Default state: needs-you (publish version 1?)</p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-builder.html?state=building" title="steps appear on the canvas as they are added">building</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-builder.html?state=steps" title="what the assistant did, beside the canvas">steps</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-builder.html?state=history" title="your conversations about this workflow">history</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-builder.html?state=published" title="version 1 published; the schedule is on">published</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-builder.html?theme=light" title="light theme">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">W7</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/workflow-mobile.html">Workflow on a phone (390 px)</a> <code class="oaf-mono">workflow-mobile.html</code></h3>
+          <p class="oaf-muted">The canvas as a list first; the panel is a bottom sheet that starts as its peek (name, status, Publish, “Needs you”); Run’s form, an approval and a step’s settings in the expanded sheet · <a class="oaf-link" href="../proposal/v1.md">§4.8, §7</a></p>
+          <p class="oaf-text-caption oaf-subtle">Default state: dark frames</p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-mobile.html?theme=light" title="light theme">light</a>
           </div>
         </div>
         <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>

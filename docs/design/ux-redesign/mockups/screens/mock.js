@@ -106,6 +106,9 @@
  *                                                (data-edge="active"), the others step back ("dim"); a state's own
  *                                                data-status="selected" mark never moves an edge (v1.10)
  *     .oaf-diagram__slot[data-node="key"]        (v1.9) the node's key in the edge specs below
+ *     data-graph="a>b,b>c,c>d"                   (v1.15, workflow canvas) on .oaf-diagram: the edges ARE this list, each
+ *                                                from a node to a node in the next column, through the bus in the
+ *                                                middle of the gap before the target's column (no agent routing)
  *     data-flow-by-state="s1|s2:a>b,b>c* s3:…"   (v1.9) on .oaf-diagram: the run path in that state, in step order
  *     data-flow="a>b,b>c!"                       (every state): "a>b" taken (static accent), "*" the run is on it now
  *                                                (moving flow), "!" failed at its end (danger, never moves). Edges a
@@ -827,6 +830,21 @@
     };
     // adjacent stages through the bus in the middle of the gap: inputs -> agent, agent -> capabilities (and, in a
     // diagram with fewer than four stages, every pair of neighbours)
+    // v1.15 a workflow canvas names its edges (data-graph="a>b,…"): a step's output to the next step's input
+    const graph = (dg.dataset.graph ?? "").split(",").map((e) => e.trim().split(">")).filter((e) => e.length === 2);
+    if (graph.length) {
+      const at = new Map();
+      cols.forEach((c, ci) => c.forEach((s, si) => at.set(s.dataset.node, [ci, si])));
+      for (const [fk, tk] of graph) {
+        const f = at.get(fk), t = at.get(tk);
+        if (!f || !t || t[0] === 0) continue; // a node hidden in this state draws no edge
+        const ra = rects[f[0]][f[1]], rb = rects[t[0]][t[1]];
+        const bx = (Math.max(...rects[t[0] - 1].map((r) => r.right), ra.right) + Math.min(...rects[t[0]].map((r) => r.left))) / 2;
+        put(cols[f[0]][f[1]], cols[t[0]][t[1]], edgePath(ra.right, ra.cy, bx, rb.left - head, rb.cy, rad), rb.left, rb.cy);
+      }
+      for (const g of [...svg.children]) if (!seen.has(g.dataset.key)) g.remove();
+      return svg;
+    }
     const pairs = cols.length >= 4 ? [0, 1] : cols.map((_, i) => i).slice(0, -1);
     for (const i of pairs) {
       const A = cols[i], B = cols[i + 1];
@@ -1052,7 +1070,8 @@
       if (open !== mb && !e.target.closest(`#${open.getAttribute("aria-controls")}`)) setMenu(open, false);
     if (mb) setMenu(mb, mb.getAttribute("aria-expanded") !== "true");
     const mi = e.target.closest('[role^="menuitem"]:not([aria-disabled="true"])');
-    const owner = mi && document.querySelector(`[aria-controls="${mi.closest('[role="menu"]')?.id}"][aria-expanded="true"]:not([data-mock-static])`);
+    // v1.15: the controlled element may hold a search field and a nested [role=menu] (the Add step menu)
+    const owner = mi && document.querySelector(`[aria-controls="${mi.closest(".oaf-menu")?.id}"][aria-expanded="true"]:not([data-mock-static])`);
     if (owner) {
       setMenu(owner, false);
       owner.focus();
@@ -1086,7 +1105,7 @@
     btn.setAttribute("aria-expanded", String(open));
     if (open) arrive(menu);
     else leave(menu); // v1.7: scales back to its trigger, faster than it came
-    if (open) menu.querySelector('[role^="menuitem"]:not([aria-disabled="true"])')?.focus();
+    if (open) (menu.querySelector('input[type="search"]') ?? menu.querySelector('[role^="menuitem"]:not([aria-disabled="true"])'))?.focus(); // v1.15: a searchable menu starts in its search
   }
   function selectTab(tab, { focus = true } = {}) {
     const list = tab.closest('[role="tablist"]');
