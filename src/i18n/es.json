@@ -2303,26 +2303,8 @@
       "steps_scroll": "Pasos"
     },
     "agent_builder": {
-      "start_title": "Crear un agente",
-      "start_body": "Di qué debe hacer el agente. El asistente lo crea mientras miras, y puedes cambiar cualquier cosa a mano.",
-      "specialisation": "Especialización",
-      "specialisation_hint": "Opcional. Un punto de partida para el tipo de agente que quieres.",
-      "no_specialisation": "Sin especialización",
-      "specialisation_line": "Especialización: {name}",
-      "describe": "¿Qué debe hacer el agente?",
-      "start": "Empezar a crear",
-      "starting": "Empezando…",
-      "not_allowed": "Tu rol no puede crear agentes. Pide a un administrador el rol de creador.",
       "title": "El creador de agentes",
-      "pane_chat": "Conversación con el asistente",
-      "pane_log": "Lo que hizo el asistente",
-      "pane_main": "El agente",
-      "no_agent_yet": "El agente aparece aquí en cuanto el asistente lo crea.",
-      "ask_again_message": "El agente cambió desde que preguntaste. Vuelve a preguntar por la versión que veo ahora.",
-      "next_steps": "Siguientes pasos",
-      "test": "Probar",
-      "run": "Ejecutar",
-      "publish": "Publicar"
+      "ask_again_message": "El agente cambió desde que preguntaste. Vuelve a preguntar por la versión que veo ahora."
     },
     "undo": {
       "ask": "Pedir al asistente que lo cambie",

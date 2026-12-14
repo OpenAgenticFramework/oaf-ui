@@ -134,7 +134,7 @@ export function withoutCardlessAsks(lines: readonly LogLine[], byRule: ReadonlyM
 }
 
 /** The words of a line's tool: the log's own for a test no card was involved in. */
-const lineLabel = (tool: string, t: ReturnType<typeof useT>) => (tool === "ran_test" ? t("builder_words.ran_test") : toolLabel(tool, t));
+export const lineLabel = (tool: string, t: ReturnType<typeof useT>) => (tool === "ran_test" ? t("builder_words.ran_test") : toolLabel(tool, t));
 
 /** `lines` with each run of consecutive calls to the same tool as one group, in order. */
 export function groupLines(lines: readonly LogLine[]): { tool: string; lines: LogLine[] }[] {

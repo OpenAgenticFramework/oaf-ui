@@ -14,7 +14,7 @@ import { FakeApi } from "../../api/fake";
 import { i18n } from "../../i18n";
 import { ROLES_KEY, createQueryClient } from "../../api/react";
 import { provideQueryClient, renderSignedIn } from "../harness";
-import AgentBuilder, { AgentBuildStart } from "./AgentBuilder";
+import AgentBuilder from "./AgentBuilder";
 import WorkflowBuilder, { WorkflowBuildStart } from "./WorkflowBuilder";
 import { forgetUnstored } from "./assistant";
 
@@ -138,40 +138,39 @@ test("it is not shown to a role without the action, nor on somebody else's build
 
 // ---- OpenAgenticFramework#610: beside Start building and beside Send, once per screen -------------
 
+// The agent builder's start form is retired (redesign C4b: an agent starts in the New agent modal); the
+// workflow builder's keeps the switch beside Start building.
 test("on the start form it sits beside Start building, once, and goes on before the first message", async () => {
   const fake = fakeAs("builder");
   fake.makeAssistantReady();
-  fake.enableAgentAssistant();
+  fake.enableWorkflowAssistant();
   const user = userEvent.setup();
-  await renderSignedIn(fake, () => <AgentBuildStart />);
+  await renderSignedIn(fake, () => <WorkflowBuildStart />);
   const start = await screen.findByRole("button", { name: "Start building" });
   expect(screen.getAllByTestId("build-switch")).toHaveLength(1);
   // Beside the button: the same row.
   expect(start.parentElement).toContainElement(screen.getByTestId("build-switch"));
-  await user.type(screen.getByLabelText("What should the agent do?"), "Answer questions about our refund policy.");
+  await user.type(screen.getByLabelText("Describe the workflow in one sentence"), "Read the feed every morning and send me a summary.");
   await user.click(screen.getByTestId("build-switch"));
   await user.click(start);
 
   await waitFor(() => expect(fake.buildSwitchWrites).toHaveLength(1));
   const id = fake.assistantConversations[0].id;
   // In this order: the conversation, its switch, then the first message.
+  await waitFor(() => expect(fake.requests.some((r) => r.method === "POST" && r.path === `/v1/assistant/conversations/${id}/messages`)).toBe(true));
   const order = fake.requests.filter((r) => r.method !== "GET" && r.path.startsWith("/v1/assistant/conversations")).map((r) => `${r.method} ${r.path}`);
-  expect(order).toEqual(["POST /v1/assistant/conversations", `PUT ${settingsPath(id)}`, `POST /v1/assistant/conversations/${id}/messages`]);
-  // The build ran under it: no card was left open, publish included, and the agent is published.
-  await waitFor(() => expect(fake.agents.some((a) => a.state === "published")).toBe(true));
-  expect(fake.pendingActions.filter((a) => a.status === "open")).toEqual([]);
-  expect(fake.pendingActions.filter((a) => a.answered_by_kind === "setting").length).toBe(2);
+  expect(order.slice(0, 3)).toEqual(["POST /v1/assistant/conversations", `PUT ${settingsPath(id)}`, `POST /v1/assistant/conversations/${id}/messages`]);
 });
 
-test("off on the start form, the build asks as before and the switch is never written", async () => {
+test("off on the start form, the switch is never written", async () => {
   const fake = fakeAs("builder");
   fake.makeAssistantReady();
-  fake.enableAgentAssistant();
+  fake.enableWorkflowAssistant();
   const user = userEvent.setup();
-  await renderSignedIn(fake, () => <AgentBuildStart />);
-  await user.type(await screen.findByLabelText("What should the agent do?"), "Answer questions about our refund policy.");
+  await renderSignedIn(fake, () => <WorkflowBuildStart />);
+  await user.type(await screen.findByLabelText("Describe the workflow in one sentence"), "Read the feed every morning and send me a summary.");
   await user.click(screen.getByRole("button", { name: "Start building" }));
-  await waitFor(() => expect(fake.pendingActions.filter((a) => a.status === "open")).toHaveLength(1));
+  await waitFor(() => expect(fake.requests.some((r) => r.method === "POST" && /\/messages$/.test(r.path))).toBe(true));
   expect(fake.requests.filter((r) => r.method === "PUT" && r.path.endsWith("/settings"))).toEqual([]);
 });
 

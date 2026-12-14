@@ -72,7 +72,9 @@ test("Home and both builders show the banner while it is on", async () => {
   expect(await screen.findByTestId("yolo-banner")).toBeVisible();
   home.unmount();
 
-  const agent = await renderSignedIn(fake, () => <AgentBuilder conversationId="asc_none" />);
+  // The agent builder's banner is in its Assistant tab, so it needs a conversation (redesign C4b).
+  const building = fake.plantConversation({ mode: "build_agent" });
+  const agent = await renderSignedIn(fake, () => <AgentBuilder conversationId={building.id} />);
   expect(await screen.findByTestId("yolo-banner")).toBeVisible();
   agent.unmount();
 

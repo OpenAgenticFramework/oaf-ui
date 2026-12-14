@@ -65,7 +65,7 @@ test("a request the run makes shows without a reload, though no tool call comple
   );
   const conversation = (await opened.json()) as { id: string; run_id: string };
   await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={10} pendingPollMs={20} />);
-  expect(await screen.findByText("The agent appears here as soon as the assistant creates it.")).toBeVisible();
+  expect(await screen.findByText("Its diagram appears as soon as the assistant creates the agent, and grows while it works.")).toBeVisible();
   expect(screen.queryByTestId("approval-card")).toBeNull();
 
   fake.plantPendingAction({ run_id: conversation.run_id, created_by_run: conversation.run_id, subject: "Create the agent Invoice reader", tool_id: "agents.create" });

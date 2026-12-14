@@ -2303,26 +2303,8 @@
       "steps_scroll": "Steps"
     },
     "agent_builder": {
-      "start_title": "Build an agent",
-      "start_body": "Say what the agent should do. The assistant builds it while you watch, and you can change anything by hand.",
-      "specialisation": "Specialisation",
-      "specialisation_hint": "Optional. A starting point for the kind of agent you want.",
-      "no_specialisation": "No specialisation",
-      "specialisation_line": "Specialisation: {name}",
-      "describe": "What should the agent do?",
-      "start": "Start building",
-      "starting": "Starting…",
-      "not_allowed": "Your role can't build agents. Ask an admin for the builder role.",
       "title": "The agent builder",
-      "pane_chat": "Conversation with the assistant",
-      "pane_log": "What the assistant did",
-      "pane_main": "The agent",
-      "no_agent_yet": "The agent appears here as soon as the assistant creates it.",
-      "ask_again_message": "The agent changed since you asked. Please ask again for the version I see now.",
-      "next_steps": "Next steps",
-      "test": "Test",
-      "run": "Run",
-      "publish": "Publish"
+      "ask_again_message": "The agent changed since you asked. Please ask again for the version I see now."
     },
     "undo": {
       "ask": "Ask the assistant to change it",
