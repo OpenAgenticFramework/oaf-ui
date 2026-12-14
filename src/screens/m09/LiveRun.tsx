@@ -1,0 +1,211 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * **Run feedback** (proposal v1 sections 4.2 and 4.3): a run never sits silent, from the moment it is
+ * asked for to its answer.
+ *
+ * - `RunStarting` is the card shown **while `POST /v1/runs` is still out**, before there is a run id:
+ *   "Starting…" with a clock, announced once ("Run started"), and after `SLOW_START_MS` the line
+ *   saying the start is slower than usual, announced once too. The wait is the service's (reports/04);
+ *   nothing here pretends a run exists before the service says so, and there is no Cancel yet because
+ *   there is nothing to cancel until the id comes back.
+ * - `RunActivity` is the one line under a run's status: what it is doing now (the tool it is using,
+ *   "Thinking…"), why it is queued, how long it took.
+ * - `LiveRunCard` is a run as it happens, read from the event stream with the poll as the fallback
+ *   (`useLiveRun`): its status, its activity, why it failed, and its answer. A screen reader hears
+ *   status **changes** and "Answer ready", never each event.
+ *
+ * The answer is plain text, line breaks kept: no markdown renderer ships in this build (no dependency
+ * was added for it), so a markdown answer reads as its source.
+ */
+import { LoaderCircle } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import type { ApiErrorBody } from "../../api/errors";
+import { RUN_POLL_MS, useLiveRun } from "../../api/poll";
+import { isRunOver, type Run, type RunEvent } from "../../api/runs";
+import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { StatusBadge } from "../../ds/patterns/StatusBadge";
+import { StructuredValue } from "../../ds/patterns/StructuredValue";
+import { useT } from "../../i18n";
+import { Link } from "../../shell/router";
+import { answerOf, structuredOf } from "./answer";
+import { closedToolStarts, toolRowOf } from "./events";
+import { formatDuration } from "./RunDetails";
+import { failureOf, RunStatusBadge } from "./runStatus";
+
+/** How long a start may take before the card says it is slower than usual (section 4.3). */
+export const SLOW_START_MS = 5000;
+
+/** Whole seconds since `since` (epoch ms), re-rendered every second while `since` is set. */
+function useElapsed(since: number | null): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (since === null) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [since]);
+  return since === null ? 0 : Math.max(0, Math.floor((now - since) / 1000));
+}
+
+/**
+ * Text for a polite live region, given **after** the region is on the page: a region that arrives
+ * holding its text is not announced by every screen reader, so it mounts empty and is filled.
+ */
+function Announce({ text }: { text: string }) {
+  const [said, setSaid] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setSaid(text), 50);
+    return () => clearTimeout(timer);
+  }, [text]);
+  return (
+    <span role="status" aria-live="polite" className="sr-only" data-testid="run-announce">
+      {said}
+    </span>
+  );
+}
+
+/** The card while a start is in flight: no id yet, so no status but "Starting…" and a clock. */
+export function RunStarting({ slowAfterMs = SLOW_START_MS }: { slowAfterMs?: number }) {
+  const t = useT();
+  const [since] = useState(() => Date.now());
+  const seconds = useElapsed(since);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), slowAfterMs);
+    return () => clearTimeout(timer);
+  }, [slowAfterMs]);
+  return (
+    <div data-testid="run-starting" aria-busy="true" className="grid gap-1.5 rounded-lg border border-border bg-surface p-3">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <StatusBadge state="running" icon={LoaderCircle} label={t("runs.live.starting")} />
+        <span className="font-mono text-xs text-fg-muted tabular-nums">{t("runs.live.elapsed", { seconds })}</span>
+      </div>
+      {slow && (
+        <p data-testid="run-slow-start" className="text-sm text-fg-muted">
+          {t("runs.live.slow_start")}
+        </p>
+      )}
+      <Announce text={slow ? t("runs.live.slow_start") : t("runs.live.started")} />
+    </div>
+  );
+}
+
+/** What a running run is doing now: the tool it has open, or thinking, from its latest events. */
+function currentActivity(events: readonly RunEvent[]): { kind: "tool"; tool: string } | { kind: "thinking" } | null {
+  const closed = closedToolStarts(events);
+  for (let i = events.length - 1; i >= 0; i -= 1) {
+    const event = events[i];
+    const tool = toolRowOf(event);
+    if (tool && tool.state === "running" && !closed.has(event.id)) return { kind: "tool", tool: tool.toolId };
+    if (tool) return null;
+    if (event.type === "run.llm_call.started") return { kind: "thinking" };
+    if (event.type === "run.llm_call.completed") return null;
+  }
+  return null;
+}
+
+/** The line under a run's status (proposal section 2, supporting text). */
+export function RunActivity({ run, events }: { run: Run; events: readonly RunEvent[] }) {
+  const t = useT();
+  const { i18n } = useTranslation();
+  let text: string;
+  if (run.status === "running") {
+    const now = currentActivity(events);
+    text = now?.kind === "tool" ? t("runs.live.using_tool", { tool: now.tool }) : now?.kind === "thinking" ? t("runs.live.thinking") : t("runs.live.supporting.running");
+  } else if (run.status === "succeeded") {
+    const took = run.started_at && run.ended_at ? Date.parse(run.ended_at) - Date.parse(run.started_at) : NaN;
+    if (Number.isNaN(took)) return null;
+    text = t("runs.live.supporting.succeeded", { duration: formatDuration(took, i18n.language) });
+  } else if (run.status === "failed") {
+    // Why it failed is the alert's to say, once (section 4.6), not this line's.
+    return null;
+  } else {
+    text = t(`runs.live.supporting.${run.status}`);
+  }
+  return (
+    <span data-testid="run-activity" className="text-sm text-fg-muted">
+      {text}
+    </span>
+  );
+}
+
+/** A run's answer: its text with the line breaks kept, or its structured value. */
+export function RunAnswer({ run, events, focusOnArrival = false }: { run: Run; events: readonly RunEvent[]; focusOnArrival?: boolean }) {
+  const t = useT();
+  const answer = answerOf(run, events);
+  const structured = answer === null ? structuredOf(run, events) : undefined;
+  const ref = useRef<HTMLElement>(null);
+  const shown = answer !== null || structured !== undefined;
+  useEffect(() => {
+    if (shown && focusOnArrival) ref.current?.focus();
+  }, [shown, focusOnArrival]);
+  if (!shown) return null;
+  return (
+    <section ref={ref} tabIndex={-1} aria-label={t("runs.live.answer")} data-testid="run-answer" className="grid gap-1.5 outline-none">
+      <h3 className="text-sm font-medium text-fg">{t("runs.live.answer")}</h3>
+      {answer !== null ? <p className="text-sm whitespace-pre-wrap text-fg">{answer}</p> : <StructuredValue value={structured} label={t("runs.live.answer")} />}
+    </section>
+  );
+}
+
+/**
+ * What a screen reader hears about a run: each status it reaches, once, then "Answer ready".
+ * Events in between are not announced (section 4.2: state changes only).
+ */
+function RunAnnouncer({ run, answered }: { run: Run | undefined; answered: boolean }) {
+  const t = useT();
+  if (!run) return null;
+  const text = answered && run.status === "succeeded" ? t("runs.live.answer_ready") : t("runs.live.status_now", { status: t(`runs.status.${run.status}`) });
+  return <Announce text={text} />;
+}
+
+/**
+ * A run as it happens (section 4.3): status, what it is doing, the clock while it works, why it
+ * failed, the answer when it comes, and the way to the full run page. `onSettled` hears the run once
+ * it has ended, or the read that stopped without an ending.
+ */
+export function LiveRunCard({
+  runId,
+  pollMs = RUN_POLL_MS,
+  onSettled,
+  actions,
+}: {
+  runId: string;
+  pollMs?: number;
+  onSettled?: (run: Run | undefined, error: ApiErrorBody | null) => void;
+  actions?: ReactNode;
+}) {
+  const t = useT();
+  const { run, events, error, stopped, retrying } = useLiveRun(runId, { intervalMs: pollMs });
+  const over = run !== undefined && isRunOver(run);
+  const startedAt = run?.started_at && !over ? Date.parse(run.started_at) : null;
+  const seconds = useElapsed(startedAt !== null && !Number.isNaN(startedAt) ? startedAt : null);
+  const failure = run ? failureOf(run, events) : null;
+  const answered = run !== undefined && answerOf(run, events) !== null;
+  const settled = useRef(false);
+  useEffect(() => {
+    if (!stopped || settled.current) return;
+    settled.current = true;
+    onSettled?.(run, error);
+  }, [stopped, run, error, onSettled]);
+  return (
+    <div data-testid="live-run" data-run-id={runId} aria-busy={!over} className="grid gap-2 rounded-lg border border-border bg-surface p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        {run ? <RunStatusBadge status={run.status} /> : <StatusBadge state="running" icon={LoaderCircle} label={t("runs.live.starting")} />}
+        {run && <RunActivity run={run} events={events} />}
+        {startedAt !== null && <span className="font-mono text-xs text-fg-muted tabular-nums">{t("runs.live.elapsed", { seconds })}</span>}
+        <Link href={`/runs/${encodeURIComponent(runId)}`} className="ml-auto text-sm font-medium text-accent underline-offset-4 hover:underline">
+          {t("runs.live.open_run")}
+        </Link>
+      </div>
+      {retrying && <p className="text-sm text-fg-muted">{t("runs.run.reconnecting")}</p>}
+      {error && <ApiErrorMessage error={error} />}
+      {failure && <ApiErrorMessage error={failure} />}
+      {run && <RunAnswer run={run} events={events} />}
+      {actions}
+      <RunAnnouncer run={run} answered={answered} />
+    </div>
+  );
+}

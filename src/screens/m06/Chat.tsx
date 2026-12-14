@@ -41,6 +41,10 @@
  *   was given, and whether it worked. No message with no text is ever drawn (`chatEntries`).
  * - **A JSON answer reads as structured** (`StructuredValue`, shared with the run page, #601): a
  *   reply that is a JSON object or list shows as fields or a table, with the JSON one click away.
+ * - **A question is answered at once** (proposal v1 section 4.2): the moment it is sent, the person's
+ *   bubble and the starting card (`RunStarting`) appear, while `startRun` is still out; once the run
+ *   has an id, its turn shows the live status and what the agent is doing, read from the event stream
+ *   with the poll as the fallback (`useLiveRun`).
  * - **Somebody else's thread is read-only.** A workspace admin may read every thread of an agent but
  *   write into none but their own (M06 section 2), so the ask box is not offered on one; sending its
  *   key would start a different thread, the admin's own, under the same name.
@@ -52,7 +56,7 @@ import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { newId } from "../../api/ids";
 import { walkPages } from "../../api/paging";
-import { RUN_POLL_MS, usePolledRun } from "../../api/poll";
+import { RUN_POLL_MS, useLiveRun } from "../../api/poll";
 import { isRunOver, topLevelRun, type RunStatus } from "../../api/runs";
 import { useApi, useMe } from "../../api/react";
 import type { Run, Thread, ThreadMessage, ThreadPage } from "../../api/runs";
@@ -64,6 +68,7 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { StructuredValue } from "../../ds/patterns/StructuredValue";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
+import { RunActivity, RunStarting } from "../m09/LiveRun";
 import { RunStatusBadge, failureOf } from "../m09/runStatus";
 import type { Agent } from "./agents";
 import { RUN_INPUT_FIELD } from "./runInput";
@@ -115,7 +120,7 @@ function InFlightTurn({
   onLost: (error: ApiErrorBody | null) => void;
 }) {
   const t = useT();
-  const { run, error, stopped, retrying } = usePolledRun(runId, { intervalMs: pollMs });
+  const { run, events, error, stopped, retrying } = useLiveRun(runId, { intervalMs: pollMs });
   const settled = useRef(false);
   useEffect(() => {
     if (!stopped || settled.current) return;
@@ -127,6 +132,7 @@ function InFlightTurn({
     <li data-testid="chat-in-flight" className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
       <span role="status">{checking || retrying ? t("agents.chat.still_checking") : t("agents.chat.working")}</span>
       {run && <RunStatusBadge status={run.status} />}
+      {run && !checking && !retrying && <RunActivity run={run} events={events} />}
       <Link href={`/runs/${encodeURIComponent(runId)}`} className="inline-flex items-center gap-1 text-accent underline-offset-4 hover:underline">
         {t("agents.chat.open_run")}
         <ExternalLink aria-hidden className="size-3.5" />
@@ -377,6 +383,8 @@ export function Chat({
 
   const [question, setQuestion] = useState("");
   const [sending, setSending] = useState(false);
+  /** What is being sent while `startRun` is out: shown as the person's bubble at once. */
+  const [outgoing, setOutgoing] = useState<string | null>(null);
   /** The turn being worked on; `attempt` restarts its poll, `checking` says a poll was lost. */
   const [inFlight, setInFlight] = useState<{ runId: string; question: string; threadKey: string; attempt: number; checking: boolean } | null>(null);
   const [error, setError] = useState<ApiErrorBody | null>(null);
@@ -422,6 +430,7 @@ export function Chat({
   const send = async () => {
     if (!canAsk || busy || question.trim() === "") return;
     setSending(true);
+    setOutgoing(question);
     setError(null);
     setTurnEnd(null);
     setUnconfirmed(null);
@@ -451,10 +460,12 @@ export function Chat({
       setInFlight({ runId: run.id, question, threadKey, attempt: 0, checking: false });
       // The run opened the thread; read the list so the new conversation can be found by its key.
       void queryClient.invalidateQueries({ queryKey: threadsKey(agent.id) });
+      void queryClient.invalidateQueries({ queryKey: ["runs"] });
     } catch (thrown) {
       setError(asErrorBody(thrown));
     } finally {
       setSending(false);
+      setOutgoing(null);
     }
   };
 
@@ -563,11 +574,19 @@ export function Chat({
       )}
 
       <div className="rounded-lg border border-border bg-surface p-4">
-        {history.length === 0 && inFlight === null ? (
+        {history.length === 0 && inFlight === null && outgoing === null ? (
           <p className="text-sm text-fg-muted">{t("agents.chat.empty")}</p>
         ) : (
           <ol aria-label={t("agents.chat.history")} className="grid gap-3">
             {chatEntries(history).map((entry) => (entry.kind === "steps" ? <StepsLine key={entry.key} steps={entry.steps} /> : <Turn key={entry.key} role={entry.role} text={entry.text} />))}
+            {outgoing !== null && inFlight === null && (
+              <>
+                <Turn role="user" text={outgoing} />
+                <li>
+                  <RunStarting />
+                </li>
+              </>
+            )}
             {inFlight && (
               <>
                 <Turn role="user" text={inFlight.question} />
@@ -626,7 +645,7 @@ export function Chat({
           <Field label={t("agents.chat.message")}>
             {(p) => <Textarea {...p} value={question} disabled={!decided} onChange={(e) => setQuestion(e.target.value)} />}
           </Field>
-          <Button type="submit" className="w-fit" disabled={!decided || busy || question.trim() === ""}>
+          <Button type="submit" className="w-fit" disabled={!decided || busy || question.trim() === ""} aria-busy={sending}>
             <Send aria-hidden />
             {sending ? t("agents.chat.sending") : t("agents.chat.send")}
           </Button>

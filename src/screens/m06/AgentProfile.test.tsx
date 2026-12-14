@@ -380,7 +380,7 @@ test("test_agent_page_a_cancelled_turn_says_nothing_was_added_with_its_status", 
   const ended = await screen.findByTestId("chat-turn-end");
   expect(ended).toHaveTextContent("This turn ended without an answer, so nothing was added to the conversation.");
   expect(ended.querySelector("[data-run-status]")?.getAttribute("data-run-status")).toBe("cancelled");
-  expect(within(ended).getByText("Skipped")).toBeVisible();
+  expect(within(ended).getByText("Cancelled")).toBeVisible();
   expect(history()).toEqual([]);
 });
 

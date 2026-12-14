@@ -5,11 +5,11 @@
  * **The run page** (`/runs/:id`, S8, narrowing oaf-ui#9 and P3-5f): the status, what happened, and the
  * answer.
  *
- * The timeline is built by polling `listRunEvents?after=` and `getRun` once a second through
- * `usePolledRun`, until the run reaches a status it never leaves. The live transport for a run is the
- * event stream (ADR 0015, `useRunEvents`); this screen polls because the stream is not yet routed
- * through the gateway, and it reads the same `<epoch>.<seq>` cursor, so the day it is the screen
- * changes transport without changing what it shows.
+ * The timeline is read from the run's event stream (`GET /v1/runs/{id}/events/stream`, ADR 0015)
+ * through `useLiveRun`, with `getRun` re-read on each `run.run.*` event, until the run reaches a
+ * status it never leaves. When the stream is refused, buffered or stays down, the same hook falls
+ * back to polling `listRunEvents?after=` and `getRun` once a second from the same `<epoch>.<seq>`
+ * position, so the screen changes transport without showing a gap or a row twice.
  *
  * **Everything the person reads comes from a key**: the run's state through `StatusBadge`, each event
  * through `runs.event.*`, and a failure through its code in the catalogue. A tool call is a row with
@@ -33,8 +33,8 @@
 import { ArrowLeft, CircleSlash, ExternalLink, GitPullRequest, Hand, MessageCircle } from "lucide-react";
 import { Suspense } from "react";
 import { useTranslation } from "react-i18next";
-import { RUN_POLL_MS, usePolledRun } from "../../api/poll";
-import { isRunOver, type Run, type RunEvent } from "../../api/runs";
+import { RUN_POLL_MS, useLiveRun } from "../../api/poll";
+import { isRunOver, type Run } from "../../api/runs";
 import { Button } from "../../ds/components/button";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Page, PageHeader } from "../../ds/patterns/Page";
@@ -48,55 +48,20 @@ import { CancelRun } from "./CancelRun";
 import { ranEmpty } from "./emptyOutput";
 import { RunArtifacts } from "./RunArtifacts";
 import { RunDetails } from "./RunDetails";
-import { STATE_OF, failureOf } from "./runStatus";
+import { RunStatusBadge, failureOf } from "./runStatus";
 import { conversationPath, isConversationRun, useConversationOf, useOpenAction } from "./conversationRun";
 import { UsageTotals } from "./UsageTotals";
 import { ExplainButton } from "../m15/ExplainPanel";
+import { answerOf, structuredOf } from "./answer";
 import { closedToolStarts, eventDetail, eventKey, pullRequestOf, quotableCode, toolRowOf } from "./events";
 import { lazyRoute } from "../../lazyRoute";
+
+export { structuredOf };
 
 const WorkflowRunView = lazyRoute(() => import("./WorkflowRunView"));
 // Where a failed run failed and why (OpenAgenticFramework#652), lazily: only a failed run needs it.
 const RunFailureCause = lazyRoute(() => import("./RunFailureCause"));
 
-
-/** The answer a succeeded run produced, from the run's output or the event that carried it. */
-function answerOf(run: Run | undefined, events: RunEvent[]): string | null {
-  const fromRun = (run?.output as { answer?: unknown } | null | undefined)?.answer;
-  if (typeof fromRun === "string" && fromRun !== "") return fromRun;
-  for (const event of [...events].reverse()) {
-    const answer = (event.payload as { answer?: unknown }).answer;
-    if (event.type === "run.output.produced" && typeof answer === "string" && answer !== "") return answer;
-  }
-  return null;
-}
-
-/**
- * The structured answer of an agent with an output schema (OpenAgenticFramework#601): `data` on an
- * output that carries no text `answer`. An agent without a schema answers in text and may put a pull
- * request under `data` beside it, which is not an answer to show as fields.
- */
-export function structuredOf(run: Run | undefined, events: RunEvent[]): unknown {
-  const pick = (output: unknown, interim: boolean): unknown => {
-    if (output === null || typeof output !== "object") return undefined;
-    const { answer, data } = output as { answer?: unknown; data?: unknown };
-    if (typeof answer === "string" && answer !== "") return undefined;
-    if (data === undefined || data === null) return undefined;
-    // A schema-less agent's *interim* output carries only its pull request under `data`, with its
-    // text still to come. Its final output always has the text, so a run's own output with no
-    // `answer` is a schema agent's, whatever its fields are called.
-    if (interim && typeof data === "object" && !Array.isArray(data) && Object.keys(data).length === 1 && "pull_request" in data) return undefined;
-    return data;
-  };
-  const fromRun = pick(run?.output, false);
-  if (fromRun !== undefined) return fromRun;
-  for (const event of [...events].reverse()) {
-    if (event.type !== "run.output.produced") continue;
-    const found = pick(event.payload, true);
-    if (found !== undefined) return found;
-  }
-  return undefined;
-}
 
 /** Where "Ask another question" goes: the agent's chat, opened on this run's thread when it has one. */
 export function askAgainPath(run: Run | undefined): string {
@@ -154,7 +119,7 @@ export default function RunPage({ runId, pollMs = RUN_POLL_MS }: { runId: string
   const { i18n } = useTranslation();
   // `pollMs` is the harness's seam: a browser check and a unit test should exercise this screen's own
   // polling rather than a copy of it, and neither can wait a second a tick.
-  const { run, events, error, stopped, retrying } = usePolledRun(runId, { intervalMs: pollMs });
+  const { run, events, error, stopped, retrying } = useLiveRun(runId, { intervalMs: pollMs });
   const failure = run ? failureOf(run, events) : null;
   const answer = answerOf(run, events);
   // Said beside "Done" once the run has ended: a run can succeed and produce nothing.
@@ -181,7 +146,7 @@ export default function RunPage({ runId, pollMs = RUN_POLL_MS }: { runId: string
                 {idleConversation ? (
                   <StatusBadge state="waiting" icon={MessageCircle} label={t("runs.conversation.badge")} />
                 ) : (
-                  <StatusBadge state={STATE_OF[run.status]} />
+                  <RunStatusBadge status={run.status} />
                 )}
                 {empty && (
                   <span data-testid="run-empty-output">

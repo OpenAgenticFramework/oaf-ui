@@ -928,6 +928,27 @@ export class FakeApi {
    * test lets it go, which is how a test acts on the screen *during* a turn without racing the poll.
    */
   holdRuns = false;
+  /**
+   * Whether `streamRunEvents` serves the runs this fake plays (a run with a `scriptRunEvents` script
+   * is served from the script either way). Off, an unscripted run's stream is refused with 404, as an
+   * install that does not route the stream would; the screens then fall back to the poll.
+   *
+   * - `full`: each frame's `data` is the stored event, as `listRunEvents` answers it.
+   * - `lean`: each frame's `data` is the payload alone, the id the position and the name the type.
+   * - `silent`: the stream opens and says nothing, as one held by a buffering proxy does.
+   *
+   * A served run moves on one step every `streamStepMs`, unless `holdRuns`, and the stream closes
+   * once the run has ended and every event has been sent.
+   */
+  liveRunStreams: false | "full" | "lean" | "silent" = false;
+  streamStepMs = 10;
+  /** The live streams open now, so a test can cut them as a network drop would. */
+  private readonly openLiveStreams = new Set<() => void>();
+
+  /** Cuts every open live stream, as a dropped connection does: the reader sees a network error. */
+  dropLiveStreams(): void {
+    for (const drop of [...this.openLiveStreams]) drop();
+  }
   /** How a run started from now on ends. A test asks for a failure rather than scripting one. */
   runOutcome: FakeRunOutcome = "succeeded";
   /** Runs this fake is playing, by id. */
@@ -5270,8 +5291,81 @@ export class FakeApi {
     return null;
   }
 
+  /** `streamRunEvents` for a run this fake plays (`liveRunStreams`): its events after the cursor, then each as it happens. */
+  private streamLiveRun(state: FakeRunState, req: RecordedRequest, signal: AbortSignal): Response {
+    const mode = this.liveRunStreams;
+    const encoder = new TextEncoder();
+    const headers = { "content-type": "text/event-stream", "cache-control": "no-cache" };
+    if (mode === "silent") {
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          if (signal.aborted) controller.close();
+          else signal.addEventListener("abort", () => controller.close());
+        },
+      });
+      return new Response(body, { status: 200, headers });
+    }
+    const resume = req.headers.get("last-event-id") ?? req.query.get("after");
+    if (resume !== null && !/^[0-9]{1,19}\.[0-9]{1,19}$/.test(resume)) return errorResponse(400, "run.event_cursor_invalid");
+    const [epoch, seq] = resume ? resume.split(".").map(Number) : [state.epoch, 0];
+    let sent = epoch === state.epoch ? seq : 0;
+    // What the stream's own callbacks need of this fake, taken here: `this` there is the stream's.
+    const openStreams = this.openLiveStreams;
+    const stepMs = this.streamStepMs;
+    const advance = () => {
+      if (!this.holdRuns) this.advanceRun(state, state.position + 1);
+    };
+    const ended = () => isRunOver(this.runView(state)) && state.position >= state.script.length;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        let open = true;
+        const close = () => {
+          if (!open) return;
+          open = false;
+          clearInterval(timer);
+          openStreams.delete(drop);
+          controller.close();
+        };
+        const drop = () => {
+          if (!open) return;
+          open = false;
+          clearInterval(timer);
+          openStreams.delete(drop);
+          controller.error(new TypeError("network error"));
+        };
+        openStreams.add(drop);
+        controller.enqueue(encoder.encode("retry: 10\n: keep-alive\n\n"));
+        if (resume && epoch !== state.epoch) controller.enqueue(encoder.encode("event: reset\ndata: {}\n\n"));
+        const flush = () => {
+          for (const e of state.events.filter((x) => x.seq > sent)) {
+            const data = mode === "lean" ? e.payload : e;
+            controller.enqueue(encoder.encode(`id: ${e.epoch}.${e.seq}\nevent: ${e.type}\ndata: ${JSON.stringify(data)}\n\n`));
+            sent = e.seq;
+          }
+        };
+        const step = () => {
+          if (!open) return;
+          advance();
+          flush();
+          if (ended()) close();
+        };
+        flush();
+        timer = setInterval(step, stepMs);
+        if (signal.aborted) close();
+        else signal.addEventListener("abort", close);
+      },
+      cancel() {
+        clearInterval(timer);
+      },
+    });
+    return new Response(body, { status: 200, headers });
+  }
+
   private streamEvents(runId: string, req: RecordedRequest, signal: AbortSignal): Response {
     const script = this.streams.get(runId);
+    const live = this.runs.get(runId);
+    if (!script && live && this.liveRunStreams) return this.streamLiveRun(live, req, signal);
     if (!script) return errorResponse(404, "run.not_found");
     const connection = (this.streamConnections.get(runId) ?? 0) + 1;
     this.streamConnections.set(runId, connection);

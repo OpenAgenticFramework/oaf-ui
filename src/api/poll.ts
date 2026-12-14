@@ -7,15 +7,16 @@
  * The edit-lock viewer's (M16 section 2; ADR 0008 point 3): while someone else holds the lock,
  * re-read the draft every 2–3 s with `If-None-Match`, keep what we have on 304, replace it on 200.
  *
- * And a run's, until the run ends: the events after the cursor we hold, plus the run itself, every
- * second. The live transport for a run is the event stream (`useRunEvents`, ADR 0015); this poll is
- * what the first screens use while the stream is not yet wired through the gateway, and it reads the
- * same cursor so a page can change transport without changing what it shows.
+ * And a run's, until the run ends: the events after the cursor we hold, plus the run itself. Read
+ * from the event stream when the caller asks for it (`useLiveRun`, ADR 0015) and every second
+ * otherwise, or once the stream turns out not to work. Both read the same `<epoch>.<seq>` cursor, so
+ * a view that changes transport half way shows neither a gap nor a row twice.
  */
 import { useEffect, useRef, useState } from "react";
 import { asErrorBody, NetworkUnreachableError, type ApiErrorBody } from "./errors";
 import { useApi } from "./react";
 import { eventCursor, isRunOver, type Run, type RunEvent } from "./runs";
+import { RunEventReader, type RunEvent as StreamedEvent } from "./sse";
 
 export const EDIT_LOCK_POLL_MS = 2500;
 
@@ -108,10 +109,69 @@ export interface PolledRun {
   stopped: boolean;
   /** True while reads are failing and being tried again, so the page can say it is reconnecting. */
   retrying: boolean;
+  /** How the events arrive: the event stream, or the poll (asked for, or fallen back to). */
+  transport: RunTransport;
 }
 
+export type RunTransport = "stream" | "poll";
+
 /** Shared because it is never written to: the state before the first answer, and between runs. */
-const NOTHING_YET: PolledRun = Object.freeze({ run: undefined, events: [], error: null, stopped: false, retrying: false });
+const NOTHING_YET: PolledRun = Object.freeze({ run: undefined, events: [], error: null, stopped: false, retrying: false, transport: "poll" as RunTransport });
+
+/**
+ * While the stream is the transport, how often the run itself is re-read anyway. The stream carries
+ * events, not the run: a `run.run.*` event asks for the run at once, and this is the net under a
+ * status that changed without one.
+ */
+export const STREAM_STATUS_MS = 5000;
+
+/**
+ * How long a stream may be down, or open and silent, before the view falls back to the poll for good.
+ *
+ * The service sends `retry:` as its first bytes and a comment every 15 s, so an open stream that has
+ * delivered nothing at all after this long is being buffered in front of the service; one that has
+ * not reconnected after this long is not coming back soon enough for a person watching it.
+ */
+export const STREAM_FALLBACK_MS = 5000;
+
+/**
+ * One streamed event as the timeline holds it.
+ *
+ * The stream's `data` is the stored event (the same `RunEvent` `listRunEvents` answers) when it says
+ * so; otherwise the event is rebuilt from the frame itself — the id is its position, the frame's name
+ * its type, the data its payload — so a leaner frame still reads as a row in the right place.
+ * Answers `null` for a frame that names no position, which cannot be placed in the run's order.
+ */
+export function streamedRunEvent(frame: StreamedEvent, runId: string): RunEvent | null {
+  const data = frame.data;
+  const object = data !== null && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>) : null;
+  if (
+    object &&
+    typeof object.id === "string" &&
+    typeof object.type === "string" &&
+    Number.isInteger(object.epoch) &&
+    Number.isInteger(object.seq) &&
+    object.payload !== null &&
+    typeof object.payload === "object"
+  )
+    return object as unknown as RunEvent;
+  const at = /^(\d{1,19})\.(\d{1,19})$/.exec(frame.id);
+  if (!at) return null;
+  const payload = object && object.payload !== null && typeof object.payload === "object" ? object.payload : object;
+  return {
+    id: frame.id,
+    run_id: runId,
+    epoch: Number(at[1]),
+    seq: Number(at[2]),
+    type: typeof object?.type === "string" ? object.type : frame.type,
+    time: typeof object?.time === "string" ? object.time : new Date().toISOString(),
+    actor: { kind: "system", id: "m09" },
+    payload: (payload ?? {}) as Record<string, unknown>,
+    schema_version: 1,
+    scope: "tenant",
+    tenant_id: null,
+  };
+}
 
 /**
  * A bound has to be a finite whole number of at least one, or it bounds nothing.
@@ -197,11 +257,25 @@ interface Progress {
  * discarded first mount of a `StrictMode` effect) costs the view nothing, and a restarted effect
  * resumes from what is displayed instead of reading the stream again and doubling every row.
  */
-export function usePolledRun(
-  runId: string,
-  opts: { intervalMs?: number; giveUpAfterMs?: number; maxBackoffMs?: number; timeoutMs?: number; maxPagesPerTick?: number } = {},
-): PolledRun {
+export interface RunReadOptions {
+  intervalMs?: number;
+  giveUpAfterMs?: number;
+  maxBackoffMs?: number;
+  timeoutMs?: number;
+  maxPagesPerTick?: number;
+  /** Read the events from the stream first, with the poll as the fallback (`useLiveRun`). */
+  stream?: boolean;
+  /** While streaming: how often the run is re-read anyway (`STREAM_STATUS_MS`). */
+  streamStatusMs?: number;
+  /** While streaming: how long it may be down or silent before the poll takes over (`STREAM_FALLBACK_MS`). */
+  streamFallbackMs?: number;
+}
+
+export function usePolledRun(runId: string, opts: RunReadOptions = {}): PolledRun {
   const client = useApi();
+  const stream = opts.stream === true;
+  const streamStatusMs = bound(opts.streamStatusMs, STREAM_STATUS_MS);
+  const streamFallbackMs = bound(opts.streamFallbackMs, STREAM_FALLBACK_MS);
   const intervalMs = bound(opts.intervalMs, RUN_POLL_MS);
   const giveUpAfter = bound(opts.giveUpAfterMs, GIVE_UP_AFTER_MS);
   const maxBackoff = bound(opts.maxBackoffMs, MAX_BACKOFF_MS);
@@ -255,6 +329,45 @@ export function usePolledRun(
       return data;
     };
 
+    /**
+     * Puts events on screen and moves the position with them, in one step: what the poll read and
+     * what the stream delivered go through here alike, so the two cannot disagree about what is shown.
+     */
+    const accept = (items: readonly RunEvent[], reset: boolean) => {
+      // `reset`: the stream was rebuilt, so the position we hold names an event of another epoch.
+      // Everything shown came from the old one and none of it is still addressable.
+      const seen = reset ? new Set<string>() : new Set(held.seen);
+      const fresh: RunEvent[] = [];
+      for (const event of items) {
+        // Within the batch as well as across batches: one page answered with the same event twice
+        // is one row, and two rows would also share a React key.
+        if (seen.has(event.id)) continue;
+        seen.add(event.id);
+        fresh.push(event);
+      }
+      // By position, not by the order they were handed over: the timeline is the run's order.
+      fresh.sort((a, b) => a.epoch - b.epoch || a.seq - b.seq);
+      held.seen = seen;
+      if (reset) held.at = null;
+      for (const event of items) {
+        // Only forward, and the furthest rather than the last: a replayed page ending behind where
+        // we are, or a page answered out of order, would otherwise walk the cursor backwards and
+        // the poll would read the same span for ever.
+        if (held.at === null || isAfter(event, held.at)) held.at = { epoch: event.epoch, seq: event.seq };
+      }
+      if (reset || fresh.length)
+        update((s) => {
+          const base = reset ? [] : s.events;
+          const merged = [...base, ...fresh];
+          // Appended when the page carries on from the last row, which is every ordinary answer;
+          // sorted only when it does not, so the timeline is in the run's order even then without
+          // re-sorting a long run's whole stream every second.
+          const last = base.at(-1);
+          const carriesOn = last === undefined || fresh.length === 0 || isAfter(fresh[0], last);
+          return { events: carriesOn ? merged : merged.sort((a, b) => a.epoch - b.epoch || a.seq - b.seq) };
+        });
+    };
+
     /** Pages this tick may still read. Shared by both of its reads, and reset at the top of a tick. */
     let budget = maxPages;
 
@@ -274,42 +387,11 @@ export function usePolledRun(
       while (budget > 0) {
         budget -= 1;
         const batch = await readPage();
-        // `reset`: the stream was rebuilt, so the position we hold names an event of another epoch.
-        // Everything shown came from the old one and none of it is still addressable.
-        const seen = batch.reset ? new Set<string>() : new Set(held.seen);
-        const fresh: RunEvent[] = [];
-        for (const event of batch.items) {
-          // Within the batch as well as across batches: one page answered with the same event twice
-          // is one row, and two rows would also share a React key.
-          if (seen.has(event.id)) continue;
-          seen.add(event.id);
-          fresh.push(event);
-        }
-        // By position, not by the order they were handed over: the timeline is the run's order.
-        fresh.sort((a, b) => a.epoch - b.epoch || a.seq - b.seq);
         // Nothing read after the effect was cancelled is shown, so nothing is recorded as shown
         // either. The answer is unobserved — the caller checks `cancelled` next — and `false` is the
         // honest one: this did not get to the end of the stream.
         if (cancelled) return false;
-        held.seen = seen;
-        if (batch.reset) held.at = null;
-        for (const event of batch.items) {
-          // Only forward, and the furthest rather than the last: a replayed page ending behind where
-          // we are, or a page answered out of order, would otherwise walk the cursor backwards and
-          // the poll would read the same span for ever.
-          if (held.at === null || isAfter(event, held.at)) held.at = { epoch: event.epoch, seq: event.seq };
-        }
-        if (batch.reset || fresh.length)
-          update((s) => {
-            const base = batch.reset ? [] : s.events;
-            const merged = [...base, ...fresh];
-            // Appended when the page carries on from the last row, which is every ordinary answer;
-            // sorted only when it does not, so the timeline is in the run's order even then without
-            // re-sorting a long run's whole stream every second.
-            const last = base.at(-1);
-            const carriesOn = last === undefined || fresh.length === 0 || isAfter(fresh[0], last);
-            return { events: carriesOn ? merged : merged.sort((a, b) => a.epoch - b.epoch || a.seq - b.seq) };
-          });
+        accept(batch.items, batch.reset);
         if (batch.items.length < EVENT_PAGE) return true;
       }
       return false;
@@ -371,14 +453,162 @@ export function usePolledRun(
       if (!cancelled) timer = setTimeout(() => void tick(), delay);
     };
 
-    void tick();
+    // ---- the stream, while it works ------------------------------------------------------------
+    let reader: RunEventReader | null = null;
+    let streamTimer: ReturnType<typeof setTimeout> | undefined;
+    let statusTimer: ReturnType<typeof setTimeout> | undefined;
+    /** One `getRun` at a time; a second ask while one is out is answered by a read after it. */
+    let reading = false;
+    let readAgain = false;
+
+    const stopStream = () => {
+      clearTimeout(streamTimer);
+      clearTimeout(statusTimer);
+      // Let go first: stopping says `closed`, and a reader this view has let go of is not heard.
+      const closing = reader;
+      reader = null;
+      closing?.stop();
+    };
+
+    /**
+     * For good, for this view: the poll carries on from the position the stream reached. Flipping
+     * back and forth would show the person a transport problem twice; one fallback is enough.
+     */
+    const fallBack = () => {
+      if (cancelled || reader === null) return;
+      stopStream();
+      update(() => ({ transport: "poll" }));
+      void tick();
+    };
+
+    /**
+     * The run, re-read while the stream carries the events. **A run that has ended is shown as ended
+     * only once the timeline is whole**: the events after the position the stream reached are read
+     * from the list (`readEvents`, deduplicated as ever) before the status changes and the view stops.
+     */
+    const readStatus = async (): Promise<void> => {
+      if (reading) {
+        readAgain = true;
+        return;
+      }
+      reading = true;
+      clearTimeout(statusTimer);
+      try {
+        const { data: run, error, response } = await client.GET("/v1/runs/{run_id}", {
+          params: { path: { run_id: runId } },
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+        if (run === undefined) throw refusal(error, response);
+        if (cancelled || reader === null) return;
+        if (isRunOver(run)) {
+          stopStream();
+          budget = maxPages;
+          const whole = await readEvents();
+          if (cancelled) return;
+          if (whole) {
+            update(() => ({ run, error: null, stopped: true, retrying: false }));
+          } else {
+            // More events than one read may take: the poll finishes the job from where this left off.
+            update(() => ({ transport: "poll" }));
+            void tick();
+          }
+          return;
+        }
+        update(() => ({ run, error: null }));
+      } catch (thrown) {
+        if (cancelled || reader === null) return;
+        if (!worthRetrying(thrown)) {
+          stopStream();
+          update(() => ({ error: asErrorBody(thrown instanceof Refusal ? thrown.body : thrown), stopped: true, retrying: false }));
+          return;
+        }
+        // Not now: the stream is still the transport, and the next read is a few seconds away.
+      } finally {
+        reading = false;
+      }
+      if (cancelled || reader === null) return;
+      if (readAgain) {
+        readAgain = false;
+        void readStatus();
+        return;
+      }
+      statusTimer = setTimeout(() => void readStatus(), streamStatusMs);
+    };
+
+    const openStream = () => {
+      const opened = new RunEventReader(client, runId, { after: held.at ? eventCursor(held.at) : undefined });
+      reader = opened;
+      let heard = false;
+      opened.onChunk = () => {
+        if (heard) return;
+        heard = true;
+        clearTimeout(streamTimer);
+      };
+      opened.onEvent = (frame) => {
+        if (cancelled || reader !== opened) return;
+        const event = streamedRunEvent(frame, runId);
+        // The stream is in the run's order and resumes after the last id it sent; anything at or
+        // behind the position held is a row already on screen (the backlog a reconnect replays).
+        if (event === null || (held.at !== null && !isAfter(event, held.at))) return;
+        accept([event], false);
+        // A state change is the run's to say: read it now rather than at the next net.
+        if (event.type.startsWith("run.run.")) void readStatus();
+      };
+      opened.onReset = () => {
+        if (cancelled || reader !== opened) return;
+        accept([], true);
+      };
+      opened.onStatus = (status) => {
+        if (cancelled || reader !== opened) return;
+        clearTimeout(streamTimer);
+        if (status === "open") {
+          update(() => ({ retrying: false }));
+          heard = false;
+          // Open and silent: the first bytes the service sends are immediate, so silence is a buffer.
+          streamTimer = setTimeout(() => !heard && fallBack(), streamFallbackMs);
+        } else if (status === "interrupted") {
+          update(() => ({ retrying: true }));
+          streamTimer = setTimeout(fallBack, streamFallbackMs);
+        } else if (status === "closed") {
+          // Refused (the stream is not served here, or not to this caller): the poll says why, if
+          // there is anything to say, with the same reads every other view makes.
+          fallBack();
+        }
+      };
+      update(() => ({ transport: "stream" }));
+      opened.start();
+      // The stream is quiet before its first frame: until it is open, it is not trusted either.
+      streamTimer = setTimeout(() => opened.status !== "open" && fallBack(), streamFallbackMs);
+      void readStatus();
+    };
+
+    if (stream) openStream();
+    else void tick();
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      stopStream();
     };
-  }, [client, runId, intervalMs, giveUpAfter, maxBackoff, timeoutMs, maxPages]);
+  }, [client, runId, intervalMs, giveUpAfter, maxBackoff, timeoutMs, maxPages, stream, streamStatusMs, streamFallbackMs]);
 
   // A different run starts empty rather than showing the last one's timeline for a tick.
   if (state.key !== runId) return NOTHING_YET;
-  return { run: state.run, events: state.events, error: state.error, stopped: state.stopped, retrying: state.retrying };
+  return { run: state.run, events: state.events, error: state.error, stopped: state.stopped, retrying: state.retrying, transport: state.transport };
+}
+
+/**
+ * A run as it happens, **from the event stream** (`GET /v1/runs/{id}/events/stream`, ADR 0015),
+ * with the poll as the automatic fallback.
+ *
+ * - The stream resumes after the position on screen (`?after=` when it opens, `Last-Event-ID` on a
+ *   reconnect); a frame at or behind that position is dropped, so a replayed backlog is no new row.
+ * - The run itself is read when a `run.run.*` event says its state changed, and every
+ *   `STREAM_STATUS_MS` as a net. An ended run is shown as ended once the list has filled in anything
+ *   the stream had not delivered yet.
+ * - **It falls back to the poll, for good**, when the stream is refused (`404`, `401` after a
+ *   refresh, a proxy that does not route it), does not open, opens and stays silent (buffered), or
+ *   stays down longer than `STREAM_FALLBACK_MS`. The poll carries on from the same position.
+ */
+export function useLiveRun(runId: string, opts: Omit<RunReadOptions, "stream"> = {}): PolledRun {
+  return usePolledRun(runId, { ...opts, stream: true });
 }
