@@ -15,8 +15,8 @@
  * their first sign-in when no email can confirm their address.
  *
  * **An invite whose email was not delivered** says so in the list, with the reason the mail server
- * gave (`delivery_error`), and offers **Send again**: the old invite is taken back and a new one sent
- * to the same address and role. On a server with no email that new one comes back as a link and a
+ * gave (`delivery_error`), and offers **Send again**: a new invite goes to the same address and role,
+ * and the old one is taken back. On a server with no email that new one comes back as a link and a
  * code to pass on, as any invite does there. The operator has the same on every waiting invite, as
  * **Send new link**: the old link cannot be shown again, so a new one is the way to get it.
  *
@@ -93,7 +93,7 @@ export default function People({ focusInvite = false }: { focusInvite?: boolean 
       <p className="text-sm text-fg-muted">{t("settings.people.intro")}</p>
       {/* Keyed on the membership, so a link made in one workspace is not left on screen in another. */}
       <InviteForm key={me.membership_id} myRole={me.role as Role} takenBack={takenBack} focus={focusInvite} />
-      <PendingInvites onTakenBack={(id) => setTakenBack((ids) => [...ids, id])} />
+      <PendingInvites key={`pending-${me.membership_id}`} onTakenBack={(id) => setTakenBack((ids) => [...ids, id])} />
       <Members key={`members-${me.membership_id}`} myRole={me.role as Role} myMembership={me.membership_id} />
     </Page>
   );
@@ -236,21 +236,22 @@ function PendingInvites({ onTakenBack }: { onTakenBack(id: string): void }) {
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const invites = usePendingInvites();
 
-  // Take the invite back and send a new one to the same address and role.
+  // Send a new invite to the same address and role, then take the old one back. In that order, so a
+  // refusal leaves the person with the invite they had.
   const resend = async (inv: Invitation) => {
     setResending(inv.invitation_id);
     setError(null);
     setResent(null);
     try {
+      const body = inv.team_ids.length > 0 ? { email: inv.email, role: inv.role, team_ids: inv.team_ids } : { email: inv.email, role: inv.role };
+      const { data, error: notMade } = await client.POST("/v1/invitations", { body });
+      if (!data) throw notMade;
+      setResent(data);
       const { response, error: refused } = await client.DELETE("/v1/invitations/{invitation_id}", {
         params: { path: { invitation_id: inv.invitation_id } },
       });
       if (!response.ok) throw refused;
       onTakenBack(inv.invitation_id);
-      const body = inv.team_ids.length > 0 ? { email: inv.email, role: inv.role, team_ids: inv.team_ids } : { email: inv.email, role: inv.role };
-      const { data, error: notMade } = await client.POST("/v1/invitations", { body });
-      if (!data) throw notMade;
-      setResent(data);
     } catch (thrown) {
       setError(asErrorBody(thrown));
     } finally {

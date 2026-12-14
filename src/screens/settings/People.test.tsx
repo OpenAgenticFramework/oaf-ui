@@ -93,6 +93,20 @@ test("the operator can send a new link to somebody already waiting, and the old 
   await waitFor(() => expect(within(pending).queryByRole("textbox", { name: "Invite link" })).toBeNull());
 });
 
+test("when a new link cannot be made, the invite already out keeps working", async () => {
+  const fake = admin();
+  fake.me = { ...fake.me, is_operator: true };
+  // An owner made it: the caller is an admin, who may not invite owners.
+  fake.invitationRows.push({ invitation_id: "inv_1", email: "nina@example.test", role: "owner", team_ids: [], state: "pending", expires_at: new Date(Date.now() + 86_400_000).toISOString(), token: "tok_inv_1" });
+  await renderSignedIn(fake, () => <People />);
+  const pending = await screen.findByRole("region", { name: "Waiting to join" });
+
+  await userEvent.setup().click(await within(pending).findByRole("button", { name: "Send new link to nina@example.test" }));
+
+  expect(await within(pending).findByRole("alert")).toBeVisible();
+  expect(fake.invitationRows.map((r) => r.state)).toEqual(["pending"]);
+});
+
 test("an admin cannot pick a role above their own", async () => {
   const fake = admin();
   await renderSignedIn(fake, () => <People />);
