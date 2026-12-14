@@ -252,12 +252,17 @@
   --oaf-shell-rail-width: 56px;
   --oaf-shell-float-inset: var(--oaf-space-stack-sm);
   --oaf-shell-tooltip-gap: var(--oaf-space-inline-sm);
+  /* the ribbons (Menu on the left edge, the right panel's on the right) and the × of what each opens share this
+     top, in a control-md row, so open and close sit on one line and both ribbons are level */
+  --oaf-shell-ribbon-top: var(--oaf-space-stack-sm);
+  --oaf-shell-ribbon-room: 112px;
 
   /* component: canvas and its ONE right panel (narrow 440, wide 640, 336 between 960 and 1279 px) */
   --oaf-canvas-drawer-width: 440px;
   --oaf-canvas-drawer-width-wide: 640px;
   --oaf-canvas-panel-width-tight: 336px;
   --oaf-canvas-ribbon-room: 128px;
+  --oaf-canvas-name-min: 96px;
   --oaf-canvas-dot-gap: var(--oaf-space-stack-lg);
   --oaf-canvas-gutter-tight: var(--oaf-space-stack-md);
 }

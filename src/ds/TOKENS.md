@@ -163,6 +163,11 @@ Legacy aliases (existing screens; new code uses the role): `text-xs` = caption, 
   `split` 1280, `prose` 68ch, `toast` 380, `sidebar` 232 (nav drawer), `rail` 56, and the right panel: `panel` 440
   (narrow), `panel-wide` 640, `panel-tight` 336 (960–1279 px). Tailwind's `max-w-sm` … `max-w-7xl` still exist for
   existing screens; new layouts use the names.
+- Ribbons and the right panel (read by `components/layout.css`, see [`LAYOUT.md`](./LAYOUT.md)):
+  `--oaf-shell-ribbon-top` (8, the top of both ribbons and of the × of what each opens, in a `control-md` row),
+  `--oaf-shell-ribbon-room` (112, kept clear for the Menu ribbon), `--oaf-canvas-ribbon-room` (128, for the panel's
+  ribbon), `--oaf-canvas-name-min` (96, the least the panel's h1 keeps beside its badges). `--oaf-sheet-peek` is set at
+  run time by `BottomSheet` (its measured peek).
 - Breakpoints: `tablet:` ≥ 600 px, `desktop:` ≥ 960 px (the redesign's: mobile < 600, tablet < 960, desktop ≥ 960); the
   shell docks its drawer at `lg:` (1024). Tailwind's `sm:`/`md:`/`lg:`/`xl:` still exist.
 

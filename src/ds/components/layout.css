@@ -1,0 +1,325 @@
+/*
+ * The layout primitives (src/ds/LAYOUT.md): Ribbon, RightPanel + PanelHeader, BottomSheet, NavDrawer.
+ * Plain CSS on semantic and component tokens (TOKENS.md rule 2). Motion follows the action (decision 17):
+ * the panel and its ribbon move along the right edge, the drawer and the Menu ribbon along the left edge,
+ * the sheet up and down. Only `translate` and `opacity` animate; exit is faster than enter; every duration
+ * token is 0 under prefers-reduced-motion and the rule at the end removes the transitions outright.
+ */
+
+/* ---------- Ribbon: a tab attached to an edge, at the same top as the × of what it opens */
+.oaf-ribbon {
+  position: absolute;
+  z-index: var(--oaf-z-header);
+  inset-block-start: var(--oaf-shell-ribbon-top);
+  display: inline-grid;
+  justify-items: start;
+  min-width: var(--oaf-size-target-min);
+  background: var(--oaf-color-bg-surface);
+  color: var(--oaf-color-fg);
+  border: var(--oaf-border-width) solid var(--oaf-color-border-strong);
+  box-shadow: var(--oaf-shadow-popover);
+  font: inherit;
+  font-size: var(--oaf-text-ui-size);
+  line-height: var(--oaf-text-ui-line);
+  font-weight: var(--oaf-font-weight-medium);
+  text-align: start;
+  cursor: pointer;
+  /* arrives after half its container's exit, travelling with it */
+  transition:
+    translate var(--oaf-motion-duration-enter) var(--oaf-motion-ease-out) calc(var(--oaf-motion-duration-exit) / 2),
+    opacity var(--oaf-motion-duration-enter) var(--oaf-motion-ease-out) calc(var(--oaf-motion-duration-exit) / 2),
+    visibility 0s;
+}
+.oaf-ribbon:hover { background: var(--oaf-color-bg-hover); }
+.oaf-ribbon[data-side="left"] {
+  inset-inline-start: 0;
+  max-width: calc(var(--oaf-shell-ribbon-room) - var(--oaf-space-inline-sm));
+  padding-inline: var(--oaf-space-inline-md) var(--oaf-space-inline-sm);
+  border-inline-start: 0;
+  border-radius: 0 var(--oaf-radius-lg) var(--oaf-radius-lg) 0;
+}
+.oaf-ribbon[data-side="right"] {
+  inset-inline-end: 0;
+  max-width: calc(var(--oaf-canvas-ribbon-room) - var(--oaf-space-inline-sm));
+  padding-inline: var(--oaf-space-inline-sm) var(--oaf-space-inline-md);
+  border-inline-end: 0;
+  border-radius: var(--oaf-radius-lg) 0 0 var(--oaf-radius-lg);
+}
+.oaf-ribbon__line {
+  display: flex;
+  align-items: center;
+  gap: var(--oaf-space-inline-xs);
+  max-width: 100%;
+  /* one control-md line, so its icon is on the × line */
+  height: calc(var(--oaf-size-control-md) - 2 * var(--oaf-border-width));
+}
+.oaf-ribbon__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oaf-ribbon__flags {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--oaf-space-stack-xs);
+  padding-block-end: var(--oaf-space-stack-sm);
+}
+/* hidden while its container is open: it leaves with the arriving container, then hides */
+.oaf-ribbon[data-state="hidden"] {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    translate var(--oaf-motion-duration-exit) var(--oaf-motion-ease-in),
+    opacity var(--oaf-motion-duration-exit) var(--oaf-motion-ease-in),
+    visibility 0s linear var(--oaf-motion-duration-exit);
+}
+.oaf-ribbon[data-side="left"][data-state="hidden"] { translate: var(--oaf-motion-distance-md) 0; }
+.oaf-ribbon[data-side="right"][data-state="hidden"] { translate: calc(-1 * var(--oaf-motion-distance-md)) 0; }
+
+/* ---------- RightPanel: the one right panel, over the host's right edge, full height, non-modal */
+.oaf-rpanel {
+  position: absolute;
+  z-index: var(--oaf-z-header);
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: flex;
+  flex-direction: column;
+  width: var(--oaf-canvas-drawer-width);
+  max-width: calc(100% - var(--oaf-size-target-min));
+  min-height: 0;
+  background: var(--oaf-color-bg-surface);
+  color: var(--oaf-color-fg);
+  border-inline-start: var(--oaf-border-width) solid var(--oaf-color-border);
+  box-shadow: var(--oaf-shadow-dialog);
+  /* enters from the right edge moving left */
+  transition:
+    translate var(--oaf-motion-duration-enter) var(--oaf-motion-ease-out),
+    opacity var(--oaf-motion-duration-enter) var(--oaf-motion-ease-out),
+    visibility 0s;
+}
+.oaf-rpanel[data-wide] { width: var(--oaf-canvas-drawer-width-wide); }
+/* leaves moving right, then hides (nothing inside stays focusable) */
+.oaf-rpanel[data-state="closed"] {
+  translate: 100% 0;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    translate var(--oaf-motion-duration-exit) var(--oaf-motion-ease-in),
+    opacity var(--oaf-motion-duration-exit) var(--oaf-motion-ease-in),
+    visibility 0s linear var(--oaf-motion-duration-exit);
+}
+/* closed, the h1 stays the page's heading for screen readers, visually hidden */
+.oaf-rpanel[data-state="closed"] .oaf-panel-head__title {
+  visibility: visible;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* PanelHeader: row 1 top-aligned on a control-md line that starts at the ribbon top, so × keeps its place */
+.oaf-panel-head {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--oaf-space-stack-xs);
+  min-width: 0;
+  padding: var(--oaf-shell-ribbon-top) var(--oaf-space-inline-sm) var(--oaf-space-stack-sm) var(--oaf-space-inset-md);
+}
+.oaf-panel-head__row { display: flex; align-items: flex-start; gap: var(--oaf-space-inline-sm); min-width: 0; }
+.oaf-panel-head__heading {
+  flex: 1 0 var(--oaf-canvas-name-min);
+  min-width: var(--oaf-canvas-name-min);
+  padding-block-start: calc((var(--oaf-size-control-md) - var(--oaf-text-title-line)) / 2);
+}
+.oaf-panel-head__title {
+  margin: 0;
+  font-family: var(--oaf-font-family-display);
+  font-size: var(--oaf-text-title-size);
+  line-height: var(--oaf-text-title-line);
+  font-weight: var(--oaf-font-weight-semibold);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.oaf-panel-head__badges {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--oaf-space-stack-xs);
+  min-height: var(--oaf-size-control-md);
+  justify-content: center;
+}
+.oaf-panel-head__actions { flex: none; display: flex; align-items: center; gap: var(--oaf-space-inline-xs); min-height: var(--oaf-size-control-md); }
+.oaf-panel-head__below {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--oaf-space-stack-xs) var(--oaf-space-inline-sm);
+  min-width: 0;
+  min-height: var(--oaf-size-control-md);
+}
+@media (min-width: 600px) and (max-width: 959px), (min-width: 1280px) {
+  .oaf-rpanel[data-wide] .oaf-panel-head__badges { flex-direction: row; align-items: center; }
+}
+
+/* Tabs: a real tablist on the head's bottom rule; the selected tab's accent bar replaces the rule under it */
+.oaf-panel-tabs {
+  flex: none;
+  display: flex;
+  gap: var(--oaf-space-inline-md);
+  min-width: 0;
+  padding-inline: var(--oaf-space-inset-md);
+  border-block-end: var(--oaf-border-width) solid var(--oaf-color-border);
+}
+.oaf-panel-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--oaf-space-inline-xs);
+  height: var(--oaf-size-header);
+  min-width: var(--oaf-size-target-min);
+  padding-inline: var(--oaf-space-inline-xs);
+  color: var(--oaf-color-fg-muted);
+  font-size: var(--oaf-text-ui-size);
+  line-height: var(--oaf-text-ui-line);
+  font-weight: var(--oaf-font-weight-medium);
+  white-space: nowrap;
+}
+.oaf-panel-tab:hover, .oaf-panel-tab[data-state="active"] { color: var(--oaf-color-fg); }
+.oaf-panel-tab[data-state="active"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: calc(-1 * var(--oaf-border-width));
+  height: var(--oaf-border-width-strong);
+  background: var(--oaf-color-accent);
+}
+.oaf-panel-tab__icon { flex: none; width: var(--oaf-size-icon-sm); height: var(--oaf-size-icon-sm); }
+.oaf-panel-tab__count { color: var(--oaf-color-fg-muted); font-size: var(--oaf-text-caption-size); line-height: var(--oaf-text-caption-line); }
+
+/* Content: each tab's view is its own scroller, so each keeps its scroll position */
+.oaf-panel-content { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.oaf-panel-view { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.oaf-panel-view[hidden] { display: none; }
+
+/* 960–1279 px: one 336 px width, no wide toggle, icon-only tabs and ribbon (labels stay the names, shown as tooltips) */
+@media (min-width: 960px) and (max-width: 1279px) {
+  .oaf-rpanel, .oaf-rpanel[data-wide] { width: var(--oaf-canvas-panel-width-tight); }
+  .oaf-rpanel .oaf-panel-head__wide { display: none; }
+  .oaf-ribbon[data-side="right"] .oaf-ribbon__label,
+  .oaf-ribbon[data-side="right"] .oaf-ribbon__flag-text {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .oaf-ribbon[data-side="right"] .oaf-ribbon__flags { align-items: center; }
+  .oaf-rpanel .oaf-panel-tab:has(.oaf-panel-tab__icon) { min-width: var(--oaf-size-control-md); justify-content: center; }
+  .oaf-rpanel .oaf-panel-tab:has(.oaf-panel-tab__icon) .oaf-panel-tab__icon { width: var(--oaf-size-icon-md); height: var(--oaf-size-icon-md); }
+  .oaf-rpanel .oaf-panel-tab:has(.oaf-panel-tab__icon) .oaf-panel-tab__label {
+    position: absolute;
+    inset-block-start: calc(100% + var(--oaf-shell-tooltip-gap));
+    inset-inline-start: 50%;
+    translate: -50% 0;
+    z-index: var(--oaf-z-tooltip);
+    padding: var(--oaf-space-stack-xs) var(--oaf-space-inline-sm);
+    background: var(--oaf-color-bg-surface);
+    color: var(--oaf-color-fg);
+    border: var(--oaf-border-width) solid var(--oaf-color-border);
+    border-radius: var(--oaf-radius-md);
+    box-shadow: var(--oaf-shadow-popover);
+    clip-path: inset(50%);
+    pointer-events: none;
+  }
+  .oaf-rpanel .oaf-panel-tab:is(:hover, :focus-visible) .oaf-panel-tab__label { clip-path: none; }
+}
+
+/* ---------- BottomSheet (phones): a peek at the bottom edge that rises to just under the Menu ribbon */
+.oaf-bsheet {
+  position: absolute;
+  z-index: var(--oaf-z-header);
+  inset-inline: 0;
+  inset-block-end: 0;
+  inset-block-start: calc(var(--oaf-shell-ribbon-top) + var(--oaf-size-control-md) + var(--oaf-space-stack-sm));
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--oaf-color-bg-surface);
+  color: var(--oaf-color-fg);
+  border-block-start: var(--oaf-border-width) solid var(--oaf-color-border);
+  border-radius: var(--oaf-radius-lg) var(--oaf-radius-lg) 0 0;
+  box-shadow: var(--oaf-shadow-dialog);
+  transition: translate var(--oaf-motion-duration-enter) var(--oaf-motion-ease-out);
+}
+.oaf-bsheet[data-state="peek"] {
+  translate: 0 calc(100% - var(--oaf-sheet-peek, var(--oaf-size-header)));
+  transition: translate var(--oaf-motion-duration-exit) var(--oaf-motion-ease-in);
+}
+.oaf-bsheet__peek { flex: none; display: flex; align-items: flex-start; min-width: 0; }
+.oaf-bsheet__peek .oaf-panel-head { padding-inline-end: 0; }
+.oaf-bsheet__toggle {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-height: var(--oaf-size-control-md);
+  margin-block-start: var(--oaf-shell-ribbon-top);
+  padding-inline: var(--oaf-space-inline-xs) var(--oaf-space-inline-sm);
+}
+.oaf-bsheet__body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; transition: visibility 0s; }
+.oaf-bsheet[data-state="peek"] .oaf-bsheet__body {
+  visibility: hidden;
+  transition: visibility 0s linear var(--oaf-motion-duration-exit);
+}
+.oaf-bsheet .oaf-panel-tabs { gap: 0; overflow-x: auto; padding-inline: var(--oaf-space-inline-sm); }
+.oaf-bsheet .oaf-panel-tab { flex: 1 1 auto; justify-content: center; }
+
+/* ---------- NavDrawer: docked in the page flow, or an overlay from the left edge over a scrim */
+.oaf-navdrawer {
+  display: flex;
+  flex-direction: column;
+  width: var(--oaf-shell-drawer-width);
+  min-height: 0;
+  background: var(--oaf-color-bg-surface);
+  color: var(--oaf-color-fg);
+  border-inline-end: var(--oaf-border-width) solid var(--oaf-color-border);
+}
+.oaf-navdrawer[data-mode="overlay"] {
+  position: fixed;
+  z-index: var(--oaf-z-dialog);
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: min(var(--oaf-shell-drawer-width), 85vw);
+  box-shadow: var(--oaf-shadow-dialog);
+}
+.oaf-navdrawer[data-mode="overlay"][data-state="open"] { animation: oaf-drawer-in var(--oaf-motion-duration-enter) var(--oaf-motion-ease-out); }
+.oaf-navdrawer[data-mode="overlay"][data-state="closed"] { animation: oaf-drawer-out var(--oaf-motion-duration-exit) var(--oaf-motion-ease-in) forwards; }
+/* its head on the Menu ribbon's line: the ribbon's icon and the × share one centre line */
+.oaf-navdrawer__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--oaf-space-inline-sm);
+  min-height: var(--oaf-size-control-md);
+  margin-block-start: var(--oaf-shell-ribbon-top);
+  padding-inline: var(--oaf-space-inline-md) var(--oaf-space-inline-sm);
+}
+.oaf-navdrawer__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: var(--oaf-space-stack-sm) var(--oaf-space-inline-sm); }
+.oaf-navdrawer-scrim { position: fixed; inset: 0; z-index: var(--oaf-z-overlay); background: var(--oaf-color-bg-overlay); }
+.oaf-navdrawer-scrim[data-state="open"] { animation: oaf-fade-in var(--oaf-motion-duration-enter) var(--oaf-motion-ease-out); }
+.oaf-navdrawer-scrim[data-state="closed"] { animation: oaf-fade-out var(--oaf-motion-duration-exit) var(--oaf-motion-ease-in) forwards; }
+
+@keyframes oaf-drawer-in { from { translate: -100% 0; } }
+@keyframes oaf-drawer-out { to { translate: -100% 0; } }
+@keyframes oaf-fade-in { from { opacity: 0; } }
+@keyframes oaf-fade-out { to { opacity: 0; } }
+
+/* Reduced motion: nothing moves; state changes are instant (the hidden states hide at once, not after a delay) */
+@media (prefers-reduced-motion: reduce) {
+  .oaf-ribbon, .oaf-ribbon[data-state="hidden"],
+  .oaf-rpanel, .oaf-rpanel[data-state="closed"],
+  .oaf-bsheet, .oaf-bsheet[data-state="peek"], .oaf-bsheet__body, .oaf-bsheet[data-state="peek"] .oaf-bsheet__body {
+    transition: none;
+  }
+  .oaf-ribbon[data-state="hidden"], .oaf-rpanel[data-state="closed"] { translate: none; }
+}

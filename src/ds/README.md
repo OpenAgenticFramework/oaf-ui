@@ -6,3 +6,6 @@
 - [`contrast.ts`](./contrast.ts): the allowed pairs, checked in both themes by `pnpm check:contrast`.
 - [`theme.tsx`](./theme.tsx): theme choice (dark by default, light, follow the system) and reduced motion.
 - `components/`: primitives (Button, Dialog, Menu, ...). `patterns/`: composed patterns. `canvas/`: the edit canvas.
+- [`LAYOUT.md`](./LAYOUT.md): the layout primitives (RightPanel + PanelHeader, Ribbon, NavDrawer, BottomSheet): when to
+  use each, props, the accessibility and motion contract, examples and what not to do. Read it before building the app
+  shell or an immersive page.
