@@ -81,7 +81,7 @@ test("the operator copies an invite's link and code on a server that sends email
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/^[0-9A-Z]{4}-[0-9A-Z]{4}$/);
   await settled(page);
   expect(await axe(page), "/settings/people as the operator").toEqual([]);
-  await page.screenshot({ path: process.env.SHOT ?? "test-results/operator-invite.png", fullPage: true });
+  await expect(page.getByRole("region", { name: "What each role can do" }).getByRole("rowheader")).toHaveCount(15);
 
   await page.getByRole("button", { name: "Send new link to nina@example.test" }).click();
   const pending = page.getByRole("region", { name: "Waiting to join" });

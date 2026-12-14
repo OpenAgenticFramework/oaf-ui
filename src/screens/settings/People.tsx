@@ -26,6 +26,12 @@
  * as an invite does), and **Remove** (`removeMember`), which is asked first because the person
  * loses access to the workspace right away (oaf-ui#63).
  *
+ * **Check access** beside each member asks the server again which role it has for them, and lists what
+ * that role can and cannot do, so a change can be checked without asking the person.
+ *
+ * **What each role can do** is at the foot, for everybody: somebody who may not invite reaches this
+ * page to find out why.
+ *
  * **Admin → Invite people** (`/settings/people/invite`) opens this same screen on the invite form,
  * titled with the workspace's name: sharing a workspace is inviting people to it.
  */
@@ -52,6 +58,7 @@ import memberWords from "../../i18n/lazy/members.json";
 import words from "../../i18n/lazy/password.json";
 import workspaceWords from "../../i18n/lazy/workspaces.json";
 import { mayInvite } from "./mayInvite";
+import RolesTable, { RoleAbilities } from "./RolesTable";
 
 addCatalogue(words);
 addCatalogue(workspaceWords);
@@ -84,6 +91,7 @@ export default function People({ focusInvite = false }: { focusInvite?: boolean 
       <Page className="gap-6">
         <PageHeader title={title} />
         <p className="text-sm text-fg-muted">{t("settings.people.admins_only")}</p>
+        <RolesTable />
       </Page>
     );
   }
@@ -95,6 +103,7 @@ export default function People({ focusInvite = false }: { focusInvite?: boolean 
       <InviteForm key={me.membership_id} myRole={me.role as Role} takenBack={takenBack} focus={focusInvite} />
       <PendingInvites key={`pending-${me.membership_id}`} onTakenBack={(id) => setTakenBack((ids) => [...ids, id])} />
       <Members key={`members-${me.membership_id}`} myRole={me.role as Role} myMembership={me.membership_id} />
+      <RolesTable />
     </Page>
   );
 }
@@ -391,6 +400,7 @@ function Members({ myRole, myMembership }: { myRole: Role; myMembership: string 
   const client = useApi();
   const [resetting, setResetting] = useState<Member | null>(null);
   const [removing, setRemoving] = useState<Member | null>(null);
+  const [checking, setChecking] = useState<Member | null>(null);
   // What just happened, for somebody who cannot see the row change: the role, or the removal.
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<ApiErrorBody | null>(null);
@@ -457,6 +467,9 @@ function Members({ myRole, myMembership }: { myRole: Role; myMembership: string 
                   )}
                 </TableCell>
                 <TableCell className="text-right">
+                  <Button variant="secondary" className="mr-2" onClick={() => setChecking(m)} aria-label={t("roles.check_named", { email: m.email })}>
+                    {t("roles.check")}
+                  </Button>
                   {below(m.role) && (
                     <Button variant="secondary" className="mr-2" onClick={() => setResetting(m)} aria-label={t("password.reset.button_named", { email: m.email })}>
                       {t("password.reset.button")}
@@ -474,6 +487,7 @@ function Members({ myRole, myMembership }: { myRole: Role; myMembership: string 
         </Table>
       )}
       {resetting && <ResetPassword member={resetting} onClose={() => setResetting(null)} />}
+      {checking && <CheckAccess member={checking} onClose={() => setChecking(null)} />}
       {removing && (
         <ConfirmRemove
           member={removing}
@@ -552,6 +566,52 @@ function MemberRole({
         ))}
       </SelectContent>
     </Select>
+  );
+}
+
+/**
+ * What somebody may do, by the role **the server** has for them now and not the one on this screen: it
+ * reads the list again on opening, and says nothing about the role until that answer is in.
+ */
+function CheckAccess({ member, onClose }: { member: Member; onClose(): void }) {
+  const t = useT();
+  const client = useApi();
+  const queryClient = useQueryClient();
+  const now = useQuery({
+    queryKey: ["members", "check", member.membership_id],
+    staleTime: 0,
+    gcTime: 0,
+    queryFn: async () => {
+      const all = await walkPages(async (cursor) => {
+        const { data, error } = await client.GET("/v1/members", { params: { query: { limit: PAGE, cursor } } });
+        if (!data) throw error;
+        return data;
+      });
+      // The table behind shows the same answer, if somebody else changed it meanwhile.
+      queryClient.setQueryData(MEMBERS_KEY, all);
+      return all.find((m) => m.membership_id === member.membership_id) ?? null;
+    },
+  });
+  return (
+    <Dialog open onOpenChange={(isOpen) => !isOpen && onClose()}>
+      <DialogContent>
+        <DialogTitle>{t("roles.check_title", { name: member.name || member.email })}</DialogTitle>
+        <DialogDescription role="status">
+          {now.isPending
+            ? t("roles.checking")
+            : now.data
+              ? t("roles.check_now", { email: member.email, role: t(`settings.people.role_${now.data.role}`) })
+              : now.data === null && t("roles.check_gone", { email: member.email })}
+        </DialogDescription>
+        {now.isError && <ApiErrorMessage error={asErrorBody(now.error)} />}
+        {now.data && (
+          <>
+            <RoleAbilities role={now.data.role} />
+            <p className="text-sm text-fg-muted">{t("roles.check_page")}</p>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 

@@ -28,7 +28,7 @@ export interface SessionEvent {
    * `enrolled`: another tab confirmed the two-factor enrolment. `enrolment_replaced`: another tab
    * started a new one, so the secret on screen here is dead and `pendingEnrolment` has the live one.
    */
-  type: "state" | "switched" | "token" | "enrolment" | "enrolled" | "enrolment_replaced";
+  type: "state" | "switched" | "token" | "enrolment" | "enrolled" | "enrolment_replaced" | "forbidden";
   state: SessionState;
   /** With `enrolled`: this tab was refused everything for want of it. */
   wasRequired?: boolean;
@@ -114,6 +114,7 @@ const STEP_UP_REQUIRED = "auth.step_up_required";
  * M01's refusal to a session that must enrol in two-factor before it may do anything else: the
  * first admin mid-setup, and — since oaf-api#122 — a member of a workspace whose owner requires it.
  */
+const FORBIDDEN = "auth.forbidden";
 export const ENROLMENT_REQUIRED = "auth.two_factor_enrolment_required";
 const SESSION_AUTH_CALLS = new Set(["switch", "logout", "logout-all"]);
 const UNAUTHENTICATED = "auth.unauthenticated";
@@ -362,6 +363,8 @@ export class SessionHolder {
       if (response.ok || !this.#retryable(input.url)) return response;
       const code = await errorCodeOf(response);
       if (code === ENROLMENT_REQUIRED && standing === this.#standing && !this.#isAuthPath(input.url)) this.#noteEnrolmentRequired();
+      // The role may have been changed since this page read it (OpenAgenticFramework#153).
+      if (code === FORBIDDEN) this.#emit({ type: "forbidden" });
       let recovered = false;
       if (code === UNAUTHENTICATED && response.status === 401 && used !== null && !refreshed) {
         refreshed = true;
