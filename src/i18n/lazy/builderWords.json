@@ -28,7 +28,8 @@
         "test": "Test {name}",
         "publish": "Publish {name}",
         "change": "Change {name}"
-      }
+      },
+      "box_after_end": "What you send now goes on in a new conversation about the same thing."
     }
   },
   "es": {
@@ -60,7 +61,8 @@
         "test": "Probar {name}",
         "publish": "Publicar {name}",
         "change": "Cambiar {name}"
-      }
+      },
+      "box_after_end": "Lo que envíes ahora sigue en una conversación nueva sobre lo mismo."
     }
   }
 }
