@@ -152,6 +152,15 @@ for collection pages. components.css also defines **`--oaf-shell-offset`** on `.
 docked, the floating button's width + gap in overlay and immersive modes. Screens may read it to keep their first
 line clear of the floating button; they never read the other shell tokens.
 
+**v1.13, the Menu ribbon and one line for open and close.** **`ribbon-top`** (= `space.stack-sm`) is the top of every
+edge ribbon (the Menu ribbon on the left edge, `.oaf-shell-ribbon`; the right panel's ribbon, `.oaf-dock__handle`) and
+of the close row of the container each one opens (the nav drawer's head with its ×, the panel head's first row with its
+×). Each of those is `size.control-md` tall with its controls centred, so a ribbon's icon and the × it turns into share
+one centre line, and the two ribbons sit at the same height: open and close in the same place, no number in any screen.
+**`ribbon-room`** (112 px) is the room, from the left edge, the Menu ribbon keeps beside it; in immersive views
+`--oaf-shell-offset` = `ribbon-room` − the gutter (the ribbon is flush to the edge). `float-inset` now serves only the
+floating button of ordinary pages below 1024 px.
+
 The shell has its own breakpoint, **1024 px** (docked drawer at or above it, overlay below). It is used only in
 components.css; screens keep 600 / 960.
 
@@ -168,6 +177,15 @@ diagram stays centred; from 960 to 1279 px the ribbon and its flags are icon-onl
 and `dot-gap` (the decorative dot grid; it uses `color.border`, never carries meaning, and needs no contrast). The panel
 lies over the canvas from the right edge, full height, with a start border. Below 600 px it becomes a bottom sheet and
 these widths are not used.
+
+**v1.13 (a row saved).** Row 1 of the head is now the h1, the status / version badges, ⋯, wide and ×; row 2, only
+with a draft, the save state and Publish. **`name-min`** (96 px) is the least the name keeps on row 1; it grows into what
+is left and stops at two lines (line clamp, ellipsis; title and accessible name keep the whole name). The badges stack
+(end-aligned) in the narrow panels and sit side by side in the wide one; “Unpublished changes” shows “Unpublished” (its
+rest for screen readers and in its title). Measured with the fixtures: the name gets 186 px at 440, 114 px at 336, 149
+px on a 390 px phone, 278 px at 640 (two badges side by side); “Daily news” stays on one line at all of them. The widths
+(440 / 640 / 336) do not change. `ribbon-room` (128 px) keeps its value although the ribbon moved to the top of the
+edge.
 
 **v1.12 (team decision: the panel variant).** The panel is OPEN on entry and its head is the page header: row 1 the h1
 (`text-title`, display font) with the save state under it (caption), Publish, ⋯, wide and ×; row 2 the status badges;
@@ -201,7 +219,7 @@ Seven tokens join the four durations and two easings (`motion` table below). The
 | Menu, popover, select list, tooltip | `duration-normal` + `ease-out` | `duration-fast` + `ease-in` | `scale-from` → 1, `distance-sm` from the trigger side (`transform-origin` = where the trigger is; v1.11 `--_pop-x` / `--_pop-y`: below its trigger it starts above, `--up` starts below, in the rail it starts to the left), fade; it closes back toward the trigger | instant |
 | Right panel, its ribbon | `duration-enter` + `ease-out` | `duration-exit` + `ease-in` | panel: its full width from the right edge (enters moving left, leaves moving right) + fade; ribbon: `distance-md` **with** its panel (arrives moving right after half the panel's exit; leaves moving left as the panel arrives; v1.12: no ribbon below 600 px, the bottom sheet falls to its peek and rises from it); a tab replacing another crossfades in `duration-swap` | instant |
 | Sheet, dialog (create agent, Publish, step history), scrim | `duration-enter` + `ease-out` | `duration-exit` + `ease-in` | sheet `distance-md` up (below 600 px, and the bottom-sheet panel: from the bottom edge, rising; falls on close); dialog `scale-from`; scrim fade | instant |
-| Nav drawer (overlay), its scrim | `duration-enter` + `ease-out` | `duration-exit` + `ease-in` | full width from the left edge (enters moving right, leaves moving left), fade | instant |
+| Nav drawer (overlay), its scrim, its Menu ribbon (v1.13) | `duration-enter` + `ease-out` | `duration-exit` + `ease-in` | full width from the left edge (enters moving right, leaves moving left), fade; the Menu ribbon `distance-md` **with** its drawer (leaves moving right as the drawer arrives; comes back moving left after half the drawer's exit) | instant |
 | Diagram re-centring, rail ↔ expanded nav | `duration-enter` + `ease-in-out` | — | a transform from the old place to none (FLIP) | no glide |
 | Tab indicator, segment fill | `duration-normal` + `ease-in-out` | — | translateX + scaleX from the previous item | instant |
 | Tab content, last-step line | `duration-swap` + `ease-out` | `duration-swap` + `ease-in` | crossfade (last step: `distance-sm` up) | instant |
@@ -546,7 +564,9 @@ is allowed on.
 |---|---|---|---|
 | `--oaf-shell-drawer-width` | `232px` | Expanded drawer, docked or overlay (overlay caps it at 85vw). |  |
 | `--oaf-shell-rail-width` | `56px` | Collapsed rail: icons only, a tooltip names each item. |  |
-| `--oaf-shell-float-inset` | `8px` | Distance of the floating menu button from the viewport top; its left edge follows space.gutter. |  |
+| `--oaf-shell-float-inset` | `8px` | Distance of the floating menu button from the viewport top; its left edge follows space.gutter. v1.13: ordinary pages below 1024 px only; immersive views (the canvas) use the Menu ribbon (shell.ribbon-top). |  |
+| `--oaf-shell-ribbon-top` | `8px` | ADDED IN v1.13. One line for opening and closing: the top of every edge ribbon (the Menu ribbon on the left edge, the right panel's ribbon on the right edge) AND of the close row of the container each one opens (the nav drawer's head with its ×, the panel head's first row with its ×). Each of those rows is size.control-md tall with its controls centred, so a ribbon's icon and the × it turns into share one centre line, and both ribbons sit at the same height. Read only by components.css (.oaf-shell-ribbon, .oaf-sidebar, .oaf-dock__head, .oaf-dock__handle). |  |
+| `--oaf-shell-ribbon-room` | `112px` | ADDED IN v1.13. Inline room, from the left edge, that the Menu ribbon (icon + “Menu” + chevron, flush to that edge) keeps free beside it in immersive views: --oaf-shell-offset is this room minus the page gutter there, so the canvas's first line (below 600 px: “View as list”) starts clear of it. Fits the English and Spanish word (“Menu”, “Menú”) with a gap. |  |
 | `--oaf-shell-tooltip-gap` | `8px` | Gap between a rail item and its tooltip. |  |
 
 #### `component.canvas`
@@ -558,7 +578,8 @@ is allowed on.
 | `--oaf-canvas-gutter-tight` | `16px` | ADDED IN v1.6. Canvas gutter between 960 and 1279 px (instead of space.gutter), the room the diagram needs beside an open panel. |  |
 | `--oaf-canvas-drawer-width` | `440px` | ADDED IN v1.5. The right panel, narrow (default): slides in from the right edge over the canvas (>= 600 px); v1.11: its tabs show icon + label at this width. The diagram is centred in what it leaves free. v1.12: kept at 440 px: with the save state under the name, the head fits in two rows here with ~190 px left for the name (longer names wrap, never truncated), and the diagram keeps its 1280 px layout. |  |
 | `--oaf-canvas-drawer-width-wide` | `640px` | ADDED IN v1.5. The right panel, wide (the head's wide/narrow toggle; remembered). Long answers and tables read without wrapping; the diagram keeps its compact width at 1440 px. v1.12: unchanged (the head fits in two rows with room to spare). |  |
-| `--oaf-canvas-ribbon-room` | `128px` | ADDED IN v1.11 (v1.12: 112 -> 128 px, the ribbon now carries a flag under its name: “Unpublished”, “Needs you”, “1 problem”). While the right panel is closed (>= 960 px) its ribbon stays on the right edge: the stage keeps this much room at BOTH ends, so the ribbon never covers a node and the diagram stays centred on the canvas. |  |
+| `--oaf-canvas-ribbon-room` | `128px` | ADDED IN v1.11 (v1.12: 112 -> 128 px, the ribbon now carries a flag under its name: “Unpublished”, “Needs you”, “1 problem”). While the right panel is closed (>= 960 px) its ribbon stays on the right edge: the stage keeps this much room at BOTH ends, so the ribbon never covers a node and the diagram stays centred on the canvas. v1.13: the ribbon moved from the middle of the edge to the top (shell.ribbon-top, level with the panel's ×); the room is unchanged. |  |
+| `--oaf-canvas-name-min` | `96px` | ADDED IN v1.13. The least width the agent's name (the h1 in the panel head) keeps on the head's first row, beside the status / version badges, the ⋯ menu and the panel's own buttons. The name grows into whatever the row leaves, wraps, and stops at two lines (line clamp + an ellipsis; its full text stays the h1's accessible name and its title). The badges never move for it: they stack (one under the other, end-aligned) in the narrow panels (440, 336, the mobile sheet) and sit side by side in the wide one (640). |  |
 
 #### `ref` (primitives — never in a screen or component)
 

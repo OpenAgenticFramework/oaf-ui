@@ -47,11 +47,9 @@
   <div class="oaf-app" data-shell="immersive">
     <!-- ===== Shell (copied from _shell.html). Immersive: the diagram is the whole view; the floating menu button
          opens the drawer over it. ===== -->
-    <div class="oaf-shell-float">
-      <button class="oaf-btn oaf-btn--secondary oaf-btn--icon" type="button" data-nav-toggle aria-expanded="false" aria-controls="oaf-drawer" aria-label="Open navigation">
-        <span class="oaf-icon oaf-icon--md" data-icon="menu" aria-hidden="true"></span>
-      </button>
-    </div>
+    <!-- v1.13 the Menu ribbon: the nav drawer's button as a tab on the LEFT edge, level with the drawer's × and with the
+         panel's ribbon on the right edge (--oaf-shell-ribbon-top). Its name is its word. -->
+    <button class="oaf-shell-ribbon" type="button" data-nav-toggle aria-expanded="false" aria-controls="oaf-drawer"><span class="oaf-icon" data-icon="menu" aria-hidden="true"></span><span class="oaf-shell-ribbon__label">Menu</span><span class="oaf-icon" data-icon="chevron-right" aria-hidden="true"></span></button>
     <aside class="oaf-sidebar" id="oaf-drawer" aria-label="Main navigation">
       <div class="oaf-sidebar__head">
         <a class="oaf-brand" href="agents.html">
@@ -106,8 +104,33 @@
             <div class="oaf-dock__identity">
               <div class="oaf-dock__id-row">
                 <div class="oaf-dock__heading">
-                  <h1 class="oaf-dock__name">Daily news</h1>
-                  <div class="oaf-dock__save">
+                  <h1 class="oaf-dock__name" title="Daily news" data-title-from-text>Daily news</h1>
+                </div>
+                <div class="oaf-dock__status">
+                  <span class="oaf-badge" data-tone="success"><span class="oaf-icon" data-icon="dot" aria-hidden="true"></span>Published v3</span>
+            <span class="oaf-badge" data-tone="warning" title="Unpublished changes"><span class="oaf-icon" data-icon="pencil" aria-hidden="true"></span>Unpublished<span class="oaf-sr-only"> changes</span></span>
+                </div>
+                <div class="oaf-dock__more">
+          <span class="oaf-menu-anchor">
+            <button class="oaf-btn oaf-btn--ghost oaf-btn--icon" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="c4-menu" aria-label="More actions for Daily news"><span class="oaf-icon" data-icon="more" aria-hidden="true"></span></button>
+            <div class="oaf-menu" id="c4-menu" role="menu" aria-label="More actions for Daily news" hidden>
+              <button class="oaf-menu__item" role="menuitem" type="button"><span class="oaf-icon" data-icon="info" aria-hidden="true"></span>Explain</button>
+              <a class="oaf-menu__item" role="menuitem" href="builder.html?state=diagram-review"><span class="oaf-icon" data-icon="assistant" aria-hidden="true"></span>Change with the assistant</a>
+              <button class="oaf-menu__item" role="menuitem" type="button"><span class="oaf-icon" data-icon="copy" aria-hidden="true"></span>Copy</button>
+              <button class="oaf-menu__item" role="menuitem" type="button"><span class="oaf-icon" data-icon="ban" aria-hidden="true"></span>Unpublish</button>
+              <hr class="oaf-menu__sep">
+              <button class="oaf-menu__item oaf-menu__item--danger" role="menuitem" type="button"><span class="oaf-icon" data-icon="trash" aria-hidden="true"></span>Delete</button>
+            </div>
+          </span>
+                </div>
+                <div class="oaf-dock__actions">
+                  <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm" type="button" data-drawer-size aria-pressed="false" aria-label="Wide panel"><span class="oaf-icon" data-icon="maximize" aria-hidden="true"></span></button>
+                  <a class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm oaf-dock__close" href="agent-edit.html?drawer=closed" data-drawer-close aria-label="Close panel" aria-keyshortcuts="Escape"><span class="oaf-icon" data-icon="x" aria-hidden="true"></span></a>
+                  <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm oaf-dock__expand" type="button" data-drawer-open="c4-panel" aria-controls="c4-panel" aria-expanded="true"><span class="oaf-sr-only">Open </span><span class="oaf-sr-only" data-handle-label>Edit</span><span class="oaf-icon" data-icon="chevron-down" aria-hidden="true"></span></button>
+                </div>
+              </div>
+              <div class="oaf-dock__draft">
+                <div class="oaf-dock__save">
                   <!-- Autosave indicator (§3.4): one polite region, always mounted; only the words change. -->
                   <span class="c4-save" role="status">
                 <span class="oaf-inline-status" data-tone="success" data-states="saved publish try"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span><span>Saved · <time datetime="2026-12-12T10:34:05" title="Dec 12, 2026, 10:34:05 AM">5 s ago</time></span></span>
@@ -117,7 +140,6 @@
                 <span class="oaf-inline-status" data-tone="danger" data-states="lock-lost" hidden><span class="oaf-icon" data-icon="alert-circle" aria-hidden="true"></span>Couldn’t save</span>
                 <span class="oaf-inline-status" data-tone="warning" data-states="needs-confirmation" hidden><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span>Needs you · 1 change to confirm</span>
               </span>
-                  </div>
                 </div>
                 <div class="oaf-dock__publish">
                   <!-- Publish: explicit (§3.3). Disabled states name their reason, next to it. -->
@@ -141,28 +163,6 @@
                 <button class="oaf-btn oaf-btn--primary" type="button" aria-disabled="true" aria-describedby="c4-pub-why-conf"><span class="oaf-icon" data-icon="external" aria-hidden="true"></span>Publish</button>
               </div>
                 </div>
-                <div class="oaf-dock__more">
-          <span class="oaf-menu-anchor">
-            <button class="oaf-btn oaf-btn--ghost oaf-btn--icon" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="c4-menu" aria-label="More actions for Daily news"><span class="oaf-icon" data-icon="more" aria-hidden="true"></span></button>
-            <div class="oaf-menu" id="c4-menu" role="menu" aria-label="More actions for Daily news" hidden>
-              <button class="oaf-menu__item" role="menuitem" type="button"><span class="oaf-icon" data-icon="info" aria-hidden="true"></span>Explain</button>
-              <a class="oaf-menu__item" role="menuitem" href="builder.html?state=diagram-review"><span class="oaf-icon" data-icon="assistant" aria-hidden="true"></span>Change with the assistant</a>
-              <button class="oaf-menu__item" role="menuitem" type="button"><span class="oaf-icon" data-icon="copy" aria-hidden="true"></span>Copy</button>
-              <button class="oaf-menu__item" role="menuitem" type="button"><span class="oaf-icon" data-icon="ban" aria-hidden="true"></span>Unpublish</button>
-              <hr class="oaf-menu__sep">
-              <button class="oaf-menu__item oaf-menu__item--danger" role="menuitem" type="button"><span class="oaf-icon" data-icon="trash" aria-hidden="true"></span>Delete</button>
-            </div>
-          </span>
-                </div>
-                <div class="oaf-dock__actions">
-                  <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm" type="button" data-drawer-size aria-pressed="false" aria-label="Wide panel"><span class="oaf-icon" data-icon="maximize" aria-hidden="true"></span></button>
-                  <a class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm oaf-dock__close" href="agent-edit.html?drawer=closed" data-drawer-close aria-label="Close panel" aria-keyshortcuts="Escape"><span class="oaf-icon" data-icon="x" aria-hidden="true"></span></a>
-                  <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm oaf-dock__expand" type="button" data-drawer-open="c4-panel" aria-controls="c4-panel" aria-expanded="true"><span class="oaf-sr-only">Open </span><span class="oaf-sr-only" data-handle-label>Edit</span><span class="oaf-icon" data-icon="chevron-down" aria-hidden="true"></span></button>
-                </div>
-              </div>
-              <div class="oaf-dock__status">
-                <span class="oaf-badge" data-tone="success"><span class="oaf-icon" data-icon="dot" aria-hidden="true"></span>Published v3</span>
-            <span class="oaf-badge" data-tone="warning"><span class="oaf-icon" data-icon="pencil" aria-hidden="true"></span>Unpublished changes</span>
               </div>
             </div>
             <div class="oaf-tabs oaf-dock__tabs" role="tablist" aria-label="Daily news panel">

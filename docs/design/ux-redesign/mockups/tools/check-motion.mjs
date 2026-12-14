@@ -3,7 +3,8 @@
 // v1.9: + diagram edges: flow on hover/focus/selection, run paths drawn in order, static under reduce;
 // v1.10: on load no edge moves in any state but a live run's, a state's selected mark leaves the edges still;
 // v1.12: the panel open on entry, the mobile sheet's peek (falls to it, rises from it, its ⋯ menu grows upward) and no
-// ribbon below 600 px): every surface that opens animates in AND out (exit faster than enter), layout changes glide
+// ribbon below 600 px; v1.13: the Menu ribbon on the left edge travels with the nav drawer, mirroring the panel's
+// ribbon): every surface that opens animates in AND out (exit faster than enter), layout changes glide
 // with a transform, nothing blocks input, and under prefers-reduced-motion nothing moves.
 // Usage: node tools/check-motion.mjs   (starts and stops its own server on 127.0.0.1:8792)
 import { spawn } from "node:child_process";
@@ -108,11 +109,18 @@ async function run(reduce) {
   a = await anim(page, ".oaf-sidebar");
   let sa = await anim(page, ".oaf-app", "::after");
   if (!reduce) ok(tdurOf(a, "transform") === 200 && tdurOf(sa, "opacity") === 200, `${tag} nav drawer opens (${tdurOf(a, "transform")} ms), scrim fades in`);
+  // v1.13 the Menu ribbon (the drawer's opener on the canvas) leaves with the arriving drawer over duration-exit
+  let ra = await anim(page, ".oaf-shell-ribbon");
+  if (!reduce) ok(tdurOf(ra, "translate") === 140 && tdurOf(ra, "opacity") === 140, `${tag} Menu ribbon leaves with the drawer (${tdurOf(ra, "translate")} ms)`);
+  else ok(ra.tprop === "none" || tdurOf(ra, "translate") < 1, `${tag} Menu ribbon: no transition under reduced motion (${ra.tprop})`);
   await page.keyboard.press("Escape");
   a = await anim(page, ".oaf-sidebar");
   sa = await anim(page, ".oaf-app", "::after");
   if (!reduce) ok(tdurOf(a, "transform") === 140 && tdurOf(sa, "opacity") === 140, `${tag} nav drawer closes faster (${tdurOf(a, "transform")} ms), scrim fades out`);
   else ok(tdurOf(a, "transform") < 1, `${tag} nav drawer instant`);
+  ra = await anim(page, ".oaf-shell-ribbon");
+  if (!reduce) ok(tdurOf(ra, "translate") === 200 && tdurOf(ra, "opacity") === 200, `${tag} Menu ribbon comes back as the drawer leaves (${tdurOf(ra, "translate")} ms, after half the exit)`);
+  else ok(ra.tprop === "none" || tdurOf(ra, "translate") < 1, `${tag} Menu ribbon back at once under reduced motion`);
 
   // 6. docked nav rail <-> expanded: the page glides, labels fade
   await go("agents.html");
@@ -354,6 +362,12 @@ async function directions(page, tag, reduce, go) {
   await settle();
   await check("nav drawer closes", await sample(page, click("[data-nav-close]"), ".oaf-sidebar", "left"), "left");
   await settle();
+  // v1.13 the Menu ribbon travels WITH its drawer (decision 17, the mirror of the panel's ribbon): it leaves moving right
+  // as the drawer arrives from the left edge, and comes back moving left (toward its edge) as the drawer leaves
+  await check("Menu ribbon leaves with the arriving drawer: moves right", await sample(page, click(".oaf-shell-ribbon"), ".oaf-shell-ribbon", "left"), "right");
+  await settle();
+  await check("Menu ribbon comes back with the leaving drawer: moves left", await sample(page, click("[data-nav-close]"), ".oaf-shell-ribbon", "left"), "left");
+  await settle();
   // menu below its trigger: grows downward from it (its top edge, next to the trigger, moves down), closes back up
   await check("menu (below its trigger) opens", await sample(page, click('[aria-controls="conv-menu"]'), "#conv-menu", "top"), "down");
   await settle();
@@ -375,7 +389,8 @@ async function directions(page, tag, reduce, go) {
   // bottom sheet (< 600 px, v1.12): falls to its peek on close, rises from it on open (the expand button); no ribbon
   // below 600 px. In the peek its ⋯ menu sits above its trigger: grows upward, closes back down
   await page.setViewportSize({ width: 390, height: 844 });
-  await go("agent-use.html?state=done");
+  // v1.13: agent-use enters as the peek on a phone; ?drawer=open starts it expanded (any ?drawer= skips the entry peek)
+  await go("agent-use.html?state=done&drawer=open");
   await check("bottom sheet closes to its peek", await sample(page, click("#r1-dock [data-drawer-close]"), "#r1-dock", "top"), "down");
   await settle();
   const pk = await page.evaluate(() => { const d = document.getElementById("r1-dock"); const n = d.querySelector(".oaf-dock__name").getBoundingClientRect(); return { top: Math.round(d.getBoundingClientRect().top), name: n.top >= 0 && n.bottom <= innerHeight, handle: !!document.querySelector(".oaf-dock__handle").getClientRects().length }; });

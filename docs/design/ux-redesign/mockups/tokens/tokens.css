@@ -254,6 +254,8 @@
   --oaf-shell-drawer-width: var(--oaf-container-sidebar);
   --oaf-shell-rail-width: var(--oaf-ref-size-56);
   --oaf-shell-float-inset: var(--oaf-space-stack-sm);
+  --oaf-shell-ribbon-top: var(--oaf-space-stack-sm);
+  --oaf-shell-ribbon-room: 112px;
   --oaf-shell-tooltip-gap: var(--oaf-space-inline-sm);
 
   /* component.canvas */
@@ -263,6 +265,7 @@
   --oaf-canvas-drawer-width: 440px;
   --oaf-canvas-drawer-width-wide: 640px;
   --oaf-canvas-ribbon-room: 128px;
+  --oaf-canvas-name-min: 96px;
 }
 
 /* Theme values: light */
