@@ -26,8 +26,9 @@ const PAGES = [
   { path: "/", seed: "&assistant=ready", ready: "text=Question 1 of at most 5" },
   { path: "/agents", seed: "", ready: "role=heading[name='No agents yet']" },
   { path: "/agents", seed: "&chat_agent", ready: "role=link[name='Support bot']" },
-  { path: "/agents/new", seed: "", ready: "role=heading[name='No AI providers yet']" },
-  { path: "/agents/new", seed: "&providers", ready: "role=textbox[name='Name']" },
+  // The retired Try an agent: the list with the New agent modal open over it (redesign C4a).
+  // Text, not a role: the list is hidden from assistive tech while the modal is open.
+  { path: "/agents/new", seed: "", ready: "text=No agents yet" },
   { path: "/agents/agt_1", seed: "&chat_agent", ready: "text=Model" },
   { path: "/workflows", seed: "", ready: "role=heading[name='No workflows yet']" },
   { path: "/runs", seed: "", ready: "role=heading[name='No runs yet']" },

@@ -37,6 +37,18 @@ async function answer(page: Page, text: string) {
   await main(page).getByRole("button", { name: "Send" }).click();
 }
 
+
+/** Home's "Build an agent": the New agent modal, filled and started with the assistant (redesign C4a). */
+async function startWithAssistant(page: Page, name: string, description: string) {
+  await main(page).getByRole("button", { name: "Build an agent" }).click();
+  const dialog = page.getByRole("dialog", { name: "New agent" });
+  await dialog.getByRole("textbox", { name: /^Name/ }).fill(name);
+  await dialog.getByRole("textbox", { name: /^Short description/ }).fill(description);
+  await expect(dialog.getByRole("radio", { name: "With the assistant" })).toBeChecked();
+  await dialog.getByRole("button", { name: "Start with the assistant" }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
 test("first_login_without_provider_shows_provider_form_then_chat", async ({ page }) => {
   await visit(page, "theme=light");
   await expect(main(page).getByRole("heading", { name: "Add a provider" })).toBeVisible();
@@ -101,7 +113,7 @@ test("wizard_never_shows_a_sixth_question", async ({ page }) => {
   await expect(main(page).getByRole("button", { name: "Build a workflow" })).toBeEnabled();
 });
 
-test("onboarding ends with one suggestion from the answers; Build this opens the builder with it prefilled, and Send builds it (OpenAgenticFramework#569)", async ({ page }) => {
+test("onboarding ends with one suggestion from the answers; Build this opens New agent with it, and starting builds it (OpenAgenticFramework#569)", async ({ page }) => {
   test.setTimeout(90_000);
   await visit(page, "assistant=ready&agent_builder&theme=light");
   const answers = ["I run a small online shop", "Not technical at all", "answering order and shipping questions in Spanish", "Email and Shopify", "Just me"];
@@ -119,15 +131,16 @@ test("onboarding ends with one suggestion from the answers; Build this opens the
   expect(request).toContain("order and shipping questions in Spanish");
 
   await card.getByRole("button", { name: "Build this" }).click();
+  // The New agent modal carries it: the request is the description, nothing is sent yet (redesign C4a).
+  const dialog = page.getByRole("dialog", { name: "New agent" });
+  await expect(dialog.getByRole("textbox", { name: /^Short description/ })).toHaveValue(request);
+  await expect(dialog.getByRole("textbox", { name: /^Name/ })).not.toHaveValue("");
+  await expect(dialog.getByRole("radio", { name: "With the assistant" })).toBeChecked();
+  await dialog.getByRole("button", { name: "Start with the assistant" }).click();
   await expect(page).toHaveURL(/agents%2Fbuild%2F|\/agents\/build\//);
   await expect(main(page).getByTestId("split-panes")).toBeVisible();
-  // The request waits in the message box, not sent: nothing has happened in the conversation yet.
-  const box = main(page).getByLabel("Message the assistant");
-  await expect(box).toHaveValue(request);
-  await expect(main(page).getByTestId("assistant-steps")).toHaveCount(0);
-  // The person presses Send: the assistant acts on it.
-  await main(page).getByRole("button", { name: "Send" }).click();
-  await expect(main(page).getByText(request, { exact: true })).toBeVisible();
+  // The description went as the first message, so the builder does not open empty (OpenAgenticFramework#52).
+  await expect(main(page)).toContainText(request);
   // The assistant's run took it as its input and acted on it: its steps are counted in the chat
   // (their detail is the builder log's, OpenAgenticFramework#600).
   await expect(main(page).getByTestId("assistant-steps")).toContainText(/\d+ steps?/);
@@ -160,9 +173,7 @@ for (const [level, open] of [
 ] as const) {
   test(`technical_level_switches_default_views (${level})`, async ({ page }) => {
     await visit(page, `assistant=ready&onboarded&agent_builder&technical_level=${level}&theme=light`);
-    await main(page).getByRole("button", { name: "Build an agent" }).click();
-    await main(page).getByLabel("Message the assistant").fill("A bot for billing questions");
-    await main(page).getByRole("button", { name: "Send" }).click();
+    await startWithAssistant(page, "Billing bot", "A bot for billing questions");
     // The steps are the builder log's (OpenAgenticFramework#600): words in both views, never the
     // tool id, and the technical view opens the raw call by default.
     const step = main(page).getByTestId("builder-log-line").filter({ hasText: "Created the agent" });
@@ -175,15 +186,15 @@ for (const [level, open] of [
 
 test("build_an_agent_from_home_opens_the_builder_where_its_requests_are_approved", async ({ page }) => {
   // oaf-ui#112: Home's own chat showed no approval cards, so the assistant's first request waited
-  // for ever. "Build an agent" now opens the agent builder, which shows them as they arrive.
+  // for ever. "Build an agent" opens the New agent modal, and starting with the assistant opens the
+  // agent builder, which shows them as they arrive.
   await visit(page, "assistant=ready&onboarded&agent_builder&theme=light");
-  await main(page).getByRole("button", { name: "Build an agent" }).click();
+  await startWithAssistant(page, "Refund answers", "Answer questions about our refund policy.");
   await expect(page).toHaveURL(/agents%2Fbuild%2F|\/agents\/build\//);
   await expect(main(page).getByTestId("split-panes")).toBeVisible();
-  await main(page).getByLabel("Message the assistant").fill("Answer questions about our refund policy.");
-  await main(page).getByRole("button", { name: "Send" }).click();
   const card = main(page).locator('[data-pane="main"]').getByTestId("approval-card");
-  await expect(card).toContainText("Test Answer questions about our refund policy");
+  // The fake assistant names the agent from the first message, which now starts with the name given.
+  await expect(card).toContainText("Test Build an agent called “Refund answers”");
   await expect(card.getByRole("button", { name: "Approve" })).toBeVisible();
 });
 
@@ -217,9 +228,7 @@ for (const theme of ["light", "dark"] as const) {
     await scan("onboarding suggestion");
 
     await visit(page, `assistant=ready&onboarded&technical_level=technical&theme=${theme}`);
-    await main(page).getByRole("button", { name: "Build an agent" }).click();
-    await main(page).getByLabel("Message the assistant").fill("Hello");
-    await main(page).getByRole("button", { name: "Send" }).click();
+    await startWithAssistant(page, "Greeter", "Hello");
     await expect(main(page).getByTestId("assistant-steps")).toBeVisible();
     await scan("build conversation, technical view");
   });
