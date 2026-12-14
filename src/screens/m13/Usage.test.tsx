@@ -8,7 +8,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { FakeApi, type FakeMe } from "../../api/fake";
 import { i18n } from "../../i18n";
 import { renderSignedIn } from "../harness";
-import Workspace from "../settings/Workspace";
+import Settings from "../settings/Settings";
 import { formatUsd } from "./money";
 import Usage, { periodStart, totalsOf } from "./Usage";
 
@@ -176,14 +176,16 @@ test("no usage says so", async () => {
   // Two renders, a clock move and a re-read each: given room on a loaded shared runner.
 }, 20_000);
 
-test("workspace settings link to Usage for an admin and not for a builder", async () => {
-  const admin = await renderSignedIn(fakeAs("admin"), () => <Workspace />);
-  expect(await screen.findByRole("link", { name: "Usage" })).toHaveAttribute("href", "/settings/usage");
+test("workspace settings link to Usage for an admin and not for a builder, whose address opens General", async () => {
+  const admin = await renderSignedIn(fakeAs("admin"), () => <Settings path="/settings" />);
+  const sections = await screen.findByRole("navigation", { name: "Settings sections" });
+  expect(within(sections).getByRole("link", { name: "Usage" })).toHaveAttribute("href", "/settings/usage");
   admin.unmount();
 
   const builder = fakeAs("builder");
-  await renderSignedIn(builder, () => <Workspace />);
+  await renderSignedIn(builder, () => <Settings path="/settings/usage" />);
   expect(await screen.findByRole("heading", { name: "Workspace settings" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "General" })).toHaveAttribute("aria-current", "page");
   expect(screen.queryByRole("link", { name: "Usage" })).toBeNull();
   expect(builder.requestsTo("/v1/usage")).toEqual([]);
 });

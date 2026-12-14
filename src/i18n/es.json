@@ -216,9 +216,6 @@
       "confirm_submit": "Eliminar este espacio de trabajo"
     },
     "alerts": {
-      "title": "Alertas",
-      "summary": "Elige quién recibe un correo cuando falla un flujo de trabajo, se detiene un observador, una conexión necesita atención o se supera un límite de gasto.",
-      "back": "Volver a la configuración del espacio de trabajo",
       "intro": "Una regla envía un correo a todas las personas de este espacio de trabajo con uno de los roles que elijas, en su propio idioma. La misma alerta se envía como máximo una vez al día.",
       "rules_title": "Reglas",
       "rules_caption": "Reglas de alerta de este espacio de trabajo",
@@ -286,9 +283,6 @@
       }
     },
     "runs": {
-      "title": "Configuración de ejecuciones",
-      "link": "Configuración de ejecuciones",
-      "link_body": "Cuánto tiempo se guardan las ejecuciones terminadas.",
       "retention": "Guardar ejecuciones terminadas durante (días)",
       "retention_help": "De 1 a 365 días. Después, se eliminan la ejecución y sus archivos, salvo los archivos fijados.",
       "save": "Guardar",
@@ -299,9 +293,6 @@
       "keep": "Volver"
     },
     "usage": {
-      "title": "Uso",
-      "summary": "Tokens y gasto estimado por proveedor, agente y día, y los límites de gasto suaves que te avisan.",
-      "back": "Volver a la configuración del espacio de trabajo",
       "intro": "Lo que usaron las llamadas de IA de este espacio de trabajo, tal como las registró la plataforma. El gasto es una estimación según los precios de proveedor que conoce la plataforma, en dólares estadounidenses.",
       "table_title": "Tokens y gasto",
       "range_label": "Rango de fechas",
@@ -399,7 +390,6 @@
     },
     "people": {
       "title": "Personas",
-      "link": "Personas",
       "link_body": "Este servidor no envía correos. Envía tú este enlace a {email}.",
       "intro": "Invita a alguien por correo. Recibirá un enlace para crear su cuenta y unirse a este espacio de trabajo.",
       "admins_only": "Solo los administradores y propietarios pueden invitar personas.",
@@ -426,7 +416,6 @@
       "revoke_title": "¿Retirar esta invitación?",
       "revoke_body": "El enlace enviado a {email} dejará de funcionar.",
       "keep": "Mantenerla",
-      "card_body": "Invita personas a este espacio de trabajo y ve quién tiene una invitación pendiente.",
       "code_label": "Código de invitación",
       "code_body": "Escribirá este código la primera vez que inicie sesión. Envíalo por otra vía distinta al enlace, por ejemplo en un mensaje de chat.",
       "copy_code": "Copiar código"
@@ -2778,9 +2767,6 @@
     "load_more": "Cargar más"
   },
   "chat_adapters": {
-    "title": "Notificaciones",
-    "summary": "El servidor de Mattermost al que este espacio de trabajo envía las aprobaciones.",
-    "back": "Configuración del espacio de trabajo",
     "intro": "Las aprobaciones y los formularios siempre se envían por correo. Conecta Mattermost para que los miembros también los reciban ahí; cada miembro agrega su propio nombre de usuario en Mis notificaciones.",
     "configured": "Conectado",
     "not_configured": "No conectado",

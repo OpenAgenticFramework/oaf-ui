@@ -12,7 +12,7 @@ import { FakeApi } from "../../api/fake";
 import { i18n } from "../../i18n";
 import { queryClientOf, renderSignedIn } from "../harness";
 import { AUTH_POLICY_KEY } from "./authPolicy";
-import Workspace from "./Workspace";
+import Settings from "./Settings";
 
 function asRole(role: FakeApi["me"]["role"], required = false): FakeApi {
   const fake = new FakeApi();
@@ -23,7 +23,7 @@ function asRole(role: FakeApi["me"]["role"], required = false): FakeApi {
 
 test("an owner turns it on and off, and the server has it", async () => {
   const fake = asRole("owner");
-  await renderSignedIn(fake, () => <Workspace />);
+  await renderSignedIn(fake, () => <Settings path="/settings/security" />);
   const user = userEvent.setup();
 
   const toggle = await screen.findByTestId("require-two-factor");
@@ -46,7 +46,7 @@ test("an owner turns it on and off, and the server has it", async () => {
 
 test("an owner's switch starts from what the server holds", async () => {
   const fake = asRole("owner", true);
-  await renderSignedIn(fake, () => <Workspace />);
+  await renderSignedIn(fake, () => <Settings path="/settings/security" />);
 
   const toggle = await screen.findByTestId("require-two-factor");
   await waitFor(() => expect(toggle).toBeChecked());
@@ -54,7 +54,7 @@ test("an owner's switch starts from what the server holds", async () => {
 
 test("an admin is shown the setting and told only an owner can change it", async () => {
   const fake = asRole("admin", true);
-  await renderSignedIn(fake, () => <Workspace />);
+  await renderSignedIn(fake, () => <Settings path="/settings/security" />);
 
   expect(await screen.findByRole("heading", { name: "Two-factor verification" })).toBeVisible();
   expect(await screen.findByText("Required")).toBeVisible();
@@ -67,19 +67,19 @@ test("an admin is shown the setting and told only an owner can change it", async
 
 test("a role below admin is not shown the setting at all", async () => {
   const fake = asRole("builder", true);
-  await renderSignedIn(fake, () => <Workspace />);
+  await renderSignedIn(fake, () => <Settings path="/settings/security" />);
 
   await screen.findByRole("heading", { name: "Workspace settings" });
   await waitFor(() => expect(screen.queryByText("Require two-factor for all members")).toBeNull());
   expect(screen.queryByTestId("require-two-factor")).toBeNull();
   // Positive control: the same render as an owner does show it.
-  await renderSignedIn(asRole("owner", true), () => <Workspace />);
+  await renderSignedIn(asRole("owner", true), () => <Settings path="/settings/security" />);
   expect(await screen.findByTestId("require-two-factor")).toBeVisible();
 });
 
 test("a refused change is shown and the switch follows the server", async () => {
   const fake = asRole("owner");
-  await renderSignedIn(fake, () => <Workspace />);
+  await renderSignedIn(fake, () => <Settings path="/settings/security" />);
   const user = userEvent.setup();
   const toggle = await screen.findByTestId("require-two-factor");
   await waitFor(() => expect(toggle).toBeEnabled());
@@ -94,7 +94,7 @@ test("a refused change is shown and the switch follows the server", async () => 
 
 test("the section reads in Spanish too", async () => {
   const fake = asRole("owner");
-  await renderSignedIn(fake, () => <Workspace />);
+  await renderSignedIn(fake, () => <Settings path="/settings/security" />);
   await screen.findByTestId("require-two-factor");
   try {
     await i18n.changeLanguage("es");
@@ -108,7 +108,7 @@ test.each(["owner", "admin"] as const)("a value that could not be read is not sh
   const fake = asRole(role, true);
   // Every read: a section that remounts reads again.
   for (let i = 0; i < 5; i++) fake.failNext("GET", "/v1/tenant/auth-policy", 403, "auth.forbidden");
-  await renderSignedIn(fake, () => <Workspace />);
+  await renderSignedIn(fake, () => <Settings path="/settings/security" />);
 
   expect(await screen.findByText("You do not have permission to do this.")).toBeVisible();
   expect(screen.getByText("Require two-factor for all members")).toBeVisible();
@@ -118,7 +118,7 @@ test.each(["owner", "admin"] as const)("a value that could not be read is not sh
 
 test("a value read earlier is not shown as current when the next read fails", async () => {
   const fake = asRole("admin");
-  await renderSignedIn(fake, () => <Workspace />);
+  await renderSignedIn(fake, () => <Settings path="/settings/security" />);
   expect(await screen.findByText("Not required")).toBeVisible();
 
   fake.failNext("GET", "/v1/tenant/auth-policy", 403, "auth.forbidden");

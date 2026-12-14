@@ -34,7 +34,6 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
-import { Link } from "../../shell/router";
 
 type MattermostAdapter = components["schemas"]["MattermostAdapter"];
 
@@ -56,7 +55,7 @@ export function Stored({ configured, at }: { configured: boolean; at: string | n
   );
 }
 
-/** Settings → Notifications: the workspace's Mattermost adapter. */
+/** Settings → Notifications: the workspace's Mattermost adapter, a section of the settings page (`settings/Settings.tsx`). */
 export default function ChatAdapterSettings() {
   const t = useT();
   const client = useApi();
@@ -69,11 +68,7 @@ export default function ChatAdapterSettings() {
     },
   });
   return (
-    <Page className="gap-6">
-      <Link href="/settings" className="text-sm text-accent underline-offset-4 hover:underline">
-        {t("chat_adapters.back")}
-      </Link>
-      <PageHeader title={t("chat_adapters.title")} />
+    <>
       <p className="text-sm text-fg-muted">{t("chat_adapters.intro")}</p>
       {query.isPending ? (
         <p className="text-sm text-fg-muted">{t("shell.loading")}</p>
@@ -82,7 +77,7 @@ export default function ChatAdapterSettings() {
       ) : (
         <MattermostForm stored={query.data} />
       )}
-    </Page>
+    </>
   );
 }
 

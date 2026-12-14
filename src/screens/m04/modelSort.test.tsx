@@ -15,7 +15,7 @@ import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import Home from "../home/Home";
 import AgentProfile from "../m06/AgentProfile";
-import Workspace from "../settings/Workspace";
+import Settings from "../settings/Settings";
 import { byName } from "./modelOptions";
 import { openSection } from "../m06/agentPageTest";
 
@@ -79,7 +79,7 @@ test("the workspace's model settings list models by name", async () => {
   // A current choice the list does not have is shown first by design; this one is listed.
   fake.modelDefaults = { ...fake.modelDefaults, assistant_model: { provider_id: fake.providers[0].id, model_name: "beta" }, new_agent_model: null };
   const user = userEvent.setup();
-  await renderSignedIn(fake, () => <Workspace />);
+  await renderSignedIn(fake, () => <Settings path="/settings/models" />);
   const section = await screen.findByRole("region", { name: "Models" });
   const name = fake.providers[0].name;
   const expected = GROUPED.map((m) => `${m} (${name})`);

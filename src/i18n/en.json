@@ -216,9 +216,6 @@
       "confirm_submit": "Delete this workspace"
     },
     "alerts": {
-      "title": "Alerts",
-      "summary": "Choose who gets an email when a workflow fails, a watcher stops, a connection needs attention or a spending limit is passed.",
-      "back": "Back to workspace settings",
       "intro": "A rule sends an email to everyone in this workspace with one of the roles you pick, in their own language. The same thing is emailed at most once a day.",
       "rules_title": "Rules",
       "rules_caption": "Alert rules in this workspace",
@@ -286,9 +283,6 @@
       }
     },
     "runs": {
-      "title": "Run settings",
-      "link": "Run settings",
-      "link_body": "How long ended runs are kept.",
       "retention": "Keep ended runs for (days)",
       "retention_help": "From 1 to 365 days. After that, a run and its files are deleted, unless a file is pinned.",
       "save": "Save",
@@ -299,9 +293,6 @@
       "keep": "Go back"
     },
     "usage": {
-      "title": "Usage",
-      "summary": "Tokens and estimated spend by provider, agent and day, and the soft spend limits that warn you.",
-      "back": "Back to workspace settings",
       "intro": "What this workspace's AI calls used, as the platform recorded them. Spend is an estimate from the provider prices the platform knows, in US dollars.",
       "table_title": "Tokens and spend",
       "range_label": "Time range",
@@ -399,7 +390,6 @@
     },
     "people": {
       "title": "People",
-      "link": "People",
       "link_body": "This server does not send email. Send this link to {email} yourself.",
       "intro": "Invite someone by email. They get a link to create their account and join this workspace.",
       "admins_only": "Only admins and owners can invite people.",
@@ -426,7 +416,6 @@
       "revoke_title": "Take back this invite?",
       "revoke_body": "The link sent to {email} will stop working.",
       "keep": "Keep it",
-      "card_body": "Invite people to this workspace and see who is still invited.",
       "code_label": "Invite code",
       "code_body": "They type this code the first time they sign in. Send it a different way than the link, for example in a chat message.",
       "copy_code": "Copy code"
@@ -2778,9 +2767,6 @@
     "load_more": "Load more"
   },
   "chat_adapters": {
-    "title": "Notifications",
-    "summary": "The Mattermost server this workspace sends approvals to.",
-    "back": "Workspace settings",
     "intro": "Approvals and form requests always go out by email. Connect Mattermost so members can get them there too; each member adds their own username under My notifications.",
     "configured": "Connected",
     "not_configured": "Not connected",
