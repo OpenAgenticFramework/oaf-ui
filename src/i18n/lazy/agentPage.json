@@ -134,7 +134,11 @@
         "composer_label": "Message {name}",
         "composer_label_draft": "Message the {name} draft",
         "send_hint": "Ctrl+Enter or Cmd+Enter to send",
-        "published_empty": "No messages yet. Each message you send is a run of Published v{version}."
+        "published_empty": "No messages yet. Each message you send is a run of Published v{version}.",
+        "steps_one": "{count} step",
+        "steps_other": "{count} steps",
+        "steps_all_one": "Show all {count} steps",
+        "steps_all_other": "Show all {count} steps"
       },
       "unpublished_badge": "Unpublished changes"
     }
@@ -274,7 +278,11 @@
         "composer_label": "Mensaje para {name}",
         "composer_label_draft": "Mensaje para el borrador de {name}",
         "send_hint": "Ctrl+Enter o Cmd+Enter para enviar",
-        "published_empty": "Aún no hay mensajes. Cada mensaje que envíes es una ejecución de Publicado v{version}."
+        "published_empty": "Aún no hay mensajes. Cada mensaje que envíes es una ejecución de Publicado v{version}.",
+        "steps_one": "{count} paso",
+        "steps_other": "{count} pasos",
+        "steps_all_one": "Ver los {count} pasos",
+        "steps_all_other": "Ver los {count} pasos"
       },
       "unpublished_badge": "Cambios sin publicar"
     }

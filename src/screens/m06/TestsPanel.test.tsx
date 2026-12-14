@@ -2,8 +2,8 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * The profile's Tests tab, the test run panel and publish with failing tests (oaf-ui#18), over
- * `FakeApi` at fast intervals.
+ * The profile's Tests tab, testing in the panel's Chat (slice C3c: never a modal) and publish with
+ * failing tests (oaf-ui#18), over `FakeApi` at fast intervals.
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -20,8 +20,8 @@ import { AUTOSAVE, openSection, fillIn } from "./agentPageTest";
 afterEach(() => window.history.pushState(null, "", "/"));
 
 const FAST = { lockRenewMs: 40, lockPollMs: 25, pollMs: 5, ...AUTOSAVE };
-/** The Tests tab at test speed: results read every 10 ms, the run panel's run polled every 5 ms. */
-const FAST_TESTS = { ...TESTS_TAB, render: (p: Parameters<typeof TESTS_TAB.render>[0]) => <TestsPanel {...p} pollMs={10} runPollMs={5} /> };
+/** The Tests tab at test speed: results read every 10 ms (a run in Chat is polled at the profile's `pollMs`). */
+const FAST_TESTS = { ...TESTS_TAB, render: (p: Parameters<typeof TESTS_TAB.render>[0]) => <TestsPanel {...p} pollMs={10} /> };
 
 async function openTests(fake: FakeApi, agentId: string) {
   const user = userEvent.setup();
@@ -39,45 +39,80 @@ const editing = async () => {
   await screen.findByRole("group", { name: "Test actions" });
 };
 
-test("test_panel_streams_steps_and_saves_the_run_as_a_test", async () => {
+/** The draft's composer in the panel's Chat. */
+const draftComposer = () => within(screen.getByTestId("chat-draft")).getByLabelText("Your message");
+
+test("test_lands_in_chat_on_draft_with_the_composer_focused_and_no_dialog", async () => {
   const fake = new FakeApi();
   const agent = fake.draftAgent("Triage bot");
   const user = await openTests(fake, agent.id);
   await editing();
 
   await user.click(within(screen.getByRole("tabpanel", { name: "Tests" })).getByRole("button", { name: "Test" }));
-  const panel = await screen.findByRole("dialog", { name: "Test Triage bot" });
-  await fillIn(user, within(panel).getByLabelText("Message"), "Where is my order?");
-  await user.click(within(panel).getByRole("button", { name: "Run" }));
+  // Decision 20: testing is the panel's Chat on Draft, never a modal.
+  await waitFor(() => expect(screen.getByRole("tab", { name: /^Chat/ })).toHaveAttribute("aria-selected", "true"));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByTestId("chat-draft")).toBeVisible();
+  expect(within(screen.getByTestId("chat-draft")).getByTestId("composer-target")).toHaveTextContent("To: Draft");
+  await waitFor(() => expect(draftComposer()).toHaveFocus());
+  // Nothing is sent by itself.
+  expect(fake.requestsTo(`/v1/agents/${agent.id}/test-runs`, "POST")).toHaveLength(0);
+});
+
+test("a_draft_run_streams_its_steps_in_the_chat_turn_and_is_saved_as_a_test", async () => {
+  const fake = new FakeApi();
+  fake.runOutcome = "tools";
+  const agent = fake.draftAgent("Triage bot");
+  const user = await openTests(fake, agent.id);
+  await editing();
+  await user.click(within(screen.getByRole("tabpanel", { name: "Tests" })).getByRole("button", { name: "Test" }));
+  await waitFor(() => expect(draftComposer()).toHaveFocus());
+  await user.paste("Where is my order?");
+  await user.click(within(screen.getByTestId("chat-draft")).getByRole("button", { name: "Send" }));
 
   await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}/test-runs`, "POST")).toHaveLength(1));
   expect(fake.requestsTo(`/v1/agents/${agent.id}/test-runs`, "POST")[0].body).toEqual({ input: { message: "Where is my order?" } });
   const runId = [...fake.runs.keys()].at(-1)!;
-  // Steps are read as they happen: the run's events, from its own cursor, more than once.
-  await waitFor(() => expect(within(panel).getByTestId("test-output")).toHaveTextContent("Re: Where is my order?"));
+  const turn = await screen.findByTestId("draft-turn");
+  // Steps are read as they happen, from the run's own cursor, and drawn compact in the turn.
+  await waitFor(() => expect(within(turn).getByTestId("run-answer")).toHaveTextContent("Re: Where is my order?"));
   expect(fake.requestsTo(`/v1/runs/${runId}/events`, "GET").length).toBeGreaterThan(1);
-  expect(within(panel).getByTestId("test-run").querySelector('[data-state="done"]')).not.toBeNull();
+  const steps = within(turn).getByTestId("draft-steps");
+  // Compact: the latest five steps, the rest one click away.
+  expect(within(steps).getAllByTestId("draft-step")).toHaveLength(5);
+  expect(within(steps).queryByText("files.list")).toBeNull();
+  await user.click(within(steps).getByRole("button", { name: /^Show all \d+ steps$/ }));
+  expect(within(steps).getAllByTestId("trace-tool")[0]).toHaveTextContent("files.list");
+  // The way to the whole trace.
+  expect(within(turn).getByRole("link", { name: "Open the run" })).toHaveAttribute("href", `/runs/${runId}`);
+  // The diagram keeps the path the run took: in by the conversation, out to the answer.
+  expect(document.querySelector('[data-run="run"]')).not.toBeNull();
 
-  await user.click(within(panel).getByRole("button", { name: "Save as test" }));
-  expect(await within(panel).findByText(/Saved as Test 1\./)).toBeVisible();
+  await user.click(within(turn).getByRole("button", { name: "Save as test" }));
+  expect(await within(turn).findByText(/Saved as Test 1\./)).toBeVisible();
   expect(fake.requestsTo(`/v1/agents/${agent.id}/tests/from-run`, "POST")[0].body).toEqual({ run_id: runId });
-  await user.keyboard("{Escape}");
+  await openSection(user, "Tests");
   const saved = await screen.findAllByTestId("saved-test");
   expect(saved).toHaveLength(1);
   expect(saved[0]).toHaveTextContent(/Test 1.*Not run.*Where is my order\?.*Exact fields/);
 }, 20_000);
 
-test("an_example_can_be_picked_instead_of_typed", async () => {
+test("run_in_chat_sends_a_saved_tests_message_to_the_draft", async () => {
   const fake = new FakeApi();
   const agent = fake.draftAgent("Triage bot");
   fake.plantAgentTest(agent.id, { name: "Refund", input: { message: "I want a refund" }, assertions: [{ type: "contains", path: "answer", text: "refund", case_sensitive: false }] });
   const user = await openTests(fake, agent.id);
   await editing();
-  await user.click(within(screen.getByRole("tabpanel", { name: "Tests" })).getByRole("button", { name: "Test" }));
-  const panel = await screen.findByRole("dialog");
-  await user.click(within(panel).getByRole("combobox", { name: "Pick an example" }));
-  await user.click(await screen.findByRole("option", { name: "Refund" }));
-  expect(within(panel).getByLabelText("Message")).toHaveValue("I want a refund");
+  await user.click(await screen.findByRole("button", { name: "Run Refund in Chat" }));
+
+  // The person chose to run this test: its message is sent, once.
+  await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}/test-runs`, "POST")).toHaveLength(1));
+  expect(fake.requestsTo(`/v1/agents/${agent.id}/test-runs`, "POST")[0].body).toEqual({ input: { message: "I want a refund" } });
+  expect(screen.getByRole("tab", { name: /^Chat/ })).toHaveAttribute("aria-selected", "true");
+  const turn = await screen.findByTestId("draft-turn");
+  expect(turn).toHaveTextContent("I want a refund");
+  await waitFor(() => expect(within(turn).getByTestId("run-answer")).toHaveTextContent("Re: I want a refund"));
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 test("save_as_test_is_not_offered_without_the_lock", async () => {
@@ -89,11 +124,12 @@ test("save_as_test_is_not_offered_without_the_lock", async () => {
   await screen.findByText(/Bruno Díaz is editing/);
   expect(screen.queryByRole("button", { name: "New test" })).toBeNull();
   await user.click(within(screen.getByRole("tabpanel", { name: "Tests" })).getByRole("button", { name: "Test" }));
-  const panel = await screen.findByRole("dialog");
-  await fillIn(user, within(panel).getByLabelText("Message"), "Hi");
-  await user.click(within(panel).getByRole("button", { name: "Run" }));
-  await waitFor(() => expect(within(panel).getByTestId("test-output")).toBeVisible());
-  expect(within(panel).queryByRole("button", { name: "Save as test" })).toBeNull();
+  await waitFor(() => expect(draftComposer()).toHaveFocus());
+  await user.paste("Hi");
+  await user.keyboard("{Control>}{Enter}{/Control}");
+  const turn = await screen.findByTestId("draft-turn");
+  await waitFor(() => expect(within(turn).getByTestId("run-answer")).toBeVisible());
+  expect(within(turn).queryByRole("button", { name: "Save as test" })).toBeNull();
 });
 
 test("publish_blocked_then_override_with_reason", async () => {
@@ -209,10 +245,10 @@ test("editing_the_message_keeps_every_other_key_of_the_input", async () => {
   const user = await openTests(fake, agent.id);
   await editing();
   await user.click(await screen.findByRole("button", { name: "Edit Greets" }));
-  const dialog = await screen.findByRole("dialog", { name: "Edit test" });
-  await user.clear(within(dialog).getByLabelText("Message"));
-  await fillIn(user, within(dialog).getByLabelText("Message"), "Hola");
-  await user.click(within(dialog).getByRole("button", { name: "Save test" }));
+  const form = await screen.findByRole("region", { name: "Edit test" });
+  await user.clear(within(form).getByLabelText("Message"));
+  await fillIn(user, within(form).getByLabelText("Message"), "Hola");
+  await user.click(within(form).getByRole("button", { name: "Save test" }));
   await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}/tests/${testId}`, "PATCH")).toHaveLength(1));
   expect((fake.requestsTo(`/v1/agents/${agent.id}/tests/${testId}`, "PATCH")[0].body as { input: unknown }).input).toEqual({ message: "Hola", locale: "es", channel: "web" });
 }, 20_000);
@@ -231,11 +267,11 @@ test("reviewer_assertions_show_as_unavailable_and_cannot_be_added", async () => 
   expect(within(row).getByText("A reviewer agent judges (unavailable for now)")).toBeVisible();
 
   await user.click(within(row).getByRole("button", { name: "Edit Tone" }));
-  const dialog = await screen.findByRole("dialog", { name: "Edit test" });
-  expect(within(dialog).getByText("Unavailable for now")).toBeVisible();
-  expect(within(dialog).getByText(/Criteria: Friendly/)).toBeVisible();
-  await user.click(within(dialog).getByRole("button", { name: "Add a check" }));
-  await user.click(within(dialog).getByRole("combobox", { name: "Check 2" }));
+  const form = await screen.findByRole("region", { name: "Edit test" });
+  expect(within(form).getByText("Unavailable for now")).toBeVisible();
+  expect(within(form).getByText(/Criteria: Friendly/)).toBeVisible();
+  await user.click(within(form).getByRole("button", { name: "Add a check" }));
+  await user.click(within(form).getByRole("combobox", { name: "Check 2" }));
   expect(await screen.findByRole("option", { name: "A reviewer agent judges (not available yet)" })).toHaveAttribute("aria-disabled", "true");
 });
 
@@ -248,24 +284,27 @@ test("a_test_is_written_with_each_assertion_kind_and_the_draft_is_reread", async
   const before = reads();
 
   await user.click(screen.getByRole("button", { name: "New test" }));
-  const dialog = await screen.findByRole("dialog", { name: "New test" });
-  await fillIn(user, within(dialog).getByLabelText(/^Name/), "Order status");
-  await fillIn(user, within(dialog).getByLabelText("Message"), "Where is order 42?");
-  await fillIn(user, within(dialog).getByLabelText("Text it must contain"), "42");
-  await user.click(within(dialog).getByRole("button", { name: "Add a check" }));
-  await user.click(within(dialog).getByRole("combobox", { name: "Check 2" }));
+  const form = await screen.findByRole("region", { name: "New test" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await fillIn(user, within(form).getByLabelText(/^Name/), "Order status");
+  await fillIn(user, within(form).getByLabelText("Message"), "Where is order 42?");
+  await fillIn(user, within(form).getByLabelText("Text it must contain"), "42");
+  await user.click(within(form).getByRole("button", { name: "Add a check" }));
+  await user.click(within(form).getByRole("combobox", { name: "Check 2" }));
   await user.click(await screen.findByRole("option", { name: "Exact fields" }));
-  const fields = within(dialog).getByLabelText("Expected fields");
-  await user.click(within(dialog).getByRole("button", { name: "Save test" }));
+  const fields = within(form).getByLabelText("Expected fields");
+  await user.click(within(form).getByRole("button", { name: "Save test" }));
   // `{ }` has no field: refused here, nothing sent.
-  expect(within(dialog).getByText("Enter a JSON object with at least one field.")).toBeVisible();
+  expect(within(form).getByText("Enter a JSON object with at least one field.")).toBeVisible();
   expect(fake.requestsTo(`/v1/agents/${agent.id}/tests`, "POST")).toHaveLength(0);
   await user.clear(fields);
   await user.click(fields);
   await user.paste('{"status": "shipped"}');
-  await user.click(within(dialog).getByRole("button", { name: "Save test" }));
+  await user.click(within(form).getByRole("button", { name: "Save test" }));
 
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("region", { name: "New test" })).toBeNull());
+  // Back to the list, focus on the button that opened the form.
+  await waitFor(() => expect(screen.getByRole("button", { name: "New test" })).toHaveFocus());
   expect(fake.requestsTo(`/v1/agents/${agent.id}/tests`, "POST")[0].body).toEqual({
     name: "Order status",
     input: { message: "Where is order 42?" },

@@ -79,7 +79,8 @@ import { creativityValid, maxTokensValid } from "./modelSettings";
 import { useEditLock } from "./editLock";
 import { CONFIRM_CODES, LOCK_CODES, editsSince, nextEdits, useAutosave, withEdits, type Edits, type SaveStatus, type WriteOutcome } from "./autosave";
 import { ConflictNotice, KeptEdits, SaveIndicator } from "./SaveState";
-import { ChatPanel } from "./ChatPanel";
+import { ChatPanel, type ChatRequest } from "./ChatPanel";
+import { createRunTraceStore } from "./runTrace";
 import { useNeedsYou } from "./needsYou";
 import { fieldsOf } from "../../ds/patterns/schemaFormModel";
 import { AGENT_TEST } from "./agentTests";
@@ -294,6 +295,10 @@ export default function AgentProfile({
   });
   const [tabRequest, setTabRequest] = useState<{ tab: PanelTabId; at: number } | undefined>(undefined);
   const [sectionRequest, setSectionRequest] = useState<{ section: string; at: number } | undefined>(undefined);
+  /** Edit › Tests asking for Chat on Draft (slice C3c): testing is in the panel, never in a modal. */
+  const [chatRequest, setChatRequest] = useState<ChatRequest | undefined>(undefined);
+  /** The latest draft run, from Chat to the diagram (only the diagram re-renders with its events). */
+  const [runTrace] = useState(createRunTraceStore);
   /** Chat was entered from Edit: with unpublished changes, it suggests the Draft target (decision 15). */
   const [fromEdit, setFromEdit] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -508,7 +513,21 @@ export default function AgentProfile({
   // The tabs show the live version of a published agent, except while its next version is edited or
   // differs from it: then they show the draft, which is what Edit changes and Publish makes live.
   const shownVersion = published && !canType && !unpublished ? version.data : undefined;
-  const tabProps: ProfileTabProps = { agent, version: shownVersion, values, setValues, editable: canType, technicalLevel, ensureLock: canvas ? takeLock : undefined };
+  // Each request is new by its `at`: one more than the last one.
+  const testInChat = (message: string, send: boolean) => {
+    setChatRequest((last) => ({ message, send, at: (last?.at ?? 0) + 1 }));
+    setTabRequest((last) => ({ tab: "chat", at: (last?.at ?? 0) + 1 }));
+  };
+  const tabProps: ProfileTabProps = {
+    agent,
+    version: shownVersion,
+    values,
+    setValues,
+    editable: canType,
+    technicalLevel,
+    ensureLock: canvas ? takeLock : undefined,
+    testInChat: canvas ? testInChat : undefined,
+  };
   const offerEdit = canEdit && lock.state.kind === "read_only" && lock.state.free === true;
   const tabs: ProfileTab[] = [
     {
@@ -774,6 +793,10 @@ export default function AgentProfile({
             openThreadId={openThreadId}
             turnsWait={turnsWait}
             publishedMemory={version.isSuccess ? version.data.definition.memory?.conversation === true : undefined}
+            request={chatRequest}
+            trace={runTrace}
+            // Saving a run as a test writes the draft's tests: as the Tests section allows it.
+            saveTest={canType && canEdit && agent.state === "draft" ? { ensureLock: takeLock } : null}
             tools={
               <>
                 {/* Explain (oaf-ui#21): a conversation with the assistant about this agent; it changes nothing. */}
@@ -825,6 +848,7 @@ export default function AgentProfile({
         }
         sections={sections}
         tabProps={tabProps}
+        runTrace={runTrace}
         runs={<RunsView agent={agent} />}
         versions={
           <Suspense fallback={<p className="text-sm text-fg-muted">{t("shell.loading")}</p>}>
