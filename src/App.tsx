@@ -30,7 +30,7 @@ import { TESTS_TAB } from "./screens/m06/TestsPanel";
 import { TechnicalLevelProvider } from "./screens/m15/TechnicalLevelProvider";
 import PendingActions, { PendingActionPage } from "./screens/m09/PendingActions";
 import RunPage from "./screens/m09/RunPage";
-import RunSettings from "./screens/m09/RunSettings";
+import RunSettings from "./screens/settings/RunSettings";
 import RunsList from "./screens/m09/RunsList";
 import PlatformHealth from "./screens/operator/PlatformHealth";
 import RunCap from "./screens/operator/RunCap";
