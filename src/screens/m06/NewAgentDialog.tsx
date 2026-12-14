@@ -95,6 +95,7 @@ export default function NewAgentDialog({ onClose, initialName = "", initialDescr
   // mounts this rather than a Radix trigger, so it is held here: what had focus when it opened.
   const [opener] = useState(() => (document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null));
   const done = useRef(false);
+  const bodyRef = useRef<HTMLDivElement>(null);
   useEffect(
     () => () => {
       // After Radix's own restore, and only when nothing else took focus (not after a navigation).
@@ -136,6 +137,14 @@ export default function NewAgentDialog({ onClose, initialName = "", initialDescr
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const [missing, setMissing] = useState<"name" | "template" | "copy" | null>(null);
+  // An inline error that appears in the body is scrolled into view with its field (a missing name:
+  // the whole field, so the message under the box shows too).
+  useEffect(() => {
+    if (!missing && !error) return;
+    const body = bodyRef.current;
+    const target = body?.querySelector('[aria-invalid="true"]')?.parentElement ?? body?.querySelector("[data-inline-error]");
+    target?.scrollIntoView?.({ block: "nearest" });
+  }, [missing, error]);
 
   const trimmed = name.trim();
   const formFirst = way === "template" && starter !== null && !makesHere(starter, trimmed, i18n.language);
@@ -251,112 +260,129 @@ export default function NewAgentDialog({ onClose, initialName = "", initialDescr
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && close()}>
       <DialogContent
-        // Below 640 px it is a bottom sheet (COMPONENTS.md, Dialog and Sheet).
-        className="max-w-2xl max-sm:top-auto max-sm:bottom-0 max-sm:w-full max-sm:max-w-none max-sm:translate-y-0 max-sm:rounded-b-none max-sm:p-4"
+        // Header and footer stay put and only the body scrolls inside the 90vh cap, so the primary
+        // action is always in view. Below 640 px it is a bottom sheet (COMPONENTS.md, Dialog and Sheet),
+        // its footer above the safe-area inset.
+        className="flex max-w-2xl flex-col gap-0 overflow-hidden p-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[90dvh] max-sm:w-full max-sm:max-w-none max-sm:translate-y-0 max-sm:rounded-b-none"
         onInteractOutside={(e) => busy && e.preventDefault()}
         onEscapeKeyDown={(e) => busy && e.preventDefault()}
       >
-        <div className="grid gap-1 pr-8">
+        <div className="grid shrink-0 gap-1 border-b border-border px-6 pt-6 pr-12 pb-4 max-sm:px-4 max-sm:pt-4">
           <DialogTitle>{t("agents.new_agent.title")}</DialogTitle>
           <DialogDescription>{t("agents.new_agent.body")}</DialogDescription>
         </div>
         <Form
+          className="flex min-h-0 flex-1 flex-col gap-0"
           onSubmit={(e) => {
             e.preventDefault();
             void submit();
           }}
         >
-          {noModel && (
-            <div role="status" className="grid gap-1 rounded-md border border-border bg-surface-muted p-3 text-sm">
-              <p className="font-medium text-fg">{t("agents.new_agent.no_model_title")}</p>
-              <p className="text-fg-muted">
-                {t("agents.new_agent.no_model_body")}{" "}
-                <Link href="/connections" onClick={close} className="text-accent underline underline-offset-4">
-                  {t("agents.new_agent.connect_provider")}
-                </Link>
-              </p>
-            </div>
-          )}
-          <Field
-            label={<Labelled text={t("agents.new_agent.name")} mark={t("agents.new_agent.required")} />}
-            error={missing === "name" ? t("agents.new_agent.name_missing") : undefined}
-            description={nearLimit ? t("agents.new_agent.name_count", { used: name.length, max: NAME_MAX }) : undefined}
+          {/* The one scroll container: reachable from the keyboard, named as the modal is. */}
+          <div
+            ref={bodyRef}
+            tabIndex={0}
+            role="region"
+            aria-label={t("agents.new_agent.title")}
+            data-testid="new-agent-body"
+            className="grid min-h-0 flex-1 gap-4 overflow-y-auto px-6 py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent max-sm:px-4"
           >
-            {(p) => (
-              <Input
-                {...p}
-                ref={nameRef}
-                required
-                aria-required
-                autoFocus
-                autoComplete="off"
-                maxLength={NAME_MAX}
-                placeholder={t("agents.new_agent.name_placeholder")}
-                value={name}
-                onChange={(e) => {
-                  setName(e.target.value);
-                  if (missing === "name" && e.target.value.trim() !== "") setMissing(null);
+            {noModel && (
+              <div role="status" className="grid gap-1 rounded-md border border-border bg-surface-muted p-3 text-sm">
+                <p className="font-medium text-fg">{t("agents.new_agent.no_model_title")}</p>
+                <p className="text-fg-muted">
+                  {t("agents.new_agent.no_model_body")}{" "}
+                  <Link href="/connections" onClick={close} className="text-accent underline underline-offset-4">
+                    {t("agents.new_agent.connect_provider")}
+                  </Link>
+                </p>
+              </div>
+            )}
+            <Field
+              label={<Labelled text={t("agents.new_agent.name")} mark={t("agents.new_agent.required")} />}
+              error={missing === "name" ? t("agents.new_agent.name_missing") : undefined}
+              description={nearLimit ? t("agents.new_agent.name_count", { used: name.length, max: NAME_MAX }) : undefined}
+            >
+              {(p) => (
+                <Input
+                  {...p}
+                  ref={nameRef}
+                  required
+                  aria-required
+                  autoFocus
+                  autoComplete="off"
+                  maxLength={NAME_MAX}
+                  placeholder={t("agents.new_agent.name_placeholder")}
+                  value={name}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    if (missing === "name" && e.target.value.trim() !== "") setMissing(null);
+                  }}
+                />
+              )}
+            </Field>
+            <Field
+              label={<Labelled text={t("agents.new_agent.description")} mark={t("agents.new_agent.optional")} />}
+              description={t(way === "assistant" ? "agents.new_agent.description_hint_assistant" : "agents.new_agent.description_hint_other")}
+            >
+              {(p) => <Textarea {...p} rows={2} maxLength={20_000} placeholder={t("agents.new_agent.description_placeholder")} value={description} onChange={(e) => setDescription(e.target.value)} />}
+            </Field>
+            <fieldset className="grid gap-2">
+              <legend className="mb-1.5 text-sm font-medium text-fg">{t("agents.new_agent.how")}</legend>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {(["assistant", "blank", "template", "copy"] as const).map((option) => (
+                  <RadioCard
+                    key={option}
+                    name={`${ids}-way`}
+                    checked={way === option}
+                    disabled={busy || why[option] !== null}
+                    title={t(`agents.new_agent.${option}`)}
+                    body={why[option] ?? t(`agents.new_agent.${option}_body`)}
+                    onChange={() => {
+                      setTouched(true);
+                      setPicked(option);
+                      setMissing(null);
+                      setError(null);
+                    }}
+                  />
+                ))}
+              </div>
+            </fieldset>
+            {way === "template" && (
+              <TemplateChoice
+                fieldsetRef={choiceRef}
+                chosen={starter}
+                disabled={busy}
+                missing={missing === "template"}
+                formFirst={formFirst}
+                onChoose={(s) => {
+                  setStarter(s);
+                  setMissing(null);
                 }}
               />
             )}
-          </Field>
-          <Field
-            label={<Labelled text={t("agents.new_agent.description")} mark={t("agents.new_agent.optional")} />}
-            description={t(way === "assistant" ? "agents.new_agent.description_hint_assistant" : "agents.new_agent.description_hint_other")}
-          >
-            {(p) => <Textarea {...p} rows={2} maxLength={20_000} placeholder={t("agents.new_agent.description_placeholder")} value={description} onChange={(e) => setDescription(e.target.value)} />}
-          </Field>
-          <fieldset className="grid gap-2">
-            <legend className="mb-1.5 text-sm font-medium text-fg">{t("agents.new_agent.how")}</legend>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {(["assistant", "blank", "template", "copy"] as const).map((option) => (
-                <RadioCard
-                  key={option}
-                  name={`${ids}-way`}
-                  checked={way === option}
-                  disabled={busy || why[option] !== null}
-                  title={t(`agents.new_agent.${option}`)}
-                  body={why[option] ?? t(`agents.new_agent.${option}_body`)}
-                  onChange={() => {
-                    setTouched(true);
-                    setPicked(option);
-                    setMissing(null);
-                    setError(null);
-                  }}
-                />
-              ))}
-            </div>
-          </fieldset>
-          {way === "template" && (
-            <TemplateChoice
-              fieldsetRef={choiceRef}
-              chosen={starter}
-              disabled={busy}
-              missing={missing === "template"}
-              formFirst={formFirst}
-              onChoose={(s) => {
-                setStarter(s);
-                setMissing(null);
-              }}
-            />
-          )}
-          {way === "copy" && (
-            <CopyChoice
-              fieldsetRef={choiceRef}
-              chosen={source}
-              disabled={busy}
-              missing={missing === "copy"}
-              onChoose={(a) => {
-                setSource(a);
-                setMissing(null);
-                if (trimmed === "") setName(t("agents.profile.copy_default_name", { name: a.name }).slice(0, NAME_MAX));
-              }}
-            />
-          )}
-          {/* A template sets its own model and a copy keeps its original's: the line is for the other two. */}
-          {agentModel && (way === "assistant" || way === "blank") && <p className="text-sm text-fg-muted">{t("agents.new_agent.model_line", { model: agentModel.model_name })}</p>}
-          {error && <ApiErrorMessage error={error} />}
-          <DialogFooter>
+            {way === "copy" && (
+              <CopyChoice
+                fieldsetRef={choiceRef}
+                chosen={source}
+                disabled={busy}
+                missing={missing === "copy"}
+                onChoose={(a) => {
+                  setSource(a);
+                  setMissing(null);
+                  if (trimmed === "") setName(t("agents.profile.copy_default_name", { name: a.name }).slice(0, NAME_MAX));
+                }}
+              />
+            )}
+            {/* A template sets its own model and a copy keeps its original's: the line is for the other two. */}
+            {agentModel && (way === "assistant" || way === "blank") && <p className="text-sm text-fg-muted">{t("agents.new_agent.model_line", { model: agentModel.model_name })}</p>}
+            {error && (
+              <div data-inline-error="" className="scroll-my-4">
+                <ApiErrorMessage error={error} />
+              </div>
+            )}
+          </div>
+          <DialogFooter className="shrink-0 border-t border-border px-6 py-4 max-sm:px-4 max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]">
             <Button variant="secondary" onClick={close} disabled={busy}>
               {t("ds.cancel")}
             </Button>
@@ -418,7 +444,7 @@ function RadioCard({ name, checked, disabled, title, body, onChange, side }: { n
 
 function ChoiceError({ id, text }: { id: string; text: string }) {
   return (
-    <p id={id} className="text-sm text-danger">
+    <p id={id} data-inline-error="" className="scroll-my-4 text-sm text-danger">
       {text}
     </p>
   );

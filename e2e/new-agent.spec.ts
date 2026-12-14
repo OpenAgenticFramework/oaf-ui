@@ -224,3 +224,46 @@ test("on a phone the modal is a bottom sheet that fits the screen", async ({ pag
   const widths = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, screen: window.innerWidth }));
   expect(widths.page).toBeLessThanOrEqual(widths.screen);
 });
+
+// Round 2: header and footer stay put and only the body scrolls, so the primary action is always
+// fully on screen, in the two longest states, on a laptop, a small laptop and a phone.
+for (const [width, height] of [
+  [1440, 900],
+  [1280, 720],
+  [390, 844],
+] as const) {
+  test(`the primary action stays fully on screen with templates and copies listed (${width}x${height})`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await visit(page, "/agents", "&assistant=ready&chat_agent&theme=light");
+    await page.locator("#main").getByRole("button", { name: "New agent" }).click();
+    await nameBox(page).fill("x".repeat(110));
+    const body = modal(page).getByTestId("new-agent-body");
+
+    await modal(page).getByRole("radio", { name: "From a template" }).check();
+    await expect(modal(page).getByRole("group", { name: "Template" }).getByRole("radio").first()).toBeVisible();
+    await settled(page);
+    const primary = modal(page).getByRole("button", { name: "Create from template" });
+    await expect(primary).toBeInViewport({ ratio: 1 });
+    await expect(modal(page).getByRole("button", { name: "Close" })).toBeInViewport({ ratio: 1 });
+    // A choice that is missing is said under the list, scrolled into view inside the body.
+    await primary.click();
+    await expect(modal(page).getByText("Choose a template.")).toBeInViewport({ ratio: 1 });
+
+    await modal(page).getByRole("radio", { name: "Copy an agent" }).check();
+    await expect(modal(page).getByRole("radio", { name: "Support bot" })).toBeVisible();
+    await settled(page);
+    const copy = modal(page).getByRole("button", { name: "Copy as a draft" });
+    await expect(copy).toBeInViewport({ ratio: 1 });
+    await copy.click();
+    await expect(modal(page).getByText("Choose the agent to copy.")).toBeInViewport({ ratio: 1 });
+    await expect(copy).toBeInViewport({ ratio: 1 });
+
+    // The body is the one scroll container, and it is reachable from the keyboard.
+    await expect(body).toHaveAttribute("tabindex", "0");
+    const scrolls = await body.evaluate((el) => el.scrollHeight > el.clientHeight);
+    if (scrolls) {
+      await body.evaluate((el) => el.scrollTo(0, 0));
+      await expect(copy).toBeInViewport({ ratio: 1 });
+    }
+  });
+}
