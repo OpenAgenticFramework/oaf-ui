@@ -54,7 +54,8 @@ test("a_draft_run_streams_inline_with_steps_moves_on_the_diagram_and_saves_as_a_
   await expect(turn.getByTestId("draft-step").first()).toBeVisible({ timeout: 15_000 });
   // Done: the answer, the path it took stays (to its tools and its output), nothing works any more.
   await expect(turn.getByTestId("run-answer")).toContainText("Re: Where is my order?", { timeout: 30_000 });
-  await expect(turn.getByTestId("live-run").locator('[data-state="done"]').first()).toBeVisible();
+  await expect(turn.getByTestId("live-run")).toHaveAttribute("aria-busy", "false", { timeout: 30_000 });
+  await expect(turn.getByTestId("live-run").getByText("Done", { exact: true }).first()).toBeVisible();
   await expect(page.locator('.oaf-ad__node[data-run="live"]')).toHaveCount(0);
   await expect(page.getByTestId("edge-flow")).toHaveCount(0);
   expect(await page.locator('.oaf-ad__line[data-run="run"]').count()).toBeGreaterThanOrEqual(4);
