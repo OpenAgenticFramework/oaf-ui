@@ -268,7 +268,8 @@ test("long_lived_its_idle_pause_and_summary_only_are_set_on_a_draft_and_saved", 
   await user.click(screen.getByLabelText("Keep it running between messages"));
   await fillIn(user, screen.getByLabelText("Pause it after idle, in seconds"), "900");
   await user.click(screen.getByLabelText("Keep only a summary of each run"));
-  expect(await saved(fake, agent.id)).toEqual({ long_lived: true, idle_pause: 900, summary_only: true });
+  // "All changes saved" may still show the earlier write when the last click lands: wait for the write that carries it.
+  await waitFor(async () => expect(await saved(fake, agent.id)).toEqual({ long_lived: true, idle_pause: 900, summary_only: true }));
 });
 
 test("every_new_field_is_read_only_while_somebody_else_holds_the_draft", async () => {
