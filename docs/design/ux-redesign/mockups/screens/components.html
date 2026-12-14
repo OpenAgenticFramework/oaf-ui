@@ -371,7 +371,7 @@
 
   <!-- ================================================================ DIALOG / SHEET -->
   <section class="cat-section" id="dialogo" aria-labelledby="h-dlg">
-    <header><h2 class="oaf-h2" id="h-dlg">Dialog and sheet</h2><p class="oaf-muted">Sheet: tasks with content (New agent: name, short description, how to start; <a class="oaf-link" href="new-agent.html">see the modal</a>; Step history). Dialog: only to confirm what can’t be undone. Never a run, a trace or a history in either (v1.14, decision 20: a modal is only for a form that needs immediate attention and no other context; testing the draft is Chat on “To: Draft”). The Step history sheet is under review against that rule. Both with <code class="oaf-mono">aria-modal</code>, trapped focus, Esc closes. On mobile the sheet slides up from the bottom.</p></header>
+    <header><h2 class="oaf-h2" id="h-dlg">Dialog and sheet</h2><p class="oaf-muted">Sheet: a form that needs immediate attention (New agent: name, short description, how to start; <a class="oaf-link" href="new-agent.html">see the modal</a>). Dialog: only to confirm what can’t be undone. Never a run, a trace, a step list or a history in either (v1.14, decision 20: a modal is only for a form that needs immediate attention and no other context; testing the draft is Chat on “To: Draft”). Reviewed against that rule (oaf-ui#101): the builder’s step history is no longer a sheet but the <strong>Steps</strong> tab of its panel, and its conversations are the <strong>History</strong> tab, both beside the diagram. Both with <code class="oaf-mono">aria-modal</code>, trapped focus, Esc closes. On mobile the sheet slides up from the bottom.</p></header>
     <div class="cat-pair">
       <div class="cat-stage">
         <div class="oaf-sheet oaf-sheet--static" role="dialog" aria-modal="true" aria-labelledby="sh-title">
@@ -899,39 +899,34 @@
 
   <!-- ================================================================ ASSISTANT STEPS (builder-steps round) -->
   <section class="cat-section" id="pasos" aria-labelledby="h-steps">
-    <header><h2 class="oaf-h2" id="h-steps">Assistant steps: last step and history</h2><p class="oaf-muted">While the assistant builds, the conversation column shows <strong>only the last step done</strong> on one line: status icon, text, time and “N steps”. It is a button (<code class="oaf-mono">aria-haspopup="dialog"</code>, <code class="oaf-mono">aria-controls</code>, <code class="oaf-mono">aria-expanded</code>) that opens the “Step history” sheet: each step with its status (icon + word), what changed, time, and a link to the diagram node, which closes the sheet and moves focus to the node. See it <a class="oaf-link" href="builder.html?dialog=c5-steps">in the builder</a>.</p></header>
+    <header><h2 class="oaf-h2" id="h-steps">Assistant steps: last step and the Steps tab</h2><p class="oaf-muted">While the assistant builds, the Assistant tab shows <strong>only the last step done</strong> on one line: status icon, text, time and “N steps”. It is a button (<code class="oaf-mono">aria-controls</code> the Steps tab panel; no <code class="oaf-mono">aria-haspopup</code>: nothing pops up) that opens the <strong>Steps</strong> tab of the builder’s panel, focused on its title: each step with its status (icon + word), what changed, time, and a link to its node on the diagram, which stays in view beside the panel (oaf-ui#101, decision 20: never a modal). In the app the assistant’s changes follow the steps, each with Undo. See it <a class="oaf-link" href="builder.html">in the builder</a> (the last-step line, or Alt+Shift+S).</p></header>
     <div class="cat-pair">
       <div class="cat-item"><span class="cat-cap">.oaf-last-step · data-status="done"</span>
-        <button class="oaf-last-step" type="button" data-status="done" data-dialog-open="cat-steps" aria-haspopup="dialog" aria-controls="cat-steps" aria-expanded="false">
+        <button class="oaf-last-step" type="button" data-status="done" aria-controls="cat-steps-panel">
           <span class="oaf-last-step__status"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span></span>
           <span class="oaf-last-step__text"><span class="oaf-sr-only">Last step done: </span>Tool added: <code class="oaf-mono">web_search</code></span>
           <span class="oaf-last-step__time">10:29 AM</span>
-          <span class="oaf-last-step__count">3 steps<span class="oaf-sr-only">. View history</span><span class="oaf-icon" data-icon="chevron-right" aria-hidden="true"></span></span>
+          <span class="oaf-last-step__count">3 steps<span class="oaf-sr-only">. Show all in Steps</span><span class="oaf-icon" data-icon="chevron-right" aria-hidden="true"></span></span>
         </button>
       </div>
       <div class="cat-item"><span class="cat-cap">.oaf-last-step · data-status="failed"</span>
-        <button class="oaf-last-step" type="button" data-status="failed" aria-haspopup="dialog" aria-controls="cat-steps" aria-expanded="false" data-dialog-open="cat-steps">
+        <button class="oaf-last-step" type="button" data-status="failed" aria-controls="cat-steps-panel">
           <span class="oaf-last-step__status"><span class="oaf-icon" data-icon="circle-x" aria-hidden="true"></span></span>
           <span class="oaf-last-step__text"><span class="oaf-sr-only">Last step, failed: </span>Couldn’t add <code class="oaf-mono">email.send</code></span>
           <span class="oaf-last-step__time">10:30 AM</span>
-          <span class="oaf-last-step__count">4 steps<span class="oaf-sr-only">. View history</span><span class="oaf-icon" data-icon="chevron-right" aria-hidden="true"></span></span>
+          <span class="oaf-last-step__count">4 steps<span class="oaf-sr-only">. Show all in Steps</span><span class="oaf-icon" data-icon="chevron-right" aria-hidden="true"></span></span>
         </button>
       </div>
-      <div class="cat-item"><span class="cat-cap">.oaf-sheet--static + .oaf-step-history</span>
-        <div class="oaf-sheet oaf-sheet--static" role="dialog" aria-labelledby="cat-sh-steps">
-          <div class="oaf-sheet__header">
-            <h3 class="oaf-h2" id="cat-sh-steps">Step history</h3>
-            <button class="oaf-btn oaf-btn--ghost oaf-btn--icon" type="button" aria-label="Close"><span class="oaf-icon" data-icon="x" aria-hidden="true"></span></button>
-          </div>
-          <div class="oaf-sheet__body">
-            <ol class="oaf-step-history" aria-label="Assistant steps">
-              <li class="oaf-step-history__item" data-status="done"><span class="oaf-step-history__icon"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span></span><div class="oaf-step-history__main"><p class="oaf-step-history__title">Instructions: 5 rules</p><p class="oaf-step-history__note">5 stories, two sentences each, with the source.</p><p class="oaf-step-history__meta"><span>Done</span><a class="oaf-link" href="#">Show on diagram<span class="oaf-sr-only">: Instructions</span></a></p></div><span class="oaf-step-history__time">10:29 AM</span></li>
-              <li class="oaf-step-history__item" data-status="running"><span class="oaf-step-history__icon"><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span></span><div class="oaf-step-history__main"><p class="oaf-step-history__title">Adding <code class="oaf-mono">web_search</code>…</p><p class="oaf-step-history__meta"><span>Working</span><a class="oaf-link" href="#">Show on diagram<span class="oaf-sr-only">: web_search</span></a></p></div><span class="oaf-step-history__time">now</span></li>
-              <li class="oaf-step-history__item" data-status="waiting"><span class="oaf-step-history__icon"><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span></span><div class="oaf-step-history__main"><p class="oaf-step-history__title">Publish as version 1</p><p class="oaf-step-history__meta"><span>Needs you</span><a class="oaf-link" href="#">Answer</a></p></div><span class="oaf-step-history__time">10:31 AM</span></li>
-              <li class="oaf-step-history__item" data-status="failed"><span class="oaf-step-history__icon"><span class="oaf-icon" data-icon="circle-x" aria-hidden="true"></span></span><div class="oaf-step-history__main"><p class="oaf-step-history__title">Couldn’t add <code class="oaf-mono">email.send</code></p><p class="oaf-step-history__note">The team@acme.com account no longer gives OAF access.</p><p class="oaf-step-history__meta"><span>Failed</span></p></div><span class="oaf-step-history__time">10:30 AM</span></li>
-            </ol>
-          </div>
-        </div>
+      <div class="cat-item"><span class="cat-cap">.oaf-step-history, the Steps tab of the builder’s panel</span>
+        <section id="cat-steps-panel" aria-labelledby="cat-sh-steps">
+          <h3 class="oaf-h3" id="cat-sh-steps">What the assistant did</h3>
+          <ol class="oaf-step-history" aria-label="Assistant steps">
+            <li class="oaf-step-history__item" data-status="done"><span class="oaf-step-history__icon"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span></span><div class="oaf-step-history__main"><p class="oaf-step-history__title">Instructions: 5 rules</p><p class="oaf-step-history__note">5 stories, two sentences each, with the source.</p><p class="oaf-step-history__meta"><span>Done</span><a class="oaf-link" href="#">Show on diagram<span class="oaf-sr-only">: Instructions</span></a></p></div><span class="oaf-step-history__time">10:29 AM</span></li>
+            <li class="oaf-step-history__item" data-status="running"><span class="oaf-step-history__icon"><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span></span><div class="oaf-step-history__main"><p class="oaf-step-history__title">Adding <code class="oaf-mono">web_search</code>…</p><p class="oaf-step-history__meta"><span>Working</span><a class="oaf-link" href="#">Show on diagram<span class="oaf-sr-only">: web_search</span></a></p></div><span class="oaf-step-history__time">now</span></li>
+            <li class="oaf-step-history__item" data-status="waiting"><span class="oaf-step-history__icon"><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span></span><div class="oaf-step-history__main"><p class="oaf-step-history__title">Publish as version 1</p><p class="oaf-step-history__meta"><span>Needs you</span><a class="oaf-link" href="#">Answer</a></p></div><span class="oaf-step-history__time">10:31 AM</span></li>
+            <li class="oaf-step-history__item" data-status="failed"><span class="oaf-step-history__icon"><span class="oaf-icon" data-icon="circle-x" aria-hidden="true"></span></span><div class="oaf-step-history__main"><p class="oaf-step-history__title">Couldn’t add <code class="oaf-mono">email.send</code></p><p class="oaf-step-history__note">The team@acme.com account no longer gives OAF access.</p><p class="oaf-step-history__meta"><span>Failed</span></p></div><span class="oaf-step-history__time">10:30 AM</span></li>
+          </ol>
+        </section>
       </div>
     </div>
   </section>
@@ -986,7 +981,7 @@
           <tr><th scope="row">Menu, popover, select list</th><td>scale from 0.96 + fade, from the trigger side · <span class="oaf-num">160 ms</span> ease-out</td><td>back to the trigger · <span class="oaf-num">120 ms</span> ease-in</td><td>instant</td></tr>
           <tr><th scope="row">Right container (drawer), side panel</th><td>slide from the right edge + fade · <span class="oaf-num">200 ms</span></td><td>slide out · <span class="oaf-num">140 ms</span>, then the ribbon slides in</td><td>instant</td></tr>
           <tr><th scope="row">Diagram re-centring, rail ↔ expanded nav</th><td colspan="2">glide (transform from the old place) · <span class="oaf-num">200 ms</span> ease-in-out</td><td>jumps</td></tr>
-          <tr><th scope="row">Sheet, dialog, step history</th><td>rise <span class="oaf-num">8 px</span> + fade (bottom sheet: from the edge) · <span class="oaf-num">200 ms</span></td><td>fall + fade · <span class="oaf-num">140 ms</span>; scrim fades</td><td>instant</td></tr>
+          <tr><th scope="row">Sheet, dialog</th><td>rise <span class="oaf-num">8 px</span> + fade (bottom sheet: from the edge) · <span class="oaf-num">200 ms</span></td><td>fall + fade · <span class="oaf-num">140 ms</span>; scrim fades</td><td>instant</td></tr>
           <tr><th scope="row">Nav drawer (overlay)</th><td>slide in · <span class="oaf-num">200 ms</span>; scrim fades in</td><td>slide out · <span class="oaf-num">140 ms</span></td><td>instant</td></tr>
           <tr><th scope="row">Tabs and segments</th><td colspan="2">the indicator slides to the new tab · <span class="oaf-num">160 ms</span>; content crossfades · <span class="oaf-num">120 ms</span></td><td>instant</td></tr>
           <tr><th scope="row">Last-step line</th><td>new step rises in · <span class="oaf-num">120 ms</span></td><td>old step rises out</td><td>instant</td></tr>
@@ -1007,7 +1002,7 @@
       </div>
       <div>
         <h3 class="oaf-h3">Sheet</h3>
-        <button class="oaf-btn oaf-btn--secondary" type="button" data-dialog-open="cat-steps" aria-haspopup="dialog" aria-controls="cat-steps" aria-expanded="false">Open step history</button>
+        <button class="oaf-btn oaf-btn--secondary" type="button" data-dialog-open="cat-sheet" aria-haspopup="dialog" aria-controls="cat-sheet" aria-expanded="false">Open a sheet</button>
       </div>
       <div>
         <h3 class="oaf-h3"><label for="cat-motion-select">Select list</label></h3>
@@ -1030,19 +1025,19 @@
   </section>
 </main>
 
-<!-- live modal for the catalogue's last-step buttons (mock.js: data-dialog-open) -->
+<!-- live sheet for the motion demo (mock.js: data-dialog-open): a form that needs immediate attention, the only kind
+     of modal decision 20 keeps (the step history it used to show is the builder's Steps tab now, oaf-ui#101) -->
 <div class="oaf-scrim" hidden></div>
-<div class="oaf-sheet" id="cat-steps" role="dialog" aria-modal="true" aria-labelledby="cat-steps-title" tabindex="-1" hidden>
+<div class="oaf-sheet" id="cat-sheet" role="dialog" aria-modal="true" aria-labelledby="cat-sheet-title" tabindex="-1" hidden>
   <div class="oaf-sheet__header">
-    <h2 class="oaf-h2" id="cat-steps-title">Step history</h2>
+    <h2 class="oaf-h2" id="cat-sheet-title">New agent</h2>
     <button class="oaf-btn oaf-btn--ghost oaf-btn--icon" type="button" data-dialog-close aria-label="Close" aria-keyshortcuts="Escape"><span class="oaf-icon" data-icon="x" aria-hidden="true"></span></button>
   </div>
   <div class="oaf-sheet__body">
-    <ol class="oaf-step-history" aria-label="Assistant steps, first to last">
-      <li class="oaf-step-history__item" data-status="done"><span class="oaf-step-history__icon"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span></span><div class="oaf-step-history__main"><p class="oaf-step-history__title">Name: “Daily news”</p><p class="oaf-step-history__meta"><span>Done</span></p></div><span class="oaf-step-history__time">10:28 AM</span></li>
-      <li class="oaf-step-history__item" data-status="done"><span class="oaf-step-history__icon"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span></span><div class="oaf-step-history__main"><p class="oaf-step-history__title">Instructions: 5 rules</p><p class="oaf-step-history__meta"><span>Done</span></p></div><span class="oaf-step-history__time">10:29 AM</span></li>
-      <li class="oaf-step-history__item" data-status="done"><span class="oaf-step-history__icon"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span></span><div class="oaf-step-history__main"><p class="oaf-step-history__title">Tool added: <code class="oaf-mono">web_search</code></p><p class="oaf-step-history__meta"><span>Done</span></p></div><span class="oaf-step-history__time">10:29 AM</span></li>
-    </ol>
+    <div class="oaf-field">
+      <label class="oaf-label" for="cat-sheet-name">Name <span class="oaf-label__req">(required)</span></label>
+      <input class="oaf-input" id="cat-sheet-name" value="Daily news">
+    </div>
   </div>
 </div>
 </body>

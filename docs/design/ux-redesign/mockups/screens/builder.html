@@ -2,15 +2,19 @@
 <!-- C5 · Build with the assistant. Proposal §3.5 (phase 2b, builder-steps round), on the agent page's structure
      (phase 2a): immersive shell, main.oaf-canvas. The CANVAS is the agent diagram growing node by node (main
      component, whole viewport); the assistant is the first tab of the agent page's ONE right panel (v1.11: tabs
-     Assistant · Edit; the same component as Chat · Edit · Runs · Versions): it slides over the canvas from the right
-     edge, narrow or wide, closes with × or Esc and leaves a ribbon named after the last tab (Alt+Shift+A / E open a
-     tab). Why only Assistant · Edit: a draft never published has no Runs and no Versions yet (the assistant's tries
-     are in its own thread), and Chat on the draft would duplicate the assistant's try; Edit is the same form by hand,
-     and each node opens it on its field. The builder opens with the panel OPEN on Assistant: the assistant is what
-     this page is for (entering an existing agent opens it closed). Inside: the last-step line (ONLY the last step done; opens the modal
-     "Step history" with every step, status, time, what changed and a link to the node), the conversation, and the
-     approval dock + composer at its foot. The diagram is centred in what the drawer leaves free; below 600 px the
-     drawer is a bottom sheet (a step link slides it out so the node shows). v1.12: no chip on the canvas: the panel head is the
+     Assistant · Edit; oaf-ui#101: Assistant · Edit · Steps · History; the same component as Chat · Edit · Runs ·
+     Versions): it slides over the canvas from the right edge, narrow or wide, closes with × or Esc and leaves a ribbon
+     named after the last tab (Alt+Shift+A / E / S / H open a tab). Why no Runs or Versions: a draft never published
+     has none yet (the assistant's tries are in its own thread), and Chat on the draft would duplicate the assistant's
+     try; Edit is the same form by hand, and each node opens it on its field. The builder opens with the panel OPEN on
+     Assistant: the assistant is what this page is for (entering an existing agent opens it closed). Assistant: the
+     last-step line (ONLY the last step done; it opens Steps), the conversation, and the approval dock + composer at
+     its foot. Steps (oaf-ui#101, decision 20: never a modal; it was the "Step history" sheet): every step with its
+     status, time, what changed and a link to its node, beside the diagram, so the node and the step are read
+     together; in the app, the changes with their Undo under the steps. History: this person's conversations with the
+     assistant about this agent, newest first, each one a link (its own tab, not a part of Steps: Steps is what
+     happened in this conversation, History is which conversations there are). The diagram is centred in what the
+     drawer leaves free; below 600 px the drawer is a bottom sheet. v1.12: no chip on the canvas: the panel head is the
      page header (name + Draft · save state · Publish · ⋯: Edit by hand, Delete; Publish asks through the approval card, so
      it steps aside while that card is up); back is the nav drawer and the browser. Closed, the ribbon flags "Needs you". "Needs you" lives only in the approval dock. v1.8 (team
      decision, proposal §9 #8): the assistant ALWAYS asks before publishing, external tools or not (publishing changes
@@ -20,7 +24,7 @@
      Story: the agent's first day, so its first publish creates v1. The description is never auto-sent.
      States: needs-you (default; = diagram-review) · building (= diagram-building) · published · diagram-building ·
        diagram-review. ?demo=diagram plays diagram-start → diagram-building → diagram-testing → diagram-review and
-       updates the last-step line and the modal live. ?dialog=c5-steps opens the modal. -->
+       updates the last-step line and the Steps tab live. -->
 <html lang="en" data-theme="dark" data-state="needs-you">
 <head>
   <meta charset="utf-8">
@@ -41,7 +45,8 @@
     .c5-form { display: flex; flex-direction: column; gap: var(--oaf-space-stack-lg); }
     .c5-instructions { min-height: calc(var(--oaf-text-ui-line) * 7 + 2 * var(--oaf-space-stack-sm)); }
     .c5-adv { display: flex; flex-direction: column; gap: var(--oaf-space-stack-lg); }
-    .c5-steps-head { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--oaf-space-stack-xs); }
+    .c5-tab-head { display: flex; flex-direction: column; gap: var(--oaf-space-stack-xs); }
+    .c5-tab-head > .oaf-dock__title { white-space: normal; }
   </style>
 </head>
 <body>
@@ -103,7 +108,7 @@
       <main id="main" class="oaf-canvas" tabindex="-1">
         <!-- v1.11 the agent page's ONE right panel, here with tabs Assistant · Edit (see the comment at the top); v1.12 its
              head is the page header (identity above the tabs) and it comes first in the page. The
-             Assistant tab: last-step line (opens "Step history") · conversation · approval dock + composer -->
+             Assistant tab: last-step line (opens Steps) · conversation · approval dock + composer -->
         <section class="oaf-dock oaf-dock--drawer" id="c5-assistant" aria-label="Daily news panel">
           <header class="oaf-dock__head">
             <!-- v1.12 the page header (COMPONENTS.md § Right panel, identity). v1.13: h1 (≤ 2 lines) · Draft · ⋯ · wide · ×
@@ -151,6 +156,8 @@
             <div class="oaf-tabs oaf-dock__tabs" role="tablist" aria-label="Daily news panel">
               <button class="oaf-tab" type="button" role="tab" id="c5-tab-assistant" aria-controls="c5-p-assistant" aria-selected="true" tabindex="0" data-label="Assistant" data-shortcut="KeyA" aria-keyshortcuts="Alt+Shift+A"><span class="oaf-icon" data-icon="assistant" aria-hidden="true"></span><span class="oaf-tab__label">Assistant</span></button>
               <button class="oaf-tab" type="button" role="tab" id="c5-tab-edit" aria-controls="c5-p-edit" aria-selected="false" tabindex="-1" data-label="Edit" data-shortcut="KeyE" aria-keyshortcuts="Alt+Shift+E"><span class="oaf-icon" data-icon="pencil" aria-hidden="true"></span><span class="oaf-tab__label">Edit</span></button>
+              <button class="oaf-tab" type="button" role="tab" id="c5-tab-steps" aria-controls="c5-p-steps" aria-selected="false" tabindex="-1" data-label="Steps" data-shortcut="KeyS" aria-keyshortcuts="Alt+Shift+S"><span class="oaf-icon" data-icon="list" aria-hidden="true"></span><span class="oaf-tab__label">Steps</span></button>
+              <button class="oaf-tab" type="button" role="tab" id="c5-tab-history" aria-controls="c5-p-history" aria-selected="false" tabindex="-1" data-label="History" data-shortcut="KeyH" aria-keyshortcuts="Alt+Shift+H"><span class="oaf-icon" data-icon="versions" aria-hidden="true"></span><span class="oaf-tab__label">History</span></button>
             </div>
           </header>
           <div class="oaf-dock__content">
@@ -159,11 +166,11 @@
             <h2 class="oaf-sr-only" id="c5-a-title">Assistant</h2>
             <p class="oaf-sr-only" role="status" data-live></p>
             <div class="c5-laststep">
-            <button class="oaf-last-step" type="button" data-status="done" data-dialog-open="c5-steps" aria-haspopup="dialog" aria-controls="c5-steps" aria-expanded="false">
+            <button class="oaf-last-step" type="button" data-status="done" data-drawer-show="c5-v-steps" aria-controls="c5-p-steps">
               <span class="oaf-last-step__status"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span></span>
               <span class="oaf-last-step__text"><span class="oaf-sr-only">Last step done: </span><span data-states="diagram-start" data-announce="Name added" hidden>Name: “Daily news”</span><span data-states="building diagram-building" data-announce="Instructions added" hidden>Instructions: 5 rules</span><span data-states="diagram-testing" data-announce="web_search added" hidden>Tool added: <code class="oaf-mono">web_search</code></span><span data-states="needs-you diagram-review" data-announce="Draft tried">Tried: answered in 18 s</span><span data-states="published" hidden>Published as version 1</span></span>
               <span class="oaf-last-step__time"><span data-states="diagram-start" hidden>10:28 AM</span><span data-states="building diagram-building diagram-testing" hidden>10:29 AM</span><span data-states="needs-you diagram-review">10:30 AM</span><span data-states="published" hidden>10:31 AM</span></span>
-              <span class="oaf-last-step__count"><span data-states="diagram-start" hidden>1 step</span><span data-states="building diagram-building" hidden>2 steps</span><span data-states="diagram-testing" hidden>3 steps</span><span data-states="needs-you diagram-review">4 steps</span><span data-states="published" hidden>5 steps</span><span class="oaf-sr-only">. View history</span><span class="oaf-icon" data-icon="chevron-right" aria-hidden="true"></span></span>
+              <span class="oaf-last-step__count"><span data-states="diagram-start" hidden>1 step</span><span data-states="building diagram-building" hidden>2 steps</span><span data-states="diagram-testing" hidden>3 steps</span><span data-states="needs-you diagram-review">4 steps</span><span data-states="published" hidden>5 steps</span><span class="oaf-sr-only">. Show all in Steps</span><span class="oaf-icon" data-icon="chevron-right" aria-hidden="true"></span></span>
             </button>
             </div>
             <div class="oaf-dock__body c5-scroll">
@@ -302,6 +309,128 @@
                     </div>
                   </details>
                 </form>
+              </div>
+            </div>
+            </div>
+            <!-- Steps (oaf-ui#101; decision 20): the step history, a tab of the panel and never a modal, so each step is
+                 read beside the diagram it changed. The last-step line opens it, focused on its title. Each step:
+                 status (icon + word), what changed, time, and a link to its node on the diagram, which stays in view
+                 (≥ 960 px the panel lies beside it; below 960 px the link should fold the panel and land on the
+                 outline's row, as the modal's links did: mock.js does not do that for a link inside the panel yet,
+                 an open point of oaf-ui#101). In the app the changes follow, each with Undo while nothing
+                 changed it since, or “Ask the assistant to change it”, which goes back to Assistant with the message
+                 in its box -->
+            <div class="oaf-dock__panel" role="tabpanel" id="c5-p-steps" aria-labelledby="c5-tab-steps" hidden>
+            <div class="oaf-dock__view" id="c5-v-steps" data-live-scope>
+              <p class="oaf-sr-only" role="status" data-live></p>
+              <div class="oaf-dock__body">
+                <div class="c5-tab-head">
+                  <h2 class="oaf-dock__title" id="c5-s-title" tabindex="-1" data-drawer-focus>What the assistant did</h2>
+                  <p class="oaf-muted oaf-text-caption" id="c5-s-sum">
+                    <span data-states="diagram-start" hidden>1 step done · the assistant is still working</span>
+                    <span data-states="building diagram-building" hidden>2 steps done · the assistant is still working</span>
+                    <span data-states="diagram-testing" hidden>3 steps done · the assistant is still working</span>
+                    <span data-states="needs-you diagram-review">4 steps done · waiting for your approval</span>
+                    <span data-states="published" hidden>5 steps done · version 1 published</span>
+                  </p>
+                </div>
+                <ol class="oaf-step-history" aria-label="Assistant steps, first to last">
+                  <li class="oaf-step-history__item" data-status="done">
+                    <span class="oaf-step-history__icon"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span></span>
+                    <div class="oaf-step-history__main">
+                      <p class="oaf-step-history__title">Name: “Daily news”</p>
+                      <p class="oaf-step-history__note">Taken from your description.</p>
+                      <p class="oaf-step-history__meta"><span>Done</span><a class="oaf-link" href="#c5d-n-agent">Show on diagram<span class="oaf-sr-only">: Name</span></a></p>
+                    </div>
+                    <span class="oaf-step-history__time">10:28 AM</span>
+                  </li>
+
+                  <li class="oaf-step-history__item" data-status="running" data-states="diagram-start" hidden>
+                    <span class="oaf-step-history__icon"><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span></span>
+                    <div class="oaf-step-history__main">
+                      <p class="oaf-step-history__title">Writing the instructions…</p>
+                      <p class="oaf-step-history__meta"><span>Working</span><a class="oaf-link" href="#c5d-f-instr">Show on diagram<span class="oaf-sr-only">: Instructions, working</span></a></p>
+                    </div>
+                    <span class="oaf-step-history__time">now</span>
+                  </li>
+                  <li class="oaf-step-history__item" data-status="done" data-states="-diagram-start">
+                    <span class="oaf-step-history__icon"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span></span>
+                    <div class="oaf-step-history__main">
+                      <p class="oaf-step-history__title">Instructions: 5 rules</p>
+                      <p class="oaf-step-history__note">5 stories, two sentences each, with source, in English, flag rumors.</p>
+                      <p class="oaf-step-history__meta"><span>Done</span><a class="oaf-link" href="#c5d-f-instr">Show on diagram<span class="oaf-sr-only">: Instructions</span></a></p>
+                    </div>
+                    <span class="oaf-step-history__time">10:29 AM</span>
+                  </li>
+
+                  <li class="oaf-step-history__item" data-status="running" data-states="building diagram-building" data-announce="Adding web_search" hidden>
+                    <span class="oaf-step-history__icon"><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span></span>
+                    <div class="oaf-step-history__main">
+                      <p class="oaf-step-history__title">Adding <code class="oaf-mono">web_search</code>…</p>
+                      <p class="oaf-step-history__meta"><span>Working</span><a class="oaf-link" href="#c5d-n-search">Show on diagram<span class="oaf-sr-only">: web_search, working</span></a></p>
+                    </div>
+                    <span class="oaf-step-history__time">now</span>
+                  </li>
+                  <li class="oaf-step-history__item" data-status="done" data-states="diagram-testing needs-you diagram-review published">
+                    <span class="oaf-step-history__icon"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span></span>
+                    <div class="oaf-step-history__main">
+                      <p class="oaf-step-history__title">Tool added: <code class="oaf-mono">web_search</code></p>
+                      <p class="oaf-step-history__note">Read-only. Finds news from the last 24 hours.</p>
+                      <p class="oaf-step-history__meta"><span>Done</span><a class="oaf-link" href="#c5d-n-search">Show on diagram<span class="oaf-sr-only">: web_search</span></a></p>
+                    </div>
+                    <span class="oaf-step-history__time">10:29 AM</span>
+                  </li>
+
+                  <li class="oaf-step-history__item" data-status="running" data-states="diagram-testing" data-announce="Trying the draft" hidden>
+                    <span class="oaf-step-history__icon"><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span></span>
+                    <div class="oaf-step-history__main">
+                      <p class="oaf-step-history__title">Trying it with “give me today’s news”…</p>
+                      <p class="oaf-step-history__meta"><span>Working</span><a class="oaf-link" href="#c5d-n-conv">Show on diagram<span class="oaf-sr-only">: Conversation, working</span></a></p>
+                    </div>
+                    <span class="oaf-step-history__time">now</span>
+                  </li>
+                  <li class="oaf-step-history__item" data-status="done" data-states="needs-you diagram-review published">
+                    <span class="oaf-step-history__icon"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span></span>
+                    <div class="oaf-step-history__main">
+                      <p class="oaf-step-history__title">Tried with “give me today’s news”</p>
+                      <p class="oaf-step-history__note">Done in 18 s: 5 stories, each with its source. Only you see this try.</p>
+                      <p class="oaf-step-history__meta"><span>Done</span><a class="oaf-link" href="#c5d-n-conv">Show on diagram<span class="oaf-sr-only">: Conversation</span></a><a class="oaf-link" href="run.html">View the answer</a></p>
+                    </div>
+                    <span class="oaf-step-history__time">10:30 AM</span>
+                  </li>
+                  <li class="oaf-step-history__item" data-status="done" data-states="published" hidden>
+                    <span class="oaf-step-history__icon"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span></span>
+                    <div class="oaf-step-history__main">
+                      <p class="oaf-step-history__title">Published as version 1</p>
+                      <p class="oaf-step-history__note">Approved by Ana Pérez.</p>
+                      <p class="oaf-step-history__meta"><span>Done</span><a class="oaf-link" href="#c5d-n-agent">Show on diagram<span class="oaf-sr-only">: Daily news, published</span></a></p>
+                    </div>
+                    <span class="oaf-step-history__time">10:31 AM</span>
+                  </li>
+                </ol>
+              </div>
+            </div>
+            </div>
+            <!-- History (oaf-ui#101; it was a modal from ⋯): this person's conversations with the assistant about this
+                 agent, newest first, read-only. A row opens its conversation (another builder page). Its own tab: Steps
+                 says what happened in this conversation, History says which conversations there are -->
+            <div class="oaf-dock__panel" role="tabpanel" id="c5-p-history" aria-labelledby="c5-tab-history" hidden>
+            <div class="oaf-dock__view" id="c5-v-history">
+              <div class="oaf-dock__body">
+                <div class="c5-tab-head">
+                  <h2 class="oaf-dock__title" id="c5-h-title">Conversations with the assistant</h2>
+                  <p class="oaf-muted oaf-text-caption">Your conversations with the assistant about Daily news, newest first. Open one to read it or to go on from it.</p>
+                </div>
+                <ol class="oaf-list" aria-label="Conversations">
+                  <li class="oaf-list__row" aria-current="true">
+                    <div class="oaf-list__main">
+                      <p class="oaf-list__title"><time datetime="2026-12-12T10:28">Today 10:28 AM</time></p>
+                      <p class="oaf-list__meta">Build · Open</p>
+                    </div>
+                    <div class="oaf-list__side"><span class="oaf-badge">This conversation</span></div>
+                  </li>
+                </ol>
+                <p class="oaf-muted oaf-text-caption">No other conversations yet. A later change to Daily news with the assistant shows here.</p>
               </div>
             </div>
             </div>
@@ -556,101 +685,6 @@
         </section>
 
       </main>
-    </div>
-  </div>
-
-  <!-- ===================== Modal: Step history (opened by the last-step line; ?dialog=c5-steps) ===================== -->
-  <div class="oaf-scrim" hidden></div>
-  <div class="oaf-sheet" id="c5-steps" role="dialog" aria-modal="true" aria-labelledby="c5-steps-title" aria-describedby="c5-steps-sum" tabindex="-1" data-live-scope hidden>
-    <div class="oaf-sheet__header">
-      <div class="c5-steps-head">
-        <h2 class="oaf-h2" id="c5-steps-title">Step history</h2>
-        <p class="oaf-muted oaf-text-caption" id="c5-steps-sum">
-          <span data-states="diagram-start" hidden>1 step done · the assistant is still working</span>
-          <span data-states="building diagram-building" hidden>2 steps done · the assistant is still working</span>
-          <span data-states="diagram-testing" hidden>3 steps done · the assistant is still working</span>
-          <span data-states="needs-you diagram-review">4 steps done · waiting for your approval</span>
-          <span data-states="published" hidden>5 steps done · version 1 published</span>
-        </p>
-      </div>
-      <button class="oaf-btn oaf-btn--ghost oaf-btn--icon" type="button" data-dialog-close aria-label="Close" aria-keyshortcuts="Escape"><span class="oaf-icon" data-icon="x" aria-hidden="true"></span></button>
-    </div>
-    <div class="oaf-sheet__body">
-      <p class="oaf-sr-only" role="status" data-live></p>
-      <ol class="oaf-step-history" aria-label="Assistant steps, first to last">
-        <li class="oaf-step-history__item" data-status="done">
-          <span class="oaf-step-history__icon"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span></span>
-          <div class="oaf-step-history__main">
-            <p class="oaf-step-history__title">Name: “Daily news”</p>
-            <p class="oaf-step-history__note">Taken from your description.</p>
-            <p class="oaf-step-history__meta"><span>Done</span><a class="oaf-link" href="#c5d-n-agent" data-dialog-close>Show on diagram<span class="oaf-sr-only">: Name</span></a></p>
-          </div>
-          <span class="oaf-step-history__time">10:28 AM</span>
-        </li>
-
-        <li class="oaf-step-history__item" data-status="running" data-states="diagram-start" hidden>
-          <span class="oaf-step-history__icon"><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span></span>
-          <div class="oaf-step-history__main">
-            <p class="oaf-step-history__title">Writing the instructions…</p>
-            <p class="oaf-step-history__meta"><span>Working</span><a class="oaf-link" href="#c5d-f-instr" data-dialog-close>Show on diagram<span class="oaf-sr-only">: Instructions, working</span></a></p>
-          </div>
-          <span class="oaf-step-history__time">now</span>
-        </li>
-        <li class="oaf-step-history__item" data-status="done" data-states="-diagram-start">
-          <span class="oaf-step-history__icon"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span></span>
-          <div class="oaf-step-history__main">
-            <p class="oaf-step-history__title">Instructions: 5 rules</p>
-            <p class="oaf-step-history__note">5 stories, two sentences each, with source, in English, flag rumors.</p>
-            <p class="oaf-step-history__meta"><span>Done</span><a class="oaf-link" href="#c5d-f-instr" data-dialog-close>Show on diagram<span class="oaf-sr-only">: Instructions</span></a></p>
-          </div>
-          <span class="oaf-step-history__time">10:29 AM</span>
-        </li>
-
-        <li class="oaf-step-history__item" data-status="running" data-states="building diagram-building" data-announce="Adding web_search" hidden>
-          <span class="oaf-step-history__icon"><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span></span>
-          <div class="oaf-step-history__main">
-            <p class="oaf-step-history__title">Adding <code class="oaf-mono">web_search</code>…</p>
-            <p class="oaf-step-history__meta"><span>Working</span><a class="oaf-link" href="#c5d-n-search" data-dialog-close>Show on diagram<span class="oaf-sr-only">: web_search, working</span></a></p>
-          </div>
-          <span class="oaf-step-history__time">now</span>
-        </li>
-        <li class="oaf-step-history__item" data-status="done" data-states="diagram-testing needs-you diagram-review published">
-          <span class="oaf-step-history__icon"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span></span>
-          <div class="oaf-step-history__main">
-            <p class="oaf-step-history__title">Tool added: <code class="oaf-mono">web_search</code></p>
-            <p class="oaf-step-history__note">Read-only. Finds news from the last 24 hours.</p>
-            <p class="oaf-step-history__meta"><span>Done</span><a class="oaf-link" href="#c5d-n-search" data-dialog-close>Show on diagram<span class="oaf-sr-only">: web_search</span></a></p>
-          </div>
-          <span class="oaf-step-history__time">10:29 AM</span>
-        </li>
-
-        <li class="oaf-step-history__item" data-status="running" data-states="diagram-testing" data-announce="Trying the draft" hidden>
-          <span class="oaf-step-history__icon"><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span></span>
-          <div class="oaf-step-history__main">
-            <p class="oaf-step-history__title">Trying it with “give me today’s news”…</p>
-            <p class="oaf-step-history__meta"><span>Working</span><a class="oaf-link" href="#c5d-n-conv" data-dialog-close>Show on diagram<span class="oaf-sr-only">: Conversation, working</span></a></p>
-          </div>
-          <span class="oaf-step-history__time">now</span>
-        </li>
-        <li class="oaf-step-history__item" data-status="done" data-states="needs-you diagram-review published">
-          <span class="oaf-step-history__icon"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span></span>
-          <div class="oaf-step-history__main">
-            <p class="oaf-step-history__title">Tried with “give me today’s news”</p>
-            <p class="oaf-step-history__note">Done in 18 s: 5 stories, each with its source. Only you see this try.</p>
-            <p class="oaf-step-history__meta"><span>Done</span><a class="oaf-link" href="#c5d-n-conv" data-dialog-close>Show on diagram<span class="oaf-sr-only">: Conversation</span></a><a class="oaf-link" href="run.html">View the answer</a></p>
-          </div>
-          <span class="oaf-step-history__time">10:30 AM</span>
-        </li>
-        <li class="oaf-step-history__item" data-status="done" data-states="published" hidden>
-          <span class="oaf-step-history__icon"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span></span>
-          <div class="oaf-step-history__main">
-            <p class="oaf-step-history__title">Published as version 1</p>
-            <p class="oaf-step-history__note">Approved by Ana Pérez.</p>
-            <p class="oaf-step-history__meta"><span>Done</span><a class="oaf-link" href="#c5d-n-agent" data-dialog-close>Show on diagram<span class="oaf-sr-only">: Daily news, published</span></a></p>
-          </div>
-          <span class="oaf-step-history__time">10:31 AM</span>
-        </li>
-      </ol>
     </div>
   </div>
 
