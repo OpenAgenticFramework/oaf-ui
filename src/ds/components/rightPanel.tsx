@@ -248,6 +248,11 @@ export interface PanelHeaderProps {
   /** The full name: the h1's text (its accessible name) and its `title`; shown on at most two lines. */
   title: string;
   titleId?: string;
+  /**
+   * The title's heading level: 1 where the panel's head is the page header (the agent page, the builder);
+   * 2 for a panel beside an ordinary page that has its own h1 (the run page's Explain).
+   */
+  level?: 1 | 2;
   /** Status and version badges, beside the actions on the first row (stacked when narrow, in a row when wide). */
   badges?: ReactNode;
   /** The overflow menu (⋯) and any other own action on the first row; the panel adds wide and × after them. */
@@ -262,16 +267,17 @@ export interface PanelHeaderProps {
  * the panel's own wide toggle and × (level with the ribbon), then an optional second row. Inside a
  * `RightPanel` it reads the panel's state; elsewhere it is a plain header.
  */
-export function PanelHeader({ title, titleId, badges, actions, below, className }: PanelHeaderProps) {
+export function PanelHeader({ title, titleId, level = 1, badges, actions, below, className }: PanelHeaderProps) {
   const panel = useContext(PanelContext);
+  const Heading = level === 2 ? "h2" : "h1";
   const closedDock = panel?.mode === "dock" && !panel.open;
   return (
     <header className={cn("oaf-panel-head", className)}>
       <div className="oaf-panel-head__row">
         <div className="oaf-panel-head__heading">
-          <h1 id={titleId} className="oaf-panel-head__title" title={title}>
+          <Heading id={titleId} className="oaf-panel-head__title" title={title}>
             {title}
-          </h1>
+          </Heading>
         </div>
         <div className="contents" inert={closedDock}>
           {badges && <div className="oaf-panel-head__badges">{badges}</div>}

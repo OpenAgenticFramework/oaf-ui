@@ -2311,12 +2311,7 @@
       "ask_message": "Someone changed this after you did, so it can't be undone: \"{what}\". Please change it back for me, keeping their edit where you can."
     },
     "explain": {
-      "button": "Explain",
-      "title_agent": "Explain this agent",
-      "title_run": "Why did this run fail?",
-      "body": "A conversation with the assistant. It reads and explains; it changes nothing from here.",
-      "first_agent": "Explain this agent to me: what it does and how it is set up.",
-      "first_run": "Why did this run fail, and what can I do about it?"
+      "button": "Explain"
     },
     "stopped": {
       "failed": "The assistant stopped before it could finish.",

@@ -84,7 +84,7 @@ export function conversationPath(conversation: Pick<Conversation, "id" | "mode">
       // The onboarding conversation lives in the assistant's place on Home.
       return "/";
     case "explain":
-      // An explanation is a dialog on the page it explains, and opening it again starts a new one.
+      // An explanation opens beside what it explains (its page keeps it for the visit); no address reopens it.
       return null;
   }
 }

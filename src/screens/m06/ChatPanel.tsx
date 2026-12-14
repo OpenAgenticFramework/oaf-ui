@@ -33,10 +33,15 @@
  *   the input form" closes its dialog once the run has an id and hands it over (`formRun`): the target
  *   becomes the published version, and the run is a live turn above its conversation, what was sent as
  *   the person's words, with the same compact steps, link and diagram path as a draft run.
+ * - **Explain is a view of Chat, never a modal** (oaf-ui#102; decision 20). "Explain" (for whoever may talk to
+ *   the assistant) shows the explanation in Chat's place, so the diagram stays beside it, as a node's details
+ *   do; "Back to Chat" returns to the conversations, which stay mounted meanwhile, and focus goes back to
+ *   Explain. The explanation is kept for the visit (`ExplainSession`). A request for Chat (a test, a run of the
+ *   input form) shows Chat again.
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, FilePen, MessageSquarePlus, PencilLine, Save } from "lucide-react";
-import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { memo, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { newId } from "../../api/ids";
 import { RUN_POLL_MS } from "../../api/poll";
@@ -49,6 +54,7 @@ import { addCatalogue } from "../../i18n/lazy";
 import liveRunWords from "../../i18n/lazy/liveRun.json";
 import agentTestsWords from "../../i18n/lazy/agentTests.json";
 import { LiveRunCard, RunStarting } from "../m09/LiveRun";
+import { ExplainButton, ExplainChatView, useExplainSession } from "../m15/ExplainPanel";
 import { useTestsChanged } from "./agentTests";
 import type { Agent } from "./agents";
 import { Chat, DRAFT_THREAD_PREFIX, type TurnsWait } from "./Chat";
@@ -137,7 +143,7 @@ export function ChatPanel({
   flush(): Promise<void>;
   /** The "no model" notice, shown above the draft's conversation. */
   noModel: ReactNode;
-  /** Explain, and Run for an agent whose input is a form. */
+  /** Beside Explain: Run, for an agent whose input is a form. */
   tools: ReactNode;
   pollMs?: number;
   openThreadId?: string | null;
@@ -156,89 +162,114 @@ export function ChatPanel({
     setChoice(next);
     remember(agent.id, next);
   };
+  // Explain in Chat's place (oaf-ui#102); back to Chat puts focus on Explain again.
+  const explainSession = useExplainSession("agent", agent.id);
+  const [explaining, setExplaining] = useState(false);
+  const [explainClosed, setExplainClosed] = useState(0);
+  const explainButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (explainClosed > 0) explainButton.current?.focus();
+  }, [explainClosed]);
   // A request from Edit › Tests moves the target to Draft once, while rendering (the person asked for it).
   const [seenRequest, setSeenRequest] = useState<number | undefined>(undefined);
   if (request && request.at !== seenRequest) {
     setSeenRequest(request.at);
+    setExplaining(false);
     if (canDraft && choice !== "draft") pick("draft");
   }
   // A run of the input form is the published version's: Chat shows that target, and keeps the run.
   const [formRuns, setFormRuns] = useState<FormRun[]>([]);
   if (formRun && !formRuns.some((r) => r.at === formRun.at)) {
     setFormRuns([...formRuns, formRun]);
+    setExplaining(false);
     if (version !== null && choice !== "published") pick("published");
   }
   const several = targets.length > 1;
   const publishedLabel = version !== null ? t("agent_page.chat.target_published", { version }) : "";
 
   return (
-    <div className="grid gap-3" data-chat-target={target}>
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("agents.page.chat")}>
-        {tools}
-      </div>
-      {several && (
-        <div role="radiogroup" aria-label={t("agent_page.chat.target_group")} className="oaf-segmented" data-testid="chat-target">
-          {targets.map((x) => {
-            // What each target is (the live version, the draft), as the status badges draw them.
-            const Icon = x === "published" ? CircleCheck : FilePen;
-            return (
-              <label key={x} className="oaf-segmented__item" data-checked={target === x ? "" : undefined}>
-                <input type="radio" className="oaf-segmented__input" name={`${id}-target`} value={x} checked={target === x} onChange={() => pick(x)} />
-                <Icon aria-hidden className="size-4" />
-                {x === "published" ? publishedLabel : t("agent_page.chat.target_draft")}
-              </label>
-            );
-          })}
+    <div data-chat-target={target} data-explaining={explaining || undefined}>
+      {explaining && (
+        <Suspense fallback={<p className="text-sm text-fg-muted">{t("shell.loading")}</p>}>
+          <ExplainChatView
+            session={explainSession}
+            onBack={() => {
+              setExplaining(false);
+              setExplainClosed((n) => n + 1);
+            }}
+          />
+        </Suspense>
+      )}
+      <div className="grid gap-3" hidden={explaining}>
+        <div className="flex flex-wrap items-center gap-2 empty:hidden" role="group" aria-label={t("agents.page.chat")}>
+          {/* Explain (oaf-ui#21): a conversation with the assistant about this agent; it changes nothing. */}
+          <ExplainButton ref={explainButton} onOpen={() => setExplaining(true)} />
+          {tools}
         </div>
-      )}
-      {several && suggestDraft && target === "published" && (
-        <p className="flex flex-wrap items-center gap-2 text-sm text-fg-muted" data-testid="suggest-draft">
-          <PencilLine aria-hidden className="size-4 shrink-0" />
-          <span className="min-w-0 flex-1">{t("agent_page.chat.suggest_draft")}</span>
-          <Button size="sm" variant="ghost" onClick={() => pick("draft")}>
-            {t("agent_page.chat.suggest_pick")}
-          </Button>
-        </p>
-      )}
-      {(version !== null || !canDraft) && (
-        <div hidden={target !== "published"} data-testid="chat-published">
-          {formRuns.length > 0 && <FormRunTurns runs={formRuns} pollMs={pollMs} trace={trace} />}
-          {publishedMemory === false && version !== null ? (
+        {several && (
+          <div role="radiogroup" aria-label={t("agent_page.chat.target_group")} className="oaf-segmented" data-testid="chat-target">
+            {targets.map((x) => {
+              // What each target is (the live version, the draft), as the status badges draw them.
+              const Icon = x === "published" ? CircleCheck : FilePen;
+              return (
+                <label key={x} className="oaf-segmented__item" data-checked={target === x ? "" : undefined}>
+                  <input type="radio" className="oaf-segmented__input" name={`${id}-target`} value={x} checked={target === x} onChange={() => pick(x)} />
+                  <Icon aria-hidden className="size-4" />
+                  {x === "published" ? publishedLabel : t("agent_page.chat.target_draft")}
+                </label>
+              );
+            })}
+          </div>
+        )}
+        {several && suggestDraft && target === "published" && (
+          <p className="flex flex-wrap items-center gap-2 text-sm text-fg-muted" data-testid="suggest-draft">
+            <PencilLine aria-hidden className="size-4 shrink-0" />
+            <span className="min-w-0 flex-1">{t("agent_page.chat.suggest_draft")}</span>
+            <Button size="sm" variant="ghost" onClick={() => pick("draft")}>
+              {t("agent_page.chat.suggest_pick")}
+            </Button>
+          </p>
+        )}
+        {(version !== null || !canDraft) && (
+          <div hidden={target !== "published"} data-testid="chat-published">
+            {formRuns.length > 0 && <FormRunTurns runs={formRuns} pollMs={pollMs} trace={trace} />}
+            {publishedMemory === false && version !== null ? (
+              <RunChat
+                agent={agent}
+                version={version}
+                remembers={false}
+                pollMs={pollMs}
+                context={several ? t("agent_page.chat.to_published", { version }) : undefined}
+              />
+            ) : (
+              <ChatView
+                agent={agent}
+                pollMs={pollMs}
+                openThreadId={openThreadId}
+                turnsWait={turnsWait}
+                context={several ? t("agent_page.chat.to_published", { version: version ?? "" }) : undefined}
+              />
+            )}
+          </div>
+        )}
+        {canDraft && draftShown && (
+          <div hidden={target !== "draft"} data-testid="chat-draft">
+            {!several && <p className="mb-3 text-sm text-fg-muted">{t("agent_page.chat.draft_only")}</p>}
             <RunChat
               agent={agent}
-              version={version}
-              remembers={false}
+              version={null}
+              remembers={agent.memory?.conversation === true}
+              flush={flush}
               pollMs={pollMs}
-              context={several ? t("agent_page.chat.to_published", { version }) : undefined}
+              notice={noModel}
+              context={t("agent_page.chat.to_draft")}
+              request={request}
+              trace={trace}
+              saveTest={saveTest}
             />
-          ) : (
-            <ChatView
-              agent={agent}
-              pollMs={pollMs}
-              openThreadId={openThreadId}
-              turnsWait={turnsWait}
-              context={several ? t("agent_page.chat.to_published", { version: version ?? "" }) : undefined}
-            />
-          )}
-        </div>
-      )}
-      {canDraft && draftShown && (
-        <div hidden={target !== "draft"} data-testid="chat-draft">
-          {!several && <p className="mb-3 text-sm text-fg-muted">{t("agent_page.chat.draft_only")}</p>}
-          <RunChat
-            agent={agent}
-            version={null}
-            remembers={agent.memory?.conversation === true}
-            flush={flush}
-            pollMs={pollMs}
-            notice={noModel}
-            context={t("agent_page.chat.to_draft")}
-            request={request}
-            trace={trace}
-            saveTest={saveTest}
-          />
-        </div>
-      )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
