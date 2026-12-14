@@ -35,6 +35,11 @@ export function createQueryClient(): QueryClient {
   return new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
 }
 
+/** How often an open page asks again who it is for, and so how long a changed role goes unseen. */
+const ME_POLL_MS = 60_000;
+/** A refusal asks again at once, but not for every refusal of a page that polls something refused. */
+const ME_FRESH_MS = 5_000;
+
 export function ApiProvider(props: { client: ApiClient; session: SessionHolder; queryClient?: QueryClient; children: ReactNode }) {
   const [queryClient] = useState(() => props.queryClient ?? createQueryClient());
   const { session, client } = props;
@@ -56,6 +61,9 @@ export function ApiProvider(props: { client: ApiClient; session: SessionHolder; 
         const left = held;
         held = HOLDS_A_TOKEN.has(e.state);
         if (e.state === "signed_out" && left) queryClient.clear();
+      } else if (e.type === "forbidden") {
+        const read = queryClient.getQueryState(ME_KEY)?.dataUpdatedAt ?? 0;
+        if (read > 0 && Date.now() - read > ME_FRESH_MS) void queryClient.invalidateQueries({ queryKey: ME_KEY }, { cancelRefetch: false });
       } else if (e.type === "enrolled") {
         // Another tab confirmed the code. What this one was refused may be read now; a tab that was
         // refused nothing only has an old profile, and keeps what is on its screen.
@@ -63,6 +71,19 @@ export function ApiProvider(props: { client: ApiClient; session: SessionHolder; 
       } else if (e.type === "token" && e.state !== "switching") void reconcileWorkspace(client, queryClient);
     });
   }, [session, client, queryClient]);
+  useEffect(() => {
+    // A role changed by an admin while this page was open: the server already goes by the new one, so
+    // everything read under the old one is read again. Another workspace is `switchTenant`'s to handle.
+    let seen = queryClient.getQueryData<Me>(ME_KEY);
+    return queryClient.getQueryCache().subscribe((e) => {
+      if (e.type !== "updated" || e.query.queryKey[0] !== ME_KEY[0] || e.query.queryKey.length !== 1) return;
+      const now = e.query.state.data as Me | undefined;
+      if (!now || now === seen) return;
+      const changed = seen !== undefined && seen.membership_id === now.membership_id && seen.role !== now.role;
+      seen = now;
+      if (changed) void queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] !== ME_KEY[0] });
+    });
+  }, [queryClient]);
   const value = useMemo(() => ({ client: props.client, session: props.session }), [props.client, props.session]);
   return (
     <ApiContext.Provider value={value}>
@@ -135,7 +156,14 @@ export const ROLES_KEY = ["roles"] as const;
 
 export function useMe(): Me {
   const client = useApi();
-  return useSuspenseQuery({ queryKey: ME_KEY, queryFn: async () => unwrap(await client.GET("/v1/me")) }).data;
+  return useSuspenseQuery({
+    queryKey: ME_KEY,
+    queryFn: async () => unwrap(await client.GET("/v1/me")),
+    // An admin can change this person's role at any time, and nothing tells the page. A tab in the
+    // background does not poll; it asks when the person comes back to it.
+    refetchInterval: ME_POLL_MS,
+    refetchOnWindowFocus: "always",
+  }).data;
 }
 
 export function useCurrentTenant(): CurrentTenant {

@@ -1,0 +1,58 @@
+{
+  "en": {
+    "roles": {
+      "title": "What each role can do",
+      "intro": "A role counts in this workspace only. The same person can have another role in another workspace.",
+      "can": "Can do",
+      "yes": "Yes",
+      "no": "No",
+      "server": "The person who runs the server is the server operator. That is separate from the Operator role here, and from Owner, which covers this workspace and not the server.",
+      "failed": "The list of roles could not be loaded.",
+      "row": {
+        "see": "See agents, workflows and their runs",
+        "assistant": "Ask the assistant questions",
+        "run": "Run agents, chat with them, and stop a run",
+        "approve": "Approve or reject actions that wait for a person",
+        "test_trigger": "Try out a trigger",
+        "edit": "Create and change agents and workflows",
+        "publish": "Publish and stop agents and workflows",
+        "trigger": "Set up schedules and webhooks",
+        "connections": "See, add and use connections",
+        "approve_link": "Approve or reject from a chat or email link",
+        "providers": "Set up AI providers and their keys",
+        "secrets": "Manage stored secrets",
+        "usage": "See usage, alerts and the activity log",
+        "people": "Invite people and change their roles",
+        "delete": "Export or delete the workspace"
+      }
+    }
+  },
+  "es": {
+    "roles": {
+      "title": "Qué puede hacer cada rol",
+      "intro": "Un rol vale solo en este espacio de trabajo. La misma persona puede tener otro rol en otro espacio.",
+      "can": "Puede",
+      "yes": "Sí",
+      "no": "No",
+      "server": "Quien administra el servidor es el operador del servidor. Es distinto del rol Operador de aquí, y también de Propietario, que abarca este espacio de trabajo y no el servidor.",
+      "failed": "No se pudo cargar la lista de roles.",
+      "row": {
+        "see": "Ver agentes, flujos de trabajo y sus ejecuciones",
+        "assistant": "Hacer preguntas al asistente",
+        "run": "Ejecutar agentes, chatear con ellos y detener una ejecución",
+        "approve": "Aprobar o rechazar acciones que esperan a una persona",
+        "test_trigger": "Probar un disparador",
+        "edit": "Crear y cambiar agentes y flujos de trabajo",
+        "publish": "Publicar y detener agentes y flujos de trabajo",
+        "trigger": "Configurar horarios y webhooks",
+        "connections": "Ver, añadir y usar conexiones",
+        "approve_link": "Aprobar o rechazar desde un enlace de chat o correo",
+        "providers": "Configurar proveedores de IA y sus claves",
+        "secrets": "Gestionar los secretos guardados",
+        "usage": "Ver el uso, las alertas y el registro de actividad",
+        "people": "Invitar a personas y cambiar sus roles",
+        "delete": "Exportar o eliminar el espacio de trabajo"
+      }
+    }
+  }
+}

@@ -26,6 +26,9 @@
  * as an invite does), and **Remove** (`removeMember`), which is asked first because the person
  * loses access to the workspace right away (oaf-ui#63).
  *
+ * **What each role can do** is at the foot, for everybody: somebody who may not invite reaches this
+ * page to find out why.
+ *
  * **Admin → Invite people** (`/settings/people/invite`) opens this same screen on the invite form,
  * titled with the workspace's name: sharing a workspace is inviting people to it.
  */
@@ -52,6 +55,7 @@ import memberWords from "../../i18n/lazy/members.json";
 import words from "../../i18n/lazy/password.json";
 import workspaceWords from "../../i18n/lazy/workspaces.json";
 import { mayInvite } from "./mayInvite";
+import RolesTable from "./RolesTable";
 
 addCatalogue(words);
 addCatalogue(workspaceWords);
@@ -84,6 +88,7 @@ export default function People({ focusInvite = false }: { focusInvite?: boolean 
       <Page className="gap-6">
         <PageHeader title={title} />
         <p className="text-sm text-fg-muted">{t("settings.people.admins_only")}</p>
+        <RolesTable />
       </Page>
     );
   }
@@ -95,6 +100,7 @@ export default function People({ focusInvite = false }: { focusInvite?: boolean 
       <InviteForm key={me.membership_id} myRole={me.role as Role} takenBack={takenBack} focus={focusInvite} />
       <PendingInvites key={`pending-${me.membership_id}`} onTakenBack={(id) => setTakenBack((ids) => [...ids, id])} />
       <Members key={`members-${me.membership_id}`} myRole={me.role as Role} myMembership={me.membership_id} />
+      <RolesTable />
     </Page>
   );
 }
