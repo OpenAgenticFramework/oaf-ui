@@ -1178,9 +1178,8 @@
       "filter_author": "Filter by author",
       "filter_all": "All",
       "filter_mine": "Mine",
-      "mine_on_page": "Showing the agents on this page that you created.",
-      "no_mine_title": "None of these are yours",
-      "no_mine_body": "No agent on this page was created by you. Try the next page, or show all."
+      "no_mine_title": "You have no agents yet",
+      "no_mine_body": "You have not created an agent here. Show all to see everyone's."
     },
     "page": {
       "back": "All agents",
