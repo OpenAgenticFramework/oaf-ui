@@ -1,0 +1,38 @@
+{
+  "en": {
+    "settings": {
+      "sections": "Settings sections",
+      "section": {
+        "general": "General",
+        "models": "Models",
+        "runs": "Runs",
+        "usage": "Usage",
+        "alerts": "Alerts",
+        "notifications": "Notifications",
+        "security": "Security",
+        "danger": "Delete workspace"
+      },
+      "runs_section": {
+        "title": "How long runs are kept"
+      }
+    }
+  },
+  "es": {
+    "settings": {
+      "sections": "Secciones de la configuración",
+      "section": {
+        "general": "General",
+        "models": "Modelos",
+        "runs": "Ejecuciones",
+        "usage": "Uso",
+        "alerts": "Alertas",
+        "notifications": "Notificaciones",
+        "security": "Seguridad",
+        "danger": "Eliminar el espacio de trabajo"
+      },
+      "runs_section": {
+        "title": "Cuánto tiempo se guardan las ejecuciones"
+      }
+    }
+  }
+}

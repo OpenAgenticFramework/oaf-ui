@@ -11,6 +11,10 @@
  * - `ready` → the onboarding wizard for somebody who has neither finished nor skipped it, and
  *   otherwise the choice of what to build, or a way back to the agent they are building.
  *
+ * **The model picker is here only while the assistant cannot work** (the first two states). Once it
+ * is ready, the model is named under the build buttons and "Change model" links to Settings → Models,
+ * the one place it is changed (`BuilderModelLine`; oaf-ui#109, decision 20).
+ *
  * **Building happens in the agent builder** (`/agents/build/<conversation>`), never in a chat on
  * Home: the assistant's requests (create, test, publish) wait for a person on approval cards, and
  * only the builder shows them. A chat here left the first `agents.create` waiting on a card nobody

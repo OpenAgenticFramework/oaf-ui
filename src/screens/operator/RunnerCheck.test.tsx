@@ -2,7 +2,7 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * The operator console's isolation check (P2-9b): the same `runRunnerCheck` setup step 6 runs,
+ * The operator console's isolation check (P2-9b), on Platform health only (oaf-ui#109): the same `runRunnerCheck` setup step 6 runs,
  * offered after the install so a change to the Docker host can be checked without reinstalling.
  */
 import { screen } from "@testing-library/react";
@@ -10,7 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
-import Maintenance from "./UpgradeCheck";
+import PlatformHealth from "./PlatformHealth";
 
 /** An operator whose second factor is recent, on an installation whose setup is finished. */
 function operatorFake(): FakeApi {
@@ -22,7 +22,7 @@ function operatorFake(): FakeApi {
 
 test("nothing is checked until the operator asks, because the check starts containers", async () => {
   const fake = operatorFake();
-  await renderSignedIn(fake, () => <Maintenance />);
+  await renderSignedIn(fake, () => <PlatformHealth />);
 
   expect(await screen.findByRole("heading", { name: "Isolation check", level: 2 })).toBeVisible();
   expect(screen.getByText("This check has not run since you opened this page.")).toBeVisible();
@@ -31,7 +31,7 @@ test("nothing is checked until the operator asks, because the check starts conta
 
 test("a host where isolation works says so", async () => {
   const fake = operatorFake();
-  await renderSignedIn(fake, () => <Maintenance />);
+  await renderSignedIn(fake, () => <PlatformHealth />);
   const user = userEvent.setup();
 
   await user.click(await screen.findByRole("button", { name: "Run the check" }));
@@ -45,7 +45,7 @@ test("operator_runner_check_names_each_problem_and_changes_no_setup_step", async
   const fake = operatorFake();
   fake.runnerProblems = ["isolated_network_unavailable"];
   const before = { ...fake.setupSteps };
-  await renderSignedIn(fake, () => <Maintenance />);
+  await renderSignedIn(fake, () => <PlatformHealth />);
   const user = userEvent.setup();
 
   await user.click(await screen.findByRole("button", { name: "Run the check" }));
@@ -62,7 +62,7 @@ test("operator_runner_check_names_each_problem_and_changes_no_setup_step", async
 test("a runner that cannot be asked is said plainly, and nothing is claimed about isolation", async () => {
   const fake = operatorFake();
   fake.runnerUnavailable = true;
-  await renderSignedIn(fake, () => <Maintenance />);
+  await renderSignedIn(fake, () => <PlatformHealth />);
   const user = userEvent.setup();
 
   await user.click(await screen.findByRole("button", { name: "Run the check" }));
@@ -75,7 +75,7 @@ test("a runner that cannot be asked is said plainly, and nothing is claimed abou
 test("a pass after a failure replaces it rather than being shown beside it", async () => {
   const fake = operatorFake();
   fake.runnerProblems = ["box_image_missing"];
-  await renderSignedIn(fake, () => <Maintenance />);
+  await renderSignedIn(fake, () => <PlatformHealth />);
   const user = userEvent.setup();
 
   await user.click(await screen.findByRole("button", { name: "Run the check" }));

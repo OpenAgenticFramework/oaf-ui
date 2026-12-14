@@ -6,8 +6,8 @@
  * by day; the workspace's soft spend limits (M04, `SpendLimits`); and a banner while a soft limit
  * is passed.
  *
- * **Admins and up** (M13's `usage.read`, `min_role="admin"`). The route sends anybody else to the
- * workspace settings the address sits under, so no usage read starts for them.
+ * **Admins and up** (M13's `usage.read`, `min_role="admin"`). A section of the settings page
+ * (`settings/Settings.tsx`), which opens General for anybody else, so no usage read starts for them.
  *
  * **Every number is the API's.** Each row is one `UsageRow` as `getUsage` answers it, every page
  * walked, and the totals row is their exact sum (decimal strings added as scaled integers, never as
@@ -36,7 +36,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { Table, TableBody, TableCaption, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "../../ds/components/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../ds/components/tabs";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
-import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { PROVIDERS_KEY, type Provider } from "../connections/ProviderForm";
@@ -120,16 +119,12 @@ export default function Usage() {
   // are the current ones on a page that stays open.
   const clock = useUtcClock();
   return (
-    <Page className="gap-6">
-      <PageHeader title={t("settings.usage.title")} />
-      <Link href="/settings" className="w-fit text-sm text-accent underline-offset-4 hover:underline">
-        {t("settings.usage.back")}
-      </Link>
+    <>
       <p className="text-sm text-fg-muted">{t("settings.usage.intro")}</p>
       <SoftLimitBanners mayReadAlerts={actions.has(ALERT_READ)} clock={clock} />
       <SpendLimits mayManage={actions.has(PROVIDER_MANAGE)} />
       <UsageSection clock={clock} />
-    </Page>
+    </>
   );
 }
 

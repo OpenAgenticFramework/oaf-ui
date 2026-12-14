@@ -54,7 +54,7 @@ async function turnOnInSettings(page: Page, confirm: string) {
 }
 
 test("an admin turns it on, builds and publishes an agent and a workflow with no card, turns it off, and cards come back", async ({ page }) => {
-  await visit(page, "role=admin", "/settings");
+  await visit(page, "role=admin", "/settings/security");
   await turnOnInSettings(page, "Turn on");
 
   // Home: the banner, naming who, with the admin's Turn off.
@@ -100,7 +100,7 @@ test("an admin turns it on, builds and publishes an agent and a workflow with no
 });
 
 test("in Spanish: the confirmation, the banner and the line beside the switch", async ({ page }) => {
-  await visit(page, "role=admin&lang=es", "/settings");
+  await visit(page, "role=admin&lang=es", "/settings/security");
   await turnOnInSettings(page, "Activar");
   await go(page, "/");
   const banner = main(page).getByTestId("yolo-banner");
@@ -116,7 +116,7 @@ test("a builder sees the banner, is told to ask an admin, and has no toggle", as
   await expect(banner).toBeVisible();
   await expect(banner).toContainText("Ask an admin to turn it off.");
   await expect(banner.getByTestId("yolo-turn-off")).toHaveCount(0);
-  await go(page, "/settings");
+  await go(page, "/settings/security");
   await expect(page.getByRole("heading", { name: "Workspace settings" })).toBeVisible();
   await expect(main(page).getByTestId("yolo-toggle")).toHaveCount(0);
   // The server is the control, not the hidden toggle: the builder's own PUT is refused.
@@ -130,7 +130,7 @@ test("a builder sees the banner, is told to ask an admin, and has no toggle", as
 // ---- It switches itself off after 24 hours (amended 2026-12-02, OpenAgenticFramework#572) -------
 
 test("the banner says until when, and 24 hours after it was turned on it is gone and cards are back", async ({ page }) => {
-  await visit(page, "role=admin", "/settings");
+  await visit(page, "role=admin", "/settings/security");
   await expect(main(page).getByText("It switches itself off 24 hours after it is turned on.")).toBeVisible();
   await turnOnInSettings(page, "Turn on");
   await go(page, "/");
@@ -139,13 +139,13 @@ test("the banner says until when, and 24 hours after it was turned on it is gone
 
   // A minute short of the 24 hours: still on.
   await page.evaluate(() => (window as unknown as { __oafAdvanceClock(ms: number): void }).__oafAdvanceClock(24 * 60 * 60 * 1000 - 60_000));
-  await go(page, "/settings");
+  await go(page, "/settings/security");
   await go(page, "/");
   await expect(main(page).getByTestId("yolo-banner")).toBeVisible();
 
   // The 24 hours are over: the banner is gone, the toggle reads off, and a build asks again.
   await page.evaluate(() => (window as unknown as { __oafAdvanceClock(ms: number): void }).__oafAdvanceClock(60_000));
-  await go(page, "/settings");
+  await go(page, "/settings/security");
   await expect(main(page).getByTestId("yolo-toggle")).not.toBeChecked();
   await go(page, "/");
   await expect(main(page).getByTestId("yolo-banner")).toHaveCount(0);
@@ -157,7 +157,7 @@ test("the banner says until when, and 24 hours after it was turned on it is gone
 });
 
 test("in Spanish the banner says hasta when", async ({ page }) => {
-  await visit(page, "role=admin&lang=es", "/settings");
+  await visit(page, "role=admin&lang=es", "/settings/security");
   await expect(main(page).getByText("Se desactiva sola 24 horas después de activarla.")).toBeVisible();
   await turnOnInSettings(page, "Activar");
   await go(page, "/");

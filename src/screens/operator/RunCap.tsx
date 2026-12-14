@@ -32,7 +32,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
-import { wholeNumber } from "../m09/RunSettings";
+import { wholeNumber } from "../settings/RunSettings";
 
 type WorkspaceSummary = components["schemas"]["WorkspaceSummary"];
 

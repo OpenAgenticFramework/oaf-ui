@@ -3,7 +3,8 @@
 
 /**
  * **Settings → Runs** (oaf-ui#10, M09 `getRunSettings` / `updateRunSettings`): how many days an ended
- * run is kept (Gaps G12: 30 by default, 1 to 365).
+ * run is kept (Gaps G12: 30 by default, 1 to 365). A section of the settings page (`Settings.tsx`,
+ * oaf-ui#109), no longer a page of its own reached from a card.
  *
  * **The range is the service's to refuse.** `run_settings.retention_out_of_range` is a 400 from
  * `oaf-orchestrator`, and the published document deliberately declares no bound, so this screen
@@ -22,7 +23,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } f
 import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
-import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 
 export const RUN_SETTINGS_KEY = ["settings", "runs"] as const;
@@ -46,12 +46,14 @@ export default function RunSettings() {
   });
 
   return (
-    <Page className="gap-6">
-      <PageHeader title={t("settings.runs.title")} />
+    <section className="grid gap-4 rounded-lg border border-border bg-surface p-4" aria-labelledby="settings-runs-title">
+      <h2 id="settings-runs-title" className="text-base font-semibold text-fg">
+        {t("settings.runs_section.title")}
+      </h2>
       {query.isPending && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
       {query.isError && <ApiErrorMessage error={asErrorBody(query.error)} />}
       {query.data && <RetentionForm current={query.data.retention_days} />}
-    </Page>
+    </section>
   );
 }
 
@@ -85,7 +87,7 @@ function RetentionForm({ current }: { current: number }) {
   };
 
   return (
-    <section className="grid gap-4 rounded-lg border border-border bg-surface p-4" aria-label={t("settings.runs.title")}>
+    <>
       <Form
         onSubmit={(e) => {
           e.preventDefault();
@@ -136,6 +138,6 @@ function RetentionForm({ current }: { current: number }) {
           </DialogContent>
         </Dialog>
       )}
-    </section>
+    </>
   );
 }

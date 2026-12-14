@@ -12,7 +12,7 @@ import { expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { queryClientOf, renderSignedIn } from "../harness";
 import { MODEL_DEFAULTS_KEY } from "./modelOptions";
-import Workspace from "../settings/Workspace";
+import Settings from "../settings/Settings";
 
 type Role = "owner" | "admin" | "builder" | "viewer";
 
@@ -51,7 +51,7 @@ async function choose(user: ReturnType<typeof userEvent.setup>, label: string, o
 test("an owner changes the assistant's model, and the next assistant run uses it", async () => {
   const { fake, ref, name } = fakeWithModels();
   const user = userEvent.setup();
-  await renderSignedIn(fake, () => <Workspace />);
+  await renderSignedIn(fake, () => <Settings path="/settings/models" />);
   await screen.findByRole("region", { name: "Models" });
 
   // Only models that can use tools are offered for the assistant: not model-3, not the embedding one.
@@ -76,7 +76,7 @@ test("an owner changes the assistant's model, and the next assistant run uses it
 test("an owner changes the new-agent model, and an agent the assistant creates carries it", async () => {
   const { fake, ref, name } = fakeWithModels();
   const user = userEvent.setup();
-  await renderSignedIn(fake, () => <Workspace />);
+  await renderSignedIn(fake, () => <Settings path="/settings/models" />);
   await screen.findByRole("region", { name: "Models" });
 
   // Every model except the embedding one: tool calling is not asked of an agent's model here.
@@ -97,7 +97,7 @@ test("an owner changes the new-agent model, and an agent the assistant creates c
 test("the fallback order is edited and sent whole", async () => {
   const { fake, ref, name } = fakeWithModels();
   const user = userEvent.setup();
-  await renderSignedIn(fake, () => <Workspace />);
+  await renderSignedIn(fake, () => <Settings path="/settings/models" />);
   await screen.findByRole("region", { name: "Models" });
 
   await choose(user, "Add a fallback model", `model-1 (${name})`);
@@ -117,7 +117,7 @@ test("the embedding model is named in the body only when it was changed", async 
   const { fake, ref, name } = fakeWithModels();
   fake.embeddingModels.add("model-3");
   const user = userEvent.setup();
-  await renderSignedIn(fake, () => <Workspace />);
+  await renderSignedIn(fake, () => <Settings path="/settings/models" />);
   await screen.findByRole("region", { name: "Models" });
 
   await choose(user, "The embedding model", `model-3 (${name})`);
@@ -133,7 +133,7 @@ test("the embedding model is named in the body only when it was changed", async 
 
 test("no embedding model is offered when the workspace has none", async () => {
   const { fake } = fakeWithModels("owner", { embedding: false });
-  await renderSignedIn(fake, () => <Workspace />);
+  await renderSignedIn(fake, () => <Settings path="/settings/models" />);
   await within(await screen.findByRole("region", { name: "Models" })).findByRole("combobox", { name: "The assistant's model" });
   expect(within(section()).queryByText("The embedding model")).toBeNull();
 });
@@ -141,7 +141,7 @@ test("no embedding model is offered when the workspace has none", async () => {
 test("a refused save is shown by its catalogue text and nothing is stored", async () => {
   const { fake, ref } = fakeWithModels();
   const user = userEvent.setup();
-  await renderSignedIn(fake, () => <Workspace />);
+  await renderSignedIn(fake, () => <Settings path="/settings/models" />);
   await screen.findByRole("region", { name: "Models" });
   // The model disappears from the tool-capable list between the read and the save.
   await choose(user, "The assistant's model", `model-2 (${fake.providers[0].name})`);
@@ -155,7 +155,7 @@ test("a refused save is shown by its catalogue text and nothing is stored", asyn
 for (const role of ["builder", "viewer"] as const) {
   test(`a ${role} without provider.manage sees the values and no controls`, async () => {
     const { fake, name } = fakeWithModels(role);
-    await renderSignedIn(fake, () => <Workspace />);
+    await renderSignedIn(fake, () => <Settings path="/settings/models" />);
     const models = await screen.findByRole("region", { name: "Models" });
 
     expect(await within(models).findByText("The assistant's model")).toBeVisible();
@@ -174,7 +174,7 @@ test("an agent's own model is unchanged by any of this", async () => {
   const pinned = fake.publishAgent({ name: "Pinned bot", model: ref("model-2") });
   const draft = fake.draftAgent("Draft bot"); // created before the change: starts on model-1
   const user = userEvent.setup();
-  await renderSignedIn(fake, () => <Workspace />);
+  await renderSignedIn(fake, () => <Settings path="/settings/models" />);
   await screen.findByRole("region", { name: "Models" });
 
   await choose(user, "The assistant's model", `model-2 (${name})`);
@@ -191,7 +191,7 @@ test("an agent's own model is unchanged by any of this", async () => {
 test("a field not touched here is sent as last read, not as it was when the form opened", async () => {
   const { fake, ref, name } = fakeWithModels();
   const user = userEvent.setup();
-  await renderSignedIn(fake, () => <Workspace />);
+  await renderSignedIn(fake, () => <Settings path="/settings/models" />);
   await within(await screen.findByRole("region", { name: "Models" })).findByRole("combobox", { name: "The assistant's model" });
 
   // Another admin changes the assistant's model while this page is open, and the page reads it again.

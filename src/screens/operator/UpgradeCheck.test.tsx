@@ -142,3 +142,13 @@ test("the service's own text reaches the reader unchanged, brackets and spacing 
   const item = (await screen.findByRole("list", { name: "What would break" })).querySelector("li");
   expect(item?.textContent).toBe(`Module boundary finding: ${finding}`);
 });
+
+test("the isolation check is not run here: Maintenance links to Platform health, where it is", async () => {
+  const fake = operatorFake(null);
+  await renderSignedIn(fake, () => <Maintenance />);
+
+  expect(await screen.findByRole("heading", { name: "Isolation check", level: 2 })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Run it on Platform health" })).toHaveAttribute("href", "/operator/health");
+  // One place for each thing (oaf-ui#109): no second Run the check button.
+  expect(screen.queryByRole("button", { name: "Run the check" })).toBeNull();
+});

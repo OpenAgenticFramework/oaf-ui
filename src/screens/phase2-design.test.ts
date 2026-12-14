@@ -17,7 +17,7 @@ const PHASE_2_SCREENS = [
   "src/screens/m09/RunDetails.tsx",
   "src/screens/m09/RunArtifacts.tsx",
   "src/screens/m09/PendingActions.tsx",
-  "src/screens/m09/RunSettings.tsx",
+  "src/screens/settings/RunSettings.tsx",
   "src/screens/m09/CancelRun.tsx",
   "src/screens/settings/AlertRules.tsx",
 ] as const;

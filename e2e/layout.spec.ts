@@ -2,8 +2,10 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * The page frame every signed-in screen shares: one page width, nothing wider than a phone, a
- * workspace switcher that stays on one line, and badges as wide as their labels.
+ * The page frame every signed-in screen shares: one left edge, the page width its layout gives it
+ * (the mockups' form 640 / content 760 / list 1040, or the whole work area for a page not yet given
+ * one), nothing wider than a phone, a workspace switcher that stays on one line, and badges as wide
+ * as their labels.
  *
  * jsdom draws no layout, so these are measured here, in the browser, against `FakeApi` through the
  * development harness.
@@ -24,11 +26,11 @@ const LONG_RUN_ID = "run_01a1dffc725a736f9a1b27ae36011e7b";
 const PAGES = [
   { path: "/", seed: "", ready: "role=heading[name='Add a provider']" },
   { path: "/", seed: "&assistant=ready", ready: "text=Question 1 of at most 5" },
-  { path: "/agents", seed: "", ready: "role=heading[name='No agents yet']" },
-  { path: "/agents", seed: "&chat_agent", ready: "role=link[name='Support bot']" },
+  { path: "/agents", seed: "", ready: "role=heading[name='No agents yet']", max: 1040 },
+  { path: "/agents", seed: "&chat_agent", ready: "role=link[name='Support bot']", max: 1040 },
   // The retired Try an agent: the list with the New agent modal open over it (redesign C4a).
   // Text, not a role: the list is hidden from assistive tech while the modal is open.
-  { path: "/agents/new", seed: "", ready: "text=No agents yet" },
+  { path: "/agents/new", seed: "", ready: "text=No agents yet", max: 1040 },
   { path: "/agents/agt_1", seed: "&chat_agent", ready: "text=Model" },
   { path: "/workflows", seed: "", ready: "role=heading[name='No workflows yet']" },
   { path: "/runs", seed: "", ready: "role=heading[name='No runs yet']" },
@@ -40,10 +42,10 @@ const PAGES = [
   { path: "/templates", seed: "", ready: "role=heading[name='Newsletter']" },
   { path: "/templates/newsletter", seed: "", ready: "role=textbox[name='RSS feeds']" },
   { path: "/buyers", seed: "&publisher=1", ready: "role=heading[name='No buyers yet']" },
-  { path: "/settings", seed: "", ready: "text=ten_1" },
-  { path: "/settings/usage", seed: "&usage&spend_limit=passed", ready: "role=table[name='Usage by provider']" },
-  { path: "/account", seed: "", ready: "role=textbox[name='Your name']" },
-] as const;
+  { path: "/settings", seed: "", ready: "text=ten_1", max: 760 },
+  { path: "/settings/usage", seed: "&usage&spend_limit=passed", ready: "role=table[name='Usage by provider']", max: 1040 },
+  { path: "/account", seed: "", ready: "role=textbox[name='Your name']", max: 640 },
+] as { path: string; seed: string; ready: string; max?: number }[];
 
 async function visit(page: Page, path: string, seed = "", ready?: string) {
   await page.goto(`${HARNESS}?screens&path=${encodeURIComponent(path)}&theme=light&long_names${seed}`);
@@ -87,27 +89,35 @@ test("the workspace switcher stays on one line with a long name", async ({ page 
   expect(box.height).toBeLessThanOrEqual(lineHeight + 1);
 });
 
-test("every signed-in page has the same width", async ({ page }) => {
+test("every signed-in page starts at the same edge and is as wide as its layout allows", async ({ page }) => {
   test.setTimeout(120_000);
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.setViewportSize({ width: 1440, height: 900 });
   const widths = new Map<string, number>();
-  for (const { path, seed, ready } of PAGES) {
+  const lefts = new Set<number>();
+  // The work area: the main column's width less its padding.
+  const area = async () =>
+    page.locator("#main").evaluate((el) => {
+      const style = getComputedStyle(el);
+      return Math.round(el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
+    });
+  const wrong: string[] = [];
+  for (const { path, seed, ready, max } of PAGES) {
     await visit(page, path, seed, ready);
     // The page frame is the direct child of the shell's main column.
-    const width = await page.locator("#main > div").first().evaluate((el) => el.getBoundingClientRect().width);
-    widths.set(`${path}${seed}`, Math.round(width));
+    const box = await page.locator("#main > div").first().evaluate((el) => el.getBoundingClientRect());
+    const width = Math.round(box.width);
+    widths.set(`${path}${seed}`, width);
+    lefts.add(Math.round(box.x));
+    // A page with a layout is that wide (or the whole area, where the area is narrower); a page
+    // without one fills the area. A page that still caps itself (`max-w-4xl`) fails either way.
+    const expected = Math.min(await area(), max ?? Infinity);
+    if (width !== expected) wrong.push(`${path}${seed}: ${width} not ${expected}`);
   }
   const seen = JSON.stringify(Object.fromEntries(widths));
-  expect(new Set(widths.values()), seen).toHaveProperty("size", 1);
-  // And that one width is the whole work area: the main column's width less its padding. A page
-  // that still caps itself (the old `max-w-4xl`, 56rem) is narrower than that and fails here.
-  const area = await page.locator("#main").evaluate((el) => {
-    const style = getComputedStyle(el);
-    return Math.round(el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
-  });
+  expect(wrong, seen).toEqual([]);
+  expect(lefts.size, seen).toBe(1);
   const rem = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
-  expect(area, seen).toBeGreaterThan(56 * rem);
-  expect([...widths.values()][0], seen).toBe(area);
+  expect(await area(), seen).toBeGreaterThan(56 * rem);
 });
 
 test("the workspace state badge is as wide as its label, not the card", async ({ page }) => {
