@@ -146,6 +146,8 @@
     "account": "Account",
     "logout": "Sign out",
     "logout_everywhere": "Sign out everywhere",
+    "your_role": "Your role: {role}",
+    "your_role_summary": "What you can do here",
     "loading": "Loading…",
     "switch_failed": "Could not switch workspace.",
     "switch_needs_two_factor": "That workspace asks every member to use two-factor verification.",

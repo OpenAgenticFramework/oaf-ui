@@ -34,6 +34,8 @@ if (params.get("lang") === "es") fake.me.language = "es";
 const signUpMode = params.get("signup") === "invite_only" ? "invite_only" : "open";
 const extraMethods = (params.get("sign_in_methods") ?? "").split(",").filter(Boolean);
 fake.signInOptions = { methods: ["password", ...extraMethods], sign_up: signUpMode };
+// `member`: somebody else in the workspace, for the screens about other people.
+if (params.has("member")) fake.members.push({ user_id: "usr_7", membership_id: "mbr_7", name: "Nina Ruiz", email: "nina@example.test", role: "operator", language: "en" });
 if (params.has("no_email")) fake.verificationDelivery = "not_configured";
 if (params.has("second_factor")) fake.secondFactorEmails.add(fake.me.email);
 for (const token of params.getAll("verification_token")) fake.issueVerificationToken(token);

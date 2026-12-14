@@ -8,7 +8,7 @@
  * session; the root decides what a signed-out visitor sees.
  */
 import { useQueryClient } from "@tanstack/react-query";
-import { Building2, LogOut, Menu as MenuIcon, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, UserRound } from "lucide-react";
+import { Building2, LogOut, Menu as MenuIcon, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, ShieldCheck, UserRound } from "lucide-react";
 import { Suspense, useCallback, useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../api/errors";
@@ -279,7 +279,7 @@ function DrawerBody({ rail, onNavigate, onLanguage }: { rail: boolean; onNavigat
         ))}
       </nav>
       <div className="mt-auto border-t border-border pt-2">
-        <AccountMenu name={me.name} rail={rail} onNavigate={onNavigate} onLanguage={onLanguage} />
+        <AccountMenu name={me.name} role={me.role} rail={rail} onNavigate={onNavigate} onLanguage={onLanguage} />
       </div>
     </div>
   );
@@ -386,7 +386,7 @@ function initials(name: string): string {
  * follow the system), language, sign out and sign out everywhere, in one menu that opens upward (to the
  * right on the rail).
  */
-function AccountMenu({ name, rail, onNavigate, onLanguage }: { name: string; rail: boolean; onNavigate(): void; onLanguage(language: Language): void }) {
+function AccountMenu({ name, role, rail, onNavigate, onLanguage }: { name: string; role: string; rail: boolean; onNavigate(): void; onLanguage(language: Language): void }) {
   const t = useT();
   const session = useSessionHolder();
   const { i18n } = useTranslation();
@@ -422,6 +422,16 @@ function AccountMenu({ name, rail, onNavigate, onLanguage }: { name: string; rai
         >
           <UserRound aria-hidden />
           {t("auth.account.title")}
+        </MenuItem>
+        {/* What this person may do here, so a missing button has an answer (oaf-ui#112). */}
+        <MenuItem
+          onSelect={() => {
+            onNavigate();
+            navigate("/account/role");
+          }}
+        >
+          <ShieldCheck aria-hidden />
+          {t("shell.your_role", { role: t(`settings.people.role_${role}`) })}
         </MenuItem>
         <MenuSeparator />
         <MenuLabel>{t("shell.theme")}</MenuLabel>

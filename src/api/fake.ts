@@ -162,13 +162,13 @@ function exportableAgent(agent: FakeAgent): ExportableAgent {
  * actions these screens ask about are listed; the fake is not the authorization model.
  */
 // `note.delete` (oaf-api#481) and `agent.test` (oaf-api#491) are `min_role="builder"` too.
-const AGENT_BUILDER = ["agent.edit", "agent.publish", "agent.stop", "agent.delete", "agent.copy", "note.delete", "agent.test"];
+const AGENT_BUILDER = ["agent.edit", "agent.publish", "agent.stop", "agent.delete", "agent.copy", "note.delete", "agent.test", "pending_action.answer"];
 /**
  * M11's actions (contract section 3, *Actions*): `trigger.read` viewer, `trigger.test` operator,
  * `trigger.edit` builder; and M06's `agent.run` (operator), which `createTrigger` also asks for.
  */
-const TRIGGER_VIEWER = ["trigger.read"];
-const TRIGGER_OPERATOR = [...TRIGGER_VIEWER, "trigger.test", "agent.run"];
+const TRIGGER_VIEWER = ["trigger.read", "agent.read"];
+const TRIGGER_OPERATOR = [...TRIGGER_VIEWER, "trigger.test", "agent.run", "thread.append"];
 const TRIGGER_BUILDER = [...TRIGGER_OPERATOR, "trigger.edit"];
 /** M15's actions, all `min_role="viewer"` in the kernel's registry: everybody has an assistant. */
 const ASSISTANT = ["assistant.read", "assistant.converse", "assistant.profile"];
@@ -187,6 +187,8 @@ const WORKFLOW_BUILDER = ["workflow.read", "workflow.edit", "workflow.publish", 
  */
 const M05_BUILDER = ["connection.read", "connection.use", "connection.manage", "connection.hosts", "mcp_server.manage", "openapi_import.manage"];
 const M05_ADMIN = [...M05_BUILDER, "connection.enters_box", "oauth_app.manage"];
+/** M3's secrets and M13's activity log, `min_role="admin"`. */
+const ADMIN_ONLY = ["secret.read", "secret.create", "secret.delete", "audit.read"];
 const ROLE_ACTIONS: Record<FakeMe["role"], string[]> = {
   viewer: ["provider.read", ...ASSISTANT, ...TRIGGER_VIEWER, "workflow.read"],
   operator: ["provider.read", ...ASSISTANT, ...TRIGGER_OPERATOR, "workflow.read"],
@@ -196,8 +198,8 @@ const ROLE_ACTIONS: Record<FakeMe["role"], string[]> = {
   // M13's `alert.read`, `alert_rule.manage` and `usage.read` are all `min_role="admin"` in the
   // kernel's registry, and so is M06's `agent.lock_takeover` (oaf-api `m06_agents.service.TAKEOVER`).
   // M13's `notification_settings.manage` (the Mattermost adapter, P4S-31) is `min_role="admin"` too.
-  admin: ["provider.read", "provider.manage", ...M05_ADMIN, "alert.read", "alert_rule.manage", "usage.read", NOTIFICATION_SETTINGS_MANAGE, ...ASSISTANT_ADMIN, ...AGENT_BUILDER, "agent.lock_takeover", ...TRIGGER_BUILDER, ...WORKFLOW_BUILDER, "workflow.lock_takeover"],
-  owner: ["provider.read", "provider.manage", ...M05_ADMIN, "tenancy.delete", "alert.read", "alert_rule.manage", "usage.read", NOTIFICATION_SETTINGS_MANAGE, ...ASSISTANT_ADMIN, ...AGENT_BUILDER, "agent.lock_takeover", ...TRIGGER_BUILDER, ...WORKFLOW_BUILDER, "workflow.lock_takeover"],
+  admin: ["provider.read", "provider.manage", ...ADMIN_ONLY, ...M05_ADMIN, "alert.read", "alert_rule.manage", "usage.read", NOTIFICATION_SETTINGS_MANAGE, ...ASSISTANT_ADMIN, ...AGENT_BUILDER, "agent.lock_takeover", ...TRIGGER_BUILDER, ...WORKFLOW_BUILDER, "workflow.lock_takeover"],
+  owner: ["provider.read", "provider.manage", ...ADMIN_ONLY, ...M05_ADMIN, "tenancy.delete", "tenancy.export", "alert.read", "alert_rule.manage", "usage.read", NOTIFICATION_SETTINGS_MANAGE, ...ASSISTANT_ADMIN, ...AGENT_BUILDER, "agent.lock_takeover", ...TRIGGER_BUILDER, ...WORKFLOW_BUILDER, "workflow.lock_takeover"],
 };
 
 export interface RecordedRequest {
@@ -2384,14 +2386,18 @@ export class FakeApi {
       if (this.me.two_factor_enrolled) return errorResponse(409, "auth.two_factor_already_enrolled");
       this.enrolmentSeq += 1;
       const id = `enr_${this.enrolmentSeq}`;
+      // As the service does it: one pending secret per person, so a second start replaces the first.
+      this.enrolments.clear();
       this.enrolments.add(id);
+      const secret = `JBSWY3DPEHPK3PX${"PQRSTUVWXYZ234567"[(this.enrolmentSeq - 1) % 17]}`;
       // The URI carries no real seed: the fake accepts one fixed code, as it does for step-up.
       const label = encodeURIComponent(this.me.email);
-      return json({ enrollment_id: id, otpauth_uri: `otpauth://totp/OpenAgenticFramework:${label}?secret=JBSWY3DPEHPK3PXP&issuer=OpenAgenticFramework&algorithm=SHA1&digits=6&period=30` });
+      return json({ enrollment_id: id, otpauth_uri: `otpauth://totp/OpenAgenticFramework:${label}?secret=${secret}&issuer=OpenAgenticFramework&algorithm=SHA1&digits=6&period=30` });
     }
     if (call === "POST /v1/me/two-factor/confirmation") {
       const { enrollment_id: id, code } = req.body as { enrollment_id: string; code: string };
-      if (!this.enrolments.has(id)) return errorResponse(400, "auth.token_invalid");
+      // A replaced or unknown enrolment answers as a wrong code does.
+      if (!this.enrolments.has(id)) return errorResponse(401, "auth.second_factor_invalid");
       if (code !== FAKE_STEP_UP_CODE) return errorResponse(400, "auth.second_factor_invalid");
       this.enrolments.delete(id);
       this.me = { ...this.me, two_factor_enrolled: true };

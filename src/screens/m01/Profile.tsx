@@ -112,6 +112,14 @@ export default function Profile() {
           {saved && <p className="text-sm text-fg-muted">{t("auth.account.saved")}</p>}
         </div>
       </Form>
+      <section className="grid gap-1 rounded-lg border border-border bg-surface p-4" aria-labelledby="account-role">
+        <h2 id="account-role" className="text-base font-semibold">
+          <Link href="/account/role" className="text-accent underline-offset-4 hover:underline">
+            {t("shell.your_role", { role: t(`settings.people.role_${me.role}`) })}
+          </Link>
+        </h2>
+        <p className="text-sm text-fg-muted">{t("shell.your_role_summary")}</p>
+      </section>
       <section className="grid gap-1 rounded-lg border border-border bg-surface p-4" aria-labelledby="account-password">
         <h2 id="account-password" className="text-base font-semibold">
           <Link href="/account/password" className="text-accent underline-offset-4 hover:underline">

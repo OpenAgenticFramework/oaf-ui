@@ -85,6 +85,7 @@ const ChangePassword = lazyRoute(() => import("./screens/m01/ChangePassword"));
 // Account -> Two-factor verification, and the enrolment a workspace that requires it walks a member
 // through (oaf-ui#56). Both carry the QR encoder and their own catalogue, so both load with their
 // moment rather than with every first page.
+const MyRole = lazyRoute(() => import("./screens/m01/MyRole"));
 const TwoFactor = lazyRoute(() => import("./screens/m01/TwoFactor"));
 const TwoFactorRequired = lazyRoute(() => import("./screens/m01/TwoFactorRequired"));
 /**
@@ -381,6 +382,8 @@ function SignedInPage({ path }: { path: string }) {
 
   if (path === "/account") return <Profile />;
   if (path === "/account/password") return <ChangePassword />;
+  // Account → Your role (OpenAgenticFramework#153): what this person may do in this workspace.
+  if (path === "/account/role") return <MyRole />;
   // Account -> Two-factor verification (oaf-ui#56): enrol, and remove.
   if (path === "/account/two-factor") return <TwoFactor />;
   // Account → My notifications (Task 7d): the person's own Mattermost channels.
