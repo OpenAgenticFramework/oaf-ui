@@ -82,13 +82,11 @@ export function BuilderHistory({ agentId, current }: { agentId: string | null; c
       </h2>
       <p className="text-sm text-fg-muted">{t(agentId ? "builder_canvas.history_body_agent" : "builder_canvas.history_body_any")}</p>
       {history.isError && <ApiErrorMessage error={asErrorBody(history.error)} />}
-      {history.isPending ? (
+      {history.isPending && (
         <p role="status" className="text-sm text-fg-muted">
           {t("shell.loading")}
         </p>
-      ) : items.length === 0 || (items.length === 1 && items[0].id === current) ? (
-        <p className="text-sm text-fg-muted">{t("builder_canvas.history_empty")}</p>
-      ) : null}
+      )}
       {items.length > 0 && (
         <ol aria-label={t("builder_canvas.history_list")} className="grid gap-1">
           {items.map((c) => {
@@ -124,6 +122,8 @@ export function BuilderHistory({ agentId, current }: { agentId: string | null; c
           })}
         </ol>
       )}
+      {/* Said under the list, which may hold only this conversation. */}
+      {history.isSuccess && (items.length === 0 || (items.length === 1 && items[0].id === current)) && <p className="text-sm text-fg-muted">{t("builder_canvas.history_empty")}</p>}
     </section>
   );
 }
