@@ -10,7 +10,7 @@
  * thread, a member's thread and two API keys' threads under one key).
  */
 import { expect, test, type Page } from "@playwright/test";
-import { axe, AXE_SWEEP_BUDGET_MS, inTheme, settled } from "./helpers";
+import { axe, AXE_SWEEP_BUDGET_MS, inTheme, openSection, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
 
@@ -46,7 +46,7 @@ test("a_text_source_is_added_by_the_lock_holder_and_becomes_ready", async ({ pag
 
 test("note_deleted_disappears_for_agent_runs", async ({ page }) => {
   await openAgent(page, "Memory bot");
-  await page.getByRole("tab", { name: "Memory" }).click();
+  await openSection(page, "Memory");
   const notes = page.getByRole("list", { name: "Notes" });
   await expect(notes.getByTestId("note")).toHaveCount(2);
   await notes.getByRole("button", { name: "Delete the note “The customer prefers email.”" }).click();
@@ -61,7 +61,7 @@ test("note_deleted_disappears_for_agent_runs", async ({ page }) => {
 
 test("threads_show_each_api_keys_thread_and_notes_for_own_threads_only", async ({ page }) => {
   await openAgent(page, "Memory bot");
-  await page.getByRole("tab", { name: "Memory" }).click();
+  await openSection(page, "Memory");
   const rows = page.getByRole("table", { name: "Conversations" }).getByTestId("thread-row");
   await expect(rows).toHaveCount(4);
   await expect(rows.filter({ hasText: "order-42" })).toHaveCount(2);
@@ -83,9 +83,10 @@ test("test_knowledge_and_memory_pass_axe_and_the_keyboard", async ({ page }) => 
     await settled(page);
     expect(await axe(page), `${theme} knowledge`).toEqual([]);
 
-    await page.locator("#main").getByRole("link", { name: "All agents" }).click();
+    // Back to the list (the page has no "All agents" link any more: the way out is the drawer or Back).
+    await page.goBack();
     await page.locator("#main").getByRole("link", { name: "Memory bot" }).click();
-    await page.getByRole("tab", { name: "Memory" }).click();
+    await openSection(page, "Memory");
     await expect(page.getByRole("table", { name: "Conversations" })).toBeVisible();
     await settled(page);
     expect(await axe(page), `${theme} memory`).toEqual([]);

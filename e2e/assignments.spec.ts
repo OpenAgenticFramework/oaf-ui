@@ -13,7 +13,7 @@
  * oaf-api#710 holds the service to the kernel's suite.
  */
 import { expect, test, type Page } from "@playwright/test";
-import { axe, inTheme, settled } from "./helpers";
+import { axe, inTheme, openSection, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
 
@@ -95,7 +95,7 @@ test("an agent's page lists the secret once it may use it", async ({ page }) => 
   await visit(page, "/connections/services");
   const known = await ids(page);
   await go(page, `/agents/${known.Forecaster}`);
-  await page.getByRole("tab", { name: "AI & Tools" }).click();
+  await openSection(page, "AI & Tools");
   const section = page.getByRole("region", { name: "Secrets and connections it may use" });
   await expect(section.getByText("This agent uses no secret or connection that you can see.")).toBeVisible();
   await go(page, "/connections/services");
@@ -106,7 +106,7 @@ test("an agent's page lists the secret once it may use it", async ({ page }) => 
   await expect(block.getByRole("status")).toHaveText("Forecaster may now use Weather API.");
   await page.keyboard.press("Escape");
   await go(page, `/agents/${known.Forecaster}`);
-  await page.getByRole("tab", { name: "AI & Tools" }).click();
+  await openSection(page, "AI & Tools");
   await expect(page.getByRole("region", { name: "Secrets and connections it may use" }).getByRole("listitem")).toHaveText([/Weather API.*Allowed/]);
 });
 

@@ -17,7 +17,7 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
-import { axe, inTheme, settled } from "./helpers";
+import { axe, chooseAction, inTheme, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
 
@@ -144,7 +144,7 @@ test("Export on one agent's page, and on one workflow's, opens the screen with i
   await visit(page, "/agents", "&theme=light");
   await page.locator("#main").getByRole("link", { name: "Reader" }).click();
   await expect(page.getByRole("heading", { name: "Reader" })).toBeVisible();
-  await page.getByRole("link", { name: "Export" }).click();
+  await chooseAction(page, "Export");
 
   await expect(page.getByRole("heading", { name: "Export agents and workflows" })).toBeVisible();
   await expect(page).toHaveURL(/\/agents\/export\/agt_/);

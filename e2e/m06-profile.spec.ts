@@ -12,7 +12,7 @@
  * and is safe after untrusted input.
  */
 import { expect, test, type Page } from "@playwright/test";
-import { axe, AXE_SWEEP_BUDGET_MS, inTheme, settled } from "./helpers";
+import { axe, AXE_SWEEP_BUDGET_MS, chooseAction, inTheme, menuActions, openSection, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
 
@@ -74,26 +74,25 @@ test("test_edit_lock_viewer_polls_with_if_none_match_and_updates", async ({ page
 test("settings_hidden_when_model_or_engine_lacks_them", async ({ page }) => {
   // A draft: no engine descriptor is served, so none of the three model settings is offered.
   await openAgent(page, "Open draft");
-  await page.getByRole("tab", { name: "AI & Tools" }).click();
+  await openSection(page, "AI & Tools");
   await expect(page.getByRole("heading", { name: "Model", exact: true })).toBeVisible();
   for (const label of ["Reasoning strategy", "Creativity", "Longest answer (tokens)"]) await expect(page.getByText(label)).toHaveCount(0);
   // A published version that set none of them shows none of them either.
   await openAgent(page, "Triage bot");
-  await page.getByRole("tab", { name: "AI & Tools" }).click();
+  await openSection(page, "AI & Tools");
   await expect(page.getByText("If the model fails")).toBeVisible();
   for (const label of ["Reasoning strategy", "Creativity", "Longest answer (tokens)"]) await expect(page.getByText(label)).toHaveCount(0);
 });
 
 test("published_agent_shows_stop_and_copy_not_edit", async ({ page }) => {
   await openAgent(page, "Triage bot");
-  await expect(page.getByRole("button", { name: "Unpublish" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Copy" })).toBeVisible();
+  expect(await menuActions(page)).toEqual(expect.arrayContaining(["Unpublish", "Copy"]));
   await expect(page.getByRole("button", { name: "Save changes" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Publish", exact: true })).toHaveCount(0);
-  await page.getByRole("tab", { name: "Configuration" }).click();
+  await openSection(page, "Configuration");
   await expect(page.getByLabel("Instructions")).toHaveAttribute("readonly", "");
 
-  await page.getByRole("button", { name: "Copy" }).click();
+  await chooseAction(page, "Copy");
   const dialog = page.getByRole("dialog", { name: "Copy this agent" });
   await expect(dialog.getByLabel("Name of the copy")).toHaveValue("Triage bot (copy)");
   await dialog.getByRole("button", { name: "Copy" }).click();
@@ -105,7 +104,7 @@ test("published_agent_shows_stop_and_copy_not_edit", async ({ page }) => {
 
 test("approval_off_and_safe_after_untrusted_shown_on_profile", async ({ page }) => {
   await openAgent(page, "Triage bot");
-  await page.getByRole("tab", { name: "AI & Tools" }).click();
+  await openSection(page, "AI & Tools");
   const row = page.getByTestId("agent-tool");
   await expect(row).toContainText("Send an email");
   await expect(row.getByText("Runs without asking")).toBeVisible();
@@ -122,29 +121,50 @@ test("empty_agents_screen_offers_assistant", async ({ page }) => {
   await expect(page).toHaveURL(/\/$|at=/);
 });
 
-const TABS = ["Configuration", "AI & Tools", "Chat", "Runs", "Memory", "Versions"];
+const PANEL_TABS = ["Chat", "Edit", "Runs", "Versions"];
 
 /**
- * Every tab reached by the keyboard alone: focus the first tab, then the arrow keys move along the
- * tab list and activate each one. Each tab is scanned by axe, and from each one Tab moves focus into
- * its content to something that is on screen.
+ * Every tab reached by the keyboard alone. The panel's tabs (Chat · Edit · Runs · Versions) first: focus
+ * the first one, then the arrow keys move along the tab list and activate each. On Edit, the sections
+ * (Configuration, AI & Tools, Memory, …) are walked the same way, from the first section tab. Each view
+ * is scanned by axe, and from the last tab Tab moves focus into content that is on screen.
  */
 async function walkTabs(page: Page, label: string) {
-  const first = page.getByRole("tab", { name: TABS[0] });
+  const first = page.getByRole("tab", { name: PANEL_TABS[0], exact: true });
   await first.focus();
   await page.keyboard.press("Enter");
-  for (const [i, name] of TABS.entries()) {
+  for (const [i, name] of PANEL_TABS.entries()) {
     if (i > 0) await page.keyboard.press("ArrowRight");
-    const tab = page.getByRole("tab", { name });
+    const tab = page.getByRole("tab", { name, exact: true });
     await expect(tab).toBeFocused();
     await expect(tab).toHaveAttribute("aria-selected", "true");
     await settled(page);
     expect(await axe(page), `${label} ${name}`).toEqual([]);
+    if (name === "Edit") await walkSections(page, label);
   }
   // From the last tab, Tab leaves the tab list for the panel's content, which is visible.
   await page.keyboard.press("Tab");
   const focused = page.locator(":focus");
   await expect(focused).toBeVisible();
+}
+
+/** The Edit tab's sections, by arrow keys from the first; the three the profile always had must be there. */
+async function walkSections(page: Page, label: string) {
+  const sections = page.getByRole("tablist", { name: "Edit sections" }).getByRole("tab");
+  const names = (await sections.allTextContents()).map((n) => n.trim());
+  expect(names).toEqual(expect.arrayContaining(["Configuration", "AI & Tools", "Memory"]));
+  await sections.first().focus();
+  await page.keyboard.press("Enter");
+  for (const [i, name] of names.entries()) {
+    if (i > 0) await page.keyboard.press("ArrowRight");
+    const tab = page.getByRole("tab", { name, exact: true });
+    await expect(tab).toBeFocused();
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    await settled(page);
+    expect(await axe(page), `${label} ${name}`).toEqual([]);
+  }
+  // Back on the panel's own tabs, on Edit, for the walk to go on from there.
+  await page.getByRole("tab", { name: "Edit", exact: true }).focus();
 }
 
 for (const theme of ["light", "dark"] as const) {
@@ -172,7 +192,7 @@ for (const theme of ["light", "dark"] as const) {
     await inTheme(page, theme);
     await walkTabs(page, `${theme} published`);
     // The dialogs too.
-    await page.getByRole("button", { name: "Unpublish" }).click();
+    await chooseAction(page, "Unpublish");
     await expect(page.getByRole("dialog", { name: "Unpublish Triage bot?" })).toBeVisible();
     await settled(page);
     expect(await axe(page, "[role=dialog]"), `${theme} stop dialog`).toEqual([]);

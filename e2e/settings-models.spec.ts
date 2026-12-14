@@ -12,7 +12,7 @@
  * `model_name` on the service), and `window.__oafAgentModel(name)` an agent's own model.
  */
 import { expect, test, type Page } from "@playwright/test";
-import { axe, settled } from "./helpers";
+import { axe, openSection, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
 const MODEL = (n: number) => `model-${n} (Anthropic)`;
@@ -102,7 +102,7 @@ test("the agent's own model on AI & Tools is unchanged by any of this", async ({
   await goInApp(page, "/agents");
   await page.locator("#main").getByRole("link", { name: "Pinned bot" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Pinned bot" })).toBeVisible();
-  await page.getByRole("tab", { name: "AI & Tools" }).click();
+  await openSection(page, "AI & Tools");
   await expect(page.locator("#main").getByText("model-2").first()).toBeVisible();
 });
 
