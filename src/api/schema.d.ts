@@ -5475,8 +5475,14 @@ export interface components {
         /**
          * AgentSummary
          * @description One row of ``listAgents``.
+         *
+         *     ``created_by`` and ``unpublished_changes`` are ``getAgent``'s own values for the same agent
+         *     (oaf-api#125), so a list need not open each agent to show who made it or that its draft has
+         *     moved on from what runs.
          */
         AgentSummary: {
+            /** Created By */
+            created_by: string;
             /** Current Version */
             current_version?: number | null;
             /** Id */
@@ -5488,6 +5494,11 @@ export interface components {
              * @enum {string}
              */
             state: "draft" | "published";
+            /**
+             * Unpublished Changes
+             * @default false
+             */
+            unpublished_changes: boolean;
             /**
              * Updated At
              * Format: date-time
@@ -13488,6 +13499,8 @@ export interface operations {
             query?: {
                 state?: string | null;
                 q?: string | null;
+                /** @description Keep only the agents this actor made: `me` for the caller's own, or an actor id as rows carry it in `created_by`. */
+                created_by?: string | null;
                 /** @description Page size, 1-200. */
                 limit?: number;
                 /** @description Opaque cursor from `next_cursor`. */

@@ -3319,15 +3319,29 @@ export class FakeApi {
    * agents, and the newest change comes first. The contract does not fix an order; most recently
    * updated first is what a list of things somebody is working on wants, and it is stable here
    * because every write takes its own tick of `clock()`.
+   *
+   * `created_by` keeps one actor's agents, `me` being the signed-in person (oaf-api#125), before
+   * paging as the service does. Each row carries `created_by` and `unpublished_changes` as
+   * `getAgent` answers them (`agentView`).
    */
   private listAgents(req: RecordedRequest): Response {
     const q = req.query.get("q")?.trim().toLowerCase() ?? "";
     const state = req.query.get("state");
     if (state !== null && state !== "draft" && state !== "published") return errorResponse(422, "request.validation", {}, { field: "state" });
+    const by = req.query.get("created_by");
+    const author = by === "me" ? this.me.user_id : by;
     const rows = this.agents
-      .filter((a) => (q === "" || a.name.toLowerCase().includes(q)) && (state === null || a.state === state))
+      .filter((a) => (q === "" || a.name.toLowerCase().includes(q)) && (state === null || a.state === state) && (author === null || a.created_by === author))
       .sort((a, b) => (b.updated_at ?? "").localeCompare(a.updated_at ?? "") || b.id.localeCompare(a.id))
-      .map((a) => ({ id: a.id, name: a.name, state: a.state, updated_at: a.updated_at!, current_version: a.current_version ?? null }));
+      .map((a) => ({
+        id: a.id,
+        name: a.name,
+        state: a.state,
+        updated_at: a.updated_at!,
+        current_version: a.current_version ?? null,
+        created_by: a.created_by,
+        unpublished_changes: this.agentView(a).unpublished_changes === true,
+      }));
     return pageOf(rows, req, "acur");
   }
 
