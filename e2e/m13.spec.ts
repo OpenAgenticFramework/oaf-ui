@@ -11,7 +11,7 @@
  * `?approval_link=<id>` issues the link (see `src/dev/gallery-main.tsx`).
  */
 import { expect, test, type Page, type Request } from "@playwright/test";
-import { AXE_SWEEP_BUDGET_MS, axe, inTheme, settled } from "./helpers";
+import { AXE_SWEEP_BUDGET_MS, axe, inTheme, inThemeBeforeSignIn, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
 /** `FAKE_APPROVAL_LINK` in `src/api/fake.ts`. */
@@ -224,20 +224,20 @@ test("operator_page_says_telegram_is_not_available", async ({ page }) => {
 for (const theme of ["light", "dark"] as const) {
   test(`test_every_screen_passes_axe[m13] (${theme})`, async ({ page }) => {
     test.setTimeout(AXE_SWEEP_BUDGET_MS);
-    // The approval page is signed out, so its theme is the system's.
+    // The approval page is signed out, so its theme is the default (dark): see `inThemeBeforeSignIn`.
     for (const [actionId, ready] of [
       ["pact_change", "Change Report bot's schedule"],
       ["pact_ask", "Tell us the budget"],
     ] as const) {
       await openLink(page, actionId);
       await expect(page.getByRole("heading", { name: ready, level: 1 })).toBeVisible();
-      await inTheme(page, theme);
+      await inThemeBeforeSignIn(page, theme);
       await settled(page);
       expect(await axe(page), `${theme} /approve/${actionId}`).toEqual([]);
     }
     await openLink(page, "pact_link", ":expired");
     await expect(page.getByTestId("approval-link-refused")).toBeVisible();
-    await inTheme(page, theme);
+    await inThemeBeforeSignIn(page, theme);
     await settled(page);
     expect(await axe(page), `${theme} refused link`).toEqual([]);
 

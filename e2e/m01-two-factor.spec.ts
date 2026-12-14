@@ -10,7 +10,7 @@
  * screen told in advance which one to be.
  */
 import { expect, test, type Page } from "@playwright/test";
-import { AXE_SWEEP_BUDGET_MS, axe, inTheme, settled } from "./helpers";
+import { AXE_SWEEP_BUDGET_MS, axe, inTheme, inThemeBeforeSignIn, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
 const CODE = "123456";
@@ -112,7 +112,7 @@ for (const theme of ["light", "dark"] as const) {
 
     await page.goto(`${HARNESS}?enrolment_required&theme=${theme}`);
     await expect(page.getByRole("heading", { name: "Set up two-factor verification" })).toBeVisible();
-    await inTheme(page, theme);
+    await inThemeBeforeSignIn(page, theme);
     await settled(page);
     expect(await axe(page), `${theme} the enrolment a workspace requires`).toEqual([]);
   });

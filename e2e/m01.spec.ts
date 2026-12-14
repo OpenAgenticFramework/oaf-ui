@@ -11,7 +11,7 @@
  * on oaf-api#128; what is proven here is the screen, the browser's own form behaviour, and axe.
  */
 import { expect, test, type Page } from "@playwright/test";
-import { AXE_SWEEP_BUDGET_MS, axe, inTheme, settled } from "./helpers";
+import { AXE_SWEEP_BUDGET_MS, axe, inTheme, inThemeBeforeSignIn, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
 const EMAIL = "ana@example.test";
@@ -202,7 +202,7 @@ for (const theme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: theme });
       await visit(page, `at=${encodeURIComponent(at)}`);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      await inTheme(page, theme);
+      await inThemeBeforeSignIn(page, theme);
       await settled(page);
       expect(await axe(page), `${theme} ${at}`).toEqual([]);
     }
@@ -216,7 +216,7 @@ for (const theme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: theme });
     await visit(page, "sign_in_methods=google,microsoft,oidc&at=/sign-in");
     await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
-    await inTheme(page, theme);
+    await inThemeBeforeSignIn(page, theme);
     await settled(page);
     expect(await axe(page), `${theme} /sign-in with providers`).toEqual([]);
 
@@ -226,14 +226,14 @@ for (const theme of ["light", "dark"] as const) {
     await page.getByLabel("Password").fill(PASSWORD);
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page.getByLabel("Verification code")).toBeVisible();
-    await inTheme(page, theme);
+    await inThemeBeforeSignIn(page, theme);
     await settled(page);
     expect(await axe(page), `${theme} second factor`).toEqual([]);
 
     // A callback that could not be finished: the form, carrying the reason.
     await visit(page, `at=${encodeURIComponent(`/auth/callback#code=${HANDOFF_CODE}`)}`);
     await expect(page.getByRole("alert")).toBeVisible();
-    await inTheme(page, theme);
+    await inThemeBeforeSignIn(page, theme);
     await settled(page);
     expect(await axe(page), `${theme} /auth/callback`).toEqual([]);
   });
