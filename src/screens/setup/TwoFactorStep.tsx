@@ -21,7 +21,8 @@
  */
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ME_KEY, useApi, useMe } from "../../api/react";
+import { ME_KEY, useApi, useMe, useSessionHolder } from "../../api/react";
+import type { PendingEnrolment } from "../../api/session";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { Button } from "../../ds/components/button";
 import { Field, Form, Label } from "../../ds/components/form";
@@ -35,11 +36,6 @@ import { useCompleteStep } from "./setup";
 // file cannot be loaded the QR is left out: the key and the link below still enrol, and a reload or
 // an error page here would cost the person the secret they may already have half typed.
 const QrCode = lazyRoute(() => import("./QrCode").catch(() => ({ default: () => null })));
-
-interface Enrolment {
-  enrollment_id: string;
-  otpauth_uri: string;
-}
 
 /**
  * `onEnrolled` replaces recording step 2, for the callers that enrol after setup is finished:
@@ -85,10 +81,11 @@ function AlreadyEnrolled() {
 function Enrol({ onEnrolled, note }: { onEnrolled?: () => void; note?: ReactNode }) {
   const t = useT();
   const client = useApi();
+  const session = useSessionHolder();
   const me = useMe();
   const queryClient = useQueryClient();
   const completeStep = useCompleteStep();
-  const [enrolment, setEnrolment] = useState<Enrolment | null>(null);
+  const [enrolment, setEnrolment] = useState<PendingEnrolment | null>(null);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
@@ -96,29 +93,45 @@ function Enrol({ onEnrolled, note }: { onEnrolled?: () => void; note?: ReactNode
 
   // Started once, on arrival: a second call would hand out a second secret and leave the person
   // holding the one their authenticator no longer matches. The ref is what makes a second pass in
-  // StrictMode harmless.
+  // StrictMode harmless, and the session holder is what keeps the browser's other tabs, and this
+  // screen drawn again, on the same one.
   useEffect(() => {
     if (started.current) return;
     started.current = true;
     void (async () => {
       try {
-        const { data, error: refused } = await client.POST("/v1/me/two-factor");
-        if (!data) throw refused;
-        setEnrolment(data);
+        const started = await session.startEnrolment(me.user_id, async () => {
+          const { data, error: refused } = await client.POST("/v1/me/two-factor");
+          if (!data) throw refused;
+          return data;
+        });
+        setEnrolment(started);
       } catch (thrown) {
         setError(asErrorBody(thrown));
       }
     })();
-  }, [client]);
+  }, [client, session, me.user_id]);
+
+  // Another tab started a new one, which cancels the secret on screen here: show the live one.
+  useEffect(
+    () =>
+      session.subscribe((e) => {
+        if (e.type !== "enrolment_replaced") return;
+        const live = session.pendingEnrolment(me.user_id);
+        if (live) setEnrolment((shown) => (shown === null ? shown : live));
+      }),
+    [session, me.user_id],
+  );
 
   const confirm = async () => {
     setBusy(true);
     setError(null);
     try {
       const { response, error: refused } = await client.POST("/v1/me/two-factor/confirmation", {
-        body: { enrollment_id: enrolment!.enrollment_id, code: code.trim() },
+        body: { enrollment_id: enrolment!.enrollment_id, code: code.replace(/\s/g, "") }, // apps show it as "123 456"
       });
       if (!response.ok) throw refused;
+      session.enrolmentConfirmed();
       if (onEnrolled) {
         onEnrolled();
         return;

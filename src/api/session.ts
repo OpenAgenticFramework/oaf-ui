@@ -15,12 +15,23 @@ import { sha256Hex } from "./sha256";
 export const VERIFIER_KEY = "oaf.login_verifier";
 export const REFRESH_LOCK = "oaf-refresh";
 export const SESSION_CHANNEL = "oaf-session";
+export const ENROLMENT_LOCK = "oaf-enrolment";
+/** How long a tab waits for another to answer with the enrolment it already started. */
+const ENROLMENT_ASK_MS = 150;
+/** How long a started enrolment is handed out again, after which the next start makes a new one. */
+const ENROLMENT_KEPT_MS = 10 * 60_000;
 
 export type SessionState = "signed_out" | "signing_in" | "signed_in" | "refreshing" | "step_up" | "switching";
 
 export interface SessionEvent {
-  type: "state" | "switched" | "token" | "enrolment";
+  /**
+   * `enrolled`: another tab confirmed the two-factor enrolment. `enrolment_replaced`: another tab
+   * started a new one, so the secret on screen here is dead and `pendingEnrolment` has the live one.
+   */
+  type: "state" | "switched" | "token" | "enrolment" | "enrolled" | "enrolment_replaced";
   state: SessionState;
+  /** With `enrolled`: this tab was refused everything for want of it. */
+  wasRequired?: boolean;
   /** A UI error code to tell the person about (`ui.session_expired`). */
   notice?: "ui.session_expired";
 }
@@ -36,7 +47,19 @@ export interface ChannelLike {
   close(): void;
 }
 
-type ChannelMessage = { type: "token"; token: string } | { type: "signed_out" };
+/** What `startTwoFactorEnrollment` answered: the secret, shown once by the server. */
+export interface PendingEnrolment {
+  enrollment_id: string;
+  otpauth_uri: string;
+}
+
+type ChannelMessage =
+  | { type: "token"; token: string }
+  | { type: "signed_out" }
+  | { type: "enrolment_wanted"; user: string }
+  | { type: "enrolment_held"; user: string; enrolment: PendingEnrolment }
+  | { type: "enrolment_started"; user: string; enrolment: PendingEnrolment }
+  | { type: "enrolled" };
 
 export interface SessionOptions {
   baseUrl: string;
@@ -129,6 +152,8 @@ export class SessionHolder {
    * enrolment. A refusal still on its way from before then says nothing about now, and is not kept.
    */
   #standing = 0;
+  /** The enrolment this browser has on screen, and whose it is; see `startEnrolment`. */
+  #enrolment: { user: string; value: PendingEnrolment; at: number } | null = null;
   #prompter: StepUpPrompter | null = null;
   readonly #fetch: typeof fetch;
   readonly #locks: LockManagerLike | null;
@@ -185,6 +210,62 @@ export class SessionHolder {
     if (!this.#enrolmentRequired) return;
     this.#enrolmentRequired = false;
     this.#emit({ type: "enrolment" });
+  }
+
+  /**
+   * One enrolment for every tab of this browser: `start` runs only when none of them has one.
+   *
+   * The server keeps one pending secret per person and a second start replaces it. The tabs share a
+   * session, so a person who signs up in one, opens the emailed link in another and signs in had the
+   * setup screen in all of them at once, each with its own secret, and only the last one worked:
+   * the QR code in front of them was refused whatever they typed. So a tab asks the others first,
+   * under a lock so that two asking together do not both start one. The secret travels as the access
+   * token already does, to this origin's own tabs, and is never stored.
+   */
+  startEnrolment(user: string, start: () => Promise<PendingEnrolment>): Promise<PendingEnrolment> {
+    const run = async () => {
+      const kept = this.#keptEnrolment(user) ?? (await this.#askForEnrolment(user));
+      if (kept) return kept;
+      const standing = this.#standing;
+      const value = await start();
+      // Signed out or enrolled while it was on its way: it is nobody's to hand out.
+      if (standing === this.#standing) {
+        this.#enrolment = { user, value, at: Date.now() };
+        // Told to all, not only to whoever asks: a tab too busy to answer in time still shows the
+        // secret this one just replaced.
+        this.#channel?.postMessage({ type: "enrolment_started", user, enrolment: value } satisfies ChannelMessage);
+      }
+      return value;
+    };
+    return this.#locks ? this.#locks.request(ENROLMENT_LOCK, run) : run();
+  }
+
+  /** The secret this browser has on screen for `user`, or `null`. */
+  pendingEnrolment(user: string): PendingEnrolment | null {
+    return this.#keptEnrolment(user);
+  }
+
+  /** The code was confirmed: the secret is spent, here and in the other tabs. */
+  enrolmentConfirmed(): void {
+    this.#enrolment = null;
+    this.#channel?.postMessage({ type: "enrolled" } satisfies ChannelMessage);
+  }
+
+  #keptEnrolment(user: string): PendingEnrolment | null {
+    const held = this.#enrolment;
+    return held && held.user === user && Date.now() - held.at < ENROLMENT_KEPT_MS ? held.value : null;
+  }
+
+  async #askForEnrolment(user: string): Promise<PendingEnrolment | null> {
+    if (!this.#channel) return null;
+    this.#channel.postMessage({ type: "enrolment_wanted", user } satisfies ChannelMessage);
+    const until = Date.now() + ENROLMENT_ASK_MS;
+    while (Date.now() < until) {
+      await new Promise((done) => setTimeout(done, 10));
+      const answered = this.#keptEnrolment(user);
+      if (answered) return answered;
+    }
+    return null;
   }
 
   /**
@@ -323,6 +404,7 @@ export class SessionHolder {
     // The refusal belonged to the session that is ending. Keeping it would meet the next person to
     // sign in on this page with an enrolment screen their own session never asked for.
     this.#enrolmentRequired = false;
+    this.#enrolment = null;
     this.#standing += 1;
     if (broadcast) this.#channel?.postMessage({ type: "signed_out" } satisfies ChannelMessage);
     this.#setState("signed_out", notice);
@@ -335,6 +417,22 @@ export class SessionHolder {
       if (this.#state === "signed_out" || this.#state === "refreshing") this.#setState("signed_in");
     } else if (msg?.type === "signed_out" && this.#state !== "signed_out") {
       this.#signOut();
+    } else if (msg?.type === "enrolment_wanted") {
+      const value = this.#keptEnrolment(msg.user);
+      if (value) this.#channel?.postMessage({ type: "enrolment_held", user: msg.user, enrolment: value } satisfies ChannelMessage);
+    } else if (msg?.type === "enrolment_held" || msg?.type === "enrolment_started") {
+      // A signed-out tab keeps no secret. An answer to an ask never replaces one already held: it
+      // may come from a slow tab, after the ask gave up and a new one was started.
+      if (this.#token === null || (msg.type === "enrolment_held" && this.#keptEnrolment(msg.user))) return;
+      this.#enrolment = { user: msg.user, value: msg.enrolment, at: Date.now() };
+      if (msg.type === "enrolment_started") this.#emit({ type: "enrolment_replaced" });
+    } else if (msg?.type === "enrolled") {
+      this.#enrolment = null;
+      if (this.#state === "signed_out") return;
+      this.#standing += 1;
+      const wasRequired = this.#enrolmentRequired;
+      this.#enrolmentRequired = false;
+      this.#emit({ type: "enrolled", wasRequired });
     }
   };
 

@@ -112,6 +112,57 @@ describe("session holder", () => {
     tab2.dispose();
   });
 
+  test("a browser's tabs share one two-factor enrolment until it is confirmed", async () => {
+    const fake = new FakeApi();
+    const locks = sharedLocks();
+    const name = `oaf-session-test-${Math.random()}`;
+    const open = () => newSession(fake, { locks, channel: new BroadcastChannel(name) });
+    const [tab1, tab2, signedOut] = [open(), open(), open()];
+    await tab1.resume();
+    await new Promise((r) => setTimeout(r, 20));
+    let made = 0;
+    const start = () => Promise.resolve({ enrollment_id: `enr_${++made}`, otpauth_uri: "otpauth://totp/x" });
+
+    const [a, b] = await Promise.all([tab1.startEnrolment("usr_1", start), tab2.startEnrolment("usr_1", start)]);
+    expect([a.enrollment_id, b.enrollment_id]).toEqual(["enr_1", "enr_1"]);
+    // Nobody else's, and a refused start leaves nothing behind and the lock free.
+    expect(tab2.pendingEnrolment("usr_2")).toBeNull();
+    await expect(tab2.startEnrolment("usr_2", () => Promise.reject(new Error("refused")))).rejects.toThrow("refused");
+    expect(tab2.pendingEnrolment("usr_2")).toBeNull();
+
+    // Confirmed in one tab, it is spent in both: removing the factor and adding it again is a new one.
+    const told = new Promise<boolean | undefined>((r) => tab2.subscribe((e) => e.type === "enrolled" && r(e.wasRequired)));
+    tab1.enrolmentConfirmed();
+    expect(await told).toBe(false);
+    expect((await tab2.startEnrolment("usr_1", start)).enrollment_id).toBe("enr_2");
+
+    await signedOut.logout().catch(() => undefined);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(tab1.state).toBe("signed_out");
+    expect(tab1.pendingEnrolment("usr_1")).toBeNull();
+    for (const tab of [tab1, tab2, signedOut]) tab.dispose();
+  });
+
+  test("a tab too slow to answer moves to the enrolment that replaced its own", async () => {
+    const fake = new FakeApi();
+    const name = `oaf-session-test-${Math.random()}`;
+    // Separate locks, and the first tab's answer arrives after the second has given up asking.
+    const line = new BroadcastChannel(name);
+    const slow = newSession(fake, { channel: line });
+    await slow.resume();
+    const own = await slow.startEnrolment("usr_1", () => Promise.resolve({ enrollment_id: "enr_old", otpauth_uri: "otpauth://totp/x" }));
+    expect(own.enrollment_id).toBe("enr_old");
+    const raw = new BroadcastChannel(name);
+    const moved = new Promise<void>((r) => slow.subscribe((e) => e.type === "enrolment_replaced" && r()));
+    raw.postMessage({ type: "enrolment_started", user: "usr_1", enrolment: { enrollment_id: "enr_new", otpauth_uri: "otpauth://totp/x" } });
+    await moved;
+    raw.postMessage({ type: "enrolment_held", user: "usr_1", enrolment: { enrollment_id: "enr_late", otpauth_uri: "otpauth://totp/x" } });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(slow.pendingEnrolment("usr_1")?.enrollment_id).toBe("enr_new");
+    slow.dispose();
+    raw.close();
+  });
+
   test("concurrent 401s in one tab share one refresh", async () => {
     const fake = new FakeApi();
     const session = await signIn(fake);

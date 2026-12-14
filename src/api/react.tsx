@@ -56,6 +56,10 @@ export function ApiProvider(props: { client: ApiClient; session: SessionHolder; 
         const left = held;
         held = HOLDS_A_TOKEN.has(e.state);
         if (e.state === "signed_out" && left) queryClient.clear();
+      } else if (e.type === "enrolled") {
+        // Another tab confirmed the code. What this one was refused may be read now; a tab that was
+        // refused nothing only has an old profile, and keeps what is on its screen.
+        void (e.wasRequired ? queryClient.resetQueries() : queryClient.invalidateQueries({ queryKey: ME_KEY }));
       } else if (e.type === "token" && e.state !== "switching") void reconcileWorkspace(client, queryClient);
     });
   }, [session, client, queryClient]);
