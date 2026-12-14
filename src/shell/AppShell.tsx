@@ -305,7 +305,7 @@ function NewAgentEntry({ rail, className }: { rail: boolean; className: string }
 }
 
 // The create dialog is the agents list's own; it loads with that screen's chunk when first asked for.
-const NewAgentDialog = lazyRoute(() => import("../screens/m06/AgentsList").then((m) => ({ default: m.NewAgentDialog })));
+const NewAgentDialog = lazyRoute(() => import("../screens/m06/NewAgentDialog"));
 // Creating a workspace is rare, so its dialog and words load when first asked for.
 const CreateWorkspaceDialog = lazyRoute(() => import("./CreateWorkspaceDialog"));
 /** The switcher's last entry, which opens the dialog rather than naming a membership. */

@@ -1158,24 +1158,7 @@
   },
   "agents": {
     "try": {
-      "title": "Try an agent",
-      "body": "Pick a provider and a model, publish a one-question agent, and ask it something.",
-      "no_providers_title": "No AI providers yet",
-      "no_providers_body": "An agent answers through a provider, so add one with a working key first.",
-      "add_provider": "Add a provider",
-      "name": "Name",
-      "default_name": "Trial agent",
-      "provider": "Provider",
-      "model": "Model",
-      "no_models": "This provider reported no models. Test its key on the connections screen.",
-      "create": "Create and publish",
-      "creating": "Publishing…",
-      "published": "{name} is published as version {version}. Ask it something.",
-      "prompt": "Your question",
-      "prompt_hint": "The agent answers once, and its run opens so you can watch it work.",
-      "ask": "Ask",
-      "asking": "Starting the run…",
-      "trial_prompt": "Answer the question you are asked, briefly and in the language it was asked in."
+      "no_models": "This provider reported no models. Test its key on the connections screen."
     },
     "list": {
       "title": "Agents",
@@ -1188,11 +1171,6 @@
       "published": "Published",
       "no_match_title": "No agent matches",
       "no_match_body": "Try another name, or clear the search.",
-      "new_title": "New agent",
-      "new_body": "Give it a name. You can change everything else on its profile.",
-      "new_name": "Name",
-      "create": "Create draft",
-      "build_with_assistant": "Build with the assistant",
       "published_version": "Published v{version}",
       "unpublished": "Unpublished changes",
       "author": "Author",

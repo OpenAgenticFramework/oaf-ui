@@ -20,20 +20,17 @@
  * **Mine** has no service filter to send either, so it narrows the page on screen and says so; the pager
  * still walks the rest. It becomes a query parameter when the service offers one.
  *
- * "New agent" asks for a name and creates a draft (`createAgent`, whose caller holds the new draft's
- * edit lock), then opens its profile, where everything else is set (oaf-ui#14). The same dialog opens
- * from the navigation drawer; it offers the assistant's builder too. The create modal of the redesign is
- * slice C4. The one-screen try-an-agent form stays at `/agents/new`.
+ * "New agent" opens the one create modal (`NewAgentDialog`, redesign slice C4a), as the navigation
+ * drawer and Home do. So does the empty state's "Ask the assistant", with the assistant chosen, and
+ * `/agents?new=1`, which is where the retired `/agents/new` goes.
  */
-import { keepPreviousData, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, FilePen, PencilLine, Plus, Sparkles } from "lucide-react";
-import { Suspense, useState } from "react";
+import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
+import { CheckCircle2, FilePen, PencilLine, Plus } from "lucide-react";
+import { Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { asErrorBody, type ApiErrorBody } from "../../api/errors";
+import { asErrorBody } from "../../api/errors";
 import { useApi, useMe, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../../ds/components/dialog";
-import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
@@ -42,7 +39,7 @@ import { Page, PageHeader } from "../../ds/patterns/Page";
 import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
 import { helpUrl } from "../../shell/help";
-import { Link, navigate } from "../../shell/router";
+import { Link, redirect } from "../../shell/router";
 import { lazyRoute } from "../../lazyRoute";
 import { PagerControls, usePager } from "../shared/Pager";
 import { agentKey, type Agent, type AgentSummary } from "./agents";
@@ -51,6 +48,11 @@ import { useMemberNames } from "./catalogue";
 // Export and import (oaf-ui#73): two links, loaded with their own words, because this screen is in
 // the first load and the first load is at its budget. Nothing is drawn until the chunk is there.
 const ListActions = lazyRoute(() => import("../portability/ListActions"));
+// The create modal loads with its own words when first opened, from here as from the drawer and Home.
+const NewAgentDialog = lazyRoute(() => import("./NewAgentDialog"));
+
+/** `/agents?new=1` opens the create modal (the retired `/agents/new` redirects there). */
+export const NEW_AGENT_PARAM = "new";
 
 /** A screenful; the kernel allows 1..200. */
 export const AGENTS_PAGE = 25;
@@ -75,7 +77,7 @@ function listedCreator(agent: AgentSummary): string | undefined {
 
 type Filter = "all" | "mine";
 
-export default function AgentsList() {
+export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
   const t = useT();
   const { i18n } = useTranslation();
   const client = useApi();
@@ -116,12 +118,33 @@ export default function AgentsList() {
   // `createAgent` checks `agent.edit`; a role without it is not offered a button it can only be
   // refused on (the service still decides).
   const actions = useMyActions();
-  const newAgent = actions.has("agent.edit") ? (
+  const mayCreate = actions.has("agent.edit");
+  // Which way the modal opens on, or null while it is closed. `?new=1` opens it once, then leaves the address.
+  // `/agents/new` (`openNew`) does the same and becomes `/agents`: the same list, so the modal stays open.
+  const [creating, setCreating] = useState<null | { assistant: boolean }>(() =>
+    mayCreate && (openNew || new URLSearchParams(window.location.search).has(NEW_AGENT_PARAM)) ? { assistant: false } : null,
+  );
+  useEffect(() => {
+    if (openNew) return redirect("/agents");
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has(NEW_AGENT_PARAM)) return;
+    url.searchParams.delete(NEW_AGENT_PARAM);
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  }, [openNew]);
+  const dialog = creating && (
+    <Suspense fallback={null}>
+      <NewAgentDialog initialWay={creating.assistant ? "assistant" : undefined} onClose={() => setCreating(null)} />
+    </Suspense>
+  );
+  const newAgent = mayCreate ? (
     <div className="flex flex-wrap gap-2">
       <Suspense fallback={null}>
         <ListActions area="agents" />
       </Suspense>
-      <NewAgent />
+      <Button aria-haspopup="dialog" onClick={() => setCreating({ assistant: false })}>
+        <Plus aria-hidden />
+        {t("agents.list.new")}
+      </Button>
     </div>
   ) : undefined;
 
@@ -133,7 +156,15 @@ export default function AgentsList() {
     return (
       <Page className="max-w-list">
         {header}
-        <EmptyState titleKey="pages.agents.title" bodyKey="pages.agents.body" offerAssistant helpHref={helpUrl("agents")} />
+        {/* "Ask the assistant" opens the create modal on the assistant, for whoever may create one. */}
+        <EmptyState
+          titleKey="pages.agents.title"
+          bodyKey="pages.agents.body"
+          offerAssistant
+          onAskAssistant={mayCreate ? () => setCreating({ assistant: true }) : undefined}
+          helpHref={helpUrl("agents")}
+        />
+        {dialog}
       </Page>
     );
   }
@@ -206,6 +237,7 @@ export default function AgentsList() {
         )
       )}
       <PagerControls pager={pager} nextCursor={agents.data?.next_cursor} busy={agents.isFetching} />
+      {dialog}
     </Page>
   );
 }
@@ -237,86 +269,5 @@ function AuthorFilter({ value, onChange }: { value: Filter; onChange(value: Filt
       {option("all", t("agents.list.filter_all"))}
       {option("mine", t("agents.list.filter_mine"))}
     </div>
-  );
-}
-
-/** "New agent" on the list: opens the one create dialog. */
-function NewAgent() {
-  const t = useT();
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Button aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        <Plus aria-hidden />
-        {t("agents.list.new")}
-      </Button>
-      {open && <NewAgentDialog onClose={() => setOpen(false)} />}
-    </>
-  );
-}
-
-/**
- * The one way to create an agent, from the list and from the navigation drawer: a name, then the new
- * draft's profile. The assistant's builder is offered beside it, so it is one entry with both ways in
- * (proposal 3.1; the redesign's create modal, slice C4, replaces this dialog).
- */
-export function NewAgentDialog({ onClose }: { onClose(): void }) {
-  const t = useT();
-  const client = useApi();
-  const queryClient = useQueryClient();
-  const actions = useMyActions();
-  const [name, setName] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ApiErrorBody | null>(null);
-  const create = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const { data, error: refused } = await client.POST("/v1/agents", { body: { name: name.trim() } });
-      if (!data) throw refused;
-      void queryClient.invalidateQueries({ queryKey: ["agents"] });
-      onClose();
-      navigate(`/agents/${encodeURIComponent(data.id)}`);
-    } catch (thrown) {
-      setError(asErrorBody(thrown));
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <Dialog open onOpenChange={(isOpen) => !isOpen && !busy && onClose()}>
-      <DialogContent>
-        <DialogTitle>{t("agents.list.new_title")}</DialogTitle>
-        <DialogDescription>{t("agents.list.new_body")}</DialogDescription>
-        <Form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (name.trim() !== "" && !busy) void create();
-          }}
-        >
-          <Field label={t("agents.list.new_name")}>
-            {(p) => <Input {...p} value={name} maxLength={120} autoFocus onChange={(e) => setName(e.target.value)} />}
-          </Field>
-          {error && <ApiErrorMessage error={error} />}
-          <DialogFooter>
-            {/* The agent builder (oaf-ui#20): the assistant builds it in the split view. */}
-            {actions.has("assistant.converse") && (
-              <Button variant="ghost" className="sm:mr-auto" asChild>
-                <Link href="/agents/build" onClick={onClose}>
-                  <Sparkles aria-hidden />
-                  {t("agents.list.build_with_assistant")}
-                </Link>
-              </Button>
-            )}
-            <Button variant="secondary" onClick={onClose} disabled={busy}>
-              {t("ds.cancel")}
-            </Button>
-            <Button type="submit" disabled={busy || name.trim() === ""}>
-              {t("agents.list.create")}
-            </Button>
-          </DialogFooter>
-        </Form>
-      </DialogContent>
-    </Dialog>
   );
 }

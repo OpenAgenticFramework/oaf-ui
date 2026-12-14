@@ -3,10 +3,12 @@
 
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, test } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import AgentsList, { AGENTS_PAGE } from "./AgentsList";
+
+afterEach(() => window.history.replaceState(null, "", "/"));
 
 /** The agent list's rows, top to bottom. */
 function rows(): HTMLElement[] {
@@ -96,19 +98,40 @@ test("test_agents_list_empty_state_offers_new_agent", async () => {
   expect(screen.getByRole("button", { name: "Ask the assistant" })).toBeVisible();
 });
 
-test("new_agent_creates_a_draft_and_opens_its_profile", async () => {
+test("new_agent_creates_a_draft_and_opens_its_page_on_edit", async () => {
   const fake = new FakeApi();
   await renderSignedIn(fake, () => <AgentsList />);
   const user = userEvent.setup();
   await user.click(await screen.findByRole("button", { name: "New agent" }));
   const dialog = await screen.findByRole("dialog", { name: "New agent" });
-  // Nothing to create without a name.
-  expect(within(dialog).getByRole("button", { name: "Create draft" })).toBeDisabled();
-  await user.type(within(dialog).getByLabelText("Name"), "Invoice reader");
+  await user.click(within(dialog).getByRole("radio", { name: "Blank" }));
+  // Without a name it says what is missing, by the field, and stays put.
+  await user.click(within(dialog).getByRole("button", { name: "Create draft" }));
+  expect(within(dialog).getByRole("textbox", { name: /^Name/ })).toHaveAccessibleDescription(/Write a name/);
+  expect(within(dialog).getByRole("textbox", { name: /^Name/ })).toHaveFocus();
+  expect(fake.agents).toHaveLength(0);
+  await user.type(within(dialog).getByRole("textbox", { name: /^Name/ }), "Invoice reader");
   await user.click(within(dialog).getByRole("button", { name: "Create draft" }));
   await waitFor(() => expect(fake.agents).toHaveLength(1));
   expect(fake.agents[0]).toMatchObject({ name: "Invoice reader", state: "draft" });
-  expect(window.location.pathname).toBe(`/agents/${fake.agents[0].id}`);
+  await waitFor(() => expect(window.location.pathname).toBe(`/agents/${fake.agents[0].id}`));
+  expect(window.location.search).toBe("?tab=edit");
+});
+
+test("/agents?new=1 opens the New agent modal and leaves the address", async () => {
+  window.history.replaceState(null, "", "/agents?new=1");
+  const fake = new FakeApi();
+  await renderSignedIn(fake, () => <AgentsList />);
+  expect(await screen.findByRole("dialog", { name: "New agent" })).toBeVisible();
+  expect(window.location.pathname + window.location.search).toBe("/agents");
+});
+
+test("the retired /agents/new is the list with the New agent modal open, at /agents", async () => {
+  window.history.replaceState(null, "", "/agents/new");
+  const fake = new FakeApi();
+  await renderSignedIn(fake, () => <AgentsList openNew />);
+  expect(await screen.findByRole("dialog", { name: "New agent" })).toBeVisible();
+  await waitFor(() => expect(window.location.pathname).toBe("/agents"));
 });
 
 test("new_agent_is_offered_only_to_a_role_that_may_create_one", async () => {
@@ -198,13 +221,14 @@ test("an author listed by the service is used as it is, with no read of the agen
   expect(fake.requestsTo(`/v1/agents/${agent.id}`, "GET")).toHaveLength(0);
 });
 
-test("the New agent dialog offers the assistant's builder as the other way in", async () => {
+test("the empty state's Ask the assistant opens the New agent modal on the assistant", async () => {
+  window.history.replaceState(null, "", "/agents");
   const fake = new FakeApi();
+  fake.makeAssistantReady();
   await renderSignedIn(fake, () => <AgentsList />);
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("button", { name: "New agent" }));
+  await user.click(await screen.findByRole("button", { name: "Ask the assistant" }));
   const dialog = await screen.findByRole("dialog", { name: "New agent" });
-  await user.click(within(dialog).getByRole("link", { name: "Build with the assistant" }));
-  expect(window.location.pathname).toBe("/agents/build");
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await waitFor(() => expect(within(dialog).getByRole("radio", { name: "With the assistant" })).toBeChecked());
+  expect(window.location.pathname).toBe("/agents");
 });
