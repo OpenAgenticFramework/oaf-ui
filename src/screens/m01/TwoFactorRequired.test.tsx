@@ -8,10 +8,11 @@
  * Rendered through the whole router, because what is under test is a **gate**: nothing navigates to
  * this screen, and the signal that puts it on arrives from a call the shell already made.
  */
-import { screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { StrictMode } from "react";
 import { expect, test } from "vitest";
-import { Routes } from "../../App";
+import { Providers, Routes } from "../../App";
 import { FAKE_STEP_UP_CODE, FakeApi } from "../../api/fake";
 import { SessionHolder } from "../../api/session";
 import { renderScreen } from "../harness";
@@ -74,6 +75,49 @@ test("a member who must enrol is walked through setup and lands in the workspace
   expect(fake.me.two_factor_enrolled).toBe(true);
   expect(fake.requestsTo("/v1/auth/login/password", "POST")).toHaveLength(0);
 }, 15_000);
+
+test("every tab a new member has open shows one secret, its code works, and they all move on", async () => {
+  // Signing up, the emailed link and signing in leave several tabs behind, and the tabs share the
+  // session: each used to ask for a secret of its own, and only the last one asked for worked.
+  const fake = mustEnrol();
+  fake.refreshCookie = false;
+  window.history.replaceState(null, "", "/agents");
+  const name = `oaf-session-test-${Math.random()}`;
+  let queue: Promise<unknown> = Promise.resolve();
+  const locks = { request: <T,>(_: string, run: () => Promise<T>) => {
+    const turn = queue.then(run, run);
+    queue = turn.catch(() => undefined);
+    return turn;
+  } };
+  const tab = () => {
+    const session = new SessionHolder({ baseUrl: fake.baseUrl, channel: new BroadcastChannel(name), locks, fetch: fake.fetch });
+    const { container } = render(
+      <StrictMode>
+        <Providers session={session}>
+          <Routes session={session} apiBaseUrl={fake.baseUrl} />
+        </Providers>
+      </StrictMode>,
+    );
+    return { session, view: within(container) };
+  };
+  const tabs = [tab(), tab(), tab()];
+  fake.accounts.set(fake.me.email, { password: "a long enough password", name: "Nina", verified: true });
+  for (const each of tabs) await each.view.findByRole("button", { name: "Sign in" });
+  await tabs[0].session.signInWithPassword(fake.me.email, "a long enough password");
+
+  const shown = [];
+  for (const each of tabs) shown.push((await each.view.findByText(/^JBSWY3DPEHPK3PX/, undefined, { timeout: 8_000 })).textContent);
+  expect(new Set(shown).size).toBe(1);
+  expect(fake.requestsTo("/v1/me/two-factor", "POST")).toHaveLength(1);
+
+  // Typed the way the app shows it, with a gap in the middle, in the tab they signed in on.
+  const user = userEvent.setup();
+  const spaced = `${FAKE_STEP_UP_CODE.slice(0, 3)} ${FAKE_STEP_UP_CODE.slice(3)}`;
+  await user.type(tabs[0].view.getByLabelText("Code from the app"), spaced);
+  await user.click(tabs[0].view.getByRole("button", { name: "Confirm and continue" }));
+  for (const each of tabs) expect(await each.view.findByRole("navigation", { name: "Main" }, { timeout: 8_000 })).toBeVisible();
+  for (const each of tabs) each.session.dispose();
+}, 40_000);
 
 test("the setup screen offers a way out, because nothing else here is reachable", async () => {
   const fake = mustEnrol();

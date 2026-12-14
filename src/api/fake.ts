@@ -2364,14 +2364,18 @@ export class FakeApi {
       if (this.me.two_factor_enrolled) return errorResponse(409, "auth.two_factor_already_enrolled");
       this.enrolmentSeq += 1;
       const id = `enr_${this.enrolmentSeq}`;
+      // As the service does it: one pending secret per person, so a second start replaces the first.
+      this.enrolments.clear();
       this.enrolments.add(id);
+      const secret = `JBSWY3DPEHPK3PX${"PQRSTUVWXYZ234567"[(this.enrolmentSeq - 1) % 17]}`;
       // The URI carries no real seed: the fake accepts one fixed code, as it does for step-up.
       const label = encodeURIComponent(this.me.email);
-      return json({ enrollment_id: id, otpauth_uri: `otpauth://totp/OpenAgenticFramework:${label}?secret=JBSWY3DPEHPK3PXP&issuer=OpenAgenticFramework&algorithm=SHA1&digits=6&period=30` });
+      return json({ enrollment_id: id, otpauth_uri: `otpauth://totp/OpenAgenticFramework:${label}?secret=${secret}&issuer=OpenAgenticFramework&algorithm=SHA1&digits=6&period=30` });
     }
     if (call === "POST /v1/me/two-factor/confirmation") {
       const { enrollment_id: id, code } = req.body as { enrollment_id: string; code: string };
-      if (!this.enrolments.has(id)) return errorResponse(400, "auth.token_invalid");
+      // A replaced or unknown enrolment answers as a wrong code does.
+      if (!this.enrolments.has(id)) return errorResponse(401, "auth.second_factor_invalid");
       if (code !== FAKE_STEP_UP_CODE) return errorResponse(400, "auth.second_factor_invalid");
       this.enrolments.delete(id);
       this.me = { ...this.me, two_factor_enrolled: true };
