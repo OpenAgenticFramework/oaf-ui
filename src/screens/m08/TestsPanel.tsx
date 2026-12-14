@@ -394,7 +394,7 @@ function AddTest({
       id={id}
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-body`}
-      className="grid gap-3 rounded-md border border-border-strong bg-surface p-4"
+      className="grid max-w-[40rem] gap-3 rounded-md border border-border-strong bg-surface p-4"
       data-testid="add-workflow-test"
       onKeyDown={onKeyDown}
     >
