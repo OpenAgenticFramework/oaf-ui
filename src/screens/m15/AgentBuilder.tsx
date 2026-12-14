@@ -255,7 +255,7 @@ function Split({ conversation, pollMs, pendingPollMs }: { conversation: Conversa
     <SplitPanes
       labels={{ chat: t("assistant.agent_builder.pane_chat"), log: t("assistant.agent_builder.pane_log"), main: t("assistant.agent_builder.pane_main") }}
       waiting={{ count: open.length, label: t("builder_words.cards_waiting", { count: open.length }) }}
-      chat={<AssistantChat conversation={conversation} draft={draft} onShowSteps={showBuilderLog} approvalRules={approvalRules} besideSend={<BuildWithoutAskingSwitch conversation={conversation} />} modelFailure={modelFailure} built={changes.data === undefined ? undefined : agentId === null ? null : { kind: "agent", id: agentId }} waitingForYou={open.length > 0 ? <WaitingForYou actions={connection ? [connection] : requests} /> : undefined} />}
+      chat={<AssistantChat conversation={conversation} draft={draft} onShowSteps={showBuilderLog} approvalRules={approvalRules} besideSend={<BuildWithoutAskingSwitch conversation={conversation} />} modelFailure={modelFailure} onNew={() => navigate(conversation.target_id ? `/agents/${encodeURIComponent(conversation.target_id)}` : BUILD_AGENT_PATH)} built={changes.data === undefined ? undefined : agentId === null ? null : { kind: "agent", id: agentId }} waitingForYou={open.length > 0 ? <WaitingForYou actions={connection ? [connection] : requests} /> : undefined} />}
       log={
         <>
           {runError && <ApiErrorMessage error={runError} />}
