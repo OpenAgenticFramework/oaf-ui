@@ -86,8 +86,9 @@ test("what a connection may be used for is set on its page, and its row stops wa
   await visit(page, "/connections/services", "&theme=light");
   const row = page.getByRole("row", { name: /Billing API/ });
   await expect(row).toContainText("No requests allowed yet");
-  await page.getByRole("button", { name: "Settings for Billing API" }).click();
-  const dialog = page.getByRole("dialog");
+  await page.getByRole("link", { name: "Settings for Billing API" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Billing API" })).toBeVisible();
+  const dialog = page.locator("[data-page]");
   await expect(dialog.getByRole("heading", { name: "What it may be used for" })).toBeVisible();
   // From the keyboard alone: a method, a path, a query name, Enter to add.
   await dialog.getByRole("combobox", { name: "Method" }).focus();
@@ -103,12 +104,11 @@ test("what a connection may be used for is set on its page, and its row stops wa
   await expect(listed.getByRole("listitem")).toHaveText(["POST /v1/itemsMay carry: page"]);
   await dialog.getByRole("button", { name: "Save the requests" }).click();
   await expect(dialog.getByText("The requests Billing API may make are saved.")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(dialog).toHaveCount(0);
+  await page.getByRole("link", { name: "All connections" }).click();
   await expect(row).not.toContainText("No requests allowed yet");
 
   // Read back from the service, not from what was typed.
-  await page.getByRole("button", { name: "Settings for Billing API" }).click();
+  await page.getByRole("link", { name: "Settings for Billing API" }).click();
   await expect(listed.getByRole("listitem")).toHaveText(["POST /v1/itemsMay carry: page"]);
 });
 
@@ -117,7 +117,7 @@ test("a long connection name stays in its cell, and its row's buttons keep to th
   await visit(page, "/connections/services", "&theme=light&long_name");
   const row = page.getByRole("row", { name: /The billing system/ });
   await expect(row).toBeVisible();
-  for (const button of await row.getByRole("button").all()) {
+  for (const button of await row.locator("button, a").all()) {
     // What is drawn in the button fits the button: nothing runs out of its box.
     expect(await button.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
   }
@@ -177,17 +177,16 @@ test("builder_sees_use_but_not_settings_of_shared_connection", async ({ page }) 
 
 test("enters_box_switch_hidden_for_builder", async ({ page }) => {
   await visit(page, "/connections/services", "&role=builder&theme=light");
-  await page.getByRole("button", { name: "Settings for Office mail" }).click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("heading", { name: "Where its key may be sent" })).toBeVisible();
-  await expect(dialog.getByRole("switch")).toHaveCount(0);
+  await page.getByRole("link", { name: "Settings for Office mail" }).click();
+  await expect(page.getByRole("heading", { name: "Where its key may be sent" })).toBeVisible();
+  await expect(page.getByRole("switch")).toHaveCount(0);
 
   await visit(page, "/connections/services", "&role=admin&theme=light");
-  await page.getByRole("button", { name: "Settings for Office mail" }).click();
-  const toggle = page.getByRole("dialog").getByRole("switch", { name: "Hand this connection's password to the box" });
+  await page.getByRole("link", { name: "Settings for Office mail" }).click();
+  const toggle = page.getByRole("switch", { name: "Hand this connection's password to the box" });
   await expect(toggle).toBeVisible();
   await toggle.check();
-  await expect(page.getByRole("dialog").getByText("Office mail now enters the box.")).toBeVisible();
+  await expect(page.getByText("Office mail now enters the box.")).toBeVisible();
 });
 
 test("ConnectionSetup is usable from the keyboard alone", async ({ page }) => {
@@ -267,24 +266,35 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.getByRole("dialog")).toHaveCount(0);
 
     // The requests block: empty, then with a request in it and a problem under the path.
-    await page.getByRole("button", { name: "Settings for Billing API" }).click();
-    const requests = page.getByRole("dialog").getByTestId("connection-limits");
+    // The connection's page (oaf-ui#103), whole: the requests block empty, then with a request in it
+    // and a problem under the path.
+    await page.getByRole("link", { name: "Settings for Billing API" }).click();
+    const requests = page.getByTestId("connection-limits");
     await expect(requests.getByRole("note")).toBeVisible();
-    await scan("requests, none", '[role="dialog"]');
+    await scan("connection page, requests none");
     await requests.getByLabel("Path").fill("/v1/items");
     await requests.getByRole("button", { name: "Add this request" }).click();
     await requests.getByLabel("Path").fill("items");
     await requests.getByRole("button", { name: "Add this request" }).click();
     await expect(requests.getByText(/Start the path with/)).toBeVisible();
-    await scan("requests, one and a problem", '[role="dialog"]');
+    await scan("connection page, requests one and a problem");
+    // Its two dialogs: a new key, and the removal's confirmation.
+    await page.getByRole("button", { name: "Replace the key" }).click();
+    await expect(page.getByRole("dialog").getByLabel("API key")).toBeVisible();
+    await scan("connection page, new key", '[role="dialog"]');
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.getByRole("button", { name: "Remove this connection" }).click();
+    await expect(page.getByRole("dialog", { name: "Remove Billing API?" })).toBeVisible();
+    await scan("connection page, remove", '[role="dialog"]');
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.getByRole("link", { name: "All connections" }).click();
 
-    await page.getByRole("button", { name: "Settings for Office mail" }).click();
-    await expect(page.getByRole("dialog").getByRole("switch")).toBeVisible();
-    await scan("detail", '[role="dialog"]');
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.getByRole("link", { name: "Settings for Office mail" }).click();
+    await expect(page.getByRole("switch")).toBeVisible();
+    await scan("connection page, enters the box");
+    await page.getByRole("link", { name: "All connections" }).click();
 
     for (const [link, ready] of [
       ["MCP servers", "Add an MCP server"],
@@ -304,3 +314,40 @@ for (const theme of ["light", "dark"] as const) {
     await scan("trust policy");
   });
 }
+
+test("a connection's settings are a page at its own address: heading, the way back, and removing it (oaf-ui#103)", async ({ page }) => {
+  await visit(page, "/connections/services", "&theme=light");
+  await page.getByRole("link", { name: "Settings for Billing API" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Billing API" })).toBeVisible();
+  await expect.poll(() => new URL(page.url()).pathname).toMatch(/^\/connections\/services\/.+/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page).toHaveTitle("Billing API - OpenAgenticFramework");
+  // The shell stays: the navigation beside it, no top bar.
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+
+  // The browser's Back returns to the list, Forward to the page.
+  await page.goBack();
+  await expect(page.getByRole("row", { name: /Billing API/ })).toBeVisible();
+  await page.goForward();
+  await expect(page.getByRole("heading", { level: 1, name: "Billing API" })).toBeVisible();
+
+  // Remove asks first, then lands on the list without it.
+  await page.getByRole("button", { name: "Remove this connection" }).click();
+  const confirm = page.getByRole("dialog", { name: "Remove Billing API?" });
+  await expect(confirm.getByRole("button", { name: "Cancel" })).toBeVisible();
+  await confirm.getByRole("button", { name: "Remove it" }).click();
+  await expect(page.getByText("Billing API is removed.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Connections" })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Billing API/ })).toHaveCount(0);
+});
+
+test("a connection's page fits a phone: nothing runs off the side", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  // Below 1024 px the navigation is a drawer behind the Menu ribbon, so the list's own heading says it is loaded.
+  await page.goto(`${HARNESS}?screens&connections&at=${encodeURIComponent("/connections/services")}&theme=dark&long_name`);
+  await page.getByRole("link", { name: /^Settings for The billing system/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /The billing system/ })).toBeVisible();
+  await settled(page);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(await axe(page)).toEqual([]);
+});

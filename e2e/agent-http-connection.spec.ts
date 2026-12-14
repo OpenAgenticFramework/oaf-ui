@@ -51,13 +51,13 @@ async function editAiAndTools(page: Page, agentId: string, edit = "Edit") {
 
 async function assignWeatherToCredits(page: Page) {
   await go(page, "/connections/services");
-  await page.getByRole("button", { name: "Settings for Weather API" }).click();
-  const block = page.getByRole("dialog", { name: "Weather API" }).getByRole("region", { name: "Who may use this" });
+  await page.getByRole("link", { name: "Settings for Weather API" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Weather API" })).toBeVisible();
+  const block = page.getByRole("region", { name: "Who may use this" });
   await block.getByRole("combobox", { name: "Agent or workflow" }).click();
   await page.getByRole("option", { name: "Agent: Credits reporter" }).click();
   await block.getByRole("button", { name: "Let it use this secret" }).click();
   await expect(block.getByRole("status")).toHaveText("Credits reporter may now use Weather API.");
-  await page.keyboard.press("Escape");
 }
 
 test("a restricted secret is offered once assigned, chosen and saved as the agent's HTTP connection", async ({ page }) => {
