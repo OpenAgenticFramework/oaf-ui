@@ -175,10 +175,10 @@ for (const [level, open] of [
     await visit(page, `assistant=ready&onboarded&agent_builder&technical_level=${level}&theme=light`);
     await startWithAssistant(page, "Billing bot", "A bot for billing questions");
     // The steps are the builder log's (OpenAgenticFramework#600): words in both views, never the
-    // tool id, and the technical view opens the raw call by default. The log is the step history,
-    // opened from the builder's last-step line (redesign C4b).
+    // tool id, and the technical view opens the raw call by default. The log is the builder's Steps
+    // tab, opened from its last-step line (redesign C4b, oaf-ui#101).
     await main(page).getByTestId("builder-last-step").click();
-    const step = page.getByRole("dialog", { name: "Step history" }).getByTestId("builder-log-line").filter({ hasText: "Created the agent" });
+    const step = page.getByRole("tabpanel", { name: "Steps" }).getByTestId("builder-log-line").filter({ hasText: "Created the agent" });
     await expect(step).toBeVisible();
     await expect(step).not.toContainText("agents.create");
     await expect(step.getByRole("button")).toHaveAttribute("aria-expanded", String(open));
