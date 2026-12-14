@@ -12,12 +12,8 @@ import { afterEach, expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
-// The profile loads these behind `lazy()`. Imported here, they are compiled while the file is
-// collected, not inside the first test's 5 s; the profile's own `import()` then finds them ready.
-import "./DraftActions";
-import "./OutputSection";
-import "../m15/ChangeWithAssistant";
-import "../portability/ExportOne";
+// Also compiles the profile's lazy sections while the file is collected, not inside the first test.
+import { fillIn } from "./agentPageTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
@@ -36,12 +32,8 @@ const STARS = {
 test("the Input section saves a field with a default as input_schema", async () => {
   const fake = new FakeApi();
   const agent = fake.draftAgent("Star checker");
-  const user = userEvent.setup();
-  const fill = async (field: HTMLElement, text: string) => {
-    await user.clear(field);
-    await user.click(field);
-    await user.paste(text);
-  };
+  const user = userEvent.setup({ delay: null });
+  const fill = (field: HTMLElement, text: string) => fillIn(user, field, text);
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} />);
   await user.click(await screen.findByRole("button", { name: "Edit" }));
   const input = await screen.findByTestId("agent-input");
@@ -70,7 +62,7 @@ test("an input schema with defaults reads back into fields, and the output edito
   const agent = fake.draftAgent("Star checker");
   agent.input_schema = STARS;
   agent.output_schema = { type: "object", properties: { total: { type: "integer" } }, required: ["total"], additionalProperties: false };
-  const user = userEvent.setup();
+  const user = userEvent.setup({ delay: null });
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   await user.click(await screen.findByRole("button", { name: "Edit" }));
   const input = await screen.findByTestId("agent-input");
@@ -83,7 +75,7 @@ test("an input schema with defaults reads back into fields, and the output edito
 test("the Run form starts from the defaults, and a run sent without a value is filled by the platform", async () => {
   const fake = new FakeApi();
   const agent = fake.publishAgent({ name: "Star checker", inputSchema: STARS });
-  const user = userEvent.setup();
+  const user = userEvent.setup({ delay: null });
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   const run = await screen.findByRole("button", { name: "Run" });
   await waitFor(() => expect(run).toBeEnabled());

@@ -12,10 +12,11 @@ import { afterEach, expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
+import { fillIn } from "./agentPageTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
-const FAST = { lockRenewMs: 40, lockPollMs: 25, pollMs: 5 };
+const FAST = { pollMs: 5 };
 const tabNames = () => within(screen.getByRole("tablist", { name: "Agent views" })).getAllByRole("tab").map((tab) => tab.textContent);
 const panel = () => screen.getByRole("region", { name: "Agent panel" });
 
@@ -50,7 +51,7 @@ test("a draft opens on Edit with its save state and Publish as the head's one pr
   await user.click(within(screen.getByRole("group", { name: "Agent actions" })).getByRole("button", { name: "Edit" }));
   await screen.findByText(/You're editing this draft/);
   expect(screen.getByTestId("save-state")).toHaveTextContent("All changes saved");
-  await user.type(screen.getByLabelText("Instructions"), "Answer briefly.");
+  await fillIn(user, screen.getByLabelText("Instructions"), "Answer briefly.");
   expect(screen.getByTestId("save-state")).toHaveTextContent("Unsaved changes");
   // The diagram follows what is on screen.
   expect(screen.getByRole("button", { name: /^Instructions/ })).toHaveTextContent("Answer briefly.");

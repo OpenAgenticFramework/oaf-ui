@@ -14,12 +14,14 @@ import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import ChangeWithAssistantButton from "../m15/ChangeWithAssistant";
 import AgentProfile from "./AgentProfile";
-import { menuActions, openSection } from "./agentPageTest";
+import { menuActions, openSection, fillIn } from "./agentPageTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 vi.setConfig({ testTimeout: 20_000 });
 
-const FAST = { lockRenewMs: 40, lockPollMs: 25, pollMs: 5 };
+// The lock keeps its own timers: none of this file is about the lock, and one renewed every 40 ms adds
+// a request and a render of the whole profile each time, which a full suite's load turns into timeouts.
+const FAST = { pollMs: 5 };
 const actionRow = () => screen.getByRole("group", { name: "Agent actions" });
 /** Stopped as `stopAgent` leaves it: a draft again, its last live version remembered. */
 function stopAgent(agent: { state: string; current_version?: number | null }) {
@@ -28,23 +30,25 @@ function stopAgent(agent: { state: string; current_version?: number | null }) {
 }
 const instructions = () => screen.getByLabelText("Instructions") as HTMLTextAreaElement;
 
-test("edit_and_change_with_the_assistant_are_in_the_action_row_in_every_state_and_not_in_the_status_box", async () => {
-  // A draft: Edit.
+// One test per state: three profiles rendered in one test took 1.7 s alone, which a full suite's load
+// stretches past the 5 s budget, and a state that fails should say which.
+test("edit_and_change_with_the_assistant_are_in_the_action_row_of_a_draft_and_not_in_the_status_box", async () => {
   const fake = new FakeApi();
   fake.makeAssistantReady();
   const draft = fake.draftAgent("Invoice reader");
-  const first = await renderSignedIn(fake, () => <AgentProfile agentId={draft.id} {...FAST} />);
+  await renderSignedIn(fake, () => <AgentProfile agentId={draft.id} {...FAST} />);
   const status = await screen.findByText(/You're viewing this draft/);
   expect(within(status).queryByRole("button")).toBeNull();
   expect(within(actionRow()).getByRole("button", { name: "Edit" })).toBeVisible();
   expect(await within(actionRow()).findByRole("button", { name: "Change with the assistant" })).toBeVisible();
-  first.unmount();
+});
 
-  // Published: Edit next version, Unpublish beside it; no read-only dead end.
+test("edit_next_version_and_change_with_the_assistant_are_in_the_action_row_of_a_published_agent", async () => {
+  // Edit next version, Unpublish beside it; no read-only dead end.
   const pub = new FakeApi();
   pub.makeAssistantReady();
   const agent = pub.publishAgent({ name: "Triage bot" });
-  const second = await renderSignedIn(pub, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await renderSignedIn(pub, () => <AgentProfile agentId={agent.id} {...FAST} />);
   // A published agent opens on Chat; its Edit tab holds the lifecycle actions, ⋯ the rest.
   await userEvent.setup().click(await screen.findByRole("tab", { name: "Edit" }));
   expect(await screen.findByText(/Published. The live version keeps serving./)).toBeVisible();
@@ -52,9 +56,10 @@ test("edit_and_change_with_the_assistant_are_in_the_action_row_in_every_state_an
   expect(await within(actionRow()).findByRole("button", { name: "Change with the assistant" })).toBeVisible();
   expect(await menuActions(userEvent.setup())).toContain("Unpublish");
   expect(screen.queryByText(/read-only/)).toBeNull();
-  second.unmount();
+});
 
-  // Stopped (a draft that was published): Edit again.
+test("edit_and_change_with_the_assistant_are_in_the_action_row_of_a_stopped_agent", async () => {
+  // A draft that was published: Edit again.
   const stopped = new FakeApi();
   stopped.makeAssistantReady();
   const was = stopped.publishAgent({ name: "Old bot" });
@@ -82,7 +87,7 @@ test("edit_next_version_takes_the_lock_saves_the_draft_shows_unpublished_changes
 
   await openSection(user, "Configuration");
   await user.clear(instructions());
-  await user.type(instructions(), "Sort tickets by urgency.");
+  await fillIn(user, instructions(), "Sort tickets by urgency.");
   await user.click(screen.getByRole("button", { name: "Save changes" }));
   expect(await screen.findByTestId("unpublished-changes")).toHaveTextContent("Published, with unpublished changes");
   expect(agent.current_version).toBe(1);
@@ -205,7 +210,7 @@ test("a_draft_agent_page_offers_test_and_publish_and_publish_takes_the_lock_and_
   expect(await within(actionRow()).findByRole("button", { name: "Test" })).toBeVisible();
   await user.click(within(actionRow()).getByRole("button", { name: "Test" }));
   const dialog = await screen.findByRole("dialog");
-  await user.type(within(dialog).getByLabelText("Message"), "hello");
+  await fillIn(user, within(dialog).getByLabelText("Message"), "hello");
   await user.click(within(dialog).getByRole("button", { name: "Run" }));
   expect(await screen.findByTestId("agent-test-run-link")).toBeVisible();
   expect(fake.requestsTo(`/v1/agents/${draft.id}/test-runs`, "POST")).toHaveLength(1);

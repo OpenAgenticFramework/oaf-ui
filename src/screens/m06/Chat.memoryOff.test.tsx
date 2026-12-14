@@ -20,6 +20,7 @@ import { expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
+import "./agentPageTest";
 
 const FAST = { lockRenewMs: 40, lockPollMs: 25, pollMs: 5 };
 

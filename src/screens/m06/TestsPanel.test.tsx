@@ -15,7 +15,7 @@ import { assertionProblems, assertionsOf, draftOf } from "./AssertionEditor";
 import { failingTestsOf } from "./PublishDialog";
 import { TestsPanel } from "./AgentTestsPanel";
 import { TESTS_TAB } from "./TestsPanel";
-import { openSection } from "./agentPageTest";
+import { openSection, fillIn } from "./agentPageTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
@@ -44,7 +44,7 @@ test("test_panel_streams_steps_and_saves_the_run_as_a_test", async () => {
 
   await user.click(within(screen.getByRole("tabpanel", { name: "Tests" })).getByRole("button", { name: "Test" }));
   const panel = await screen.findByRole("dialog", { name: "Test Triage bot" });
-  await user.type(within(panel).getByLabelText("Message"), "Where is my order?");
+  await fillIn(user, within(panel).getByLabelText("Message"), "Where is my order?");
   await user.click(within(panel).getByRole("button", { name: "Run" }));
 
   await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}/test-runs`, "POST")).toHaveLength(1));
@@ -87,7 +87,7 @@ test("save_as_test_is_not_offered_without_the_lock", async () => {
   expect(screen.queryByRole("button", { name: "New test" })).toBeNull();
   await user.click(within(screen.getByRole("tabpanel", { name: "Tests" })).getByRole("button", { name: "Test" }));
   const panel = await screen.findByRole("dialog");
-  await user.type(within(panel).getByLabelText("Message"), "Hi");
+  await fillIn(user, within(panel).getByLabelText("Message"), "Hi");
   await user.click(within(panel).getByRole("button", { name: "Run" }));
   await waitFor(() => expect(within(panel).getByTestId("test-output")).toBeVisible());
   expect(within(panel).queryByRole("button", { name: "Save as test" })).toBeNull();
@@ -111,7 +111,7 @@ test("publish_blocked_then_override_with_reason", async () => {
   expect(within(dialog).getByText("Give a reason to publish anyway.")).toBeVisible();
   expect(fake.requestsTo(`/v1/agents/${agent.id}/publish`, "POST")).toHaveLength(1);
 
-  await user.type(within(dialog).getByLabelText("Why publish anyway?"), "Greeting copy is changing next week.");
+  await fillIn(user, within(dialog).getByLabelText("Why publish anyway?"), "Greeting copy is changing next week.");
   await user.click(within(dialog).getByRole("button", { name: "Publish anyway" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   const publishes = fake.requestsTo(`/v1/agents/${agent.id}/publish`, "POST");
@@ -205,7 +205,7 @@ test("editing_the_message_keeps_every_other_key_of_the_input", async () => {
   await user.click(await screen.findByRole("button", { name: "Edit Greets" }));
   const dialog = await screen.findByRole("dialog", { name: "Edit test" });
   await user.clear(within(dialog).getByLabelText("Message"));
-  await user.type(within(dialog).getByLabelText("Message"), "Hola");
+  await fillIn(user, within(dialog).getByLabelText("Message"), "Hola");
   await user.click(within(dialog).getByRole("button", { name: "Save test" }));
   await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}/tests/${testId}`, "PATCH")).toHaveLength(1));
   expect((fake.requestsTo(`/v1/agents/${agent.id}/tests/${testId}`, "PATCH")[0].body as { input: unknown }).input).toEqual({ message: "Hola", locale: "es", channel: "web" });
@@ -243,9 +243,9 @@ test("a_test_is_written_with_each_assertion_kind_and_the_draft_is_reread", async
 
   await user.click(screen.getByRole("button", { name: "New test" }));
   const dialog = await screen.findByRole("dialog", { name: "New test" });
-  await user.type(within(dialog).getByLabelText(/^Name/), "Order status");
-  await user.type(within(dialog).getByLabelText("Message"), "Where is order 42?");
-  await user.type(within(dialog).getByLabelText("Text it must contain"), "42");
+  await fillIn(user, within(dialog).getByLabelText(/^Name/), "Order status");
+  await fillIn(user, within(dialog).getByLabelText("Message"), "Where is order 42?");
+  await fillIn(user, within(dialog).getByLabelText("Text it must contain"), "42");
   await user.click(within(dialog).getByRole("button", { name: "Add a check" }));
   await user.click(within(dialog).getByRole("combobox", { name: "Check 2" }));
   await user.click(await screen.findByRole("option", { name: "Exact fields" }));

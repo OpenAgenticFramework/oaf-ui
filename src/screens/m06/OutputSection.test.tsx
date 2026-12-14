@@ -11,10 +11,11 @@ import { afterEach, expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
+import { fillIn } from "./agentPageTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
-const FAST = { lockRenewMs: 40, lockPollMs: 25, pollMs: 5 };
+const FAST = { pollMs: 5 };
 
 async function startEditing(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole("button", { name: "Edit" }));
@@ -47,9 +48,9 @@ test("a draft's Output saves a two-field structured output as JSON Schema", asyn
   expect(within(output()).getByRole("button", { name: "Edit as JSON" })).toBeDisabled();
 
   const list = within(output()).getByRole("list", { name: "Output fields" });
-  await user.type(within(list).getAllByLabelText("Field name")[0], "repo");
+  await fillIn(user, within(list).getAllByLabelText("Field name")[0], "repo");
   await user.click(within(output()).getByRole("button", { name: "Add a field" }));
-  await user.type(within(list).getAllByLabelText("Field name")[1], "stars");
+  await fillIn(user, within(list).getAllByLabelText("Field name")[1], "stars");
   await chooseType(user, within(list).getAllByRole("listitem")[1], "Whole number");
   await user.click(within(list).getAllByRole("checkbox", { name: "Always there" })[1]);
 
@@ -80,10 +81,10 @@ test("a list of items is written with fields of its own, and back to Free text c
 
   await user.click(within(output()).getByRole("button", { name: "Add a field" }));
   const list = within(output()).getByRole("list", { name: "Output fields" });
-  await user.type(within(list).getAllByLabelText("Field name")[1], "repos");
+  await fillIn(user, within(list).getAllByLabelText("Field name")[1], "repos");
   await chooseType(user, within(list).getAllByRole("listitem")[1], "List of items");
   const items = within(output()).getByRole("list", { name: "repos" });
-  await user.type(within(items).getByLabelText("Field name"), "name");
+  await fillIn(user, within(items).getByLabelText("Field name"), "name");
   await user.click(screen.getByRole("button", { name: "Save changes" }));
   await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")).toHaveLength(1));
   expect((lastPatch(fake, agent.id).output_schema as { properties: Record<string, unknown> }).properties.repos).toEqual({
@@ -132,9 +133,9 @@ test("examples entered on the page are saved, and one with a side left empty is 
   await screen.findByTestId("agent-output");
 
   await user.click(within(output()).getByRole("button", { name: "Add an example" }));
-  await user.type(within(output()).getByLabelText("Example 1: input"), "SemClone");
+  await fillIn(user, within(output()).getByLabelText("Example 1: input"), "SemClone");
   expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
-  await user.type(within(output()).getByLabelText("Example 1: expected output"), "semclone-core: 120 stars");
+  await fillIn(user, within(output()).getByLabelText("Example 1: expected output"), "semclone-core: 120 stars");
   await user.click(screen.getByRole("button", { name: "Save changes" }));
   await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")).toHaveLength(1));
   expect(lastPatch(fake, agent.id)).toEqual({ examples: [{ input: "SemClone", output: "semclone-core: 120 stars" }] });
@@ -151,14 +152,14 @@ test("a structured example's output can be filled in by field, as the schema's J
   await screen.findByTestId("agent-output");
 
   await user.click(within(output()).getByRole("button", { name: "Fill in example 1 by field" }));
-  await user.type(within(output()).getByLabelText("repo (required)"), "semclone-core");
+  await fillIn(user, within(output()).getByLabelText("repo (required)"), "semclone-core");
   // Half filled: the required `stars` is missing, so nothing is written yet.
   expect(within(output()).getByLabelText("Example 1: expected output")).toHaveValue("");
-  await user.type(within(output()).getByLabelText("stars (required)"), "120");
+  await fillIn(user, within(output()).getByLabelText("stars (required)"), "120");
   expect(JSON.parse((within(output()).getByLabelText("Example 1: expected output") as HTMLTextAreaElement).value)).toEqual({ repo: "semclone-core", stars: 120 });
   // Made invalid again: the output is cleared rather than left at the last complete value.
   await user.clear(within(output()).getByLabelText("stars (required)"));
-  await user.type(within(output()).getByLabelText("stars (required)"), "many");
+  await fillIn(user, within(output()).getByLabelText("stars (required)"), "many");
   expect(within(output()).getByLabelText("Example 1: expected output")).toHaveValue("");
   expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
 });

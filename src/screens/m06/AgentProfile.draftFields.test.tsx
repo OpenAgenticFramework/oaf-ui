@@ -14,11 +14,13 @@ import { afterEach, expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
-import { openSection } from "./agentPageTest";
+import { openSection, fillIn } from "./agentPageTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
-const FAST = { lockRenewMs: 40, lockPollMs: 25, pollMs: 5 };
+// The lock keeps its own timers: none of this file is about the lock, and one renewed every 40 ms adds
+// a request and a render of the whole profile each time, which a full suite's load turns into timeouts.
+const FAST = { pollMs: 5 };
 
 /** Opens a draft and takes its edit lock, as a person choosing Edit does. */
 async function openDraft(fake: FakeApi, name = "Open draft") {
@@ -49,9 +51,9 @@ test("purpose_role_and_background_knowledge_are_written_and_cleared_from_the_pro
   const user = userEvent.setup();
   const agent = await openDraft(fake);
 
-  await user.type(screen.getByLabelText("Purpose"), "Triage incoming invoices.");
-  await user.type(screen.getByLabelText("Role"), "A billing assistant.");
-  await user.type(screen.getByLabelText("Background knowledge"), "We invoice monthly.");
+  await fillIn(user, screen.getByLabelText("Purpose"), "Triage incoming invoices.");
+  await fillIn(user, screen.getByLabelText("Role"), "A billing assistant.");
+  await fillIn(user, screen.getByLabelText("Background knowledge"), "We invoice monthly.");
   expect(await save(user, fake, agent.id)).toEqual({
     purpose: "Triage incoming invoices.",
     role: "A billing assistant.",
@@ -153,8 +155,8 @@ test("max_steps_and_max_spend_are_set_on_a_draft_and_saved", async () => {
   const agent = await openDraft(fake);
   await openAiTab(user);
 
-  await user.type(screen.getByLabelText("Most steps per run"), "40");
-  await user.type(screen.getByLabelText("Most spend per run"), "2.50");
+  await fillIn(user, screen.getByLabelText("Most steps per run"), "40");
+  await fillIn(user, screen.getByLabelText("Most spend per run"), "2.50");
   expect(await save(user, fake, agent.id)).toEqual({ max_steps: 40, max_spend: "2.5" });
 });
 
@@ -165,11 +167,11 @@ test("a_zero_spend_is_refused_here_rather_than_at_the_api", async () => {
   await openAiTab(user);
 
   // `max_spend` is `exclusiveMinimum: 0`, so zero is a limit the API refuses, not an empty field.
-  await user.type(screen.getByLabelText("Most spend per run"), "0");
+  await fillIn(user, screen.getByLabelText("Most spend per run"), "0");
   expect(await screen.findByText("Enter an amount above zero, such as 2.50.")).toBeVisible();
   expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
   await user.clear(screen.getByLabelText("Most spend per run"));
-  await user.type(screen.getByLabelText("Most steps per run"), "0");
+  await fillIn(user, screen.getByLabelText("Most steps per run"), "0");
   expect(await screen.findByText("Enter a whole number, 1 or more.")).toBeVisible();
   expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
   expect(saves(fake, agent.id)).toHaveLength(0);
@@ -270,7 +272,7 @@ test("long_lived_its_idle_pause_and_summary_only_are_set_on_a_draft_and_saved", 
   await openAiTab(user);
 
   await user.click(screen.getByLabelText("Keep it running between messages"));
-  await user.type(screen.getByLabelText("Pause it after idle, in seconds"), "900");
+  await fillIn(user, screen.getByLabelText("Pause it after idle, in seconds"), "900");
   await user.click(screen.getByLabelText("Keep only a summary of each run"));
   expect(await save(user, fake, agent.id)).toEqual({ long_lived: true, idle_pause: 900, summary_only: true });
 });

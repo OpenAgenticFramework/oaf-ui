@@ -12,6 +12,7 @@ import { expect, test } from "vitest";
 import { FAKE_RUN_ANSWER, FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
+import "./agentPageTest";
 
 const FAST = { lockRenewMs: 40, lockPollMs: 25, pollMs: 5 };
 

@@ -8,6 +8,38 @@
  */
 import { screen } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
+import { vi } from "vitest";
+// The profile loads these behind `lazy()`. Imported here, they are compiled while a test file is
+// collected, not inside its first test's 5 s budget (a full suite's load makes that compile several
+// times slower than alone); the profile's own `import()` then finds them ready. A test file of the
+// agent page imports this module, so it gets them without listing them.
+import "./AgentTestsPanel";
+import "./DraftActions";
+import "./OutputSection";
+import "./TriggersAndApi";
+import "./VersionsPanel";
+import "../m15/ChangeWithAssistant";
+import "../portability/ExportOne";
+
+/**
+ * **A test of the agent page gets 20 s, not 5.** One of them is dozens of steps over the whole page (a
+ * canvas, a panel, every section, StrictMode's second render), 1–2.4 s alone on a quiet machine, and a
+ * full suite runs a hundred files at once: the same test took 3–5 s there and, on a busier host, more.
+ * Timing out is not a finding about the page; a test that hangs still fails, only later. Importing this
+ * module (every test file of the page does, for its steps) sets it for that file.
+ */
+vi.setConfig({ testTimeout: 20_000 });
+
+/**
+ * Types `text` into `field` the way a paste does: one event, one render. `user.type` sends a key at a
+ * time and each key re-renders the whole profile (StrictMode doubles it), which is what made the
+ * agent page's tests slow under load. Use it for a field whose content, not its typing, is under test.
+ */
+export async function fillIn(user: UserEvent, field: HTMLElement, text: string): Promise<void> {
+  await user.clear(field);
+  await user.click(field);
+  if (text !== "") await user.paste(text);
+}
 
 /** Opens a section of the Edit tab ("Configuration", "AI & Tools", "Memory", …), choosing Edit first when needed. */
 export async function openSection(user: UserEvent, name: string): Promise<void> {
