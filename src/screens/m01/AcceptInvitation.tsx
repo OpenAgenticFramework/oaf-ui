@@ -16,6 +16,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { MEMBERSHIPS_KEY, useApi, useSession } from "../../api/react";
+import { ENROLMENT_REQUIRED } from "../../api/session";
 import { Button } from "../../ds/components/button";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Page, PageHeader } from "../../ds/patterns/Page";
@@ -23,6 +24,7 @@ import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/workspaces.json";
 import { redirect } from "../../shell/router";
+import { SetUpTwoFactor } from "../../shell/SetUpTwoFactor";
 import { useLinkToken } from "./signed-out";
 
 addCatalogue(words);
@@ -68,6 +70,12 @@ export default function AcceptInvitation() {
       <PageHeader title={t("auth.invitation.title")} />
       {token === null && <p className="text-sm text-fg-muted">{t("auth.invitation.no_token")}</p>}
       {error && <ApiErrorMessage error={error} />}
+      {/* Joined, but the workspace requires two-factor: say where it is set up. */}
+      {joined && error?.error.code === ENROLMENT_REQUIRED && (
+        <p className="text-sm text-fg">
+          <SetUpTwoFactor />
+        </p>
+      )}
       {token !== null && !joined && (
         <>
           <p className="text-sm text-fg">{t("workspaces.join.invited")}</p>

@@ -102,3 +102,15 @@ test("the section reads in Spanish too", async () => {
     await i18n.changeLanguage("en");
   }
 });
+
+test.each(["owner", "admin"] as const)("a value that could not be read is not shown as off (%s)", async (role) => {
+  const fake = asRole(role, true);
+  // Every read: a section that remounts reads again.
+  for (let i = 0; i < 5; i++) fake.failNext("GET", "/v1/tenant/auth-policy", 403, "auth.forbidden");
+  await renderSignedIn(fake, () => <Workspace />);
+
+  expect(await screen.findByText("You do not have permission to do this.")).toBeVisible();
+  expect(screen.getByText("Require two-factor for all members")).toBeVisible();
+  expect(screen.queryByText("Not required")).toBeNull();
+  expect(screen.queryByTestId("require-two-factor")).toBeNull();
+});

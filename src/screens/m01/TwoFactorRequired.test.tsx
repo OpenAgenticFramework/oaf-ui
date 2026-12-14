@@ -13,6 +13,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { Routes } from "../../App";
 import { FAKE_STEP_UP_CODE, FakeApi } from "../../api/fake";
+import { SessionHolder } from "../../api/session";
 import { renderScreen } from "../harness";
 
 /** A member who is signed in, not enrolled, in a workspace whose owner requires two-factor. */
@@ -103,19 +104,61 @@ test("an un-enrolled operator still goes to the wizard, not to a member's screen
   expect(window.location.pathname).toBe("/setup");
 });
 
-test("switching into a workspace that requires it, without being enrolled, asks for setup", async () => {
+test("a refused switch leaves the person in the workspace they are in, and says where to set it up", async () => {
   const fake = new FakeApi();
   fake.me = { ...fake.me, two_factor_enrolled: false };
   // The workspace being switched into requires it; the one the person is in does not.
   fake.requireTwoFactor.add("mem_2");
   window.history.replaceState(null, "", "/");
   const { session } = renderScreen(fake, (s) => <Routes session={s} apiBaseUrl={fake.baseUrl} />);
+  const user = userEvent.setup();
 
   await screen.findByRole("navigation", { name: "Main" });
-  await expect(session.switchTenant("mem_2")).rejects.toBeTruthy();
+  await user.click(screen.getByRole("combobox", { name: "Workspace" }));
+  const other = fake.memberships.find((m) => m.membership_id === "mem_2")!;
+  await user.click(await screen.findByRole("option", { name: other.workspace_name }));
 
-  expect(await screen.findByRole("heading", { name: "Set up two-factor verification" })).toBeVisible();
+  const link = await screen.findByRole("link", { name: "Set it up, then switch again" });
+  // Still signed in to the first workspace, which asks nothing of them, so nothing replaces it.
+  expect(session.enrolmentRequired).toBe(false);
+  expect(screen.getByRole("navigation", { name: "Main" })).toBeVisible();
+  expect(fake.me.membership_id).toBe("mem_1");
+
+  await user.click(link);
+  await screen.findByText("JBSWY3DPEHPK3PXP");
+  expect(window.location.pathname).toBe("/account/two-factor");
 }, 15_000);
+
+test("a refusal that arrives after signing out says nothing about the next session", async () => {
+  const fake = mustEnrol();
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let asked = () => {};
+  const sent = new Promise<void>((resolve) => (asked = resolve));
+  const session = new SessionHolder({
+    baseUrl: fake.baseUrl,
+    channel: null,
+    fetch: async (input, init) => {
+      const response = await fake.fetch(input as Request, init);
+      if (new URL((input as Request).url).pathname === "/v1/tenant") {
+        asked();
+        await held;
+      }
+      return response;
+    },
+  });
+  fake.refreshCookie = true;
+  await session.resume();
+
+  const late = session.fetch(new Request(`${fake.baseUrl}/v1/tenant`));
+  await sent;
+  await session.logout();
+  release();
+
+  expect((await late).status).toBe(403);
+  expect(session.enrolmentRequired).toBe(false);
+  session.dispose();
+});
 
 test("switching into it while enrolled asks for a code instead, and goes through", async () => {
   const fake = new FakeApi();

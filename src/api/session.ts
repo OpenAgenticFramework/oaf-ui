@@ -124,6 +124,8 @@ export class SessionHolder {
   #attempt: string | null = null;
   #stepUp: Promise<boolean> | null = null;
   #enrolmentRequired = false;
+  /** Counts sign-outs, so a late answer to a session that has ended says nothing about the next one. */
+  #signOuts = 0;
   #prompter: StepUpPrompter | null = null;
   readonly #fetch: typeof fetch;
   readonly #locks: LockManagerLike | null;
@@ -162,6 +164,9 @@ export class SessionHolder {
    * says it. A member in this state is refused everything but their profile, the two enrolment
    * calls, refresh and logout — so the workspace setting that put them here is one of the things
    * they cannot read, and the only honest signal is the refusal itself.
+   *
+   * **A refused workspace switch does not set it.** That refusal is about the workspace being
+   * switched to: the session is still in the one it was in, which goes on working.
    *
    * It is never unset by a later answer: a call that succeeds does not mean enrolment is no longer
    * wanted (reading the profile always succeeds). `enrolled()` is what clears it, once a code has
@@ -265,12 +270,13 @@ export class SessionHolder {
     let request = input;
     let refreshed = false;
     let steppedUp = false;
+    const signOuts = this.#signOuts;
     for (;;) {
       const used = this.#token;
       const response = await this.#send(request, used);
       if (response.ok || !this.#retryable(input.url)) return response;
       const code = await errorCodeOf(response);
-      if (code === ENROLMENT_REQUIRED) this.#noteEnrolmentRequired();
+      if (code === ENROLMENT_REQUIRED && signOuts === this.#signOuts && !this.#isAuthPath(input.url)) this.#noteEnrolmentRequired();
       let recovered = false;
       if (code === UNAUTHENTICATED && response.status === 401 && used !== null && !refreshed) {
         refreshed = true;
@@ -313,6 +319,7 @@ export class SessionHolder {
     // The refusal belonged to the session that is ending. Keeping it would meet the next person to
     // sign in on this page with an enrolment screen their own session never asked for.
     this.#enrolmentRequired = false;
+    this.#signOuts += 1;
     if (broadcast) this.#channel?.postMessage({ type: "signed_out" } satisfies ChannelMessage);
     this.#setState("signed_out", notice);
   }

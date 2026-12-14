@@ -161,3 +161,17 @@ test("the screen reads in Spanish too", async () => {
     await i18n.changeLanguage("en");
   }
 });
+
+test("a refusal the workspace did not cause does not blame the workspace", async () => {
+  // Owning a workspace that publishes is refused the same way, and its own policy may be off.
+  const fake = new FakeApi();
+  fake.failNext("DELETE", "/v1/me/two-factor", 409, "auth.two_factor_required_for_role");
+  await renderSignedIn(fake, () => <TwoFactor />);
+  const user = userEvent.setup();
+
+  await user.type(await screen.findByLabelText("Code from the app"), FAKE_STEP_UP_CODE);
+  await user.click(screen.getByRole("button", { name: "Remove two-factor verification" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Your role requires two-factor verification");
+  expect(screen.queryByText(/This workspace asks every member/)).toBeNull();
+});

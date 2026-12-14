@@ -12,8 +12,8 @@
  * `auth.two_factor_required_for_role` while something requires the enrolment — the workspace's own
  * policy, or being the operator of the server. Both are knowable before the person types a code:
  * `is_operator` is on their profile and the policy is a read. So where the reason is known the
- * removal is not offered at all, with the reason in its place; where the read did not answer, the
- * form stands and the refusal is shown as that reason rather than as a bare alert.
+ * removal is not offered at all, with the reason in its place; where it is not, the form stands, and
+ * a refusal reads the policy again so the workspace is named only when it is the workspace.
  *
  * Loaded with its route, and its words with it (`lazy/twoFactor.json`), so the first load does not
  * grow by a screen most people open once.
@@ -37,7 +37,10 @@ import TwoFactorStep from "../setup/TwoFactorStep";
 
 addCatalogue(words);
 
-/** The refusal `removeTwoFactor` answers while something requires the enrolment. */
+/**
+ * The refusal `removeTwoFactor` answers while something requires the enrolment: the workspace, the
+ * installation, or owning a workspace that publishes. It does not say which.
+ */
 const REQUIRED_FOR_ROLE = "auth.two_factor_required_for_role";
 
 /**
@@ -84,7 +87,7 @@ function Add({ onAdded }: { onAdded(): void }) {
         {t("two_factor.add")}
       </h2>
       <p className="text-sm text-fg-muted">{t("two_factor.add_body")}</p>
-      <TwoFactorStep onEnrolled={enrolled} note={null} />
+      <TwoFactorStep onEnrolled={enrolled} note={<p className="text-sm text-fg-muted">{t("two_factor.required.other_sessions")}</p>} />
     </section>
   );
 }
@@ -112,7 +115,10 @@ function Remove({ me, onRemoved }: { me: Me; onRemoved(): void }) {
       onRemoved();
       void queryClient.invalidateQueries({ queryKey: ME_KEY });
     } catch (thrown) {
-      setError(asErrorBody(thrown));
+      const refused = asErrorBody(thrown);
+      // An owner may have turned the setting on while this screen was open.
+      if (refused.error.code === REQUIRED_FOR_ROLE) await policy.refetch();
+      setError(refused);
     } finally {
       // A code is good for thirty seconds; a refused one is never the one to send again.
       setCode("");
@@ -126,19 +132,13 @@ function Remove({ me, onRemoved }: { me: Me; onRemoved(): void }) {
         {t("two_factor.remove_title")}
       </h2>
       {kept !== null ? (
-        <p className="text-sm text-fg">{t(kept === "operator" ? "two_factor.kept_operator" : "two_factor.kept_workspace")}</p>
+        <p role={error ? "alert" : undefined} className="text-sm text-fg">
+          {t(kept === "operator" ? "two_factor.kept_operator" : "two_factor.kept_workspace")}
+        </p>
       ) : (
         <>
           <p className="text-sm text-fg-muted">{t("two_factor.remove_body")}</p>
-          {/* The refusal is the same reason, arriving late: a policy this role could not read, or
-              one an owner turned on while this screen was open. Said as the reason, not as an alert. */}
-          {error?.error.code === REQUIRED_FOR_ROLE ? (
-            <p role="alert" className="text-sm text-fg">
-              {t("two_factor.kept_workspace")}
-            </p>
-          ) : (
-            error && <ApiErrorMessage error={error} />
-          )}
+          {error && <ApiErrorMessage error={error} />}
           <Form
             onSubmit={(e) => {
               e.preventDefault();

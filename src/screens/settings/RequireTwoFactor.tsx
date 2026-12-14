@@ -31,13 +31,20 @@ export default function RequireTwoFactor() {
   const policy = useAuthPolicy();
   const { set, busy, error } = useSetRequireTwoFactor();
   const mayChange = me.role === "owner";
-  const on = policy.data?.require_two_factor ?? false;
+  // `undefined` until the read answers, or when it failed. Never shown as "not required": that would
+  // state something this screen does not know.
+  const on = policy.data?.require_two_factor;
   return (
     <section className="grid gap-3 rounded-lg border border-border bg-surface p-4" aria-labelledby="workspace-two-factor">
       <h2 id="workspace-two-factor" className="text-base font-semibold">
         {t("two_factor.workspace.title")}
       </h2>
-      {mayChange ? (
+      {on === undefined ? (
+        <>
+          <p className="text-sm text-fg">{t("two_factor.workspace.toggle")}</p>
+          {!policy.isError && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
+        </>
+      ) : mayChange ? (
         <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"
@@ -45,8 +52,7 @@ export default function RequireTwoFactor() {
             data-testid="require-two-factor"
             className="size-4 accent-accent"
             checked={on}
-            // Until the read answers there is no value to show, so there is nothing to toggle away from.
-            disabled={!policy.data || busy}
+            disabled={busy}
             onChange={(e) => void set(e.target.checked)}
           />
           {t("two_factor.workspace.toggle")}

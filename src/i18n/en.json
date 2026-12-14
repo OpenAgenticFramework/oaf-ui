@@ -145,6 +145,8 @@
     "logout_everywhere": "Sign out everywhere",
     "loading": "Loading…",
     "switch_failed": "Could not switch workspace.",
+    "switch_needs_two_factor": "That workspace asks every member to use two-factor verification.",
+    "set_up_two_factor": "Set it up, then switch again",
     "create_workspace": "Create workspace…"
   },
   "pages": {
