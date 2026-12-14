@@ -155,6 +155,14 @@ if (params.has("profile")) {
   published.model = { provider_id: fake.providers[0]?.id ?? "prv_1", model_name: "model-1" };
   fake.publishDraft(published.id);
   (window as unknown as { __oafSaveAsHolder(prompt: string): void }).__oafSaveAsHolder = (prompt) => fake.saveAsHolder(locked.id, { prompt });
+  // Autosave on the agent page (slice C3b), behind the screen: `window.__oafNetworkDown(true)` cuts the
+  // fake's network (Offline, will retry) and `(false)` brings it back; `window.__oafSaveBehind(name,
+  // prompt)` saves an agent as another tab would (the next write is a 412 conflict);
+  // `window.__oafLockAs(name)` gives an agent's lock to Bruno Díaz (a takeover: the lock is lost).
+  const byName = (name: string) => fake.agents.find((a) => a.name === name)!;
+  (window as unknown as { __oafNetworkDown(down: boolean): void }).__oafNetworkDown = (down) => fake.setNetworkDown(down);
+  (window as unknown as { __oafSaveBehind(name: string, prompt: string): void }).__oafSaveBehind = (name, prompt) => fake.saveAsHolder(byName(name).id, { prompt });
+  (window as unknown as { __oafLockAs(name: string): void }).__oafLockAs = (name) => void fake.plantLock(byName(name).id, "usr_2");
   // What the viewer's polls of the locked draft sent as `If-None-Match`, and the revision now.
   (window as unknown as { __oafLockedPolls(): { sent: (string | null)[]; current: string } }).__oafLockedPolls = () => ({
     sent: fake.requestsTo(`/v1/agents/${locked.id}`, "GET").map((r) => r.headers.get("if-none-match")),

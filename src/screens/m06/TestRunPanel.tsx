@@ -64,6 +64,7 @@ export function TestRunPanel({
   version,
   tests,
   canSave,
+  ensureLock,
   onClose,
   pollMs = RUN_POLL_MS,
 }: {
@@ -72,6 +73,8 @@ export function TestRunPanel({
   tests: AgentTest[];
   /** True while this person holds the draft's edit lock with `agent.edit`: saving a test writes it. */
   canSave: boolean;
+  /** The agent page: takes the edit lock before the run is saved as a test (slice C3b). */
+  ensureLock?: () => Promise<boolean>;
   onClose(): void;
   pollMs?: number;
 }) {
@@ -142,14 +145,26 @@ export function TestRunPanel({
           </Button>
         </Form>
         {busy && <RunStarting />}
-        {runId && <TestRunWatch key={runId} agentId={agent.id} runId={runId} canSave={canSave} pollMs={pollMs} />}
+        {runId && <TestRunWatch key={runId} agentId={agent.id} runId={runId} canSave={canSave} ensureLock={ensureLock} pollMs={pollMs} />}
       </DialogContent>
     </Dialog>
   );
 }
 
 /** One test run as it happens: its status, its steps, its output, and "Save as test" once it ends. */
-function TestRunWatch({ agentId, runId, canSave, pollMs }: { agentId: string; runId: string; canSave: boolean; pollMs: number }) {
+function TestRunWatch({
+  agentId,
+  runId,
+  canSave,
+  ensureLock,
+  pollMs,
+}: {
+  agentId: string;
+  runId: string;
+  canSave: boolean;
+  ensureLock?: () => Promise<boolean>;
+  pollMs: number;
+}) {
   const t = useT();
   const client = useApi();
   const changed = useTestsChanged(agentId);
@@ -166,6 +181,7 @@ function TestRunWatch({ agentId, runId, canSave, pollMs }: { agentId: string; ru
     setBusy(true);
     setSaveError(null);
     try {
+      if (ensureLock && !(await ensureLock())) return;
       const { data, error: refused } = await client.POST("/v1/agents/{agent_id}/tests/from-run", {
         params: { path: { agent_id: agentId } },
         body: { run_id: runId },

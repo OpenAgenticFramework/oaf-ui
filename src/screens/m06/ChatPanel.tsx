@@ -1,0 +1,315 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * **One Chat for the published version and the draft** (slice C3b; proposal v1 section 4.1, decisions 1,
+ * 2 and 15; COMPONENTS.md "Chat target"): the Chat tab of the agent page's panel.
+ *
+ * - **The target selector "Published vN | Draft"** is a radio group above the conversation. Draft is
+ *   offered to whoever may edit and test the agent; a never-published (or stopped) agent has only the
+ *   draft, and whoever only uses the agent never sees the selector. The choice is **remembered per
+ *   agent** (`localStorage`), and each target keeps its own conversation (both stay mounted).
+ * - **It never switches by itself.** Coming from Edit with changes that are not published, a line
+ *   suggests the draft ("Send to Draft"); the person picks it.
+ * - **One message = one run** either way, with the live feedback of `LiveRun` (Starting…, its status and
+ *   what it is doing, the answer). To the published version a message is a `startRun` in a remembered
+ *   conversation (`Chat`). To the draft it is `startAgentTestRun` (`POST /v1/agents/{id}/test-runs`): a
+ *   test run on a snapshot of the draft as saved, after the pending autosave is written (section 3.3),
+ *   so the run uses what the person sees. That call takes a `thread_key`: a draft whose conversation
+ *   memory is on keeps one per draft conversation (`draft.<uuid>`), so it remembers earlier messages;
+ *   with memory off each message stands on its own, and the panel says so.
+ * - **A published version that does not remember the conversation** (`memory.conversation` off) gets
+ *   the same one-message-one-run conversation (`RunChat`), each message a `startRun` with no thread, and
+ *   says it does not remember earlier messages: the thread-keeping `Chat` would only be refused
+ *   (`agent.memory_off`), and Run is gone from the page for an agent without an input form.
+ * - **The composer repeats the target** ("To: Published v3" / "To: Draft"), and the draft's has its own
+ *   frame, never colour alone.
+ */
+import { useQueryClient } from "@tanstack/react-query";
+import { CircleCheck, FilePen, MessageSquarePlus, PencilLine } from "lucide-react";
+import { memo, useCallback, useId, useState, type ReactNode } from "react";
+import { asErrorBody, type ApiErrorBody } from "../../api/errors";
+import { newId } from "../../api/ids";
+import { RUN_POLL_MS } from "../../api/poll";
+import { useApi } from "../../api/react";
+import { topLevelRun } from "../../api/runs";
+import { Button } from "../../ds/components/button";
+import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import liveRunWords from "../../i18n/lazy/liveRun.json";
+import { LiveRunCard, RunStarting } from "../m09/LiveRun";
+import type { Agent } from "./agents";
+import { Chat, DRAFT_THREAD_PREFIX, type TurnsWait } from "./Chat";
+import { Composer } from "./Composer";
+import { RUN_INPUT_FIELD } from "./runInput";
+
+addCatalogue(liveRunWords);
+
+// The panel re-renders with each keystroke in Edit (the suggestion reads the draft's changes); the
+// published conversation does not, since its props do not change with it.
+const ChatView = memo(Chat);
+
+export type ChatTarget = "published" | "draft";
+
+const storageKey = (agentId: string) => `oaf.chatTarget.${agentId}`;
+
+/** The target this person last chose for this agent, if any. */
+export function rememberedTarget(agentId: string): ChatTarget | null {
+  try {
+    const value = window.localStorage.getItem(storageKey(agentId));
+    return value === "published" || value === "draft" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function remember(agentId: string, target: ChatTarget): void {
+  try {
+    window.localStorage.setItem(storageKey(agentId), target);
+  } catch {
+    // Private mode or a full store: the choice holds for this visit only.
+  }
+}
+
+export function ChatPanel({
+  agent,
+  canDraft,
+  suggestDraft,
+  flush,
+  noModel,
+  tools,
+  pollMs = RUN_POLL_MS,
+  openThreadId = null,
+  turnsWait,
+  publishedMemory,
+}: {
+  agent: Agent;
+  /** Whether the published version remembers the conversation; `undefined` while it is read. */
+  publishedMemory?: boolean;
+  /** This person may edit and test the agent: the draft is a target. */
+  canDraft: boolean;
+  /** Chat was entered from Edit with changes that are not published: suggest the draft. */
+  suggestDraft: boolean;
+  /** Writes the pending autosave, so a message to the draft runs what the person sees. */
+  flush(): Promise<void>;
+  /** The "no model" notice, shown above the draft's conversation. */
+  noModel: ReactNode;
+  /** Explain, and Run for an agent whose input is a form. */
+  tools: ReactNode;
+  pollMs?: number;
+  openThreadId?: string | null;
+  turnsWait?: TurnsWait;
+}) {
+  const t = useT();
+  const id = useId();
+  const version = agent.state === "published" ? (agent.current_version ?? null) : null;
+  const targets: ChatTarget[] = [...(version !== null ? (["published"] as const) : []), ...(canDraft ? (["draft"] as const) : [])];
+  // The run page's "Ask another question" names a published conversation (`?thread=`): open that one.
+  const [choice, setChoice] = useState<ChatTarget | null>(() => (openThreadId !== null ? "published" : rememberedTarget(agent.id)));
+  const target: ChatTarget = choice !== null && targets.includes(choice) ? choice : (targets[0] ?? "published");
+  const [draftShown, setDraftShown] = useState(target === "draft");
+  if (target === "draft" && !draftShown) setDraftShown(true);
+  const pick = (next: ChatTarget) => {
+    setChoice(next);
+    remember(agent.id, next);
+  };
+  const several = targets.length > 1;
+  const publishedLabel = version !== null ? t("agent_page.chat.target_published", { version }) : "";
+
+  return (
+    <div className="grid gap-3" data-chat-target={target}>
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("agents.page.chat")}>
+        {tools}
+      </div>
+      {several && (
+        <div role="radiogroup" aria-label={t("agent_page.chat.target_group")} className="oaf-segmented" data-testid="chat-target">
+          {targets.map((x) => {
+            // What each target is (the live version, the draft), as the status badges draw them.
+            const Icon = x === "published" ? CircleCheck : FilePen;
+            return (
+              <label key={x} className="oaf-segmented__item" data-checked={target === x ? "" : undefined}>
+                <input type="radio" className="oaf-segmented__input" name={`${id}-target`} value={x} checked={target === x} onChange={() => pick(x)} />
+                <Icon aria-hidden className="size-4" />
+                {x === "published" ? publishedLabel : t("agent_page.chat.target_draft")}
+              </label>
+            );
+          })}
+        </div>
+      )}
+      {several && suggestDraft && target === "published" && (
+        <p className="flex flex-wrap items-center gap-2 text-sm text-fg-muted" data-testid="suggest-draft">
+          <PencilLine aria-hidden className="size-4 shrink-0" />
+          <span className="min-w-0 flex-1">{t("agent_page.chat.suggest_draft")}</span>
+          <Button size="sm" variant="ghost" onClick={() => pick("draft")}>
+            {t("agent_page.chat.suggest_pick")}
+          </Button>
+        </p>
+      )}
+      {(version !== null || !canDraft) && (
+        <div hidden={target !== "published"} data-testid="chat-published">
+          {publishedMemory === false && version !== null ? (
+            <RunChat
+              agent={agent}
+              version={version}
+              remembers={false}
+              pollMs={pollMs}
+              context={several ? t("agent_page.chat.to_published", { version }) : undefined}
+            />
+          ) : (
+            <ChatView
+              agent={agent}
+              pollMs={pollMs}
+              openThreadId={openThreadId}
+              turnsWait={turnsWait}
+              context={several ? t("agent_page.chat.to_published", { version: version ?? "" }) : undefined}
+            />
+          )}
+        </div>
+      )}
+      {canDraft && draftShown && (
+        <div hidden={target !== "draft"} data-testid="chat-draft">
+          {!several && <p className="mb-3 text-sm text-fg-muted">{t("agent_page.chat.draft_only")}</p>}
+          <RunChat agent={agent} version={null} remembers={agent.memory?.conversation === true} flush={flush} pollMs={pollMs} notice={noModel} context={t("agent_page.chat.to_draft")} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface DraftTurn {
+  key: string;
+  question: string;
+  runId: string | null;
+  error: ApiErrorBody | null;
+  over: boolean;
+}
+
+/**
+ * A conversation of runs held on screen: each message one run, shown as it happens. To the draft
+ * (`version` null) a message is a test run of the draft as saved (`startAgentTestRun`), after the pending
+ * autosave; to a published version that does not remember, a `startRun` with no thread. The turns are
+ * this visit's (a draft changes between them, so an earlier answer is of an earlier draft); a draft that
+ * remembers the conversation is sent its thread, so the agent itself sees the earlier messages.
+ */
+export function RunChat({
+  agent,
+  version,
+  remembers,
+  flush,
+  pollMs = RUN_POLL_MS,
+  notice,
+  context,
+}: {
+  agent: Agent;
+  /** The published version a message runs, or `null` for the draft. */
+  version: number | null;
+  remembers: boolean;
+  flush?: () => Promise<void>;
+  pollMs?: number;
+  notice?: ReactNode;
+  context?: string;
+}) {
+  const t = useT();
+  const client = useApi();
+  const queryClient = useQueryClient();
+  const draft = version === null;
+  const [threadKey, setThreadKey] = useState(() => `${DRAFT_THREAD_PREFIX}${newId()}`);
+  const [turns, setTurns] = useState<DraftTurn[]>([]);
+  const [question, setQuestion] = useState("");
+  const [sending, setSending] = useState(false);
+  const busy = sending || turns.some((turn) => turn.runId !== null && !turn.over);
+  const update = (key: string, change: Partial<DraftTurn>) => setTurns((all) => all.map((turn) => (turn.key === key ? { ...turn, ...change } : turn)));
+  const settled = useCallback((key: string) => setTurns((all) => all.map((turn) => (turn.key === key ? { ...turn, over: true } : turn))), []);
+
+  const send = async () => {
+    const text = question;
+    if (busy || text.trim() === "") return;
+    const key = newId();
+    setSending(true);
+    setTurns((all) => [...all, { key, question: text, runId: null, error: null, over: false }]);
+    try {
+      let runId: string;
+      if (draft) {
+        // What the person sees is what runs: the change still waiting for its pause is written first.
+        await flush?.();
+        const { data, error } = await client.POST("/v1/agents/{agent_id}/test-runs", {
+          params: { path: { agent_id: agent.id } },
+          body: { input: { [RUN_INPUT_FIELD]: text }, ...(remembers ? { thread_key: threadKey } : {}) },
+        });
+        if (!data) throw error;
+        runId = data.run_id;
+      } else {
+        // One key per message, so a double press is one run (as Chat and Run do).
+        const { data, error } = await client.POST("/v1/runs", {
+          headers: { "Idempotency-Key": key },
+          body: topLevelRun({ definition: { kind: "agent", id: agent.id, version }, input: { [RUN_INPUT_FIELD]: text }, test: false }),
+        });
+        if (!data) throw error;
+        runId = data.id;
+      }
+      update(key, { runId });
+      // Words typed while it started are the next message, not something to throw away.
+      setQuestion((now) => (now === text ? "" : now));
+      void queryClient.invalidateQueries({ queryKey: ["runs"] });
+    } catch (thrown) {
+      update(key, { error: asErrorBody(thrown), over: true });
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const restart = () => {
+    setTurns([]);
+    setThreadKey(`${DRAFT_THREAD_PREFIX}${newId()}`);
+  };
+
+  return (
+    <section aria-label={draft ? t("agent_page.chat.draft_conversation") : t("agents.page.chat")} className="grid gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="min-w-0 flex-1 text-sm text-fg-muted" data-testid={draft ? "draft-memory" : "chat-memory"}>
+          {t(remembers ? "agent_page.chat.draft_memory_on" : "agent_page.chat.draft_memory_off")}
+        </p>
+        <Button variant="secondary" size="sm" disabled={busy || turns.length === 0} onClick={restart}>
+          <MessageSquarePlus aria-hidden />
+          {t("agents.chat.new_chat")}
+        </Button>
+      </div>
+      {notice}
+      <div className="rounded-lg border border-border bg-surface p-4">
+        {turns.length === 0 ? (
+          <p className="text-sm text-fg-muted">{draft ? t("agent_page.chat.draft_empty") : t("agent_page.chat.published_empty", { version })}</p>
+        ) : (
+          <ol aria-label={t("agents.chat.history")} className="grid gap-3">
+            {turns.map((turn) => (
+              <li key={turn.key} className="grid gap-2" data-testid={draft ? "draft-turn" : "chat-turn"}>
+                <div className="grid justify-items-end gap-0.5">
+                  <span className="text-xs font-medium text-fg-muted">{t("agents.chat.you")}</span>
+                  <p className="max-w-[85%] rounded-lg bg-surface-muted px-3 py-2 text-sm whitespace-pre-wrap text-fg">{turn.question}</p>
+                </div>
+                {turn.runId ? (
+                  <LiveRunCard runId={turn.runId} pollMs={pollMs} onSettled={() => settled(turn.key)} />
+                ) : turn.error ? (
+                  <ApiErrorMessage error={turn.error} />
+                ) : (
+                  <RunStarting />
+                )}
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+      <Composer
+        label={draft ? t("agent_page.chat.composer_label_draft", { name: agent.name }) : t("agent_page.chat.composer_label", { name: agent.name })}
+        value={question}
+        onChange={setQuestion}
+        onSend={() => void send()}
+        busy={busy}
+        sending={sending}
+        context={context}
+        draft={draft}
+        placeholder={draft ? t("agent_page.chat.draft_placeholder") : undefined}
+      />
+    </section>
+  );
+}
