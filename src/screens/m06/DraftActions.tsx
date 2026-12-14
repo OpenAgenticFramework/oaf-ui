@@ -2,12 +2,10 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * **Test and Publish on the agent page** (OpenAgenticFramework#643): a draft, or a published agent
- * whose next version differs from the live one, is tested and published from its own page, not only
- * from inside the builder.
+ * **Publish on the agent page** (OpenAgenticFramework#643): a draft, or a published agent whose next
+ * version differs from the live one, is published from its own page, not only from inside the builder.
+ * Testing the draft is the panel's Chat on Draft (slice C3c, decision 20), never a dialog here.
  *
- * - **Test** starts one test run of the draft as it stands (`startAgentTestRun`, no edit lock needed)
- *   and links to it; the run page shows its steps and output. The Tests tab keeps the full panel.
  * - **Publish** (`publishAgent`, `If-Match`) needs the caller's edit lock. While this person edits,
  *   it publishes under the lock they hold and gives it back after, as before. Otherwise it takes the
  *   lock, reads the draft fresh (its revision is what is published), publishes, and gives the lock
@@ -17,17 +15,13 @@
  * Loaded lazily from the profile (`check:bundle-size`), with the profile's words.
  */
 import { useQueryClient } from "@tanstack/react-query";
-import { FlaskConical, Play, Rocket } from "lucide-react";
+import { Rocket } from "lucide-react";
 import { useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
 import { Button } from "../../ds/components/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../ds/components/dialog";
-import { Field, Form } from "../../ds/components/form";
-import { Textarea } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
-import { Link } from "../../shell/router";
 import { agentKey, type Agent } from "./agents";
 import { profileKey } from "./profile";
 import { failingTestsOf, PublishDialog } from "./PublishDialog";
@@ -38,7 +32,6 @@ addCatalogue(agentTestsWords);
 
 export default function DraftActions({
   agent,
-  canTest,
   canPublish,
   holding,
   dirty,
@@ -47,7 +40,6 @@ export default function DraftActions({
   primary = false,
 }: {
   agent: Agent;
-  canTest: boolean;
   canPublish: boolean;
   /** This person holds the draft's edit lock (they chose Edit). */
   holding: boolean;
@@ -66,7 +58,6 @@ export default function DraftActions({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const [failing, setFailing] = useState<string[] | null>(null);
-  const [testing, setTesting] = useState(false);
   // The revision a failing-tests refusal was about: a reason given in the dialog publishes that
   // revision or nothing (a draft changed meanwhile is refused as stale, never published unseen).
   const [refusedAt, setRefusedAt] = useState<string | null>(null);
@@ -121,12 +112,6 @@ export default function DraftActions({
 
   return (
     <>
-      {canTest && (
-        <Button size="sm" variant="secondary" onClick={() => setTesting(true)}>
-          <FlaskConical aria-hidden />
-          {t("agents.tests.test")}
-        </Button>
-      )}
       {canPublish && (
         <Button size="sm" variant={primary || !holding ? "primary" : "secondary"} onClick={() => void publish()} disabled={busy || dirty}>
           <Rocket aria-hidden />
@@ -138,55 +123,7 @@ export default function DraftActions({
           <ApiErrorMessage error={error} />
         </div>
       )}
-      {testing && <TestDialog agent={agent} onClose={() => setTesting(false)} />}
       {failing !== null && <PublishDialog agentId={agent.id} failing={failing} onOverride={(reason) => publishWith(reason)} onClose={() => setFailing(null)} />}
     </>
-  );
-}
-
-/** One test run of the draft: a message in, a link to the run out. */
-function TestDialog({ agent, onClose }: { agent: Agent; onClose(): void }) {
-  const t = useT();
-  const client = useApi();
-  const [message, setMessage] = useState("");
-  const [tried, setTried] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ApiErrorBody | null>(null);
-  const [runId, setRunId] = useState<string | null>(null);
-  return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent>
-        <DialogTitle>{t("agents.tests.panel_title", { name: agent.name })}</DialogTitle>
-        <DialogDescription>{t("agents.tests.panel_body")}</DialogDescription>
-        <Form
-          onSubmit={(e) => {
-            e.preventDefault();
-            setTried(true);
-            if (message.trim() === "") return;
-            setBusy(true);
-            setError(null);
-            void client
-              .POST("/v1/agents/{agent_id}/test-runs", { params: { path: { agent_id: agent.id } }, body: { input: { message } } })
-              .then(({ data, error: refused }) => (data ? setRunId(data.run_id) : setError(asErrorBody(refused))))
-              .catch((thrown: unknown) => setError(asErrorBody(thrown)))
-              .finally(() => setBusy(false));
-          }}
-        >
-          <Field label={t("agents.tests.message")} error={tried && message.trim() === "" ? t("agents.tests.message_required") : undefined}>
-            {(p) => <Textarea {...p} rows={3} value={message} onChange={(e) => setMessage(e.target.value)} />}
-          </Field>
-          {error && <ApiErrorMessage error={error} />}
-          <Button type="submit" className="w-fit" disabled={busy}>
-            <Play aria-hidden />
-            {runId ? t("agents.tests.run_again") : t("agents.tests.run")}
-          </Button>
-        </Form>
-        {runId && (
-          <Link href={`/runs/${encodeURIComponent(runId)}`} className="w-fit font-medium text-accent underline underline-offset-4" data-testid="agent-test-run-link">
-            {t("workflows.test_run.open")}
-          </Link>
-        )}
-      </DialogContent>
-    </Dialog>
   );
 }
