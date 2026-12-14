@@ -29,6 +29,10 @@
  *   only when the person chose to run a saved test ("Run in Chat"). A draft run shows its steps in its turn
  *   (`DraftRunSteps`, compact), links to its page, and tells the diagram where it is (`trace`); one that is
  *   done can be kept as a saved test ("Save as test") by whoever may write tests.
+ * - **A run started with the input form is a turn here too** (decision 20: never in a modal). "Run with
+ *   the input form" closes its dialog once the run has an id and hands it over (`formRun`): the target
+ *   becomes the published version, and the run is a live turn above its conversation, what was sent as
+ *   the person's words, with the same compact steps, link and diagram path as a draft run.
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, FilePen, MessageSquarePlus, PencilLine, Save } from "lucide-react";
@@ -51,6 +55,7 @@ import { Chat, DRAFT_THREAD_PREFIX, type TurnsWait } from "./Chat";
 import { Composer } from "./Composer";
 import { DraftRunSteps } from "./DraftRunSteps";
 import { RUN_INPUT_FIELD } from "./runInput";
+import type { StartedRun } from "./RunAgent";
 import type { RunTraceStore } from "./runTrace";
 
 addCatalogue(liveRunWords);
@@ -62,6 +67,9 @@ export interface ChatRequest {
   send: boolean;
   at: number;
 }
+
+/** A run "Run with the input form" started, handed to Chat; new by its `at`. */
+export type FormRun = StartedRun & { at: number };
 
 /** Keeping a draft run as a saved test: the edit lock is taken first (`ensureLock`). */
 export interface SaveTest {
@@ -108,8 +116,11 @@ export function ChatPanel({
   request,
   trace,
   saveTest = null,
+  formRun,
 }: {
   agent: Agent;
+  /** A run the input form started: a turn of the published version. */
+  formRun?: FormRun;
   /** A request from Edit › Tests (slice C3c): Chat on Draft with a message ready. */
   request?: ChatRequest;
   /** Where the latest draft run is, for the diagram. */
@@ -151,6 +162,12 @@ export function ChatPanel({
     setSeenRequest(request.at);
     if (canDraft && choice !== "draft") pick("draft");
   }
+  // A run of the input form is the published version's: Chat shows that target, and keeps the run.
+  const [formRuns, setFormRuns] = useState<FormRun[]>([]);
+  if (formRun && !formRuns.some((r) => r.at === formRun.at)) {
+    setFormRuns([...formRuns, formRun]);
+    if (version !== null && choice !== "published") pick("published");
+  }
   const several = targets.length > 1;
   const publishedLabel = version !== null ? t("agent_page.chat.target_published", { version }) : "";
 
@@ -185,6 +202,7 @@ export function ChatPanel({
       )}
       {(version !== null || !canDraft) && (
         <div hidden={target !== "published"} data-testid="chat-published">
+          {formRuns.length > 0 && <FormRunTurns runs={formRuns} pollMs={pollMs} trace={trace} />}
           {publishedMemory === false && version !== null ? (
             <RunChat
               agent={agent}
@@ -456,5 +474,38 @@ function SaveRunAsTest({ agentId, runId, ensureLock }: { agentId: string; runId:
       </div>
       {error && <ApiErrorMessage error={error} />}
     </div>
+  );
+}
+
+/**
+ * The runs started with the input form, each a turn: what was sent (by field) as the person's words, and
+ * the run live with its compact steps and the way to its page. The latest one is the diagram's.
+ */
+function FormRunTurns({ runs, pollMs, trace }: { runs: FormRun[]; pollMs: number; trace?: RunTraceStore }) {
+  const t = useT();
+  const latest = runs.at(-1)?.at;
+  const progress = useCallback(
+    (at: number, run: Run, events: readonly RunEvent[]) => {
+      if (at === latest) trace?.set({ run, events });
+    },
+    [latest, trace],
+  );
+  return (
+    <ol aria-label={t("agent_page.chat.form_runs")} className="mb-3 grid gap-3 rounded-lg border border-border bg-surface p-4">
+      {runs.map((r) => (
+        <li key={r.at} className="grid gap-2" data-testid="form-run-turn">
+          <div className="grid justify-items-end gap-0.5">
+            <span className="text-xs font-medium text-fg-muted">{t("agent_page.chat.form_run_you")}</span>
+            <p className="max-w-[85%] rounded-lg bg-surface-muted px-3 py-2 text-sm whitespace-pre-wrap text-fg">{r.summary || t("agent_page.chat.form_run_no_input")}</p>
+          </div>
+          <LiveRunCard
+            runId={r.runId}
+            pollMs={pollMs}
+            onProgress={(run, events) => progress(r.at, run, events)}
+            steps={(run, events) => <DraftRunSteps run={run} events={events} pollMs={pollMs} />}
+          />
+        </li>
+      ))}
+    </ol>
   );
 }

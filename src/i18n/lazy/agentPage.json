@@ -138,7 +138,10 @@
         "steps_one": "{count} step",
         "steps_other": "{count} steps",
         "steps_all_one": "Show all {count} steps",
-        "steps_all_other": "Show all {count} steps"
+        "steps_all_other": "Show all {count} steps",
+        "form_runs": "Runs with the input form",
+        "form_run_you": "You, with the input form",
+        "form_run_no_input": "No input"
       },
       "unpublished_badge": "Unpublished changes"
     }
@@ -282,7 +285,10 @@
         "steps_one": "{count} paso",
         "steps_other": "{count} pasos",
         "steps_all_one": "Ver los {count} pasos",
-        "steps_all_other": "Ver los {count} pasos"
+        "steps_all_other": "Ver los {count} pasos",
+        "form_runs": "Ejecuciones con el formulario de entrada",
+        "form_run_you": "Tú, con el formulario de entrada",
+        "form_run_no_input": "Sin entrada"
       },
       "unpublished_badge": "Cambios sin publicar"
     }

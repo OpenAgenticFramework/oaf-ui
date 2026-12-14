@@ -20,11 +20,12 @@
  *
  * **The run is never silent** (proposal v1 sections 4.1–4.3). While `startRun` is out the button says
  * "Starting…" and the dialog shows the starting card (`RunStarting`: a clock, announced, and a "slower
- * than usual" line after 5 s). Once the run has an id the dialog **stays open on it**: its live status,
- * what it is doing, and its answer, read from the event stream (`LiveRunCard`). That follows section
- * 4.1 (a run is the first message of a conversation: the answer belongs where the question was asked)
- * rather than sending the person to the run page; the page is one link away. Closed early, the same
- * card stays on the profile, so the run is still in view.
+ * than usual" line after 5 s).
+ *
+ * **The dialog is only the form** (decision 20: a run is never shown in a modal). Once the run has an id
+ * the dialog closes. On the agent page the run is handed to the panel's Chat (`onStarted`), where it is a
+ * live turn of the published version beside the diagram it moves along. Without a page to take it, the
+ * run shows live beside the button (`LiveRunCard`), with the run page one link away.
  *
  * `inputSchema` comes from `declaredInput`: while input schemas are off every agent reads as declaring
  * none, so the Message is the only way to give it something to work on.
@@ -42,7 +43,7 @@ import { Field, Form } from "../../ds/components/form";
 import { Textarea } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { SchemaForm } from "../../ds/patterns/SchemaForm";
-import { fieldsOf, initialValues, readValues, type FieldProblem, type FieldValues, type JsonSchema } from "../../ds/patterns/schemaFormModel";
+import { fieldsOf, initialValues, readValues, type FieldProblem, type FieldValues, type JsonSchema, type SchemaField } from "../../ds/patterns/schemaFormModel";
 import { useT } from "../../i18n";
 import { LiveRunCard, RunStarting } from "../m09/LiveRun";
 import type { Agent } from "./agents";
@@ -52,12 +53,30 @@ import liveRunWords from "../../i18n/lazy/liveRun.json";
 
 addCatalogue(liveRunWords);
 
+/** A run the dialog started, for the page to show: its id, and what was sent, in words. */
+export interface StartedRun {
+  runId: string;
+  /** One line per field given ("Topic: Licensing"), the message itself, or "" for no input. */
+  summary: string;
+}
+
+/** The input as the person gave it: each field by its label, or the message itself. */
+export function inputSummary(input: Record<string, unknown> | undefined, fields: readonly SchemaField[]): string {
+  if (input === undefined) return "";
+  const entries = Object.entries(input);
+  if (fields.length === 0 && entries.length === 1 && entries[0][0] === RUN_INPUT_FIELD && typeof entries[0][1] === "string") return entries[0][1];
+  return entries
+    .map(([name, value]) => `${fields.find((f) => f.name === name)?.label || name}: ${typeof value === "string" ? value : JSON.stringify(value)}`)
+    .join("\n");
+}
+
 export function RunAgent({
   agent,
   version,
   inputSchema,
   ready = true,
   label,
+  onStarted,
 }: {
   agent: Agent;
   version: number;
@@ -66,6 +85,8 @@ export function RunAgent({
   ready?: boolean;
   /** The button's words when "Run" alone would not say enough (the agent page: "Run with the input form"). */
   label?: string;
+  /** The page shows the run (the agent page: in Chat); without it, the run shows beside the button. */
+  onStarted?: (run: StartedRun) => void;
 }) {
   const t = useT();
   const client = useApi();
@@ -100,8 +121,11 @@ export function RunAgent({
         setError(asErrorBody(refused));
         return false;
       }
-      setStarted(run.id);
       attempt.current = null;
+      // The form's work is done: the dialog closes and the run is shown where it is read (decision 20).
+      setOpen(false);
+      if (onStarted) onStarted({ runId: run.id, summary: inputSummary(input, fields) });
+      else setStarted(run.id);
       // The runs list and the agent's Runs tab show it from now on.
       void queryClient.invalidateQueries({ queryKey: ["runs"] });
       return true;
@@ -142,7 +166,7 @@ export function RunAgent({
         <Play aria-hidden />
         {label ?? t("agents.profile.run")}
       </Button>
-      {/* Closed while (or after) it ran: the run stays in view on the profile, live. */}
+      {/* No page to take it: the run shows here, live. */}
       {started && !open && (
         <div data-testid="run-started" className="order-last basis-full">
           <LiveRunCard runId={started} />
@@ -167,31 +191,22 @@ export function RunAgent({
             >
               {fields.length === 0 ? (
                 <Field label={t("agents.profile.run_message")} description={message.trim() === "" ? t("agents.profile.run_no_input") : undefined}>
-                  {(p) => <Textarea {...p} rows={3} value={message} disabled={busy || started !== null} onChange={(e) => setMessage(e.target.value)} />}
+                  {(p) => <Textarea {...p} rows={3} value={message} disabled={busy} onChange={(e) => setMessage(e.target.value)} />}
                 </Field>
               ) : (
-                <SchemaForm fields={fields} values={values} problems={problems} onChange={setValues} disabled={busy || started !== null} />
+                <SchemaForm fields={fields} values={values} problems={problems} onChange={setValues} disabled={busy} />
               )}
             </Form>
             {error && <ApiErrorMessage error={error} />}
             {busy && <RunStarting />}
-            {started && <LiveRunCard runId={started} />}
             <DialogFooter>
-              {started ? (
-                <Button variant="secondary" onClick={() => setOpen(false)}>
-                  {t("ds.close")}
-                </Button>
-              ) : (
-                <>
-                  <Button variant="secondary" onClick={() => setOpen(false)} disabled={busy}>
-                    {t("ds.cancel")}
-                  </Button>
-                  <Button type="submit" form="run-agent-form" disabled={busy} aria-busy={busy}>
-                    <Play aria-hidden />
-                    {busy ? t("runs.live.starting") : t("agents.profile.run_start")}
-                  </Button>
-                </>
-              )}
+              <Button variant="secondary" onClick={() => setOpen(false)} disabled={busy}>
+                {t("ds.cancel")}
+              </Button>
+              <Button type="submit" form="run-agent-form" disabled={busy} aria-busy={busy}>
+                <Play aria-hidden />
+                {busy ? t("runs.live.starting") : t("agents.profile.run_start")}
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>

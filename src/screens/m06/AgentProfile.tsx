@@ -79,7 +79,7 @@ import { creativityValid, maxTokensValid } from "./modelSettings";
 import { useEditLock } from "./editLock";
 import { CONFIRM_CODES, LOCK_CODES, editsSince, nextEdits, useAutosave, withEdits, type Edits, type SaveStatus, type WriteOutcome } from "./autosave";
 import { ConflictNotice, KeptEdits, SaveIndicator } from "./SaveState";
-import { ChatPanel, type ChatRequest } from "./ChatPanel";
+import { ChatPanel, type ChatRequest, type FormRun } from "./ChatPanel";
 import { createRunTraceStore } from "./runTrace";
 import { useNeedsYou } from "./needsYou";
 import { fieldsOf } from "../../ds/patterns/schemaFormModel";
@@ -299,6 +299,8 @@ export default function AgentProfile({
   const [chatRequest, setChatRequest] = useState<ChatRequest | undefined>(undefined);
   /** The latest draft run, from Chat to the diagram (only the diagram re-renders with its events). */
   const [runTrace] = useState(createRunTraceStore);
+  /** The latest run "Run with the input form" started: Chat shows it as a turn (decision 20). */
+  const [formRunStarted, setFormRunStarted] = useState<FormRun | undefined>(undefined);
   /** Chat was entered from Edit: with unpublished changes, it suggests the Draft target (decision 15). */
   const [fromEdit, setFromEdit] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -676,6 +678,7 @@ export default function AgentProfile({
       ready={version.isSuccess}
       inputSchema={inputSchema}
       label={canvas ? t("agent_page.run_with_form") : undefined}
+      onStarted={canvas ? (started) => setFormRunStarted((last) => ({ ...started, at: (last?.at ?? 0) + 1 })) : undefined}
     />
   );
 
@@ -793,6 +796,7 @@ export default function AgentProfile({
             turnsWait={turnsWait}
             publishedMemory={version.isSuccess ? version.data.definition.memory?.conversation === true : undefined}
             request={chatRequest}
+            formRun={formRunStarted}
             trace={runTrace}
             // Saving a run as a test writes the draft's tests: as the Tests section allows it.
             saveTest={canType && canEdit && agent.state === "draft" ? { ensureLock: takeLock } : null}

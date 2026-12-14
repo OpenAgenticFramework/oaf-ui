@@ -10,6 +10,9 @@
  * On the agent page (slice C3b) one message in Chat is one run, so the button is only there for an
  * agent with an input form, as "Run with the input form". The free-text dialog is still `RunAgent`'s
  * own (the builder's page offers it), so those cases render `RunAgent` by itself.
+ *
+ * The dialog is only the form (decision 20): once the run has an id it closes, and the run shows live
+ * beside the button, or, on the agent page, as a turn of the published version in Chat.
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -53,8 +56,9 @@ test("an_agent_with_no_declared_input_offers_a_message_and_sends_it_as_the_runs_
   expect(fake.requestsTo("/v1/runs", "POST")).toHaveLength(0);
   await user.type(within(dialog).getByLabelText("Message"), "https://news.ycombinator.com");
   await user.click(within(dialog).getByRole("button", { name: "Start the run" }));
-  // The dialog stays on the run: its live status, then its answer, where the question was asked.
-  const live = await within(dialog).findByTestId("live-run");
+  // The dialog is only the form: it closes, and the run shows live beside the button, to its answer.
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  const live = within(await screen.findByTestId("run-started")).getByTestId("live-run");
   await waitFor(() => expect(live.querySelector("[data-run-status]")?.getAttribute("data-run-status")).toBe("succeeded"), { timeout: 8000 });
   expect(within(live).getByText("Done")).toBeVisible();
   expect(within(live).getByTestId("run-answer")).toHaveTextContent(FAKE_RUN_ANSWER);
@@ -67,11 +71,6 @@ test("an_agent_with_no_declared_input_offers_a_message_and_sends_it_as_the_runs_
   expect(start.headers.get("idempotency-key")).toBeTruthy();
   const link = within(live).getByRole("link", { name: "Open the run" });
   expect(link.getAttribute("href")).toMatch(/^\/runs\/run_/);
-  // Closed, the run stays in view beside the button.
-  // The footer's Close (the dialog's own × is named the same).
-  await user.click(within(dialog).getAllByRole("button", { name: "Close" }).at(-1)!);
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  expect(within(await screen.findByTestId("run-started")).getByRole("link", { name: "Open the run" })).toHaveAttribute("href", link.getAttribute("href"));
 }, 15_000);
 
 test("while_the_start_is_out_the_dialog_says_starting_and_announces_it", async () => {
@@ -95,9 +94,10 @@ test("while_the_start_is_out_the_dialog_says_starting_and_announces_it", async (
   expect(starting).toHaveTextContent("Starting…");
   await waitFor(() => expect(within(starting).getByTestId("run-announce")).toHaveTextContent("Run started"));
   release();
-  // The id came back: the starting card gives way to the run itself.
-  const live = await within(dialog).findByTestId("live-run");
-  expect(within(dialog).queryByTestId("run-starting")).toBeNull();
+  // The id came back: the dialog closes and the run itself shows beside the button.
+  const live = within(await screen.findByTestId("run-started")).getByTestId("live-run");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByTestId("run-starting")).toBeNull();
   await waitFor(() => expect(live.querySelector("[data-run-status]")?.getAttribute("data-run-status")).toBe("succeeded"));
   // Read from the event stream, not by polling the list every second.
   expect(fake.requestsTo(`${live.getAttribute("data-run-id") ? `/v1/runs/${live.getAttribute("data-run-id")}/events/stream` : ""}`).length).toBeGreaterThanOrEqual(1);
@@ -116,7 +116,7 @@ test("an_empty_message_says_the_agent_runs_with_no_input_and_sends_none", async 
   expect(field).not.toHaveAccessibleDescription("Empty, the agent runs with no input.");
   await user.clear(field);
   await user.click(within(dialog).getByRole("button", { name: "Start the run" }));
-  expect(await within(dialog).findByTestId("live-run")).toBeVisible();
+  expect(within(await screen.findByTestId("run-started")).getByTestId("live-run")).toBeVisible();
   const [start] = fake.requestsTo("/v1/runs", "POST");
   expect(start.body).toEqual({ definition: { kind: "agent", id: agent.id, version: 1 }, test: false });
 });
@@ -136,9 +136,42 @@ test("a_declared_input_is_a_form_that_refuses_to_start_until_its_required_fields
   await user.type(within(dialog).getByLabelText("Topic (required)"), "Licensing");
   await user.type(within(dialog).getByLabelText("How many"), "4");
   await user.click(within(dialog).getByRole("button", { name: "Start the run" }));
-  expect(await within(dialog).findByTestId("live-run")).toBeVisible();
-  const [start] = fake.requestsTo("/v1/runs", "POST");
+  const [start] = await waitFor(() => {
+    const sent = fake.requestsTo("/v1/runs", "POST");
+    expect(sent).toHaveLength(1);
+    return sent;
+  });
   expect(start.body).toMatchObject({ definition: { kind: "agent", id: agent.id, version: 1 }, input: { topic: "Licensing", count: 4 } });
+  // Decision 20: the dialog closes, and the run is a turn of the published version in Chat, what was
+  // sent as the person's words, live with its steps and the way to its page; the diagram follows it.
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  const turn = await screen.findByTestId("form-run-turn");
+  expect(within(screen.getByRole("list", { name: "Runs with the input form" })).getByTestId("form-run-turn")).toBe(turn);
+  expect(screen.getByTestId("chat-published")).toBeVisible();
+  expect(turn).toHaveTextContent("You, with the input form");
+  expect(turn).toHaveTextContent(/Topic: Licensing\s*How many: 4/);
+  const live = within(turn).getByTestId("live-run");
+  await waitFor(() => expect(live).toHaveAttribute("aria-busy", "false"));
+  expect(within(live).getByTestId("run-answer")).toHaveTextContent(FAKE_RUN_ANSWER);
+  expect(within(live).getByRole("link", { name: "Open the run" })).toHaveAttribute("href", `/runs/${live.getAttribute("data-run-id")}`);
+  expect(document.querySelector('.oaf-ad__line[data-run="run"]')).not.toBeNull();
+  // Not beside the button as well: one place for each thing.
+  expect(screen.queryByTestId("run-started")).toBeNull();
+});
+
+test("a_form_run_shows_its_steps_compact_in_its_chat_turn", async () => {
+  const fake = new FakeApi();
+  fake.runOutcome = "tools";
+  const agent = fake.publishAgent({ name: "Feed reader", inputSchema: FEED });
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  const user = userEvent.setup();
+  await user.click(await runButton("Run with the input form"));
+  const dialog = await screen.findByRole("dialog", { name: "Run Feed reader" });
+  await user.type(within(dialog).getByLabelText("Topic (required)"), "Licensing");
+  await user.click(within(dialog).getByRole("button", { name: "Start the run" }));
+  const turn = await screen.findByTestId("form-run-turn");
+  await waitFor(() => expect(within(turn).getByTestId("live-run")).toHaveAttribute("aria-busy", "false"));
+  expect(within(within(turn).getByTestId("draft-steps")).getAllByTestId("draft-step")).toHaveLength(5);
 });
 
 test("the_services_refusal_of_an_input_is_shown_in_the_form_by_its_message_key", async () => {
