@@ -19,7 +19,7 @@
  * reader or a keyboard, and a picture of squares does not. The `otpauth://` link is offered too, for
  * an authenticator that registers the scheme.
  */
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ME_KEY, useApi, useMe } from "../../api/react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -42,18 +42,25 @@ interface Enrolment {
 }
 
 /**
- * `onEnrolled` replaces recording step 2, for the one caller that enrols after setup is finished:
- * operator recovery, where the step is long done and there is nothing to record.
+ * `onEnrolled` replaces recording step 2, for the callers that enrol after setup is finished:
+ * operator recovery, where the step is long done and there is nothing to record, and the account
+ * and workspace screens of oaf-ui#56.
+ *
+ * `note` replaces the line under the heading that says the step cannot be skipped. That sentence is
+ * about the **installation operator** (design 6.1), so a caller enrolling somebody else has to be
+ * able to say something true instead — `null` for an account screen where enrolment is a choice, or
+ * the workspace's own reason where it is not. Left out, the operator's sentence stands, which is
+ * what the wizard wants.
  */
-export default function TwoFactorStep({ onEnrolled }: { onEnrolled?: () => void } = {}) {
+export default function TwoFactorStep({ onEnrolled, note }: { onEnrolled?: () => void; note?: ReactNode } = {}) {
   const me = useMe();
-  if (onEnrolled) return <Enrol onEnrolled={onEnrolled} />;
+  if (onEnrolled) return <Enrol onEnrolled={onEnrolled} note={note} />;
   // Already enrolled while step 2 is still pending — a reload between confirming the code and the
   // step being recorded. There is nothing to enrol: `startTwoFactorEnrollment` would be refused
   // `auth.two_factor_already_enrolled`, and asking for another code would be asking twice for work
   // that is done. So the step is recorded instead, and nothing is created a second time.
   if (me.two_factor_enrolled) return <AlreadyEnrolled />;
-  return <Enrol />;
+  return <Enrol note={note} />;
 }
 
 function AlreadyEnrolled() {
@@ -75,7 +82,7 @@ function AlreadyEnrolled() {
   );
 }
 
-function Enrol({ onEnrolled }: { onEnrolled?: () => void }) {
+function Enrol({ onEnrolled, note }: { onEnrolled?: () => void; note?: ReactNode }) {
   const t = useT();
   const client = useApi();
   const me = useMe();
@@ -133,7 +140,7 @@ function Enrol({ onEnrolled }: { onEnrolled?: () => void }) {
     <>
       <h2 className="text-lg font-semibold">{t("setup.two_factor.title")}</h2>
       <p className="text-sm text-fg-muted">{t("setup.two_factor.body")}</p>
-      <p className="text-sm text-fg-muted">{t("setup.two_factor.required")}</p>
+      {note === undefined ? <p className="text-sm text-fg-muted">{t("setup.two_factor.required")}</p> : note}
       {error && <ApiErrorMessage error={error} />}
       {enrolment === null ? (
         !error && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>

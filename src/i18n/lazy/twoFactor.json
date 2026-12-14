@@ -1,0 +1,68 @@
+{
+  "en": {
+    "two_factor": {
+      "title": "Two-factor verification",
+      "on": "Two-factor verification is on for your account.",
+      "off": "Two-factor verification is off for your account.",
+      "add_body": "Add a code from an authenticator app to your sign-in, so a password on its own is not enough.",
+      "add": "Set up two-factor verification",
+      "added": "Two-factor verification is on for your account from now on.",
+      "remove_title": "Remove two-factor verification",
+      "remove_body": "Your password alone will be enough to sign in. Type a current code to confirm it is you.",
+      "remove_code": "Code from the app",
+      "remove_submit": "Remove two-factor verification",
+      "removed": "Two-factor verification is removed from your account.",
+      "kept_workspace": "This workspace asks every member to use two-factor verification, so you cannot remove it. An owner can change that in workspace settings.",
+      "kept_operator": "The operator of this server must always use two-factor verification, so it cannot be removed.",
+      "back": "Back to your account",
+      "required": {
+        "title": "Set up two-factor verification",
+        "body": "This workspace asks every member to use two-factor verification. Set it up to carry on; there is nothing else you can do here until you do.",
+        "other_sessions": "When you finish, you are signed out on your other devices in workspaces that ask for two-factor verification. This device stays signed in.",
+        "logout": "Log out instead"
+      },
+      "workspace": {
+        "title": "Two-factor verification",
+        "toggle": "Require two-factor for all members",
+        "state_on": "Required",
+        "state_off": "Not required",
+        "note": "Nobody is signed out when you turn this on. Each member is asked to set it up the next time they sign in.",
+        "owner_only": "Only an owner can change this."
+      },
+      "remove_code_hint": "The 6-digit code from your authenticator app."
+    }
+  },
+  "es": {
+    "two_factor": {
+      "title": "Verificación en dos pasos",
+      "on": "Tu cuenta tiene activada la verificación en dos pasos.",
+      "off": "Tu cuenta no tiene la verificación en dos pasos.",
+      "add_body": "Añade a tu inicio de sesión un código de una app de autenticación, para que la contraseña sola no baste.",
+      "add": "Configurar la verificación en dos pasos",
+      "added": "Desde ahora tu cuenta usa la verificación en dos pasos.",
+      "remove_title": "Quitar la verificación en dos pasos",
+      "remove_body": "Bastará con tu contraseña para iniciar sesión. Escribe un código actual para confirmar que eres tú.",
+      "remove_code": "Código de la app",
+      "remove_submit": "Quitar la verificación en dos pasos",
+      "removed": "Se quitó la verificación en dos pasos de tu cuenta.",
+      "kept_workspace": "Este espacio de trabajo pide a cada miembro usar la verificación en dos pasos, así que no puedes quitarla. Una persona propietaria puede cambiarlo en los ajustes del espacio de trabajo.",
+      "kept_operator": "La persona que opera este servidor debe usar siempre la verificación en dos pasos, así que no se puede quitar.",
+      "back": "Volver a tu cuenta",
+      "required": {
+        "title": "Configura la verificación en dos pasos",
+        "body": "Este espacio de trabajo pide a cada miembro usar la verificación en dos pasos. Configúrala para continuar; hasta entonces no puedes hacer nada más aquí.",
+        "other_sessions": "Al terminar, se cierra tu sesión en tus otros dispositivos en los espacios de trabajo que piden la verificación en dos pasos. En este dispositivo tu sesión sigue abierta.",
+        "logout": "Cerrar sesión"
+      },
+      "workspace": {
+        "title": "Verificación en dos pasos",
+        "toggle": "Exigir la verificación en dos pasos a todos los miembros",
+        "state_on": "Obligatoria",
+        "state_off": "No obligatoria",
+        "note": "Al activarlo no se cierra la sesión de nadie. A cada miembro se le pide configurarla la próxima vez que inicie sesión.",
+        "owner_only": "Solo una persona propietaria puede cambiar esto."
+      },
+      "remove_code_hint": "El código de 6 dígitos de tu app de autenticación."
+    }
+  }
+}

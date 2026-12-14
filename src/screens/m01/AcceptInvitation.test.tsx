@@ -91,3 +91,13 @@ test("an invite that was taken back says so", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent("This invitation is not valid.");
   await waitFor(() => expect(screen.queryByRole("button", { name: "Open workspace" })).toBeNull());
 });
+
+test("joining a workspace that requires two-factor says where to set it up", async () => {
+  const fake = withInvite("pending");
+  const user = await join(fake);
+  const open = await screen.findByRole("button", { name: "Open workspace" });
+  fake.failNext("POST", "/v1/auth/switch", 403, "auth.two_factor_enrolment_required");
+  await user.click(open);
+
+  expect(await screen.findByRole("link", { name: "Set it up, then switch again" })).toHaveAttribute("href", "/account/two-factor");
+});

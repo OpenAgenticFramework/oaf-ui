@@ -10,7 +10,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Check, Languages, LogOut, Menu as MenuIcon, Monitor, Moon, Sun, UserRound } from "lucide-react";
 import { Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { asErrorBody } from "../api/errors";
 import { ME_KEY, useApi, useMemberships, useSession, useSessionHolder, type Me } from "../api/react";
+import { ENROLMENT_REQUIRED } from "../api/session";
 import { Button } from "../ds/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../ds/components/dialog";
 import { Field, Form } from "../ds/components/form";
@@ -27,6 +29,7 @@ import { lazyRoute } from "../lazyRoute";
 import { mayInvite } from "../screens/settings/mayInvite";
 import { activeItem, navGroups } from "./nav";
 import { Link, navigate, usePath } from "./router";
+import { SetUpTwoFactor } from "./SetUpTwoFactor";
 
 export function AppShell(props: { children: ReactNode }) {
   const t = useT();
@@ -178,7 +181,15 @@ function WorkspaceSwitcher() {
         value={me.membership_id}
         onValueChange={(id) => {
           if (id === CREATE_WORKSPACE) return setCreating(true);
-          void switchTenant(id).catch(() => toast({ title: t("shell.switch_failed"), tone: "danger" }));
+          void switchTenant(id).catch((thrown: unknown) =>
+            toast({
+              title: t("shell.switch_failed"),
+              tone: "danger",
+              // The other workspace requires two-factor. This one goes on working, so the person is
+              // told what to do and where, and is not moved.
+              body: asErrorBody(thrown).error.code === ENROLMENT_REQUIRED && <SetUpTwoFactor />,
+            }),
+          );
         }}
       >
         <SelectTrigger aria-label={t("shell.workspace")} className="h-8 max-w-[11rem] md:max-w-[16rem]">

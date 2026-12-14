@@ -122,13 +122,16 @@ test("a refused save keeps what was typed and shows the server's reason", async 
   expect(screen.queryByText("Saved")).toBeNull();
 });
 
-test("the account screen does not advertise two-factor, whose screens are deferred", async () => {
+test("the account screen links to two-factor verification and carries no control of its own", async () => {
   const fake = new FakeApi();
   await renderSignedIn(fake, () => <Profile />);
 
   await screen.findByLabelText("Your name");
-  // oaf-api#130 owns enrolment. Showing a control that cannot work is worse than showing none.
-  expect(screen.queryByText(/two-factor/i)).toBeNull();
+  expect(screen.getByRole("link", { name: "Two-factor verification" })).toHaveAttribute("href", "/account/two-factor");
+  // Enrolment and its removal are a screen of their own (oaf-ui#56), loaded with its address: a QR
+  // encoder is not something every first page load should carry.
+  expect(screen.queryByLabelText("Code from the app")).toBeNull();
+  expect(screen.queryByRole("button", { name: /two-factor/i })).toBeNull();
 });
 
 test("a saved language follows the server afterwards instead of being sent again", async () => {
