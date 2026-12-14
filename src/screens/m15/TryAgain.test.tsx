@@ -181,13 +181,38 @@ test("the workflow builder's Try again changes the workflow the build already ma
   expect(fake.requestsTo("/v1/assistant/conversations", "POST")[0].body).toEqual({ mode: "change_workflow", target_id: "wfl_built" });
 });
 
-test("a run that failed for another reason offers no Try again", async () => {
+test("a run that failed for another reason still offers Try again in a builder (OpenAgenticFramework#53)", async () => {
   const fake = builderFake();
   const conversation = fake.plantConversation({ turns: [["user", "Build me an agent"]] });
   fake.assistantRunFails(conversation.id, "platform.unavailable");
   await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={10} />);
   expect(await screen.findByText("The service is not available right now. Try again shortly.")).toBeVisible();
-  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  expect(await screen.findByRole("button", { name: "Try again" })).toBeVisible();
+});
+
+test("a run that failed with a code nobody lists offers Try again, and the box stays and goes on in a new conversation (OpenAgenticFramework#53)", async () => {
+  const fake = builderFake();
+  const conversation = fake.plantConversation({ turns: [["user", "Build me an agent"]] });
+  // What the issue saw: the box exited after an operation answered a code the kernel does not list.
+  fake.assistantRunFails(conversation.id, "box.operations_refused_unlisted");
+  const user = userEvent.setup();
+  window.history.pushState(null, "", `/agents/build/${conversation.id}`);
+  await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={10} />);
+  const stopped = await screen.findByTestId("assistant-stopped");
+  expect(within(stopped).getByText("The assistant stopped before it could finish.")).toBeVisible();
+  expect(within(stopped).getByRole("button", { name: "Try again" })).toBeVisible();
+
+  // The box is still there: what is written goes on in a new build conversation, and the page goes there.
+  const box = screen.getByLabelText("Message the assistant");
+  expect(box).toBeEnabled();
+  expect(screen.getByText("What you send now goes on in a new conversation about the same thing.")).toBeVisible();
+  await user.type(box, "Make it answer in Spanish too.");
+  await user.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(fake.requestsTo("/v1/assistant/conversations", "POST")).toHaveLength(1));
+  expect(fake.requestsTo("/v1/assistant/conversations", "POST")[0].body).toEqual({ mode: "build_agent" });
+  const next = fake.assistantConversations.at(-1)!;
+  await waitFor(() => expect(fake.requestsTo(`/v1/assistant/conversations/${next.id}/messages`, "POST")[0]?.body).toEqual({ text: "Make it answer in Spanish too." }));
+  await waitFor(() => expect(window.location.pathname).toBe(`/agents/build/${next.id}`));
 });
 
 test("a message not stored yet is shown after a reload, and dropped once it is stored (#704)", async () => {

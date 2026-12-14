@@ -13,6 +13,7 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 import { axe, openSection, settled } from "./helpers";
+import { startAgentBuild } from "./builder-helpers";
 
 const HARNESS = "/ds-gallery.html";
 const MODEL = (n: number) => `model-${n} (Anthropic)`;
@@ -48,13 +49,10 @@ async function goInApp(page: Page, path: string) {
   }, path);
 }
 
-/** Starts the agent builder from its own page, as a person would after changing the settings. */
+/** Starts the agent builder in the New agent modal (`/agents/build` opens it), as a person would after changing the settings. */
 async function build(page: Page) {
   await goInApp(page, "/agents/build");
-  const main = page.locator("#main");
-  await main.getByLabel("What should the agent do?").fill("Answer questions about our refund policy.");
-  await main.getByRole("button", { name: "Start building" }).click();
-  await expect(main.getByTestId("split-panes")).toBeVisible();
+  await startAgentBuild(page, "Answer questions about our refund policy.");
 }
 
 test("an owner changes the assistant's model, and the next assistant run uses it", async ({ page }) => {
@@ -75,7 +73,8 @@ test("an owner changes the new-agent model, and an agent the assistant creates c
   await save(page);
 
   await build(page);
-  await expect.poll(() => agentModel(page, "Answer questions about our refund policy")).toEqual(ref(3));
+  // The fake names the agent after the first message, which the New agent modal writes from the name and the description.
+  await expect.poll(() => agentModel(page, "Build an agent called “Refund answers”.\n\nAnswer questions about our refund policy".slice(0, 60))).toEqual(ref(3));
 });
 
 test("a member without provider.manage sees the values and no controls", async ({ page }) => {

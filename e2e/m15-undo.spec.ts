@@ -9,22 +9,21 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 import { AXE_SWEEP_BUDGET_MS, axe, inTheme, settled } from "./helpers";
+import { HARNESS, builderChat, builderPanel, startAgentBuild, visitNewAgent } from "./builder-helpers";
 
-const HARNESS = "/ds-gallery.html";
 const PLAIN = "Answer questions about our refund policy.";
 
-const main = (page: Page) => page.locator("#main");
-const pane = (page: Page, name: "chat" | "log" | "main") => main(page).locator(`[data-pane="${name}"]`);
-
+/** A build started in the New agent modal, its first request on screen, and its step history open. */
 async function buildAgent(page: Page, theme = "light") {
-  await page.goto(`${HARNESS}?screens&assistant=ready&onboarded&agent_builder&theme=${theme}&at=${encodeURIComponent("/agents/build")}`);
-  await main(page).getByLabel("What should the agent do?").fill(PLAIN);
-  await main(page).getByRole("button", { name: "Start building" }).click();
-  await expect(main(page).getByTestId("split-panes")).toBeVisible();
-  await expect(pane(page, "main").getByTestId("approval-card")).toBeVisible();
+  await visitNewAgent(page, `theme=${theme}`);
+  await startAgentBuild(page, PLAIN);
+  await expect(builderPanel(page).getByTestId("approval-card")).toBeVisible();
+  await builderPanel(page).getByTestId("builder-last-step").click();
+  await expect(steps(page)).toBeVisible();
 }
 
-const settingsChange = (page: Page) => pane(page, "log").getByTestId("builder-change").filter({ hasText: "Changed the agent's settings" });
+const steps = (page: Page) => page.getByRole("dialog", { name: "Step history" });
+const settingsChange = (page: Page) => steps(page).getByTestId("builder-change").filter({ hasText: "Changed the agent's settings" });
 
 test("undo_shows_changed_since_and_offers_to_ask", async ({ page }) => {
   await buildAgent(page);
@@ -39,12 +38,14 @@ test("undo_shows_changed_since_and_offers_to_ask", async ({ page }) => {
   // Nothing was written: the other person's edit stands.
   expect(await page.evaluate(() => (window as unknown as { __oafBuiltAgent(): { prompt: string } }).__oafBuiltAgent().prompt)).toBe("Bruno's own instructions.");
 
-  // The offer puts a message in the chat's box for the person to read and send; it is not sent.
+  // The offer closes the step history and puts a message in the chat's box for the person to read and
+  // send; it is not sent.
   await change.getByRole("button", { name: "Ask the assistant to change it" }).click();
-  const box = pane(page, "chat").getByLabel("Message the assistant");
+  await expect(steps(page)).toHaveCount(0);
+  const box = builderChat(page).getByLabel("Message the assistant");
   await expect(box).toBeFocused();
   await expect(box).toHaveValue(/can't be undone: "Changed the agent's settings"/);
-  await expect(pane(page, "chat").getByRole("list", { name: "Conversation with the assistant" })).not.toContainText("can't be undone");
+  await expect(builderChat(page).getByRole("list", { name: "Conversation with the assistant" })).not.toContainText("can't be undone");
 });
 
 test("an undoable change is undone, and the instructions go back", async ({ page }) => {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test } from "vitest";
 import { FAKE_ONBOARDING_QUESTIONS, FakeApi } from "../../api/fake";
@@ -650,6 +650,8 @@ for (const [level, open] of [
     // The builder reads more than this conversation as it mounts (the workspace's assistant
     // settings among them), so the first render can take longer than the default second on a
     // loaded runner.
+    // The steps are in the builder's step history, opened from its last-step line (redesign C4b).
+    fireEvent.click(await screen.findByTestId("builder-last-step", {}, { timeout: 10_000 }));
     await waitFor(() => expect(document.querySelector('[data-testid="builder-log-line"][data-tool="agents.create"]')).not.toBeNull(), { timeout: 10_000 });
     const step = document.querySelector<HTMLElement>('[data-testid="builder-log-line"][data-tool="agents.create"]')!;
     expect(step.querySelector("span")).toHaveTextContent("Created the agent");

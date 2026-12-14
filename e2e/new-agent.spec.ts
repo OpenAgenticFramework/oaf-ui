@@ -47,7 +47,7 @@ test("with the assistant, the description is the builder's first message and the
   const main = page.locator("#main");
   await expect(main).toContainText("Build an agent called “Refund answers”.");
   await expect(main).toContainText("Answer questions about our refund policy.");
-  await expect(main.locator('[data-pane="main"]').getByTestId("approval-card")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("builder-canvas").getByTestId("approval-card")).toBeVisible({ timeout: 30_000 });
 });
 
 test("blank creates the draft on the workspace's default model and opens it on Edit", async ({ page }) => {

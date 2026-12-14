@@ -1,0 +1,196 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * The agent builder as a canvas page (redesign slice C4b): the draft's diagram and one right panel
+ * (Assistant · Edit) whose head is the page header; Publish asks the assistant, so it comes back as an
+ * approval card; the next steps when the assistant is done; ⋯ with Edit by hand, History and Delete
+ * draft; and `/agents/build` opening the New agent modal.
+ */
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, expect, test, vi } from "vitest";
+import { FakeApi } from "../../api/fake";
+import { ShellRoutes } from "../../App";
+import { renderSignedIn } from "../harness";
+import AgentBuilder from "./AgentBuilder";
+import { forgetUnstored } from "./assistant";
+
+vi.setConfig({ testTimeout: 30_000 });
+
+afterEach(() => {
+  forgetUnstored();
+  window.history.pushState(null, "", "/");
+});
+
+async function post(fake: FakeApi, path: string, body: unknown) {
+  const r = await fake.fetch(`${fake.baseUrl}${path}`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${fake.mintToken()}`, "content-type": "application/json", "idempotency-key": crypto.randomUUID() },
+    body: JSON.stringify(body),
+  });
+  return (await r.json()) as { id: string; run_id: string };
+}
+
+/** A build the assistant has done: the agent made, and the requests it made answered elsewhere. */
+async function builtAndQuiet(sentence = "Answer questions about our refund policy.") {
+  const fake = new FakeApi();
+  fake.makeAssistantReady();
+  fake.enableAgentAssistant();
+  const conversation = await post(fake, "/v1/assistant/conversations", { mode: "build_agent" });
+  await post(fake, `/v1/assistant/conversations/${conversation.id}/messages`, { text: sentence });
+  for (const action of fake.pendingActions) Object.assign(action, { status: "cancelled" });
+  const agentId = fake.agentAssistant.changes.find((c) => c.conversation_id === conversation.id && c.operation_id === "createAgent")!.target_id;
+  return { fake, conversation, agentId };
+}
+
+test("the canvas: the draft's diagram, and one panel whose head names the agent, its state and Publish", async () => {
+  const { fake, conversation } = await builtAndQuiet();
+  await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={20} pendingPollMs={20} />);
+  const heading = await screen.findByRole("heading", { level: 1, name: /Answer questions about our refund policy/ }, { timeout: 5_000 });
+  expect(heading).toBeVisible();
+  const panel = screen.getByRole("region", { name: "Builder panel" });
+  expect(within(panel).getByText("Draft")).toBeVisible();
+  expect(within(panel).getByRole("tab", { name: "Assistant" })).toHaveAttribute("aria-selected", "true");
+  expect(within(panel).getByRole("tab", { name: "Edit" })).toBeVisible();
+  // The diagram, read from the draft the assistant wrote.
+  expect(await screen.findByRole("region", { name: /diagram/i })).toBeVisible();
+  expect(await screen.findByTestId("builder-publish")).toBeEnabled();
+  // Nothing waits: no "Needs you".
+  expect(screen.queryByTestId("needs-you")).toBeNull();
+});
+
+test("Publish asks the assistant through the chat, so publishing comes back as its approval card", async () => {
+  const { fake, conversation } = await builtAndQuiet();
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={20} pendingPollMs={20} />);
+  await user.click(await screen.findByTestId("builder-publish", {}, { timeout: 5_000 }));
+  await waitFor(() => expect(fake.requestsTo(`/v1/assistant/conversations/${conversation.id}/messages`, "POST").at(-1)?.body).toEqual({ text: "Please publish this agent." }));
+  // Nothing was published from the page itself.
+  expect(fake.requests.filter((r) => r.method === "POST" && /\/publish$/.test(r.path))).toEqual([]);
+  // The message is in the conversation, as the person's own.
+  expect(await screen.findByText("Please publish this agent.")).toBeVisible();
+});
+
+test("while a request waits the head says Needs you and Publish steps aside for the card's Approve", async () => {
+  const fake = new FakeApi();
+  fake.makeAssistantReady();
+  fake.enableAgentAssistant();
+  const conversation = await post(fake, "/v1/assistant/conversations", { mode: "build_agent" });
+  await post(fake, `/v1/assistant/conversations/${conversation.id}/messages`, { text: "Answer questions about our refund policy." });
+  await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={20} pendingPollMs={20} />);
+  const card = await screen.findByTestId("approval-card", {}, { timeout: 5_000 });
+  expect(screen.getByTestId("needs-you")).toHaveTextContent("Needs you");
+  expect(screen.queryByTestId("builder-publish")).toBeNull();
+  // The card's Approve is the one primary on the page.
+  expect(within(card).getByRole("button", { name: "Approve" })).toBeEnabled();
+  // Inline, in the conversation.
+  expect(screen.getAllByRole("region", { name: "Conversation with the assistant" })[0]).toContainElement(card);
+});
+
+test("when the assistant is done: Try it opens the agent's chat on the draft, Publish asks, Keep building goes back to the box; never Run", async () => {
+  const { fake, conversation, agentId } = await builtAndQuiet();
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={20} pendingPollMs={20} />);
+  const next = await screen.findByTestId("builder-next-steps", {}, { timeout: 5_000 });
+  expect(within(next).getByRole("link", { name: "Try it" })).toHaveAttribute("href", `/agents/${agentId}?tab=chat`);
+  expect(within(next).getByRole("button", { name: "Publish" })).toBeVisible();
+  expect(within(next).queryByRole("button", { name: /Run/ })).toBeNull();
+  expect(within(next).queryByRole("link", { name: /Run/ })).toBeNull();
+  await user.click(within(next).getByRole("button", { name: "Keep building" }));
+  await waitFor(() => expect(screen.getByLabelText("Message the assistant")).toHaveFocus());
+  expect(screen.queryByTestId("builder-next-steps")).toBeNull();
+});
+
+test("the last step opens the step history, with every step and the changes", async () => {
+  const { fake, conversation } = await builtAndQuiet();
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={20} pendingPollMs={20} />);
+  const last = await screen.findByTestId("builder-last-step", {}, { timeout: 5_000 });
+  expect(last).toHaveTextContent(/^Last step: /);
+  await user.click(last);
+  const dialog = await screen.findByRole("dialog", { name: "Step history" });
+  expect(within(dialog).getAllByTestId("builder-log-line").length).toBeGreaterThan(1);
+  expect(within(dialog).getAllByText("Created the agent")[0]).toBeVisible();
+});
+
+test("⋯ offers Edit by hand (the agent page on Edit), History and Delete draft", async () => {
+  const { fake, conversation, agentId } = await builtAndQuiet();
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={20} pendingPollMs={20} />);
+  await screen.findByTestId("builder-publish", {}, { timeout: 5_000 });
+  await user.click(screen.getByRole("button", { name: "More actions" }));
+  expect(await screen.findByRole("menuitem", { name: "History" })).toBeVisible();
+  expect(screen.getByRole("menuitem", { name: "Delete draft" })).toBeVisible();
+  await user.click(screen.getByRole("menuitem", { name: "Edit by hand" }));
+  await waitFor(() => expect(`${window.location.pathname}${window.location.search}`).toBe(`/agents/${agentId}?tab=edit`));
+});
+
+test("Edit links to the agent page's Edit, and a node of the diagram opens Edit on itself", async () => {
+  const { fake, conversation, agentId } = await builtAndQuiet();
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={20} pendingPollMs={20} />);
+  await screen.findByTestId("builder-publish", {}, { timeout: 5_000 });
+  await user.click(screen.getByRole("tab", { name: "Edit" }));
+  const edit = screen.getByRole("tabpanel", { name: "Edit" });
+  expect(within(edit).getByRole("link", { name: "Edit by hand" })).toHaveAttribute("href", `/agents/${agentId}?tab=edit`);
+
+  await user.click(screen.getByRole("tab", { name: "Assistant" }));
+  const diagram = await screen.findByRole("region", { name: /diagram/i });
+  await user.click(within(diagram).getAllByRole("button")[0]);
+  expect(screen.getByRole("tab", { name: "Edit" })).toHaveAttribute("aria-selected", "true");
+  const details = await screen.findByTestId("node-details");
+  expect(within(details).getByRole("link", { name: "Change this by hand" })).toHaveAttribute("href", `/agents/${agentId}?tab=edit`);
+});
+
+test("History lists this agent's conversations with the assistant, read-only, and opens one", async () => {
+  const { fake, conversation, agentId } = await builtAndQuiet();
+  // A later change conversation about the same agent, and a build of another agent.
+  const change = await post(fake, "/v1/assistant/conversations", { mode: "change_agent", target_id: agentId });
+  const other = await post(fake, "/v1/assistant/conversations", { mode: "build_agent" });
+  await post(fake, `/v1/assistant/conversations/${other.id}/messages`, { text: "Sort the invoices by date." });
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={20} pendingPollMs={20} />);
+  await screen.findByTestId("builder-publish", {}, { timeout: 5_000 });
+  await user.click(screen.getByRole("button", { name: "More actions" }));
+  await user.click(await screen.findByRole("menuitem", { name: "History" }));
+  const dialog = await screen.findByRole("dialog", { name: "Builder history" });
+  await waitFor(() => expect(within(dialog).getAllByTestId("builder-history-row")).toHaveLength(2));
+  const rows = within(dialog).getAllByTestId("builder-history-row");
+  expect(rows.map((r) => r.dataset.conversation).sort()).toEqual([conversation.id, change.id].sort());
+  expect(within(rows.find((r) => r.dataset.conversation === conversation.id)!).getByText("This conversation")).toBeVisible();
+  // Nothing in it changes anything: the only controls are the ways to open a conversation and to close.
+  const changeRow = rows.find((r) => r.dataset.conversation === change.id)!;
+  expect(within(changeRow).getByText(/^Change · /)).toBeVisible();
+  await user.click(within(changeRow).getByRole("link", { name: /^Open the conversation of / }));
+  await waitFor(() => expect(window.location.pathname).toBe(`/agents/build/${change.id}`));
+});
+
+test("before the assistant has made an agent, History lists the person's agent builds", async () => {
+  const fake = new FakeApi();
+  fake.makeAssistantReady();
+  fake.enableAgentAssistant();
+  const earlier = await post(fake, "/v1/assistant/conversations", { mode: "build_agent" });
+  const conversation = await post(fake, "/v1/assistant/conversations", { mode: "build_agent" });
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={20} pendingPollMs={20} />);
+  await screen.findByTestId("builder-empty");
+  await user.click(screen.getByRole("button", { name: "More actions" }));
+  await user.click(await screen.findByRole("menuitem", { name: "History" }));
+  const dialog = await screen.findByRole("dialog", { name: "Builder history" });
+  await waitFor(() => expect(within(dialog).getAllByTestId("builder-history-row").map((r) => r.dataset.conversation)).toEqual([conversation.id, earlier.id]));
+  // No agent yet: nothing to edit or delete.
+  await user.keyboard("{Escape}");
+  await user.click(screen.getByRole("button", { name: "More actions" }));
+  expect(await screen.findByRole("menuitem", { name: "History" })).toBeVisible();
+  expect(screen.queryByRole("menuitem", { name: "Edit by hand" })).toBeNull();
+  expect(screen.queryByRole("menuitem", { name: "Delete draft" })).toBeNull();
+});
+
+test("/agents/build opens the New agent modal, keeping what the address carried", async () => {
+  const fake = new FakeApi();
+  fake.makeAssistantReady();
+  window.history.pushState(null, "", "/agents/build?description=Refunds");
+  await renderSignedIn(fake, () => <ShellRoutes path="/agents/build" />);
+  await waitFor(() => expect(`${window.location.pathname}${window.location.search}`).toBe("/agents?new=1&description=Refunds"));
+});

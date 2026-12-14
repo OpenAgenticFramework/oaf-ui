@@ -105,7 +105,6 @@ const AcceptInvitation = lazyRoute(() => import("./screens/m01/AcceptInvitation"
 const TrustPolicy = lazyRoute(() => import("./screens/operator/TrustPolicy"));
 // The agent builder's split view (oaf-ui#20) loads when first opened, like the workflow builder.
 const AgentBuilder = lazyRoute(loadAgentBuilder);
-const AgentBuildStart = lazyRoute(() => loadAgentBuilder().then((m) => ({ default: m.AgentBuildStart })));
 const WorkflowBuildStart = lazyRoute(() => loadWorkflowBuilder().then((m) => ({ default: m.WorkflowBuildStart })));
 
 /**
@@ -435,8 +434,9 @@ function SignedInPage({ path }: { path: string }) {
   const exportingAgent = /^\/agents\/export\/([^/]+)$/.exec(path);
   if (exportingAgent) return <ExportScreen area="agents" preselect={decodeURIComponent(exportingAgent[1])} />;
   // The agent builder (Phase 3 Task 8c): before the profile's pattern, which would read "build" as
-  // an agent id.
-  if (path === "/agents/build") return <AgentBuildStart />;
+  // an agent id. Its start form is retired (redesign C4b): an agent starts in the New agent modal, so
+  // `/agents/build` opens it, keeping whatever the address carried.
+  if (path === "/agents/build") return <ToNewAgent />;
   const buildingAgent = /^\/agents\/build\/([^/]+)$/.exec(path);
   if (buildingAgent) return <AgentBuilder key={buildingAgent[1]} conversationId={decodeURIComponent(buildingAgent[1])} />;
   const agent = /^\/agents\/([^/]+)$/.exec(path);
@@ -500,4 +500,15 @@ function SignedInPage({ path }: { path: string }) {
   // person's entries falls through to.
   if (item.id === "home") return <Home />;
   return <PlaceholderPage id={item.id} />;
+}
+
+/** `/agents/build`, the builder's retired start form: the New agent modal (`/agents?new=1`), the rest of the query kept. */
+function ToNewAgent() {
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    query.delete("new");
+    const rest = query.toString();
+    redirect(`/agents?new=1${rest ? `&${rest}` : ""}`);
+  }, []);
+  return null;
 }
