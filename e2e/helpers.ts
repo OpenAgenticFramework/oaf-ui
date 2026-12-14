@@ -86,6 +86,41 @@ export async function inTheme(page: Page, theme: "light" | "dark"): Promise<void
 }
 
 /**
+ * The agent page since it became a canvas with one right panel (slice C3a): the former profile tabs
+ * (Configuration, AI & Tools, Memory, Triggers & API, Tests) are sections of the panel's Edit tab, and
+ * Unpublish, Copy, Delete and Export are in the panel head's ⋯ menu. These are the e2e twins of
+ * `src/screens/m06/agentPageTest.ts`.
+ *
+ * Opens a tab of the panel (Chat, Edit, Runs, Versions) or a section of the Edit tab, choosing Edit
+ * first when the section's tab is not on screen.
+ */
+export async function openSection(page: Page, name: string): Promise<void> {
+  const tab = page.getByRole("tab", { name, exact: true });
+  if ((await tab.count()) === 0) await page.getByRole("tab", { name: "Edit", exact: true }).click();
+  await tab.click();
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+}
+
+/** Chooses an action of the ⋯ menu ("Copy", "Unpublish", "Delete", "Export"). */
+export async function chooseAction(page: Page, name: string): Promise<void> {
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name, exact: true }).click();
+}
+
+/** The ⋯ menu's actions, read by opening it and closing it again; none when the page has no menu. */
+export async function menuActions(page: Page): Promise<string[]> {
+  const more = page.getByRole("button", { name: "More actions" });
+  if ((await more.count()) === 0) return [];
+  await more.click();
+  const items = page.getByRole("menuitem");
+  await expect(items.first()).toBeVisible();
+  const names = (await items.allTextContents()).map((n) => n.trim());
+  await page.keyboard.press("Escape");
+  await expect(items).toHaveCount(0);
+  return names;
+}
+
+/**
  * `inTheme` for a screen drawn **before the person's stored theme is known**: signed out, the setup
  * wizard, an approval link, the gate that refuses the first read.
  *

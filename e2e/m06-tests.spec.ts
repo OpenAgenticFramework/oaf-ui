@@ -9,7 +9,7 @@
  * whose reviewer assertion is unavailable.
  */
 import { expect, test, type Page } from "@playwright/test";
-import { axe, AXE_SWEEP_BUDGET_MS, inTheme, settled } from "./helpers";
+import { axe, AXE_SWEEP_BUDGET_MS, inTheme, openSection, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
 
@@ -21,13 +21,13 @@ async function openTests(page: Page, query = "&theme=light") {
   // Opening a draft takes no lock (oaf-ui#112): Edit takes it.
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(page.getByText(/You're editing this draft/)).toBeVisible();
-  await page.getByRole("tab", { name: "Tests" }).click();
+  await openSection(page, "Tests");
 }
 
 test("test_panel_streams_steps_and_saves_example", async ({ page }) => {
   test.setTimeout(60_000);
   await openTests(page);
-  await page.getByRole("tabpanel").getByRole("button", { name: "Test", exact: true }).click();
+  await page.getByRole("tabpanel", { name: "Tests" }).getByRole("button", { name: "Test", exact: true }).click();
   const panel = page.getByRole("dialog", { name: "Test Tested bot" });
   await panel.getByLabel("Message").fill("Where is my order?");
   await panel.getByRole("button", { name: "Run" }).click();
@@ -52,7 +52,8 @@ test("publish_blocked_then_override_with_reason", async ({ page }) => {
   await dialog.getByLabel("Why publish anyway?").fill("Greeting copy changes next week.");
   await dialog.getByRole("button", { name: "Publish anyway" }).click();
   await expect(dialog).toBeHidden();
-  // Published, the edit ended: its next version is offered (OpenAgenticFramework#597).
+  // Published, the edit ended and the panel is back on Chat: the next version is offered under Edit (OpenAgenticFramework#597).
+  await openSection(page, "Edit");
   await expect(page.getByRole("button", { name: "Edit next version" })).toBeVisible();
   const override = await page.evaluate(() => (window as unknown as { __oafPublishOverride(): { reason: string; failing: string[] } }).__oafPublishOverride());
   expect(override.reason).toBe("Greeting copy changes next week.");
@@ -80,7 +81,7 @@ test("test_tests_panel_passes_axe_and_the_keyboard", async ({ page }) => {
     expect(await axe(page, "[role=dialog]"), `${theme} test editor`).toEqual([]);
     await page.keyboard.press("Escape");
 
-    await page.getByRole("tabpanel").getByRole("button", { name: "Test", exact: true }).click();
+    await page.getByRole("tabpanel", { name: "Tests" }).getByRole("button", { name: "Test", exact: true }).click();
     const panel = page.getByRole("dialog", { name: "Test Tested bot" });
     await panel.getByLabel("Message").fill("Hi");
     await panel.getByRole("button", { name: "Run" }).click();
@@ -98,7 +99,7 @@ test("test_tests_panel_passes_axe_and_the_keyboard", async ({ page }) => {
 
   // Keyboard: the test panel opens, runs and closes without a pointer.
   await openTests(page);
-  await page.getByRole("tabpanel").getByRole("button", { name: "Test", exact: true }).focus();
+  await page.getByRole("tabpanel", { name: "Tests" }).getByRole("button", { name: "Test", exact: true }).focus();
   await page.keyboard.press("Enter");
   const panel = page.getByRole("dialog", { name: "Test Tested bot" });
   await expect(panel).toBeVisible();

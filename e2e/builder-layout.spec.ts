@@ -26,13 +26,17 @@ async function shot(page: Page, info: TestInfo, name: string) {
   await info.attach(name, { path, contentType: "image/png" });
 }
 
-/** Nothing on the page is wider than the screen, and no visible button's text spills out of it. */
+/**
+ * Nothing on the page is wider than the screen, and no visible button's text spills out of it. The agent
+ * panel's tabs are left out: below ~1100 px they are icons only and their words are visually hidden on
+ * purpose (the same in every language), which reads as text outside the button.
+ */
 async function nothingSpills(page: Page, where: string) {
   const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(sideways, `${where}: page scrolls sideways`).toBeLessThanOrEqual(0);
   const spilled = await main(page).evaluate((root) =>
     [...root.querySelectorAll("button")]
-      .filter((b) => b.offsetParent !== null && (b.scrollHeight > b.clientHeight + 1 || b.scrollWidth > b.clientWidth + 1))
+      .filter((b) => b.offsetParent !== null && !b.classList.contains("oaf-panel-tab") && (b.scrollHeight > b.clientHeight + 1 || b.scrollWidth > b.clientWidth + 1))
       .map((b) => b.textContent?.trim()),
   );
   expect(spilled, `${where}: button text outside its button`).toEqual([]);
@@ -130,20 +134,37 @@ test("workflow builder: the diagram is readable at 1920, 1366 and 1024", async (
   }
 });
 
-test("agent page in Spanish: the action row wraps as groups, Delete never alone on its line", async ({ page }, info) => {
+test("agent page in Spanish: the panel head and the action row fit the panel, and Delete is in the ⋯ menu", async ({ page }, info) => {
   for (const width of [1854, 1366, 1024]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto(`${HARNESS}?screens&path=${encodeURIComponent("/agents/agt_1")}&theme=light&chat_agent&lang=es`);
-    const row = main(page).getByRole("group", { name: "Acciones del agente" });
-    const remove = row.getByRole("button", { name: "Eliminar" });
+    const panel = page.getByRole("region", { name: "Panel del agente" });
+    await expect(panel).toBeVisible();
+    const box = (await panel.boundingBox())!;
+    // Every control of the head (⋯, wide, close) is whole inside the panel, whatever the words' length.
+    // "Wide" is left out by the panel itself when the screen is narrow, so it is checked where it is drawn.
+    for (const name of ["Más acciones", "Panel ancho", "Cerrar panel"]) {
+      const control = panel.getByRole("button", { name });
+      if (name === "Panel ancho" && !(await control.isVisible())) continue;
+      await expect(control, `${name} at ${width}`).toBeVisible();
+      const at = (await control.boundingBox())!;
+      expect(at.x, `${name} left at ${width}`).toBeGreaterThanOrEqual(box.x - 1);
+      expect(at.x + at.width, `${name} right at ${width}`).toBeLessThanOrEqual(box.x + box.width + 1);
+    }
+    // Delete is no longer a button of the action row: it is the ⋯ menu's, and the menu fits the viewport.
+    await panel.getByRole("button", { name: "Más acciones" }).click();
+    const remove = page.getByRole("menuitem", { name: "Eliminar" });
     await expect(remove).toBeVisible();
-    const rows = await row.evaluate((el) => {
-      const buttons = [...el.querySelectorAll("button")].filter((b) => b.offsetParent !== null);
-      const top = (b: Element) => Math.round(b.getBoundingClientRect().top);
-      const remove = buttons.find((b) => b.textContent?.trim() === "Eliminar")!;
-      return { tops: buttons.map(top), sharing: buttons.filter((b) => Math.abs(top(b) - top(remove)) < 8).length };
-    });
-    expect(rows.sharing, `Delete alone at ${width}: ${rows.tops}`).toBeGreaterThan(1);
+    const at = (await remove.boundingBox())!;
+    expect(at.x + at.width, `menu right at ${width}`).toBeLessThanOrEqual(width);
+    await page.keyboard.press("Escape");
+    // The Edit tab's action row stays inside the panel.
+    await panel.getByRole("tab", { name: "Editar", exact: true }).click();
+    const row = panel.getByRole("group", { name: "Acciones del agente" });
+    await expect(row).toBeVisible();
+    await expect(row.getByRole("button", { name: "Eliminar" })).toHaveCount(0);
+    const spill = await row.evaluate((el, edge) => [...el.querySelectorAll("button")].filter((b) => b.offsetParent !== null).map((b) => b.getBoundingClientRect().right - edge), box.x + box.width);
+    expect(Math.max(...spill), `action row spills at ${width}`).toBeLessThanOrEqual(1);
     await nothingSpills(page, `agent page ${width}`);
     await shot(page, info, `agent-page-es-${width}`);
   }
