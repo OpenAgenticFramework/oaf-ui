@@ -412,6 +412,9 @@ test("in the chat, flipping the switch beside Send changes what the next turn do
 // ---- OpenAgenticFramework#624: the agent's panel is held while the assistant works on it --------
 
 test("while a turn runs the agent's panel is held, its approval card stays usable, and it frees after", async ({ page }) => {
+  // The "filled in" line fades in with each re-read. One arriving after `settled` was checked for contrast
+  // at the start of its fade.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await visit(page);
   await build(page, PLAIN);
   const busy = pane(page, "main").getByTestId("busy-panel");
@@ -435,7 +438,7 @@ test("while a turn runs the agent's panel is held, its approval card stays usabl
   await expect(busy).toHaveAttribute("data-busy", "no");
   await expect(pane(page, "main").getByTestId("busy-status")).toHaveCount(0);
   expect(await field.evaluate((el) => el.closest("[inert]") !== null)).toBe(false);
-  // The publish's own re-read: the profile shows it, and its "filled in" line fades in with it.
+  // The publish's own re-read: the profile shows it.
   await expect(busy.getByText("Published", { exact: true }).first()).toBeVisible();
   await settled(page);
   expect(await axe(page, "#main")).toEqual([]);
