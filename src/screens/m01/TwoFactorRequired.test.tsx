@@ -124,6 +124,8 @@ test("a refused switch leaves the person in the workspace they are in, and says 
   expect(screen.getByRole("navigation", { name: "Main" })).toBeVisible();
   expect(fake.me.membership_id).toBe("mem_1");
 
+  // The open menu blocks the page behind it until it has finished closing.
+  await waitFor(() => expect(document.body.style.pointerEvents).not.toBe("none"));
   await user.click(link);
   await screen.findByText("JBSWY3DPEHPK3PXP");
   expect(window.location.pathname).toBe("/account/two-factor");
