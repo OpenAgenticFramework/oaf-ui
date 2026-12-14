@@ -14,6 +14,7 @@ import { afterEach, expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
+import { openSection } from "./agentPageTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
@@ -37,7 +38,7 @@ async function save(user: ReturnType<typeof userEvent.setup>, fake: FakeApi, age
 }
 
 async function openAiTab(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole("tab", { name: "AI & Tools" }));
+  await openSection(user, "AI & Tools");
   await screen.findByRole("heading", { name: "Limits" });
 }
 
@@ -71,7 +72,7 @@ test("specialisation_stays_read_only_because_the_draft_change_does_not_take_it",
   version.definition.configuration.specialisation = "Billing";
   version.definition.configuration.purpose = "Frozen purpose";
   await renderSignedIn(fake, () => <AgentProfile agentId={published.id} {...FAST} />);
-  await userEvent.setup().click(await screen.findByRole("tab", { name: "Configuration" }));
+  await openSection(userEvent.setup(), "Configuration");
 
   expect(await screen.findByText("Billing")).toBeVisible();
   // The purpose is a field now, so the version's copy of it is not shown a second time beside it.

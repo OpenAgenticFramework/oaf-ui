@@ -18,6 +18,7 @@ import AgentProfile from "../m06/AgentProfile";
 import TryAgent from "../m06/TryAgent";
 import Workspace from "../settings/Workspace";
 import { byName } from "./modelOptions";
+import { openSection } from "../m06/agentPageTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
@@ -97,7 +98,7 @@ test("an agent's AI & Tools tab lists providers and models by name", async () =>
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} lockRenewMs={40} lockPollMs={25} pollMs={5} />);
   await user.click(await screen.findByRole("button", { name: "Edit" }));
   await screen.findByText(/You're editing this draft/);
-  await user.click(screen.getByRole("tab", { name: "AI & Tools" }));
+  await openSection(user, "AI & Tools");
   expect(await options(user, await screen.findByRole("combobox", { name: "Provider" }))).toEqual(["Acme", "zulu"]);
   await user.click(screen.getByRole("combobox", { name: "Provider" }));
   await user.click(await screen.findByRole("option", { name: "zulu" }));

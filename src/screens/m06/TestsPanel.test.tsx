@@ -15,6 +15,7 @@ import { assertionProblems, assertionsOf, draftOf } from "./AssertionEditor";
 import { failingTestsOf } from "./PublishDialog";
 import { TestsPanel } from "./AgentTestsPanel";
 import { TESTS_TAB } from "./TestsPanel";
+import { openSection } from "./agentPageTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
@@ -25,7 +26,7 @@ const FAST_TESTS = { ...TESTS_TAB, render: (p: Parameters<typeof TESTS_TAB.rende
 async function openTests(fake: FakeApi, agentId: string) {
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <AgentProfile agentId={agentId} {...FAST} extraTabs={[FAST_TESTS]} />);
-  await user.click(await screen.findByRole("tab", { name: "Tests" }));
+  await openSection(user, "Tests");
   return user;
 }
 
@@ -41,7 +42,7 @@ test("test_panel_streams_steps_and_saves_the_run_as_a_test", async () => {
   const user = await openTests(fake, agent.id);
   await editing();
 
-  await user.click(within(screen.getByRole("tabpanel")).getByRole("button", { name: "Test" }));
+  await user.click(within(screen.getByRole("tabpanel", { name: "Tests" })).getByRole("button", { name: "Test" }));
   const panel = await screen.findByRole("dialog", { name: "Test Triage bot" });
   await user.type(within(panel).getByLabelText("Message"), "Where is my order?");
   await user.click(within(panel).getByRole("button", { name: "Run" }));
@@ -69,7 +70,7 @@ test("an_example_can_be_picked_instead_of_typed", async () => {
   fake.plantAgentTest(agent.id, { name: "Refund", input: { message: "I want a refund" }, assertions: [{ type: "contains", path: "answer", text: "refund", case_sensitive: false }] });
   const user = await openTests(fake, agent.id);
   await editing();
-  await user.click(within(screen.getByRole("tabpanel")).getByRole("button", { name: "Test" }));
+  await user.click(within(screen.getByRole("tabpanel", { name: "Tests" })).getByRole("button", { name: "Test" }));
   const panel = await screen.findByRole("dialog");
   await user.click(within(panel).getByRole("combobox", { name: "Pick an example" }));
   await user.click(await screen.findByRole("option", { name: "Refund" }));
@@ -84,7 +85,7 @@ test("save_as_test_is_not_offered_without_the_lock", async () => {
   const user = await openTests(fake, agent.id);
   await screen.findByText(/Bruno Díaz is editing/);
   expect(screen.queryByRole("button", { name: "New test" })).toBeNull();
-  await user.click(within(screen.getByRole("tabpanel")).getByRole("button", { name: "Test" }));
+  await user.click(within(screen.getByRole("tabpanel", { name: "Tests" })).getByRole("button", { name: "Test" }));
   const panel = await screen.findByRole("dialog");
   await user.type(within(panel).getByLabelText("Message"), "Hi");
   await user.click(within(panel).getByRole("button", { name: "Run" }));
@@ -118,7 +119,8 @@ test("publish_blocked_then_override_with_reason", async () => {
   expect(publishes[1].body).toEqual({ override_failing_tests: { reason: "Greeting copy is changing next week." } });
   expect(fake.lastPublishOverride).toEqual({ reason: "Greeting copy is changing next week.", failing: [testId] });
   expect(agent.state).toBe("published");
-  // Published, the lock given back: the next version is offered, not a read-only dead end (#597).
+  // Published, the lock given back: the next version is offered on Edit, not a read-only dead end (#597).
+  await user.click(await screen.findByRole("tab", { name: "Edit" }));
   expect(await screen.findByRole("button", { name: "Edit next version" })).toBeVisible();
 }, 20_000);
 
@@ -275,11 +277,13 @@ test("tests_are_run_only_with_agent_test", async () => {
   fake.me.role = "viewer";
   const agent = fake.publishAgent({ name: "Triage bot" });
   fake.plantAgentTest(agent.id, { name: "Echoes", input: { message: "ping" }, assertions: [{ type: "contains", path: "answer", text: "ping", case_sensitive: false }] });
-  await openTests(fake, agent.id);
-  expect(await screen.findByText("Echoes")).toBeVisible();
+  // A viewer has no Edit tab, and so no Tests section, Test or Run tests (decision 15).
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} extraTabs={[FAST_TESTS]} />);
+  await screen.findByRole("tab", { name: "Chat" });
+  expect(screen.queryByRole("tab", { name: "Edit" })).toBeNull();
+  expect(screen.queryByText("Echoes")).toBeNull();
   expect(screen.queryByRole("button", { name: "Test" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Run tests" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Edit Echoes" })).toBeNull();
 });
 
 test("assertion_drafts_round_trip_and_bad_json_is_a_problem", () => {

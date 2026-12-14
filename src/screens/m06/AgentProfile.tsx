@@ -28,9 +28,9 @@
  * The draft's values are one set across every tab (`draft.ts`), so a save is one write whatever
  * tabs were touched, and only the fields that changed are sent.
  */
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Check, FilePen, Pencil, Save, TriangleAlert } from "lucide-react";
-import { Suspense, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, Check, FilePen, Pencil, PencilLine, Save, TriangleAlert } from "lucide-react";
+import { memo, Suspense, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { hasUnpublishedChanges } from "../../api/liveVersion";
@@ -50,7 +50,12 @@ import { AgentRunsTab } from "./AgentRunsTab";
 import { agentKey, declaredInput, type Agent } from "./agents";
 import { AgentStateBadge } from "./AgentsList";
 import { AiAndToolsTab } from "./AiAndToolsTab";
-import { useMemberNames } from "./catalogue";
+import { useMemberNames, usePublishedAgents, useTools } from "./catalogue";
+import { AgentCanvasPage, tabFromUrl, type PanelTabId } from "./AgentCanvasPage";
+import { agentDiagram } from "./agentDiagramModel";
+import { AgentMenu } from "./AgentMenu";
+import { useAgentTriggers, useEntryPermissions } from "./entryPoints";
+import type { RibbonFlag } from "../../ds/components/ribbon";
 import { Chat, type TurnsWait } from "./Chat";
 import { ConfigurationTab } from "./ConfigurationTab";
 import {
@@ -87,7 +92,7 @@ import {
   TechnicalLevelContext,
 } from "./profile";
 import { ExplainButton } from "../m15/ExplainPanel";
-import { KnowledgeSection } from "./KnowledgeSection";
+import { KnowledgeSection, knowledgeKey, type AgentKnowledge } from "./KnowledgeSection";
 import { MemoryTab } from "./NotesPanel";
 import { useAgentVersion } from "./agentVersion";
 import { lazyRoute } from "../../lazyRoute";
@@ -99,6 +104,12 @@ const ChangeWithAssistantButton = lazyRoute(() => import("../m15/ChangeWithAssis
 const DraftActions = lazyRoute(() => import("./DraftActions"));
 // Export this one agent (oaf-ui#73): a link to the export screen, with the words it needs.
 const ExportOne = lazyRoute(() => import("../portability/ExportOne"));
+
+// The agent page keeps every panel tab mounted (LAYOUT.md): these do not re-render with each keystroke
+// in the Edit tab, since their props do not change with it.
+const ChatView = memo(Chat);
+const RunsView = memo(AgentRunsTab);
+const VersionsView = memo(VersionsPanel);
 
 interface Loaded {
   agent: Agent;
@@ -215,6 +226,26 @@ export default function AgentProfile({
   // keys), so the save gate judges the agent on exactly the facts the person is shown.
   const gitConnections = useGitConnections();
   const engineList = useEngines();
+  // What the agent page's diagram reads besides the agent (slice C3a): the tool catalogue for each tool's
+  // effect, the published agents for the sub-agents' names, the triggers, and the knowledge (under the
+  // key the Edit tab's section reads and refreshes). Not in the builder.
+  const canvas = !liveFill;
+  const toolCatalogue = useTools(canvas && (agent?.tools.length ?? 0) > 0);
+  const childAgents = usePublishedAgents(canvas && (agent?.child_agents.length ?? 0) > 0);
+  const entry = useEntryPermissions();
+  const triggers = useAgentTriggers(agentId, canvas && entry.read && agent !== undefined);
+  const knowledgeRead = useQuery<AgentKnowledge>({
+    queryKey: knowledgeKey(agentId),
+    retry: false,
+    queryFn: canvas
+      ? async () => {
+          const { data, error } = await client.GET("/v1/agents/{agent_id}/knowledge", { params: { path: { agent_id: agentId } } });
+          if (!data) throw error;
+          return data;
+        }
+      : skipToken,
+  });
+  const [tabRequest, setTabRequest] = useState<{ tab: PanelTabId; at: number } | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
@@ -343,9 +374,225 @@ export default function AgentProfile({
     ...extraTabs,
   ];
 
+  const noModel = !published && !agent.model && (
+    // OpenAgenticFramework#573: an agent with no model cannot answer, and publish refuses it. Said
+    // before the person presses Publish, not only as the refusal after it.
+    <p role="status" data-testid="agent-no-model" className="inline-flex items-start gap-1.5 rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-fg">
+      <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" />
+      {t("agents.profile.no_model_warning")}
+    </p>
+  );
+  const discardedNotice = discarded && (
+    <p role="alert" className="rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-fg">
+      {t("agents.profile.changes_discarded")}
+    </p>
+  );
+  const lockNotices = (
+    <>
+      {lock.state.kind === "read_only" && (
+        <div className="grid gap-2" data-testid="agent-lock">
+          {lock.state.free ? (
+            // Information only: Edit is in the action row (#597).
+            <p role="status" className="rounded-md border border-border bg-surface px-4 py-3 text-sm">
+              {t(
+                published
+                  ? "agents.profile.viewing_published"
+                  : lock.state.viewing
+                    ? "agents.profile.viewing"
+                    : "agents.profile.lock_free",
+              )}
+            </p>
+          ) : (
+            <EditLockBanner
+              holder={holderName ?? t("agents.profile.another_member")}
+              canTakeOver={canTakeOver}
+              onTakeOver={() => void lock.takeOver()}
+            />
+          )}
+          {lock.state.error && <ApiErrorMessage error={lock.state.error} />}
+          {lock.takeOverError && <ApiErrorMessage error={lock.takeOverError} />}
+        </div>
+      )}
+      {editable && (
+        <div className="flex flex-wrap items-center gap-3">
+          <p role="status" data-testid="agent-lock" className="flex-1 text-sm text-fg-muted">
+            {t("agents.profile.you_are_editing")}
+          </p>
+          {/* Done gives the draft back; with unsaved changes, save first so nothing is dropped. */}
+          <Button size="sm" variant="secondary" onClick={() => lock.release()} disabled={busy || dirty}>
+            <Check aria-hidden />
+            {t("agents.profile.done_editing")}
+          </Button>
+        </div>
+      )}
+    </>
+  );
+  const editButton = offerEdit && (
+    <Button size="sm" variant="secondary" onClick={() => void lock.edit()}>
+      <Pencil aria-hidden />
+      {t(published ? "agents.profile.edit_next_version" : "agents.profile.edit")}
+    </Button>
+  );
+  const saveButton = (
+    <Button size={canvas ? "sm" : undefined} variant={canvas ? "secondary" : undefined} onClick={() => void save()} disabled={busy || !dirty || !valid}>
+      <Save aria-hidden />
+      {t("agents.profile.save")}
+    </Button>
+  );
+  // Test and Publish (#643): a draft, or a next version that differs from the live one; while this
+  // person edits, Publish publishes what they saved. Publish over failing tests asks for a reason
+  // (oaf-api#491). Publishing never needs a test run first.
+  const draftShown = editable || ((!published || unpublished) && !heldByOther);
+  const canPublish = editable || (offerEdit && actions.has(AGENT_PUBLISH));
+  const onPublished = async () => {
+    dropEdit();
+    // A publish ends the edit, the next version's as a first one's: the lock is given back.
+    if (editable) lock.release();
+    await reload();
+    // After a publish the agent goes back to its conversation (proposal v1 section 3.3).
+    if (!liveFill) setTabRequest({ tab: "chat", at: Date.now() });
+  };
+  const draftActions = (test: boolean, publish: boolean, primary = false) =>
+    draftShown &&
+    (test || publish) && (
+      <Suspense fallback={null}>
+        <DraftActions
+          agent={agent}
+          canTest={test}
+          canPublish={publish}
+          holding={editable}
+          dirty={editable && dirty}
+          primary={primary}
+          onPublished={onPublished}
+          onLockRefused={refusedForLock}
+        />
+      </Suspense>
+    );
+  const runButton = published && agent.current_version != null && actions.has(AGENT_RUN) && (
+    <RunAgent
+      agent={agent}
+      version={agent.current_version}
+      // The version that runs decides what it asks for: the button waits for it, and stays off
+      // if it cannot be read, rather than guessing from the draft.
+      ready={version.isSuccess}
+      inputSchema={version.isSuccess ? declaredInput(version.data.definition) : null}
+    />
+  );
+
+  if (!liveFill) {
+    const sections = tabs.filter((tab) => !["chat", "runs", "versions"].includes(tab.id));
+    const diagram = agentDiagram(
+      {
+        agent,
+        // Without unpublished changes the draft is the live version, so the draft's values are what runs.
+        values,
+        triggers: triggers.data,
+        tools: toolCatalogue.data,
+        knowledge: knowledgeRead.data,
+        agentNames: new Map((childAgents.data ?? []).map((a) => [a.id, a.name])),
+      },
+      t,
+    );
+    const flags: RibbonFlag[] = [];
+    if (!published || unpublished)
+      flags.push({ id: "draft", icon: PencilLine, label: t("agent_page.flag_unpublished"), description: t(published ? "agent_page.flag_unpublished_long" : "agent_page.flag_draft_long"), tone: "warning" });
+    if (!published && !agent.model) flags.push({ id: "problem", icon: TriangleAlert, label: t("agent_page.flag_problem"), description: t("agent_page.flag_problem_long"), tone: "danger" });
+    const showPublish = canPublish && (!published || unpublished || editable);
+    const saveState = busy
+      ? t("agent_page.save_state_saving")
+      : editable
+        ? t(dirty ? "agent_page.save_state_unsaved" : "agent_page.save_state_saved")
+        : t(published ? "agent_page.flag_unpublished_long" : "agent_page.save_state_draft");
+    const below = (editable || !published || unpublished) && (
+      <>
+        <span role="status" data-testid="save-state" className="text-sm text-fg-muted">
+          {saveState}
+        </span>
+        {editable && saveButton}
+        {showPublish && <span className="ms-auto flex flex-wrap items-center gap-2">{draftActions(false, true, true)}</span>}
+      </>
+    );
+    return (
+      <AgentCanvasPage
+        name={agent.name}
+        diagram={diagram}
+        canEdit={canEdit}
+        initialTab={tabFromUrl(window.location.search) ?? (canEdit && (!published || editable) ? "edit" : "chat")}
+        tabRequest={tabRequest}
+        badges={
+          <>
+            <AgentStateBadge state={agent.state} version={agent.current_version} />
+            {unpublished && (
+              <span data-testid="unpublished-changes">
+                <Badge icon={FilePen}>{t("agents.profile.unpublished_changes")}</Badge>
+              </span>
+            )}
+          </>
+        }
+        menu={
+          <AgentMenu
+            agent={agent}
+            // Export needs the edit action, as the lists' own Export does: a file carries every
+            // value a person typed into the agent, which is more than its page shows a reader.
+            // Delete is not offered while somebody else is editing it.
+            allows={{
+              export: actions.has(AGENT_EDIT),
+              stop: published && actions.has(AGENT_STOP),
+              copy: published && actions.has(AGENT_COPY),
+              delete: actions.has(AGENT_DELETE) && !heldByOther,
+            }}
+            onStopped={reload}
+          />
+        }
+        below={below || undefined}
+        flags={flags}
+        chat={
+          <>
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("agents.page.chat")}>
+              {/* Explain (oaf-ui#21): a conversation with the assistant about this agent; it changes nothing. */}
+              <ExplainButton target={{ kind: "agent", id: agent.id }} />
+              {runButton}
+            </div>
+            {!published && actions.has(AGENT_TEST) && (
+              <div className="grid gap-2">
+                <p className="text-sm text-fg-muted">{t("agent_page.draft_chat")}</p>
+                <div className="flex flex-wrap items-center gap-2">{draftActions(true, false)}</div>
+              </div>
+            )}
+            <ChatView agent={agent} pollMs={pollMs} openThreadId={openThreadId} turnsWait={turnsWait} />
+          </>
+        }
+        editTop={
+          <>
+            {noModel}
+            {discardedNotice}
+            {lockNotices}
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("agents.profile.actions")}>
+              {editButton}
+              {draftActions(actions.has(AGENT_TEST), false)}
+              <Suspense fallback={null}>
+                <ChangeWithAssistantButton target={{ kind: "agent", id: agent.id }} />
+              </Suspense>
+              {dirty && editable && <span className="text-sm text-fg-muted">{t("agents.profile.save_before_publish")}</span>}
+            </div>
+            {error && <ApiErrorMessage error={error} />}
+          </>
+        }
+        sections={sections}
+        tabProps={tabProps}
+        runs={<RunsView agent={agent} />}
+        versions={
+          <Suspense fallback={<p className="text-sm text-fg-muted">{t("shell.loading")}</p>}>
+            <VersionsView agent={agent} memberNames={names.data} onLiveChanged={reload} />
+          </Suspense>
+        }
+      />
+    );
+  }
+
+  // The builder's split view (oaf-ui#20) keeps the profile as a page of tabs beside the assistant.
   return (
     <Page>
-      {!liveFill && back}
       <PageHeader title={agent.name}>
         {unpublished ? (
           <span data-testid="unpublished-changes">
@@ -380,112 +627,23 @@ export default function AgentProfile({
         </dl>
       </section>
 
-      {/* OpenAgenticFramework#573: an agent with no model cannot answer, and publish refuses it.
-          Said before the person presses Publish, not only as the refusal after it. */}
-      {!published && !agent.model && (
-        <p role="status" data-testid="agent-no-model" className="inline-flex items-start gap-1.5 rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-fg">
-          <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" />
-          {t("agents.profile.no_model_warning")}
-        </p>
-      )}
-      {discarded && (
-        <p role="alert" className="rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-fg">
-          {t("agents.profile.changes_discarded")}
-        </p>
-      )}
-      {lock.state.kind === "read_only" && (
-        <div className="grid gap-2" data-testid="agent-lock">
-          {lock.state.free ? (
-            // Information only: Edit is in the action row below (#597).
-            <p role="status" className="rounded-md border border-border bg-surface px-4 py-3 text-sm">
-              {t(
-                published
-                  ? "agents.profile.viewing_published"
-                  : lock.state.viewing
-                    ? "agents.profile.viewing"
-                    : "agents.profile.lock_free",
-              )}
-            </p>
-          ) : (
-            <EditLockBanner
-              holder={holderName ?? t("agents.profile.another_member")}
-              canTakeOver={canTakeOver}
-              onTakeOver={() => void lock.takeOver()}
-            />
-          )}
-          {lock.state.error && <ApiErrorMessage error={lock.state.error} />}
-          {lock.takeOverError && <ApiErrorMessage error={lock.takeOverError} />}
-        </div>
-      )}
-      {editable && (
-        <div className="flex flex-wrap items-center gap-3">
-          <p role="status" data-testid="agent-lock" className="flex-1 text-sm text-fg-muted">
-            {t("agents.profile.you_are_editing")}
-          </p>
-          {/* Done gives the draft back; with unsaved changes, save first so nothing is dropped. */}
-          <Button size="sm" variant="secondary" onClick={() => lock.release()} disabled={busy || dirty}>
-            <Check aria-hidden />
-            {t("agents.profile.done_editing")}
-          </Button>
-        </div>
-      )}
+      {noModel}
+      {discardedNotice}
+      {lockNotices}
 
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("agents.profile.actions")}>
         {/* Explain (oaf-ui#21): a conversation with the assistant about this agent; it changes nothing. */}
         <ExplainButton target={{ kind: "agent", id: agent.id }} />
-        {offerEdit && (
-          // One primary action on the page (#643): Run for a published agent, Publish for a draft.
-          <Button size="sm" variant="secondary" onClick={() => void lock.edit()}>
-            <Pencil aria-hidden />
-            {t(published ? "agents.profile.edit_next_version" : "agents.profile.edit")}
-          </Button>
-        )}
-        {/* Not inside the builder, which is already that conversation. */}
-        {!liveFill && (
-          <Suspense fallback={null}>
-            <ChangeWithAssistantButton target={{ kind: "agent", id: agent.id }} />
-          </Suspense>
-        )}
+        {/* One primary action on the page (#643): Run for a published agent, Publish for a draft. */}
+        {editButton}
         {editable && (
           <>
-            <Button onClick={() => void save()} disabled={busy || !dirty || !valid}>
-              <Save aria-hidden />
-              {t("agents.profile.save")}
-            </Button>
+            {saveButton}
             {dirty && <span className="text-sm text-fg-muted">{t("agents.profile.save_before_publish")}</span>}
           </>
         )}
-        {/* Test and Publish (#643): a draft, or a next version that differs from the live one, from
-            its own page, not only from the builder; while this person edits, Publish publishes what
-            they saved. Publish over failing tests asks for a reason (oaf-api#491). */}
-        {(editable || ((!published || unpublished) && !heldByOther)) && (
-          <Suspense fallback={null}>
-            <DraftActions
-              agent={agent}
-              canTest={actions.has(AGENT_TEST)}
-              canPublish={editable || (offerEdit && actions.has(AGENT_PUBLISH))}
-              holding={editable}
-              dirty={editable && dirty}
-              onPublished={async () => {
-                dropEdit();
-                // A publish ends the edit, the next version's as a first one's: the lock is given back.
-                if (editable) lock.release();
-                await reload();
-              }}
-              onLockRefused={refusedForLock}
-            />
-          </Suspense>
-        )}
-        {published && agent.current_version != null && actions.has(AGENT_RUN) && (
-          <RunAgent
-            agent={agent}
-            version={agent.current_version}
-            // The version that runs decides what it asks for: the button waits for it, and stays off
-            // if it cannot be read, rather than guessing from the draft.
-            ready={version.isSuccess}
-            inputSchema={version.isSuccess ? declaredInput(version.data.definition) : null}
-          />
-        )}
+        {draftActions(actions.has(AGENT_TEST), canPublish)}
+        {runButton}
         {/* Unpublish, Copy and Delete wrap as one group at the row's end (OpenAgenticFramework#654):
             in Spanish the row is longer, and Delete had wrapped onto a line of its own. */}
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
@@ -505,7 +663,7 @@ export default function AgentProfile({
       {error && <ApiErrorMessage error={error} />}
 
       {/* In the builder (a change conversation) the chat is the builder's own: one message box (#643). */}
-      <Tabs defaultValue={published && !liveFill ? "chat" : "configuration"}>
+      <Tabs defaultValue="configuration">
         <TabsList aria-label={t("agents.page.tabs")} className="flex-wrap">
           {tabs.map((tab) => (
             <TabsTrigger key={tab.id} value={tab.id}>

@@ -84,14 +84,18 @@ export function isActive(item: NavItem, path: string): boolean {
 
 /** Second segments under `/workflows` that are pages of their own, not a workflow's id. */
 const WORKFLOW_PAGES = new Set(["build", "export", "import"]);
+/** Second segments under `/agents` that are pages of their own, not an agent's id. */
+const AGENT_PAGES = new Set(["build", "export", "import", "new"]);
 
 /**
  * The routes where one component is the whole view (COMPONENTS.md "App shell", mode `immersive`): the
- * workflow editor's canvas and the two builders' split views. There the drawer is never docked; the left
- * "Menu" ribbon opens it over the page. The agent page joins them when it becomes its diagram (slice C3).
+ * workflow editor's canvas, the agent page's diagram (slice C3a) and the two builders' split views. There
+ * the drawer is never docked; the left "Menu" ribbon opens it over the page.
  */
 export function isImmersive(path: string): boolean {
   if (/^\/(agents|workflows)\/build\/[^/]+$/.test(path)) return true;
+  const agent = /^\/agents\/([^/]+)$/.exec(path);
+  if (agent !== null) return !AGENT_PAGES.has(agent[1]);
   const workflow = /^\/workflows\/([^/]+)$/.exec(path);
   return workflow !== null && !WORKFLOW_PAGES.has(workflow[1]);
 }

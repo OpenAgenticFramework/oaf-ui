@@ -56,3 +56,9 @@
 }
 [data-rail-item]:is(:hover, :focus-visible) > .oaf-rail-tip { clip-path: none; }
 [data-tips="hidden"] .oaf-rail-tip { clip-path: inset(50%) !important; }
+
+/* an immersive canvas page (the agent page, `data-canvas-page`) is full bleed: no padding around it, so it is
+   exactly one viewport tall and its right panel and ribbons sit on the screen's edges (LAYOUT.md) */
+.oaf-shell.oaf-shell[data-shell="immersive"] .oaf-shell-main:has(> [data-canvas-page]:first-child) {
+  padding: 0;
+}
