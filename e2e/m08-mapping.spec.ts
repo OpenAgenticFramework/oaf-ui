@@ -37,6 +37,18 @@ async function openWorkflow(page: Page, name: string) {
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible({ timeout: FIRST_PAINT_MS });
 }
 
+/**
+ * The gallery's "Lead routing" has a message step without the settings the service requires (tool,
+ * to, body), so its draft has a graph problem and Publish is off with the reason (oaf-ui#107). The
+ * webhook step is what these tests publish: take the message step out first.
+ */
+async function makePublishable(page: Page) {
+  await showSteps(page);
+  await page.getByRole("button", { name: "Remove step notify" }).click();
+  await expect(page.getByTestId("publish-blocked")).toHaveCount(0);
+  await expect(page.getByTestId("save-status")).toHaveAttribute("data-status", "saved");
+}
+
 async function openConnection(page: Page) {
   await showSteps(page);
   await page.getByRole("button", { name: "Open connection intake (main) to notify (main)" }).first().click();
@@ -137,6 +149,7 @@ test("publish with failing tests asks for a reason and sends it", async ({ page 
   await openWorkflow(page, "Lead routing");
   const tests = page.getByTestId("workflow-tests");
   await expect(tests.getByTestId("workflow-test-result")).toHaveText("Failed");
+  await makePublishable(page);
   await page.getByTestId("workflow-draft-actions").getByRole("button", { name: "Publish" }).click();
   await expect(page.getByTestId("workflow-draft-actions").getByText("The workflow's tests did not pass, so it was not published.")).toBeVisible();
   await page.getByTestId("workflow-draft-actions").getByLabel("Why publish with failing tests?").fill("Upstream fix lands tomorrow");

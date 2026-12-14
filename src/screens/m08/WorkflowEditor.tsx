@@ -418,7 +418,7 @@ function DraftEditor(props: {
         createPortal(
           <div className="flex flex-wrap items-center gap-2" data-testid="workflow-draft-actions">
             <WorkflowTestRun workflow={props.workflow} sync={sync} />
-            <PublishWithTests workflow={props.workflow} sync={sync} ready className="" />
+            <PublishWithTests workflow={props.workflow} sync={sync} ready problems={draft.problems} className="" />
           </div>,
           props.actionsSlot,
         )}
@@ -590,6 +590,7 @@ function Workspace(props: {
           canWrite={props.editable && props.canEdit}
           canPublish={props.editable && props.canEdit}
           actionsAbove={!props.embedding && props.editable && props.canEdit}
+          problems={props.problems}
         />
         {/* The workflow's own settings (oaf-ui#59): on the page, not in the builder's split view. */}
         {!props.embedding && (
