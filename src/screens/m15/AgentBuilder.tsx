@@ -145,6 +145,11 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
   // A request shows without a reload, though no tool call completed beside it (oaf-ui#112).
   const pending = useRunPendingActions(conversation.run_id, { events, moved, stopped, pollMs: pendingPollMs });
   const agentId = agentOf(conversation, changes.data ?? []);
+  // The run ended (it failed, or the service stopped it): the conversation is closed by now, and the chat
+  // says so with its way on (#53), however long ago the last message was.
+  useEffect(() => {
+    if (stopped) void queryClient.invalidateQueries({ queryKey: conversationKey(conversation.id) });
+  }, [stopped, queryClient, conversation.id]);
   useEffect(() => {
     void queryClient.invalidateQueries({ queryKey: turnsKey(conversation.id) });
     // A trigger the assistant added shows on the diagram with its step.
@@ -274,7 +279,7 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
   const cards = connection ? (
     <InlineConnectionSetup key={connection.id} action={connection} onAnswered={answered} />
   ) : (
-    requests.map((action) => <ApprovalCard key={action.id} action={action} stale={isStale(action)} warning={noModelWarning(action)} onAskAgain={askAgain} onAnswered={answered} />)
+    requests.map((action) => <ApprovalCard key={action.id} action={action} stale={isStale(action)} warning={noModelWarning(action)} onAskAgain={askAgain} onAnswered={answered} stickyActions={phone} />)
   );
   const requestList = waiting && (
     <div data-testid="builder-requests" className="grid gap-3">
@@ -320,7 +325,7 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
           built={changes.data === undefined ? undefined : agentId === null ? null : { kind: "agent", id: agentId }}
           // The cards, in the conversation; on a phone a line here, and the cards pinned above the box.
           waitingForYou={waiting ? phone ? <WaitingForYou actions={connection ? [connection] : requests} /> : <WaitingInline>{requestList}</WaitingInline> : undefined}
-          pinned={phone && requestList ? <div className="grid max-h-[45dvh] gap-3 overflow-y-auto">{requestList}</div> : undefined}
+          pinned={phone && requestList ? <div data-testid="builder-pinned" className="grid max-h-[45dvh] gap-3 overflow-y-auto">{requestList}</div> : undefined}
           footer={done && <NextSteps agentId={built.id} published={published && !unpublished} onPublish={offerPublish ? publish : undefined} onKeepBuilding={keepBuilding} />}
         />
       </div>
@@ -499,13 +504,13 @@ function LastStep({ lines, approvalRules, onShow }: { lines: readonly LogLine[];
       type="button"
       data-testid="builder-last-step"
       aria-haspopup="dialog"
-      aria-label={`${t("builder_canvas.last_step", { label: lineLabel(last.tool, t) })}. ${t("builder_canvas.steps_show_label", { count })}`}
       onClick={onShow}
       className="flex min-h-target w-full items-center gap-2 rounded-md border border-border bg-surface px-3 py-2 text-start text-sm text-fg hover:bg-surface-muted"
     >
       <CircleCheck aria-hidden className="size-4 shrink-0 text-fg-muted" />
       <span className="min-w-0 flex-1 truncate">{t("builder_canvas.last_step", { label: lineLabel(last.tool, t) })}</span>
       <span className="shrink-0 text-xs text-fg-muted">{t("builder_canvas.steps", { count })}</span>
+      <span className="sr-only">{t("builder_canvas.steps_show")}</span>
       <ChevronRight aria-hidden className="size-4 shrink-0 text-fg-muted" />
     </button>
   );

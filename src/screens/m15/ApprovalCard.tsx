@@ -48,6 +48,7 @@ export function ApprovalCard({
   warning,
   gate,
   onPublishAnyway,
+  stickyActions = false,
 }: {
   action: PendingAction;
   /** Something the person should know before approving (OpenAgenticFramework#573: no model). */
@@ -61,6 +62,8 @@ export function ApprovalCard({
   gate?: { reason: "last_test_failed" | "no_passing_test"; runId?: string } | null;
   /** The person's own publish with a reason; offered only with `gate`. */
   onPublishAnyway?(reason: string): Promise<number | null | void>;
+  /** Approve and Reject stay at the bottom of a scrolling dock (the builder's card pinned above the box on a phone). */
+  stickyActions?: boolean;
 }) {
   const t = useT();
   const me = useMe();
@@ -169,7 +172,7 @@ export function ApprovalCard({
           )}
         </div>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className={stickyActions ? "sticky -bottom-3 -mx-3 -mb-3 flex flex-wrap gap-2 rounded-b-md border-t border-border bg-surface p-3" : "flex flex-wrap gap-2"}>
         {stale && onAskAgain && (
           <Button
             size="sm"
