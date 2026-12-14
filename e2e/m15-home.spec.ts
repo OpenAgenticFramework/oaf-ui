@@ -138,7 +138,7 @@ test("onboarding ends with one suggestion from the answers; Build this opens New
   await expect(dialog.getByRole("radio", { name: "With the assistant" })).toBeChecked();
   await dialog.getByRole("button", { name: "Start with the assistant" }).click();
   await expect(page).toHaveURL(/agents%2Fbuild%2F|\/agents\/build\//);
-  await expect(main(page).getByTestId("split-panes")).toBeVisible();
+  await expect(main(page).getByTestId("builder-canvas")).toBeVisible();
   // The description went as the first message, so the builder does not open empty (OpenAgenticFramework#52).
   await expect(main(page)).toContainText(request);
   // The assistant's run took it as its input and acted on it: its steps are counted in the chat
@@ -175,8 +175,10 @@ for (const [level, open] of [
     await visit(page, `assistant=ready&onboarded&agent_builder&technical_level=${level}&theme=light`);
     await startWithAssistant(page, "Billing bot", "A bot for billing questions");
     // The steps are the builder log's (OpenAgenticFramework#600): words in both views, never the
-    // tool id, and the technical view opens the raw call by default.
-    const step = main(page).getByTestId("builder-log-line").filter({ hasText: "Created the agent" });
+    // tool id, and the technical view opens the raw call by default. The log is the step history,
+    // opened from the builder's last-step line (redesign C4b).
+    await main(page).getByTestId("builder-last-step").click();
+    const step = page.getByRole("dialog", { name: "Step history" }).getByTestId("builder-log-line").filter({ hasText: "Created the agent" });
     await expect(step).toBeVisible();
     await expect(step).not.toContainText("agents.create");
     await expect(step.getByRole("button")).toHaveAttribute("aria-expanded", String(open));
@@ -191,8 +193,8 @@ test("build_an_agent_from_home_opens_the_builder_where_its_requests_are_approved
   await visit(page, "assistant=ready&onboarded&agent_builder&theme=light");
   await startWithAssistant(page, "Refund answers", "Answer questions about our refund policy.");
   await expect(page).toHaveURL(/agents%2Fbuild%2F|\/agents\/build\//);
-  await expect(main(page).getByTestId("split-panes")).toBeVisible();
-  const card = main(page).locator('[data-pane="main"]').getByTestId("approval-card");
+  // The builder's one panel holds the conversation, and the request arrives in it (redesign C4b).
+  const card = page.getByRole("region", { name: "Builder panel" }).getByTestId("approval-card");
   // The fake assistant names the agent from the first message, which now starts with the name given.
   await expect(card).toContainText("Test Build an agent called “Refund answers”");
   await expect(card.getByRole("button", { name: "Approve" })).toBeVisible();
