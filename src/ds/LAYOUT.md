@@ -9,7 +9,7 @@ Motion) and decisions 15, 17, 18 and 19 of the proposal (`docs/design/ux-redesig
 
 | Component | Use it for | Not for |
 |---|---|---|
-| `RightPanel` + `PanelHeader` | The ONE right panel of an immersive view (agent page: Chat · Edit · Runs · Versions; builder: Assistant · Edit). Its head is the page header. Below 600 px it becomes a `BottomSheet` by itself | A second panel; a settings drawer on an ordinary page; a modal |
+| `RightPanel` + `PanelHeader` | The ONE right panel of an immersive view (agent page: Chat · Edit · Runs · Versions; builder: Assistant · Edit). Its head is the page header. Also beside an ordinary page for what must be read with the page in view (the run page's Explain: a fixed full-height host, `PanelHeader level={2}`). Below 600 px it becomes a `BottomSheet` by itself | A second panel; a settings drawer on an ordinary page; a modal |
 | `Ribbon` | The tab on a screen edge that reopens a container. `RightPanel` and `NavDrawer` render theirs; use it directly only for a new edge container | A floating icon button; a toolbar button |
 | `NavDrawer` | The main navigation: docked from 1024 px on ordinary pages, overlay (modal) below that and in every immersive view, opened by the Menu ribbon | Page actions; anything but navigation |
 | `BottomSheet` | A phone (< 600 px) container that folds to a peek of its head. `RightPanel` already uses it | Desktop layouts; a modal task (use `Dialog`) |
@@ -64,7 +64,7 @@ Props: `label` (region name) · `header` (a `PanelHeader`) · `tabs` (`{ value, 
 default to the selected tab's, `flags?`) · `returnFocus?` · `initialFocus?` · `peekOnEntry` (true) ·
 `onPeekHeightChange?` · `id?`.
 
-`PanelHeader` props: `title` (full name) · `badges?` · `actions?` (⋯ menu; the panel appends wide and × itself) ·
+`PanelHeader` props: `title` (full name) · `level?` (1, the page header; 2 beside an ordinary page with its own h1) · `badges?` · `actions?` (⋯ menu; the panel appends wide and × itself) ·
 `below?` (row 2: save state, the one primary; only pass it when there is something to show) · `titleId?`.
 
 - **Widths:** 440 (narrow) / 640 (`wide`) / one 336 between 960 and 1279 px (no wide toggle there; tabs and the ribbon go
