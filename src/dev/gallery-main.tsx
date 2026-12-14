@@ -12,6 +12,7 @@ import { AppShell } from "../shell/AppShell";
 import { CanvasDemo } from "./CanvasDemo";
 import { CanvasPerf } from "./CanvasPerf";
 import { Gallery } from "./Gallery";
+import { LayoutDemo } from "./LayoutDemo";
 import type { WorkflowGraph } from "../ds/canvas/graph";
 import { plantE1Run } from "../api/fake.workflowRuns";
 import { plantLeadRouting } from "../api/fake.workflowSamples";
@@ -912,7 +913,7 @@ async function start(): Promise<void> {
   root.render(
     <StrictMode>
       <Providers session={session}>
-        <AppShell>{params.has("canvas_perf") ? <CanvasPerf /> : params.has("canvas") ? <CanvasDemo variant={params.get("canvas") ?? ""} /> : params.has("screens") ? <Screens /> : <Gallery />}</AppShell>
+        <AppShell>{params.has("canvas_perf") ? <CanvasPerf /> : params.has("canvas") ? <CanvasDemo variant={params.get("canvas") ?? ""} /> : params.has("layout") ? <LayoutDemo variant={params.get("layout") ?? ""} /> : params.has("screens") ? <Screens /> : <Gallery />}</AppShell>
       </Providers>
     </StrictMode>,
   );

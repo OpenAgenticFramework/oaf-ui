@@ -1,0 +1,152 @@
+# Layout primitives
+
+For people and LLMs building the app shell and the agent page in `oaf-ui`. The components live in
+[`components/`](./components/) and are exported from `src/ds/components`; their CSS is
+[`components/layout.css`](./components/layout.css) (tokens only). The design they implement: the mockups'
+`COMPONENTS.md` (Right panel, Ribbon, Identity, App shell, Menu ribbon, Canvas page), `PATTERNS.md` (Agent page,
+Motion) and decisions 15, 17, 18 and 19 of the proposal (`docs/design/ux-redesign/`). A live preview:
+`ds-gallery.html?layout` (`?layout=closed` starts closed) in the dev server.
+
+| Component | Use it for | Not for |
+|---|---|---|
+| `RightPanel` + `PanelHeader` | The ONE right panel of an immersive view (agent page: Chat · Edit · Runs · Versions; builder: Assistant · Edit). Its head is the page header. Below 600 px it becomes a `BottomSheet` by itself | A second panel; a settings drawer on an ordinary page; a modal |
+| `Ribbon` | The tab on a screen edge that reopens a container. `RightPanel` and `NavDrawer` render theirs; use it directly only for a new edge container | A floating icon button; a toolbar button |
+| `NavDrawer` | The main navigation: docked from 1024 px on ordinary pages, overlay (modal) below that and in every immersive view, opened by the Menu ribbon | Page actions; anything but navigation |
+| `BottomSheet` | A phone (< 600 px) container that folds to a peek of its head. `RightPanel` already uses it | Desktop layouts; a modal task (use `Dialog`) |
+
+Every container is **controlled or uncontrolled**: pass `open` + `onOpenChange` (or `value`, `wide`, `expanded` with
+their `on…Change`) to own the state, or `defaultOpen` etc. to let the component keep it. **No text inside**: every
+label is a prop (`labels`, `label`, `title`, tab labels), translated by the caller with `useT()`.
+
+## Where they go
+
+The right panel, the ribbons and the sheet are `position: absolute` against the nearest positioned ancestor: put
+them in a `relative` host that fills the view (the immersive canvas page, `h-dvh`). The overlay drawer is portalled
+and `fixed`. Everything that opens and its × share `--oaf-shell-ribbon-top`, in a `control-md` row: the Menu ribbon
+and the drawer's ×, the panel's ribbon and the panel's ×, all on one line.
+
+## RightPanel
+
+```tsx
+const t = useT();
+const [tab, setTab] = useState("chat");
+const tabs: PanelTab[] = [
+  { value: "chat", label: t("agent.tab.chat"), icon: MessageSquare, shortcut: "C", content: <Chat /> },
+  { value: "edit", label: t("agent.tab.edit"), icon: Pencil, shortcut: "E", content: <EditForm /> },
+];
+const tabLabel = tabs.find((x) => x.value === tab)!.label;
+
+<div className="relative h-dvh">
+  <RightPanel
+    label={t("agent.panel")}
+    tabs={tabs}
+    value={tab}
+    onValueChange={setTab}
+    labels={{ close: t("agent.close_panel"), wide: t("agent.wide_panel"), tabList: t("agent.views"), expand: t("agent.open_tab", { tab: tabLabel }) }}
+    ribbon={{ flags: hasDraft ? [{ id: "draft", icon: Pencil, label: t("agent.flag.unpublished"), description: t("agent.flag.unpublished_long"), tone: "warning" }] : [] }}
+    returnFocus={() => lastNodeRef.current}
+    header={
+      <PanelHeader
+        title={agent.name}
+        badges={<Badge>{t("agent.published", { v: 3 })}</Badge>}
+        actions={<AgentMenu />}
+        below={hasDraft ? <><SaveState /><Button className="ms-auto">{t("agent.publish")}</Button></> : undefined}
+      />
+    }
+  />
+  <Diagram />
+</div>
+```
+
+Props: `label` (region name) · `header` (a `PanelHeader`) · `tabs` (`{ value, label, icon?, shortcut?, count?, content }`)
+· `value` / `defaultValue` / `onValueChange` · `open` / `defaultOpen` (**true**) / `onOpenChange` · `wide` /
+`defaultWide` / `onWideChange` · `labels` (`close`, `wide`, `tabList`, `expand`) · `ribbon` (`label?` and `icon?`
+default to the selected tab's, `flags?`) · `returnFocus?` · `initialFocus?` · `peekOnEntry` (true) ·
+`onPeekHeightChange?` · `id?`.
+
+`PanelHeader` props: `title` (full name) · `badges?` · `actions?` (⋯ menu; the panel appends wide and × itself) ·
+`below?` (row 2: save state, the one primary; only pass it when there is something to show) · `titleId?`.
+
+- **Widths:** 440 (narrow) / 640 (`wide`) / one 336 between 960 and 1279 px (no wide toggle there; tabs and the ribbon go
+  icon-only with a tooltip, the label stays the accessible name). It lies over the host; the host's main component
+  pads its end by the panel's width while it is open: read `[data-state="open"]` and `[data-wide]` on the panel
+  (`:has()`), or keep `open` / `wide` in state.
+- **Phone (< 600 px):** a `BottomSheet` with the header as its peek and the tabs and content when expanded; no ribbon,
+  no wide toggle. Uncontrolled, it starts as the peek (`peekOnEntry`); `open` means expanded.
+- **Tabs** are Radix tabs: ←/→ wrap, Home/End, roving tabindex, automatic activation. Every tab's content stays mounted
+  (state kept) and scrolls on its own. A tab a person may not use is **left out** of `tabs`, never disabled.
+  `shortcut: "E"` binds Alt+Shift+E (matched on `e.code`, so Option+Shift on a Mac): it opens the panel on that tab and
+  focuses it; never from a text field or while a modal is open; announced with `aria-keyshortcuts`.
+
+## Ribbon
+
+```tsx
+<Ribbon side="right" label="Chat" icon={MessageSquare} expanded={open} controls="agent-panel"
+        flags={[{ id: "draft", icon: Pencil, label: "Unpublished", description: "Unpublished changes", tone: "warning" }]}
+        onClick={() => setOpen(true)} />
+```
+
+Props: `side` (`left` | `right`) · `label` · `icon?` · `flags?` (`{ id, icon, label, description?, tone? }`, tones
+`neutral` `info` `warning` `danger`) · `expanded` · `controls` (the container's id) · `keyshortcuts?` · `ref` and any
+button prop. Its name is the label then each flag's `description`: "Chat (Unpublished changes)". Each flag shows an icon
+and a short word (never colour alone). While `expanded` it is `inert` and slides away with its container.
+
+## NavDrawer
+
+```tsx
+<NavDrawer immersive label={t("shell.nav")} labels={{ close: t("shell.close_nav") }} ribbon={{ label: t("shell.menu") }} header={<Brand />}>
+  <MainNav />
+</NavDrawer>
+```
+
+Props: `label` · `header?` · `children` · `open` / `defaultOpen` (false) / `onOpenChange` · `immersive` · `labels.close`
+· `ribbon?` (`label`, `icon?`; omit it and bring your own trigger with `aria-controls={id}` and `returnFocus`) ·
+`returnFocus?` · `id?`.
+
+- **Docked** (≥ 1024 px and not `immersive`): an `<aside>` landmark in the page flow, 232 px (`w-sidebar`); place it in
+  the shell's grid. No ×, no ribbon. The rail (56 px) and the collapse toggle are the shell's (C2).
+- **Overlay** (below 1024 px, or `immersive`): a modal dialog named `label`. Opening focuses its ×, Tab is trapped, the
+  rest is hidden from assistive tech, Esc / the scrim / × close it, focus returns to the ribbon (or `returnFocus`).
+
+## BottomSheet
+
+```tsx
+<BottomSheet label="Agent panel" peek={<PanelHeader title={name} />} labels={{ expand: "Open Chat", collapse: "Close panel" }}>
+  <Tabs />
+</BottomSheet>
+```
+
+Props: `label` · `peek` · `children` · `expanded` / `defaultExpanded` (false) / `onExpandedChange` · `labels`
+(`expand`, `collapse`) · `onPeekHeightChange?` (keep that much room at the bottom of the page) · `id?`. The peek's height
+is measured with a `ResizeObserver` (`--oaf-sheet-peek`; the header height until measured).
+
+## Accessibility contract (WCAG 2.2 AA)
+
+- **Focus.** Opening the panel moves focus to the selected tab (or `initialFocus`); closing it (×, Esc) moves focus to
+  `returnFocus` (the diagram node that opened it), else its ribbon, and only if focus was inside the panel. The sheet:
+  expanding focuses its content, folding (×, Esc) focuses the expand button. The overlay drawer: see above.
+- **Esc** closes the panel / folds the sheet only when focus is inside, no inner layer handled it (Radix menus,
+  selects and popovers call `preventDefault`), and not from a text field; a field may opt in with `data-esc-closes`
+  (the field a node opened). Each close button says `aria-keyshortcuts="Escape"`.
+- **Names and state.** Panel and sheet are named regions; the drawer is a named dialog or landmark; ribbons have
+  `aria-expanded` + `aria-controls`; the wide toggle is `aria-pressed` with a fixed name; the sheet's expand button has
+  `aria-expanded`. Closed, the panel's h1 stays in the accessibility tree (visually hidden), so the page keeps its
+  heading; everything else in it is `inert`.
+- **Targets** ≥ 24 px (`min-w-target`), 44 px on phones and touch (the `control-md` token grows there). Focus is the
+  global `:focus-visible` ring; nothing removes it.
+- **Motion** (decision 17): the panel enters from the right moving left and leaves moving right; its ribbon travels with
+  it (leaves moving left as the panel arrives, comes back moving right after half the exit). The drawer enters from
+  the left; the Menu ribbon mirrors it. The sheet rises from and falls to its peek. `duration-enter` / `duration-exit`,
+  `ease-out` / `ease-in`, only `translate` and `opacity`. Under `prefers-reduced-motion` nothing moves.
+
+## Don't
+
+- Nest a `RightPanel` in another container, render two, or make it modal.
+- Disable a tab instead of leaving it out; put the primary action anywhere but the `PanelHeader`.
+- Write literal strings in these components or pass untranslated labels.
+- Move a ribbon off its `--oaf-shell-ribbon-top` line, hide its word (except the 960–1279 icon-only rule, which keeps
+  it as the name), or show a flag by colour alone.
+- Put the right panel or the ribbons in a host that is not `relative` and as tall as the view (the × and the ribbon
+  would no longer line up), or anything under a ribbon (keep `--oaf-shell-ribbon-room` / `--oaf-canvas-ribbon-room`
+  clear).
+- Animate width or height, or add motion that ignores reduced motion.
