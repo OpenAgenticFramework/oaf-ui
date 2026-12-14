@@ -2373,8 +2373,7 @@
     },
     "model_line": {
       "builds_with": "El asistente construye con {model} ({provider}).",
-      "change": "Cambiar modelo",
-      "close": "Cerrar"
+      "change": "Cambiar modelo"
     }
   },
   "workflows": {

@@ -7,6 +7,9 @@
  * the contract's own words — "This model can't use tools, so it can't build for you. Pick another."
  * — names the model, and offers the provider and model picker (or a new provider, through M04's
  * form). Choosing needs `provider.manage`; anybody else is told to ask an admin.
+ *
+ * This and the provider form are the only model pickers on Home: the assistant cannot work until one
+ * is chosen. Afterwards the model is changed in Settings → Models (oaf-ui#109).
  */
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
