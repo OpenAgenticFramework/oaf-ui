@@ -112,6 +112,17 @@ function Enrol({ onEnrolled, note }: { onEnrolled?: () => void; note?: ReactNode
     })();
   }, [client, session, me.user_id]);
 
+  // Another tab started a new one, which cancels the secret on screen here: show the live one.
+  useEffect(
+    () =>
+      session.subscribe((e) => {
+        if (e.type !== "enrolment_replaced") return;
+        const live = session.pendingEnrolment(me.user_id);
+        if (live) setEnrolment((shown) => (shown === null ? shown : live));
+      }),
+    [session, me.user_id],
+  );
+
   const confirm = async () => {
     setBusy(true);
     setError(null);
@@ -120,6 +131,7 @@ function Enrol({ onEnrolled, note }: { onEnrolled?: () => void; note?: ReactNode
         body: { enrollment_id: enrolment!.enrollment_id, code: code.replace(/\s/g, "") }, // apps show it as "123 456"
       });
       if (!response.ok) throw refused;
+      session.enrolmentConfirmed();
       if (onEnrolled) {
         onEnrolled();
         return;
