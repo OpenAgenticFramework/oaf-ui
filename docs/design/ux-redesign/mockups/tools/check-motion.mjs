@@ -151,14 +151,12 @@ async function run(reduce) {
   if (!reduce) ok(tdurOf(a, "translate") === 140, `${tag} Esc slides it out faster (${a.tdur})`);
   else ok(a.tprop === "none", `${tag} Esc closes instantly`);
 
-  // 8. builder: step-history modal, last-step line rolling
+  // 8. builder: the last step opens the Steps tab (oaf-ui#101: a tab, no modal), last-step line rolling
   await go("builder.html");
   await page.locator("#c5-p-assistant .oaf-last-step").click();
-  a = await anim(page, "#c5-steps");
-  if (!reduce) ok(a.name === "oaf-rise-in", `${tag} step history opens: ${a.name}`);
-  await page.keyboard.press("Escape");
-  a = await anim(page, "#c5-steps");
-  if (!reduce) ok(a.name === "oaf-rise-out", `${tag} step history closes: ${a.name}`);
+  a = await anim(page, "#c5-p-steps");
+  if (!reduce) ok(a.name === "oaf-crossfade-in" && s(a.dur) <= 120, `${tag} Steps replaces Assistant inside the panel: ${a.name} ${a.dur}`);
+  else ok(s(a.dur) < 1, `${tag} Steps tab swap instant (${a.dur})`);
   if (!reduce) {
     await page.goto(base + "builder.html?chrome=0&demo=diagram");
     await page.evaluate(() => new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.matches?.(".oaf-motion-ghost") && n.querySelector(".oaf-last-step__ghost")) window.__rolled = getComputedStyle(n.firstElementChild).animationName; }).observe(document.body, { childList: true, subtree: true }));

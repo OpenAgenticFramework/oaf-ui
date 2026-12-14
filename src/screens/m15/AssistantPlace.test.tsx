@@ -650,7 +650,7 @@ for (const [level, open] of [
     // The builder reads more than this conversation as it mounts (the workspace's assistant
     // settings among them), so the first render can take longer than the default second on a
     // loaded runner.
-    // The steps are in the builder's step history, opened from its last-step line (redesign C4b).
+    // The steps are in the builder's Steps tab, opened from its last-step line (redesign C4b, oaf-ui#101).
     fireEvent.click(await screen.findByTestId("builder-last-step", {}, { timeout: 10_000 }));
     await waitFor(() => expect(document.querySelector('[data-testid="builder-log-line"][data-tool="agents.create"]')).not.toBeNull(), { timeout: 10_000 });
     const step = document.querySelector<HTMLElement>('[data-testid="builder-log-line"][data-tool="agents.create"]')!;

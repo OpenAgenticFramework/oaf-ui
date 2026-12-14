@@ -3,9 +3,10 @@
 
 /**
  * The agent builder as a canvas page (redesign slice C4b): the draft's diagram and one right panel
- * (Assistant · Edit) whose head is the page header; Publish asks the assistant, so it comes back as an
- * approval card; the next steps when the assistant is done; ⋯ with Edit by hand, History and Delete
- * draft; and `/agents/build` opening the New agent modal.
+ * (Assistant · Edit · Steps · History) whose head is the page header; Publish asks the assistant, so it
+ * comes back as an approval card; the next steps when the assistant is done; Steps and History as tabs,
+ * never modals (decision 20, oaf-ui#101); ⋯ with Edit by hand and Delete draft; and `/agents/build`
+ * opening the New agent modal.
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -102,26 +103,43 @@ test("when the assistant is done: Try it opens the agent's chat on the draft, Pu
   expect(screen.queryByTestId("builder-next-steps")).toBeNull();
 });
 
-test("the last step opens the step history, with every step and the changes", async () => {
+test("the last step opens the Steps tab, not a modal: every step and the changes, beside the diagram", async () => {
   const { fake, conversation } = await builtAndQuiet();
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={20} pendingPollMs={20} />);
   const last = await screen.findByTestId("builder-last-step", {}, { timeout: 5_000 });
   expect(last).toHaveTextContent(/^Last step: /);
+  expect(last).not.toHaveAttribute("aria-haspopup");
   await user.click(last);
-  const dialog = await screen.findByRole("dialog", { name: "Step history" });
-  expect(within(dialog).getAllByTestId("builder-log-line").length).toBeGreaterThan(1);
-  expect(within(dialog).getAllByText("Created the agent")[0]).toBeVisible();
+  expect(screen.getByRole("tab", { name: "Steps" })).toHaveAttribute("aria-selected", "true");
+  const steps = screen.getByRole("tabpanel", { name: "Steps" });
+  await waitFor(() => expect(within(steps).getByRole("heading", { name: "What the assistant did" })).toHaveFocus());
+  expect(within(steps).getAllByTestId("builder-log-line").length).toBeGreaterThan(1);
+  expect(within(steps).getAllByText("Created the agent")[0]).toBeVisible();
+  // The changes, with their Undo, are there too; and nothing opened a dialog.
+  expect(within(steps).getAllByRole("button", { name: /^Undo/ }).length).toBeGreaterThan(0);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  // The diagram stays on screen beside it.
+  expect(screen.getByRole("region", { name: /diagram/i })).toBeVisible();
 });
 
-test("⋯ offers Edit by hand (the agent page on Edit), History and Delete draft", async () => {
+test("Steps and History are tabs with their shortcuts", async () => {
+  const { fake, conversation } = await builtAndQuiet();
+  await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={20} pendingPollMs={20} />);
+  await screen.findByTestId("builder-publish", {}, { timeout: 5_000 });
+  expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Assistant", "Edit", "Steps", "History"]);
+  expect(screen.getByRole("tab", { name: "Steps" })).toHaveAttribute("aria-keyshortcuts", "Alt+Shift+S");
+  expect(screen.getByRole("tab", { name: "History" })).toHaveAttribute("aria-keyshortcuts", "Alt+Shift+H");
+});
+
+test("⋯ offers Edit by hand (the agent page on Edit) and Delete draft; History is a tab, not in ⋯", async () => {
   const { fake, conversation, agentId } = await builtAndQuiet();
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={20} pendingPollMs={20} />);
   await screen.findByTestId("builder-publish", {}, { timeout: 5_000 });
   await user.click(screen.getByRole("button", { name: "More actions" }));
-  expect(await screen.findByRole("menuitem", { name: "History" })).toBeVisible();
-  expect(screen.getByRole("menuitem", { name: "Delete draft" })).toBeVisible();
+  expect(await screen.findByRole("menuitem", { name: "Delete draft" })).toBeVisible();
+  expect(screen.queryByRole("menuitem", { name: "History" })).toBeNull();
   await user.click(screen.getByRole("menuitem", { name: "Edit by hand" }));
   await waitFor(() => expect(`${window.location.pathname}${window.location.search}`).toBe(`/agents/${agentId}?tab=edit`));
 });
@@ -152,14 +170,15 @@ test("History lists this agent's conversations with the assistant, read-only, an
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={20} pendingPollMs={20} />);
   await screen.findByTestId("builder-publish", {}, { timeout: 5_000 });
-  await user.click(screen.getByRole("button", { name: "More actions" }));
-  await user.click(await screen.findByRole("menuitem", { name: "History" }));
-  const dialog = await screen.findByRole("dialog", { name: "Builder history" });
-  await waitFor(() => expect(within(dialog).getAllByTestId("builder-history-row")).toHaveLength(2));
-  const rows = within(dialog).getAllByTestId("builder-history-row");
+  await user.click(screen.getByRole("tab", { name: "History" }));
+  const history = screen.getByRole("tabpanel", { name: "History" });
+  expect(within(history).getByRole("heading", { name: "Conversations with the assistant" })).toBeVisible();
+  await waitFor(() => expect(within(history).getAllByTestId("builder-history-row")).toHaveLength(2));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  const rows = within(history).getAllByTestId("builder-history-row");
   expect(rows.map((r) => r.dataset.conversation).sort()).toEqual([conversation.id, change.id].sort());
   expect(within(rows.find((r) => r.dataset.conversation === conversation.id)!).getByText("This conversation")).toBeVisible();
-  // Nothing in it changes anything: the only controls are the ways to open a conversation and to close.
+  // Nothing in it changes anything: the only controls are the ways to open a conversation.
   const changeRow = rows.find((r) => r.dataset.conversation === change.id)!;
   expect(within(changeRow).getByText(/^Change · /)).toBeVisible();
   await user.click(within(changeRow).getByRole("link", { name: /^Open the conversation of / }));
@@ -175,16 +194,11 @@ test("before the assistant has made an agent, History lists the person's agent b
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={20} pendingPollMs={20} />);
   await screen.findByTestId("builder-empty");
-  await user.click(screen.getByRole("button", { name: "More actions" }));
-  await user.click(await screen.findByRole("menuitem", { name: "History" }));
-  const dialog = await screen.findByRole("dialog", { name: "Builder history" });
-  await waitFor(() => expect(within(dialog).getAllByTestId("builder-history-row").map((r) => r.dataset.conversation)).toEqual([conversation.id, earlier.id]));
-  // No agent yet: nothing to edit or delete.
-  await user.keyboard("{Escape}");
-  await user.click(screen.getByRole("button", { name: "More actions" }));
-  expect(await screen.findByRole("menuitem", { name: "History" })).toBeVisible();
-  expect(screen.queryByRole("menuitem", { name: "Edit by hand" })).toBeNull();
-  expect(screen.queryByRole("menuitem", { name: "Delete draft" })).toBeNull();
+  await user.click(screen.getByRole("tab", { name: "History" }));
+  const history = screen.getByRole("tabpanel", { name: "History" });
+  await waitFor(() => expect(within(history).getAllByTestId("builder-history-row").map((r) => r.dataset.conversation)).toEqual([conversation.id, earlier.id]));
+  // No agent yet: nothing to edit or delete, so no ⋯ at all.
+  expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
 });
 
 test("/agents/build opens the New agent modal, keeping what the address carried", async () => {

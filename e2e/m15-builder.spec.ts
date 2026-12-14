@@ -4,7 +4,8 @@
 /**
  * The agent builder (Phase 3 Task 8c, oaf-ui#20; redesign slice C4b) in a real browser, against
  * `FakeApi` through the development harness: a canvas page with the draft's diagram and ONE right panel
- * (Assistant · Edit) whose head is the page header. A build starts in the New agent modal. The fake's
+ * (Assistant · Edit · Steps · History) whose head is the page header; Steps and History are tabs, never
+ * modals (decision 20, oaf-ui#101). A build starts in the New agent modal. The fake's
  * assistant creates the agent and writes its instructions; an inbox agent in a workspace with no Gmail
  * connection pauses for one through a pending action, then it asks for a test run and for publish, each
  * approved by the person on a card in the conversation. `window.__oafAgentAssistantCalls()` is every
@@ -23,7 +24,8 @@ const canvas = (page: Page) => page.getByTestId("builder-canvas");
 const panel = builderPanel;
 const chat = builderChat;
 const card = (page: Page) => panel(page).getByTestId("approval-card");
-const steps = (page: Page) => page.getByRole("dialog", { name: "Step history" });
+/** The Steps tab: the step history, beside the diagram (it was a modal; oaf-ui#101). */
+const steps = (page: Page) => panel(page).getByRole("tabpanel", { name: "Steps" });
 /**
  * Every call the log accounts for, in order: a line of consecutive repeated calls stands for each.
  * Held to the **paths** the run called, because no event on its stream names the operation (oaf-ui#57).
@@ -61,6 +63,7 @@ async function failMidTurn(page: Page, code: string) {
 
 async function openSteps(page: Page) {
   await panel(page).getByTestId("builder-last-step").click();
+  await expect(panel(page).getByRole("tab", { name: "Steps" })).toHaveAttribute("aria-selected", "true");
   await expect(steps(page)).toBeVisible();
 }
 
@@ -274,17 +277,20 @@ test("History lists this agent's conversations with the assistant and opens one"
   await chat(page).getByRole("button", { name: "Send" }).click();
   await expect.poll(() => new URL(page.url()).pathname).not.toBe(first);
 
-  await panel(page).getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("menuitem", { name: "History" }).click();
-  const dialog = page.getByRole("dialog", { name: "Builder history" });
-  await expect(dialog.getByTestId("builder-history-row")).toHaveCount(2);
-  await expect(dialog.getByText("This conversation")).toBeVisible();
-  await expect(dialog.getByText(/^Build · Ended$/)).toBeVisible();
+  // History is a tab of the panel (oaf-ui#101), beside the diagram; no modal.
+  await panel(page).getByRole("tab", { name: "History" }).click();
+  const history = panel(page).getByRole("tabpanel", { name: "History" });
+  await expect(history.getByTestId("builder-history-row")).toHaveCount(2);
+  await expect(history.getByText("This conversation")).toBeVisible();
+  await expect(history.getByText(/^Build · Ended$/)).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(canvas(page).getByRole("region", { name: /diagram/i })).toBeVisible();
   await settled(page);
-  expect(await axe(page, '[role="dialog"]')).toEqual([]);
-  await dialog.getByRole("link", { name: /^Open the conversation of / }).click();
-  await expect(dialog).toHaveCount(0);
+  expect(await axe(page)).toEqual([]);
+  await history.getByRole("link", { name: /^Open the conversation of / }).click();
   await expect.poll(() => new URL(page.url()).pathname).toBe(first);
+  // Another conversation is another page: it opens on Assistant.
+  await expect(panel(page).getByRole("tab", { name: "Assistant" })).toHaveAttribute("aria-selected", "true");
   // The earlier one, read-only now: what it said, why it stopped, and the box that goes on elsewhere.
   await expect(chat(page)).toContainText(PLAIN);
   await expect(panel(page).getByTestId("assistant-stopped")).toBeVisible();
@@ -327,7 +333,7 @@ for (const theme of ["light", "dark"] as const) {
     await settled(page);
     expect(await axe(page), `${theme} connection request refused`).toEqual([]);
 
-    // A request on its card, then the build done, then the step history and the Edit tab.
+    // A request on its card, then the build done, then the Steps, History and Edit tabs.
     await visit(page, `theme=${theme}`);
     await inTheme(page, theme);
     await build(page, PLAIN);
@@ -342,8 +348,11 @@ for (const theme of ["light", "dark"] as const) {
     expect(await axe(page), `${theme} done`).toEqual([]);
     await openSteps(page);
     await settled(page);
-    expect(await axe(page, '[role="dialog"]'), `${theme} step history`).toEqual([]);
-    await page.keyboard.press("Escape");
+    expect(await axe(page), `${theme} steps tab`).toEqual([]);
+    await panel(page).getByRole("tab", { name: "History" }).click();
+    await expect(panel(page).getByRole("tabpanel", { name: "History" }).getByTestId("builder-history-row").first()).toBeVisible();
+    await settled(page);
+    expect(await axe(page), `${theme} history tab`).toEqual([]);
     await panel(page).getByRole("tab", { name: "Edit" }).click();
     await settled(page);
     expect(await axe(page), `${theme} edit tab`).toEqual([]);
@@ -366,9 +375,9 @@ test("a tool-using turn reads as the message, one steps line and the reply, with
   const n = (await calls(page)).length;
   await expect(entries.nth(1)).toContainText(`${n} steps`);
 
-  // "Show" opens the step history, where every step is.
+  // "Show" opens the Steps tab, where every step is, its heading focused.
   await entries.nth(1).getByRole("button", { name: `Show the ${n} steps in the log` }).click();
-  await expect(steps(page).getByRole("heading", { name: "What the assistant did" })).toBeVisible();
+  await expect(steps(page).getByRole("heading", { name: "What the assistant did" })).toBeFocused();
 });
 
 test("an approval is a line saying what was approved, never a 'You' message holding JSON", async ({ page }) => {
@@ -398,8 +407,8 @@ test("no tool id appears anywhere in the builder, and repeated steps are one log
   }
   await openSteps(page);
   await expect(steps(page).getByTestId("builder-log-line").last().locator("span").first()).toHaveText("Read the agent again ×3");
-  const inDialog = await steps(page).innerText();
-  for (const tool of new Set((await calls(page)).map((c) => c.tool))) expect(inDialog, tool).not.toContain(tool);
+  const inSteps = await steps(page).innerText();
+  for (const tool of new Set((await calls(page)).map((c) => c.tool))) expect(inSteps, tool).not.toContain(tool);
 });
 
 // ---- OpenAgenticFramework#600, second Done-when: the page keeps its height, the chat scrolls ----
@@ -432,12 +441,12 @@ test("after 50+ entries the page keeps its height, and the chat and the step his
   await chat(page).getByRole("button", { name: "New messages" }).click();
   await expect.poll(() => atEnd(area(chat(page)))).toBe(true);
 
-  // The step history scrolls inside its dialog, at its newest step.
+  // The Steps tab scrolls inside the panel, at its newest step, and the page keeps its height.
   await openSteps(page);
   await expect.poll(async () => (await steps(page).getByTestId("builder-log-line").count()) > 50).toBe(true);
   expect(await area(steps(page)).evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
   await expect.poll(() => atEnd(area(steps(page)))).toBe(true);
-  await page.keyboard.press("Escape");
+  expect(await height()).toBe(before);
 
   // The page opened again on that long history starts at the newest entry.
   const at = new URL(page.url()).pathname;

@@ -172,7 +172,7 @@ test("no tool id appears anywhere in the builder", async () => {
   await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Approve" }));
   await screen.findByText(/^The test passed\./, {}, { timeout: 5_000 });
 
-  // Every detail of the step history opened too: the calls behind each log line name their operation, not the tool.
+  // Every detail of the Steps tab opened too: the calls behind each log line name their operation, not the tool.
   await user.click(screen.getByTestId("builder-last-step"));
   for (const toggle of within(await screen.findByTestId("builder-steps")).getAllByRole("button", { name: "Show details" })) await user.click(toggle);
   const text = document.body.textContent ?? "";

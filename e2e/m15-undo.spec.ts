@@ -13,7 +13,7 @@ import { builderChat, builderPanel, startAgentBuild, visitNewAgent } from "./bui
 
 const PLAIN = "Answer questions about our refund policy.";
 
-/** A build started in the New agent modal, its first request on screen, and its step history open. */
+/** A build started in the New agent modal, its first request on screen, and its Steps tab open. */
 async function buildAgent(page: Page, theme = "light") {
   await visitNewAgent(page, `theme=${theme}`);
   await startAgentBuild(page, PLAIN);
@@ -22,7 +22,8 @@ async function buildAgent(page: Page, theme = "light") {
   await expect(steps(page)).toBeVisible();
 }
 
-const steps = (page: Page) => page.getByRole("dialog", { name: "Step history" });
+/** The Steps tab of the builder's panel (oaf-ui#101: it was a modal). */
+const steps = (page: Page) => builderPanel(page).getByRole("tabpanel", { name: "Steps" });
 const settingsChange = (page: Page) => steps(page).getByTestId("builder-change").filter({ hasText: "Changed the agent's settings" });
 
 test("undo_shows_changed_since_and_offers_to_ask", async ({ page }) => {
@@ -38,10 +39,11 @@ test("undo_shows_changed_since_and_offers_to_ask", async ({ page }) => {
   // Nothing was written: the other person's edit stands.
   expect(await page.evaluate(() => (window as unknown as { __oafBuiltAgent(): { prompt: string } }).__oafBuiltAgent().prompt)).toBe("Bruno's own instructions.");
 
-  // The offer closes the step history and puts a message in the chat's box for the person to read and
-  // send; it is not sent.
+  // The offer goes back to the Assistant tab and puts a message in the chat's box for the person to read
+  // and send; it is not sent.
   await change.getByRole("button", { name: "Ask the assistant to change it" }).click();
-  await expect(steps(page)).toHaveCount(0);
+  await expect(builderPanel(page).getByRole("tab", { name: "Assistant" })).toHaveAttribute("aria-selected", "true");
+  await expect(steps(page)).toBeHidden();
   const box = builderChat(page).getByLabel("Message the assistant");
   await expect(box).toBeFocused();
   await expect(box).toHaveValue(/can't be undone: "Changed the agent's settings"/);

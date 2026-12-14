@@ -286,10 +286,10 @@ try {
   await page.locator("#c4-tab-chat").click();
   await page.locator("#c4-f-model").click();
   ok((await P("c4-panel")).tab === "Edit", "a node link switches from Chat to Edit");
-  // 7d. builder: the same panel with Assistant · Edit; open on Assistant
+  // 7d. builder: the same panel with Assistant · Edit · Steps · History (oaf-ui#101); open on Assistant
   await page.goto(base + "builder.html?chrome=0&freeze=1");
   const b5 = () => P("c5-assistant");
-  ok((await b5()).open && (await b5()).tab === "Assistant" && (await b5()).tabs === "Assistant|Edit", "builder: panel open on Assistant; tabs Assistant|Edit");
+  ok((await b5()).open && (await b5()).tab === "Assistant" && (await b5()).tabs === "Assistant|Edit|Steps|History", "builder: panel open on Assistant; tabs Assistant|Edit|Steps|History");
   await page.locator("#c5-assistant [data-drawer-close]:visible").click();
   const b5h = page.locator('.oaf-dock__handle[aria-controls="c5-assistant"]');
   ok(!(await b5()).open && (await label(b5h)) === "Assistant" && (await active()) === "Assistant", "builder: × closes; ribbon “Assistant”, focused");
@@ -300,9 +300,14 @@ try {
   await page.locator("body").press("Alt+Shift+KeyA");
   ok((await b5()).tab === "Assistant", "builder: Alt+Shift+A back to the Assistant");
   await settle();
+  // oaf-ui#101 (decision 20): the last step opens the Steps tab, focused on its title; no modal; the diagram stays in view
   await page.locator("#c5-p-assistant .oaf-last-step").click();
-  ok(await page.locator("#c5-steps").isVisible(), "builder: last step still opens the step history");
-  await page.keyboard.press("Escape");
+  ok((await b5()).open && (await b5()).tab === "Steps" && (await active()) === "c5-s-title" && !(await page.locator('[role="dialog"][aria-modal="true"]:visible').count()), "builder: last step opens the Steps tab (no modal), focus on its title: " + (await active()));
+  ok((await box("#c5d-n-search")).r <= (await box("#c5-assistant")).l, "builder: the diagram stays in view beside Steps");
+  await page.locator("body").press("Alt+Shift+KeyH");
+  ok((await b5()).tab === "History" && (await page.locator("#c5-p-history .oaf-list__row").count()) === 1, "builder: Alt+Shift+H opens History, a tab (no modal)");
+  await page.locator("body").press("Alt+Shift+KeyA");
+  await settle();
   ok((await page.locator("#c5-assistant .oaf-approval-dock").isVisible()), "builder: approval dock at the panel's foot");
   // 8. mobile agent-use: v1.13 (decided) it enters as the peek, which keeps “Needs you” in view; expanded, the bottom sheet
   //    with the same tabs + no overflow

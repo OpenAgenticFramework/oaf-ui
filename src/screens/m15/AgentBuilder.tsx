@@ -9,16 +9,21 @@
  *
  * - **The panel's head is the page header** (`PanelHeader`): the agent's name as the h1 ("New agent" until
  *   the assistant names it), Draft or Published vN, "Needs you" while a request waits, and ⋯ (Edit by hand,
- *   History, Delete draft). Its second row is the save state and **Publish**, the one primary. Publish
+ *   Delete draft; none, no ⋯). Its second row is the save state and **Publish**, the one primary. Publish
  *   never publishes from here: it asks the assistant (a message sent through the chat), whose request comes
  *   back as an **approval card**, so publishing always waits for an approval (decision 8). While a card is
  *   up, and once the agent is published with nothing new, Publish steps aside: Approve is the one primary.
- * - **Tabs Assistant · Edit** (Alt+Shift+A / E; decision 15). Assistant: the last step done (its line opens
- *   the **step history**, `BuilderLog` with the changes and their Undo), the conversation (`AssistantChat`),
+ * - **Tabs Assistant · Edit · Steps · History** (Alt+Shift+A / E / S / H; decisions 15 and 20: nothing here is a
+ *   modal). Assistant: the last step done (its line opens **Steps**), the conversation (`AssistantChat`),
  *   the requests as cards **inline in it** (pinned above the box on a phone, where the panel is a bottom
  *   sheet whose peek says "Needs you"), and when the assistant is done, the **next steps**: Try it (the agent
  *   page's Chat, on the draft), Publish (through the card) and Keep building. No Run: a draft that was
  *   never published has nothing to run.
+ * - **Steps** is the step history beside the diagram: `BuilderLog`, every step and the changes with their Undo
+ *   and "Ask the assistant to change it" (which goes back to Assistant with the message in the box).
+ * - **History** is the person's other conversations about this agent (`BuilderHistory`), each one a link.
+ *   It is a tab of its own, not a part of Steps: Steps is what happened in *this* conversation, History is
+ *   *which* conversations there are; one asks "what did it do", the other "where was I".
  * - **Edit** links to the agent page's Edit tab instead of embedding its sections: they are the profile's
  *   (`AgentProfile`), with its edit lock, its save and its checks, and are not exported apart from it. A
  *   node of the diagram opens Edit on that node: what it is, and the way to change it by hand.
@@ -32,14 +37,13 @@
  * sends the first message and comes here (`App.tsx` sends the old address there).
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Bot, CircleCheck, ChevronRight, Ellipsis, Hand, Hammer, History, LoaderCircle, MessageSquare, Pencil, Rocket, Trash2 } from "lucide-react";
+import { ArrowLeft, Bot, CircleCheck, ChevronRight, Ellipsis, Hand, Hammer, History, List, LoaderCircle, MessageSquare, Pencil, Rocket, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { asErrorBody } from "../../api/errors";
 import { hasUnpublishedChanges } from "../../api/liveVersion";
 import { usePolledRun } from "../../api/poll";
 import { useApi, useMe, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../ds/components/dialog";
 import { MOBILE_QUERY, useMediaQuery } from "../../ds/components/layoutShared";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "../../ds/components/menu";
 import type { RibbonFlag } from "../../ds/components/ribbon";
@@ -67,7 +71,7 @@ import { PENDING_KEY, type PendingAction } from "../m09/PendingActions";
 import { AssistantChat } from "./AssistantChat";
 import { ApprovalCard } from "./ApprovalCard";
 import { BuilderHistory } from "./BuilderHistory";
-import { BuilderLog, groupLines, lineLabel, logLinesOf, withoutCardlessAsks, type Change, type LogLine } from "./BuilderLog";
+import { BUILDER_LOG_TITLE_ID, BuilderLog, groupLines, lineLabel, logLinesOf, withoutCardlessAsks, type Change, type LogLine } from "./BuilderLog";
 import { BuilderModelLine } from "./BuilderModelLine";
 import InlineConnectionSetup from "./InlineConnectionSetup";
 import { listAllChanges } from "./WorkflowBuilder";
@@ -90,7 +94,7 @@ export const BUILD_AGENT_PATH = "/agents/build";
 const conversationKey = (id: string) => ["assistant", "conversation", id] as const;
 const changesKey = (id: string) => ["assistant", "changes", id] as const;
 
-type TabId = "assistant" | "edit";
+type TabId = "assistant" | "edit" | "steps" | "history";
 
 /** The agent page, on one of its tabs: where Try it and Edit by hand go. */
 export const agentPagePath = (agentId: string, tab: "chat" | "edit") => `/agents/${encodeURIComponent(agentId)}?tab=${tab}`;
@@ -212,6 +216,9 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
 
   // The panel.
   const [tab, setTabState] = useState<TabId>("assistant");
+  // Steps and History mount the first time they are shown (their reads with them), then stay.
+  const [visited, setVisited] = useState<ReadonlySet<TabId>>(() => new Set(["assistant", "edit"]));
+  if (!visited.has(tab)) setVisited(new Set([...visited, tab]));
   const [panelOpen, setPanelOpen] = useState(() => !window.matchMedia(MOBILE_QUERY).matches);
   const [wide, setWide] = useState(false);
   const [peek, setPeek] = useState(0);
@@ -246,8 +253,7 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
   // (Publish), and its box to take focus (Keep building).
   const [draft, setDraft] = useState<{ text: string; key: number } | undefined>(undefined);
   const [outbox, setOutbox] = useState<{ text: string; key: number } | undefined>(undefined);
-  const [steps, setSteps] = useState(false);
-  const [history, setHistory] = useState(false);
+  const [stepsFocus, setStepsFocus] = useState(0);
   const [deleting, setDeleting] = useState(false);
   // The next steps show once the assistant has done something and stopped, with nothing waiting; Keep
   // building puts them away until the assistant does something more.
@@ -256,8 +262,18 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
     setTab("assistant");
     setPanelOpen(true);
   };
+  // The last-step line and the chat's "Show" open Steps, its heading focused (it reads from the top).
+  const showSteps = () => {
+    setTab("steps");
+    setPanelOpen(true);
+    setStepsFocus((n) => n + 1);
+  };
+  useEffect(() => {
+    if (stepsFocus === 0) return;
+    const frame = requestAnimationFrame(() => document.getElementById(BUILDER_LOG_TITLE_ID)?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [stepsFocus]);
   const ask = (text: string) => {
-    setSteps(false);
     toAssistant();
     setDraft((d) => ({ text, key: (d?.key ?? 0) + 1 }));
   };
@@ -312,13 +328,13 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
       {runError && <ApiErrorMessage error={runError} />}
       {changes.isError && <ApiErrorMessage error={asErrorBody(changes.error)} />}
       {pending.isError && <ApiErrorMessage error={asErrorBody(pending.error)} />}
-      <LastStep lines={lines} approvalRules={approvalRules} onShow={() => setSteps(true)} />
+      <LastStep lines={lines} approvalRules={approvalRules} onShow={showSteps} />
       <div className="flex min-h-0 flex-1 flex-col">
         <AssistantChat
           conversation={conversation}
           draft={draft}
           outbox={outbox}
-          onShowSteps={() => setSteps(true)}
+          onShowSteps={showSteps}
           approvalRules={approvalRules}
           besideSend={<BuildWithoutAskingSwitch conversation={conversation} />}
           modelFailure={modelFailure}
@@ -360,13 +376,38 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
     </div>
   );
 
+  // Steps: the whole step history beside the diagram (it was a modal; decision 20).
+  const stepsTab = visited.has("steps") && (
+    <div className="flex h-full min-h-0 flex-col p-4" data-testid="builder-steps">
+      <BuilderLog
+        lines={lines}
+        changes={changes.data ?? []}
+        onUndone={() => setUndone((n) => n + 1)}
+        onAsk={ask}
+        approvalRules={approvalRules}
+        description={t("builder_canvas.steps_body")}
+      />
+    </div>
+  );
+  const historyTab = visited.has("history") && (
+    <div className="p-4">
+      <BuilderHistory agentId={agentId} current={conversation.id} />
+    </div>
+  );
+
+  // Ordered as the agent page's (do, change, look back): Assistant · Edit · Steps · History.
   const tabs: PanelTab[] = [
     { value: "assistant", label: t("builder_canvas.tab_assistant"), icon: Bot, shortcut: "A", content: assistantTab },
     { value: "edit", label: t("builder_canvas.tab_edit"), icon: Pencil, shortcut: "E", content: editTab },
+    { value: "steps", label: t("builder_canvas.tab_steps"), icon: List, shortcut: "S", content: stepsTab },
+    { value: "history", label: t("builder_canvas.tab_history"), icon: History, shortcut: "H", content: historyTab },
   ];
   const tabLabel = tabs.find((x) => x.value === tab)?.label ?? tabs[0].label;
 
-  const menu = (
+  // ⋯ holds actions only (History is a tab): nothing to offer, no ⋯.
+  const offerEdit = built !== null && mayEdit;
+  const offerDelete = built !== null && !published && actions.has(AGENT_DELETE);
+  const menu = (offerEdit || offerDelete) && (
     <Menu modal={false}>
       <MenuTrigger asChild>
         <Button variant="ghost" size="icon" aria-label={t("agent_page.more")}>
@@ -374,19 +415,15 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
         </Button>
       </MenuTrigger>
       <MenuContent align="end">
-        {built && mayEdit && (
+        {offerEdit && (
           <MenuItem onSelect={() => navigate(agentPagePath(built.id, "edit"))}>
             <Pencil aria-hidden />
             {t("builder_canvas.edit_by_hand")}
           </MenuItem>
         )}
-        <MenuItem onSelect={() => setHistory(true)}>
-          <History aria-hidden />
-          {t("builder_canvas.history")}
-        </MenuItem>
-        {built && !published && actions.has(AGENT_DELETE) && (
+        {offerDelete && (
           <>
-            <MenuSeparator />
+            {offerEdit && <MenuSeparator />}
             <MenuItem onSelect={() => setDeleting(true)} className="text-danger">
               <Trash2 aria-hidden />
               {t("builder_canvas.delete_draft")}
@@ -427,7 +464,7 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
                 )}
               </>
             }
-            actions={menu}
+            actions={menu || undefined}
             below={below || undefined}
           />
         }
@@ -451,16 +488,6 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
           <EmptyStage working={busy === "working"} />
         )}
       </div>
-      <Dialog open={steps} onOpenChange={setSteps}>
-        <DialogContent className="max-w-2xl" data-testid="builder-steps">
-          <DialogTitle>{t("builder_canvas.steps_title")}</DialogTitle>
-          <DialogDescription>{t("builder_canvas.steps_body")}</DialogDescription>
-          <div className="flex h-[60dvh] min-h-0 flex-col">
-            <BuilderLog lines={lines} changes={changes.data ?? []} onUndone={() => setUndone((n) => n + 1)} onAsk={ask} approvalRules={approvalRules} />
-          </div>
-        </DialogContent>
-      </Dialog>
-      {history && <BuilderHistory agentId={agentId} current={conversation.id} onClose={() => setHistory(false)} />}
       {deleting && built && <DeleteAgent agent={built} open onOpenChange={(next) => !next && setDeleting(false)} />}
     </div>
   );
@@ -490,8 +517,8 @@ function EmptyStage({ working }: { working: boolean }) {
 }
 
 /**
- * The last step the assistant did, in one line (proposal §3.5): it opens the step history, the one place
- * every step and every change is listed.
+ * The last step the assistant did, in one line (proposal §3.5): it opens the Steps tab, the one place every
+ * step and every change is listed.
  */
 function LastStep({ lines, approvalRules, onShow }: { lines: readonly LogLine[]; approvalRules: ReadonlyMap<string, string>; onShow(): void }) {
   const t = useT();
@@ -503,7 +530,6 @@ function LastStep({ lines, approvalRules, onShow }: { lines: readonly LogLine[];
     <button
       type="button"
       data-testid="builder-last-step"
-      aria-haspopup="dialog"
       onClick={onShow}
       className="flex min-h-target w-full items-center gap-2 rounded-md border border-border bg-surface px-3 py-2 text-start text-sm text-fg hover:bg-surface-muted"
     >
