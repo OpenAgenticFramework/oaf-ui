@@ -3,65 +3,145 @@
 
 /**
  * Token contrast (ADR 0007 point 7; ADR 0008 point 6). Used by `pnpm check:contrast` and by the unit
- * test, so the two cannot disagree. Pairs name tokens without the `--oaf-` prefix.
+ * test, so the two cannot disagree. Pairs name tokens without the `--oaf-` prefix (`color-fg`,
+ * `run-status-failed-icon`). A pair that is not listed here is not an allowed pairing (src/ds/TOKENS.md).
  */
 
 export type Theme = "light" | "dark";
 export type Pair = readonly [foreground: string, background: string];
 
+/** The node states of a workflow run (StatusBadge, the run canvas). */
 export const RUN_NODE_STATES = ["waiting", "running", "done", "failed", "skipped", "waiting_for_person"] as const;
 
-const SURFACES = ["page", "surface", "surface-muted"] as const;
+/** The run-status token each node state is drawn with (index.css maps `status-<node>` onto these). */
+export const NODE_STATE_RUN_STATUS: Record<(typeof RUN_NODE_STATES)[number], string> = {
+  waiting: "queued",
+  running: "running",
+  done: "succeeded",
+  failed: "failed",
+  skipped: "skipped",
+  waiting_for_person: "waiting",
+};
+
+/** The run states of the API (TOKENS.md §5), plus `skipped` for nodes. */
+export const RUN_STATUSES = ["queued", "starting", "running", "waiting", "succeeded", "failed", "cancelled", "timed-out", "skipped"] as const;
+
+const FEEDBACK = ["success", "warning", "danger", "info"] as const;
+const c = (name: string) => `color-${name}`;
+const on = (fg: string, bgs: readonly string[]): Pair[] => bgs.map((bg) => [fg, bg] as const);
+
+const BASE_SURFACES = ["bg-page", "bg-surface", "bg-subtle"].map(c);
+const FEEDBACK_FILLS = FEEDBACK.map((f) => c(`${f}-bg`));
 
 /** Text on a background: WCAG 2.2 AA 1.4.3, at least 4.5:1. */
 export const TEXT_PAIRS: Pair[] = [
-  ...SURFACES.flatMap((bg) => [["fg", bg] as const, ["fg-muted", bg] as const]),
-  ["fg", "canvas"],
-  ["fg-muted", "canvas"],
-  ["accent", "surface"], // links
-  ["accent", "page"],
-  ["danger", "surface"],
-  ["danger", "page"],
-  ["accent-fg", "accent"],
-  ["accent-fg", "accent-hover"],
-  ["fg", "accent-subtle"],
-  ["danger-fg", "danger"],
-  ["danger-fg", "danger-hover"],
-  ...RUN_NODE_STATES.map((s) => [`status-${s}-fg`, `status-${s}-bg`] as const),
+  ...on(c("fg"), [...BASE_SURFACES, ...["bg-hover", "bg-active", "bg-inset", "bg-selected", "bg-canvas"].map(c), ...FEEDBACK_FILLS]),
+  ...on(c("fg-muted"), [...BASE_SURFACES, ...["bg-hover", "bg-inset", "bg-selected", "bg-canvas"].map(c), ...FEEDBACK_FILLS]),
+  ...on(c("fg-subtle"), [...BASE_SURFACES, c("bg-canvas")]),
+  // Inverted chip and tooltip: page or surface colour on an fg fill.
+  [c("bg-surface"), c("fg")],
+  [c("bg-page"), c("fg")],
+  ...on(c("accent"), [...BASE_SURFACES, c("bg-selected")]), // links, the current item
+  ...on(c("fg-on-accent"), [c("accent"), c("accent-hover")]),
+  ...on(c("fg-on-danger"), [c("danger"), c("danger-hover")]),
+  ...FEEDBACK.flatMap((f) => on(c(f), [...BASE_SURFACES, c(`${f}-bg`)])),
+  ...RUN_STATUSES.map((s) => [`run-status-${s}-fg`, `run-status-${s}-bg`] as const),
 ];
 
 /**
- * Non-text: WCAG 2.2 1.4.11, at least 3:1 — control borders, focus rings, all six node-state borders
- * and the edge colours used for states, against every surface they are drawn on.
+ * Non-text: WCAG 2.2 1.4.11, at least 3:1 — control borders, focus rings, status icons and lines, and
+ * the diagram's edges, against every surface they are drawn on.
  */
 export const NON_TEXT_PAIRS: Pair[] = [
-  ...SURFACES.map((bg) => ["border-strong", bg] as const),
-  ...[...SURFACES, "canvas"].map((bg) => ["focus", bg] as const),
-  ["accent", "surface"], // a filled button against the card it sits on
-  ["accent", "page"],
-  // The edit canvas (ADR 0008 point 6): edges, ports and node borders, a selected node or edge, and a
-  // node with a problem, against the canvas they are drawn on; ports also against the node card.
-  ["border-strong", "canvas"],
-  ["accent", "canvas"],
-  ["danger", "canvas"],
-  ...RUN_NODE_STATES.flatMap((s) =>
-    (["page", "surface", "canvas", `status-${s}-bg`] as const).map((bg) => [`status-${s}`, bg] as const),
+  ...on(c("border-strong"), [...BASE_SURFACES, c("bg-hover"), c("bg-inset"), c("bg-canvas")]),
+  ["input-border", c("bg-surface")],
+  ...on(c("accent"), [...BASE_SURFACES, c("bg-hover"), c("bg-canvas")]), // a filled button against its ground
+  ...on(c("focus"), [...BASE_SURFACES, ...["bg-hover", "bg-inset", "bg-selected", "bg-canvas"].map(c)]),
+  ...FEEDBACK.flatMap((f) => on(c(f), [c("bg-page"), c("bg-surface"), c(`${f}-bg`)])),
+  [c("danger"), c("bg-canvas")], // a node with a problem
+  ...RUN_STATUSES.flatMap((s) =>
+    on(`run-status-${s}-icon`, [`run-status-${s}-bg`, c("bg-page"), c("bg-surface"), c("bg-canvas")]),
   ),
+  // The diagram and the edit canvas (ADR 0008 point 6): edges, ports and node borders against the
+  // canvas and the surfaces a diagram is drawn on.
+  ...["diagram-link-color", "diagram-edge-color-dim", "diagram-edge-color-active", "diagram-edge-color-failed", "diagram-edge-color-passed"].flatMap(
+    (t) => on(t, [c("bg-canvas"), c("bg-page"), c("bg-surface")]),
+  ),
+  ...on("composer-border-draft", [c("bg-page"), c("bg-surface")]),
+  [c("qr-dark"), c("qr-light")],
 ];
 
 export type TokenSets = Record<Theme, Record<string, string>>;
 
-/** Reads the `--oaf-*` values of `:root` (light) and `.dark` (dark, falling back to light). */
+/** Drops `@media { ... }` and other at-rule blocks, keeping only top-level rules. */
+function topLevelRules(css: string): { selectors: string[]; body: string }[] {
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const rules: { selectors: string[]; body: string }[] = [];
+  let i = 0;
+  while (i < text.length) {
+    const open = text.indexOf("{", i);
+    if (open < 0) break;
+    const prelude = text.slice(i, open).trim();
+    let depth = 1;
+    let j = open + 1;
+    while (j < text.length && depth > 0) {
+      if (text[j] === "{") depth++;
+      else if (text[j] === "}") depth--;
+      j++;
+    }
+    if (!prelude.startsWith("@")) rules.push({ selectors: prelude.split(",").map((s) => s.trim()), body: text.slice(open + 1, j - 1) });
+    i = j;
+  }
+  return rules;
+}
+
+/**
+ * Reads the `--oaf-*` declarations of `:root` (light) and of `:root` plus `.dark` (dark: the root
+ * element carries the class), in source order, and resolves each to its final value: `var()` chains
+ * followed and `color-mix(in srgb, …)` computed, so colours come out as #rrggbb.
+ */
 export function parseTokens(css: string): TokenSets {
-  const block = (selector: string): Record<string, string> => {
-    const re = new RegExp(`(^|\\n)${selector.replace(".", "\\.")}\\s*\\{([^}]*)\\}`);
-    const body = re.exec(css)?.[2] ?? "";
-    const out: Record<string, string> = {};
-    for (const m of body.matchAll(/--oaf-([\w-]+)\s*:\s*([^;]+);/g)) out[m[1]] = m[2].trim();
-    return out;
+  const rules = topLevelRules(css);
+  const collect = (selectors: string[]) => {
+    const raw: Record<string, string> = {};
+    for (const rule of rules) {
+      if (!rule.selectors.some((s) => selectors.includes(s))) continue;
+      for (const m of rule.body.matchAll(/--oaf-([\w-]+)\s*:\s*([^;]+);/g)) raw[m[1]] = m[2].trim();
+    }
+    return resolveAll(raw);
   };
-  const light = block(":root");
-  return { light, dark: { ...light, ...block(".dark") } };
+  return { light: collect([":root"]), dark: collect([":root", ".dark"]) };
+}
+
+function resolveAll(raw: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  const resolve = (name: string, seen: string[]): string => {
+    if (name in out) return out[name];
+    if (seen.includes(name)) throw new Error(`token cycle: ${[...seen, name].join(" -> ")}`);
+    const v = raw[name];
+    if (v === undefined) throw new Error(`token --oaf-${name} is not defined`);
+    const value = evaluate(v, (n) => resolve(n, [...seen, name]));
+    out[name] = value;
+    return value;
+  };
+  for (const name of Object.keys(raw)) resolve(name, []);
+  return out;
+}
+
+function evaluate(value: string, lookup: (name: string) => string): string {
+  let v = value;
+  // Innermost var() first, so nested fallbacks and color-mix arguments resolve.
+  for (let guard = 0; /var\(/.test(v) && guard < 100; guard++)
+    v = v.replace(/var\(\s*--oaf-([\w-]+)\s*(?:,[^()]*)?\)/g, (_, n: string) => lookup(n));
+  return v.replace(/color-mix\(\s*in srgb\s*,\s*(#[0-9a-f]{6})\s+([\d.]+)%\s*,\s*(#[0-9a-f]{6})\s*\)/gi, (_, a: string, p: string, b: string) =>
+    mixSrgb(a, b, Number(p) / 100),
+  );
+}
+
+/** CSS `color-mix(in srgb, a p, b)`: a per-channel mix of the gamma-encoded values. */
+export function mixSrgb(a: string, b: string, p: number): string {
+  const [x, y] = [hexToRgb(a), hexToRgb(b)];
+  return `#${x.map((ch, i) => Math.round(ch * p + y[i] * (1 - p)).toString(16).padStart(2, "0")).join("")}`;
 }
 
 function channel(c: number): number {

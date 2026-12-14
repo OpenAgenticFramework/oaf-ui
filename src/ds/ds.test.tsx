@@ -87,9 +87,10 @@ describe("design system", () => {
       const t = tokens[theme];
       // Dimmed: the fill all but disappears into the surfaces it sits on, while its border and its
       // text keep full strength (3:1 and 4.5:1).
-      for (const bg of ["page", "surface"]) expect(contrastRatio(t["status-skipped-bg"], t[bg]), `${theme} fill on ${bg}`).toBeLessThan(1.1);
-      expect(contrastRatio(t["status-skipped"], t.page)).toBeGreaterThanOrEqual(3);
-      expect(contrastRatio(t["status-skipped-fg"], t["status-skipped-bg"])).toBeGreaterThanOrEqual(4.5);
+      for (const bg of ["color-bg-page", "color-bg-surface"])
+        expect(contrastRatio(t["run-status-skipped-bg"], t[bg]), `${theme} fill on ${bg}`).toBeLessThan(1.1);
+      expect(contrastRatio(t["run-status-skipped-icon"], t["color-bg-page"])).toBeGreaterThanOrEqual(3);
+      expect(contrastRatio(t["run-status-skipped-fg"], t["run-status-skipped-bg"])).toBeGreaterThanOrEqual(4.5);
     }
   });
 

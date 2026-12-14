@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
+// Styling: token classes only. Which class for which role, and the allowed pairings: ../TOKENS.md.
+
 export * from "./button";
 export * from "./dialog";
 export * from "./form";

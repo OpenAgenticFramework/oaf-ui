@@ -1,0 +1,8 @@
+# Design system (`src/ds`)
+
+- [`TOKENS.md`](./TOKENS.md): which Tailwind class to use for colour, space, type, shape, layers, sizes and motion,
+  when not to, and the allowed colour pairings. Read it before writing a screen or a component.
+- [`tokens.css`](./tokens.css): the single source of the values (light and dark; dark is the default).
+- [`contrast.ts`](./contrast.ts): the allowed pairs, checked in both themes by `pnpm check:contrast`.
+- [`theme.tsx`](./theme.tsx): theme choice (dark by default, light, follow the system) and reduced motion.
+- `components/`: primitives (Button, Dialog, Menu, ...). `patterns/`: composed patterns. `canvas/`: the edit canvas.

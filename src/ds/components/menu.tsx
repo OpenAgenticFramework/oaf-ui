@@ -16,7 +16,7 @@ export function MenuContent({ className, sideOffset = 4, ...props }: ComponentPr
       <MenuPrimitive.Content
         sideOffset={sideOffset}
         className={cn(
-          "z-50 min-w-48 rounded-md border border-border bg-surface p-1 text-fg shadow-md data-[state=open]:animate-in data-[state=open]:fade-in-0",
+          "z-popover min-w-48 rounded-md border border-border bg-surface p-1 text-fg shadow-popover data-[state=open]:animate-in data-[state=open]:fade-in-0",
           className,
         )}
         {...props}
@@ -26,7 +26,7 @@ export function MenuContent({ className, sideOffset = 4, ...props }: ComponentPr
 }
 
 const itemClass =
-  "relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none data-[highlighted]:bg-surface-muted data-[disabled]:opacity-60 [&_svg]:size-4";
+  "relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none data-[highlighted]:bg-surface-hover data-[disabled]:opacity-60 [&_svg]:size-4";
 
 export function MenuItem({ className, ...props }: ComponentProps<typeof MenuPrimitive.Item>) {
   return <MenuPrimitive.Item className={cn(itemClass, className)} {...props} />;

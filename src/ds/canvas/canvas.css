@@ -1,46 +1,47 @@
 /*
  * React Flow on the design system's tokens (ADR 0008 point 4): its colour variables point at ours, so
- * the canvas follows the app theme. Edges, handles and node borders use `border-strong`, focus uses
- * `focus`, selection uses `accent`; scripts/contrast.ts checks each against `canvas` (point 6).
+ * the canvas follows the app theme. Edges and handles use the diagram tokens (`diagram-link-color` =
+ * border-strong, `diagram-edge-color-active` = accent), focus uses `color-focus`; scripts/contrast.ts checks
+ * each against `color-bg-canvas` (point 6).
  */
 .oaf-canvas .react-flow {
-  --xy-background-color: var(--oaf-canvas);
-  --xy-background-pattern-color: var(--oaf-border);
-  --xy-edge-stroke: var(--oaf-border-strong);
-  --xy-edge-stroke-selected: var(--oaf-accent);
+  --xy-background-color: var(--oaf-color-bg-canvas);
+  --xy-background-pattern-color: var(--oaf-diagram-dot-color);
+  --xy-edge-stroke: var(--oaf-diagram-link-color);
+  --xy-edge-stroke-selected: var(--oaf-diagram-edge-color-active);
   --xy-edge-stroke-width: 2;
-  --xy-connectionline-stroke: var(--oaf-accent);
+  --xy-connectionline-stroke: var(--oaf-diagram-edge-color-active);
   --xy-connectionline-stroke-width: 2;
-  --xy-handle-background-color: var(--oaf-surface);
-  --xy-handle-border-color: var(--oaf-border-strong);
+  --xy-handle-background-color: var(--oaf-color-bg-surface);
+  --xy-handle-border-color: var(--oaf-diagram-link-color);
   --xy-node-background-color: transparent;
   --xy-node-border: none;
   --xy-node-boxshadow-selected: none;
-  --xy-node-color: var(--oaf-fg);
-  --xy-controls-button-background-color: var(--oaf-surface);
-  --xy-controls-button-background-color-hover: var(--oaf-surface-muted);
-  --xy-controls-button-color: var(--oaf-fg);
-  --xy-controls-button-color-hover: var(--oaf-fg);
-  --xy-controls-button-border-color: var(--oaf-border-strong);
-  --xy-controls-box-shadow: var(--oaf-shadow-sm);
-  --xy-attribution-background-color: var(--oaf-surface);
+  --xy-node-color: var(--oaf-color-fg);
+  --xy-controls-button-background-color: var(--oaf-color-bg-surface);
+  --xy-controls-button-background-color-hover: var(--oaf-color-bg-hover);
+  --xy-controls-button-color: var(--oaf-color-fg);
+  --xy-controls-button-color-hover: var(--oaf-color-fg);
+  --xy-controls-button-border-color: var(--oaf-color-border-strong);
+  --xy-controls-box-shadow: var(--oaf-shadow-popover);
+  --xy-attribution-background-color: var(--oaf-color-bg-surface);
   font-family: inherit;
 }
 
 .oaf-canvas .react-flow__node {
   padding: 0;
-  border-radius: 0.5rem;
+  border-radius: var(--oaf-diagram-node-radius);
 }
 
 .oaf-canvas .react-flow__node:focus-visible,
 .oaf-canvas .react-flow__controls-button:focus-visible {
-  outline: 2px solid var(--oaf-focus);
-  outline-offset: 2px;
+  outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus);
+  outline-offset: var(--oaf-focus-ring-offset);
 }
 
 .oaf-canvas .react-flow__edge:focus-visible .react-flow__edge-path,
 .oaf-canvas .react-flow__edge.selected .react-flow__edge-path {
-  stroke: var(--oaf-accent);
+  stroke: var(--oaf-diagram-edge-color-active);
   stroke-width: 3;
 }
 
@@ -49,19 +50,19 @@
 }
 
 .oaf-canvas .react-flow__edge:focus-visible .react-flow__edge-path {
-  stroke: var(--oaf-focus);
+  stroke: var(--oaf-color-focus);
 }
 
 .oaf-canvas .oaf-canvas-handle {
-  width: 12px;
-  height: 12px;
-  border-width: 2px;
+  width: var(--oaf-diagram-handle-size);
+  height: var(--oaf-diagram-handle-size);
+  border-width: var(--oaf-border-width-strong);
 }
 
 .oaf-canvas .react-flow__handle.connectingto.valid,
 .oaf-canvas .react-flow__handle:hover {
-  background: var(--oaf-accent);
-  border-color: var(--oaf-accent);
+  background: var(--oaf-color-accent);
+  border-color: var(--oaf-color-accent);
 }
 
 .oaf-canvas .react-flow__controls-button svg {
@@ -70,18 +71,18 @@
 
 /* The attribution stays visible (ADR 0008 point 8), in readable text. */
 .oaf-canvas .react-flow__attribution {
-  padding: 2px 6px;
+  padding: 0 var(--oaf-space-inline-xs);
 }
 
 .oaf-canvas .react-flow__attribution a {
-  color: var(--oaf-fg-muted);
+  color: var(--oaf-color-fg-muted);
 }
 
 /* A node the builder's assistant added fades and grows in once, as it mounts. */
 @keyframes oaf-canvas-appear {
   from {
     opacity: 0;
-    transform: scale(0.85);
+    transform: scale(var(--oaf-motion-scale-from));
   }
   to {
     opacity: 1;
@@ -90,7 +91,7 @@
 }
 
 .oaf-canvas .oaf-canvas-appear {
-  animation: oaf-canvas-appear 400ms ease-out both;
+  animation: oaf-canvas-appear var(--oaf-motion-duration-enter) var(--oaf-motion-ease-out) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -100,10 +101,10 @@
   }
 }
 
-/* A run's edge that items have passed along (OpenAgenticFramework#652): the done colour, a little
+/* A run's edge that items have passed along (OpenAgenticFramework#652): the succeeded colour, a little
    heavier. One feeding a running node is React Flow's moving dash, stopped for reduced motion. */
 .oaf-canvas .react-flow__edge.oaf-edge-passed .react-flow__edge-path {
-  stroke: var(--oaf-status-done);
+  stroke: var(--oaf-diagram-edge-color-passed);
   stroke-width: 2.5;
 }
 @media (prefers-reduced-motion: reduce) {
