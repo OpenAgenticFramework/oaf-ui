@@ -18,7 +18,7 @@
  * can only assert the body's shape; the bytes are settled here.
  */
 import { expect, test, type Page } from "@playwright/test";
-import { AXE_SWEEP_BUDGET_MS, axe, inTheme, settled } from "./helpers";
+import { AXE_SWEEP_BUDGET_MS, axe, inThemeBeforeSignIn, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
 /** The token the harness plants, as `first-boot` prints it in the log. */
@@ -393,10 +393,10 @@ test("every setup step is usable from the keyboard alone", async ({ page }) => {
 for (const theme of ["light", "dark"] as const) {
   test(`test_every_screen_passes_axe (setup, ${theme})`, async ({ page }) => {
     test.setTimeout(AXE_SWEEP_BUDGET_MS);
-    // The page first: before anybody is signed in the theme follows the system, and `inTheme`
-    // waits for the class the provider's effect adds — which needs a page to be on.
+    // The page first: before anybody is signed in the theme is the default (dark), and
+    // `inThemeBeforeSignIn` needs a page to be on to check it or to take the class off for light.
     await visit(page, 1);
-    await inTheme(page, theme);
+    await inThemeBeforeSignIn(page, theme);
     await settled(page);
     expect(await axe(page)).toEqual([]);
 

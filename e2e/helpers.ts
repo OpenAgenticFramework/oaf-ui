@@ -86,6 +86,26 @@ export async function inTheme(page: Page, theme: "light" | "dark"): Promise<void
 }
 
 /**
+ * `inTheme` for a screen drawn **before the person's stored theme is known**: signed out, the setup
+ * wizard, an approval link, the gate that refuses the first read.
+ *
+ * Those screens are dark whatever the system says (UX redesign v1.5: dark is the default, and the
+ * provider only follows the system when the person chose "system"), so `emulateMedia` can no longer
+ * reach the light theme there. Light is still on screen for them in practice — someone who chose it,
+ * signed in and then out, keeps it — and its tokens still have to pass axe on these screens. So the
+ * dark pass checks that the default really is dark, and the light pass takes the class off the way
+ * that sign-out leaves it, then scans. Call it after every navigation: a new document starts dark.
+ */
+export async function inThemeBeforeSignIn(page: Page, theme: "light" | "dark"): Promise<void> {
+  await page.emulateMedia({ colorScheme: theme });
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  if (theme === "light") {
+    await page.evaluate(() => document.documentElement.classList.remove("dark"));
+    await expect(page.locator("html")).toHaveClass(/^(?!.*dark).*$/);
+  }
+}
+
+/**
  * The budget a **multi-screen axe sweep** gets, instead of Playwright's 30-second default.
  *
  * **The default is sized for one interaction, and these tests are not one interaction.** A sweep
