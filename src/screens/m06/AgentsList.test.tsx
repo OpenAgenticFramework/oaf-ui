@@ -170,54 +170,74 @@ test("an agent whose draft differs from its published version says Unpublished c
   expect(within(rows()[0]).queryByText("Published v1")).toBeNull();
 });
 
-test("Mine narrows the page to the agents the signed-in person created, and All brings the rest back", async () => {
+test("Mine is sent to the service, so it finds the signed-in person's agents beyond the first page", async () => {
   const fake = new FakeApi();
-  const theirs = fake.draftAgent("Research a topic");
-  theirs.created_by = "usr_marta";
-  fake.draftAgent("Email replies");
+  // The person's one agent is the oldest: on page two of the unfiltered list, behind a page of others'.
+  const own = fake.draftAgent("Email replies");
+  for (let i = 0; i < AGENTS_PAGE; i++) fake.draftAgent(`Theirs ${i}`).created_by = "usr_marta";
   await renderSignedIn(fake, () => <AgentsList />);
   const user = userEvent.setup();
-  await waitFor(() => expect(names()).toEqual(["Email replies", "Research a topic"]));
+  await waitFor(() => expect(names()).toHaveLength(AGENTS_PAGE));
+  expect(names()).not.toContain("Email replies");
 
   const filter = screen.getByRole("group", { name: "Filter by author" });
   expect(within(filter).getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
   await user.click(within(filter).getByRole("button", { name: "Mine" }));
   expect(within(filter).getByRole("button", { name: "Mine" })).toHaveAttribute("aria-pressed", "true");
-  await waitFor(() => expect(names()).toEqual(["Email replies"]));
-  // It says it narrows this page, since the service has no filter to send.
-  expect(screen.getByText("Showing the agents on this page that you created.")).toBeVisible();
+  await waitFor(() => expect(names()).toEqual([own.name]));
+  const read = fake.requestsTo("/v1/agents", "GET").at(-1)!;
+  expect(read.query.get("created_by")).toBe("me");
+  // Back at page one of the filter, and the whole of it: no pager to walk.
+  expect(read.query.get("cursor")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Next page" })).toBeNull();
 
   await user.click(within(filter).getByRole("button", { name: "All" }));
-  expect(names()).toEqual(["Email replies", "Research a topic"]);
+  await waitFor(() => expect(names()).toHaveLength(AGENTS_PAGE));
+  expect(fake.requestsTo("/v1/agents", "GET").at(-1)!.query.get("created_by")).toBeNull();
 });
 
-test("Mine with none of the page's agents yours says so, rather than showing an empty list", async () => {
+test("Mine with no agents of the signed-in person says so, rather than the empty workspace", async () => {
   const fake = new FakeApi();
-  const theirs = fake.draftAgent("Research a topic");
-  theirs.created_by = "usr_marta";
+  fake.draftAgent("Research a topic").created_by = "usr_marta";
   await renderSignedIn(fake, () => <AgentsList />);
   const user = userEvent.setup();
   await waitFor(() => expect(names()).toEqual(["Research a topic"]));
   await user.click(screen.getByRole("button", { name: "Mine" }));
-  expect(await screen.findByRole("heading", { name: "None of these are yours" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "You have no agents yet" })).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "No agents yet" })).toBeNull();
 });
 
-test("an author listed by the service is used as it is, with no read of the agent", async () => {
+test("the author and the status come from the listed row, with no read of each agent", async () => {
+  const fake = new FakeApi();
+  const live = fake.publishAgent({ name: "Daily news" });
+  live.prompt = "Changed since publishing";
+  fake.draftAgent("Email replies");
+  await renderSignedIn(fake, () => <AgentsList />);
+  await waitFor(() => expect(within(rows()[0]).getByText("You")).toBeVisible());
+  expect(within(rows()[1]).getByText("Unpublished changes")).toBeVisible();
+  for (const agent of fake.agents) expect(fake.requestsTo(`/v1/agents/${agent.id}`, "GET")).toHaveLength(0);
+});
+
+test("a row without created_by (a service older than oaf-api#125) shows no author and reads no agent", async () => {
   const fake = new FakeApi();
   const agent = fake.draftAgent("Email replies");
-  // The service listing `created_by` (not in the pinned AgentSummary yet): the row reads it directly.
   fake.on(
     "GET",
     "/v1/agents",
     async (req) => {
       const body = (await (await fake.answerUnheld(req)).json()) as { items: Record<string, unknown>[] };
-      body.items = body.items.map((item) => ({ ...item, created_by: agent.created_by }));
+      for (const item of body.items) {
+        delete item.created_by;
+        delete item.unpublished_changes;
+      }
       return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
     },
     10,
   );
   await renderSignedIn(fake, () => <AgentsList />);
-  await waitFor(() => expect(within(rows()[0]).getByText("You")).toBeVisible());
+  await waitFor(() => expect(names()).toEqual(["Email replies"]));
+  expect(within(rows()[0]).queryByText("You")).toBeNull();
+  expect(within(rows()[0]).getByText("Draft")).toBeVisible();
   expect(fake.requestsTo(`/v1/agents/${agent.id}`, "GET")).toHaveLength(0);
 });
 

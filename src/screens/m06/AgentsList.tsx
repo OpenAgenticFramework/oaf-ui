@@ -10,21 +10,20 @@
  * sent to the service rather than applied to what one page happens to hold: a filter over a single
  * page would answer "no agent matches" for an agent that is simply on page two.
  *
- * **The author.** `listAgents` rows carry no `created_by` yet (`AgentSummary` in openapi/v1.json; only
- * `getAgent` has it), so each row's author comes from `getAgent`, one per agent on the page, cached under
- * the key the runs list and the agent page share. A row that does carry `created_by` is read as it is
- * and asks for nothing, so the reads stop by themselves once the service lists the field. The name is
- * the workspace's member list (`listMembers`); a role that may not list members reads "A member", and the
- * signed-in person always reads "You".
+ * **The author and the status** come with the row (`AgentSummary.created_by` and `unpublished_changes`,
+ * oaf-api#125): the page is one request, with no read of each agent. The name is the workspace's member
+ * list (`listMembers`); a role that may not list members reads "A member", and the signed-in person
+ * always reads "You". A row without `created_by` (a service older than oaf-api#125) shows no author.
  *
- * **Mine** has no service filter to send either, so it narrows the page on screen and says so; the pager
- * still walks the rest. It becomes a query parameter when the service offers one.
+ * **Mine** is sent to the service as `created_by=me`, so it filters every page and not only the one on
+ * screen, and the pager walks the caller's agents alone. An older service ignores the parameter and
+ * answers everything; nothing here tries to make up for that.
  *
  * "New agent" opens the one create modal (`NewAgentDialog`, redesign slice C4a), as the navigation
  * drawer and Home do. So does the empty state's "Ask the assistant", with the assistant chosen, and
  * `/agents?new=1`, which is where the retired `/agents/new` goes.
  */
-import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { CheckCircle2, FilePen, PencilLine, Plus } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -42,7 +41,7 @@ import { helpUrl } from "../../shell/help";
 import { Link, redirect } from "../../shell/router";
 import { lazyRoute } from "../../lazyRoute";
 import { PagerControls, usePager } from "../shared/Pager";
-import { agentKey, type Agent, type AgentSummary } from "./agents";
+import type { AgentSummary } from "./agents";
 import { useMemberNames } from "./catalogue";
 
 // Export and import (oaf-ui#73): two links, loaded with their own words, because this screen is in
@@ -69,9 +68,9 @@ export function AgentStateBadge({ state, version, unpublished = false }: { state
   );
 }
 
-/** `created_by` when the row carries it (read loosely: the pinned `AgentSummary` does not declare it yet). */
+/** `created_by`, read loosely: a service older than oaf-api#125 lists rows without it. */
 function listedCreator(agent: AgentSummary): string | undefined {
-  const value = (agent as { created_by?: unknown }).created_by;
+  const value: unknown = agent.created_by;
   return typeof value === "string" ? value : undefined;
 }
 
@@ -85,34 +84,21 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const q = search.trim();
-  const pager = usePager(q);
+  const mine = filter === "mine";
+  const pager = usePager(`${filter}:${q}`);
   const agents = useQuery({
-    queryKey: ["agents", { q, cursor: pager.cursor }],
+    queryKey: ["agents", { q, mine, cursor: pager.cursor }],
     // The page on screen stays while the next one loads, so paging does not flash an empty list.
     placeholderData: keepPreviousData,
     queryFn: async () => {
       const { data, error } = await client.GET("/v1/agents", {
-        params: { query: { limit: AGENTS_PAGE, cursor: pager.cursor, q: q === "" ? undefined : q } },
+        params: { query: { limit: AGENTS_PAGE, cursor: pager.cursor, q: q === "" ? undefined : q, created_by: mine ? "me" : undefined } },
       });
       if (!data) throw error;
       return data;
     },
   });
   const items = agents.data?.items;
-  // One `getAgent` per row that does not name its author; a refusal leaves that row without one.
-  const details = useQueries({
-    queries: (items ?? []).map((agent) => ({
-      queryKey: agentKey(agent.id),
-      enabled: listedCreator(agent) === undefined,
-      staleTime: 30_000,
-      retry: false,
-      queryFn: async (): Promise<Agent> => {
-        const { data, error } = await client.GET("/v1/agents/{agent_id}", { params: { path: { agent_id: agent.id } } });
-        if (!data) throw error;
-        return data;
-      },
-    })),
-  });
   const names = useMemberNames((items?.length ?? 0) > 0);
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
   // `createAgent` checks `agent.edit`; a role without it is not offered a button it can only be
@@ -152,7 +138,7 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
   // No agents at all is a workspace that has not started: it gets the teaching empty state, under
   // the page's own title and its "New agent". No match for a search is a different thing, and says
   // so, with the search still there to change.
-  if (items && items.length === 0 && q === "" && !pager.hasPrevious) {
+  if (items && items.length === 0 && q === "" && !mine && !pager.hasPrevious) {
     return (
       <Page className="max-w-list">
         {header}
@@ -169,16 +155,6 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
     );
   }
 
-  const rows = (items ?? []).map((agent, index) => {
-    const detail = details[index]?.data;
-    const creator = listedCreator(agent) ?? detail?.created_by;
-    const settled = creator !== undefined || details[index]?.isError === true;
-    return { agent, detail, creator, settled };
-  });
-  const mine = filter === "mine";
-  const shown = mine ? rows.filter((row) => row.creator === me.user_id) : rows;
-  // Mine waits for every author on the page, so it never says "none of yours" while one is unknown.
-  const resolving = mine && rows.some((row) => !row.settled);
   const author = (creator: string | undefined) =>
     creator === undefined ? undefined : creator === me.user_id ? t("agents.list.author_you") : (names.data?.get(creator) ?? t("agents.profile.a_member"));
 
@@ -196,21 +172,18 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
         />
         <AuthorFilter value={filter} onChange={setFilter} />
       </div>
-      {mine && <p className="text-sm text-fg-muted">{t("agents.list.mine_on_page")}</p>}
       {agents.isError && <ApiErrorMessage error={asErrorBody(agents.error)} />}
       {items && items.length === 0 ? (
-        <NoMatch title={t("agents.list.no_match_title")} body={t("agents.list.no_match_body")} />
-      ) : resolving ? (
-        <p className="text-sm text-fg-muted" role="status">
-          {t("shell.loading")}
-        </p>
-      ) : mine && shown.length === 0 ? (
-        <NoMatch title={t("agents.list.no_mine_title")} body={t("agents.list.no_mine_body")} />
+        mine && q === "" ? (
+          <NoMatch title={t("agents.list.no_mine_title")} body={t("agents.list.no_mine_body")} />
+        ) : (
+          <NoMatch title={t("agents.list.no_match_title")} body={t("agents.list.no_match_body")} />
+        )
       ) : (
         items && (
           <ul aria-label={t("agents.list.title")} className="grid divide-y divide-border rounded-lg border border-border bg-surface">
-            {shown.map(({ agent, detail, creator }) => {
-              const by = author(creator);
+            {items.map((agent) => {
+              const by = author(listedCreator(agent));
               return (
                 // One line from 640 px: name | author | updated | status. Below: name and status, then
                 // author and updated as one meta line.
@@ -228,7 +201,7 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
                     </time>
                   </span>
                   <span className="col-start-2 row-start-1 flex justify-end sm:col-start-4">
-                    <AgentStateBadge state={agent.state} version={agent.current_version} unpublished={detail?.unpublished_changes === true} />
+                    <AgentStateBadge state={agent.state} version={agent.current_version} unpublished={agent.unpublished_changes === true} />
                   </span>
                 </li>
               );

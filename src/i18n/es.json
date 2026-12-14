@@ -1178,9 +1178,8 @@
       "filter_author": "Filtrar por autor",
       "filter_all": "Todos",
       "filter_mine": "Míos",
-      "mine_on_page": "Se muestran los agentes de esta página que creaste tú.",
-      "no_mine_title": "Ninguno de estos es tuyo",
-      "no_mine_body": "Ningún agente de esta página lo creaste tú. Prueba la página siguiente o muestra todos."
+      "no_mine_title": "Aún no tienes agentes",
+      "no_mine_body": "No has creado ningún agente aquí. Muestra todos para ver los de los demás."
     },
     "page": {
       "back": "Todos los agentes",
