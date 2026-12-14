@@ -75,6 +75,12 @@ export class RunEventReader {
   onStatus: (status: StreamStatus) => void = () => {};
   /** The server answered `event: reset`: the epoch changed and the consumer must drop what it holds. */
   onReset: () => void = () => {};
+  /**
+   * Any bytes arrived, a keep-alive comment or the opening `retry:` included. A stream that opens and
+   * then says nothing at all is being held by something in front of the service (a buffering proxy):
+   * this is what lets a reader of it tell that from a quiet run.
+   */
+  onChunk: () => void = () => {};
   status: StreamStatus = "closed";
   error: ApiErrorBody | null = null;
   lastEventId: string | null = null;
@@ -153,6 +159,7 @@ export class RunEventReader {
       for (;;) {
         const { value, done } = await reader.read();
         if (done) return;
+        if (!signal.aborted) this.onChunk();
         for (const raw of parser.push(decoder.decode(value, { stream: true }))) {
           if (signal.aborted) return;
           if (raw.event === "reset") {
