@@ -12,6 +12,12 @@ import { afterEach, expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
+// The profile loads these behind `lazy()`. Imported here, they are compiled while the file is
+// collected, not inside the first test's 5 s; the profile's own `import()` then finds them ready.
+import "./DraftActions";
+import "./OutputSection";
+import "../m15/ChangeWithAssistant";
+import "../portability/ExportOne";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
@@ -23,27 +29,35 @@ const STARS = {
   additionalProperties: false,
 };
 
+// Pastes rather than types and keeps the lock's own timers: each keystroke re-renders the whole
+// profile, and a lock renewed every 40 ms adds a request and a render more. Together they took this
+// test past the 5 s budget under a full suite's load; it is about the schema written, not about
+// typing or the lock (both are tested on their own).
 test("the Input section saves a field with a default as input_schema", async () => {
   const fake = new FakeApi();
   const agent = fake.draftAgent("Star checker");
   const user = userEvent.setup();
-  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  const fill = async (field: HTMLElement, text: string) => {
+    await user.clear(field);
+    await user.click(field);
+    await user.paste(text);
+  };
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} />);
   await user.click(await screen.findByRole("button", { name: "Edit" }));
   const input = await screen.findByTestId("agent-input");
   expect(within(input).getByRole("radio", { name: /No input/ })).toBeChecked();
   await user.click(within(input).getByRole("radio", { name: /Input fields/ }));
-  await user.type(within(input).getByLabelText("Field name"), "org");
-  await user.type(within(input).getByLabelText("Default"), "SemClone");
+  await fill(within(input).getByLabelText("Field name"), "org");
+  await fill(within(input).getByLabelText("Default"), "SemClone");
   await user.click(within(input).getByRole("button", { name: "Add a field" }));
   const list = within(input).getByRole("list", { name: "Input fields" });
-  await user.type(within(list).getAllByLabelText("Field name")[1], "limit");
+  await fill(within(list).getAllByLabelText("Field name")[1], "limit");
   await user.click(within(within(list).getAllByRole("listitem")[1]).getByRole("combobox", { name: "Type" }));
   await user.click(await screen.findByRole("option", { name: "Whole number" }));
-  await user.type(within(list).getAllByLabelText("Default")[1], "2.5");
+  await fill(within(list).getAllByLabelText("Default")[1], "2.5");
   expect(within(input).getByText("Enter a whole number.")).toBeVisible();
   expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
-  await user.clear(within(list).getAllByLabelText("Default")[1]);
-  await user.type(within(list).getAllByLabelText("Default")[1], "10");
+  await fill(within(list).getAllByLabelText("Default")[1], "10");
   await user.click(within(list).getAllByRole("checkbox", { name: "Always there" })[1]);
 
   await user.click(screen.getByRole("button", { name: "Save changes" }));
