@@ -6,13 +6,13 @@
  *
  * Every assistant conversation is one long-lived run (`definition.kind = "assistant"`). Between
  * messages that run sits in `waiting` — waiting for the person's next message, or paused after an
- * idle spell (`status_reason = "paused"`) — and M09's `waiting` reads "Waiting for a person" on the
- * badge. With nothing in Pending actions, that reads as stuck work. So a waiting assistant run is a
+ * idle spell (`status_reason = "paused"`) — and M09's `waiting` reads "Needs you" on the
+ * badge. With nothing in Needs you, that reads as stuck work. So a waiting assistant run is a
  * conversation **unless it has an open pending action**, and only then is it waiting on a person.
  *
  * What is decided here, and why:
  * - **Open pending action first.** An assistant change awaiting approval is a real wait on a person;
- *   it keeps "Waiting for a person" and links to the card. The question is asked of the service
+ *   it keeps "Needs you" and is answered in place (oaf-ui#108). The question is asked of the service
  *   (`listPendingActions?run_id=&status=open`), never guessed from the run.
  * - **Until that answer arrives, or if it cannot be had, the run keeps M09's own word.** Saying
  *   "only a conversation" without having looked would hide a real approval.
@@ -43,6 +43,11 @@ export const CONVERSATION_PAGES = 5;
 /** An assistant conversation's run (M15's long-lived run). */
 export function isConversationRun(run: { definition: { kind: string } }): boolean {
   return run.definition.kind === "assistant";
+}
+
+/** How many `run.pending_action.*` events a run has had: each one may raise or close what it waits on. */
+export function pendingEventsOf(events: readonly { type: string }[]): number {
+  return events.filter((e) => e.type.startsWith("run.pending_action.")).length;
 }
 
 /** How often a waiting run's open pending action is asked again while nothing else says it changed. */

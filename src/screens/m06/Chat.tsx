@@ -48,6 +48,8 @@
  * - **The draft's conversations are not listed here** (slice C3b): a message to the draft (`DraftChat`)
  *   that remembers earlier messages names its thread `draft.<uuid>`, so this list, the published
  *   version's conversations, leaves those out.
+ * - **A run that needs you is answered in its turn** (oaf-ui#108): the approval or form it waits on is
+ *   drawn under the turn's status (`NeedsYouInCard`), so nobody leaves the chat to answer it.
  * - **Somebody else's thread is read-only.** A workspace admin may read every thread of an agent but
  *   write into none but their own (M06 section 2), so the ask box is not offered on one; sending its
  *   key would start a different thread, the admin's own, under the same name.
@@ -69,7 +71,7 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { StructuredValue } from "../../ds/patterns/StructuredValue";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
-import { RunActivity, RunStarting } from "../m09/LiveRun";
+import { NeedsYouInCard, RunActivity, RunStarting } from "../m09/LiveRun";
 import { RunStatusBadge, failureOf } from "../m09/runStatus";
 import type { Agent } from "./agents";
 import { Composer } from "./Composer";
@@ -134,14 +136,18 @@ function InFlightTurn({
     else onLost(error);
   }, [stopped, run, error, onEnd, onLost]);
   return (
-    <li data-testid="chat-in-flight" className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
-      <span role="status">{checking || retrying ? t("agents.chat.still_checking") : t("agents.chat.working")}</span>
-      {run && <RunStatusBadge status={run.status} />}
-      {run && !checking && !retrying && <RunActivity run={run} events={events} />}
-      <Link href={`/runs/${encodeURIComponent(runId)}`} className="inline-flex items-center gap-1 text-accent underline-offset-4 hover:underline">
-        {t("agents.chat.open_run")}
-        <ExternalLink aria-hidden className="size-3.5" />
-      </Link>
+    <li data-testid="chat-in-flight" className="grid gap-2">
+      <div className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
+        <span role="status">{checking || retrying ? t("agents.chat.still_checking") : t("agents.chat.working")}</span>
+        {run && <RunStatusBadge status={run.status} />}
+        {run && !checking && !retrying && <RunActivity run={run} events={events} />}
+        <Link href={`/runs/${encodeURIComponent(runId)}`} className="inline-flex items-center gap-1 text-accent underline-offset-4 hover:underline">
+          {t("agents.chat.open_run")}
+          <ExternalLink aria-hidden className="size-3.5" />
+        </Link>
+      </div>
+      {/* What the run asks of a person, answered here rather than on another page (oaf-ui#108). */}
+      <NeedsYouInCard run={run} events={events} />
     </li>
   );
 }

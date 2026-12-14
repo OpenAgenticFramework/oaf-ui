@@ -35,7 +35,7 @@
  * the steps and the timeline stay in view while it is read (proposal v1 decision 20). Closing it keeps the
  * conversation for this visit: Explain opens the same one again.
  */
-import { ArrowLeft, CircleSlash, ExternalLink, GitPullRequest, Hand, MessageCircle } from "lucide-react";
+import { ArrowLeft, CircleSlash, ExternalLink, GitPullRequest, MessageCircle } from "lucide-react";
 import { Suspense, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RUN_POLL_MS, useLiveRun } from "../../api/poll";
@@ -54,8 +54,9 @@ import { ranEmpty } from "./emptyOutput";
 import { RunArtifacts } from "./RunArtifacts";
 import { RunDetails } from "./RunDetails";
 import { RunStatusBadge, failureOf } from "./runStatus";
-import { conversationPath, isConversationRun, useConversationOf, useOpenAction } from "./conversationRun";
+import { conversationPath, isConversationRun, pendingEventsOf, useConversationOf, useOpenAction } from "./conversationRun";
 import { UsageTotals } from "./UsageTotals";
+import { RunNeedsYou } from "./PendingActionInline";
 import { ExplainButton, ExplainSidePanel, useExplainSession } from "../m15/ExplainPanel";
 import { answerOf, structuredOf } from "./answer";
 import { closedToolStarts, eventDetail, eventKey, pullRequestOf, quotableCode, toolRowOf } from "./events";
@@ -64,6 +65,7 @@ import { lazyRoute } from "../../lazyRoute";
 export { structuredOf };
 
 const WorkflowRunView = lazyRoute(() => import("./WorkflowRunView"));
+
 // Where a failed run failed and why (OpenAgenticFramework#652), lazily: only a failed run needs it.
 const RunFailureCause = lazyRoute(() => import("./RunFailureCause"));
 
@@ -82,24 +84,23 @@ function AgentLinkLabel({ agentId }: { agentId: string }) {
 }
 
 /**
- * What a waiting run waits on (OpenAgenticFramework#594): an open pending action, linked; or, for an
- * assistant run with none, the conversation waiting for the person's next message, linked to where
- * it is carried on. Nothing for any other run, or before the pending-action answer is in.
+ * What a waiting run waits on (OpenAgenticFramework#594): an open pending action, **answered here**
+ * (oaf-ui#108: Approve / Reject, the form, or the connection, as in Chat's run card); or, for an assistant
+ * run with none, the conversation waiting for the person's next message, linked to where it is carried
+ * on. Nothing for any other run, or before the pending-action answer is in. The answer given here stays
+ * in view while the run goes on.
  */
-function WaitingOn({ run, openAction }: { run: Run; openAction: string | null | undefined }) {
+function WaitingOn({ run, openAction, seen }: { run: Run; openAction: string | null | undefined; seen: number }) {
   const t = useT();
   const idle = isConversationRun(run) && run.status === "waiting" && openAction === null;
   const conversation = useConversationOf(run, idle);
-  if (run.status !== "waiting") return null;
-  if (typeof openAction === "string")
+  const [asked, setAsked] = useState(false);
+  if (typeof openAction === "string" && run.status === "waiting" && !asked) setAsked(true);
+  if (asked && !idle)
     return (
-      <p data-testid="run-waiting-on" data-waiting-on="person" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg">
-        <Hand aria-hidden className="size-4 text-fg-muted" />
-        {t("runs.run.waiting_for_person")}
-        <Link href={`/runs/pending/${encodeURIComponent(openAction)}`} className="font-medium text-accent underline-offset-4 hover:underline">
-          {t("runs.run.open_pending_action")}
-        </Link>
-      </p>
+      <div data-testid="run-waiting-on" data-waiting-on="person" className="grid max-w-3xl gap-2">
+        <RunNeedsYou runId={run.id} status={run.status} seen={seen} />
+      </div>
     );
   if (!idle) return null;
   const path = conversation ? conversationPath(conversation) : null;
@@ -135,7 +136,7 @@ export default function RunPage({ runId, pollMs = RUN_POLL_MS }: { runId: string
   const time = new Intl.DateTimeFormat(i18n.language, { timeStyle: "medium" });
   // A waiting run's open pending action, asked of the service whenever the status changes: it is what
   // tells a conversation between messages from a run waiting on a person (OpenAgenticFramework#594).
-  const actionEvents = events.filter((e) => e.type.startsWith("run.pending_action.")).length;
+  const actionEvents = pendingEventsOf(events);
   const openAction = useOpenAction(runId, run?.status ?? "queued", run?.status === "waiting", actionEvents);
   const idleConversation = run !== undefined && isConversationRun(run) && run.status === "waiting" && openAction === null;
   const [explain, explainButton] = useExplain(runId);
@@ -174,7 +175,7 @@ export default function RunPage({ runId, pollMs = RUN_POLL_MS }: { runId: string
         </Link>
       )}
 
-      {run && <WaitingOn run={run} openAction={openAction} />}
+      {run && <WaitingOn run={run} openAction={openAction} seen={actionEvents} />}
 
       {run && <RunDetails run={run} events={events} />}
 

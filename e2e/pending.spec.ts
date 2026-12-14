@@ -2,7 +2,7 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * Pending actions, run retention and the operator's run limits in a real browser (oaf-ui#10),
+ * Needs you (pending actions), run retention and the operator's run limits in a real browser (oaf-ui#10),
  * against `FakeApi` through the development harness.
  *
  * `?pending` plants a run waiting on a tool approval (`pact_tool`), an action the signed-in person
@@ -33,8 +33,8 @@ async function visitAsOperator(page: Page, at: string, query = "") {
 test("approve_pending_action_with_comment_resumes_run", async ({ page }) => {
   test.setTimeout(90_000);
   await visit(page, "/runs", "&theme=light");
-  await page.getByRole("link", { name: "Pending actions" }).click();
-  await expect(page.getByRole("heading", { name: "Pending actions", level: 1 })).toBeVisible();
+  await page.getByRole("link", { name: /^Needs you/ }).click();
+  await expect(page.getByRole("heading", { name: "Needs you", level: 1 })).toBeVisible();
   // Open ones first: the approved one is not in the default view.
   await expect(page.getByText("Send last week's summary")).toHaveCount(0);
 
@@ -55,7 +55,7 @@ test("approve_pending_action_with_comment_resumes_run", async ({ page }) => {
 test("own_pending_action_cannot_be_answered", async ({ page }) => {
   await visit(page, "/runs/pending", "&theme=light");
   await page.getByRole("link", { name: "Publish Report bot" }).click();
-  await expect(page.getByTestId("pending-self-note")).toContainText("You cannot answer a pending action you created.");
+  await expect(page.getByTestId("pending-self-note")).toContainText("You cannot answer a request you created.");
   await expect(page.getByRole("button", { name: "Approve" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Reject" })).toBeDisabled();
   const calls = await page.evaluate(() => (window as unknown as { __oafRequests(): string[] }).__oafRequests());
@@ -106,7 +106,7 @@ test("test_every_screen_passes_axe (pending actions, run settings, run limits)",
     for (const [at, ready] of [
       ["/runs/pending", "Send the weekly report by email"],
       ["/runs/pending/pact_tool", "The agent wants to call email.send with 12 recipients."],
-      ["/runs/pending/pact_mine", "You cannot answer a pending action you created. Somebody else in this workspace has to."],
+      ["/runs/pending/pact_mine", "You cannot answer a request you created. Somebody else in this workspace has to."],
       ["/runs/pending/pact_done", "Fine by me."],
       ["/settings/runs", "Run settings"],
     ] as const) {

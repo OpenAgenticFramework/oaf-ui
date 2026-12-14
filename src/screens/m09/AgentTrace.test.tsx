@@ -149,7 +149,7 @@ test("a_waiting_approval_is_named_by_its_tool_in_both_places", async () => {
   const { runId } = fake.plantWaitingRun({ agentId: agent.id, action: { tool_id: "email.send", subject: "Approve email.send" } });
   const first = await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   const row = await within(await steps()).findByTestId("trace-approval");
-  expect(row).toHaveTextContent("Waiting for approval");
+  expect(row).toHaveTextContent("Needs you");
   await waitFor(() => expect(row).toHaveTextContent("Allow the agent to use Send an email"));
   expect(within(row).getByRole("link", { name: "Review it" })).toHaveAttribute("href", expect.stringMatching(/^\/runs\/pending\/pact_/));
   first.unmount();

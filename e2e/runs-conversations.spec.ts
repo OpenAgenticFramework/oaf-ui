@@ -52,7 +52,7 @@ test("paused_conversation_run_links_to_its_conversation", async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`/agents/build/${idle.conversationId}$`));
 });
 
-test("conversation_with_open_action_waits_for_a_person_and_links_to_the_card", async ({ page }) => {
+test("conversation_with_open_action_waits_for_a_person_and_is_answered_on_the_run_page", async ({ page }) => {
   const { asking } = await visit(page, "/runs");
   await page.getByRole("link", { name: asking.runId }).click();
   await expect(page.getByRole("heading", { name: `Run ${asking.runId}` })).toBeVisible();
@@ -62,7 +62,9 @@ test("conversation_with_open_action_waits_for_a_person_and_links_to_the_card", a
   await expect(page.getByTestId("run-status").getByText("Needs you")).toBeVisible();
   await expect(page.getByText("Open the conversation")).toHaveCount(0);
 
-  await notice.getByRole("link", { name: "Open the pending action" }).click();
-  await expect(page).toHaveURL(new RegExp(`/runs/pending/${asking.actionId}$`));
-  await expect(page.getByText("Change Report bot's schedule").first()).toBeVisible();
+  // What it asks is right here, with its answer (oaf-ui#108), rather than a link to another page.
+  const inline = notice.getByTestId("pending-inline");
+  await expect(inline).toHaveAttribute("data-action", asking.actionId!);
+  await expect(inline.getByRole("heading", { name: "Change Report bot's schedule" })).toBeVisible();
+  await expect(inline.getByRole("button", { name: "Approve" })).toBeEnabled();
 });

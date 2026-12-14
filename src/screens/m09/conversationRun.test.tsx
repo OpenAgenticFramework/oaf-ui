@@ -50,26 +50,30 @@ test("a paused assistant run reads as a conversation and links to it, never as w
   expect(fake.requestsTo("/v1/assistant/conversations", "GET").at(-1)!.query.get("mode")).toBe("build_agent");
 });
 
-test("a waiting assistant run with an open pending action still waits for a person and links to the card", async () => {
+test("a waiting assistant run with an open pending action still waits for a person, answered on the page", async () => {
   const fake = new FakeApi();
   const { runId, actionId } = fake.plantAssistantRun({ mode: "change_agent", action: { subject: "Change the schedule" } });
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
 
   const notice = await screen.findByTestId("run-waiting-on");
   expect(notice).toHaveAttribute("data-waiting-on", "person");
-  expect(within(notice).getByRole("link", { name: "Open the pending action" })).toHaveAttribute("href", `/runs/pending/${actionId}`);
+  // What it asks is answered right here (oaf-ui#108), not on another page.
+  expect(await within(notice).findByRole("heading", { name: "Change the schedule" })).toBeVisible();
+  expect(within(notice).getByTestId("pending-inline")).toHaveAttribute("data-action", actionId);
+  expect(within(notice).getByRole("button", { name: "Approve" })).toBeEnabled();
   const status = screen.getByTestId("run-status");
   expect(within(status).getByText("Needs you")).toBeVisible();
   expect(status).not.toHaveAttribute("data-conversation");
   expect(screen.queryByText("Open the conversation")).toBeNull();
 });
 
-test("an agent run waiting on an approval links to the card from the top of the page", async () => {
+test("an agent run waiting on an approval is answered from the top of the page", async () => {
   const fake = new FakeApi();
   const { runId, actionId } = fake.plantWaitingRun();
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   const notice = await screen.findByTestId("run-waiting-on");
-  expect(within(notice).getByRole("link", { name: "Open the pending action" })).toHaveAttribute("href", `/runs/pending/${actionId}`);
+  expect(await within(notice).findByTestId("pending-inline")).toHaveAttribute("data-action", actionId);
+  expect(within(notice).getByRole("button", { name: "Reject" })).toBeEnabled();
   expect(within(screen.getByTestId("run-status")).getByText("Needs you")).toBeVisible();
 });
 
@@ -83,13 +87,13 @@ test("an action raised while the page is open turns the conversation into a wait
   const actionId = fake.plantPendingAction({ kind: "assistant_change", run_id: runId, created_by_run: runId });
   stillWaiting(fake, runId, "run.pending_action.created", actionId);
   await waitFor(() => expect(screen.getByTestId("run-waiting-on")).toHaveAttribute("data-waiting-on", "person"));
-  expect(within(screen.getByTestId("run-waiting-on")).getByRole("link", { name: "Open the pending action" })).toHaveAttribute("href", `/runs/pending/${actionId}`);
+  expect(await within(screen.getByTestId("run-waiting-on")).findByTestId("pending-inline")).toHaveAttribute("data-action", actionId);
 
   // Answered elsewhere, still `waiting` (the assistant's next message is what it waits for now).
   fake.pendingActions.find((a) => a.id === actionId)!.status = "approved";
   stillWaiting(fake, runId, "run.pending_action.approved", actionId);
   await waitFor(() => expect(screen.getByTestId("run-waiting-on")).toHaveAttribute("data-waiting-on", "conversation"));
-  expect(screen.queryByText("Open the pending action")).toBeNull();
+  expect(screen.queryByTestId("pending-inline")).toBeNull();
 });
 
 test("somebody else's conversation gets the wording without a link, and never 'your'", async () => {

@@ -16,6 +16,10 @@
  *   (`useLiveRun`): its status, its activity, why it failed, and its answer. A screen reader hears
  *   status **changes** and "Answer ready", never each event.
  *
+ * - When the run **needs you**, what it waits on is answered in the card itself (`RunNeedsYou`, oaf-ui#108;
+ *   section 4.3): the approval with Approve / Reject, the form, or the connection to make, so a person
+ *   never leaves Chat to answer.
+ *
  * The answer is plain text, line breaks kept: no markdown renderer ships in this build (no dependency
  * was added for it), so a markdown answer reads as its source.
  */
@@ -36,8 +40,23 @@ import { formatDuration } from "./RunDetails";
 import { failureOf, RunStatusBadge } from "./runStatus";
 import { addCatalogue } from "../../i18n/lazy";
 import liveRunWords from "../../i18n/lazy/liveRun.json";
+import { pendingEventsOf } from "./conversationRun";
+import { RunNeedsYou } from "./PendingActionInline";
 
 addCatalogue(liveRunWords);
+
+/**
+ * What a run asks of a person, in place, from the first time it waits until the card goes: once answered
+ * here, the answer stays in view while the run goes on.
+ */
+export function NeedsYouInCard({ run, events }: { run: Run | undefined; events: readonly RunEvent[] }) {
+  const [asked, setAsked] = useState(false);
+  if (run?.status === "waiting" && !asked) setAsked(true);
+  if (!run || !asked) return null;
+  return (
+    <RunNeedsYou runId={run.id} status={run.status} seen={pendingEventsOf(events)} />
+  );
+}
 
 /** How long a start may take before the card says it is slower than usual (section 4.3). */
 export const SLOW_START_MS = 5000;
@@ -219,6 +238,7 @@ export function LiveRunCard({
       {error && <ApiErrorMessage error={error} />}
       {failure && <ApiErrorMessage error={failure} />}
       {run && steps?.(run, events)}
+      <NeedsYouInCard run={run} events={events} />
       {run && <RunAnswer run={run} events={events} />}
       {actions}
       <RunAnnouncer run={run} answered={answered} />
