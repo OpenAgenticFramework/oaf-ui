@@ -424,7 +424,11 @@
       "card_body": "Invita personas a este espacio de trabajo y ve quién tiene una invitación pendiente.",
       "code_label": "Código de invitación",
       "code_body": "Escribirá este código la primera vez que inicie sesión. Envíalo por otra vía distinta al enlace, por ejemplo en un mensaje de chat.",
-      "copy_code": "Copiar código"
+      "copy_code": "Copiar código",
+      "link_mailed": "Invitación enviada a {email}. Si no le llega el correo, envíale tú este enlace y este código.",
+      "code_body_mailed": "Solo necesitará este código si no le llega el correo para confirmar su dirección. Envíalo por otra vía distinta al enlace, por ejemplo en un mensaje de chat.",
+      "new_link": "Enviar un enlace nuevo",
+      "new_link_named": "Enviar un enlace nuevo a {email}"
     }
   },
   "connections": {
