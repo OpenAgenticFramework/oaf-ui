@@ -4,7 +4,7 @@
 /**
  * The builders and the agent page at the widths people use (OpenAgenticFramework#654): 1920, 1366
  * and 1024. At 1366 the chat cut its bubbles off and the workflow diagram was a thin strip; at 1024
- * three squeezed columns overlapped their text. Below 1280px the side menu is a column of icons and
+ * three squeezed columns overlapped their text. The builders are immersive (no docked drawer); below 1280px
  * the builder's panes are tabs, the third badged while a card waits.
  *
  * jsdom draws no layout, so this is measured here, against `FakeApi` through the development
@@ -47,22 +47,23 @@ async function bubblesInside(page: Page, where: string) {
   for (const right of rights) expect(right, `${where}: a bubble is cut off`).toBeLessThanOrEqual(edge.x + edge.width);
 }
 
-/** Wide: three panes side by side and no tab row. Narrow: one pane, the tab row, an icon rail. */
+/**
+ * Wide: three panes side by side and no tab row. Narrow: one pane and the tab row. At every width the
+ * builder is immersive (redesign slice C2): no docked drawer, only the left Menu ribbon, so the panes
+ * have the whole width.
+ */
 async function panesFor(page: Page, width: number) {
-  const nav = page.getByRole("navigation", { name: "Main" });
   const tabs = main(page).getByTestId("split-tabs");
+  await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Menu" })).toBeVisible();
   if (width >= 1280) {
     await expect(tabs).toBeHidden();
     for (const name of ["chat", "log", "main"] as const) await expect(pane(page, name)).toBeVisible();
-    expect((await nav.boundingBox())!.width).toBeGreaterThan(200);
   } else {
     await expect(tabs).toBeVisible();
     await expect(pane(page, "chat")).toBeVisible();
     await expect(pane(page, "log")).toBeHidden();
     await expect(pane(page, "main")).toBeHidden();
-    expect((await nav.boundingBox())!.width).toBeLessThanOrEqual(64);
-    // The rail still names every entry.
-    await expect(nav.getByRole("link", { name: "Workflows" })).toBeVisible();
   }
 }
 

@@ -86,8 +86,9 @@ test("test_title_follows_a_language_change_without_a_reload", async () => {
   await waitFor(() => expect(document.title).toBe(`Pending actions - ${PRODUCT}`));
   // As a person does it: the shell's language menu, which also stores the choice.
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "Language" }));
-  await user.click(await screen.findByRole("menuitem", { name: "Español" }));
+  // Language lives in the account menu at the foot of the navigation drawer (no top bar).
+  await user.click(screen.getByRole("button", { name: /your account$/ }));
+  await user.click(await screen.findByRole("menuitemradio", { name: "Español" }));
   await waitFor(() => expect(document.title).toBe(`Acciones pendientes - ${PRODUCT}`));
 });
 

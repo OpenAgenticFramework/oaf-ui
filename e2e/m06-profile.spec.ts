@@ -43,9 +43,19 @@ test("second_editor_sees_ana_is_editing_and_live_updates", async ({ page }) => {
 });
 
 test("test_edit_lock_viewer_polls_with_if_none_match_and_updates", async ({ page }) => {
-  await openAgent(page, "Invoice reader");
+  const reads = () => page.evaluate(() => (window as unknown as { __oafLockedPolls(): { sent: (string | null)[]; current: string } }).__oafLockedPolls());
+  // The agents list reads each agent once for its author (slice C2); those reads are the list's, not the page's.
+  await visit(page, "/agents", "&theme=light");
+  const row = page.getByRole("list", { name: "Agents" }).getByRole("listitem").filter({ hasText: "Invoice reader" });
+  await expect(row).toContainText("Author: You");
+  const skip = (await reads()).sent.length;
+  await row.getByRole("link", { name: "Invoice reader" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Invoice reader" })).toBeVisible();
   await expect(page.getByText(/Bruno Díaz is editing/)).toBeVisible();
-  const polls = () => page.evaluate(() => (window as unknown as { __oafLockedPolls(): { sent: (string | null)[]; current: string } }).__oafLockedPolls());
+  const polls = async () => {
+    const all = await reads();
+    return { sent: all.sent.slice(skip), current: all.current };
+  };
   // Two polls after the first read, 2–3 s apart, each naming the revision on screen.
   await expect.poll(async () => (await polls()).sent.length, { timeout: 8_000 }).toBeGreaterThanOrEqual(3);
   const before = await polls();

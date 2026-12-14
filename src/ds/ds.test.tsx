@@ -172,7 +172,7 @@ describe("design system", () => {
   });
 
   test("test_theme_light_dark_system_and_stored_per_user", async () => {
-    mockMedia({ "(prefers-color-scheme: dark)": true });
+    mockMedia({ "(prefers-color-scheme: dark)": true, "(min-width: 1024px)": true });
     const fake = new FakeApi();
     fake.me.theme = "light";
     await renderShell(fake, <p>page</p>);
@@ -180,7 +180,8 @@ describe("design system", () => {
     await waitFor(() => expect(document.documentElement).not.toHaveClass("dark"));
     const user = userEvent.setup();
     const choose = async (name: string) => {
-      await user.click(screen.getByRole("button", { name: "Theme" }));
+      // Theme lives in the account menu at the foot of the navigation drawer (no top bar).
+      await user.click(screen.getByRole("button", { name: /your account$/ }));
       await user.click(await screen.findByRole("menuitemradio", { name }));
     };
     await choose("Dark");

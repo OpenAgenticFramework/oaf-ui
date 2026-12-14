@@ -81,3 +81,17 @@ export function activeItem(items: readonly NavItem[], path: string): NavItem | u
 export function isActive(item: NavItem, path: string): boolean {
   return item.path === "/" ? path === "/" : path === item.path || path.startsWith(`${item.path}/`);
 }
+
+/** Second segments under `/workflows` that are pages of their own, not a workflow's id. */
+const WORKFLOW_PAGES = new Set(["build", "export", "import"]);
+
+/**
+ * The routes where one component is the whole view (COMPONENTS.md "App shell", mode `immersive`): the
+ * workflow editor's canvas and the two builders' split views. There the drawer is never docked; the left
+ * "Menu" ribbon opens it over the page. The agent page joins them when it becomes its diagram (slice C3).
+ */
+export function isImmersive(path: string): boolean {
+  if (/^\/(agents|workflows)\/build\/[^/]+$/.test(path)) return true;
+  const workflow = /^\/workflows\/([^/]+)$/.exec(path);
+  return workflow !== null && !WORKFLOW_PAGES.has(workflow[1]);
+}

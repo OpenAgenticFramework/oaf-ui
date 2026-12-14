@@ -126,7 +126,11 @@
     "group_workspace": "Espacio de trabajo",
     "group_admin": "Administración",
     "group_server": "Servidor",
-    "invite": "Invitar personas"
+    "invite": "Invitar personas",
+    "drawer": "Navegación principal",
+    "menu": "Menú",
+    "collapse": "Contraer la navegación",
+    "expand": "Expandir la navegación"
   },
   "shell": {
     "skip_to_content": "Ir al contenido",
@@ -147,7 +151,8 @@
     "switch_failed": "No se pudo cambiar de espacio de trabajo.",
     "switch_needs_two_factor": "Ese espacio de trabajo pide a cada miembro usar la verificación en dos pasos.",
     "set_up_two_factor": "Configúrala y vuelve a cambiar",
-    "create_workspace": "Crear espacio de trabajo…"
+    "create_workspace": "Crear espacio de trabajo…",
+    "account_suffix": ", tu cuenta"
   },
   "pages": {
     "home": {
@@ -1187,7 +1192,17 @@
       "new_body": "Ponle un nombre. Todo lo demás lo puedes cambiar en su perfil.",
       "new_name": "Nombre",
       "create": "Crear borrador",
-      "build_with_assistant": "Crear con el asistente"
+      "build_with_assistant": "Crear con el asistente",
+      "published_version": "Publicado v{version}",
+      "unpublished": "Cambios sin publicar",
+      "author": "Autor",
+      "author_you": "Tú",
+      "filter_author": "Filtrar por autor",
+      "filter_all": "Todos",
+      "filter_mine": "Míos",
+      "mine_on_page": "Se muestran los agentes de esta página que creaste tú.",
+      "no_mine_title": "Ninguno de estos es tuyo",
+      "no_mine_body": "Ningún agente de esta página lo creaste tú. Prueba la página siguiente o muestra todos."
     },
     "page": {
       "back": "Todos los agentes",

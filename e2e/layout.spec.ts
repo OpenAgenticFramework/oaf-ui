@@ -67,15 +67,18 @@ test("a long run id wraps inside its heading on a phone", async ({ page }) => {
   await expect(heading).toContainText(LONG_RUN_ID);
   const box = (await heading.boundingBox())!;
   expect(box.x + box.width).toBeLessThanOrEqual(390);
-  // The top bar is all on screen: its last control is not cut off at the right edge.
-  const account = (await page.getByRole("button", { name: "Account", exact: true }).boundingBox())!;
-  expect(account.x + account.width).toBeLessThanOrEqual(390);
+  // There is no top bar: the one menu button is on screen, and the heading starts beside it, not under it.
+  const menu = (await page.getByRole("button", { name: "Open menu" }).boundingBox())!;
+  expect(menu.x).toBeGreaterThanOrEqual(0);
+  expect(menu.x + menu.width).toBeLessThanOrEqual(box.x);
 });
 
 test("the workspace switcher stays on one line with a long name", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await visit(page, "/");
-  const trigger = page.getByRole("combobox", { name: "Workspace" });
+  // On a phone the switcher is in the navigation drawer, behind the menu button.
+  await page.getByRole("button", { name: "Open menu" }).click();
+  const trigger = page.getByRole("dialog", { name: "Main navigation" }).getByRole("combobox", { name: "Workspace" });
   await expect(trigger).toContainText("Acme Research");
   const value = trigger.locator("> span").first();
   const lineHeight = await value.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
