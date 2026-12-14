@@ -31,9 +31,9 @@ export default function RequireTwoFactor() {
   const policy = useAuthPolicy();
   const { set, busy, error } = useSetRequireTwoFactor();
   const mayChange = me.role === "owner";
-  // `undefined` until the read answers, or when it failed. Never shown as "not required": that would
-  // state something this screen does not know.
-  const on = policy.data?.require_two_factor;
+  // `undefined` until the read answers, or when the last one failed, even if an earlier one answered:
+  // an owner may have changed it since. Never shown as "not required", which this would not know.
+  const on = policy.isError ? undefined : policy.data?.require_two_factor;
   return (
     <section className="grid gap-3 rounded-lg border border-border bg-surface p-4" aria-labelledby="workspace-two-factor">
       <h2 id="workspace-two-factor" className="text-base font-semibold">

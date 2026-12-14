@@ -5,12 +5,13 @@
  * Workspace settings → Require two-factor for all members (oaf-ui#56). Rendered through the settings
  * page, because which roles reach the section at all is that page's decision.
  */
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { i18n } from "../../i18n";
-import { renderSignedIn } from "../harness";
+import { queryClientOf, renderSignedIn } from "../harness";
+import { AUTH_POLICY_KEY } from "./authPolicy";
 import Workspace from "./Workspace";
 
 function asRole(role: FakeApi["me"]["role"], required = false): FakeApi {
@@ -113,4 +114,16 @@ test.each(["owner", "admin"] as const)("a value that could not be read is not sh
   expect(screen.getByText("Require two-factor for all members")).toBeVisible();
   expect(screen.queryByText("Not required")).toBeNull();
   expect(screen.queryByTestId("require-two-factor")).toBeNull();
+});
+
+test("a value read earlier is not shown as current when the next read fails", async () => {
+  const fake = asRole("admin");
+  await renderSignedIn(fake, () => <Workspace />);
+  expect(await screen.findByText("Not required")).toBeVisible();
+
+  fake.failNext("GET", "/v1/tenant/auth-policy", 403, "auth.forbidden");
+  await act(() => queryClientOf(fake).refetchQueries({ queryKey: AUTH_POLICY_KEY }));
+
+  expect(await screen.findByText("You do not have permission to do this.")).toBeVisible();
+  expect(screen.queryByText("Not required")).toBeNull();
 });

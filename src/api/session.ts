@@ -124,8 +124,11 @@ export class SessionHolder {
   #attempt: string | null = null;
   #stepUp: Promise<boolean> | null = null;
   #enrolmentRequired = false;
-  /** Counts sign-outs, so a late answer to a session that has ended says nothing about the next one. */
-  #signOuts = 0;
+  /**
+   * Moves on when an enrolment refusal stops being about this session: at a sign-out, a switch and an
+   * enrolment. A refusal still on its way from before then says nothing about now, and is not kept.
+   */
+  #standing = 0;
   #prompter: StepUpPrompter | null = null;
   readonly #fetch: typeof fetch;
   readonly #locks: LockManagerLike | null;
@@ -170,7 +173,7 @@ export class SessionHolder {
    *
    * It is never unset by a later answer: a call that succeeds does not mean enrolment is no longer
    * wanted (reading the profile always succeeds). `enrolled()` is what clears it, once a code has
-   * actually been confirmed, and a sign-out clears it with everything else.
+   * actually been confirmed, and a sign-out or a completed switch clears it with everything else.
    */
   get enrolmentRequired(): boolean {
     return this.#enrolmentRequired;
@@ -178,6 +181,7 @@ export class SessionHolder {
 
   /** Two-factor has been enrolled on this session: whatever was refused for want of it may be retried. */
   enrolled(): void {
+    this.#standing += 1;
     if (!this.#enrolmentRequired) return;
     this.#enrolmentRequired = false;
     this.#emit({ type: "enrolment" });
@@ -270,13 +274,13 @@ export class SessionHolder {
     let request = input;
     let refreshed = false;
     let steppedUp = false;
-    const signOuts = this.#signOuts;
+    const standing = this.#standing;
     for (;;) {
       const used = this.#token;
       const response = await this.#send(request, used);
       if (response.ok || !this.#retryable(input.url)) return response;
       const code = await errorCodeOf(response);
-      if (code === ENROLMENT_REQUIRED && signOuts === this.#signOuts && !this.#isAuthPath(input.url)) this.#noteEnrolmentRequired();
+      if (code === ENROLMENT_REQUIRED && standing === this.#standing && !this.#isAuthPath(input.url)) this.#noteEnrolmentRequired();
       let recovered = false;
       if (code === UNAUTHENTICATED && response.status === 401 && used !== null && !refreshed) {
         refreshed = true;
@@ -319,7 +323,7 @@ export class SessionHolder {
     // The refusal belonged to the session that is ending. Keeping it would meet the next person to
     // sign in on this page with an enrolment screen their own session never asked for.
     this.#enrolmentRequired = false;
-    this.#signOuts += 1;
+    this.#standing += 1;
     if (broadcast) this.#channel?.postMessage({ type: "signed_out" } satisfies ChannelMessage);
     this.#setState("signed_out", notice);
   }
@@ -417,6 +421,8 @@ export class SessionHolder {
     try {
       const { data, error } = await this.#session.POST("/v1/auth/switch", { body: { membership_id: membershipId } });
       if (!data) throw error;
+      this.#standing += 1;
+      this.#enrolmentRequired = false;
       this.#setToken(data.access_token, false);
     } finally {
       this.#setState(this.#token ? "signed_in" : "signed_out");

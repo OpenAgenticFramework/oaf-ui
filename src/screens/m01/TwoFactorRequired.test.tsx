@@ -129,7 +129,11 @@ test("a refused switch leaves the person in the workspace they are in, and says 
   expect(window.location.pathname).toBe("/account/two-factor");
 }, 15_000);
 
-test("a refusal that arrives after signing out says nothing about the next session", async () => {
+test.each([
+  ["signing out", (s: SessionHolder) => s.logout()],
+  ["enrolling", (s: SessionHolder) => Promise.resolve(s.enrolled())],
+  ["switching workspace", (s: SessionHolder) => s.switchTenant("mem_2")],
+])("a refusal that arrives after %s is not kept", async (_after, move) => {
   const fake = mustEnrol();
   let release = () => {};
   const held = new Promise<void>((resolve) => (release = resolve));
@@ -152,7 +156,7 @@ test("a refusal that arrives after signing out says nothing about the next sessi
 
   const late = session.fetch(new Request(`${fake.baseUrl}/v1/tenant`));
   await sent;
-  await session.logout();
+  await move(session);
   release();
 
   expect((await late).status).toBe(403);
