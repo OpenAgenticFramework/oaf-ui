@@ -5,7 +5,8 @@
  * **One template's form** (`/templates/:slug`, oaf-ui#68), drawn from the fields the API describes.
  * The service checks every value; a refusal is shown under the field it names.
  *
- * The page ends on what was made and the step that is left (`MadeStarter`).
+ * The page ends on what was made and the step that is left (`MadeStarter`). `?name=` fills the name
+ * in: the New agent modal sends a template that asks for more than a name here.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
@@ -51,7 +52,8 @@ function StarterForm({ starter }: { starter: Starter }) {
   const { i18n } = useTranslation();
   const client = useApi();
   const queryClient = useQueryClient();
-  const [draft, setDraft] = useState<Draft>(() => firstDraft(starter, i18n.language));
+  // The New agent modal opens a template's form with the name it was given (`?name=`).
+  const [draft, setDraft] = useState<Draft>(() => withName(firstDraft(starter, i18n.language), starter, new URLSearchParams(window.location.search).get("name")));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const [made, setMade] = useState<UsedStarter | null>(null);
@@ -108,6 +110,12 @@ function StarterForm({ starter }: { starter: Starter }) {
       </Button>
     </Form>
   );
+}
+
+/** The draft with the name the address carries, for a template that has a name field. */
+function withName(draft: Draft, starter: Starter, name: string | null): Draft {
+  const given = name?.trim().slice(0, 120);
+  return given && starter.fields.some((f) => f.name === "name" && f.kind === "text") ? { ...draft, name: given } : draft;
 }
 
 function NoModel() {

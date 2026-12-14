@@ -117,8 +117,11 @@ test("empty_agents_screen_offers_assistant", async ({ page }) => {
   await page.goto(`${HARNESS}?screens&at=${encodeURIComponent("/agents")}&theme=light`);
   await expect(page.getByRole("heading", { name: "No agents yet" })).toBeVisible();
   await expect(page.getByText("Describe what you want and I'll build it, or start a new agent yourself.")).toBeVisible();
+  // It opens the New agent modal on the assistant, over the list (redesign C4a).
   await page.getByRole("button", { name: "Ask the assistant" }).click();
-  await expect(page).toHaveURL(/\/$|at=/);
+  const dialog = page.getByRole("dialog", { name: "New agent" });
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(/\/agents$/);
 });
 
 const PANEL_TABS = ["Chat", "Edit", "Runs", "Versions"];

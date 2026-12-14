@@ -251,8 +251,8 @@ function DrawerBody({ rail, onNavigate, onLanguage }: { rail: boolean; onNavigat
   return (
     <div className="flex min-h-full flex-col gap-4">
       <WorkspaceSwitcher rail={rail} />
-      {/* The one way to create an agent from anywhere (proposal 3.1); the create modal is slice C4, so for
-          now it is today's: a name, then the new draft's page. */}
+      {/* The one way to create an agent from anywhere (proposal 3.1): the New agent modal (slice C4a),
+          with the assistant, blank, from a template or as a copy. */}
       {actions.has(AGENT_EDIT) && <NewAgentEntry rail={rail} className={itemClass(false)} />}
       {/* Each group under its heading; on the rail the heading is kept for screen readers and a rule shows
           where one group ends. A lone group needs no heading. */}
@@ -304,8 +304,8 @@ function NewAgentEntry({ rail, className }: { rail: boolean; className: string }
   );
 }
 
-// The create dialog is the agents list's own; it loads with that screen's chunk when first asked for.
-const NewAgentDialog = lazyRoute(() => import("../screens/m06/AgentsList").then((m) => ({ default: m.NewAgentDialog })));
+// The New agent modal has its own chunk and words, loaded when first opened (the list and Home load it too).
+const NewAgentDialog = lazyRoute(() => import("../screens/m06/NewAgentDialog"));
 // Creating a workspace is rare, so its dialog and words load when first asked for.
 const CreateWorkspaceDialog = lazyRoute(() => import("./CreateWorkspaceDialog"));
 /** The switcher's last entry, which opens the dialog rather than naming a membership. */

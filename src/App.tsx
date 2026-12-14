@@ -72,7 +72,6 @@ const AgentProfile = lazyRoute(() => import("./screens/m06/AgentProfile"));
 // Mine filter it outgrew the room the first load has. The navigation drawer's "New agent" opens the same
 // dialog from the same chunk.
 const AgentsList = lazyRoute(() => import("./screens/m06/AgentsList"));
-const TryAgent = lazyRoute(() => import("./screens/m06/TryAgent"));
 const Connections = lazyRoute(() => import("./screens/m05/Connections"));
 // Invites and the sign-up policy (oaf-ui#28): opened rarely, so not part of every first download.
 const People = lazyRoute(() => import("./screens/settings/People"));
@@ -424,11 +423,11 @@ function SignedInPage({ path }: { path: string }) {
   // Connections (P1-30, Phase 3 Task 2g): AI providers at `/connections`, and its other sections
   // (services, MCP servers, OAuth apps, extensions) at the addresses under it.
   if (path === "/connections" || path.startsWith("/connections/")) return <Connections path={path} />;
-  // Agents (S37): the list, "try an agent" as the way to a new one until the builder lands
-  // (oaf-ui#14), and one agent's page with its chat. `/agents/new` before the pattern, which would
-  // otherwise read "new" as an agent id.
+  // Agents (S37): the list, and one agent's page with its chat. `/agents/new` (the retired Try an
+  // agent, redesign C4a) is the list with the New agent modal open, and leaves for `/agents`; before
+  // the pattern, which would otherwise read "new" as an agent id.
   if (path === "/agents") return <AgentsList />;
-  if (path === "/agents/new") return <TryAgent />;
+  if (path === "/agents/new") return <AgentsList openNew />;
   // Export and import (oaf-ui#73), before the profile's pattern, which would read "export" as an
   // agent id. `/agents/export/<id>` is the Export action on one agent's own page.
   if (path === AGENT_EXPORT_PATH) return <ExportScreen area="agents" />;

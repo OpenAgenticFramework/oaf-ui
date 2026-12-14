@@ -1158,24 +1158,7 @@
   },
   "agents": {
     "try": {
-      "title": "Prueba un agente",
-      "body": "Elige un proveedor y un modelo, publica un agente de una sola pregunta y pregúntale algo.",
-      "no_providers_title": "Aún no hay proveedores de IA",
-      "no_providers_body": "Un agente responde a través de un proveedor, así que agrega uno con una clave que funcione.",
-      "add_provider": "Agregar un proveedor",
-      "name": "Nombre",
-      "default_name": "Agente de prueba",
-      "provider": "Proveedor",
-      "model": "Modelo",
-      "no_models": "Este proveedor no devolvió ningún modelo. Prueba su clave en la pantalla de conexiones.",
-      "create": "Crear y publicar",
-      "creating": "Publicando…",
-      "published": "{name} está publicado como versión {version}. Pregúntale algo.",
-      "prompt": "Tu pregunta",
-      "prompt_hint": "El agente responde una vez y se abre su ejecución para que la veas trabajar.",
-      "ask": "Preguntar",
-      "asking": "Iniciando la ejecución…",
-      "trial_prompt": "Responde brevemente a la pregunta que te hagan, en el idioma en que te la hagan."
+      "no_models": "Este proveedor no devolvió ningún modelo. Prueba su clave en la pantalla de conexiones."
     },
     "list": {
       "title": "Agentes",
@@ -1188,11 +1171,6 @@
       "published": "Publicado",
       "no_match_title": "Ningún agente coincide",
       "no_match_body": "Prueba con otro nombre o borra la búsqueda.",
-      "new_title": "Nuevo agente",
-      "new_body": "Ponle un nombre. Todo lo demás lo puedes cambiar en su perfil.",
-      "new_name": "Nombre",
-      "create": "Crear borrador",
-      "build_with_assistant": "Crear con el asistente",
       "published_version": "Publicado v{version}",
       "unpublished": "Cambios sin publicar",
       "author": "Autor",
