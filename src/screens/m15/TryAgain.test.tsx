@@ -181,14 +181,6 @@ test("the workflow builder's Try again changes the workflow the build already ma
   expect(fake.requestsTo("/v1/assistant/conversations", "POST")[0].body).toEqual({ mode: "change_workflow", target_id: "wfl_built" });
 });
 
-test("a run that failed for another reason still offers Try again in a builder (OpenAgenticFramework#53)", async () => {
-  const fake = builderFake();
-  const conversation = fake.plantConversation({ turns: [["user", "Build me an agent"]] });
-  fake.assistantRunFails(conversation.id, "platform.unavailable");
-  await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={10} />);
-  expect(await screen.findByText("The service is not available right now. Try again shortly.")).toBeVisible();
-  expect(await screen.findByRole("button", { name: "Try again" })).toBeVisible();
-});
 
 test("a run that failed with a code nobody lists offers Try again, and the box stays and goes on in a new conversation (OpenAgenticFramework#53)", async () => {
   const fake = builderFake();
@@ -213,6 +205,49 @@ test("a run that failed with a code nobody lists offers Try again, and the box s
   const next = fake.assistantConversations.at(-1)!;
   await waitFor(() => expect(fake.requestsTo(`/v1/assistant/conversations/${next.id}/messages`, "POST")[0]?.body).toEqual({ text: "Make it answer in Spanish too." }));
   await waitFor(() => expect(window.location.pathname).toBe(`/agents/build/${next.id}`));
+});
+
+test.each([
+  ["platform.unavailable", "The service is not available right now. Try again shortly."],
+  ["engine.never_heard_of_it", /^Something went wrong/],
+])("a run that failed with %s is no dead end: Try again, or a new build (OpenAgenticFramework#53)", async (code, words) => {
+  const fake = builderFake();
+  const conversation = fake.plantConversation({ turns: [["user", "Build me an agent"]] });
+  fake.assistantRunFails(conversation.id, code);
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={10} />);
+  const stopped = await screen.findByTestId("assistant-stopped");
+  expect(await within(stopped).findByText(words)).toBeVisible();
+  await user.click(await within(stopped).findByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(window.location.pathname).toMatch(/^\/agents\/build\/asc_/));
+  const next = decodeURIComponent(window.location.pathname.split("/").at(-1)!);
+  expect(next).not.toBe(conversation.id);
+  expect(fake.requestsTo(`/v1/assistant/conversations/${next}/messages`, "POST").map((r) => r.body)).toEqual([{ text: "Build me an agent" }]);
+});
+
+test.each([
+  ["agent", AgentBuilder, "/agents/build"],
+  ["workflow", WorkflowBuilder, "/workflows/build"],
+] as const)("a failed %s build with nothing to send again still offers a new one", async (kind, Builder, path) => {
+  const fake = builderFake();
+  const conversation = fake.plantConversation({ mode: `build_${kind}`, turns: [] });
+  fake.assistantRunFails(conversation.id, "engine.never_heard_of_it");
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Builder conversationId={conversation.id} pollMs={10} />);
+  const stopped = await screen.findByTestId("assistant-stopped");
+  expect(within(stopped).queryByRole("button", { name: "Try again" })).toBeNull();
+  await user.click(within(stopped).getByRole("button", { name: i18n.t("assistant.chat.new") }));
+  expect(window.location.pathname).toBe(path);
+});
+
+test("a closed conversation about an existing agent goes back to that agent, not to a blank build", async () => {
+  const fake = builderFake();
+  const conversation = fake.plantConversation({ mode: "change_agent", state: "closed" });
+  conversation.target_id = "agt_7";
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={10} />);
+  await user.click(within(await screen.findByTestId("assistant-stopped")).getByRole("button", { name: i18n.t("assistant.chat.new") }));
+  expect(window.location.pathname).toBe("/agents/agt_7");
 });
 
 test("a message not stored yet is shown after a reload, and dropped once it is stored (#704)", async () => {

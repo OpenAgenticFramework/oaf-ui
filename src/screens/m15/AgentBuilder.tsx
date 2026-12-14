@@ -333,6 +333,7 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
         <AssistantChat
           conversation={conversation}
           draft={draft}
+          onNew={() => navigate(conversation.target_id ? `/agents/${encodeURIComponent(conversation.target_id)}` : BUILD_AGENT_PATH)}
           outbox={outbox}
           onShowSteps={showSteps}
           approvalRules={approvalRules}

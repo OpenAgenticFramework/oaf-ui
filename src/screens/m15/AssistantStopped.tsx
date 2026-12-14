@@ -9,7 +9,7 @@
  * it is closed says the assistant stopped — and why, when its run failed and the person may read it
  * — and offers a new conversation instead of the thinking line.
  *
- * **A failed model call says why, and can be tried again** (OpenAgenticFramework#704). The service
+ * **A failed run can be tried again, and a failed model call says why** (OpenAgenticFramework#704). The service
  * cannot take a message in a closed conversation, so Try again opens a new one about the same thing
  * (`retry.target`, what the build made so far, else the same mode), sends the person's last message in
  * it and goes there. It is the person's click: nothing is sent again on its own.
@@ -103,7 +103,11 @@ const LLM_ERROR = "engine.llm_error";
  */
 const TOOLS_REFUSED = "engine.setting_unsupported";
 
-/** "The assistant stopped", why when known, and the ways to go on. */
+/**
+ * "The assistant stopped", why when known, and the ways to go on. Try again is offered whatever the
+ * run failed with, a code this screen has no words for included (OpenAgenticFramework#53): the closed
+ * conversation has no message box, so without it the page is a dead end.
+ */
 export function AssistantStopped({
   end,
   onNew,
@@ -135,7 +139,7 @@ export function AssistantStopped({
         {end.failure ? t("assistant.stopped.failed") : t("assistant.chat.closed")}
       </p>
       {failure && <ApiErrorMessage error={failure}>{modelFailed && reason && reason.kind !== "unknown" && <p>{reasonText(t, reason)}</p>}</ApiErrorMessage>}
-      {(modelFailed || toolsRefused || retryAny) && retry && <TryAgain retry={retry} />}
+      {(end.failure || retryAny) && retry && <TryAgain retry={retry} />}
       {onNew && (
         <Button className="w-fit" variant="secondary" onClick={onNew}>
           {newLabel ?? t("assistant.chat.new")}

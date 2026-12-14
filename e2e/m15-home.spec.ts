@@ -146,6 +146,17 @@ test("onboarding ends with one suggestion from the answers; Build this opens New
   await expect(main(page).getByTestId("assistant-steps")).toContainText(/\d+ steps?/);
 });
 
+test("Build this on a workflow suggestion opens the workflow builder with it prefilled, not sent (OpenAgenticFramework#52)", async ({ page }) => {
+  await visit(page, "assistant=ready&onboarded&workflow_builder&suggestion=workflow&theme=light");
+  const card = main(page).getByTestId("onboarding-suggestion");
+  const request = (await card.locator("p.text-fg-muted").textContent()) ?? "";
+  expect(request).not.toBe("");
+  await card.getByRole("button", { name: "Build this" }).click();
+  await expect(page).toHaveURL(/workflows%2Fbuild%2F|\/workflows\/build\//);
+  await expect(main(page).getByLabel("Message the assistant")).toHaveValue(request);
+  await expect(main(page).getByTestId("assistant-steps")).toHaveCount(0);
+});
+
 test("an onboarding that ends with no suggestion shows the generic choice alone (OpenAgenticFramework#569)", async ({ page }) => {
   test.setTimeout(90_000);
   // A model that gave none, or a run that failed after the save: never a blank page.
