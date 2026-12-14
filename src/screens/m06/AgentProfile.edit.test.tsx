@@ -12,11 +12,17 @@ import { FakeApi } from "../../api/fake";
 import { createQueryClient } from "../../api/react";
 import { provideQueryClient, renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
-import { chooseAction, menuActions, openSection } from "./agentPageTest";
+import { chooseAction, menuActions, openSection, fillIn } from "./agentPageTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
+/** For a test about the lock itself: it is renewed and polled at the pace of a test, not of a minute. */
 const FAST = { lockRenewMs: 40, lockPollMs: 25, pollMs: 5 };
+/**
+ * For every other test: the lock keeps its own timers. A lock renewed every 40 ms adds a request and a
+ * render of the whole profile each time, which under a full suite's load took these tests past 5 s.
+ */
+const CALM = { pollMs: 5 };
 
 function seed(fake: FakeApi) {
   fake.members.push({ user_id: "usr_2", membership_id: "mem_9", name: "Bruno Díaz", email: "bruno@example.test", role: "builder", language: "es" });
@@ -97,10 +103,10 @@ test("opening_a_draft_takes_no_lock_and_edit_takes_renews_and_done_releases_it",
 
   // Done gives it back, and only with nothing unsaved.
   const user = userEvent.setup();
-  await user.type(instructions(), " More.");
+  await fillIn(user, instructions(), " More.");
   expect(screen.getByRole("button", { name: "Done" })).toBeDisabled();
   await user.clear(instructions());
-  await user.type(instructions(), "Written while viewed.");
+  await fillIn(user, instructions(), "Written while viewed.");
   await user.click(screen.getByRole("button", { name: "Done" }));
   await waitFor(() => expect(fake.agentLocks.has(agent.id)).toBe(false));
   expect(fake.lockCalls.release).toBe(1);
@@ -151,13 +157,13 @@ test("a_save_sends_only_what_changed_with_the_revision_it_was_read_at", async ()
   const fake = new FakeApi();
   seed(fake);
   const agent = fake.draftAgent("Open draft");
-  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...CALM} />);
   await startEditing();
   const user = userEvent.setup();
   const save = screen.getByRole("button", { name: "Save changes" });
   expect(save).toBeDisabled();
   const before = fake.agentRevisions.get(agent.id);
-  await user.type(instructions(), "Answer briefly.");
+  await fillIn(user, instructions(), "Answer briefly.");
   // Publishing waits for the save.
   expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
   await user.click(save);
@@ -178,7 +184,7 @@ test("publish_errors_are_shown_by_their_message_key", async () => {
   seed(fake);
   fake.publishRefusal = { status: 409, code: "agent.model_lacks_capability" };
   const agent = fake.draftAgent("Open draft");
-  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...CALM} />);
   await startEditing();
   await userEvent.setup().click(screen.getByRole("button", { name: "Publish" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("The chosen model cannot do what this agent asks of it.");
@@ -189,7 +195,7 @@ test("published_agent_shows_stop_and_copy_not_edit", async () => {
   const fake = new FakeApi();
   seed(fake);
   const agent = fake.publishAgent({ name: "Triage bot" });
-  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...CALM} />);
   const user = userEvent.setup();
   await screen.findByRole("heading", { level: 1, name: "Triage bot" });
   expect(await menuActions(user)).toEqual(expect.arrayContaining(["Unpublish", "Copy"]));
@@ -214,7 +220,7 @@ test("copy_opens_the_new_draft", async () => {
   const fake = new FakeApi();
   seed(fake);
   const agent = fake.publishAgent({ name: "Triage bot" });
-  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...CALM} />);
   const user = userEvent.setup();
   await chooseAction(user, "Copy");
   const dialog = await screen.findByRole("dialog", { name: "Copy this agent" });
@@ -231,7 +237,7 @@ test("delete_refused_while_referenced_lists_the_referrers", async () => {
   seed(fake);
   const agent = fake.publishAgent({ name: "Triage bot" });
   fake.agentReferrers.set(agent.id, [{ kind: "workflow", id: "wf_7", version: 3 }]);
-  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...CALM} />);
   const user = userEvent.setup();
   await chooseAction(user, "Delete");
   const dialog = await screen.findByRole("dialog", { name: "Delete Triage bot?" });
@@ -250,7 +256,7 @@ test("approval_off_and_safe_after_untrusted_shown_on_profile", async () => {
     { tool_id: "web.fetch", schema_version: 1, approval_off: false, safe_after_untrusted: false },
   ];
   fake.publishDraft(agent.id);
-  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...CALM} />);
   const user = userEvent.setup();
   await openSection(user, "AI & Tools");
   const rows = await screen.findAllByTestId("agent-tool");
@@ -271,7 +277,7 @@ test("tools_are_added_and_their_switches_saved", async () => {
   const fake = new FakeApi();
   seed(fake);
   const agent = fake.draftAgent("Open draft");
-  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...CALM} />);
   await startEditing();
   const user = userEvent.setup();
   await openSection(user, "AI & Tools");
@@ -293,7 +299,7 @@ test("versions_tab_lists_versions_and_opens_one", async () => {
   const fake = new FakeApi();
   seed(fake);
   const agent = fake.publishAgent({ name: "Triage bot" });
-  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...CALM} />);
   const user = userEvent.setup();
   await user.click(await screen.findByRole("tab", { name: "Versions" }));
   const table = await screen.findByRole("table", { name: "Versions" });
@@ -309,7 +315,7 @@ test("newer_child_versions_are_reported_not_applied", async () => {
   seed(fake);
   const agent = fake.draftAgent("Parent");
   fake.newerChildAgents.set(agent.id, [{ agent_id: "agt_child", pinned: 1, newer: 3 }]);
-  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...CALM} />);
   const user = userEvent.setup();
   await openSection(user, "AI & Tools");
   const notice = await screen.findByRole("status", { name: "Newer versions are available" });
@@ -317,7 +323,9 @@ test("newer_child_versions_are_reported_not_applied", async () => {
   expect(notice).toHaveTextContent("Nothing changes until you publish this agent again.");
 });
 
-test("a_free_draft_is_offered_with_edit_and_never_taken_unasked", async () => {
+// The lease ends two real seconds after the test starts, so this test cannot be faster than that: it is
+// given room for a loaded run to add its own time on top, rather than the 5 s default.
+test("a_free_draft_is_offered_with_edit_and_never_taken_unasked", { timeout: 15_000 }, async () => {
   const fake = new FakeApi();
   seed(fake);
   const agent = fake.draftAgent("Invoice reader");
@@ -326,7 +334,7 @@ test("a_free_draft_is_offered_with_edit_and_never_taken_unasked", async () => {
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   await screen.findByText(/Bruno Díaz is editing/);
   // No save happened, so every conditional poll answers 304: the lease's end is what frees it.
-  expect(await screen.findByText("Nobody is editing this draft now. Choose Edit to make changes.", {}, { timeout: 5_000 })).toBeVisible();
+  expect(await screen.findByText("Nobody is editing this draft now. Choose Edit to make changes.", {}, { timeout: 12_000 })).toBeVisible();
   const acquiresBefore = fake.lockCalls.acquire;
   await new Promise((r) => setTimeout(r, 200));
   // Several polls later it is still not taken: only the person's choice takes it.
@@ -424,7 +432,7 @@ test("conversation_memory_is_offered_and_saved_on_an_engine_that_declares_it", a
   // The draft's engine is minimal 0.4.0, whose descriptor lists `memory.conversation` as the real
   // one does. `listEngines` is served now, so the setting it vouches for is offered (oaf-ui#58).
   const agent = fake.draftAgent("Open draft");
-  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...CALM} />);
   await startEditing();
   const user = userEvent.setup();
   await openSection(user, "AI & Tools");
@@ -444,7 +452,7 @@ test("a_memory_setting_the_engine_does_not_declare_is_not_offered", async () => 
   fake.engines[1].supported_settings = [];
   const agent = fake.draftAgent("Open draft");
   agent.engine = { engine_id: "plain", version: "1.0.0" };
-  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...CALM} />);
   await startEditing();
   await openSection(userEvent.setup(), "AI & Tools");
   await screen.findByRole("heading", { name: "Engine" });
@@ -459,7 +467,7 @@ test("notes_memory_needs_memory_notes_on_the_descriptor_and_carries_its_scope", 
   const fake = new FakeApi();
   seed(fake);
   const agent = fake.draftAgent("Open draft");
-  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...CALM} />);
   await startEditing();
   const user = userEvent.setup();
   await openSection(user, "AI & Tools");
@@ -474,7 +482,7 @@ test("notes_memory_is_set_with_its_scope_once_the_engine_declares_it", async () 
   seed(fake);
   fake.engines[0].supported_settings = [...fake.engines[0].supported_settings, "memory.notes"];
   const agent = fake.draftAgent("Open draft");
-  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...CALM} />);
   await startEditing();
   const user = userEvent.setup();
   await openSection(user, "AI & Tools");
@@ -493,7 +501,7 @@ test("a_summary_only_agent_cannot_also_remember_a_conversation_and_the_save_says
   const fake = new FakeApi();
   seed(fake);
   const agent = fake.draftAgent("Open draft");
-  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...CALM} />);
   await startEditing();
   const user = userEvent.setup();
   await openSection(user, "AI & Tools");
@@ -519,7 +527,7 @@ test("creativity_and_max_tokens_are_set_on_a_draft_and_saved", async () => {
   seed(fake);
   onModel(fake);
   const agent = fake.draftAgent("Open draft");
-  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...CALM} />);
   await startEditing();
   const user = userEvent.setup();
   await openSection(user, "AI & Tools");
@@ -527,13 +535,13 @@ test("creativity_and_max_tokens_are_set_on_a_draft_and_saved", async () => {
   const save = screen.getByRole("button", { name: "Save changes" });
 
   // Out of range: said so, and not saved.
-  await user.type(creativity, "2");
+  await fillIn(user, creativity, "2");
   expect(await screen.findByText("Enter a number from 0 to 1.")).toBeVisible();
   expect(save).toBeDisabled();
 
   await user.clear(creativity);
-  await user.type(creativity, "0.3");
-  await user.type(screen.getByLabelText("Longest answer (tokens)"), "2000");
+  await fillIn(user, creativity, "0.3");
+  await fillIn(user, screen.getByLabelText("Longest answer (tokens)"), "2000");
   await user.click(save);
   await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")).toHaveLength(1));
   expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")[0].body).toEqual({ creativity: 0.3, max_tokens: 2000 });
@@ -547,7 +555,7 @@ test("creativity_and_max_tokens_are_set_on_a_draft_and_saved", async () => {
  * appears only once its catalogue entry is known).
  */
 async function openAiTab(fake: FakeApi, agentId: string) {
-  await renderSignedIn(fake, () => <AgentProfile agentId={agentId} {...FAST} />);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agentId} {...CALM} />);
   await startEditing();
   await screen.findByRole("heading", { name: "Repository checkout" });
   await openSection(userEvent.setup(), "AI & Tools");
@@ -631,7 +639,7 @@ test("switching_to_a_model_without_the_mode_and_back_keeps_the_stored_reasoning_
   await pick("model-1");
   expect(await screen.findByLabelText("Reasoning strategy")).toHaveTextContent("low");
   // Another edit is saved, and reasoning is not part of it.
-  await user.type(screen.getByLabelText("Creativity"), "0.3");
+  await fillIn(user, screen.getByLabelText("Creativity"), "0.3");
   await user.click(screen.getByRole("button", { name: "Save changes" }));
   await waitFor(() => expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")).toHaveLength(1));
   expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH")[0].body).toEqual({ creativity: 0.3 });

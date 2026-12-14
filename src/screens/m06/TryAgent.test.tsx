@@ -7,6 +7,7 @@ import { expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import TryAgent from "./TryAgent";
+import "./agentPageTest";
 
 /** Picks `label` from a Radix select, which is a listbox of options rather than a `<select>`. */
 async function choose(user: ReturnType<typeof userEvent.setup>, name: string, option: string | RegExp) {

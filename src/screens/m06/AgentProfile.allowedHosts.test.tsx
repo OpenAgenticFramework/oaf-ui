@@ -14,11 +14,13 @@ import { afterEach, expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
-import { openSection } from "./agentPageTest";
+import { openSection, fillIn } from "./agentPageTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
-const FAST = { lockRenewMs: 40, lockPollMs: 25, pollMs: 5 };
+// The lock keeps its own timers: none of this file is about the lock, and one renewed every 40 ms adds
+// a request and a render of the whole profile each time, which a full suite's load turns into timeouts.
+const FAST = { pollMs: 5 };
 
 const saves = (fake: FakeApi, agentId: string) => fake.requestsTo(`/v1/agents/${agentId}`, "PATCH");
 
@@ -46,7 +48,7 @@ async function save(user: ReturnType<typeof userEvent.setup>, fake: FakeApi, age
 const shownHosts = () => screen.queryAllByTestId("allowed-host").map((row) => row.textContent?.replace(/Remove.*/, "").trim());
 
 async function add(user: ReturnType<typeof userEvent.setup>, host: string) {
-  await user.type(screen.getByLabelText("Add a site it may reach"), host);
+  await fillIn(user, screen.getByLabelText("Add a site it may reach"), host);
   await user.click(screen.getByRole("button", { name: "Add" }));
 }
 
@@ -89,7 +91,7 @@ test("a_web_address_or_a_host_already_on_the_list_is_refused_as_it_is_typed", as
   await openAiTab(user);
 
   const field = screen.getByLabelText("Add a site it may reach");
-  await user.type(field, "https://api.example.net/v1");
+  await fillIn(user, field, "https://api.example.net/v1");
   expect(screen.getByText("Enter a full host name such as api.example.com, with no https://, path, port or *.")).toBeVisible();
   expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
   // Nothing was added, so nothing would be saved either.
@@ -98,12 +100,12 @@ test("a_web_address_or_a_host_already_on_the_list_is_refused_as_it_is_typed", as
 
   // The service takes no wildcard, so one is not offered to it.
   await user.clear(field);
-  await user.type(field, "*.example.net");
+  await fillIn(user, field, "*.example.net");
   expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
 
   await user.clear(field);
   // Host names are case-insensitive, so this is the host the list already holds.
-  await user.type(field, "API.example.com");
+  await fillIn(user, field, "API.example.com");
   expect(screen.getByText("api.example.com is already on the list.")).toBeVisible();
   expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
   expect(shownHosts()).toEqual(["api.example.com"]);
@@ -182,7 +184,7 @@ test("a_stored_host_this_screen_would_not_save_is_named_and_holds_only_a_changed
 
   // An untouched list is not sent at all, so one odd entry cannot hold every other save.
   await openSection(user, "Configuration");
-  await user.type(screen.getByLabelText("Purpose"), "Read a page.");
+  await fillIn(user, screen.getByLabelText("Purpose"), "Read a page.");
   expect(await save(user, fake, agent.id)).toEqual({ purpose: "Read a page." });
 
   // Changing the list while it still holds that entry does hold the save, and says why.
@@ -211,7 +213,7 @@ test("a_host_typed_and_never_added_is_gone_in_the_next_edit", async () => {
   const user = userEvent.setup();
   await openDraft(fake);
   await openAiTab(user);
-  await user.type(screen.getByLabelText("Add a site it may reach"), "late.example.com");
+  await fillIn(user, screen.getByLabelText("Add a site it may reach"), "late.example.com");
 
   await user.click(screen.getByRole("button", { name: "Done" }));
   await waitFor(() => expect(screen.queryByLabelText("Add a site it may reach")).toBeNull());

@@ -7,6 +7,7 @@ import { afterEach, expect, test } from "vitest";
 import { FakeApi, type FakeThreadMessage } from "../../api/fake";
 import { queryClientOf, renderSignedIn } from "../harness";
 import AgentPage from "./AgentProfile";
+import { fillIn } from "./agentPageTest";
 
 // A test that puts `?thread=` in the address must not leave it for the next one, pass or fail.
 afterEach(() => window.history.pushState(null, "", "/"));
@@ -31,7 +32,7 @@ function chatAgent(fake: FakeApi) {
 async function ask(user: ReturnType<typeof userEvent.setup>, text: string) {
   // The composer opens once the conversations are known (see the test of that rule).
   await waitFor(() => expect(screen.getByLabelText("Your message")).toBeEnabled());
-  await user.type(screen.getByLabelText("Your message"), text);
+  await fillIn(user, screen.getByLabelText("Your message"), text);
   await user.click(screen.getByRole("button", { name: "Send" }));
 }
 
@@ -107,7 +108,7 @@ test("test_agent_page_busy_run_disables_ask", async () => {
   await ask(user, "Slow one");
 
   expect(await screen.findByTestId("chat-in-flight")).toBeVisible();
-  await user.type(screen.getByLabelText("Your message"), "Another");
+  await fillIn(user, screen.getByLabelText("Your message"), "Another");
   expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "New chat" })).toBeDisabled();
   // The question being worked on is on screen as the person's turn, with a way to the run.
@@ -512,7 +513,7 @@ test("test_agent_page_success_keeps_words_typed_while_the_agent_worked", async (
   await screen.findByTestId("chat-in-flight");
   // The next message, started while the first is still being answered.
   await user.clear(screen.getByLabelText("Your message"));
-  await user.type(screen.getByLabelText("Your message"), "Second, drafted meanwhile");
+  await fillIn(user, screen.getByLabelText("Your message"), "Second, drafted meanwhile");
   fake.holdRuns = false;
   await waitFor(() => expect(history()).toEqual(["user: First", "assistant: Lima is the capital of Peru."]));
   expect(screen.getByLabelText("Your message")).toHaveValue("Second, drafted meanwhile");

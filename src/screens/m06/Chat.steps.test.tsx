@@ -13,6 +13,7 @@ import { FakeApi, type FakeThreadMessage } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
 import { chatEntries, structuredReply } from "./Chat";
+import "./agentPageTest";
 
 const FAST = { lockRenewMs: 40, lockPollMs: 25, pollMs: 5 };
 const PAGES = ["https://github.com/orgs/semclone/repositories", "https://api.github.com/orgs/semclone/repos?page=1", "https://api.github.com/orgs/semclone/repos?page=2", "https://api.github.com/orgs/semclone"];
