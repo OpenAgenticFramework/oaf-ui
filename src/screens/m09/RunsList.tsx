@@ -6,10 +6,10 @@
  * with a status filter and a page at a time. The same table is the agent page's Runs tab, there
  * narrowed to one agent with `listRuns?agent_id=` (narrowing oaf-ui#17).
  *
- * `RunSummary` names an agent run's definition by id only, so the agent's name is read with
- * `getAgent`, **once per distinct id** and cached (`useAgent`): a page of fifty runs of one agent is
- * one read, not fifty. A name that cannot be read (the agent was deleted, or is not this person's to
- * see) shows the id rather than nothing, so the row still says which agent it was.
+ * Each row is headed by the run's **title** ("Triage bot · Chat · 5 min ago", `runTitle.tsx`): the
+ * agent's name read **once per distinct id** and cached (`useAgent`), a workflow's name from what the
+ * page has already read, how it started and when. The run id is the row's second line, never its
+ * headline; a name that cannot be read says "Agent run" or "Workflow run" instead.
  *
  * A time filter narrows it to runs started within the last hour, day, week or month
  * (`started_after`), fixed at the moment it is chosen so a page and the next one ask the same
@@ -38,6 +38,7 @@ import { Link } from "../../shell/router";
 import { useAgent } from "../m06/agents";
 import { PagerControls, usePager } from "../shared/Pager";
 import { ConversationAwareBadge, isConversationRun, useOpenAction } from "./conversationRun";
+import { RunTitle } from "./runTitle";
 import { PENDING_KEY, PENDING_PAGE } from "./PendingActions";
 
 /** A screenful; `listRuns` allows 1..200. */
@@ -62,13 +63,6 @@ export function AgentName({ agentId }: { agentId: string }) {
   return <span data-testid="run-agent">{agent.data?.name ?? agentId}</span>;
 }
 
-function definitionLabel(run: RunSummary, t: ReturnType<typeof useT>) {
-  if (run.definition.kind === "agent") return <AgentName agentId={run.definition.id} />;
-  // An assistant run is a conversation with the assistant, and says so (OpenAgenticFramework#594).
-  if (isConversationRun(run)) return <span className="text-fg-muted">{t("runs.list.conversation")}</span>;
-  return <span className="text-fg-muted">{t("runs.list.kind", { kind: run.definition.kind })}</span>;
-}
-
 /**
  * A row's status. A waiting assistant run asks the service whether it waits on a pending action
  * (one cached read per run); with none, it reads as an idle conversation rather than as work waiting
@@ -80,8 +74,7 @@ function RowStatus({ run }: { run: RunSummary }) {
 }
 
 /**
- * A page of runs, with the status filter and the pager. `agentId` narrows it to one agent's runs and
- * drops the agent column, which would say the same thing on every row.
+ * A page of runs, with the status filter and the pager. `agentId` narrows it to one agent's runs.
  */
 export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: { agentId?: string; emptyState?: ReactNode; refreshMs?: number }) {
   const t = useT();
@@ -196,7 +189,6 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
               <TableRow>
                 <TableHead>{t("runs.list.run")}</TableHead>
                 <TableHead>{t("runs.list.status")}</TableHead>
-                {agentId === undefined && <TableHead>{t("runs.list.agent")}</TableHead>}
                 <TableHead>{t("runs.list.started")}</TableHead>
               </TableRow>
             </TableHeader>
@@ -204,15 +196,20 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
               {items.map((run) => (
                 <TableRow key={run.id} data-run-id={run.id}>
                   <TableCell>
-                    {/* The row's way in is a real link, so it opens from the keyboard and in a new tab. */}
-                    <Link href={`/runs/${encodeURIComponent(run.id)}`} className="font-mono text-xs text-accent underline-offset-4 hover:underline">
-                      {run.id}
-                    </Link>
+                    <div className="grid gap-0.5">
+                      {/* The row's way in is a real link, so it opens from the keyboard and in a new tab. Its
+                          words are the run's title; the id is the line below, plain text to copy. */}
+                      <Link href={`/runs/${encodeURIComponent(run.id)}`} className="w-fit font-medium text-accent underline-offset-4 hover:underline">
+                        <RunTitle run={run} />
+                      </Link>
+                      <span data-testid="run-id" className="w-fit select-all font-mono text-xs text-fg-muted">
+                        {run.id}
+                      </span>
+                    </div>
                   </TableCell>
                   <TableCell>
                     <RowStatus run={run} />
                   </TableCell>
-                  {agentId === undefined && <TableCell>{definitionLabel(run, t)}</TableCell>}
                   <TableCell>
                     {run.started_at ? (
                       <time dateTime={run.started_at} className="text-fg-muted">

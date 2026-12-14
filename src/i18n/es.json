@@ -1473,12 +1473,10 @@
       "title": "Ejecuciones",
       "run": "Ejecución",
       "status": "Estado",
-      "agent": "Agente",
       "started": "Hora de inicio",
       "filter": "Estado",
       "all": "Todos los estados",
       "not_started": "Sin iniciar",
-      "kind": "Ejecución de {kind}",
       "no_match_title": "Ninguna ejecución coincide",
       "no_match_body": "Prueba otro estado, periodo, agente o flujo de trabajo.",
       "time_filter": "Iniciada",
@@ -1493,11 +1491,21 @@
       "all_agents": "Todos los agentes",
       "agent_search": "Buscar un agente",
       "more_agents": "Más agentes",
-      "conversation": "Conversación con el asistente",
       "workflow_filter": "Flujo de trabajo",
       "all_workflows": "Todos los flujos de trabajo",
       "workflow_search": "Buscar un flujo de trabajo",
-      "more_workflows": "Más flujos de trabajo"
+      "more_workflows": "Más flujos de trabajo",
+      "untitled": {
+        "agent": "Ejecución de agente",
+        "workflow": "Ejecución de flujo de trabajo"
+      },
+      "source": {
+        "test": "Prueba",
+        "workflow": "Flujo de trabajo",
+        "trigger": "Disparador",
+        "chat": "Chat",
+        "person": "Manual"
+      }
     },
     "status": {
       "queued": "En cola",

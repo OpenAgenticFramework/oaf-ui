@@ -1473,12 +1473,10 @@
       "title": "Runs",
       "run": "Run",
       "status": "Status",
-      "agent": "Agent",
       "started": "Started",
       "filter": "Status",
       "all": "All statuses",
       "not_started": "Not started yet",
-      "kind": "{kind} run",
       "no_match_title": "No runs match",
       "no_match_body": "Try another status, time, agent or workflow.",
       "time_filter": "Started",
@@ -1493,11 +1491,21 @@
       "all_agents": "All agents",
       "agent_search": "Find an agent",
       "more_agents": "More agents",
-      "conversation": "Assistant conversation",
       "workflow_filter": "Workflow",
       "all_workflows": "All workflows",
       "workflow_search": "Find a workflow",
-      "more_workflows": "More workflows"
+      "more_workflows": "More workflows",
+      "untitled": {
+        "agent": "Agent run",
+        "workflow": "Workflow run"
+      },
+      "source": {
+        "test": "Test",
+        "workflow": "Workflow",
+        "trigger": "Trigger",
+        "chat": "Chat",
+        "person": "Manual"
+      }
     },
     "status": {
       "queued": "Queued",

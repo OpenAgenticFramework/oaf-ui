@@ -29,7 +29,7 @@ test("runs_list_shows_idle_assistant_conversations_as_conversations", async ({ p
   const askingRow = table.locator(`[data-run-id="${asking.runId}"]`);
 
   await expect(idleRow.getByText("Waiting for a message")).toBeVisible();
-  await expect(idleRow.getByText("Assistant conversation")).toBeVisible();
+  await expect(idleRow.getByTestId("run-title")).toHaveText(/^Assistant · Chat · /);
   await expect(idleRow.getByText("Needs you")).toHaveCount(0);
   await expect(askingRow.getByText("Needs you")).toBeVisible();
   await settled(page);
@@ -38,7 +38,7 @@ test("runs_list_shows_idle_assistant_conversations_as_conversations", async ({ p
 
 test("paused_conversation_run_links_to_its_conversation", async ({ page }) => {
   const { idle } = await visit(page, "/runs");
-  await page.getByRole("link", { name: idle.runId }).click();
+  await page.locator(`a[href="/runs/${idle.runId}"]`).click();
   await expect(page.getByRole("heading", { name: `Run ${idle.runId}` })).toBeVisible();
 
   const notice = page.getByTestId("run-waiting-on");
@@ -54,7 +54,7 @@ test("paused_conversation_run_links_to_its_conversation", async ({ page }) => {
 
 test("conversation_with_open_action_waits_for_a_person_and_is_answered_on_the_run_page", async ({ page }) => {
   const { asking } = await visit(page, "/runs");
-  await page.getByRole("link", { name: asking.runId }).click();
+  await page.locator(`a[href="/runs/${asking.runId}"]`).click();
   await expect(page.getByRole("heading", { name: `Run ${asking.runId}` })).toBeVisible();
 
   const notice = page.getByTestId("run-waiting-on");

@@ -40,6 +40,8 @@ test("approve_in_the_chat_run_card_without_leaving_chat", async ({ page }) => {
   const inline = card.getByTestId("pending-inline");
   await expect(inline.getByRole("heading", { name: "Send the summary by email" })).toBeVisible({ timeout: 30_000 });
   await expect(card.getByText("Needs you").first()).toBeVisible();
+  // A waiting run says since when, not a clock counting up.
+  await expect(card.getByTestId("run-waiting-since")).toHaveText(/^Waiting since /);
   await inline.getByRole("button", { name: "Approve" }).click();
   const dialog = page.getByRole("dialog", { name: "Approve this?" });
   await dialog.getByLabel("Comment (optional)").fill("Fine.");
@@ -76,6 +78,9 @@ test("runs_header_counts_what_needs_you_and_filters_by_workflow", async ({ page 
   await page.getByRole("option", { name: "Support intake" }).click();
   const rows = page.getByRole("table", { name: "Runs" }).getByRole("row");
   await expect(rows).toHaveCount(5); // the header and the four runs of Support intake
+  // Each row is titled by its workflow's name, with the run id as the line under it.
+  await expect(rows.nth(1).getByTestId("run-workflow")).toHaveText("Support intake");
+  await expect(rows.nth(1).getByTestId("run-id")).toHaveText(/^run_/);
   await link.click();
   await expect(page.getByRole("heading", { name: "Needs you", level: 1 })).toBeVisible();
   // People by name: the one who asked to delete the exports.

@@ -130,7 +130,8 @@ test("the runs list labels idle assistant conversations as conversations, and ke
 
   const row = (id: string) => rows().find((r) => r.getAttribute("data-run-id") === id)!;
   await waitFor(() => expect(within(row(idle.runId)).getByText("Waiting for a message")).toBeVisible());
-  expect(within(row(idle.runId)).getByText("Assistant conversation")).toBeVisible();
+  // Titled as a conversation with the assistant, started in Chat.
+  expect(within(row(idle.runId)).getByTestId("run-title")).toHaveTextContent(/^Assistant · Chat · /);
   expect(within(row(idle.runId)).queryByText("Needs you")).toBeNull();
   expect(row(idle.runId).querySelector("[data-run-status]")).toHaveAttribute("data-run-status", "waiting");
 
@@ -141,7 +142,7 @@ test("the runs list labels idle assistant conversations as conversations, and ke
   // The agent run is not asked about: only a waiting assistant run needs the answer.
   expect(fake.requestsTo("/v1/pending-actions", "GET").some((r) => r.query.get("run_id") === waiting.runId)).toBe(false);
 
-  await userEvent.setup().click(within(row(idle.runId)).getByRole("link", { name: idle.runId }));
+  await userEvent.setup().click(row(idle.runId).querySelector<HTMLElement>(`a[href="/runs/${idle.runId}"]`)!);
   expect(window.location.pathname).toBe(`/runs/${idle.runId}`);
 });
 

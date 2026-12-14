@@ -75,7 +75,8 @@ test("the_run_form_starts_from_the_default_and_the_run_input_shows_it", async ({
 test("a_structured_answer_reads_as_fields_and_a_table", async ({ page }) => {
   await page.goto(`${HARNESS}?screens&providers&agent_io&theme=light&at=${encodeURIComponent("/runs")}`);
   const runId = await page.evaluate(() => (window as unknown as { __oafStructuredRun: string }).__oafStructuredRun);
-  await page.getByRole("link", { name: runId }).click();
+  // The row's link reads as the run's title; the id is the line under it.
+  await page.locator(`a[href="/runs/${runId}"]`).click();
   const answer = page.getByRole("region", { name: "Answer" });
   const table = answer.getByRole("table", { name: "repos" });
   await expect(table.getByRole("row")).toHaveCount(3);
