@@ -10,8 +10,12 @@
 // v1.12 (team decision: the panel variant adopted): the identity (h1 name, status/version, Unpublished changes, save
 // state), Publish and ⋯ live in the panel head above the tabs; no chip, no ?variant=. The panel starts OPEN on entry
 // (Chat; Edit when the URL or state says so); closed, the ribbon carries flags (Unpublished, Needs you, 1 problem).
+// v1.13: the status / version badges sit on the head's first row beside ⋯ (the name ≤ 2 lines, title = the full name);
+// the save state and Publish share a second row only while there is a draft. The nav button is the Menu ribbon on the
+// left edge; both ribbons are level with the × of what they open. agent-use also starts as the peek on a phone; the
+// peek shows "Needs you" / "1 problem" (PEEK_FLAG) so a closed sheet never hides them. agent-diagram ?state=long-name.
 import { writeFileSync } from "node:fs";
-import { ROOT, ORIG, read, between, ctx, vis, roles, ic, badge, rs, diagram, shell, head, foot, flag, AGENT_MENU, stage, LIST_SWITCH, panel } from "./lib.mjs";
+import { ROOT, ORIG, read, between, ctx, vis, roles, ic, badge, rs, diagram, shell, head, foot, flag, AGENT_MENU, stage, LIST_SWITCH, panel, UNPUBLISHED } from "./lib.mjs";
 import { published, EMPTY, v4Draft } from "./data.mjs";
 
 // vis() and roles() may both hide one element: keep a single `hidden` attribute per tag
@@ -30,6 +34,10 @@ const main = (inner) => `${shell()}
 // v1.12: the essential state the closed panel's ribbon keeps in view
 const FLAG_UNPUBLISHED = (states) => flag({ tone: "warning", icon: "pencil", text: "Unpublished", sr: "changes", states });
 const FLAG_NEEDS_YOU = (states) => flag({ tone: "warning", icon: "hand", text: "Needs you", states });
+// v1.13: the same essentials in the head's badges, shown only in the phone's peek (the closed bottom sheet has no ribbon)
+const PEEK_FLAG = ({ tone, icon, text, states }) => `<span class="oaf-badge oaf-dock__peek-flag" data-tone="${tone}"${vis(states)}>${ic(icon)}${text}</span>`;
+// v1.13: the long agent name that exercises the head's two-line clamp (CONTRIBUTING-SCREENS.md fixtures)
+const LONG_NAME = "Daily tech news for the Acme leadership team: five stories with sources every weekday, and a summary of the week on Mondays";
 
 // =====================================================================================================================
 // Shared pieces
@@ -339,7 +347,7 @@ function chatView(P, { selector = "", checked = null, suggest = null, pub, draft
 // =====================================================================================================================
 // D1 · agent-diagram.html — what entering an agent opens (the panel closed: the whole diagram)
 {
-  const states = "default draft-changes problem empty node-selected outline viewer viewer-node run-trace";
+  const states = "default draft-changes problem empty node-selected outline viewer viewer-node run-trace long-name";
   Object.assign(ctx, { def: "default", all: states.split(" "), defRole: "" });
   const o = read(`${ORIG}/agent-diagram.html`);
   const VIEWER = "viewer viewer-node";
@@ -355,9 +363,10 @@ function chatView(P, { selector = "", checked = null, suggest = null, pub, draft
   const details = nodeViews(published(null), "d1v", { chat: "d1-v-chat" });
   details.find((v) => v.id === detailId("d1v", "email")).viewStates = "viewer-node";
   const badges = `${PUB("-empty")}
-            <span class="oaf-badge" data-tone="warning"${vis("draft-changes")}>${ic("pencil")}Unpublished changes</span>
+            ${UNPUBLISHED("draft-changes")}
             <span class="oaf-badge"${vis("empty")}>${ic("dot-empty")}Draft</span>
-            ${USE_ONLY(VIEWER)}`;
+            ${USE_ONLY(VIEWER)}
+            ${PEEK_FLAG({ tone: "danger", icon: "alert-circle", text: "1 problem", states: "problem" })}`;
   const save = `
                   <span role="status">
                     <span class="oaf-inline-status" data-tone="success"${vis("draft-changes")}>${ic("check")}Saved · 5 s ago</span>
@@ -379,7 +388,7 @@ function chatView(P, { selector = "", checked = null, suggest = null, pub, draft
           label: "Daily news panel",
           closeHref: "agent-diagram.html?drawer=closed",
           openStates: "node-selected run-trace viewer-node",
-          identity: { badges, save, publish, more },
+          identity: { name: `<span${vis("-long-name")}>Daily news</span><span${vis("long-name")}>${LONG_NAME}</span>`, badges, save, publish, more },
           flags: `${FLAG_UNPUBLISHED("draft-changes")}${flag({ tone: "danger", icon: "alert-circle", text: "1 problem", states: "problem" })}`,
           tabs: [
             {
@@ -433,7 +442,9 @@ function chatView(P, { selector = "", checked = null, suggest = null, pub, draft
   States: default (Published v3, panel open on Chat) · draft-changes (vs v3, Publish) · problem (node in error) · empty (a new
   draft: what "Create" lands on) · node-selected (Edit tab, scrolled to email.send's fields) · outline ("View as list",
   the accessible alternative; the default below 600 px) · viewer (use-only) · viewer-node (read-only details of
-  email.send) · run-trace (a run drawn on the diagram, its steps in the Runs tab; opened from Runs or from the run page).
+  email.send) · run-trace (a run drawn on the diagram, its steps in the Runs tab; opened from Runs or from the run page)
+  · long-name (v1.13: the default page with a long agent name: the head's h1 stops at two lines with an ellipsis, its
+  title and accessible name keep every word, and the badges stay beside ⋯).
   Generated by tools/agent-page/screens.mjs: edit the generator, not this file.`,
       title: "Daily news · OAF",
       state: "default",
@@ -498,12 +509,14 @@ function chatView(P, { selector = "", checked = null, suggest = null, pub, draft
 
   const PANEL_R1 = panel({
           id: "r1-dock",
+          peekOnEntry: true,
           P: "r1",
           label: "Daily news panel",
           closeHref: "agent-use.html?drawer=closed",
           identity: {
             badges: `${PUB()}
-                ${USE_ONLY(null, "viewer")}`,
+                ${USE_ONLY(null, "viewer")}
+                ${PEEK_FLAG({ tone: "warning", icon: "hand", text: "Needs you", states: "needs-you" })}`,
             more: `
                   <div${roles("-viewer")}>${AGENT_MENU("r1-menu")}
                   </div>
@@ -555,7 +568,7 @@ function chatView(P, { selector = "", checked = null, suggest = null, pub, draft
   replaces Use and Try draft: editors pick "Published v3 | Draft" at its top (remembered; never switched by itself);
   use-only viewers (?role=viewer) have no selector and only the Chat and Runs tabs. Editors' nodes open Edit on their
   field; viewers' nodes open their read-only details inside Chat (what it did in this run). The ribbon is named after
-  the last tab. Below 600 px it is a bottom sheet with the same tabs. ?drawer=closed shows the ribbon, ?drawer=wide the
+  the last tab. Below 600 px it is a bottom sheet with the same tabs that starts as its peek (v1.13; “Needs you” shows in the peek). ?drawer=closed shows the ribbon, ?drawer=wide the
   wide panel.
   States: ?state=starting|slow-start|queued|working|needs-you|done|failed|timed-out|cancelled · ?demo=timeline plays §4.2
   (internal t-* states) · ?level=technical opens "Technical details" in the failed card. Generated by
@@ -637,7 +650,7 @@ function chatView(P, { selector = "", checked = null, suggest = null, pub, draft
   const publish = `
                   <!-- Publish: explicit (§3.3). Disabled states name their reason, next to it. -->${withTry(pubBtns).replace(/<div class="c4-publish"([^>]*)>\s*(<button[^\n]*<\/button>)\s*(<span class="oaf-disabled-reason"[^\n]*<\/span>)\s*<\/div>/g, '<div class="c4-publish"$1>\n                $3\n                $2\n              </div>')}`;
   const badges = `${PUB()}
-            <span class="oaf-badge" data-tone="warning">${ic("pencil")}Unpublished changes</span>`;
+            ${UNPUBLISHED()}`;
   const identity = { badges, save, publish, more: AGENT_MENU("c4-menu") };
 
   const html =

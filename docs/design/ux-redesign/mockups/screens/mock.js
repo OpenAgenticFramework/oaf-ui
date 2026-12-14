@@ -39,6 +39,9 @@
  *   .oaf-app[data-shell]                         expanded | rail | immersive (shell round, PATTERNS.md "Shell")
  *   data-nav-toggle / data-nav-close             opens/closes the overlay drawer: focus moves in and is trapped,
  *                                                Esc closes, focus returns to the opener, the rest is inert
+ *                                                (v1.13: in immersive views the opener is the Menu ribbon,
+ *                                                .oaf-shell-ribbon, on the left edge)
+ *   data-title-from-text                         (v1.13) title = the element's shown text, per state (a clamped name)
  *   data-shell-toggle                            expanded <-> rail (>= 1024 px), persisted
  *   data-theme-toggle / data-level-toggle        menuitemcheckbox: dark theme / technical detail level (in-page)
  *   aria-haspopup="menu" aria-controls="id"      menu button; Esc/outside click closes, focus returns
@@ -256,7 +259,7 @@
     document.querySelectorAll(".oaf-topbar").forEach((el) => el.remove());
     const side = app.querySelector(".oaf-sidebar");
     if (side && !side.id) side.id = "oaf-drawer";
-    if (side && !app.querySelector(".oaf-shell-float")) {
+    if (side && !app.querySelector(".oaf-shell-float, .oaf-shell-ribbon")) {
       app.insertAdjacentHTML("afterbegin", `<div class="oaf-shell-float"><button class="oaf-btn oaf-btn--secondary oaf-btn--icon" type="button" data-nav-toggle aria-expanded="false" aria-controls="${side.id}" aria-label="Open navigation"><span class="oaf-icon oaf-icon--md" data-icon="menu" aria-hidden="true"></span></button></div>`);
     }
   }
@@ -379,6 +382,11 @@
     }
     for (const el of document.querySelectorAll("details[data-open-levels]")) el.open = match(el.dataset.openLevels, l);
     for (const el of document.querySelectorAll("input[data-checked-states]")) el.checked = match(el.dataset.checkedStates, s);
+    // v1.13: a clamped name (the panel head's h1) keeps its full words in its title: the text of its shown parts
+    for (const el of document.querySelectorAll("[data-title-from-text]")) {
+      const t = [...el.childNodes].filter((n) => n.nodeType === 3 || !n.hidden).map((n) => n.textContent).join("").replace(/\s+/g, " ").trim();
+      if (t) el.title = t;
+    }
     // v1.11: data-look-by-variant="none:hidden-visually" sets data-look in that variant (the chip in ?variant=none)
     for (const el of document.querySelectorAll("[data-look-by-variant]")) {
       const hit = el.dataset.lookByVariant.split(/\s+/).map((x) => x.split(":")).find(([k]) => k === vr);

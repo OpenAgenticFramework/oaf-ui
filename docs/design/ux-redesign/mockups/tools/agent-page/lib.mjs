@@ -166,10 +166,15 @@ export function diagram(data, P, { mode, label, href, hint }) {
   return { graph: g, outline: o };
 }
 
-// ---- shell: copied from _shell.html at generation time (the shell worker owns it), immersive
+// ---- shell: copied from _shell.html at generation time (the shell worker owns it), immersive. v1.13: in immersive views
+// the floating menu button becomes the Menu ribbon on the left edge (MENU_RIBBON; the builder carries the same markup)
+export const MENU_RIBBON = `<!-- v1.13 the Menu ribbon: the nav drawer's button as a tab on the LEFT edge, level with the drawer's × and with the
+         panel's ribbon on the right edge (--oaf-shell-ribbon-top). Its name is its word. -->
+    <button class="oaf-shell-ribbon" type="button" data-nav-toggle aria-expanded="false" aria-controls="oaf-drawer"><span class="oaf-icon" data-icon="menu" aria-hidden="true"></span><span class="oaf-shell-ribbon__label">Menu</span><span class="oaf-icon" data-icon="chevron-right" aria-hidden="true"></span></button>`;
 export function shell() {
   const s = read(`${ROOT}/screens/_shell.html`);
-  return between(s, '<div class="oaf-shell-float">', "</aside>");
+  const float = between(s, '<div class="oaf-shell-float">', "</div>");
+  return between(s, '<div class="oaf-shell-float">', "</aside>").replace(float, MENU_RIBBON);
 }
 
 export function head({ comment, title, state, states, metas = "", style = "" }) {
@@ -209,31 +214,39 @@ ${after}
 `;
 
 // ---- v1.12 the panel's identity (team decision: the PANEL variant adopted; the chip and ?variant= are gone): the page
-// header lives at the top of the right panel, above its tabs, in two rows:
-//   1  [h1 the agent's name / save state under it] ··· the one primary (Publish) · ⋯ | wide · ×   (mobile peek: × → expand)
-//   2  status / version badges ("Published v3", "Unpublished changes")
-// The panel starts OPEN on entry, so the identity, status, save state and Publish are in view from the first paint;
+// header lives at the top of the right panel, above its tabs. v1.13: the badges moved up beside ⋯ (a row saved):
+//   1  [h1 the agent's name, ≤ 2 lines] ··· status / version badges · ⋯ | wide · ×   (mobile peek: × → expand)
+//   2  [save state] ······························· the one primary (Publish)   (only while there is a draft)
+// The name is clamped to two lines; its full text stays the h1's content (its accessible name) and its title. The
+// panel starts OPEN on entry, so the identity, status, save state and Publish are in view from the first paint;
 // closed, the h1 stays in the accessibility tree (visually hidden) and the ribbon carries the essential state (flags).
-// id: { name = "Daily news", badges, save, publish, more }; actions: the panel's own controls (panel() passes them)
+// id: { name = "Daily news" (html; title = its words), badges, save, publish, more }; actions: the panel's own controls
 export function identity({ name = "Daily news", badges = "", save = "", publish = "", more = "" }, actions = "") {
+  const title = name.includes("<") ? "Daily news" : name; // a per-state name sets its title through mock.js
   return `
             <div class="oaf-dock__identity">
               <div class="oaf-dock__id-row">
                 <div class="oaf-dock__heading">
-                  <h1 class="oaf-dock__name">${name}</h1>${save ? `
-                  <div class="oaf-dock__save">${save}
-                  </div>` : ""}
-                </div>${publish ? `
-                <div class="oaf-dock__publish">${publish}
+                  <h1 class="oaf-dock__name" title="${title}" data-title-from-text>${name}</h1>
+                </div>${badges ? `
+                <div class="oaf-dock__status">
+                  ${badges}
                 </div>` : ""}
                 <div class="oaf-dock__more">${more}
                 </div>${actions}
-              </div>
-              <div class="oaf-dock__status">
-                ${badges}
-              </div>
+              </div>${save || publish ? `
+              <div class="oaf-dock__draft">${save ? `
+                <div class="oaf-dock__save">${save}
+                </div>` : ""}${publish ? `
+                <div class="oaf-dock__publish">${publish}
+                </div>` : ""}
+              </div>` : ""}
             </div>`;
 }
+// v1.13: "Unpublished changes" in the head: the short word on screen (like the ribbon's flag), the whole phrase in its
+// text for screen readers and in its title, so the badges fit stacked beside the name in the 336 px panel
+export const UNPUBLISHED = (st) =>
+  `<span class="oaf-badge" data-tone="warning" title="Unpublished changes"${vis(st)}>${ic("pencil")}Unpublished<span class="oaf-sr-only"> changes</span></span>`;
 // ---- v1.12 ribbon flags: what must not hide while the panel is closed (Unpublished changes, Needs you, a problem). One
 // short label each, with its icon (never colour alone); 960–1279 px icon-only, the words stay in the ribbon's name.
 // flag: { tone, icon, text, sr (rest of the words, screen readers), states }. The ribbon's name: “Chat (Unpublished changes)”

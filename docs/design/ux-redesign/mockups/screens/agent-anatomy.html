@@ -36,11 +36,9 @@
   <div class="oaf-app" data-shell="immersive">
     <!-- ===== Shell (copied from _shell.html). Immersive: the diagram is the whole view; the floating menu button
          opens the drawer over it. ===== -->
-    <div class="oaf-shell-float">
-      <button class="oaf-btn oaf-btn--secondary oaf-btn--icon" type="button" data-nav-toggle aria-expanded="false" aria-controls="oaf-drawer" aria-label="Open navigation">
-        <span class="oaf-icon oaf-icon--md" data-icon="menu" aria-hidden="true"></span>
-      </button>
-    </div>
+    <!-- v1.13 the Menu ribbon: the nav drawer's button as a tab on the LEFT edge, level with the drawer's × and with the
+         panel's ribbon on the right edge (--oaf-shell-ribbon-top). Its name is its word. -->
+    <button class="oaf-shell-ribbon" type="button" data-nav-toggle aria-expanded="false" aria-controls="oaf-drawer"><span class="oaf-icon" data-icon="menu" aria-hidden="true"></span><span class="oaf-shell-ribbon__label">Menu</span><span class="oaf-icon" data-icon="chevron-right" aria-hidden="true"></span></button>
     <aside class="oaf-sidebar" id="oaf-drawer" aria-label="Main navigation">
       <div class="oaf-sidebar__head">
         <a class="oaf-brand" href="agents.html">
@@ -94,7 +92,11 @@
             <div class="oaf-dock__identity">
               <div class="oaf-dock__id-row">
                 <div class="oaf-dock__heading">
-                  <h1 class="oaf-dock__name">Daily news</h1>
+                  <h1 class="oaf-dock__name" title="Daily news" data-title-from-text>Daily news</h1>
+                </div>
+                <div class="oaf-dock__status">
+                  <span class="oaf-badge" data-tone="success"><span class="oaf-icon" data-icon="dot" aria-hidden="true"></span>Published v3</span>
+                <span class="oaf-badge oaf-badge--outline" data-roles="viewer" hidden><span class="oaf-icon" data-icon="eye" aria-hidden="true"></span>Use only</span>
                 </div>
                 <div class="oaf-dock__more">
             <div data-states="menu" hidden data-roles="-viewer">
@@ -145,10 +147,6 @@
                   <a class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm oaf-dock__close" href="agent-anatomy.html?drawer=closed" data-drawer-close aria-label="Close panel" aria-keyshortcuts="Escape"><span class="oaf-icon" data-icon="x" aria-hidden="true"></span></a>
                   <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm oaf-dock__expand" type="button" data-drawer-open="r3-panel" aria-controls="r3-panel" aria-expanded="true"><span class="oaf-sr-only">Open </span><span class="oaf-sr-only" data-handle-label>Chat</span><span class="oaf-icon" data-icon="chevron-down" aria-hidden="true"></span></button>
                 </div>
-              </div>
-              <div class="oaf-dock__status">
-                <span class="oaf-badge" data-tone="success"><span class="oaf-icon" data-icon="dot" aria-hidden="true"></span>Published v3</span>
-                <span class="oaf-badge oaf-badge--outline" data-roles="viewer" hidden><span class="oaf-icon" data-icon="eye" aria-hidden="true"></span>Use only</span>
               </div>
             </div>
             <div class="oaf-tabs oaf-dock__tabs" role="tablist" aria-label="Daily news panel">

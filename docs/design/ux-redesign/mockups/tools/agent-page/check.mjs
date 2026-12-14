@@ -7,7 +7,10 @@ import { fileURLToPath } from "node:url";
 // save state, Publish, ⋯ above the tabs; two rows at every width), no chip, ?variant= harmless, ribbon flags, the h1
 // kept for AT when closed, the diagram beside the open panel at 960–1920, the mobile peek; v1.9: SVG edges with
 // arrowheads, run paths, the selected node; compact diagram; node → its field; Publish modal; nav drawer; mobile
-// sheet). Starts and stops its own server. Paths: tools/env.mjs.
+// sheet; v1.13: the badges on the head's first row beside ⋯, the name clamped to two lines with its full words in its
+// title and accessible name, Publish on the draft row, the Menu ribbon on the left edge, and each ribbon level with the
+// × of what it opens (and with each other) within 1 px; agent-use enters as the peek on a phone). Starts and stops its
+// own server. Paths: tools/env.mjs.
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const { chromium, LAUNCH_ENV } = await import("../env.mjs");
 const port = 8791;
@@ -235,11 +238,11 @@ try {
   ok((await page.evaluate(() => document.activeElement?.dataset.dialogOpen)) === "c4-publish", "focus is back on Publish at once (the sheet's exit does not block)");
   await page.waitForTimeout(250); // v1.7: the sheet animates out (duration-exit) before it is hidden
   ok(!(await page.locator("#c4-publish").isVisible()) && (await page.evaluate(() => document.activeElement?.dataset.dialogOpen)) === "c4-publish", "Esc closes, focus back to Publish");
-  // 6. immersive drawer from the floating button
+  // 6. immersive drawer from the Menu ribbon (v1.13; was the floating button)
   await page.locator("[data-nav-toggle]").click();
   ok((await page.locator(".oaf-sidebar").isVisible()) && (await active()) === "Close navigation", "drawer opens over the canvas, focus to close");
   await page.keyboard.press("Escape");
-  ok((await active()) === "Open navigation", "Esc closes drawer, focus back");
+  ok((await active()) === "Menu", "Esc closes drawer, focus back on the Menu ribbon: " + (await active()));
   // 7. edit: node link jumps to field
   await page.locator("#c4-f-model").click();
   ok((await page.evaluate(() => location.hash)) === "#c4-model", "node link targets its field");
@@ -301,9 +304,22 @@ try {
   ok(await page.locator("#c5-steps").isVisible(), "builder: last step still opens the step history");
   await page.keyboard.press("Escape");
   ok((await page.locator("#c5-assistant .oaf-approval-dock").isVisible()), "builder: approval dock at the panel's foot");
-  // 8. mobile agent-use: bottom sheet with the same tabs + no overflow
+  // 8. mobile agent-use: v1.13 (decided) it enters as the peek, which keeps “Needs you” in view; expanded, the bottom sheet
+  //    with the same tabs + no overflow
   const m = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const peek = () => m.evaluate(() => {
+    const d = document.querySelector(".oaf-dock--drawer:not([hidden])");
+    const r = (s) => { const e = d.querySelector(s); return e && e.getClientRects().length && getComputedStyle(e).visibility !== "hidden" ? e.getBoundingClientRect() : null; };
+    const name = r(".oaf-dock__name"), status = r(".oaf-dock__status"), tabs = r(".oaf-dock__tabs"), exp = r(".oaf-dock__expand");
+    return { closed: d.hasAttribute("data-closed"), name: !!name && name.bottom <= innerHeight, status: !!status && status.bottom <= innerHeight, tabs: !!tabs, exp: !!exp && exp.bottom <= innerHeight, top: Math.round(d.getBoundingClientRect().top), handle: !!document.querySelector(".oaf-dock__handle")?.getClientRects().length, active: document.activeElement?.className ?? "", flags: [...d.querySelectorAll(".oaf-dock__peek-flag")].filter((f) => f.getClientRects().length).map((f) => f.textContent.trim()) };
+  });
   await m.goto(base + "agent-use.html?state=needs-you&chrome=0&freeze=1");
+  await m.waitForTimeout(150);
+  let pk = await peek();
+  ok(pk.closed && pk.name && pk.status && pk.exp && !pk.tabs && pk.top > 600 && pk.flags.join() === "Needs you", `v1.13 mobile agent-use enters as the peek (name, status, expand), “Needs you” in it ${JSON.stringify(pk)}`);
+  await m.locator("#r1-dock .oaf-dock__expand").click();
+  await m.waitForTimeout(400);
+  ok((await m.locator("#r1-dock .oaf-dock__peek-flag:visible").count()) === 0, "expanded: the peek's “Needs you” badge goes (the approval dock says it)");
   const r = await m.evaluate(() => {
     const d = document.getElementById("r1-dock").getBoundingClientRect();
     const conv = [...document.querySelectorAll("#r1-dock .oaf-dock__body")].find((x) => x.getClientRects().length).getBoundingClientRect();
@@ -313,13 +329,7 @@ try {
   ok(r.convH >= 200 && r.tabs === 4 && r.over <= 0, `mobile needs-you: the sheet with 4 tabs, conversation ${r.convH}px (sheet top ${r.top}), no overflow`);
   await m.locator("#r1-dock [data-drawer-close]:visible").click();
   await m.waitForTimeout(500);
-  const peek = () => m.evaluate(() => {
-    const d = document.querySelector(".oaf-dock--drawer:not([hidden])");
-    const r = (s) => { const e = d.querySelector(s); return e && e.getClientRects().length && getComputedStyle(e).visibility !== "hidden" ? e.getBoundingClientRect() : null; };
-    const name = r(".oaf-dock__name"), status = r(".oaf-dock__status"), tabs = r(".oaf-dock__tabs"), exp = r(".oaf-dock__expand");
-    return { closed: d.hasAttribute("data-closed"), name: !!name && name.bottom <= innerHeight, status: !!status && status.bottom <= innerHeight, tabs: !!tabs, exp: !!exp && exp.bottom <= innerHeight, top: Math.round(d.getBoundingClientRect().top), handle: !!document.querySelector(".oaf-dock__handle")?.getClientRects().length, active: document.activeElement?.className ?? "" };
-  });
-  let pk = await peek();
+  pk = await peek();
   ok(pk.closed && pk.name && pk.status && pk.exp && !pk.tabs && !pk.handle && pk.top > 600 && pk.active.includes("oaf-dock__expand"), `v1.12 mobile: × collapses the sheet to its peek (name + status + expand in view, tabs hidden, no handle bar), focus on expand ${JSON.stringify(pk)}`);
   await m.locator("#r1-dock .oaf-dock__expand").click();
   ok((await m.locator("#r1-dock [role=tab]:visible").count()) === 4 && (await m.locator("#r1-dock").getAttribute("data-closed")) === null, "the peek's expand reopens the sheet");
@@ -557,20 +567,26 @@ try {
     const name = id.querySelector("h1"), tabs = d.querySelector(".oaf-dock__tabs");
     const pub = [...id.querySelectorAll(".oaf-dock__publish .oaf-btn")].find(v);
     const prim = [...document.querySelectorAll(".oaf-btn--primary")].filter((b) => v(b) && !b.closest(".oaf-sheet, [hidden]"));
-    const rowsOf = (e) => { const r = [...e.children].filter(v).map((c) => Math.round(c.getBoundingClientRect().top)); return new Set(r).size; };
     const nr = name.getBoundingClientRect(), pr = pub?.getBoundingClientRect();
+    // v1.13: the badges on row 1 (inside the first row, right of the name, left of ⋯); Publish on the draft row under it
+    const row1 = id.querySelector(".oaf-dock__id-row").getBoundingClientRect();
+    const bs = [...id.querySelectorAll(".oaf-dock__status .oaf-badge")].filter(v).map((b) => b.getBoundingClientRect());
+    const moreR = [...id.querySelectorAll('.oaf-dock__more [aria-haspopup="menu"]')].find(v)?.getBoundingClientRect();
+    const draft = id.querySelector(".oaf-dock__draft");
     return {
       open: !d.hasAttribute("data-closed"), tab: d.querySelector('[role=tab][aria-selected="true"]')?.dataset.label,
-      h1: h1s.length, h1InHead: h1s.length === 1 && id.contains(h1s[0]), name: name.textContent.trim(), nameLines: Math.round(nr.height / parseFloat(getComputedStyle(name).lineHeight)),
+      h1: h1s.length, h1InHead: h1s.length === 1 && id.contains(h1s[0]), name: name.innerText.trim(), nameLines: Math.round(nr.height / parseFloat(getComputedStyle(name).lineHeight)),
+      badgesRow1: bs.length > 0 && bs.every((b) => b.top >= row1.top - 1 && b.bottom <= row1.bottom + 1 && b.left >= nr.right && (!moreR || b.right <= moreR.left)),
+      pubRow2: !pub || (draft?.contains(pub) && pr.top >= row1.bottom),
+      draftRow: !!draft && v(draft),
       above: v(tabs) && id.getBoundingClientRect().bottom <= tabs.getBoundingClientRect().top + 1,
       badges: [...id.querySelectorAll(".oaf-dock__status .oaf-badge")].filter(v).map((b) => b.textContent.trim()),
       save: [...id.querySelectorAll(".oaf-dock__save .oaf-inline-status")].filter(v).map((b) => b.textContent.trim()).join(""),
       more: [...id.querySelectorAll('.oaf-dock__more [aria-haspopup="menu"]')].some(v), pub: !!pub, primaries: prim.length, primaryIsPub: !pub || prim[0] === pub,
-      pubRow1: !pub || (pr.top < nr.bottom && pr.bottom > nr.top), statusRows: rowsOf(id.querySelector(".oaf-dock__status")),
       chip: document.querySelectorAll(".oaf-canvas__chip, [data-variants], [data-look-by-variant]").length,
     };
   });
-  for (const [u, tab, wantBadges, wantSave, wantPub] of [
+  for (const [u, tab, wantBadges, wantSave, wantPub, wantDraftRow = !!(wantSave || wantPub)] of [
     ["agent-diagram.html", "Chat", ["Published v3"], "", false],
     ["agent-diagram.html?state=draft-changes", "Chat", ["Published v3", "Unpublished changes"], "Saved · 5 s ago", true],
     ["agent-diagram.html?state=empty", "Chat", ["Draft"], "Saved · 3 s ago", true],
@@ -590,6 +606,7 @@ try {
     const h = await head();
     ok(h.open && h.tab === tab && h.h1 === 1 && h.h1InHead && h.name === "Daily news" && h.above && !h.chip, `${u}: open on ${tab} on entry; the one h1 “${h.name}” heads the panel, above the tabs; no chip`);
     ok(JSON.stringify(h.badges) === JSON.stringify(wantBadges) && h.save === wantSave && h.more && h.pub === wantPub && h.primaries <= 1 && h.primaryIsPub, `${u}: header = ${JSON.stringify(h.badges)} · “${h.save}” · ${h.pub ? "Publish · " : ""}⋯ (one primary: ${h.primaries}) ${JSON.stringify({ want: wantBadges, wantSave, wantPub })}`);
+    ok(h.badgesRow1 && h.pubRow2 && h.draftRow === wantDraftRow, `v1.13 ${u}: badges on row 1 beside ⋯; ${wantDraftRow ? "save state / Publish on the draft row under it" : "no second row (one row saved)"}`);
   }
   // two clean rows at every width: name / save state with Publish and ⋯ on row 1, the badges on ONE row 2; the name never
   // truncated; the diagram still left to right beside the open panel, no horizontal scroll
@@ -600,7 +617,7 @@ try {
       await page.waitForTimeout(200);
       const h = await head();
       const fit = await page.evaluate(() => { const st = document.querySelector(".oaf-canvas__stage"); const k = [...document.querySelectorAll(".oaf-diagram__stage")].filter((s) => s.getClientRects().length).map((s) => s.getBoundingClientRect()); const d = document.querySelector(".oaf-dock--drawer").getBoundingClientRect(); return { over: st.scrollWidth - st.clientWidth, doc: document.documentElement.scrollWidth - innerWidth, ltr: k.length === 4 && k.every((r, i) => !i || (r.left > k[i - 1].right && Math.abs(r.top - k[0].top) < 2)), clear: Math.round(d.left - Math.max(...k.map((r) => r.right))), pw: Math.round(d.width), name: getComputedStyle(document.querySelector(".oaf-dock__name")).textOverflow }; });
-      ok(h.pubRow1 && h.statusRows <= 1 && h.nameLines === 1 && fit.name !== "ellipsis", `${w} ${u}: header in two rows (Publish beside the name, badges on one line, name on one line) at panel ${fit.pw}px`);
+      ok(h.badgesRow1 && h.pubRow2 && h.nameLines === 1, `${w} ${u}: v1.13 head: badges on row 1 beside ⋯, Publish on the draft row, “Daily news” on one line, at panel ${fit.pw}px`);
       ok(fit.over <= 0 && fit.doc <= 0 && fit.ltr && fit.clear >= 0, `${w} ${u}: the diagram fits left to right beside the open panel (no horizontal scroll; ${fit.clear}px clear of it)`);
     }
   }
@@ -629,6 +646,82 @@ try {
     const h1 = await page.getByRole("heading", { level: 1, name: "Daily news" }).count();
     ok(f.shown && (text ? f.flags.length === 1 && f.flags[0].t.startsWith(text) && f.flags[0].icon : !f.flags.length) && named === 1 && h1 === 1, `${u} closed: ribbon flag ${text ? `“${text}” (icon + word)` : "none"}, accessible name “${name}” (${named}); the h1 still in the accessibility tree (${h1})`);
   }
+  // 13. v1.13: a long name stops at two lines (ellipsis) without moving the badges or ×; its words stay in its title and
+  //     accessible name. Checked in the panel at 440 / 640 / 336 and on a phone in the peek and the expanded sheet.
+  const LONG = "Daily tech news for the Acme leadership team: five stories with sources every weekday, and a summary of the week on Mondays";
+  const nameInfo = (pg) => pg.evaluate(() => {
+    const d = [...document.querySelectorAll(".oaf-dock--drawer")].find((x) => !x.hidden);
+    const n = d.querySelector(".oaf-dock__name"), r = n.getBoundingClientRect();
+    const b = [...d.querySelectorAll(".oaf-dock__status .oaf-badge")].filter((x) => x.getClientRects().length).map((x) => x.getBoundingClientRect());
+    const x = [...d.querySelectorAll(".oaf-dock__close, .oaf-dock__expand")].find((e) => e.getClientRects().length)?.getBoundingClientRect();
+    const lh = parseFloat(getComputedStyle(n).lineHeight);
+    return { w: Math.round(d.getBoundingClientRect().width), lines: Math.round(r.height / lh), clamped: n.scrollHeight > n.clientHeight + 1, title: n.title, clear: b.every((q) => q.left >= r.right && q.top < r.top + lh), xTop: Math.round(x.top - d.getBoundingClientRect().top), bTop: Math.round(b[0].top - d.getBoundingClientRect().top) };
+  });
+  const base0 = {};
+  for (const [w, hgt, q, want] of [[1440, 900, "", 440], [1440, 900, "&drawer=wide", 640], [1100, 800, "", 336]]) {
+    await page.setViewportSize({ width: w, height: hgt });
+    await page.goto(base + `agent-diagram.html?chrome=0&freeze=1${q}`);
+    await page.waitForTimeout(150);
+    base0[want] = await nameInfo(page);
+    await page.goto(base + `agent-diagram.html?state=long-name&chrome=0&freeze=1${q}`);
+    await page.waitForTimeout(150);
+    const n = await nameInfo(page);
+    const named = await page.getByRole("heading", { level: 1, name: LONG, exact: true }).count();
+    ok(n.w === want && n.lines === 2 && n.clamped && n.title === LONG && named === 1, `v1.13 long name at panel ${n.w}: two lines, clamped (ellipsis); title and the h1's accessible name keep every word (${named}) ${JSON.stringify(n)}`);
+    ok(n.clear && n.xTop === base0[want].xTop && n.bTop === base0[want].bTop, `v1.13 long name at panel ${n.w}: the badges stay on row 1 right of the name, and × and the badges do not move (× ${n.xTop}/${base0[want].xTop}, badge ${n.bTop}/${base0[want].bTop})`);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const [q, what] of [["", "peek"], ["&drawer=open", "expanded sheet"]]) {
+    await m.goto(base + `agent-diagram.html?state=long-name&chrome=0&freeze=1${q}`);
+    await m.waitForTimeout(200);
+    const n = await nameInfo(m);
+    const open = (await m.locator("#d1-panel").getAttribute("data-closed")) === null;
+    const over = await m.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    ok(open === (what !== "peek") && n.lines === 2 && n.clamped && n.title === LONG && n.clear && over <= 0, `v1.13 mobile 390 ${what}: the long name in two clamped lines beside the badge, title = full name, no overflow ${JSON.stringify(n)}`);
+  }
+  // each ribbon sits where the × of the container it opens is (centre lines within 1 px), both ribbons at one height;
+  // the Menu ribbon is flush to the left edge, the panel's to the right edge
+  const mid = (pg, sel) => pg.evaluate((sel) => { const e = [...document.querySelectorAll(sel)].find((x) => x.getClientRects().length && getComputedStyle(x).visibility !== "hidden"); if (!e) return null; const r = e.getBoundingClientRect(); return { y: r.top + r.height / 2, l: r.left, r: r.right }; }, sel);
+  for (const [w, hgt] of [[1440, 900], [1100, 800], [800, 900]]) {
+    await page.setViewportSize({ width: w, height: hgt });
+    for (const [u, id] of [["agent-diagram.html", "d1-panel"], ["agent-use.html?state=needs-you", "r1-dock"], ["agent-edit.html", "c4-panel"], ["agent-anatomy.html", "r3-panel"], ["builder.html", "c5-assistant"]]) {
+      await page.goto(base + u + (u.includes("?") ? "&" : "?") + "chrome=0&freeze=1");
+      await page.waitForTimeout(200);
+      const x = await mid(page, `#${id} .oaf-dock__close`);
+      await page.locator(`#${id} .oaf-dock__close`).click();
+      await page.waitForTimeout(450);
+      const rb = await mid(page, `.oaf-dock__handle[aria-controls="${id}"] [data-handle-icon]`);
+      const rbBox = await page.locator(`.oaf-dock__handle[aria-controls="${id}"]`).evaluate((e) => Math.round(e.getBoundingClientRect().right));
+      const mn = await mid(page, ".oaf-shell-ribbon > .oaf-icon");
+      const mnL = await page.locator(".oaf-shell-ribbon").evaluate((e) => Math.round(e.getBoundingClientRect().left));
+      await page.locator(".oaf-shell-ribbon").click();
+      await page.waitForTimeout(450);
+      const nx = await mid(page, ".oaf-sidebar__close");
+      await page.keyboard.press("Escape");
+      ok(x && rb && Math.abs(x.y - rb.y) <= 1 && rbBox === w, `${w} ${u}: the panel's ribbon is level with its × (${rb?.y} / ${x?.y}), on the right edge`);
+      ok(mn && nx && Math.abs(mn.y - nx.y) <= 1 && mnL === 0, `${w} ${u}: the Menu ribbon is level with the nav drawer's × (${mn?.y} / ${nx?.y}), on the left edge`);
+      ok(mn && rb && Math.abs(mn.y - rb.y) <= 1, `${w} ${u}: both ribbons at one height (${mn?.y} / ${rb?.y})`);
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await m.goto(base + "agent-diagram.html?chrome=0&freeze=1");
+  await m.waitForTimeout(150);
+  const mmn = await mid(m, ".oaf-shell-ribbon > .oaf-icon");
+  await m.locator(".oaf-shell-ribbon").click();
+  await m.waitForTimeout(450);
+  const mnx = await mid(m, ".oaf-sidebar__close");
+  ok(mmn && mnx && Math.abs(mmn.y - mnx.y) <= 1, `390: the Menu ribbon is level with the nav drawer's × (${mmn?.y} / ${mnx?.y})`);
+  // the Menu ribbon replaces the floating button on every immersive page: one nav toggle, named by its word
+  for (const u of ["agent-diagram.html", "agent-use.html?state=done", "agent-edit.html", "agent-anatomy.html", "builder.html"]) {
+    await page.goto(base + u + (u.includes("?") ? "&" : "?") + "chrome=0&freeze=1");
+    const t = await page.evaluate(() => { const ts = [...document.querySelectorAll("[data-nav-toggle]")]; return { n: ts.length, ribbon: ts[0]?.matches(".oaf-shell-ribbon"), text: ts[0]?.textContent.trim(), float: document.querySelectorAll(".oaf-shell-float").length, vis: !!ts[0]?.getClientRects().length }; });
+    const named = await page.getByRole("button", { name: "Menu", exact: true }).count();
+    ok(t.n === 1 && t.ribbon && t.text === "Menu" && !t.float && t.vis && named === 1, `${u}: the nav button is the Menu ribbon (one toggle, “Menu”, accessible name “Menu”, no floating button) ${JSON.stringify(t)}`);
+  }
+  await page.setViewportSize({ width: 800, height: 900 });
+  await page.goto(base + "agents.html?chrome=0");
+  ok((await page.locator(".oaf-shell-float [data-nav-toggle]:visible").count()) === 1 && !(await page.locator(".oaf-shell-ribbon").count()), "ordinary pages below 1024 px keep the floating menu button (the ribbon is for immersive views)");
+  await page.setViewportSize({ width: 1440, height: 900 });
   ok(!errs.length, "no page errors " + errs.join("; "));
 } finally {
   await browser.close();

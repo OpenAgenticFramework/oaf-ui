@@ -50,11 +50,9 @@
   <div class="oaf-app" data-shell="immersive">
     <!-- ===== Shell (CONTRIBUTING-SCREENS.md §1, COMPONENTS.md § App shell). No top bar. Identical on every screen;
          only aria-current moves. .oaf-app[data-shell]: expanded (default) | rail | immersive. ===== -->
-    <div class="oaf-shell-float">
-      <button class="oaf-btn oaf-btn--secondary oaf-btn--icon" type="button" data-nav-toggle aria-expanded="false" aria-controls="oaf-drawer" aria-label="Open navigation">
-        <span class="oaf-icon oaf-icon--md" data-icon="menu" aria-hidden="true"></span>
-      </button>
-    </div>
+    <!-- v1.13 the Menu ribbon: the nav drawer's button as a tab on the LEFT edge, level with the drawer's × and with the
+         panel's ribbon on the right edge (--oaf-shell-ribbon-top). Its name is its word. -->
+    <button class="oaf-shell-ribbon" type="button" data-nav-toggle aria-expanded="false" aria-controls="oaf-drawer"><span class="oaf-icon" data-icon="menu" aria-hidden="true"></span><span class="oaf-shell-ribbon__label">Menu</span><span class="oaf-icon" data-icon="chevron-right" aria-hidden="true"></span></button>
     <aside class="oaf-sidebar" id="oaf-drawer" aria-label="Main navigation">
       <div class="oaf-sidebar__head">
         <a class="oaf-brand" href="agents.html">
@@ -108,22 +106,19 @@
              Assistant tab: last-step line (opens "Step history") · conversation · approval dock + composer -->
         <section class="oaf-dock oaf-dock--drawer" id="c5-assistant" aria-label="Daily news panel">
           <header class="oaf-dock__head">
-            <!-- v1.12 the page header (COMPONENTS.md § Right panel, identity): h1 / save state · Publish · ⋯ · wide · × / Draft.
-                 Publish asks through the assistant's approval card ("Publish Daily news as version 1?"), so while that
-                 card is up (needs-you, diagram-review) the card's Approve is the one primary and Publish steps aside -->
+            <!-- v1.12 the page header (COMPONENTS.md § Right panel, identity). v1.13: h1 (≤ 2 lines) · Draft · ⋯ · wide · ×
+                 on row 1; save state · Publish on row 2. Publish asks through the assistant's approval card ("Publish Daily
+                 news as version 1?"), so while that card is up (needs-you, diagram-review) the card's Approve is the one
+                 primary and Publish steps aside -->
             <div class="oaf-dock__identity">
               <div class="oaf-dock__id-row">
                 <div class="oaf-dock__heading">
-                  <h1 class="oaf-dock__name">Daily news</h1>
-                  <div class="oaf-dock__save">
-                    <span role="status">
-                      <span class="oaf-inline-status" data-tone="success" data-states="needs-you published diagram-review"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span>Saved · 3 s ago</span>
-                      <span class="oaf-inline-status" data-tone="busy" data-states="building diagram-start diagram-building diagram-testing" hidden><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span>Saving…</span>
-                    </span>
-                  </div>
+                  <h1 class="oaf-dock__name" title="Daily news" data-title-from-text>Daily news</h1>
                 </div>
-                <div class="oaf-dock__publish">
-                  <a class="oaf-btn oaf-btn--primary" href="builder.html?state=needs-you" data-set-state="needs-you" data-set-state-focus="c5-ap-approve" data-states="building diagram-start diagram-building diagram-testing" hidden><span class="oaf-icon" data-icon="external" aria-hidden="true"></span>Publish</a>
+                <div class="oaf-dock__status">
+                  <span class="oaf-badge" data-states="needs-you building diagram-start diagram-building diagram-testing diagram-review"><span class="oaf-icon" data-icon="dot-empty" aria-hidden="true"></span>Draft</span>
+                  <span class="oaf-badge" data-tone="success" data-states="published" hidden><span class="oaf-icon" data-icon="dot" aria-hidden="true"></span>Published v1</span>
+                  <span class="oaf-badge oaf-dock__peek-flag" data-tone="warning" data-states="needs-you diagram-review"><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span>Needs you</span>
                 </div>
                 <div class="oaf-dock__more">
                   <span class="oaf-menu-anchor">
@@ -141,9 +136,16 @@
                   <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm oaf-dock__expand" type="button" data-drawer-open="c5-assistant" aria-controls="c5-assistant" aria-expanded="true"><span class="oaf-sr-only">Open </span><span class="oaf-sr-only" data-handle-label>Assistant</span><span class="oaf-icon" data-icon="chevron-down" aria-hidden="true"></span></button>
                 </div>
               </div>
-              <div class="oaf-dock__status">
-                <span class="oaf-badge" data-states="needs-you building diagram-start diagram-building diagram-testing diagram-review"><span class="oaf-icon" data-icon="dot-empty" aria-hidden="true"></span>Draft</span>
-                <span class="oaf-badge" data-tone="success" data-states="published" hidden><span class="oaf-icon" data-icon="dot" aria-hidden="true"></span>Published v1</span>
+              <div class="oaf-dock__draft">
+                <div class="oaf-dock__save">
+                  <span role="status">
+                    <span class="oaf-inline-status" data-tone="success" data-states="needs-you published diagram-review"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span>Saved · 3 s ago</span>
+                    <span class="oaf-inline-status" data-tone="busy" data-states="building diagram-start diagram-building diagram-testing" hidden><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span>Saving…</span>
+                  </span>
+                </div>
+                <div class="oaf-dock__publish">
+                  <a class="oaf-btn oaf-btn--primary" href="builder.html?state=needs-you" data-set-state="needs-you" data-set-state-focus="c5-ap-approve" data-states="building diagram-start diagram-building diagram-testing" hidden><span class="oaf-icon" data-icon="external" aria-hidden="true"></span>Publish</a>
+                </div>
               </div>
             </div>
             <div class="oaf-tabs oaf-dock__tabs" role="tablist" aria-label="Daily news panel">

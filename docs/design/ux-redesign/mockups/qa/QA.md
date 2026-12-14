@@ -833,3 +833,57 @@ Shots reviewed by eye: agent-diagram draft-changes (1440, open on Chat, two-row 
 | 5 | Info | The generic `?variant=` support stays in mock.js, unused by any screen |
 
 Servers: all started by this round were stopped (scratch 8811; check, check-motion, capture and record-flow servers end with their tools; one capture server orphaned by an early crash on a missing `shots/` was killed and the crash fixed); 7788 untouched.
+
+## Round v1.13 · 2026-12-13 — badges beside the menu; the nav button on a Menu ribbon; ribbons where the × is
+
+**What changed**
+
+| Area | Change |
+|---|---|
+| Panel head, a row saved | `.oaf-dock__identity` row 1 is now **h1 · status/version badges · ⋯ · wide · ×**; row 2 (`.oaf-dock__draft`, new) holds the save state (start) and Publish (end) and shows **only while there is a draft**. A published agent with nothing to publish: one row before the tabs (tabs at y 52 instead of 94 at 1440). Row 1 is top-aligned on one `control-md` line, so × never moves; the first badge and the name's first line are centred on that line |
+| Name | Takes what row 1 leaves (at least `--oaf-canvas-name-min`, 96 px), wraps and **stops at two lines** (`line-clamp: 2`, ellipsis). Its full text stays the h1's content (accessible name) and its `title` (`data-title-from-text`: mock.js sets the title from the shown text per state). Measured: 186 px at 440, 278 px at 640, 114 px at 336, 149 px on a 390 px phone; “Daily news” stays on one line everywhere |
+| Badges | Stacked and end-aligned in the narrow panels (440, 336, the sheet); side by side in the wide one (640, at 600–959 and ≥ 1280). “Unpublished changes” shows **“Unpublished”** (same word as the ribbon flag), with “ changes” sr-only and the whole phrase in its `title`, so the stacked badges leave ≥ 96 px for the name at 336 |
+| Long-name state | `agent-diagram ?state=long-name` (fixture added to CONTRIBUTING): a 124-character name; gallery links `long-name`, `long-name wide`, `long-name open`; mobile.html frame |
+| Menu ribbon | In immersive views the floating nav button is `button.oaf-shell-ribbon`: a tab on the **left** edge, menu icon + “Menu” + chevron, the mirror of the panel ribbon (surface, strong border without the edge side, radius on the open side, popover shadow, medium weight). Accessible name “Menu”. The generator swaps it in for `.oaf-shell-float` (`MENU_RIBBON` in lib.mjs); builder.html carries the same markup. Ordinary pages keep the floating button below 1024 px |
+| One line for open and close | New `--oaf-shell-ribbon-top` (= `space.stack-sm`): the top of both ribbons, of the nav drawer's head (its padding-top) and of the panel head (its padding-top). Each is a `control-md` row with centred controls, so the Menu ribbon's icon = the drawer's × centre and the panel ribbon's icon = the panel's × centre (26 px at desktop, 30 px on a phone), and both ribbons sit at one height. The panel ribbon moved from the middle of the right edge to the top (`position: fixed`); its first grid row is `control-md` and its flags hang below it |
+| Room | New `--oaf-shell-ribbon-room` (112 px from the edge); in immersive views `--oaf-shell-offset` = room − gutter, so “View diagram” (below 600 px) starts clear of the ribbon. `canvas.ribbon-room` (128 px) unchanged |
+| Motion | The Menu ribbon travels **with** its drawer (decision 17): leaves moving right over `duration-exit` as the drawer arrives, comes back moving left over `duration-enter` after half the exit; no transition under reduced motion |
+| Mobile | agent-use now enters as the **peek** (`peekOnEntry`, decided). The peek shows the ribbon's essentials as badges (`.oaf-dock__peek-flag`: “Needs you” in agent-use / builder, “1 problem” in agent-diagram), only while the sheet is closed, so it never hides a pending approval. `?drawer=open` (any `?drawer=`) starts the sheet expanded; mobile.html shows R1 on entry (peek) and expanded |
+| Checks extended | `check.mjs`: badges on row 1 right of the name and left of ⋯ on 12 URLs, Publish on the draft row, no second row when there is no draft, at 960–1920; long name at 440 / 640 / 336 and 390 (peek and expanded): two lines, clamped, `title` and the h1's accessible name complete, × and badges unmoved vs the short name, no overflow; **ribbon ↔ × within 1 px** for both ribbons and the two ribbons level with each other, at 1440 / 1100 / 800 on five pages, plus Menu ↔ drawer × at 390; the Menu ribbon on every immersive page (one toggle, name “Menu”, no floating button), the floating button kept on agents.html at 800; agent-use enters as the peek with “Needs you”, and Esc on the drawer focuses “Menu”. `check-motion.mjs`: Menu ribbon durations (140 out / 200 back), direction (leaves → right, returns → left), reduced motion; the sheet-to-peek test now starts from `?drawer=open` |
+| Docs | PATTERNS (shell row, agent page intro + chrome / closed / opening / narrow rows, “Changed in v1.13”, motion direction), COMPONENTS (shell, new “Menu ribbon”, canvas, Identity, Right panel, Ribbon), TOKENS §6c (ribbon-top, ribbon-room), §6d (name-min, widths), §6f (nav drawer row), token descriptions, CONTRIBUTING (immersive = Menu ribbon, `?drawer=open`, long-name fixture, checks), `_shell.html` comment, components.html, index.html, mobile.html, proposal (status, changelog “v1.13 — insignias junto al menú y el botón de navegación en una cinta "Menu"”, §4.5 sketch and text, §9 decision 19) |
+
+**Results**
+
+| Check | Result |
+|---|---|
+| `node tools/lint.mjs` | lint ok (15 files) |
+| `node tools/check-contrast.mjs` | 112 pairs × 2 themes, 0 failing |
+| `node tools/build-tokens.mjs --check` | tokens up to date (279) |
+| `node tools/agent-page/check.mjs` | **394 PASS, 0 FAIL** |
+| `node tools/check-motion.mjs` | **112 PASS, 0 FAIL** (incl. Menu ribbon ↔ drawer direction; reduced motion: nothing moves) |
+| Full capture | 83 pages/states × 5 variants (dark, light, 390 mobile, 1440×700, 1280×800) = 415 loads: axe **0**, overflow 390 **0**, fit at 700 / 800 **0 cut**, external requests 0, JS errors 0, one h1 everywhere |
+| `node tools/record-flow.mjs` | webm + strip re-recorded (the flow is unchanged; the recording now shows the Menu ribbon) |
+| Generator | `node tools/agent-page/screens.mjs` reproduces the four committed screens byte for byte |
+
+Shots reviewed by eye: agent-edit 1440 and 1280×800 (badges stacked beside ⋯, save state ··· Publish on row 2), agent-diagram 1440 published (one row), draft-changes closed 1440 and needs-you closed 1100 (ribbons at the top of each edge, nothing covered), 800 closed, nav open 1440 (the drawer's × on the ribbons' line), long-name 1440 / 1100 / wide light / 390 peek / 390 expanded, agent-use needs-you 390 (peek with “Needs you”).
+
+**Decisions**
+
+- Publish moved to the second row with the save state (the “draft row”), so the badges could take its place beside ⋯. No width fits Publish, two badges and a readable name in one row at 440 or 336.
+- Badges stack in the narrow panels and sit side by side only in the wide one. A flex-wrap version shrank the badge box but left the space unused, and the name got only 96 px at 440.
+- “Unpublished changes” is shortened to “Unpublished” on screen in the head, with the full phrase kept for screen readers and in the title. At full length the name got 64 px at 336.
+- The Menu ribbon is only on immersive views; ordinary pages keep the floating button below 1024 px, because their page header is laid out beside it.
+- The peek shows “Needs you” / “1 problem” badges, because agent-use now enters as the peek and a closed sheet must not hide a pending approval.
+- The panel ribbon uses `position: fixed` at the shared top instead of a grid cell centred on the edge.
+
+**Remaining / open**
+
+| # | Severity | Issue |
+|---|---|---|
+| 1 | Question | With a draft at 440 / 336 the head is 20 px taller than in v1.12: the badges stack to 52 px and the draft row is 36 px. A published agent saves 42 px. Options: accept this, use a `--sm` Publish on the draft row (−8 px), or show only the version badge and move the changes into the draft row |
+| 2 | Question | “Unpublished” as the visible word of the head badge (the full phrase is in its text and title): OK for the glossary, or should the full words show at 640? |
+| 3 | Low | The long-name state changes only the head's h1; the diagram's agent node, the page `<title>` and “More actions for Daily news” keep “Daily news” |
+| 4 | Low | Below 600 px the expanded sheet starts just under the Menu ribbon's line and covers the “View diagram” island, as it did in v1.12 |
+| 5 | Info | QA v1.12 open items 3 and 4 are solved for a published agent (one row; the name stops at two lines everywhere). With a draft, the mobile head is still two rows (name/badges, save/Publish) |
+
+Servers: every server this round started was stopped (scratch measurement server 8823 per run; check, check-motion, capture and record-flow servers end with their tools); 7788 untouched.

@@ -1353,7 +1353,9 @@ button.oaf-list__title { display: block; padding: 0; margin: 0; border: 0; backg
  * Reads component.shell tokens (tokens.json) and semantic tokens only.
  *   .oaf-app[data-shell]  expanded (default, labels) | rail (icons + tooltips) | immersive (no drawer)
  *   .oaf-sidebar          the drawer: __head (brand + collapse/close) · search · nav · __footer (help, settings, user)
- *   .oaf-shell-float      the one floating menu button: below 1024 px and in immersive views
+ *   .oaf-shell-float      the one floating menu button: ordinary pages below 1024 px
+ *   .oaf-shell-ribbon     v1.13: in immersive views (the canvas) the menu button is a ribbon on the LEFT edge, "Menu",
+ *                         level with the drawer's × (--oaf-shell-ribbon-top), the mirror of the right panel's ribbon
  *   .oaf-page--list       list layout (agents, runs): the list is the main component
  * Modes by viewport: >= 1024 px docked (expanded or rail, the user's choice, persisted); < 1024 px and in
  * immersive views an overlay drawer (modal: focus trap, Esc, focus return, inert background; mock.js).
@@ -1370,11 +1372,15 @@ button.oaf-list__title { display: block; padding: 0; margin: 0; border: 0; backg
   min-height: 100dvh;
 }
 .oaf-app[data-shell="immersive"] { grid-template-columns: minmax(0, 1fr); --oaf-shell-offset: calc(var(--oaf-size-control-md) + var(--oaf-space-inline-sm)); }
+/* v1.13: with the Menu ribbon (immersive views) the first line keeps the ribbon's room instead (any width); the ribbon
+   is flush to the edge, so the room counts from there and the gutter the page already has is taken off */
+.oaf-app[data-shell]:has(> .oaf-shell-ribbon) { --oaf-shell-offset: calc(var(--oaf-shell-ribbon-room) - var(--oaf-space-gutter)); }
 
 .oaf-sidebar {
   position: sticky; top: 0; height: 100vh; height: 100dvh;
   display: flex; flex-direction: column; gap: var(--oaf-space-stack-md);
   padding: var(--oaf-space-inset-sm);
+  padding-block-start: var(--oaf-shell-ribbon-top); /* v1.13: its head (brand, ×) on the Menu ribbon's line */
   background: var(--oaf-color-bg-subtle);
   border-inline-end: var(--oaf-border-width) solid var(--oaf-color-border);
   z-index: var(--oaf-z-header);
@@ -1517,6 +1523,37 @@ button.oaf-list__title { display: block; padding: 0; margin: 0; border: 0; backg
 }
 .oaf-shell-float > .oaf-btn { box-shadow: var(--oaf-shadow-popover); }
 
+/* v1.13 the Menu ribbon: in immersive views (the canvas) the nav drawer's button is a tab attached to the LEFT edge,
+   icon + "Menu" + chevron, the mirror of the right panel's ribbon (.oaf-dock__handle): same surface, border, radius,
+   shadow and type. Its top is --oaf-shell-ribbon-top and it is size.control-md tall, so its icon sits on the centre
+   line of the drawer's × (the drawer's head starts at the same top, in a control-md row): open and close are in one
+   place, and level with the panel's ribbon on the right edge. It travels WITH its drawer (decision 17): as the drawer
+   arrives from the left (moving right) the ribbon leaves moving right; as the drawer leaves (moving left) the ribbon
+   comes back moving left, after half the drawer's exit. Its accessible name is its word, "Menu". */
+.oaf-shell-ribbon {
+  position: fixed; z-index: var(--oaf-z-header);
+  inset-block-start: var(--oaf-shell-ribbon-top); inset-inline-start: 0;
+  display: none; align-items: center; gap: var(--oaf-space-inline-xs);
+  min-height: var(--oaf-size-control-md);
+  max-width: calc(var(--oaf-shell-ribbon-room) - var(--oaf-space-inline-sm));
+  padding: 0 var(--oaf-space-inline-sm) 0 var(--oaf-space-inline-md);
+  background: var(--oaf-color-bg-surface); color: var(--oaf-color-fg);
+  border: var(--oaf-border-width) solid var(--oaf-color-border-strong); border-inline-start: 0;
+  border-radius: 0 var(--oaf-radius-lg) var(--oaf-radius-lg) 0;
+  box-shadow: var(--oaf-shadow-popover);
+  font: inherit; font-weight: var(--oaf-font-weight-medium); white-space: nowrap; cursor: pointer;
+  transition: translate var(--oaf-motion-duration-enter) var(--oaf-motion-ease-out) calc(var(--oaf-motion-duration-exit) / 2), opacity var(--oaf-motion-duration-enter) var(--oaf-motion-ease-out) calc(var(--oaf-motion-duration-exit) / 2), visibility 0s; /* lint-allow: instant visibility on close (focus returns to it) */
+}
+.oaf-shell-ribbon:hover { background: var(--oaf-color-bg-hover); }
+.oaf-shell-ribbon > .oaf-icon:first-child { color: var(--oaf-color-fg-muted); }
+.oaf-shell-ribbon__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.oaf-app[data-shell="immersive"] .oaf-shell-ribbon { display: inline-flex; }
+.oaf-app[data-nav="open"] .oaf-shell-ribbon {
+  opacity: 0; translate: var(--oaf-motion-distance-md) 0; visibility: hidden;
+  transition: translate var(--oaf-motion-duration-exit) var(--oaf-motion-ease-in), opacity var(--oaf-motion-duration-exit) var(--oaf-motion-ease-in), visibility 0s linear var(--oaf-motion-duration-exit); /* lint-allow: hide after the slide */
+}
+@media (prefers-reduced-motion: reduce) { .oaf-shell-ribbon, .oaf-app[data-nav="open"] .oaf-shell-ribbon { transition: none !important; } }
+
 /* Overlay drawer: below 1024 px, and in immersive views at any width. data-nav="open" shows it. */
 .oaf-app[data-shell="immersive"] .oaf-shell-float { display: flex; }
 .oaf-app[data-shell="immersive"] .oaf-sidebar {
@@ -1530,6 +1567,7 @@ button.oaf-list__title { display: block; padding: 0; margin: 0; border: 0; backg
 @media (max-width: 1023px) {
   .oaf-app, .oaf-app[data-shell] { grid-template-columns: minmax(0, 1fr); --oaf-shell-offset: calc(var(--oaf-size-control-md) + var(--oaf-space-inline-sm)); }
   .oaf-shell-float { display: flex; }
+  .oaf-shell-ribbon { display: inline-flex; }
   .oaf-sidebar {
     position: fixed; inset: 0 auto 0 0; width: min(var(--oaf-shell-drawer-width), 85vw);
     transform: translateX(-100%); visibility: hidden;
@@ -1683,8 +1721,9 @@ button.oaf-list__title { display: block; padding: 0; margin: 0; border: 0; backg
   padding: var(--oaf-space-stack-md) var(--oaf-space-inline-xs) calc(var(--oaf-size-control-md) + 2 * var(--oaf-space-stack-md));
 }
 .oaf-canvas__stage > .oaf-diagram-view__body { margin-block: auto; }
-/* v1.12: nothing above the stage now (no chip): it starts below the floating nav button, so a diagram taller than the
-   canvas never scrolls its first row under it (a diagram that fits stays centred) */
+/* v1.12: nothing above the stage now (no chip): it starts below the floating nav button (v1.13: the Menu ribbon, and the
+   panel's ribbon on the other edge, on the same line), so a diagram taller than the canvas never scrolls its first row
+   under them (a diagram that fits stays centred) */
 @media (min-width: 600px) { .oaf-canvas__stage { padding-top: calc(var(--oaf-size-control-md) + var(--oaf-space-stack-sm)); } }
 /* the right panel does not take a column: it lies over the canvas and the stage makes room for it with padding
    (below). Next to the open panel the diagram goes compact */
@@ -1727,39 +1766,63 @@ span.oaf-diagram__open { cursor: auto; }
   border-radius: var(--oaf-radius-lg);
   box-shadow: var(--oaf-shadow-popover);
 }
-/* v1.12 the head is the page header (team decision: the panel variant adopted). Two identity rows, then the tabs:
-     1  [h1 the agent's name / save state under it] ··· the one primary (Publish) · ⋯ | wide · ×   (mobile peek: × → expand)
-     2  status / version badges
-   The name wraps (never an ellipsis mid-name) and shrinks first (flex-basis 0); Publish with a disabled reason next to
-   it takes a line of its own. The tabs sit on the head's bottom rule, so the selected tab's accent bar replaces that
-   rule under it */
+/* v1.12 the head is the page header (team decision: the panel variant adopted). v1.13: the badges moved up beside ⋯,
+   which saves a row; the draft's line (save state + Publish) shows only when there is a draft:
+     1  [h1 the agent's name, ≤ 2 lines] ··· status / version badges · ⋯ | wide · ×     (mobile peek: × → expand)
+     2  [save state] ································· the one primary (Publish)      (only with a draft)
+   Row 1 is top-aligned on one control-md line that starts at --oaf-shell-ribbon-top, so × keeps its place whatever the
+   name does, level with the ribbon it turns into. The name takes what the row leaves (at least --oaf-canvas-name-min),
+   wraps, and stops at two lines with an ellipsis (its full text stays the h1's accessible name; title = the full name).
+   The badges never move for it: stacked and end-aligned in the narrow panels, side by side in the wide one. The tabs sit
+   on the head's bottom rule, so the selected tab's accent bar replaces that rule under it */
 .oaf-dock__head {
   display: flex; flex-direction: column;
-  padding: var(--oaf-space-stack-sm) var(--oaf-space-inline-sm) 0 var(--oaf-space-inset-md);
+  padding: var(--oaf-shell-ribbon-top) var(--oaf-space-inline-sm) 0 var(--oaf-space-inset-md);
   border-bottom: var(--oaf-border-width) solid var(--oaf-color-border);
 }
 .oaf-dock__identity { display: flex; flex-direction: column; gap: var(--oaf-space-stack-xs); min-width: 0; padding-bottom: var(--oaf-space-stack-sm); }
-.oaf-dock__id-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--oaf-space-stack-xs) var(--oaf-space-inline-sm); min-width: 0; }
-.oaf-dock__heading { flex: 1 1 0; min-width: var(--oaf-diagram-node-width-min-tight); display: flex; flex-direction: column; }
+.oaf-dock__id-row { display: flex; align-items: flex-start; gap: var(--oaf-space-inline-sm); min-width: 0; }
+.oaf-dock__heading {
+  flex: 1 0 var(--oaf-canvas-name-min); min-width: var(--oaf-canvas-name-min);
+  padding-top: calc((var(--oaf-size-control-md) - var(--oaf-text-title-line)) / 2); /* its first line on the controls' centre line */
+}
 .oaf-dock__name {
   margin: 0;
   font-family: var(--oaf-font-family-display); font-size: var(--oaf-text-title-size); line-height: var(--oaf-text-title-line);
   font-weight: var(--oaf-font-weight-semibold);
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
+  /* v1.13: two lines at most, then an ellipsis */
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
 }
-.oaf-dock__save { display: flex; align-items: center; color: var(--oaf-color-fg-muted); font-size: var(--oaf-text-caption-size); line-height: var(--oaf-text-caption-line); }
-.oaf-dock__save:not(:has(.oaf-inline-status:not([hidden]))) { display: none; }
-.oaf-dock__more { display: flex; }
+.oaf-dock__more { display: flex; flex: none; }
 .oaf-dock__more:not(:has(.oaf-menu-anchor:not([hidden] *))) { display: none; }
-.oaf-dock__status { display: flex; align-items: center; flex-wrap: wrap; gap: var(--oaf-space-stack-xs) var(--oaf-space-inline-sm); }
+/* the status / version badges: stacked one under the other, end-aligned (narrow panels); side by side in the wide one.
+   The first badge is centred on the controls' line */
+.oaf-dock__status {
+  flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: var(--oaf-space-stack-xs);
+  padding-top: calc((var(--oaf-size-control-md) - var(--oaf-text-caption-line) - 2 * var(--oaf-space-stack-xs)) / 2);
+}
 .oaf-dock__status:not(:has(> :not([hidden]))) { display: none; }
-.oaf-dock__publish { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: var(--oaf-space-stack-xs) var(--oaf-space-inline-sm); max-width: 100%; }
+/* v1.13: the ribbon's essentials ("Needs you", "1 problem") as badges in the phone's peek, where there is no ribbon:
+   shown only while the bottom sheet is closed, so the peek never hides a pending approval or a problem */
+.oaf-dock__peek-flag { display: none; }
+.oaf-dock__status:not(:has(> :not([hidden]):not(.oaf-dock__peek-flag))) { display: none; }
+@media (max-width: 599px) {
+  .oaf-dock--drawer[data-closed] .oaf-dock__peek-flag:not([hidden]) { display: inline-flex; }
+  .oaf-dock--drawer[data-closed] .oaf-dock__status:has(> .oaf-dock__peek-flag:not([hidden])) { display: flex; }
+}
+/* row 2, the draft's line: the save state at the start, Publish (with its disabled reason) at the end */
+.oaf-dock__draft { display: flex; align-items: center; flex-wrap: wrap; gap: var(--oaf-space-stack-xs) var(--oaf-space-inline-sm); min-width: 0; }
+.oaf-dock__draft:not(:has(.oaf-dock__save .oaf-inline-status:not([hidden]):not([hidden] *), .oaf-dock__publish .oaf-btn:not([hidden]):not([hidden] *))) { display: none; }
+.oaf-dock__save { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; min-height: var(--oaf-size-control-md); color: var(--oaf-color-fg-muted); font-size: var(--oaf-text-caption-size); line-height: var(--oaf-text-caption-line); }
+.oaf-dock__save:not(:has(.oaf-inline-status:not([hidden]))) { display: none; }
+.oaf-dock__publish { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: var(--oaf-space-stack-xs) var(--oaf-space-inline-sm); max-width: 100%; margin-inline-start: auto; }
 .oaf-dock__publish:not(:has(.oaf-btn:not([hidden]):not([hidden] *))) { display: none; }
 .oaf-dock__tabs.oaf-tabs { flex: none; min-width: 0; gap: var(--oaf-space-inline-md); box-shadow: none; overflow: visible; }
 .oaf-dock__tabs .oaf-tab { height: var(--oaf-size-header); }
 .oaf-dock__tabs .oaf-tab::after { bottom: calc(-1 * var(--oaf-border-width)); }
 .oaf-dock__tabs .oaf-tab[hidden] { display: none; }
-.oaf-dock__actions { flex: none; }
+.oaf-dock__actions { flex: none; min-height: var(--oaf-size-control-md); }
 .oaf-dock__expand { display: none; }
 .oaf-dock__expand > .oaf-icon { rotate: 180deg; } /* chevron up: the sheet rises */
 /* a drill-in view (a run, a node's details): back · icon · its title (the h2) */
@@ -1884,15 +1947,16 @@ label.oaf-segmented__item:has(> .oaf-segmented__input:focus-visible) { outline: 
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; /* lint-allow: visually hidden, still the page heading */
   }
   /* the ribbon: a tab on the right edge while the panel is closed (and, [data-leaving], for the moment it leaves
-     with the arriving panel) */
+     with the arriving panel). v1.13: at the TOP of the edge, --oaf-shell-ribbon-top, its first line (icon, name,
+     chevron) one control-md tall: its icon is on the centre line of the panel's × (open and close in one place) and
+     level with the Menu ribbon on the left edge */
   .oaf-dock--drawer[data-closed]:not([hidden]) + .oaf-dock__handle,
   .oaf-dock--drawer + .oaf-dock__handle[data-leaving] {
-    grid-column: 1 / -1; grid-row: 1 / -1; justify-self: end; align-self: center;
-    position: relative; z-index: var(--oaf-z-header);
+    position: fixed; z-index: var(--oaf-z-header);
+    inset-block-start: var(--oaf-shell-ribbon-top); inset-inline-end: 0;
     display: inline-flex; align-items: center; gap: var(--oaf-space-inline-xs);
     min-height: var(--oaf-size-control-md);
-    margin-inline-end: calc(-1 * var(--oaf-space-gutter));
-    padding: var(--oaf-space-stack-xs) var(--oaf-space-inline-md) var(--oaf-space-stack-xs) var(--oaf-space-inline-sm);
+    padding: 0 var(--oaf-space-inline-md) 0 var(--oaf-space-inline-sm);
     background: var(--oaf-color-bg-surface); color: var(--oaf-color-fg);
     border: var(--oaf-border-width) solid var(--oaf-color-border-strong); border-inline-end: 0;
     border-radius: var(--oaf-radius-lg) 0 0 var(--oaf-radius-lg);
@@ -1904,9 +1968,13 @@ label.oaf-segmented__item:has(> .oaf-segmented__input:focus-visible) { outline: 
   /* v1.12 flags: what must not hide while the panel is closed, under the ribbon's name (icon + short word each). A grid,
      so the ribbon is as wide as its widest line, not as both lines side by side */
   .oaf-dock--drawer[data-closed]:not([hidden]) + .oaf-dock__handle,
-  .oaf-dock--drawer + .oaf-dock__handle[data-leaving] { display: inline-grid; grid-template-columns: auto auto minmax(0, 1fr); row-gap: var(--oaf-space-stack-xs); }
-  .oaf-dock__flags { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: flex-start; gap: var(--oaf-space-stack-xs); }
+  .oaf-dock--drawer + .oaf-dock__handle[data-leaving] { display: inline-grid; grid-template-columns: auto auto minmax(0, 1fr); grid-template-rows: calc(var(--oaf-size-control-md) - 2 * var(--oaf-border-width)); }
+  .oaf-dock__flags { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: flex-start; gap: var(--oaf-space-stack-xs); padding-bottom: var(--oaf-space-stack-sm); }
   .oaf-dock__flags:not(:has(> :not([hidden]))) { display: none; }
+}
+/* v1.13: the wide panel (640 px) has room for the badges side by side on row 1; not at 960–1279 (one 336 px width) */
+@media (min-width: 600px) and (max-width: 959px), (min-width: 1280px) {
+  .oaf-dock--drawer[data-size="wide"] .oaf-dock__status { flex-direction: row; }
 }
 @media (min-width: 960px) {
   /* v1.11: the ribbon shows from entry: while the panel is closed the stage keeps room for it at both ends (centred) */
