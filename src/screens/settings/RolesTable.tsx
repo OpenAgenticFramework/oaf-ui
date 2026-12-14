@@ -73,7 +73,7 @@ export function RoleAbilities({ role }: { role: string }) {
     return (
       <section aria-label={title} className="grid content-start gap-2">
         <h3 className="text-sm font-semibold">{title}</h3>
-        {rows.length === 0 && <p className="text-sm text-fg-muted">{t("roles.nothing")}</p>}
+        {!yes && rows.length === 0 && <p className="text-sm text-fg-muted">{t("roles.nothing")}</p>}
         <ul className="grid gap-1.5 text-sm">
           {rows.map(([row]) => (
             <li key={row} className={yes ? "flex gap-2 text-fg" : "flex gap-2 text-fg-muted"}>

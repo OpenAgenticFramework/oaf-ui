@@ -19,13 +19,14 @@ addCatalogue(words);
 export default function MyRole() {
   const t = useT();
   const me = useMe();
-  const workspace = useMemberships().find((m) => m.membership_id === me.membership_id)?.workspace_name ?? "";
+  const workspace = useMemberships().find((m) => m.membership_id === me.membership_id)?.workspace_name;
+  const role = t(`settings.people.role_${me.role}`);
   return (
     <Page>
       <PageHeader title={t("roles.mine_title")} />
       <section className="grid gap-4 rounded-lg border border-border bg-surface p-4" aria-labelledby="my-role">
         <h2 id="my-role" className="text-base font-semibold">
-          {t("roles.mine", { role: t(`settings.people.role_${me.role}`), workspace })}
+          {workspace ? t("roles.mine", { role, workspace }) : t("shell.your_role", { role })}
         </h2>
         <RoleAbilities role={me.role} />
         {me.role !== "owner" && <p className="text-sm text-fg-muted">{t("roles.ask")}</p>}

@@ -38,7 +38,7 @@
       "checking": "Asking the server",
       "check_now": "The server has {email} as {role} right now. It checks every action against this role.",
       "check_gone": "{email} is no longer in this workspace.",
-      "check_page": "If their page is already open, it catches up within a minute."
+      "check_page": "If their page is already open, it catches up within a minute, or when they come back to it."
     }
   },
   "es": {
@@ -80,7 +80,7 @@
       "checking": "Preguntando al servidor",
       "check_now": "El servidor tiene a {email} como {role} en este momento. Comprueba cada acción con este rol.",
       "check_gone": "{email} ya no está en este espacio de trabajo.",
-      "check_page": "Si ya tiene la página abierta, se pone al día en un minuto."
+      "check_page": "Si ya tiene la página abierta, se pone al día en un minuto, o cuando vuelva a ella."
     }
   }
 }
