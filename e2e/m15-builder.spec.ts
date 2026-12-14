@@ -173,13 +173,10 @@ test("hand_edit_visible_to_assistant_next_turn: Edit by hand is the agent page, 
   await page.getByRole("menuitem", { name: "Edit by hand" }).click();
   await expect(page).toHaveURL(/\/agents\/agt_[^/?]+\?tab=edit$/);
   const agentPanel = page.getByRole("region", { name: "Agent panel" });
-  const edit = agentPanel.getByRole("button", { name: "Edit", exact: true });
-  await expect(edit).toBeVisible();
-  await edit.click();
+  // The agent page saves on its own (slice C3b): the change is written on leaving the field.
   await agentPanel.getByLabel("Instructions").fill("Only answer in one sentence.");
-  await agentPanel.getByRole("button", { name: "Save changes" }).click();
-  await expect(agentPanel.getByRole("button", { name: "Save changes" })).toBeDisabled();
-  await agentPanel.getByRole("button", { name: "Done" }).click();
+  await agentPanel.getByLabel("Instructions").blur();
+  await expect(agentPanel.getByTestId("save-state")).toHaveText("All changes saved", { timeout: 10_000 });
 
   // Back in the builder, the next turn reads the agent first and sees the hand edit.
   await page.evaluate((to) => {
