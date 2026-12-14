@@ -85,6 +85,9 @@ test("approval_card_shows_platform_diff_and_publishes_once", async ({ page }) =>
   await approve(page, card);
   await expect.poll(async () => (await calls(page)).map((c) => c.operation)).toContain("startAgentTestRun");
 
+  const published = pane(page, "main").locator("dt", { hasText: "Published version" }).locator("xpath=following-sibling::dd[1]");
+  await expect(published).toHaveText("Not published");
+
   // Then publish, with the diff exactly as the service rendered it.
   card = pane(page, "main").getByTestId("approval-card");
   await expect(card).toContainText("Publish");
@@ -95,6 +98,8 @@ test("approval_card_shows_platform_diff_and_publishes_once", async ({ page }) =>
   await expect.poll(async () => (await calls(page)).filter((c) => c.operation === "publishAgent").length).toBe(1);
   await expect(pane(page, "main").getByTestId("approval-card")).toHaveCount(0);
   await expect(pane(page, "main").getByRole("navigation", { name: "Next steps" })).toBeVisible();
+  // The panel says so by itself, with no reload (OpenAgenticFramework#54).
+  await expect(published).toHaveText("1");
   // Published once: no second publish call however long the view stays open.
   await page.waitForTimeout(1500);
   expect((await calls(page)).filter((c) => c.operation === "publishAgent")).toHaveLength(1);

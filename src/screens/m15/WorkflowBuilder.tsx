@@ -249,7 +249,7 @@ function Split({ conversation, pollMs, pendingPollMs, gatePollMs = GATE_POLL_MS 
     <SplitPanes
       labels={{ chat: t("assistant.workflow_builder.pane_chat"), log: t("assistant.workflow_builder.pane_log"), main: t("assistant.workflow_builder.pane_main") }}
       waiting={{ count: open.length, label: t("builder_words.cards_waiting", { count: open.length }) }}
-      chat={<AssistantChat conversation={conversation} draft={draft} onShowSteps={showBuilderLog} approvalRules={approvalRules} besideSend={<BuildWithoutAskingSwitch conversation={conversation} />} modelFailure={modelFailure} built={changes.data === undefined ? undefined : workflowId === null ? null : { kind: "workflow", id: workflowId }} waitingForYou={open.length > 0 ? <WaitingForYou actions={open} /> : undefined} />}
+      chat={<AssistantChat conversation={conversation} draft={draft} onShowSteps={showBuilderLog} approvalRules={approvalRules} besideSend={<BuildWithoutAskingSwitch conversation={conversation} />} modelFailure={modelFailure} onNew={() => navigate(BUILD_WORKFLOW_PATH)} built={changes.data === undefined ? undefined : workflowId === null ? null : { kind: "workflow", id: workflowId }} waitingForYou={open.length > 0 ? <WaitingForYou actions={open} /> : undefined} />}
       log={
         <>
           {runError && <ApiErrorMessage error={runError} />}
