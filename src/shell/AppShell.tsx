@@ -7,7 +7,7 @@
  * session; the root decides what a signed-out visitor sees.
  */
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, Languages, LogOut, Menu as MenuIcon, Monitor, Moon, Sun, UserRound } from "lucide-react";
+import { Check, Languages, LogOut, Menu as MenuIcon, Monitor, Moon, Sun, ShieldCheck, UserRound } from "lucide-react";
 import { Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../api/errors";
@@ -139,7 +139,7 @@ function ShellFrame({ children }: { children: ReactNode }) {
           <WorkspaceSwitcher />
           <LanguageMenu onChange={setLanguage} />
           <ThemeMenu />
-          <AccountMenu name={me.name} />
+          <AccountMenu name={me.name} role={me.role} />
         </div>
       </header>
       <div className="flex flex-1">
@@ -266,7 +266,7 @@ function LanguageMenu({ onChange }: { onChange(language: Language): void }) {
   );
 }
 
-function AccountMenu({ name }: { name: string }) {
+function AccountMenu({ name, role }: { name: string; role: string }) {
   const t = useT();
   const session = useSessionHolder();
   return (
@@ -283,6 +283,11 @@ function AccountMenu({ name }: { name: string }) {
         <MenuItem onSelect={() => navigate("/account")}>
           <UserRound aria-hidden />
           {t("auth.account.title")}
+        </MenuItem>
+        {/* What this person may do here, so a missing button has an answer. */}
+        <MenuItem onSelect={() => navigate("/account/role")}>
+          <ShieldCheck aria-hidden />
+          {t("shell.your_role", { role: t(`settings.people.role_${role}`) })}
         </MenuItem>
         <MenuSeparator />
         <MenuItem onSelect={() => void session.logout()}>

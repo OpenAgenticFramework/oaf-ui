@@ -24,7 +24,21 @@
         "usage": "See usage, alerts and the activity log",
         "people": "Invite people and change their roles",
         "delete": "Export or delete the workspace"
-      }
+      },
+      "mine_title": "Your role",
+      "mine": "You are {role} in {workspace}.",
+      "ask": "Need more? Ask an admin or the owner of this workspace to change your role.",
+      "back": "Back to your account",
+      "can_list": "Can",
+      "cannot_list": "Cannot",
+      "nothing": "Nothing. This role can do everything in the workspace.",
+      "check": "Check access",
+      "check_named": "Check what {email} can do",
+      "check_title": "What {name} can do",
+      "checking": "Asking the server",
+      "check_now": "The server has {email} as {role} right now. It checks every action against this role.",
+      "check_gone": "{email} is no longer in this workspace.",
+      "check_page": "If their page is already open, it catches up within a minute."
     }
   },
   "es": {
@@ -52,7 +66,21 @@
         "usage": "Ver el uso, las alertas y el registro de actividad",
         "people": "Invitar a personas y cambiar sus roles",
         "delete": "Exportar o eliminar el espacio de trabajo"
-      }
+      },
+      "mine_title": "Tu rol",
+      "mine": "Eres {role} en {workspace}.",
+      "ask": "¿Necesitas más? Pide a un administrador o al propietario de este espacio que cambie tu rol.",
+      "back": "Volver a tu cuenta",
+      "can_list": "Puede",
+      "cannot_list": "No puede",
+      "nothing": "Nada. Este rol puede hacer todo en el espacio de trabajo.",
+      "check": "Ver acceso",
+      "check_named": "Ver qué puede hacer {email}",
+      "check_title": "Qué puede hacer {name}",
+      "checking": "Preguntando al servidor",
+      "check_now": "El servidor tiene a {email} como {role} en este momento. Comprueba cada acción con este rol.",
+      "check_gone": "{email} ya no está en este espacio de trabajo.",
+      "check_page": "Si ya tiene la página abierta, se pone al día en un minuto."
     }
   }
 }

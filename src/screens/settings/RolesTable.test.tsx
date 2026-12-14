@@ -2,6 +2,7 @@
 // Copyright 2026 AInvirion - Xpertians
 
 import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { Routes } from "../../App";
 import { FakeApi } from "../../api/fake";
@@ -89,3 +90,49 @@ test("a refusal makes the page ask who it is for, and what was read before is re
   await waitFor(() => expect(fake.requestsTo("/v1/tenant", "GET").length).toBeGreaterThan(before));
   clock.mockRestore();
 }, 20_000);
+
+test("an operator finds their own role and what it allows from the account menu", async () => {
+  const fake = new FakeApi();
+  fake.me = { ...fake.me, role: "operator" };
+  fake.refreshCookie = true;
+  window.history.replaceState(null, "", "/account");
+  renderScreen(fake, (s) => <Routes session={s} apiBaseUrl={fake.baseUrl} />);
+  const user = userEvent.setup();
+
+  expect(await screen.findByRole("link", { name: "Your role: Operator" }, { timeout: 8_000 })).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Account" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Your role: Operator" }));
+
+  const mine = await screen.findByRole("region", { name: /^You are Operator in ./ });
+  const can = await within(mine).findByRole("region", { name: "Can" });
+  expect(within(can).getByText("Approve or reject actions that wait for a person")).toBeVisible();
+  expect(within(can).queryByText("See, add and use connections")).toBeNull();
+  expect(within(within(mine).getByRole("region", { name: "Cannot" })).getByText("See, add and use connections")).toBeVisible();
+  expect(within(mine).getByText(/Ask an admin or the owner/)).toBeVisible();
+}, 20_000);
+
+test("an admin checks what somebody may do, by the role the server has now and not the one on screen", async () => {
+  const fake = new FakeApi();
+  fake.me = { ...fake.me, role: "admin" };
+  fake.members.splice(0, Infinity, { user_id: "usr_7", membership_id: "mbr_7", name: "Nina Ruiz", email: "nina@example.test", role: "operator", language: "en" });
+  await renderSignedIn(fake, () => <People />);
+  const user = userEvent.setup();
+  const check = await screen.findByRole("button", { name: "Check what nina@example.test can do" });
+
+  // Somebody else made them a builder since this page read the list.
+  fake.members[0] = { ...fake.members[0], role: "builder" };
+  await user.click(check);
+
+  const dialog = await screen.findByRole("dialog", { name: "What Nina Ruiz can do" });
+  expect(await within(dialog).findByText(/The server has nina@example.test as Builder right now/)).toBeVisible();
+  const can = await within(dialog).findByRole("region", { name: "Can" });
+  expect(within(can).getByText("Create and change agents and workflows")).toBeVisible();
+  expect(within(within(dialog).getByRole("region", { name: "Cannot" })).getByText("Manage stored secrets")).toBeVisible();
+  await user.click(within(dialog).getByRole("button", { name: "Close" }));
+  expect(await screen.findByRole("combobox", { name: "Role for nina@example.test" })).toHaveTextContent("Builder");
+
+  // Removed meanwhile: it says so, and lists nothing.
+  fake.members.splice(0);
+  await user.click(screen.getByRole("button", { name: "Check what nina@example.test can do" }));
+  expect(await screen.findByText("nina@example.test is no longer in this workspace.")).toBeVisible();
+});

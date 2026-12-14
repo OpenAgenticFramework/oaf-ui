@@ -43,8 +43,8 @@ export const ROLE_ROWS: readonly [row: string, needs: readonly string[] | ((role
   ["delete", ["tenancy.export", "tenancy.delete"]],
 ];
 
-export default function RolesTable() {
-  const t = useT();
+/** The server's list, and whether a role may do a row of it. */
+function useRoles() {
   const client = useApi();
   const roles = useQuery({
     queryKey: ROLES_KEY,
@@ -57,6 +57,45 @@ export default function RolesTable() {
   const held = new Map(roles.data?.map((r) => [r.role as string, new Set(r.actions)]));
   const can = (role: string, needs: (typeof ROLE_ROWS)[number][1]) =>
     typeof needs === "function" ? needs(role) : needs.every((action) => held.get(role)?.has(action));
+  return { roles, can };
+}
+
+/** One role in two lists: what it can do, and what it cannot. */
+export function RoleAbilities({ role }: { role: string }) {
+  const t = useT();
+  const { roles, can } = useRoles();
+  if (roles.isPending) return <p className="text-sm text-fg-muted">{t("shell.loading")}</p>;
+  if (!roles.data) return <p className="text-sm text-danger">{t("roles.failed")}</p>;
+  const list = (yes: boolean) => {
+    const rows = ROLE_ROWS.filter(([, needs]) => can(role, needs) === yes);
+    const Mark = yes ? Check : Minus;
+    const title = t(yes ? "roles.can_list" : "roles.cannot_list");
+    return (
+      <section aria-label={title} className="grid content-start gap-2">
+        <h3 className="text-sm font-semibold">{title}</h3>
+        {rows.length === 0 && <p className="text-sm text-fg-muted">{t("roles.nothing")}</p>}
+        <ul className="grid gap-1.5 text-sm">
+          {rows.map(([row]) => (
+            <li key={row} className={yes ? "flex gap-2 text-fg" : "flex gap-2 text-fg-muted"}>
+              <Mark aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
+              {t(`roles.row.${row}`)}
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  };
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      {list(true)}
+      {list(false)}
+    </div>
+  );
+}
+
+export default function RolesTable() {
+  const t = useT();
+  const { roles, can } = useRoles();
 
   return (
     <section className="grid gap-3 rounded-lg border border-border bg-surface p-4" aria-labelledby="people-roles">
