@@ -12,7 +12,7 @@
  * cannot run agents, is offered no Run button.
  */
 import { expect, test, type Page } from "@playwright/test";
-import { axe, inTheme } from "./helpers";
+import { axe, inTheme, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
 
@@ -32,10 +32,17 @@ test("an_agent_with_no_declared_input_offers_a_message_and_links_to_the_run", as
   await expect(dialog.getByText("Empty, the agent runs with no input.")).toBeVisible();
   await dialog.getByLabel("Message").fill("Today's top stories");
   await dialog.getByRole("button", { name: "Start the run" }).click();
-  await expect(page.getByTestId("run-started")).toContainText("The run has started.");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // The dialog stays open on the run, live (a run is never silent): its status and the way to its page.
+  const live = dialog.getByTestId("live-run");
+  await expect(live).toBeVisible();
+  await expect(live.getByText(/^(Queued|Working|Done)$/)).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Start the run" })).toHaveCount(0);
   const [sent] = await starts(page);
   expect(sent).toMatchObject({ definition: { kind: "agent", version: 1 }, input: { message: "Today's top stories" }, test: false });
+  // Closed early, the same card stays on the profile, still in view.
+  await dialog.getByText("Close", { exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByTestId("run-started").getByTestId("live-run")).toBeVisible();
   await page.getByRole("link", { name: "Open the run" }).click();
   await expect(page).toHaveURL(/\/runs\/run_/);
 });
@@ -61,8 +68,7 @@ test("a_declared_input_is_a_form_that_refuses_to_start_until_the_required_field_
   await dialog.getByLabel("How many items").fill("3");
   await dialog.getByLabel("Include the sources").check();
   await dialog.getByRole("button", { name: "Start the run" }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByTestId("run-started")).toBeVisible();
+  await expect(dialog.getByTestId("live-run")).toBeVisible();
   const [sent] = await starts(page);
   expect(sent).toMatchObject({ input: { topic: "Open-source licensing", count: 3, include_sources: true } });
 });
@@ -73,12 +79,24 @@ test("a_viewer_is_offered_no_run_button", async ({ page }) => {
 });
 
 for (const theme of ["light", "dark"] as const) {
-  test(`axe on the run form and the started notice (${theme})`, async ({ page }) => {
+  test(`axe on the run form and the live run (${theme})`, async ({ page }) => {
     await openAgent(page, "Feed reader", `&theme=${theme}`);
     await inTheme(page, theme);
     await page.getByRole("button", { name: "Run", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Start the run" }).click();
     await expect(page.getByText("Fill this in to start.")).toBeVisible();
     expect(await axe(page, "[role=dialog]"), `${theme} run form`).toEqual([]);
+
+    // The run once it has an id: the dialog stays open on its live card, and closed it stays on the page.
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Topic (required)").fill("Open-source licensing");
+    await dialog.getByRole("button", { name: "Start the run" }).click();
+    await expect(dialog.getByTestId("live-run")).toBeVisible();
+    await settled(page);
+    expect(await axe(page, "[role=dialog]"), `${theme} live run in the dialog`).toEqual([]);
+    await dialog.getByText("Close", { exact: true }).click();
+    await expect(page.getByTestId("run-started")).toBeVisible();
+    await settled(page);
+    expect(await axe(page), `${theme} live run on the profile`).toEqual([]);
   });
 }

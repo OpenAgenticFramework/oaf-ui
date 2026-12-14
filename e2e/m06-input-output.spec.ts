@@ -64,7 +64,7 @@ test("the_run_form_starts_from_the_default_and_the_run_input_shows_it", async ({
   const dialog = page.getByRole("dialog", { name: "Run Stars report" });
   await expect(dialog.getByLabel("org (required)")).toHaveValue("SemClone");
   await dialog.getByRole("button", { name: "Start the run" }).click();
-  await expect(page.getByTestId("run-started")).toBeVisible();
+  await expect(dialog.getByTestId("live-run")).toBeVisible();
   const [sent] = await page.evaluate(() => (window as unknown as { __oafRunStarts(): Record<string, unknown>[] }).__oafRunStarts());
   expect(sent).toMatchObject({ input: { org: "SemClone" } });
 });

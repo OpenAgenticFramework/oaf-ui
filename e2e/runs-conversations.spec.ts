@@ -30,8 +30,8 @@ test("runs_list_shows_idle_assistant_conversations_as_conversations", async ({ p
 
   await expect(idleRow.getByText("Waiting for a message")).toBeVisible();
   await expect(idleRow.getByText("Assistant conversation")).toBeVisible();
-  await expect(idleRow.getByText("Waiting for a person")).toHaveCount(0);
-  await expect(askingRow.getByText("Waiting for a person")).toBeVisible();
+  await expect(idleRow.getByText("Needs you")).toHaveCount(0);
+  await expect(askingRow.getByText("Needs you")).toBeVisible();
   await settled(page);
   expect(await axe(page)).toEqual([]);
 });
@@ -44,7 +44,7 @@ test("paused_conversation_run_links_to_its_conversation", async ({ page }) => {
   const notice = page.getByTestId("run-waiting-on");
   await expect(notice).toHaveText(/Conversation: paused\. It resumes when you write\./);
   await expect(page.getByTestId("run-status")).toHaveAttribute("data-conversation", "idle");
-  await expect(page.getByText("Waiting for a person")).toHaveCount(0);
+  await expect(page.getByText("Needs you")).toHaveCount(0);
   await settled(page);
   expect(await axe(page)).toEqual([]);
 
@@ -59,7 +59,7 @@ test("conversation_with_open_action_waits_for_a_person_and_links_to_the_card", a
 
   const notice = page.getByTestId("run-waiting-on");
   await expect(notice).toHaveAttribute("data-waiting-on", "person");
-  await expect(page.getByTestId("run-status").getByText("Waiting for a person")).toBeVisible();
+  await expect(page.getByTestId("run-status").getByText("Needs you")).toBeVisible();
   await expect(page.getByText("Open the conversation")).toHaveCount(0);
 
   await notice.getByRole("link", { name: "Open the pending action" }).click();

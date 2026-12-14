@@ -82,7 +82,7 @@ test("ask_agent_and_see_answer_live", async ({ page }) => {
   await expect(page.getByTestId("run-status")).toHaveAttribute("data-run-status", "succeeded", { timeout: 60_000 });
 
   // Every state the run passed through, in order, recorded by a watcher a reload would have erased.
-  expect(await runStates(page)).toEqual(["queued/Waiting", "running/Running", "succeeded/Done"]);
+  expect(await runStates(page)).toEqual(["queued/Queued", "running/Working", "succeeded/Done"]);
 
   // And the timeline kept each step rather than only the last.
   const timeline = page.getByRole("list", { name: "What happened" });
