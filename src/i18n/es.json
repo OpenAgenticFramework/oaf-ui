@@ -2311,12 +2311,7 @@
       "ask_message": "Alguien cambió esto después de ti, así que no se puede deshacer: \"{what}\". Por favor, vuelve a cambiarlo, conservando su edición donde puedas."
     },
     "explain": {
-      "button": "Explicar",
-      "title_agent": "Explicar este agente",
-      "title_run": "¿Por qué falló esta ejecución?",
-      "body": "Una conversación con el asistente. Lee y explica; desde aquí no cambia nada.",
-      "first_agent": "Explícame este agente: qué hace y cómo está configurado.",
-      "first_run": "¿Por qué falló esta ejecución y qué puedo hacer?"
+      "button": "Explicar"
     },
     "stopped": {
       "failed": "El asistente se detuvo antes de terminar.",

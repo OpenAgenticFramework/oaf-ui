@@ -29,9 +29,14 @@
  * `WorkflowRunView` instead of the plain timeline: its pinned graph on the canvas with each node's
  * state, a panel per node, and the timeline under it by node (oaf-ui#26). It loads lazily, since it
  * carries the canvas.
+ *
+ * A failed run offers **Explain** (oaf-ui#21, oaf-ui#102): a conversation with the assistant about why it
+ * failed, opened **beside the run** in a right panel (a bottom sheet below 600 px), never in a modal, so
+ * the steps and the timeline stay in view while it is read (proposal v1 decision 20). Closing it keeps the
+ * conversation for this visit: Explain opens the same one again.
  */
 import { ArrowLeft, CircleSlash, ExternalLink, GitPullRequest, Hand, MessageCircle } from "lucide-react";
-import { Suspense } from "react";
+import { Suspense, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RUN_POLL_MS, useLiveRun } from "../../api/poll";
 import { isRunOver, type Run } from "../../api/runs";
@@ -51,7 +56,7 @@ import { RunDetails } from "./RunDetails";
 import { RunStatusBadge, failureOf } from "./runStatus";
 import { conversationPath, isConversationRun, useConversationOf, useOpenAction } from "./conversationRun";
 import { UsageTotals } from "./UsageTotals";
-import { ExplainButton } from "../m15/ExplainPanel";
+import { ExplainButton, ExplainSidePanel, useExplainSession } from "../m15/ExplainPanel";
 import { answerOf, structuredOf } from "./answer";
 import { closedToolStarts, eventDetail, eventKey, pullRequestOf, quotableCode, toolRowOf } from "./events";
 import { lazyRoute } from "../../lazyRoute";
@@ -133,9 +138,10 @@ export default function RunPage({ runId, pollMs = RUN_POLL_MS }: { runId: string
   const actionEvents = events.filter((e) => e.type.startsWith("run.pending_action.")).length;
   const openAction = useOpenAction(runId, run?.status ?? "queued", run?.status === "waiting", actionEvents);
   const idleConversation = run !== undefined && isConversationRun(run) && run.status === "waiting" && openAction === null;
+  const [explain, explainButton] = useExplain(runId);
 
   return (
-    <Page>
+    <Page className="oaf-explain-beside">
       <PageHeader
         title={t("runs.run.title", { id: runId })}
         action={
@@ -188,10 +194,10 @@ export default function RunPage({ runId, pollMs = RUN_POLL_MS }: { runId: string
           </Suspense>
         </ApiErrorMessage>
       )}
-      {/* Explain (oaf-ui#21): why this run failed, in a conversation with the assistant. */}
+      {/* Explain (oaf-ui#21): why this run failed, in a conversation with the assistant beside the run. */}
       {run?.status === "failed" && (
         <div>
-          <ExplainButton target={{ kind: "run", id: run.id }} />
+          <ExplainButton ref={explainButton} onOpen={explain.open} expanded={explain.openedAt !== null} controls={explain.id} />
         </div>
       )}
 
@@ -317,6 +323,40 @@ export default function RunPage({ runId, pollMs = RUN_POLL_MS }: { runId: string
           {t("runs.run.try_again")}
         </Button>
       )}
+
+      {/* Fixed beside the page, out of its flow; the page ends at the panel's edge while it is open. */}
+      {run?.status === "failed" && explain.openedAt !== null && (
+        <Suspense fallback={null}>
+          <ExplainSidePanel session={explain.session} id={explain.id} openedAt={explain.openedAt} onClose={explain.close} />
+        </Suspense>
+      )}
     </Page>
   );
+}
+
+/**
+ * The run's Explain: open from the moment Explain is pressed (`openedAt`, new on each press, so pressing it
+ * again moves focus into the panel) until it is closed, when focus goes back to the button. Another run
+ * (the address changed) starts closed, with its own conversation.
+ */
+function useExplain(runId: string) {
+  const id = `oaf-explain-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const session = useExplainSession("run", runId);
+  const button = useRef<HTMLButtonElement>(null);
+  const [opened, setOpened] = useState<{ runId: string; at: number } | null>(null);
+  const [closed, setClosed] = useState(0);
+  useEffect(() => {
+    if (closed > 0) button.current?.focus();
+  }, [closed]);
+  const state = {
+    id,
+    session,
+    openedAt: opened?.runId === runId ? opened.at : null,
+    open: () => setOpened({ runId, at: Date.now() }),
+    close: () => {
+      setOpened(null);
+      setClosed((n) => n + 1);
+    },
+  };
+  return [state, button] as const;
 }

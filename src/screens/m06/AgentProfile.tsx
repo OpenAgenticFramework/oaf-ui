@@ -12,7 +12,7 @@
  *   serving, and publishing it makes version N+1 live. "Published, with unpublished changes" says
  *   the draft differs from the live version. A refusal is shown by its message key
  *   (`agent.referenced` with the list of what pins the agent).
- * - **The header's action row carries every action, in every state** (#597): Explain, Edit (Edit
+ * - **The header's action row carries every action, in every state** (#597): Edit (Edit
  *   next version on a published agent), Change with the assistant, then Run, Unpublish, Copy and
  *   Delete. The lock's status box only informs: a beta tester could not find an Edit inside it.
  * - **The edit lock is visible** (`useEditLock`): taken only when the person chooses Edit (opening a
@@ -97,7 +97,6 @@ import {
   type ProfileTabProps,
   TechnicalLevelContext,
 } from "./profile";
-import { ExplainButton } from "../m15/ExplainPanel";
 import { KnowledgeSection, knowledgeKey, type AgentKnowledge } from "./KnowledgeSection";
 import { MemoryTab } from "./NotesPanel";
 import { useAgentVersion } from "./agentVersion";
@@ -800,13 +799,8 @@ export default function AgentProfile({
             trace={runTrace}
             // Saving a run as a test writes the draft's tests: as the Tests section allows it.
             saveTest={canType && canEdit && agent.state === "draft" ? { ensureLock: takeLock } : null}
-            tools={
-              <>
-                {/* Explain (oaf-ui#21): a conversation with the assistant about this agent; it changes nothing. */}
-                <ExplainButton target={{ kind: "agent", id: agent.id }} />
-                {runButton}
-              </>
-            }
+            // Explain is Chat's own (a view in Chat's place, oaf-ui#102); Run sits beside it.
+            tools={runButton}
           />
         }
         editTop={
@@ -904,8 +898,8 @@ export default function AgentProfile({
       {lockNotices}
 
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("agents.profile.actions")}>
-        {/* Explain (oaf-ui#21): a conversation with the assistant about this agent; it changes nothing. */}
-        <ExplainButton target={{ kind: "agent", id: agent.id }} />
+        {/* No Explain here (oaf-ui#102): the builder's own conversation with the assistant is beside this
+            view, and an explanation is never a modal. */}
         {/* One primary action on the page (#643): Run for a published agent, Publish for a draft. */}
         {editButton}
         {editable && (
