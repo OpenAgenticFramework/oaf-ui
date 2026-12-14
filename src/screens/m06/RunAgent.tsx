@@ -47,6 +47,10 @@ import { useT } from "../../i18n";
 import { LiveRunCard, RunStarting } from "../m09/LiveRun";
 import type { Agent } from "./agents";
 import { RUN_INPUT_FIELD } from "./runInput";
+import { addCatalogue } from "../../i18n/lazy";
+import liveRunWords from "../../i18n/lazy/liveRun.json";
+
+addCatalogue(liveRunWords);
 
 export function RunAgent({
   agent,

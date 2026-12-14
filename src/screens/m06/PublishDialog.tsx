@@ -20,6 +20,10 @@ import { Textarea } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
 import { useAgentTests } from "./agentTests";
+import { addCatalogue } from "../../i18n/lazy";
+import agentTestsWords from "../../i18n/lazy/agentTests.json";
+
+addCatalogue(agentTestsWords);
 
 /** The failing test ids a `agent.tests_failed` refusal names, or `null` for any other refusal. */
 export function failingTestsOf(error: ApiErrorBody | null): string[] | null {

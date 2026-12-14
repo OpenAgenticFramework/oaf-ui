@@ -34,6 +34,10 @@ import { answerOf, structuredOf } from "./answer";
 import { closedToolStarts, toolRowOf } from "./events";
 import { formatDuration } from "./RunDetails";
 import { failureOf, RunStatusBadge } from "./runStatus";
+import { addCatalogue } from "../../i18n/lazy";
+import liveRunWords from "../../i18n/lazy/liveRun.json";
+
+addCatalogue(liveRunWords);
 
 /** How long a start may take before the card says it is slower than usual (section 4.3). */
 export const SLOW_START_MS = 5000;

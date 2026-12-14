@@ -30,6 +30,10 @@ import { DEFAULT_LIMITS, DEFAULT_WEBHOOK, useAgentTriggers, useLatestRequest, us
 import { McpNameRow } from "./McpNameRow";
 import { ScheduleEditor, ScheduleRow } from "./ScheduleEditor";
 import { SecretOnce, WebhookCard } from "./WebhookCard";
+import { addCatalogue } from "../../i18n/lazy";
+import agentTriggersWords from "../../i18n/lazy/agentTriggers.json";
+
+addCatalogue(agentTriggersWords);
 
 export function TriggersAndApiTab({ agent, mcpServer = null }: { agent: Agent; mcpServer?: string | null }) {
   const t = useT();

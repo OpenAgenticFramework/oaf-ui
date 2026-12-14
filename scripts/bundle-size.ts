@@ -69,6 +69,13 @@ import { gzipSync } from "node:zlib";
  * though somebody had. Code splitting is also not exhausted: `TestsPanel` and `TriggersAndApiTab`
  * are still reached statically from the entry for one constant each, the same shape this change
  * fixed for the profile.
+ *
+ * **13 Dec 2026, held at 300 KB.** The live run feedback (`useLiveRun`, `LiveRun`) took the first load
+ * to 303.8 KB because `TestsPanel` reached it, and `App` reaches `TestsPanel` for `TESTS_TAB`. Both tab
+ * constants now come from light modules whose panels load with the tab (`m06/lazyTab.tsx`;
+ * `AgentTestsPanel`, `TriggersAndApi`): **303.8 to 297.1 KB**. With those panels lazy, their words and
+ * the live run's moved to `i18n/lazy/` (`agentTests`, `agentTriggers`, `liveRun`): **to 293.3 KB**.
+ * `RunPage`, `RunsList` and `PendingActions` are still static in `App`, with `poll.ts` and `sse.ts`.
  */
 export const BUDGET_BYTES = 300 * 1024;
 

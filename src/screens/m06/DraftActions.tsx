@@ -31,6 +31,10 @@ import { Link } from "../../shell/router";
 import { agentKey, type Agent } from "./agents";
 import { profileKey } from "./profile";
 import { failingTestsOf, PublishDialog } from "./PublishDialog";
+import { addCatalogue } from "../../i18n/lazy";
+import agentTestsWords from "../../i18n/lazy/agentTests.json";
+
+addCatalogue(agentTestsWords);
 
 export default function DraftActions({
   agent,

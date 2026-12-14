@@ -51,6 +51,10 @@ import { workflowResultsKey, workflowTestsKey, type DraftSync, type WorkflowTest
 import { revisionTag, testGateOf, workflowKey, type Workflow } from "./workflows";
 import { workflowTriggersKey } from "./WorkflowWebhook";
 import { WorkflowTestRun } from "./WorkflowTestRun";
+import { addCatalogue } from "../../i18n/lazy";
+import agentTestsWords from "../../i18n/lazy/agentTests.json";
+
+addCatalogue(agentTestsWords);
 
 const PAGE = 200;
 /** How often results are read again while started test runs have not reported. */

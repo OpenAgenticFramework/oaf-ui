@@ -10,6 +10,10 @@
 import { useT } from "../../i18n";
 import { RunsTable } from "../m09/RunsList";
 import type { Agent } from "./agents";
+import { addCatalogue } from "../../i18n/lazy";
+import agentTriggersWords from "../../i18n/lazy/agentTriggers.json";
+
+addCatalogue(agentTriggersWords);
 
 export function AgentRunsTab({ agent }: { agent: Pick<Agent, "id"> }) {
   const t = useT();

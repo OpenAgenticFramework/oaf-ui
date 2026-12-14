@@ -46,6 +46,10 @@ import {
 import { AssertionEditor, assertionProblems, assertionsOf, blankDraft, draftOf, type AssertionDraft } from "./AssertionEditor";
 import { AGENT_EDIT, type ProfileTabProps } from "./profile";
 import { TestRunPanel } from "./TestRunPanel";
+import { addCatalogue } from "../../i18n/lazy";
+import agentTestsWords from "../../i18n/lazy/agentTests.json";
+
+addCatalogue(agentTestsWords);
 
 export function TestsPanel({ agent, version, editable, pollMs = RESULTS_POLL_MS, runPollMs }: ProfileTabProps & { pollMs?: number; runPollMs?: number }) {
   const t = useT();

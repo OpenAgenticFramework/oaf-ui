@@ -31,6 +31,10 @@ import { SecretOnce, useCopy, useLatestRequest } from "../../ds/patterns/SecretO
 import type { components } from "../../api/schema";
 import { useTranslation } from "react-i18next";
 import { addWebhookWords } from "./webhookWords";
+import { addCatalogue } from "../../i18n/lazy";
+import agentTriggersWords from "../../i18n/lazy/agentTriggers.json";
+
+addCatalogue(agentTriggersWords);
 
 type Trigger = components["schemas"]["Trigger"];
 

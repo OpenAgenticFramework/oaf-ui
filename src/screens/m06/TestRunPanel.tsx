@@ -36,6 +36,12 @@ import { failureOf, RunStatusBadge } from "../m09/runStatus";
 import { messageOf, useTestsChanged, type AgentTest } from "./agentTests";
 import type { Agent } from "./agents";
 import type { AgentVersion } from "./profile";
+import { addCatalogue } from "../../i18n/lazy";
+import agentTestsWords from "../../i18n/lazy/agentTests.json";
+import liveRunWords from "../../i18n/lazy/liveRun.json";
+
+addCatalogue(agentTestsWords);
+addCatalogue(liveRunWords);
 
 interface Example {
   id: string;
