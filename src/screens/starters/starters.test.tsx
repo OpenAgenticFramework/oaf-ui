@@ -271,3 +271,9 @@ test("with a key already saved, it is offered, and another can be added or not",
   await user.click(screen.getByRole("combobox", { name: "Maps key" }));
   expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Team maps"]);
 });
+
+test("a template's form opened by the New agent modal has the name it was given (?name=)", async () => {
+  window.history.pushState(null, "", "/templates/newsletter?name=Morning%20issue");
+  await renderSignedIn(withAccount(), () => <UseStarter slug="newsletter" />);
+  expect(await screen.findByRole("textbox", { name: "Name" }, SLOW)).toHaveValue("Morning issue");
+});
