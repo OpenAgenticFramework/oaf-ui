@@ -214,6 +214,16 @@ test.each([
   expect(window.location.pathname).toBe(path);
 });
 
+test("a closed conversation about an existing agent goes back to that agent, not to a blank build", async () => {
+  const fake = builderFake();
+  const conversation = fake.plantConversation({ mode: "change_agent", state: "closed" });
+  conversation.target_id = "agt_7";
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={10} />);
+  await user.click(within(await screen.findByTestId("assistant-stopped")).getByRole("button", { name: i18n.t("assistant.chat.new") }));
+  expect(window.location.pathname).toBe("/agents/agt_7");
+});
+
 test("a message not stored yet is shown after a reload, and dropped once it is stored (#704)", async () => {
   const fake = builderFake();
   const conversation = fake.plantConversation({ turns: [["user", "Build me an agent"], ["assistant", "Waiting for you."]] });
