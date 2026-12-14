@@ -15,9 +15,9 @@
  * oldest wait, which is also `null` when the queue is empty: with a depth of `0` that is "nothing
  * waiting", and with any other depth it is still "Not reported".
  *
- * **Read, then the isolation check.** Failing boxes are the reason to want the check, so the same
- * `runRunnerCheck` Maintenance offers sits below the counts. It starts containers, so it never runs
- * on arrival.
+ * **Read, then the isolation check.** Failing boxes are the reason to want the check, so
+ * `runRunnerCheck` sits below the counts, and only here: Maintenance links to it (oaf-ui#109). It
+ * starts containers, so it never runs on arrival.
  *
  * The report is refused, never trimmed, for anybody but the operator with a recent second factor;
  * the shell answers the step-up, and any other refusal is shown by its key.
@@ -82,7 +82,7 @@ export default function PlatformHealth() {
   const t = useT();
   const query = usePlatformHealth();
   return (
-    <Page className="gap-6">
+    <Page className="max-w-content gap-6">
       <PageHeader
         title={t("operator.health.title")}
         action={

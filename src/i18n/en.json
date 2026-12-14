@@ -1753,7 +1753,9 @@
   },
   "operator": {
     "maintenance": {
-      "title": "Maintenance"
+      "title": "Maintenance",
+      "isolation_body": "The isolation check is run from Platform health, beside the failing boxes it explains.",
+      "isolation_link": "Run it on Platform health"
     },
     "runner_check": {
       "title": "Isolation check",

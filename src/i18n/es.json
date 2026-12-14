@@ -1753,7 +1753,9 @@
   },
   "operator": {
     "maintenance": {
-      "title": "Mantenimiento"
+      "title": "Mantenimiento",
+      "isolation_body": "La verificación de aislamiento se ejecuta en Estado de la plataforma, junto a las cajas con fallos que explica.",
+      "isolation_link": "Ejecutarla en Estado de la plataforma"
     },
     "runner_check": {
       "title": "Verificación de aislamiento",
