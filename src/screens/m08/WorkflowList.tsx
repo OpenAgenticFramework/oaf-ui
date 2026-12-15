@@ -40,7 +40,7 @@ import words from "../../i18n/lazy/workflowList.json";
 import { helpUrl } from "../../shell/help";
 import { Link, redirect } from "../../shell/router";
 import { lazyRoute } from "../../lazyRoute";
-import { RunStatusBadge } from "../m09/runStatus";
+import { RunStatusCell } from "../m09/conversationRun";
 import { PagerControls, usePager } from "../shared/Pager";
 import type { WorkflowStartWay } from "./NewWorkflowDialog";
 import { WORKFLOW_EDIT, type WorkflowSummary } from "./workflows";
@@ -223,7 +223,7 @@ function LastRun({ workflow, date }: { workflow: Pick<WorkflowSummary, "id" | "n
   if (!run) return <span className="text-fg-muted">{t("workflows.list_more.no_runs")}</span>;
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-      <RunStatusBadge status={run.status} />
+      <RunStatusCell run={run} />
       <Link
         href={`/workflows/${encodeURIComponent(workflow.id)}?tab=runs`}
         className="text-fg-muted underline-offset-4 hover:text-fg hover:underline"

@@ -14,7 +14,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { axe, AXE_SWEEP_BUDGET_MS, inTheme, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
-type Ids = { live: string; past: string; summary: string; waiting: string; waitingAction: string };
+type Ids = { live: string; past: string; summary: string; waiting: string; waitingAction: string; stepWait: string };
 const NODES = ["intake", "triage", "urgent", "sign_off", "notify", "reply"];
 
 async function ids(page: Page): Promise<Ids> {
@@ -147,3 +147,21 @@ for (const theme of ["light", "dark"] as const) {
     }
   });
 }
+
+test("a workflow run waiting for its agent step reads Working, not Needs you (oaf-ui#142, A2)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { stepWait, waiting } = await ids(page);
+  await openRun(page, stepWait);
+  const status = page.getByTestId("run-status");
+  await expect(status).toHaveAttribute("data-waiting-on", "step");
+  await expect(status).toContainText("Working");
+  await expect(status).not.toContainText("Needs you");
+  // The one at its approval still needs a person.
+  await openRun(page, waiting);
+  await expect(page.getByTestId("run-status")).toContainText("Needs you");
+  // And the runs list says the same, row by row.
+  await page.goto(`${HARNESS}?screens&workflow_run&theme=light&at=${encodeURIComponent("/runs")}`);
+  const row = page.locator(`tr[data-run-id="${stepWait}"]`);
+  await expect(row.locator("[data-waiting-on]")).toHaveAttribute("data-waiting-on", "step");
+  await expect(row).toContainText("Working");
+});

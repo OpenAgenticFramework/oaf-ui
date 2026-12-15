@@ -15,7 +15,7 @@ import { Gallery } from "./Gallery";
 import { TechnicalLevelProvider } from "../screens/m15/TechnicalLevelProvider";
 import { LayoutDemo } from "./LayoutDemo";
 import type { WorkflowGraph } from "../ds/canvas/graph";
-import { plantE1Run } from "../api/fake.workflowRuns";
+import { e1Script, plantE1Run } from "../api/fake.workflowRuns";
 import { plantLeadRouting } from "../api/fake.workflowSamples";
 import { SAMPLE_ANSWER } from "./sampleAnswer";
 
@@ -333,7 +333,16 @@ if (params.has("workflow_run")) {
   const past = plantE1Run(fake, { advance: true, workflowId: live.workflowId });
   const summary = plantE1Run(fake, { advance: true, summaryOnly: true, workflowId: live.workflowId });
   const waiting = plantE1Run(fake, { until: "waiting", advance: true, workflowId: live.workflowId });
+  // `stepWait` (oaf-ui#142, A2): waiting while its agent step's run works (`wait_kind: "child"`), with
+  // nothing open for a person.
+  const stepWait = fake.plantWorkflowRun({
+    workflowId: live.workflowId,
+    version: 1,
+    script: [...e1Script("pact_none").slice(0, 4), { status: "waiting", events: [{ type: "run.run.waiting", payload: { wait_kind: "child" } }] }],
+    advance: true,
+  });
   (window as unknown as { __oafWorkflowRuns: Record<string, string> }).__oafWorkflowRuns = {
+    stepWait,
     live: live.runId,
     past: past.runId,
     summary: summary.runId,

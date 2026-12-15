@@ -40,7 +40,7 @@ import { addCatalogue } from "../../i18n/lazy";
 import runsListWords from "../../i18n/lazy/runsList.json";
 import { helpUrl } from "../../shell/help";
 import { Link } from "../../shell/router";
-import { ConversationAwareBadge, isConversationRun, useOpenAction } from "./conversationRun";
+import { useWaitOn, WaitAwareBadge } from "./conversationRun";
 import { PENDING_KEY, PENDING_PAGE } from "./PendingActionShared";
 import { RunsPagerControls, useRunsPager } from "./RunsPager";
 import { ICON_OF } from "./runStatus";
@@ -87,13 +87,13 @@ export function AgentName({ agentId }: { agentId: string }) {
 }
 
 /**
- * A row's status. A waiting assistant run asks the service whether it waits on a pending action
- * (one cached read per run); with none, it reads as an idle conversation rather than as work waiting
- * on a person (OpenAgenticFramework#594). Every other run is M09's status as it stands.
+ * A row's status. A waiting run asks the service whether it waits on a pending action, its own or one
+ * of its waiting steps' (one cached read per run): with none, an assistant run reads as an idle
+ * conversation (OpenAgenticFramework#594) and any other as working, waiting for a step (oaf-ui#142,
+ * A2), rather than as work waiting on a person. Every other run is M09's status as it stands.
  */
 function RowStatus({ run }: { run: RunSummary }) {
-  const openAction = useOpenAction(run.id, run.status, isConversationRun(run) && run.status === "waiting");
-  return <ConversationAwareBadge run={run} openAction={openAction} />;
+  return <WaitAwareBadge status={run.status} waitOn={useWaitOn(run)} />;
 }
 
 /**

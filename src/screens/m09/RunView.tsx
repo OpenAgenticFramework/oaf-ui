@@ -55,7 +55,7 @@ import { ExplainButton, ExplainSidePanel, useExplainSession } from "../m15/Expla
 import { AgentTrace } from "./AgentTrace";
 import { answerOf, structuredOf } from "./answer";
 import { CancelRun } from "./CancelRun";
-import { conversationPath, isConversationRun, pendingEventsOf, useConversationOf, useOpenAction } from "./conversationRun";
+import { conversationPath, isConversationRun, pendingEventsOf, useConversationOf, useOpenAction, useWaitOn, WaitAwareBadge } from "./conversationRun";
 import { ranEmpty } from "./emptyOutput";
 import { pullRequestOf } from "./events";
 import { RunNeedsYou } from "./PendingActionInline";
@@ -63,7 +63,7 @@ import { RawTimeline } from "./RawTimeline";
 import { RunAnswerFiles, RunArtifacts } from "./RunArtifacts";
 import { DataNotKept, RunDetails, useStarterLabel } from "./RunDetails";
 import { mayOpen, readableName, useReadable } from "./readable";
-import { failureOf, RunStatusBadge } from "./runStatus";
+import { failureOf } from "./runStatus";
 import { relativeTime, runSourceOf } from "./runTitle";
 import { shortDuration } from "./runSteps";
 import { UsageTotals } from "./UsageTotals";
@@ -356,6 +356,9 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
   const actionEvents = pendingEventsOf(events);
   const openAction = useOpenAction(runId, run?.status ?? "queued", run?.status === "waiting", actionEvents);
   const idleConversation = run !== undefined && isConversationRun(run) && run.status === "waiting" && openAction === null;
+  // "Needs you" only when a person has something to answer: a workflow waiting for its agent step reads
+  // as working (oaf-ui#142, A2).
+  const waitOn = useWaitOn(run, events);
   const [explain, explainButton] = useExplain(runId);
   const tryAgain = useTryAgain(run);
   const name = useRanName(run);
@@ -409,8 +412,8 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
                 {heading ?? (error ? t("run_page.unread", { id: runId }) : t("run_page.loading"))}
               </h1>
               {run && (
-                <span data-testid="run-status" data-run-status={run.status} data-conversation={idleConversation ? "idle" : undefined} className="flex items-center gap-2">
-                  {idleConversation ? <StatusBadge state="waiting" icon={MessageCircle} label={t("runs.conversation.badge")} /> : <RunStatusBadge status={run.status} />}
+                <span data-testid="run-status" data-run-status={run.status} data-conversation={idleConversation ? "idle" : undefined} data-waiting-on={waitOn === "step" ? "step" : undefined} className="flex items-center gap-2">
+                  <WaitAwareBadge status={run.status} waitOn={idleConversation ? "conversation" : waitOn} />
                   {empty && (
                     <span data-testid="run-empty-output">
                       <StatusBadge state="skipped" icon={CircleSlash} label={t("runs.run.empty_output")} />
