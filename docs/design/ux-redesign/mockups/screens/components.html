@@ -1,0 +1,1044 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Components · OAF</title>
+  <link rel="stylesheet" href="../tokens/tokens.css">
+  <link rel="stylesheet" href="../components/components.css">
+  <script src="mock.js" defer></script>
+  <style>
+    /* Catalogue-only layout (cat-*). Tokens only, like any screen. */
+    .cat { max-width: calc(var(--oaf-container-xl) + 2 * var(--oaf-space-gutter)); margin: 0 auto; padding: var(--oaf-space-stack-xl) var(--oaf-space-gutter) var(--oaf-space-stack-2xl); display: flex; flex-direction: column; gap: var(--oaf-space-stack-2xl); }
+    .cat-intro { display: flex; flex-direction: column; gap: var(--oaf-space-stack-sm); max-width: var(--oaf-container-prose); }
+    .cat-toc { display: flex; flex-wrap: wrap; gap: var(--oaf-space-inline-xs) var(--oaf-space-inline-md); }
+    .cat-section { display: flex; flex-direction: column; gap: var(--oaf-space-stack-md); scroll-margin-top: var(--oaf-space-stack-lg); }
+    .cat-motion-demo { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--oaf-space-stack-lg) var(--oaf-space-inline-lg); padding: var(--oaf-space-inset-lg); border: var(--oaf-border-width) solid var(--oaf-color-border); border-radius: var(--oaf-radius-lg); background: var(--oaf-color-bg-surface); }
+    .cat-motion-demo > div { display: flex; flex-direction: column; gap: var(--oaf-space-stack-sm); min-width: 0; }
+    .cat-motion-tabs { width: min(100%, var(--oaf-container-sm)); }
+    .cat-motion-tabs [role="tabpanel"] { padding: var(--oaf-space-inset-md) 0 0; }
+    .cat-motion-table { overflow-x: auto; }
+    .cat-section > header { display: flex; flex-direction: column; gap: var(--oaf-space-stack-xs); max-width: var(--oaf-container-prose); }
+    .cat-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--oaf-container-sm)), 1fr)); border: var(--oaf-border-width) solid var(--oaf-color-border); border-radius: var(--oaf-radius-lg); overflow: hidden; }
+    .cat-pair--stack { grid-template-columns: minmax(0, 1fr); } /* wide examples (the 4-stage diagram): light above dark */
+    .cat-pair:not(:has(> .cat-pane)) { display: flex; flex-direction: column; gap: var(--oaf-space-stack-lg); padding: var(--oaf-space-inset-lg); }
+    .cat-pane { background: var(--oaf-color-bg-page); color: var(--oaf-color-fg); padding: var(--oaf-space-inset-lg); display: flex; flex-direction: column; gap: var(--oaf-space-stack-lg); min-width: 0; }
+    .cat-pane + .cat-pane { border-inline-start: var(--oaf-border-width) solid var(--oaf-color-border); }
+    .cat-pane::before { content: "Light"; color: var(--oaf-color-fg-subtle); font-size: var(--oaf-text-caption-size); line-height: var(--oaf-text-caption-line); }
+    .cat-pane[data-theme="dark"]::before { content: "Dark"; }
+    .cat-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--oaf-space-stack-md) var(--oaf-space-inline-lg); }
+    .cat-item { display: flex; flex-direction: column; gap: var(--oaf-space-stack-xs); min-width: 0; }
+    .cat-item > .cat-cap { color: var(--oaf-color-fg-subtle); font-size: var(--oaf-text-caption-size); line-height: var(--oaf-text-caption-line); font-family: var(--oaf-font-family-mono); }
+    .cat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--oaf-container-sidebar)), 1fr)); gap: var(--oaf-space-stack-md); }
+    .cat-swatch { display: flex; align-items: center; gap: var(--oaf-space-inline-sm); }
+    .cat-swatch > span:first-child { width: var(--oaf-size-control-md); height: var(--oaf-size-control-md); border-radius: var(--oaf-radius-md); border: var(--oaf-border-width) solid var(--oaf-color-border); flex: none; }
+    .cat-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--oaf-container-sidebar) / 2)), 1fr)); gap: var(--oaf-space-stack-sm); }
+    .cat-icons > div { display: flex; align-items: center; gap: var(--oaf-space-inline-sm); color: var(--oaf-color-fg-muted); font-size: var(--oaf-text-caption-size); line-height: var(--oaf-text-caption-line); }
+    .cat-icons .oaf-icon { color: var(--oaf-color-fg); }
+    .cat-space { display: flex; align-items: center; gap: var(--oaf-space-inline-sm); font-size: var(--oaf-text-caption-size); line-height: var(--oaf-text-caption-line); color: var(--oaf-color-fg-muted); }
+    .cat-space > span:first-child { height: var(--oaf-size-icon-sm); background: var(--oaf-color-accent); border-radius: var(--oaf-radius-sm); }
+    .cat-shadow { width: calc(var(--oaf-container-sidebar) * 0.6); height: var(--oaf-size-header); background: var(--oaf-color-bg-surface); border: var(--oaf-border-width) solid var(--oaf-color-border); border-radius: var(--oaf-radius-lg); display: grid; place-items: center; color: var(--oaf-color-fg-muted); }
+    .cat-stage { position: relative; background: var(--oaf-color-bg-overlay); padding: var(--oaf-space-inset-lg); border-radius: var(--oaf-radius-lg); display: flex; justify-content: center; }
+    .cat-menu-stage { min-height: calc(var(--oaf-size-header) * 5.5); }
+    /* forced interaction states, catalogue only */
+    .cat-hover.oaf-btn { background: var(--_bg-hover); }
+    .cat-hover.oaf-input { border-color: var(--oaf-color-fg-muted); }
+    .cat-focus { outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus); outline-offset: var(--oaf-focus-ring-offset); }
+    .cat-focus.oaf-input, .cat-focus.oaf-textarea { outline-offset: 0; border-color: var(--oaf-color-focus); }
+    .cat-focus.oaf-composer { border-color: var(--oaf-color-focus); box-shadow: 0 0 0 var(--oaf-border-width) var(--oaf-color-focus); outline: none; }
+    .cat-hover.oaf-menu__item { background: var(--oaf-color-bg-hover); }
+    .cat-shell { height: var(--oaf-container-md); overflow: hidden; border-radius: var(--oaf-radius-lg); border: var(--oaf-border-width) solid var(--oaf-color-border); }
+    .cat-shell iframe { width: 100%; height: 100%; border: 0; display: block; }
+    .cat-shells { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--oaf-container-sm)), 1fr)); gap: var(--oaf-space-stack-md); }
+    .cat-shells .cat-shell { height: var(--oaf-container-sm); }
+  </style>
+</head>
+<body>
+<main class="cat" id="main">
+  <header class="cat-intro">
+    <h1 class="oaf-h1 oaf-h1--display">Components</h1>
+    <p class="oaf-text-body oaf-muted">Live catalogue of the foundation: every component in every state, in light and dark theme. Screens use only what appears here. Reference: <a class="oaf-link" href="../components/COMPONENTS.md">COMPONENTS.md</a>, <a class="oaf-link" href="../components/PATTERNS.md">PATTERNS.md</a>, <a class="oaf-link" href="../tokens/TOKENS.md">TOKENS.md</a>.</p>
+    <nav class="cat-toc oaf-text-ui" aria-label="Contents">
+      <a class="oaf-link" href="#fundamentos">Foundations</a>
+      <a class="oaf-link" href="#boton">Button</a>
+      <a class="oaf-link" href="#campos">Fields</a>
+      <a class="oaf-link" href="#pestanas">Tabs</a>
+      <a class="oaf-link" href="#menu">Menu</a>
+      <a class="oaf-link" href="#dialogo">Dialog and sheet</a>
+      <a class="oaf-link" href="#toast">Toast</a>
+      <a class="oaf-link" href="#estado-en-linea">Inline status</a>
+      <a class="oaf-link" href="#skeleton">Skeleton</a>
+      <a class="oaf-link" href="#estados">Badges and status</a>
+      <a class="oaf-link" href="#tarjeta">Run card</a>
+      <a class="oaf-link" href="#compositor">Composer</a>
+      <a class="oaf-link" href="#respuesta">Answer</a>
+      <a class="oaf-link" href="#actividad">Activity</a>
+      <a class="oaf-link" href="#banner">Banner</a>
+      <a class="oaf-link" href="#listas">Lists and empty</a>
+      <a class="oaf-link" href="#layouts">Page layouts</a>
+      <a class="oaf-link" href="#shell">Shell</a>
+      <a class="oaf-link" href="#cajon">Drawer, rail and immersive</a>
+      <a class="oaf-link" href="#pasos">Assistant steps</a>
+      <a class="oaf-link" href="#lienzo">Canvas: diagram and right panel</a>
+      <a class="oaf-link" href="#movimiento">Motion</a>
+    </nav>
+  </header>
+
+  <!-- ================================================================ FOUNDATIONS -->
+  <section class="cat-section" id="fundamentos" aria-labelledby="h-fund">
+    <header><h2 class="oaf-h2" id="h-fund">Foundations</h2><p class="oaf-muted">Semantic colour, type, space, radius, elevation and icons. Values in TOKENS.md.</p></header>
+    <div class="cat-pair">
+      <div class="cat-grid">
+        <div class="cat-swatch"><span style="background: var(--oaf-color-bg-page)"></span><code class="oaf-mono">color-bg-page</code></div>
+        <div class="cat-swatch"><span style="background: var(--oaf-color-bg-surface)"></span><code class="oaf-mono">color-bg-surface</code></div>
+        <div class="cat-swatch"><span style="background: var(--oaf-color-bg-subtle)"></span><code class="oaf-mono">color-bg-subtle</code></div>
+        <div class="cat-swatch"><span style="background: var(--oaf-color-bg-hover)"></span><code class="oaf-mono">color-bg-hover</code></div>
+        <div class="cat-swatch"><span style="background: var(--oaf-color-bg-selected)"></span><code class="oaf-mono">color-bg-selected</code></div>
+        <div class="cat-swatch"><span style="background: var(--oaf-color-border-strong)"></span><code class="oaf-mono">color-border-strong</code></div>
+        <div class="cat-swatch"><span style="background: var(--oaf-color-fg)"></span><code class="oaf-mono">color-fg</code></div>
+        <div class="cat-swatch"><span style="background: var(--oaf-color-fg-muted)"></span><code class="oaf-mono">color-fg-muted</code></div>
+        <div class="cat-swatch"><span style="background: var(--oaf-color-accent)"></span><code class="oaf-mono">color-accent</code></div>
+        <div class="cat-swatch"><span style="background: var(--oaf-color-success)"></span><code class="oaf-mono">color-success</code></div>
+        <div class="cat-swatch"><span style="background: var(--oaf-color-warning)"></span><code class="oaf-mono">color-warning</code></div>
+        <div class="cat-swatch"><span style="background: var(--oaf-color-danger)"></span><code class="oaf-mono">color-danger</code></div>
+        <div class="cat-swatch"><span style="background: var(--oaf-color-info)"></span><code class="oaf-mono">color-info</code></div>
+      </div>
+      <div class="oaf-stack" data-gap="sm">
+        <p class="oaf-text-caption">Caption 12/16 · 5 s ago · ⌘⏎ Send</p>
+        <p class="oaf-text-ui">UI 14/20 · Labels, controls, tables and navigation.</p>
+        <p class="oaf-text-body">Body 16/24 · Messages, agent answers and prose.</p>
+        <p class="oaf-h2">Title 18/26 · Chat on Draft</p>
+        <p class="oaf-h1">Heading 22/28 · Daily news</p>
+        <p class="oaf-h1 oaf-h1--display">Display 28/34 · Connect a provider</p>
+      </div>
+      <div class="cat-row">
+        <div class="oaf-stack" data-gap="xs">
+          <div class="cat-space"><span style="width: var(--oaf-space-inline-xs)"></span>inline-xs · stack-xs</div>
+          <div class="cat-space"><span style="width: var(--oaf-space-inline-sm)"></span>inline-sm · stack-sm · inset-sm</div>
+          <div class="cat-space"><span style="width: var(--oaf-space-inline-md)"></span>inline-md</div>
+          <div class="cat-space"><span style="width: var(--oaf-space-stack-md)"></span>inline-lg · stack-md · inset-md</div>
+          <div class="cat-space"><span style="width: var(--oaf-space-stack-lg)"></span>stack-lg · inset-lg</div>
+          <div class="cat-space"><span style="width: var(--oaf-space-stack-xl)"></span>stack-xl · gutter</div>
+          <div class="cat-space"><span style="width: var(--oaf-space-stack-2xl)"></span>stack-2xl</div>
+        </div>
+        <div class="cat-row">
+          <div class="cat-shadow" style="border-radius: var(--oaf-radius-sm)">radius-sm</div>
+          <div class="cat-shadow" style="border-radius: var(--oaf-radius-md)">radius-md</div>
+          <div class="cat-shadow">radius-lg</div>
+        </div>
+        <div class="cat-row">
+          <div class="cat-shadow" style="box-shadow: var(--oaf-shadow-popover)">shadow-popover</div>
+          <div class="cat-shadow" style="box-shadow: var(--oaf-shadow-toast)">shadow-toast</div>
+          <div class="cat-shadow" style="box-shadow: var(--oaf-shadow-dialog)">shadow-dialog</div>
+        </div>
+      </div>
+      <div class="cat-icons" aria-label="Icons">
+        <div><span class="oaf-icon" data-icon="plus" aria-hidden="true"></span>plus</div>
+        <div><span class="oaf-icon" data-icon="check" aria-hidden="true"></span>check</div>
+        <div><span class="oaf-icon" data-icon="x" aria-hidden="true"></span>x</div>
+        <div><span class="oaf-icon" data-icon="arrow-left" aria-hidden="true"></span>arrow-left</div>
+        <div><span class="oaf-icon" data-icon="arrow-up" aria-hidden="true"></span>arrow-up</div>
+        <div><span class="oaf-icon" data-icon="chevron-down" aria-hidden="true"></span>chevron-down</div>
+        <div><span class="oaf-icon" data-icon="chevron-right" aria-hidden="true"></span>chevron-right</div>
+        <div><span class="oaf-icon" data-icon="chevron-left" aria-hidden="true"></span>chevron-left</div>
+        <div><span class="oaf-icon" data-icon="more" aria-hidden="true"></span>more</div>
+        <div><span class="oaf-icon" data-icon="search" aria-hidden="true"></span>search</div>
+        <div><span class="oaf-icon" data-icon="copy" aria-hidden="true"></span>copy</div>
+        <div><span class="oaf-icon" data-icon="retry" aria-hidden="true"></span>retry</div>
+        <div><span class="oaf-icon" data-icon="stop" aria-hidden="true"></span>stop</div>
+        <div><span class="oaf-icon" data-icon="play" aria-hidden="true"></span>play</div>
+        <div><span class="oaf-icon" data-icon="pencil" aria-hidden="true"></span>pencil</div>
+        <div><span class="oaf-icon" data-icon="trash" aria-hidden="true"></span>trash</div>
+        <div><span class="oaf-icon" data-icon="paperclip" aria-hidden="true"></span>paperclip</div>
+        <div><span class="oaf-icon" data-icon="external" aria-hidden="true"></span>external</div>
+        <div><span class="oaf-icon" data-icon="eye" aria-hidden="true"></span>eye</div>
+        <div><span class="oaf-icon" data-icon="menu" aria-hidden="true"></span>menu</div>
+        <div><span class="oaf-icon" data-icon="sun" aria-hidden="true"></span>sun</div>
+        <div><span class="oaf-icon" data-icon="moon" aria-hidden="true"></span>moon</div>
+        <div><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span>loader</div>
+        <div><span class="oaf-icon" data-icon="clock" aria-hidden="true"></span>clock</div>
+        <div><span class="oaf-icon" data-icon="clock-x" aria-hidden="true"></span>clock-x</div>
+        <div><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span>hand</div>
+        <div><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>circle-check</div>
+        <div><span class="oaf-icon" data-icon="circle-x" aria-hidden="true"></span>circle-x</div>
+        <div><span class="oaf-icon" data-icon="ban" aria-hidden="true"></span>ban</div>
+        <div><span class="oaf-icon" data-icon="alert" aria-hidden="true"></span>alert</div>
+        <div><span class="oaf-icon" data-icon="alert-circle" aria-hidden="true"></span>alert-circle</div>
+        <div><span class="oaf-icon" data-icon="info" aria-hidden="true"></span>info</div>
+        <div><span class="oaf-icon" data-icon="dot" aria-hidden="true"></span>dot</div>
+        <div><span class="oaf-icon" data-icon="dot-empty" aria-hidden="true"></span>dot-empty</div>
+        <div><span class="oaf-icon" data-icon="lock" aria-hidden="true"></span>lock</div>
+        <div><span class="oaf-icon" data-icon="cloud-off" aria-hidden="true"></span>cloud-off</div>
+        <div><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span>agent</div>
+        <div><span class="oaf-icon" data-icon="home" aria-hidden="true"></span>home</div>
+        <div><span class="oaf-icon" data-icon="runs" aria-hidden="true"></span>runs</div>
+        <div><span class="oaf-icon" data-icon="conversation" aria-hidden="true"></span>conversation</div>
+        <div><span class="oaf-icon" data-icon="connections" aria-hidden="true"></span>connections</div>
+        <div><span class="oaf-icon" data-icon="settings" aria-hidden="true"></span>settings</div>
+        <div><span class="oaf-icon" data-icon="versions" aria-hidden="true"></span>versions</div>
+        <div><span class="oaf-icon" data-icon="checks" aria-hidden="true"></span>checks</div>
+        <div><span class="oaf-icon" data-icon="trigger" aria-hidden="true"></span>trigger</div>
+        <div><span class="oaf-icon" data-icon="tool" aria-hidden="true"></span>tool</div>
+        <div><span class="oaf-icon" data-icon="assistant" aria-hidden="true"></span>assistant</div>
+        <div><span class="oaf-icon" data-icon="template" aria-hidden="true"></span>template</div>
+        <div><span class="oaf-icon" data-icon="file" aria-hidden="true"></span>file</div>
+        <div><span class="oaf-icon" data-icon="book" aria-hidden="true"></span>book</div>
+        <div><span class="oaf-icon" data-icon="user" aria-hidden="true"></span>user</div>
+        <div><span class="oaf-icon" data-icon="panel-right" aria-hidden="true"></span>panel-right</div>
+        <div><span class="oaf-icon" data-icon="model" aria-hidden="true"></span>model</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================ BUTTON -->
+  <section class="cat-section" id="boton" aria-labelledby="h-btn">
+    <header><h2 class="oaf-h2" id="h-btn">Button</h2><p class="oaf-muted">One primary action per region. Busy = spinner + “-ing” label + <code class="oaf-mono">aria-busy</code>. Disabled = <code class="oaf-mono">aria-disabled</code> + visible reason.</p></header>
+    <div class="cat-pair">
+      <div class="cat-row">
+        <div class="cat-item"><span class="cat-cap">primary</span><button class="oaf-btn oaf-btn--primary" type="button">Create and try</button></div>
+        <div class="cat-item"><span class="cat-cap">secondary</span><button class="oaf-btn oaf-btn--secondary" type="button">Create</button></div>
+        <div class="cat-item"><span class="cat-cap">ghost</span><button class="oaf-btn oaf-btn--ghost" type="button">Cancel</button></div>
+        <div class="cat-item"><span class="cat-cap">danger</span><button class="oaf-btn oaf-btn--danger" type="button">Delete agent</button></div>
+        <div class="cat-item"><span class="cat-cap">danger-quiet</span><button class="oaf-btn oaf-btn--danger-quiet" type="button"><span class="oaf-icon" data-icon="stop" aria-hidden="true"></span>Stop</button></div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-item"><span class="cat-cap">:hover</span><button class="oaf-btn oaf-btn--primary cat-hover" type="button">Publish</button></div>
+        <div class="cat-item"><span class="cat-cap">:hover</span><button class="oaf-btn oaf-btn--secondary cat-hover" type="button">Edit</button></div>
+        <div class="cat-item"><span class="cat-cap">:focus-visible</span><button class="oaf-btn oaf-btn--primary cat-focus" type="button">Publish</button></div>
+        <div class="cat-item"><span class="cat-cap">:focus-visible</span><button class="oaf-btn oaf-btn--secondary cat-focus" type="button">Edit</button></div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-item"><span class="cat-cap">busy</span><button class="oaf-btn oaf-btn--primary" type="button" aria-busy="true"><span class="oaf-icon" data-icon="arrow-up" aria-hidden="true"></span>Sending…</button></div>
+        <div class="cat-item"><span class="cat-cap">busy</span><button class="oaf-btn oaf-btn--secondary" type="button" aria-busy="true"><span class="oaf-icon" data-icon="retry" aria-hidden="true"></span>Retrying…</button></div>
+        <div class="cat-item">
+          <span class="cat-cap">disabled + reason</span>
+          <button class="oaf-btn oaf-btn--primary" type="button" aria-disabled="true" aria-describedby="why-publish">Publish</button>
+          <span class="oaf-disabled-reason" id="why-publish"><span class="oaf-icon" data-icon="info" aria-hidden="true"></span>There are no unpublished changes.</span>
+        </div>
+        <div class="cat-item">
+          <span class="cat-cap">disabled + reason</span>
+          <button class="oaf-btn oaf-btn--secondary" type="button" aria-disabled="true" aria-describedby="why-edit">Edit</button>
+          <span class="oaf-disabled-reason" id="why-edit"><span class="oaf-icon" data-icon="lock" aria-hidden="true"></span>Read-only. Ask <a href="#">admin</a> for permission.</span>
+        </div>
+      </div>
+      <div class="cat-row">
+        <div class="cat-item"><span class="cat-cap">sm</span><button class="oaf-btn oaf-btn--secondary oaf-btn--sm" type="button"><span class="oaf-icon" data-icon="copy" aria-hidden="true"></span>Copy</button></div>
+        <div class="cat-item"><span class="cat-cap">md</span><button class="oaf-btn oaf-btn--secondary" type="button"><span class="oaf-icon" data-icon="plus" aria-hidden="true"></span>New agent</button></div>
+        <div class="cat-item"><span class="cat-cap">lg</span><button class="oaf-btn oaf-btn--primary oaf-btn--lg" type="button">Connect provider</button></div>
+        <div class="cat-item"><span class="cat-cap">icon</span><button class="oaf-btn oaf-btn--ghost oaf-btn--icon" type="button" aria-label="More actions"><span class="oaf-icon" data-icon="more" aria-hidden="true"></span></button></div>
+        <div class="cat-item"><span class="cat-cap">icon sm</span><button class="oaf-btn oaf-btn--secondary oaf-btn--icon oaf-btn--sm" type="button" aria-label="Copy answer"><span class="oaf-icon" data-icon="copy" aria-hidden="true"></span></button></div>
+        <div class="cat-item"><span class="cat-cap">with shortcut</span><button class="oaf-btn oaf-btn--primary" type="button" aria-keyshortcuts="Meta+Enter Control+Enter">Send <span class="oaf-btn__kbd">⌘⏎</span></button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================ FIELDS -->
+  <section class="cat-section" id="campos" aria-labelledby="h-fields">
+    <header><h2 class="oaf-h2" id="h-fields">Fields</h2><p class="oaf-muted">Label always visible. Required = <code class="oaf-mono">required</code> + “(required)”. The error says what happened and how to fix it, and is linked with <code class="oaf-mono">aria-describedby</code>.</p></header>
+    <div class="cat-pair">
+      <div class="cat-grid">
+        <div class="oaf-field">
+          <div class="oaf-field__top"><label class="oaf-label" for="f-name">Name <span class="oaf-label__req">(required)</span></label></div>
+          <input class="oaf-input" id="f-name" required placeholder="E.g. Daily news">
+        </div>
+        <div class="oaf-field">
+          <div class="oaf-field__top"><label class="oaf-label" for="f-name-h">Name · hover</label></div>
+          <input class="oaf-input cat-hover" id="f-name-h" value="Daily news">
+        </div>
+        <div class="oaf-field">
+          <div class="oaf-field__top"><label class="oaf-label" for="f-name-f">Name · focus</label></div>
+          <input class="oaf-input cat-focus" id="f-name-f" value="Daily news">
+        </div>
+        <div class="oaf-field">
+          <div class="oaf-field__top"><label class="oaf-label" for="f-name-e">Name <span class="oaf-label__req">(required)</span></label></div>
+          <input class="oaf-input" id="f-name-e" required aria-invalid="true" aria-describedby="f-name-e-err" value="">
+          <p class="oaf-field-error" id="f-name-e-err"><span class="oaf-icon" data-icon="alert-circle" aria-hidden="true"></span>Write a name for the agent.</p>
+        </div>
+        <div class="oaf-field">
+          <div class="oaf-field__top"><label class="oaf-label" for="f-dis">ID</label></div>
+          <input class="oaf-input" id="f-dis" disabled value="agt_7f3k" aria-describedby="f-dis-why">
+          <p class="oaf-disabled-reason" id="f-dis-why"><span class="oaf-icon" data-icon="lock" aria-hidden="true"></span>Assigned on creation and can’t be changed.</p>
+        </div>
+        <div class="oaf-field">
+          <div class="oaf-field__top"><label class="oaf-label" for="f-ro">Published version</label></div>
+          <input class="oaf-input" id="f-ro" readonly value="v3 · 2 h ago">
+        </div>
+        <div class="oaf-field">
+          <div class="oaf-field__top">
+            <label class="oaf-label" for="f-model">Model <span class="oaf-label__req">(required)</span></label>
+            <p class="oaf-hint" id="f-model-hint">New agents use the default model. You can change it per agent.</p>
+          </div>
+          <span class="oaf-select-wrap">
+            <select class="oaf-select" id="f-model" required aria-describedby="f-model-hint">
+              <option>Default model (gpt-x)</option>
+              <option>gpt-x-mini</option>
+            </select>
+          </span>
+        </div>
+        <div class="oaf-field">
+          <div class="oaf-field__top">
+            <label class="oaf-label" for="f-instr">Instructions <span class="oaf-label__opt">(recommended)</span></label>
+          </div>
+          <textarea class="oaf-textarea" id="f-instr" placeholder="E.g. Summarize today’s 5 most important tech stories, with a link to the source."></textarea>
+        </div>
+      </div>
+      <div class="cat-row">
+        <div class="oaf-stack" data-gap="xs">
+          <label class="oaf-check"><input type="checkbox" checked>Remember earlier messages</label>
+          <label class="oaf-check"><input type="checkbox">Show technical details</label>
+          <label class="oaf-check oaf-muted"><input type="checkbox" disabled>Run on a schedule (needs triggers)</label>
+        </div>
+        <fieldset class="oaf-fieldset">
+          <legend class="oaf-label">Approvals</legend>
+          <label class="oaf-check"><input type="radio" name="appr" checked>Only for publishing and external effects</label>
+          <label class="oaf-check"><input type="radio" name="appr">For everything</label>
+        </fieldset>
+        <div class="oaf-stack" data-gap="xs">
+          <label class="oaf-switch-row"><input class="oaf-switch" type="checkbox" role="switch" checked>Memory</label>
+          <label class="oaf-switch-row"><input class="oaf-switch" type="checkbox" role="switch">Technical level</label>
+        </div>
+      </div>
+      <div class="oaf-stack" data-gap="sm" role="radiogroup" aria-label="How to start">
+        <a class="oaf-choice" href="#">
+          <span class="oaf-icon oaf-icon--md oaf-choice__icon" data-icon="pencil" aria-hidden="true"></span>
+          <span class="oaf-choice__body"><span class="oaf-choice__title">Blank</span><span class="oaf-choice__desc">Name, instructions and model on one screen.</span></span>
+          <span class="oaf-icon" data-icon="chevron-right" aria-hidden="true"></span>
+        </a>
+        <a class="oaf-choice" href="#" aria-current="true">
+          <span class="oaf-icon oaf-icon--md oaf-choice__icon" data-icon="template" aria-hidden="true"></span>
+          <span class="oaf-choice__body"><span class="oaf-choice__title">From a template</span><span class="oaf-choice__desc">Selected (aria-current).</span></span>
+          <span class="oaf-icon" data-icon="chevron-right" aria-hidden="true"></span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================ TABS -->
+  <section class="cat-section" id="pestanas" aria-labelledby="h-tabs">
+    <header><h2 class="oaf-h2" id="h-tabs">Tabs</h2><p class="oaf-muted">Routes: <code class="oaf-mono">nav</code> + <code class="oaf-mono">aria-current="page"</code>. Within the page: <code class="oaf-mono">role="tablist"</code>, arrow keys to move.</p></header>
+    <div class="cat-pair">
+      <nav class="oaf-tabs" aria-label="Agent sections">
+        <a class="oaf-tab" href="#" aria-current="page">Use</a>
+        <a class="oaf-tab" href="#">Edit</a>
+        <a class="oaf-tab" href="#">Runs <span class="oaf-tab__count">12</span></a>
+        <a class="oaf-tab" href="#">Versions</a>
+      </nav>
+      <div>
+        <div class="oaf-tabs" role="tablist" aria-label="Right panel">
+          <button class="oaf-tab" role="tab" type="button" id="t-try" aria-selected="true" aria-controls="p-try">Assistant</button>
+          <button class="oaf-tab" role="tab" type="button" id="t-cfg" aria-selected="false" aria-controls="p-cfg" tabindex="-1">Agent</button>
+        </div>
+        <div id="p-try" role="tabpanel" aria-labelledby="t-try" class="oaf-muted" style="padding-top: var(--oaf-space-stack-md)">Conversation with the assistant.</div>
+        <div id="p-cfg" role="tabpanel" aria-labelledby="t-cfg" class="oaf-muted" style="padding-top: var(--oaf-space-stack-md)" hidden>Chat and agent settings.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================ MENU -->
+  <section class="cat-section" id="menu" aria-labelledby="h-menu">
+    <header><h2 class="oaf-h2" id="h-menu">Menu</h2><p class="oaf-muted">The agent’s ⋯ menu. Delete sits apart, in the danger tone. Esc closes it and returns focus to the button.</p></header>
+    <div class="cat-pair">
+      <div class="cat-row cat-menu-stage">
+        <div class="cat-item">
+          <span class="cat-cap">open · item hover</span>
+          <span class="oaf-menu-anchor">
+            <button class="oaf-btn oaf-btn--secondary oaf-btn--icon" type="button" aria-haspopup="menu" aria-expanded="true" aria-controls="m-demo" data-mock-static aria-label="More actions"><span class="oaf-icon" data-icon="more" aria-hidden="true"></span></button>
+          </span>
+          <div class="oaf-menu oaf-menu--static" id="m-demo" role="menu" aria-label="More actions">
+            <button class="oaf-menu__item" role="menuitem" type="button"><span class="oaf-icon" data-icon="info" aria-hidden="true"></span>Explain</button>
+            <button class="oaf-menu__item cat-hover" role="menuitem" type="button"><span class="oaf-icon" data-icon="assistant" aria-hidden="true"></span>Change with the assistant</button>
+            <button class="oaf-menu__item" role="menuitem" type="button"><span class="oaf-icon" data-icon="copy" aria-hidden="true"></span>Copy</button>
+            <button class="oaf-menu__item" role="menuitem" type="button" aria-disabled="true"><span class="oaf-icon" data-icon="ban" aria-hidden="true"></span>Unpublish<span class="oaf-menu__hint">No permission</span></button>
+            <hr class="oaf-menu__sep">
+            <button class="oaf-menu__item oaf-menu__item--danger" role="menuitem" type="button"><span class="oaf-icon" data-icon="trash" aria-hidden="true"></span>Delete</button>
+          </div>
+        </div>
+        <div class="cat-item">
+          <span class="cat-cap">interactive (click)</span>
+          <span class="oaf-menu-anchor">
+            <button class="oaf-btn oaf-btn--secondary" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="m-live">Conversations <span class="oaf-icon" data-icon="chevron-down" aria-hidden="true"></span></button>
+            <div class="oaf-menu oaf-menu--start" id="m-live" role="menu" aria-label="Conversations" hidden>
+              <button class="oaf-menu__item" role="menuitem" type="button">give me today’s news<span class="oaf-menu__hint">10:32 AM</span></button>
+              <button class="oaf-menu__item" role="menuitem" type="button">Weekly summary<span class="oaf-menu__hint">Yesterday</span></button>
+              <hr class="oaf-menu__sep">
+              <button class="oaf-menu__item" role="menuitem" type="button"><span class="oaf-icon" data-icon="plus" aria-hidden="true"></span>New conversation</button>
+            </div>
+          </span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================ DIALOG / SHEET -->
+  <section class="cat-section" id="dialogo" aria-labelledby="h-dlg">
+    <header><h2 class="oaf-h2" id="h-dlg">Dialog and sheet</h2><p class="oaf-muted">Sheet: a form that needs immediate attention (New agent: name, short description, how to start; <a class="oaf-link" href="new-agent.html">see the modal</a>). Dialog: only to confirm what can’t be undone. Never a run, a trace, a step list or a history in either (v1.14, decision 20: a modal is only for a form that needs immediate attention and no other context; testing the draft is Chat on “To: Draft”). Reviewed against that rule (oaf-ui#101): the builder’s step history is no longer a sheet but the <strong>Steps</strong> tab of its panel, and its conversations are the <strong>History</strong> tab, both beside the diagram. Both with <code class="oaf-mono">aria-modal</code>, trapped focus, Esc closes. On mobile the sheet slides up from the bottom.</p></header>
+    <div class="cat-pair">
+      <div class="cat-stage">
+        <div class="oaf-sheet oaf-sheet--static" role="dialog" aria-modal="true" aria-labelledby="sh-title">
+          <div class="oaf-sheet__header">
+            <h2 class="oaf-h2" id="sh-title">New agent</h2>
+            <button class="oaf-btn oaf-btn--ghost oaf-btn--icon" type="button" aria-label="Close"><span class="oaf-icon" data-icon="x" aria-hidden="true"></span></button>
+          </div>
+          <div class="oaf-sheet__body">
+            <div class="oaf-field">
+              <label class="oaf-label" for="sh-name">Name <span class="oaf-label__req">(required)</span></label>
+              <input class="oaf-input" id="sh-name" value="Daily news">
+            </div>
+            <div class="oaf-field">
+              <label class="oaf-label" for="sh-desc">Short description <span class="oaf-label__opt">(optional)</span></label>
+              <input class="oaf-input" id="sh-desc" placeholder="E.g. Summarizes the tech news every morning">
+            </div>
+            <fieldset class="oaf-fieldset">
+              <legend class="oaf-label">How to start</legend>
+              <label class="oaf-choice"><input class="oaf-choice__input" type="radio" name="sh-start" checked><span class="oaf-choice__body"><span class="oaf-choice__title">With the assistant</span><span class="oaf-choice__desc">It builds it with you from the description.</span></span></label>
+              <label class="oaf-choice"><input class="oaf-choice__input" type="radio" name="sh-start"><span class="oaf-choice__body"><span class="oaf-choice__title">Blank</span><span class="oaf-choice__desc">Opens the empty diagram.</span></span></label>
+              <label class="oaf-choice"><input class="oaf-choice__input" type="radio" name="sh-start"><span class="oaf-choice__body"><span class="oaf-choice__title">From a template</span><span class="oaf-choice__desc">Starts from a sample agent.</span></span></label>
+            </fieldset>
+          </div>
+          <div class="oaf-sheet__footer">
+            <button class="oaf-btn oaf-btn--ghost" type="button">Cancel</button>
+            <button class="oaf-btn oaf-btn--primary" type="button" aria-keyshortcuts="Meta+Enter Control+Enter"><span class="oaf-icon" data-icon="assistant" aria-hidden="true"></span>Build with the assistant <span class="oaf-btn__kbd">⌘⏎</span></button>
+          </div>
+        </div>
+      </div>
+      <div class="cat-stage">
+        <div class="oaf-dialog oaf-dialog--static" role="alertdialog" aria-modal="true" aria-labelledby="dl-title" aria-describedby="dl-desc">
+          <div class="oaf-dialog__header"><h2 class="oaf-h2" id="dl-title">Delete Daily news?</h2></div>
+          <div class="oaf-dialog__body"><p id="dl-desc">This deletes the agent, its 3 versions and its conversations. Past runs are kept. This can’t be undone.</p></div>
+          <div class="oaf-dialog__footer">
+            <button class="oaf-btn oaf-btn--ghost" type="button">Cancel</button>
+            <button class="oaf-btn oaf-btn--danger" type="button">Delete agent</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================ TOAST -->
+  <section class="cat-section" id="toast" aria-labelledby="h-toast">
+    <header><h2 class="oaf-h2" id="h-toast">Toast</h2><p class="oaf-muted">Confirms something that already happened and isn’t in view. A <code class="oaf-mono">role="status"</code> region mounted empty. Blocking errors are not toasts: they go inline.</p></header>
+    <div class="cat-pair">
+      <div class="oaf-toast-region oaf-toast-region--static">
+        <div class="oaf-toast" data-tone="success" data-dismissible>
+          <span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>
+          <p class="oaf-toast__text">Version 3 published.</p>
+          <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm" type="button" aria-label="Dismiss" data-dismiss><span class="oaf-icon" data-icon="x" aria-hidden="true"></span></button>
+        </div>
+        <div class="oaf-toast" data-tone="info" data-dismissible>
+          <span class="oaf-icon" data-icon="copy" aria-hidden="true"></span>
+          <p class="oaf-toast__text">Agent copied as a draft.</p>
+          <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="#">Open</a>
+          <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm" type="button" aria-label="Dismiss" data-dismiss><span class="oaf-icon" data-icon="x" aria-hidden="true"></span></button>
+        </div>
+        <div class="oaf-toast" data-tone="danger" data-dismissible>
+          <span class="oaf-icon" data-icon="circle-x" aria-hidden="true"></span>
+          <p class="oaf-toast__text">The agent could not be copied.</p>
+          <button class="oaf-btn oaf-btn--ghost oaf-btn--sm" type="button">Try again</button>
+          <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm" type="button" aria-label="Dismiss" data-dismiss><span class="oaf-icon" data-icon="x" aria-hidden="true"></span></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================ INLINE STATUS -->
+  <section class="cat-section" id="estado-en-linea" aria-labelledby="h-inline">
+    <header><h2 class="oaf-h2" id="h-inline">Inline status (live region)</h2><p class="oaf-muted">Autosave and the states of a surface. Always mounted (<code class="oaf-mono">role="status"</code>); only the text changes. Icon + word, never colour alone.</p></header>
+    <div class="cat-pair">
+      <div class="cat-row">
+        <div class="cat-item"><span class="cat-cap">empty (mounted)</span><span class="oaf-inline-status" role="status"></span></div>
+        <div class="cat-item"><span class="cat-cap">busy</span><span class="oaf-inline-status" role="status" data-tone="busy"><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span>Saving…</span></div>
+        <div class="cat-item"><span class="cat-cap">success</span><span class="oaf-inline-status" role="status" data-tone="success"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span>Saved · 5 s ago</span></div>
+        <div class="cat-item"><span class="cat-cap">warning</span><span class="oaf-inline-status" role="status" data-tone="warning"><span class="oaf-icon" data-icon="cloud-off" aria-hidden="true"></span>Not saved · Retrying…</span></div>
+        <div class="cat-item"><span class="cat-cap">danger</span><span class="oaf-inline-status" role="status" data-tone="danger"><span class="oaf-icon" data-icon="alert-circle" aria-hidden="true"></span>Couldn’t save</span></div>
+        <div class="cat-item"><span class="cat-cap">needs you</span><span class="oaf-inline-status" role="status" data-tone="warning"><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span>Needs you · 1 change to confirm</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================ SKELETON -->
+  <section class="cat-section" id="skeleton" aria-labelledby="h-skel">
+    <header><h2 class="oaf-h2" id="h-skel">Skeleton</h2><p class="oaf-muted">Only for the first load of something with a known shape. The container carries <code class="oaf-mono">aria-busy="true"</code>; the skeleton is decorative.</p></header>
+    <div class="cat-pair">
+      <section aria-busy="true" aria-label="Loading agents">
+        <div class="oaf-list" aria-hidden="true">
+          <div class="oaf-list__row"><span class="oaf-skeleton oaf-skeleton--circle"></span><div class="oaf-list__main"><span class="oaf-skeleton" data-w="1/3"></span><span class="oaf-skeleton oaf-skeleton--caption" data-w="1/2"></span></div></div>
+          <div class="oaf-list__row"><span class="oaf-skeleton oaf-skeleton--circle"></span><div class="oaf-list__main"><span class="oaf-skeleton" data-w="1/2"></span><span class="oaf-skeleton oaf-skeleton--caption" data-w="1/3"></span></div></div>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ================================================================ BADGES AND STATUS -->
+  <section class="cat-section" id="estados" aria-labelledby="h-status">
+    <header><h2 class="oaf-h2" id="h-status">Badges and run status</h2><p class="oaf-muted">Vocabulary from §2. Always icon + label; “Starting” and “Working” spin (static with reduced motion).</p></header>
+    <div class="cat-pair">
+      <div class="cat-row">
+        <span class="oaf-badge"><span class="oaf-icon" data-icon="dot-empty" aria-hidden="true"></span>Draft</span>
+        <span class="oaf-badge" data-tone="success"><span class="oaf-icon" data-icon="dot" aria-hidden="true"></span>Published v3</span>
+        <span class="oaf-badge" data-tone="warning"><span class="oaf-icon" data-icon="dot" aria-hidden="true"></span>Unpublished changes</span>
+        <span class="oaf-badge" data-tone="info">Needs you</span>
+        <span class="oaf-badge" data-tone="danger">2 checks failing</span>
+        <span class="oaf-badge oaf-badge--outline">No memory</span>
+      </div>
+      <div class="cat-row">
+        <span class="oaf-run-status" data-status="queued"><span class="oaf-icon" data-icon="clock" aria-hidden="true"></span>Queued</span>
+        <span class="oaf-run-status" data-status="starting"><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span>Starting</span>
+        <span class="oaf-run-status" data-status="running"><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span>Working</span>
+        <span class="oaf-run-status" data-status="waiting"><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span>Needs you</span>
+        <span class="oaf-run-status" data-status="succeeded"><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Done</span>
+        <span class="oaf-run-status" data-status="failed"><span class="oaf-icon" data-icon="circle-x" aria-hidden="true"></span>Failed</span>
+        <span class="oaf-run-status" data-status="timed-out"><span class="oaf-icon" data-icon="clock-x" aria-hidden="true"></span>Timed out</span>
+        <span class="oaf-run-status" data-status="cancelled"><span class="oaf-icon" data-icon="ban" aria-hidden="true"></span>Cancelled</span>
+      </div>
+      <div class="cat-row">
+        <span class="oaf-run-status oaf-run-status--plain" data-status="succeeded"><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Done</span>
+        <span class="oaf-run-status oaf-run-status--plain" data-status="failed"><span class="oaf-icon" data-icon="circle-x" aria-hidden="true"></span>Failed</span>
+        <span class="oaf-muted">— <code class="oaf-mono">--plain</code> variant for tables</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================ RUN CARD -->
+  <section class="cat-section" id="tarjeta" aria-labelledby="h-card">
+    <header><h2 class="oaf-h2" id="h-card">Run card</h2><p class="oaf-muted">One message = one run. The header is always: status · timer · action. The body changes with the status (§4.3). The live region announces status changes only.</p></header>
+    <div class="cat-pair">
+      <div class="oaf-stack">
+        <article class="oaf-run-card" data-status="starting" aria-label="Run, starting">
+          <div class="oaf-run-card__header">
+            <span class="oaf-run-status" data-status="starting"><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span>Starting…</span>
+            <span class="oaf-elapsed oaf-text-caption">1 s</span>
+            <div class="oaf-run-card__actions"><button class="oaf-btn oaf-btn--ghost oaf-btn--sm" type="button">Cancel</button></div>
+          </div>
+        </article>
+
+        <article class="oaf-run-card" data-status="starting" aria-label="Run, slow start">
+          <div class="oaf-run-card__header">
+            <span class="oaf-run-status" data-status="starting"><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span>Starting…</span>
+            <span class="oaf-elapsed oaf-text-caption">7 s</span>
+            <div class="oaf-run-card__actions"><button class="oaf-btn oaf-btn--ghost oaf-btn--sm" type="button">Cancel</button></div>
+          </div>
+          <p class="oaf-run-card__text">Starting is taking longer than usual. Still waiting.</p>
+        </article>
+
+        <article class="oaf-run-card" data-status="queued" aria-label="Run, queued">
+          <div class="oaf-run-card__header">
+            <span class="oaf-run-status" data-status="queued"><span class="oaf-icon" data-icon="clock" aria-hidden="true"></span>Queued</span>
+            <span class="oaf-elapsed oaf-text-caption">12 s</span>
+            <div class="oaf-run-card__actions"><a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="#">View run</a><button class="oaf-btn oaf-btn--ghost oaf-btn--sm" type="button">Cancel</button></div>
+          </div>
+          <p class="oaf-run-card__text">Waiting for a free slot · position 2</p>
+        </article>
+
+        <article class="oaf-run-card" data-status="running" aria-label="Run, working">
+          <div class="oaf-run-card__header">
+            <span class="oaf-run-status" data-status="running"><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span>Working</span>
+            <span class="oaf-elapsed oaf-text-caption">6 s</span>
+            <div class="oaf-run-card__actions"><a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="#">View run</a><button class="oaf-btn oaf-btn--danger-quiet oaf-btn--sm" type="button"><span class="oaf-icon" data-icon="stop" aria-hidden="true"></span>Stop</button></div>
+          </div>
+          <ol class="oaf-activity oaf-activity--inline">
+            <li class="oaf-activity__item" data-state="done"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span><span class="oaf-activity__label">Ready</span></li>
+            <li class="oaf-activity__item" data-state="done"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span><span class="oaf-activity__label">Thinking</span></li>
+            <li class="oaf-activity__item" data-state="current"><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span><span class="oaf-activity__label">Using <code class="oaf-mono">web_search</code>…</span></li>
+          </ol>
+        </article>
+
+        <article class="oaf-run-card" data-status="waiting" aria-label="Run, needs you">
+          <div class="oaf-run-card__header">
+            <span class="oaf-run-status" data-status="waiting"><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span>Needs you</span>
+            <span class="oaf-elapsed oaf-text-caption">14 s</span>
+          </div>
+          <p class="oaf-run-card__text">Email the summary · answer in the approval panel, above the composer.</p>
+        </article>
+
+        <article class="oaf-run-card" data-status="succeeded" aria-label="Run, done">
+          <div class="oaf-run-card__header">
+            <span class="oaf-run-status" data-status="succeeded"><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Done</span>
+            <span class="oaf-elapsed oaf-text-caption">18 s</span>
+            <div class="oaf-run-card__actions"><a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="#">Details</a></div>
+          </div>
+          <div class="oaf-markdown"><p>Today’s 3 stories: <strong>chips</strong>, <strong>AI regulation</strong> and <strong>batteries</strong>.</p></div>
+          <div class="oaf-run-card__footer">
+            <span class="oaf-num">18 s · 2,140 tokens</span>
+            <span class="oaf-push oaf-cluster" data-gap="xs">
+              <button class="oaf-btn oaf-btn--ghost oaf-btn--sm" type="button"><span class="oaf-icon" data-icon="copy" aria-hidden="true"></span>Copy</button>
+              <button class="oaf-btn oaf-btn--ghost oaf-btn--sm" type="button"><span class="oaf-icon" data-icon="retry" aria-hidden="true"></span>Try again</button>
+            </span>
+          </div>
+        </article>
+
+        <article class="oaf-run-card" data-status="failed" aria-label="Run, failed">
+          <div class="oaf-run-card__header">
+            <span class="oaf-run-status" data-status="failed"><span class="oaf-icon" data-icon="circle-x" aria-hidden="true"></span>Failed</span>
+            <span class="oaf-elapsed oaf-text-caption">4 s</span>
+            <div class="oaf-run-card__actions"><a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="#">View run</a></div>
+          </div>
+          <div class="oaf-run-card__body">
+            <p class="oaf-run-card__error-title">The model provider could not be reached.</p>
+            <p class="oaf-muted">If it keeps failing, tell whoever runs OAF. <a class="oaf-link" href="#">Copy report</a></p>
+            <div class="oaf-btn-group">
+              <button class="oaf-btn oaf-btn--primary oaf-btn--sm" type="button"><span class="oaf-icon" data-icon="retry" aria-hidden="true"></span>Try again with the same input</button>
+              <button class="oaf-btn oaf-btn--secondary oaf-btn--sm" type="button">Explain</button>
+            </div>
+            <details class="oaf-disclosure">
+              <summary><span class="oaf-icon" data-icon="chevron-right" aria-hidden="true"></span>Technical details</summary>
+              <div class="oaf-disclosure__body">
+                <p class="oaf-muted">Check the egress list: providers on private or IPv6 addresses need an entry for <code class="oaf-mono">key_test</code> and <code class="oaf-mono">provider</code>.</p>
+                <pre class="oaf-raw">provider.unreachable · run_01HZX4 · 2026-12-12 10:32:14</pre>
+              </div>
+            </details>
+          </div>
+        </article>
+
+        <article class="oaf-run-card" data-status="timed-out" aria-label="Run, timed out">
+          <div class="oaf-run-card__header">
+            <span class="oaf-run-status" data-status="timed-out"><span class="oaf-icon" data-icon="clock-x" aria-hidden="true"></span>Timed out</span>
+            <span class="oaf-elapsed oaf-text-caption">5 min 00 s</span>
+          </div>
+          <div class="oaf-run-card__body">
+            <p class="oaf-run-card__error-title">Reached the 5-minute limit per run.</p>
+            <div class="oaf-btn-group">
+              <button class="oaf-btn oaf-btn--primary oaf-btn--sm" type="button"><span class="oaf-icon" data-icon="retry" aria-hidden="true"></span>Try again</button>
+              <button class="oaf-btn oaf-btn--secondary oaf-btn--sm" type="button">Adjust limit</button>
+              <button class="oaf-btn oaf-btn--ghost oaf-btn--sm" type="button">Explain</button>
+            </div>
+          </div>
+        </article>
+
+        <article class="oaf-run-card" data-status="cancelled" aria-label="Run, cancelled">
+          <div class="oaf-run-card__header">
+            <span class="oaf-run-status" data-status="cancelled"><span class="oaf-icon" data-icon="ban" aria-hidden="true"></span>Cancelled</span>
+            <span class="oaf-run-card__text oaf-text-caption">by Ana Pérez · 10:33 AM</span>
+            <div class="oaf-run-card__actions"><button class="oaf-btn oaf-btn--ghost oaf-btn--sm" type="button"><span class="oaf-icon" data-icon="retry" aria-hidden="true"></span>Try again</button></div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================ COMPOSER -->
+  <section class="cat-section" id="compositor" aria-labelledby="h-comp">
+    <header><h2 class="oaf-h2" id="h-comp">Composer and approval panel</h2><p class="oaf-muted">The same component for Chat on Published and on Draft and for the assistant; the context label says where the message goes (“To: Published v3”, “To: Draft”), and the Draft composer has its own border (<code class="oaf-mono">--oaf-composer-border-draft</code>). ⌘/Ctrl+⏎ sends. Send is an ink icon button, never the screen’s primary action. While a run needs you, the approval panel stays pinned above the composer (desktop and mobile); the detail and the comment stay collapsed.</p></header>
+    <div class="cat-pair">
+      <div class="oaf-stack">
+        <form class="oaf-composer" aria-label="Message the draft">
+          <label class="oaf-sr-only" for="c1">Message</label>
+          <textarea class="oaf-composer__input" id="c1" rows="2" placeholder="Write a message…"></textarea>
+          <div class="oaf-composer__bar">
+            <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm" type="button" aria-label="Attach file"><span class="oaf-icon" data-icon="paperclip" aria-hidden="true"></span></button>
+            <span class="oaf-composer__context">Draft</span>
+            <span class="oaf-composer__hint"><kbd class="oaf-kbd">⌘⏎</kbd> Send</span>
+            <button class="oaf-btn oaf-btn--icon oaf-btn--sm oaf-composer__send" type="submit" aria-label="Send" aria-disabled="true" aria-describedby="c1-why"><span class="oaf-icon" data-icon="arrow-up" aria-hidden="true"></span></button>
+            <span class="oaf-sr-only" id="c1-why">Write a message to send it.</span>
+          </div>
+        </form>
+
+        <form class="oaf-composer cat-focus" aria-label="Message Daily news">
+          <label class="oaf-sr-only" for="c2">Message</label>
+          <textarea class="oaf-composer__input" id="c2" rows="2">give me today’s news</textarea>
+          <div class="oaf-composer__bar">
+            <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm" type="button" aria-label="Attach file"><span class="oaf-icon" data-icon="paperclip" aria-hidden="true"></span></button>
+            <span class="oaf-composer__context">Published v3</span>
+            <span class="oaf-composer__hint"><kbd class="oaf-kbd">⌘⏎</kbd> Send</span>
+            <button class="oaf-btn oaf-btn--icon oaf-btn--sm oaf-composer__send" type="submit" aria-label="Send"><span class="oaf-icon" data-icon="arrow-up" aria-hidden="true"></span></button>
+          </div>
+        </form>
+
+        <form class="oaf-composer" aria-label="Message Daily news" aria-busy="true">
+          <label class="oaf-sr-only" for="c3">Message</label>
+          <textarea class="oaf-composer__input" id="c3" rows="2" readonly></textarea>
+          <div class="oaf-composer__bar">
+            <span class="oaf-composer__context">Published v3</span>
+            <span class="oaf-composer__hint">Sending…</span>
+            <button class="oaf-btn oaf-btn--icon oaf-btn--sm oaf-composer__send" type="submit" aria-label="Sending" aria-busy="true"><span class="oaf-icon" data-icon="arrow-up" aria-hidden="true"></span></button>
+          </div>
+        </form>
+
+        <p class="oaf-disabled-reason"><span class="oaf-icon" data-icon="lock" aria-hidden="true"></span><span>Read-only: you can’t send messages to this agent. Ask <a class="oaf-link" href="#">admin</a> for permission to use it.</span></p>
+
+        <div class="oaf-composer-dock">
+          <section class="oaf-approval-dock" aria-labelledby="cat-ap-title">
+            <div class="oaf-approval-dock__head">
+              <span class="oaf-run-status" data-status="waiting"><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span>Needs you</span>
+              <span class="oaf-elapsed oaf-text-caption">16 s</span>
+            </div>
+            <h3 class="oaf-approval-dock__title oaf-text-ui" id="cat-ap-title">Email the summary to team@acme.com?</h3>
+            <p class="oaf-approval-dock__effect">External effect: a real email will reach 14 people.</p>
+            <details class="oaf-approval-dock__details">
+              <summary><span class="oaf-icon" data-icon="chevron-right" aria-hidden="true"></span>See the email and add a comment</summary>
+              <div class="oaf-approval-dock__body">
+                <div class="oaf-field">
+                  <label class="oaf-label" for="ap-c">Comment <span class="oaf-label__opt">(optional)</span></label>
+                  <input class="oaf-input" id="ap-c" placeholder="E.g. headlines only">
+                </div>
+              </div>
+            </details>
+            <div class="oaf-approval-dock__actions">
+              <button class="oaf-btn oaf-btn--primary" type="button"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span>Approve and send</button>
+              <button class="oaf-btn oaf-btn--secondary" type="button">Reject</button>
+            </div>
+          </section>
+          <form class="oaf-composer" aria-label="Message Daily news, approval pending">
+            <label class="oaf-sr-only" for="c4">Message</label>
+            <textarea class="oaf-composer__input" id="c4" rows="2" placeholder="Write a message…"></textarea>
+            <div class="oaf-composer__bar">
+              <span class="oaf-composer__context">Published v3</span>
+              <button class="oaf-btn oaf-btn--icon oaf-btn--sm oaf-composer__send" type="submit" aria-label="Send" aria-disabled="true" aria-describedby="c4-why"><span class="oaf-icon" data-icon="arrow-up" aria-hidden="true"></span></button>
+              <span class="oaf-sr-only" id="c4-why">Write a message to send it.</span>
+            </div>
+          </form>
+        </div>
+
+        <!-- v1.8 (team decision, proposal §9 #8): the assistant ALWAYS asks before publishing; with external-effect tools
+             the card lists them, one line each -->
+        <section class="oaf-approval-dock" aria-labelledby="cat-ap2-title">
+          <div class="oaf-approval-dock__head">
+            <span class="oaf-run-status" data-status="waiting"><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span>Needs you</span>
+            <span class="oaf-elapsed oaf-text-caption">3 s</span>
+          </div>
+          <h3 class="oaf-approval-dock__title oaf-text-ui" id="cat-ap2-title">Publish Daily news as version 4?</h3>
+          <p class="oaf-approval-dock__effect">Others in Acme will use it, and its schedules and webhooks turn on. Once published it:</p>
+          <ul class="oaf-approval-dock__effects">
+            <li><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span><span>Will be able to send email as Acme mail <span class="oaf-muted">(asks each time)</span></span></li>
+          </ul>
+          <div class="oaf-approval-dock__actions">
+            <button class="oaf-btn oaf-btn--primary" type="button"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span>Approve and publish</button>
+            <button class="oaf-btn oaf-btn--secondary" type="button">Reject</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================ ANSWER -->
+  <section class="cat-section" id="respuesta" aria-labelledby="h-ans">
+    <header><h2 class="oaf-h2" id="h-ans">Message and markdown answer</h2><p class="oaf-muted">The answer is the star: no bubble, reading width. Footer: duration · tokens · Copy · Try again · Details.</p></header>
+    <div class="cat-pair">
+      <div class="oaf-conversation">
+        <p class="oaf-msg-user">give me today’s news</p>
+        <span class="oaf-msg-user__meta"><span class="oaf-sr-only">Sent by </span>You · 10:32 AM</span>
+        <article class="oaf-answer" aria-label="Answer from Daily news">
+          <div class="oaf-markdown">
+            <h2>Tech · Saturday, December 12</h2>
+            <p>Five stories from the last 24 hours, from 11 sources. What matters most to <strong>Acme</strong> comes first.</p>
+            <ol>
+              <li><strong>AI regulation.</strong> The European Commission publishes the code of practice for general-purpose models. The transparency obligations will apply from August 2027. <a href="#">Source<span class="oaf-sr-only">: AI regulation</span></a></li>
+              <li><strong>Cybersecurity.</strong> A flaw in home routers from several makers is being actively exploited; response teams recommend updating the firmware today. <a href="#">Source<span class="oaf-sr-only">: Cybersecurity</span></a></li>
+              <li><strong>Semiconductors.</strong> A European foundry starts trial production at 2&nbsp;nm, with commercial volume expected in 2028. <a href="#">Source<span class="oaf-sr-only">: Semiconductors</span></a></li>
+              <li><strong>Mobile.</strong> 6,500&nbsp;mAh silicon-carbon batteries, so far reserved for high-end phones, reach the mid-range. <a href="#">Source<span class="oaf-sr-only">: Mobile</span></a></li>
+              <li><strong>Investment.</strong> A Barcelona startup building customer-service agents closes a €40&nbsp;million round. <a href="#">Source<span class="oaf-sr-only">: Investment</span></a></li>
+            </ol>
+            <h3>Why it matters</h3>
+            <table>
+              <thead><tr><th>Topic</th><th>Impact for Acme</th><th>Sources</th></tr></thead>
+              <tbody>
+                <tr><td>AI regulation</td><td>Review the published agents before 2027</td><td>4</td></tr>
+                <tr><td>Cybersecurity</td><td>Tell remote workers</td><td>3</td></tr>
+                <tr><td>Semiconductors</td><td>No immediate effect</td><td>2</td></tr>
+              </tbody>
+            </table>
+            <blockquote>Sources checked with <code>web_search</code>. The figures come from the stories themselves and were not checked separately.</blockquote>
+          </div>
+          <div class="oaf-answer__footer">
+            <span class="oaf-num">18 s · 2,140 tokens</span>
+            <button class="oaf-btn oaf-btn--ghost oaf-btn--sm" type="button"><span class="oaf-icon" data-icon="copy" aria-hidden="true"></span>Copy</button>
+            <button class="oaf-btn oaf-btn--ghost oaf-btn--sm" type="button"><span class="oaf-icon" data-icon="retry" aria-hidden="true"></span>Try again</button>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="#">Details</a>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================ ACTIVITY -->
+  <section class="cat-section" id="actividad" aria-labelledby="h-act">
+    <header><h2 class="oaf-h2" id="h-act">Activity list</h2><p class="oaf-muted">A run’s human milestones, in a single list. Internal steps don’t appear; they are in Details.</p></header>
+    <div class="cat-pair">
+      <ol class="oaf-activity">
+        <li class="oaf-activity__item" data-state="done"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span><span class="oaf-activity__label">Starting</span><span class="oaf-activity__time">1.2 s</span></li>
+        <li class="oaf-activity__item" data-state="done"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span><span class="oaf-activity__label">Thinking</span><span class="oaf-activity__time">3.4 s</span></li>
+        <li class="oaf-activity__item" data-state="done"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span><span class="oaf-activity__label">Used <code class="oaf-mono">files.list</code></span><span class="oaf-activity__time">0.8 s</span></li>
+        <li class="oaf-activity__item" data-state="current"><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span><span class="oaf-activity__label">Using <code class="oaf-mono">web_search</code>…</span><span class="oaf-activity__time">2 s</span></li>
+        <li class="oaf-activity__item" data-state="pending"><span class="oaf-icon" data-icon="dot-empty" aria-hidden="true"></span><span class="oaf-activity__label">Answer</span></li>
+      </ol>
+      <ol class="oaf-activity">
+        <li class="oaf-activity__item" data-state="done"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span><span class="oaf-activity__label">Starting</span><span class="oaf-activity__time">1.1 s</span></li>
+        <li class="oaf-activity__item" data-state="failed"><span class="oaf-icon" data-icon="circle-x" aria-hidden="true"></span><span class="oaf-activity__label">Model call · no response</span><span class="oaf-activity__time">3.0 s</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- ================================================================ BANNER -->
+  <section class="cat-section" id="banner" aria-labelledby="h-ban">
+    <header><h2 class="oaf-h2" id="h-ban">Banner</h2><p class="oaf-muted">A situation that affects the whole surface and asks for a decision. <code class="oaf-mono">role="alert"</code> only for what blocks; everything else <code class="oaf-mono">role="status"</code>.</p></header>
+    <div class="cat-pair">
+      <div class="oaf-stack" data-gap="sm">
+        <div class="oaf-banner" data-tone="info" role="status">
+          <span class="oaf-icon" data-icon="info" aria-hidden="true"></span>
+          <div class="oaf-banner__body"><p>This agent doesn’t remember earlier messages: each message stands on its own.</p></div>
+        </div>
+        <div class="oaf-banner" data-tone="warning" role="status">
+          <span class="oaf-icon" data-icon="cloud-off" aria-hidden="true"></span>
+          <div class="oaf-banner__body">
+            <p class="oaf-banner__title">Offline</p>
+            <p>Your changes are kept in this browser and will be sent when you’re back online.</p>
+          </div>
+        </div>
+        <div class="oaf-banner" data-tone="danger" role="alert">
+          <span class="oaf-icon" data-icon="lock" aria-hidden="true"></span>
+          <div class="oaf-banner__body">
+            <p class="oaf-banner__title">Ana is editing this agent</p>
+            <p>Your changes since 10:32 AM were not saved.</p>
+            <div class="oaf-banner__actions"><button class="oaf-btn oaf-btn--secondary oaf-btn--sm" type="button"><span class="oaf-icon" data-icon="copy" aria-hidden="true"></span>Copy my changes</button></div>
+          </div>
+        </div>
+        <div class="oaf-banner" data-tone="warning" role="alert">
+          <span class="oaf-icon" data-icon="alert" aria-hidden="true"></span>
+          <div class="oaf-banner__body">
+            <p class="oaf-banner__title">Someone changed this draft at the same time as you</p>
+            <p>Autosave is paused so their changes aren’t overwritten.</p>
+            <div class="oaf-banner__actions">
+              <button class="oaf-btn oaf-btn--secondary oaf-btn--sm" type="button">View changes</button>
+              <button class="oaf-btn oaf-btn--secondary oaf-btn--sm" type="button">Keep mine</button>
+              <button class="oaf-btn oaf-btn--ghost oaf-btn--sm" type="button">Use theirs</button>
+            </div>
+          </div>
+        </div>
+        <div class="oaf-banner" data-tone="success" role="status" data-dismissible>
+          <span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>
+          <div class="oaf-banner__body"><p>Provider connected. New agents will use <strong>gpt-x</strong>.</p></div>
+          <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm" type="button" aria-label="Dismiss" data-dismiss><span class="oaf-icon" data-icon="x" aria-hidden="true"></span></button>
+        </div>
+        <div class="oaf-banner" role="status">
+          <span class="oaf-icon" data-icon="model" aria-hidden="true"></span>
+          <div class="oaf-banner__body"><p>No model is available. <a class="oaf-link" href="#">Connect a provider</a> to try agents.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================ LISTS AND EMPTY -->
+  <section class="cat-section" id="listas" aria-labelledby="h-list">
+    <header><h2 class="oaf-h2" id="h-list">List, details, empty and steps</h2><p class="oaf-muted">The whole row opens the item (a link with a unique name); the row’s buttons sit on top.</p></header>
+    <div class="cat-pair">
+      <ul class="oaf-list" aria-label="Agents">
+        <li class="oaf-list__row">
+          <span class="oaf-avatar" aria-hidden="true"><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span></span>
+          <div class="oaf-list__main">
+            <a class="oaf-list__title" href="#" aria-label="Open Daily news">Daily news</a>
+            <p class="oaf-list__meta"><span>Summarizes the tech news every morning</span></p>
+          </div>
+          <div class="oaf-list__side">
+            <span class="oaf-badge" data-tone="success"><span class="oaf-icon" data-icon="dot" aria-hidden="true"></span>Published v3</span>
+            <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm" type="button" aria-label="More actions for Daily news"><span class="oaf-icon" data-icon="more" aria-hidden="true"></span></button>
+          </div>
+        </li>
+        <li class="oaf-list__row">
+          <span class="oaf-avatar" aria-hidden="true"><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span></span>
+          <div class="oaf-list__main">
+            <a class="oaf-list__title" href="#" aria-label="Open Email replies">Email replies</a>
+            <p class="oaf-list__meta"><span>Edited 5 min ago</span></p>
+          </div>
+          <div class="oaf-list__side">
+            <span class="oaf-badge"><span class="oaf-icon" data-icon="dot-empty" aria-hidden="true"></span>Draft</span>
+            <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm" type="button" aria-label="More actions for Email replies"><span class="oaf-icon" data-icon="more" aria-hidden="true"></span></button>
+          </div>
+        </li>
+      </ul>
+      <dl class="oaf-dl">
+        <dt>Agent</dt><dd>Daily news · Published v3</dd>
+        <dt>Duration</dt><dd>18 s</dd>
+        <dt>Usage</dt><dd>2,140 tokens</dd>
+        <dt>ID</dt><dd><code class="oaf-mono">run_01HZX4</code></dd>
+      </dl>
+      <div class="oaf-empty">
+        <span class="oaf-icon oaf-icon--md" data-icon="agent" aria-hidden="true"></span>
+        <h3 class="oaf-h2">You don’t have any agents yet</h3>
+        <p class="oaf-empty__text">Describe what you want it to do and the assistant builds it with you.</p>
+        <button class="oaf-btn oaf-btn--primary" type="button"><span class="oaf-icon" data-icon="plus" aria-hidden="true"></span>New agent</button>
+      </div>
+      <ol class="oaf-steps" aria-label="First use">
+        <li class="oaf-steps__item" data-state="done">1 · Provider</li>
+        <li class="oaf-steps__item" aria-current="step">2 · Model</li>
+        <li class="oaf-steps__item">3 · First agent</li>
+      </ol>
+      <details class="oaf-disclosure" open>
+        <summary><span class="oaf-icon" data-icon="chevron-right" aria-hidden="true"></span>More options</summary>
+        <div class="oaf-disclosure__body"><p class="oaf-muted">Tools, knowledge and limits.</p></div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ================================================================ PAGE LAYOUTS -->
+  <section class="cat-section" id="layouts" aria-labelledby="h-layouts">
+    <header><h2 class="oaf-h2" id="h-layouts">Page layouts and header</h2><p class="oaf-muted">Three layouts, one shared left edge (sidebar + gutter); only the maximum width changes. There is a single header: title with status badge, one metadata line, actions, and the ⋯ menu always to the right of the title. At 390 px the actions drop to their own row and the metadata line wraps without orphan “·”.</p></header>
+    <div class="cat-pair">
+      <dl class="oaf-dl">
+        <dt><code class="oaf-mono">oaf-page--form</code></dt><dd>640 px (<code class="oaf-mono">--oaf-layout-form</code>) · one-screen forms and steps: Blank, First use</dd>
+        <dt><code class="oaf-mono">oaf-page--content</code></dt><dd>760 px (<code class="oaf-mono">--oaf-layout-content</code>, default) · lists, conversation, run: Agents, Use, Run. The page actions stay next to the column.</dd>
+        <dt><code class="oaf-mono">oaf-page--split</code></dt><dd>1280 px (<code class="oaf-mono">--oaf-layout-split</code>) · editor + panel with <code class="oaf-mono">oaf-split</code>: Edit, Build with the assistant, Anatomy</dd>
+      </dl>
+    </div>
+  </section>
+
+  <!-- ================================================================ SHELL -->
+  <section class="cat-section" id="shell" aria-labelledby="h-shell">
+    <header><h2 class="oaf-h2" id="h-shell">App shell and page header</h2><p class="oaf-muted">Full template in <a class="oaf-link" href="_shell.html">_shell.html</a> (<a class="oaf-link" href="_shell.html?theme=light">light</a>, <a class="oaf-link" href="_shell.html?state=loading">loading</a>). Below 960 px the sidebar becomes a drawer.</p></header>
+    <div class="cat-shell"><iframe src="_shell.html?chrome=0" title="Shell preview"></iframe></div>
+  </section>
+
+  <!-- ================================================================ DRAWER, RAIL, IMMERSIVE (builder-steps round) -->
+  <section class="cat-section" id="cajon" aria-labelledby="h-drawer">
+    <header><h2 class="oaf-h2" id="h-drawer">Drawer, rail and immersive</h2><p class="oaf-muted">No top bar. <code class="oaf-mono">data-shell</code>: <strong>expanded</strong> (default) · <strong>rail</strong> (icons with tooltips; default on two-area screens: editor, builder) · <strong>immersive</strong> (one component fills the view, like the diagram: no drawer, only the <strong>Menu ribbon</strong>, v1.13: <code class="oaf-mono">.oaf-shell-ribbon</code>, a tab on the left edge with the word “Menu”, level with the drawer’s × and with the right panel’s ribbon, <code class="oaf-mono">--oaf-shell-ribbon-top</code>; it travels with the drawer, <a class="oaf-link" href="agent-diagram.html?nav=open">see it open</a>). Below 1024 px and in immersive the drawer is a modal: <code class="oaf-mono">aria-expanded</code> + <code class="oaf-mono">aria-controls</code>, trapped focus, inert background, Esc and the scrim close it, focus returns to the button (the ribbon).</p></header>
+    <div class="cat-shells">
+      <div class="cat-item"><span class="cat-cap">expanded</span><div class="cat-shell"><iframe src="_shell.html?chrome=0&amp;shell=expanded" title="Shell with the drawer open"></iframe></div></div>
+      <div class="cat-item"><span class="cat-cap">rail</span><div class="cat-shell"><iframe src="_shell.html?chrome=0&amp;shell=rail" title="Shell with the rail"></iframe></div></div>
+      <div class="cat-item"><span class="cat-cap">immersive</span><div class="cat-shell"><iframe src="_shell.html?chrome=0&amp;shell=immersive" title="Immersive shell"></iframe></div></div>
+      <div class="cat-item"><span class="cat-cap">immersive · drawer open</span><div class="cat-shell"><iframe src="_shell.html?chrome=0&amp;shell=immersive&amp;nav=open" title="Immersive shell with the drawer open"></iframe></div></div>
+    </div>
+  </section>
+
+  <!-- ================================================================ ASSISTANT STEPS (builder-steps round) -->
+  <section class="cat-section" id="pasos" aria-labelledby="h-steps">
+    <header><h2 class="oaf-h2" id="h-steps">Assistant steps: last step and the Steps tab</h2><p class="oaf-muted">While the assistant builds, the Assistant tab shows <strong>only the last step done</strong> on one line: status icon, text, time and “N steps”. It is a button (<code class="oaf-mono">aria-controls</code> the Steps tab panel; no <code class="oaf-mono">aria-haspopup</code>: nothing pops up) that opens the <strong>Steps</strong> tab of the builder’s panel, focused on its title: each step with its status (icon + word), what changed, time, and a link to its node on the diagram, which stays in view beside the panel (oaf-ui#101, decision 20: never a modal). In the app the assistant’s changes follow the steps, each with Undo. See it <a class="oaf-link" href="builder.html">in the builder</a> (the last-step line, or Alt+Shift+S).</p></header>
+    <div class="cat-pair">
+      <div class="cat-item"><span class="cat-cap">.oaf-last-step · data-status="done"</span>
+        <button class="oaf-last-step" type="button" data-status="done" aria-controls="cat-steps-panel">
+          <span class="oaf-last-step__status"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span></span>
+          <span class="oaf-last-step__text"><span class="oaf-sr-only">Last step done: </span>Tool added: <code class="oaf-mono">web_search</code></span>
+          <span class="oaf-last-step__time">10:29 AM</span>
+          <span class="oaf-last-step__count">3 steps<span class="oaf-sr-only">. Show all in Steps</span><span class="oaf-icon" data-icon="chevron-right" aria-hidden="true"></span></span>
+        </button>
+      </div>
+      <div class="cat-item"><span class="cat-cap">.oaf-last-step · data-status="failed"</span>
+        <button class="oaf-last-step" type="button" data-status="failed" aria-controls="cat-steps-panel">
+          <span class="oaf-last-step__status"><span class="oaf-icon" data-icon="circle-x" aria-hidden="true"></span></span>
+          <span class="oaf-last-step__text"><span class="oaf-sr-only">Last step, failed: </span>Couldn’t add <code class="oaf-mono">email.send</code></span>
+          <span class="oaf-last-step__time">10:30 AM</span>
+          <span class="oaf-last-step__count">4 steps<span class="oaf-sr-only">. Show all in Steps</span><span class="oaf-icon" data-icon="chevron-right" aria-hidden="true"></span></span>
+        </button>
+      </div>
+      <div class="cat-item"><span class="cat-cap">.oaf-step-history, the Steps tab of the builder’s panel</span>
+        <section id="cat-steps-panel" aria-labelledby="cat-sh-steps">
+          <h3 class="oaf-h3" id="cat-sh-steps">What the assistant did</h3>
+          <ol class="oaf-step-history" aria-label="Assistant steps">
+            <li class="oaf-step-history__item" data-status="done"><span class="oaf-step-history__icon"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span></span><div class="oaf-step-history__main"><p class="oaf-step-history__title">Instructions: 5 rules</p><p class="oaf-step-history__note">5 stories, two sentences each, with the source.</p><p class="oaf-step-history__meta"><span>Done</span><a class="oaf-link" href="#">Show on diagram<span class="oaf-sr-only">: Instructions</span></a></p></div><span class="oaf-step-history__time">10:29 AM</span></li>
+            <li class="oaf-step-history__item" data-status="running"><span class="oaf-step-history__icon"><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span></span><div class="oaf-step-history__main"><p class="oaf-step-history__title">Adding <code class="oaf-mono">web_search</code>…</p><p class="oaf-step-history__meta"><span>Working</span><a class="oaf-link" href="#">Show on diagram<span class="oaf-sr-only">: web_search</span></a></p></div><span class="oaf-step-history__time">now</span></li>
+            <li class="oaf-step-history__item" data-status="waiting"><span class="oaf-step-history__icon"><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span></span><div class="oaf-step-history__main"><p class="oaf-step-history__title">Publish as version 1</p><p class="oaf-step-history__meta"><span>Needs you</span><a class="oaf-link" href="#">Answer</a></p></div><span class="oaf-step-history__time">10:31 AM</span></li>
+            <li class="oaf-step-history__item" data-status="failed"><span class="oaf-step-history__icon"><span class="oaf-icon" data-icon="circle-x" aria-hidden="true"></span></span><div class="oaf-step-history__main"><p class="oaf-step-history__title">Couldn’t add <code class="oaf-mono">email.send</code></p><p class="oaf-step-history__note">The team@acme.com account no longer gives OAF access.</p><p class="oaf-step-history__meta"><span>Failed</span></p></div><span class="oaf-step-history__time">10:30 AM</span></li>
+          </ol>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================ CANVAS (v1.5): compact diagram + chat drawer -->
+  <section class="cat-section" id="lienzo" aria-labelledby="h-canvas">
+    <header><h2 class="oaf-h2" id="h-canvas">Canvas: compact diagram, its edges and the right panel (v1.5, v1.9, v1.11, v1.12, v1.13)</h2><p class="oaf-muted"><strong>Edges (v1.9):</strong> SVG paths, left to right, each ending in an arrowhead on the next node’s border, bending at a bus in the middle of a wider gap (<code class="oaf-mono">--oaf-diagram-link-gap</code> 64 px, 48 next to the container, 32 at 960–1279 px): inputs → agent → capabilities, and (v1.10) agent → output, which leaves the agent level with its name and goes around the capabilities column, over its title (capabilities only connect to the agent). Pointing at, focusing or choosing a node makes its edges flow slowly in the data direction while the others step back (v1.10: a node the page state marks as selected keeps its look, its edges stay still); a run draws the edges it took in step order and leaves the failed one red and still; idle edges never move; the flow pauses in a hidden tab and is a static stroke under reduced motion. Tokens <code class="oaf-mono">--oaf-diagram-edge-*</code>. The selected node keeps the selected look in Edit too (<code class="oaf-mono">aria-current="true"</code> on its link while its field or details show). <strong>Compact diagram:</strong> each node takes only the width its content needs, between 160 and 264 px (Agent, 304 px), and the text wraps at the maximum. Each column is as wide as its widest node and all its nodes take that width, so the connector stays straight; the diagram is centred on the canvas and always runs left to right, also next to a panel. <strong>The right panel</strong> (<code class="oaf-mono">.oaf-dock--drawer</code>): v1.11, the ONLY panel of the agent page, with tabs <strong>Chat · Edit · Runs · Versions</strong> (<code class="oaf-mono">.oaf-dock__tabs</code>, a real tablist: arrow keys, Home and End, roving tabindex; Alt+Shift+C / E / R / V open the panel on a tab). Every tab stays mounted and keeps its state; a tab’s drill-ins (a run, a node’s details) are its own <code class="oaf-mono">.oaf-dock__view</code>s with a back button. Chat replaces Use and Try draft: editors pick “Published v3 | Draft” at its top (remembered, never switched by itself; the Draft composer says “To: Draft” and has the border <code class="oaf-mono">--oaf-composer-border-draft</code>). A node opens Edit on its own field and stays selected (<a class="oaf-link" href="agent-diagram.html?state=node-selected">see</a>); for use-only viewers it opens its read-only details inside Chat (<a class="oaf-link" href="agent-diagram.html?state=viewer-node">see</a>); viewers have only Chat and Runs. × or Esc close the whole panel from any tab; focus returns to the node or the ribbon, which is named after the last tab and reopens it. It slides in from the right edge, moving left, and leaves moving right; narrow (440 px, icon + label tabs) or wide (640 px); 960–1279 px, 336 px with icon-only tabs (tooltip + accessible name). <strong>v1.12 (team decision, the panel variant):</strong> entering an agent, it is OPEN (Chat; Edit or Assistant where the page says so), and its head is the page header (<code class="oaf-mono">.oaf-dock__identity</code>): v1.13, row 1 the h1 (the agent’s name, at most two lines with an ellipsis, the full name in its title; <a class="oaf-link" href="agent-diagram.html?state=long-name">long name</a>), the status and version badges, ⋯, wide and ×; row 2, only with a draft, the save state and Publish (the one primary, when there is something to publish); then the tabs. No chip and no <code class="oaf-mono">?variant=</code>: on the canvas only the Menu ribbon, “View as list” and, while the panel is closed, its ribbon (v1.13: at the top of the right edge, where the × was), which keeps the essential state as flags (icon + word: “Unpublished”, “Needs you”, “1 problem”; icon-only at 960–1279, the words in its name). Not modal. Below 600 px it is a bottom sheet with the same tabs, rising from the bottom; closed, it stays as a peek (name, status, Publish, ⋯, expand), and entering an agent starts there. The builder uses the same panel with Assistant · Edit. One panel at a time: <a class="oaf-link" href="agent-use.html?state=working">Chat</a> · <a class="oaf-link" href="agent-use.html?state=working&amp;drawer=closed">closed</a> · <a class="oaf-link" href="agent-use.html?state=done&amp;drawer=wide">wide</a> · <a class="oaf-link" href="agent-edit.html?state=try">Chat on Draft</a> · <a class="oaf-link" href="builder.html">assistant</a>.</p></header>
+    <div class="cat-pair cat-pair--stack">
+      <div class="cat-item"><span class="cat-cap">.oaf-diagram · fit-content(node-width-max) columns, centred</span>
+        <section class="oaf-diagram" aria-label="Sample diagram, compact">
+          <ol class="oaf-diagram__stages">
+            <li class="oaf-diagram__stage"><h3 class="oaf-diagram__stage-title">Inputs <span class="oaf-diagram__stage-count">2</span></h3><ol class="oaf-diagram__nodes"><li class="oaf-diagram__slot"><div class="oaf-diagram__node"><span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="conversation" aria-hidden="true"></span></span><span class="oaf-diagram__body"><span class="oaf-diagram__open">Conversation</span><span class="oaf-diagram__kind">Always available</span></span></div></li><li class="oaf-diagram__slot"><div class="oaf-diagram__node"><span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="clock" aria-hidden="true"></span></span><span class="oaf-diagram__body"><span class="oaf-diagram__open">Every day at 8:00 AM</span><span class="oaf-diagram__kind">Schedule · Europe/Madrid</span></span></div></li></ol></li>
+            <li class="oaf-diagram__stage"><h3 class="oaf-diagram__stage-title">Agent <span class="oaf-diagram__stage-count"></span></h3><ol class="oaf-diagram__nodes"><li class="oaf-diagram__slot"><div class="oaf-diagram__node"><span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span></span><span class="oaf-diagram__body"><span class="oaf-diagram__open">Daily news</span><span class="oaf-diagram__kind">Agent · gpt-x</span></span></div></li></ol></li>
+            <li class="oaf-diagram__stage"><h3 class="oaf-diagram__stage-title">Capabilities <span class="oaf-diagram__stage-count">1</span></h3><ol class="oaf-diagram__nodes"><li class="oaf-diagram__slot"><div class="oaf-diagram__node"><span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="tool" aria-hidden="true"></span></span><span class="oaf-diagram__body"><span class="oaf-diagram__open">web_search</span><span class="oaf-diagram__kind">Tool · read-only</span></span></div></li></ol></li>
+            <li class="oaf-diagram__stage"><h3 class="oaf-diagram__stage-title">Output <span class="oaf-diagram__stage-count">1</span></h3><ol class="oaf-diagram__nodes"><li class="oaf-diagram__slot"><div class="oaf-diagram__node"><span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="file-text" aria-hidden="true"></span></span><span class="oaf-diagram__body"><span class="oaf-diagram__open">Formatted text</span><span class="oaf-diagram__kind">Format · markdown, which wraps at the node’s maximum width</span></span></div></li></ol></li>
+          </ol>
+        </section>
+      </div>
+      <div class="cat-item"><span class="cat-cap">v1.9 · edges (v1.10: capabilities connect only to the agent; the output edge leaves the agent and goes around the capabilities column): a node the page marks as selected (here <code class="oaf-mono">web_search</code>) keeps the selected look and its edges stay still. Point at or focus a node and its edges carry the moving flow (<code class="oaf-mono">data-edge="active"</code>) while the rest step back (<code class="oaf-mono">dim</code>); <code class="oaf-mono">web_search</code> lights only agent → web_search, the output only agent → output. Only a person or a run moves a line. Reduced motion: a static 2 px stroke</span>
+        <section class="oaf-diagram" aria-label="Sample diagram, web_search selected">
+          <p class="oaf-sr-only">Read it left to right: inputs, agent, capabilities and output.</p>
+          <ol class="oaf-diagram__stages">
+            <li class="oaf-diagram__stage"><h3 class="oaf-diagram__stage-title">Inputs <span class="oaf-diagram__stage-count">2</span></h3><ol class="oaf-diagram__nodes"><li class="oaf-diagram__slot" data-node="conv"><div class="oaf-diagram__node"><span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="conversation" aria-hidden="true"></span></span><span class="oaf-diagram__body"><span class="oaf-diagram__open">Conversation</span><span class="oaf-diagram__kind">In Use</span></span></div></li><li class="oaf-diagram__slot" data-node="sched"><div class="oaf-diagram__node"><span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="clock" aria-hidden="true"></span></span><span class="oaf-diagram__body"><span class="oaf-diagram__open">Every day at 8:00 AM</span><span class="oaf-diagram__kind">Schedule</span></span></div></li></ol></li>
+            <li class="oaf-diagram__stage"><h3 class="oaf-diagram__stage-title">Agent <span class="oaf-diagram__stage-count"></span></h3><ol class="oaf-diagram__nodes"><li class="oaf-diagram__slot" data-node="agent"><div class="oaf-diagram__node"><span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span></span><span class="oaf-diagram__body"><span class="oaf-diagram__open">Daily news</span><span class="oaf-diagram__kind">Agent</span></span></div></li></ol></li>
+            <li class="oaf-diagram__stage"><h3 class="oaf-diagram__stage-title">Capabilities <span class="oaf-diagram__stage-count">2</span></h3><ol class="oaf-diagram__nodes"><li class="oaf-diagram__slot" data-node="search"><div class="oaf-diagram__node" data-status="selected"><span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="tool" aria-hidden="true"></span></span><span class="oaf-diagram__body"><span class="oaf-diagram__open">web_search</span><span class="oaf-diagram__kind">Tool · read-only</span></span></div></li><li class="oaf-diagram__slot" data-node="email"><div class="oaf-diagram__node"><span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="mail" aria-hidden="true"></span></span><span class="oaf-diagram__body"><span class="oaf-diagram__open">email.send</span><span class="oaf-diagram__kind">Tool · sends email</span></span></div></li></ol></li>
+            <li class="oaf-diagram__stage"><h3 class="oaf-diagram__stage-title">Output <span class="oaf-diagram__stage-count">1</span></h3><ol class="oaf-diagram__nodes"><li class="oaf-diagram__slot" data-node="format"><div class="oaf-diagram__node"><span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="file-text" aria-hidden="true"></span></span><span class="oaf-diagram__body"><span class="oaf-diagram__open">Formatted text</span><span class="oaf-diagram__kind">Format · markdown</span></span></div></li></ol></li>
+          </ol>
+        </section>
+      </div>
+      <div class="cat-item"><span class="cat-cap">v1.9 · edges: the path of a run (<code class="oaf-mono">data-flow="sched&gt;agent,agent&gt;search,agent&gt;email!"</code>): taken edges in the accent, in step order (they draw themselves when the run reaches them; <code class="oaf-mono">*</code> = the run is on it now, moving flow), the edge into the failed node in red without motion, the rest step back. An arrowhead ends every edge</span>
+        <section class="oaf-diagram" aria-label="Sample diagram, a run that failed at email.send" data-flow="sched>agent,agent>search,agent>email!">
+          <p class="oaf-sr-only">Read it left to right: inputs, agent, capabilities and output.</p>
+          <ol class="oaf-diagram__stages">
+            <li class="oaf-diagram__stage"><h3 class="oaf-diagram__stage-title">Inputs <span class="oaf-diagram__stage-count">2</span></h3><ol class="oaf-diagram__nodes"><li class="oaf-diagram__slot" data-node="conv"><div class="oaf-diagram__node" data-status="unused"><span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="conversation" aria-hidden="true"></span></span><span class="oaf-diagram__body"><span class="oaf-diagram__open">Conversation</span><span class="oaf-diagram__kind">In Use</span></span></div></li><li class="oaf-diagram__slot" data-node="sched"><div class="oaf-diagram__node" data-status="succeeded"><span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="clock" aria-hidden="true"></span></span><span class="oaf-diagram__body"><span class="oaf-diagram__open">Every day at 8:00 AM</span><span class="oaf-diagram__kind">Schedule</span></span></div></li></ol></li>
+            <li class="oaf-diagram__stage"><h3 class="oaf-diagram__stage-title">Agent <span class="oaf-diagram__stage-count"></span></h3><ol class="oaf-diagram__nodes"><li class="oaf-diagram__slot" data-node="agent"><div class="oaf-diagram__node" data-status="succeeded"><span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span></span><span class="oaf-diagram__body"><span class="oaf-diagram__open">Daily news</span><span class="oaf-diagram__kind">Agent</span></span></div></li></ol></li>
+            <li class="oaf-diagram__stage"><h3 class="oaf-diagram__stage-title">Capabilities <span class="oaf-diagram__stage-count">2</span></h3><ol class="oaf-diagram__nodes"><li class="oaf-diagram__slot" data-node="search"><div class="oaf-diagram__node" data-status="succeeded"><span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="tool" aria-hidden="true"></span></span><span class="oaf-diagram__body"><span class="oaf-diagram__open">web_search</span><span class="oaf-diagram__kind">Tool · read-only</span></span></div></li><li class="oaf-diagram__slot" data-node="email"><div class="oaf-diagram__node" data-status="failed"><span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="mail" aria-hidden="true"></span></span><span class="oaf-diagram__body"><span class="oaf-diagram__open">email.send</span><span class="oaf-diagram__kind">Tool · sends email</span></span></div></li></ol></li>
+            <li class="oaf-diagram__stage"><h3 class="oaf-diagram__stage-title">Output <span class="oaf-diagram__stage-count">1</span></h3><ol class="oaf-diagram__nodes"><li class="oaf-diagram__slot" data-node="format"><div class="oaf-diagram__node" data-status="unused"><span class="oaf-diagram__icon"><span class="oaf-icon" data-icon="file-text" aria-hidden="true"></span></span><span class="oaf-diagram__body"><span class="oaf-diagram__open">Formatted text</span><span class="oaf-diagram__kind">Format · markdown</span></span></div></li></ol></li>
+          </ol>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== v1.7 motion ===================== -->
+  <section class="cat-section" id="movimiento" aria-labelledby="h-motion">
+    <header><h2 class="oaf-h2" id="h-motion">Motion (v1.7)</h2><p class="oaf-muted">Every surface that opens animates in and out; exit is slightly faster than enter, and nothing waits for an animation (focus, ARIA and state change at once). Only transform and opacity move: when a panel takes room, the layout changes at once and the diagram <strong>glides</strong> from where it was. With <code class="oaf-mono">prefers-reduced-motion</code> everything is instant. Tokens: <code class="oaf-mono">--oaf-motion-*</code> (TOKENS.md “motion”); rules: PATTERNS.md “Motion”.</p></header>
+    <div class="cat-motion-table">
+      <table class="oaf-table">
+        <caption class="oaf-sr-only">Motion per surface</caption>
+        <thead><tr><th scope="col">Surface</th><th scope="col">Enter</th><th scope="col">Exit</th><th scope="col">Reduced motion</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Menu, popover, select list</th><td>scale from 0.96 + fade, from the trigger side · <span class="oaf-num">160 ms</span> ease-out</td><td>back to the trigger · <span class="oaf-num">120 ms</span> ease-in</td><td>instant</td></tr>
+          <tr><th scope="row">Right container (drawer), side panel</th><td>slide from the right edge + fade · <span class="oaf-num">200 ms</span></td><td>slide out · <span class="oaf-num">140 ms</span>, then the ribbon slides in</td><td>instant</td></tr>
+          <tr><th scope="row">Diagram re-centring, rail ↔ expanded nav</th><td colspan="2">glide (transform from the old place) · <span class="oaf-num">200 ms</span> ease-in-out</td><td>jumps</td></tr>
+          <tr><th scope="row">Sheet, dialog</th><td>rise <span class="oaf-num">8 px</span> + fade (bottom sheet: from the edge) · <span class="oaf-num">200 ms</span></td><td>fall + fade · <span class="oaf-num">140 ms</span>; scrim fades</td><td>instant</td></tr>
+          <tr><th scope="row">Nav drawer (overlay)</th><td>slide in · <span class="oaf-num">200 ms</span>; scrim fades in</td><td>slide out · <span class="oaf-num">140 ms</span></td><td>instant</td></tr>
+          <tr><th scope="row">Tabs and segments</th><td colspan="2">the indicator slides to the new tab · <span class="oaf-num">160 ms</span>; content crossfades · <span class="oaf-num">120 ms</span></td><td>instant</td></tr>
+          <tr><th scope="row">Last-step line</th><td>new step rises in · <span class="oaf-num">120 ms</span></td><td>old step rises out</td><td>instant</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="cat-motion-demo">
+      <div>
+        <h3 class="oaf-h3">Menu</h3>
+        <span class="oaf-menu-anchor">
+          <button class="oaf-btn oaf-btn--secondary" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="cat-motion-menu">Conversations <span class="oaf-icon" data-icon="chevron-down" aria-hidden="true"></span></button>
+          <div class="oaf-menu oaf-menu--start" id="cat-motion-menu" role="menu" aria-label="Conversations" hidden>
+            <button class="oaf-menu__item" role="menuitem" type="button"><span class="oaf-icon" data-icon="plus" aria-hidden="true"></span>New conversation</button>
+            <hr class="oaf-menu__sep">
+            <button class="oaf-menu__item" role="menuitem" type="button">give me today’s news<span class="oaf-menu__hint">10:32 AM</span></button>
+          </div>
+        </span>
+      </div>
+      <div>
+        <h3 class="oaf-h3">Sheet</h3>
+        <button class="oaf-btn oaf-btn--secondary" type="button" data-dialog-open="cat-sheet" aria-haspopup="dialog" aria-controls="cat-sheet" aria-expanded="false">Open a sheet</button>
+      </div>
+      <div>
+        <h3 class="oaf-h3"><label for="cat-motion-select">Select list</label></h3>
+        <span class="oaf-select-wrap"><select class="oaf-select" id="cat-motion-select"><option selected>Default model (gpt-x)</option><option>gpt-x-mini</option></select></span>
+      </div>
+      <div class="cat-motion-tabs">
+        <h3 class="oaf-h3">Segmented tabs</h3>
+        <div class="oaf-segmented" role="tablist" aria-label="Sample">
+          <button class="oaf-segmented__item" type="button" role="tab" id="cat-mt-edit" aria-controls="cat-mp-edit" aria-selected="true" tabindex="0"><span class="oaf-icon" data-icon="pencil" aria-hidden="true"></span>Edit</button>
+          <button class="oaf-segmented__item" type="button" role="tab" id="cat-mt-try" aria-controls="cat-mp-try" aria-selected="false" tabindex="-1"><span class="oaf-icon" data-icon="conversation" aria-hidden="true"></span>Chat</button>
+        </div>
+        <div role="tabpanel" id="cat-mp-edit" aria-labelledby="cat-mt-edit"><p class="oaf-muted">The form. Arrow keys, Home and End move between tabs.</p></div>
+        <div role="tabpanel" id="cat-mp-try" aria-labelledby="cat-mt-try" hidden><p class="oaf-muted">The conversation, kept while you edit.</p></div>
+      </div>
+      <div>
+        <h3 class="oaf-h3">Panel, ribbon and glide</h3>
+        <p class="oaf-muted"><a class="oaf-link" href="agent-edit.html">Open the draft editor</a>, close the panel with × (it leaves to the right, the ribbon arrives moving right) and reopen it from the ribbon (the panel arrives from the right, the ribbon leaves moving left).</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- live sheet for the motion demo (mock.js: data-dialog-open): a form that needs immediate attention, the only kind
+     of modal decision 20 keeps (the step history it used to show is the builder's Steps tab now, oaf-ui#101) -->
+<div class="oaf-scrim" hidden></div>
+<div class="oaf-sheet" id="cat-sheet" role="dialog" aria-modal="true" aria-labelledby="cat-sheet-title" tabindex="-1" hidden>
+  <div class="oaf-sheet__header">
+    <h2 class="oaf-h2" id="cat-sheet-title">New agent</h2>
+    <button class="oaf-btn oaf-btn--ghost oaf-btn--icon" type="button" data-dialog-close aria-label="Close" aria-keyshortcuts="Escape"><span class="oaf-icon" data-icon="x" aria-hidden="true"></span></button>
+  </div>
+  <div class="oaf-sheet__body">
+    <div class="oaf-field">
+      <label class="oaf-label" for="cat-sheet-name">Name <span class="oaf-label__req">(required)</span></label>
+      <input class="oaf-input" id="cat-sheet-name" value="Daily news">
+    </div>
+  </div>
+</div>
+</body>
+</html>

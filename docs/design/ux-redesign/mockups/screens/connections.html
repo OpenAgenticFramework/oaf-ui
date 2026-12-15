@@ -1,0 +1,281 @@
+<!doctype html>
+<!-- V4 · Connections (/connections/*). Proposal §3.2 (no model → a direct link to Connections), §3.6, §4.7 (a capability's
+     account and its problem: "Reconnect"), decision 20 (a connection's settings are a page, not a modal), decision 26
+     (the section-link pattern Settings copies). oaf-ui#124 (audit-views W6, W11, W14, W16). Built from what ships on
+     design/ux-redesign (src/screens/connections/ConnectionsFrame.tsx, Providers.tsx, ProviderForm.tsx, m05/Connections.tsx).
+     Sections (route tabs, each at its address): AI providers · Services · MCP servers · APIs · OAuth apps · Extensions.
+     Rows are list rows that stack on a phone (the table cut "Last tested" at 390 px). One primary per screen: the
+     section's Add; a row's Reconnect is a secondary with the warning icon (it was a second primary per row).
+     A connection's settings open on their own page (/connections/services/:id, another worker; not drawn here).
+     Adding a provider is a short form, so a sheet; removing asks in a dialog.
+     States: providers · services · mcp (empty) · add (Add a provider) · remove (confirm). -->
+<html lang="en" data-theme="dark" data-state="providers">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connections · OAF</title>
+  <meta name="oaf-states" content="providers services mcp add remove">
+  <link rel="stylesheet" href="../tokens/tokens.css">
+  <link rel="stylesheet" href="../components/components.css">
+  <script src="mock.js" defer></script>
+  <style>
+    /* layout only */
+    .v4-section { display: flex; flex-direction: column; gap: var(--oaf-space-stack-md); }
+    .v4-head { display: flex; align-items: center; gap: var(--oaf-space-inline-md); flex-wrap: wrap; }
+    .v4-head > .oaf-btn { margin-inline-start: auto; }
+    /* one row = name + kind | status | last tested | actions */
+    .v4-list { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; }
+    .v4-row {
+      grid-column: 1 / -1;
+      display: grid; align-items: center;
+      grid-template-columns: subgrid;
+      grid-template-areas: "main state when side";
+      gap: var(--oaf-space-stack-xs) var(--oaf-space-inline-lg);
+      padding-block: var(--oaf-space-inset-sm);
+    }
+    .v4-row > .oaf-list__main { grid-area: main; gap: 0; }
+    .v4-state { grid-area: state; display: flex; align-items: center; gap: var(--oaf-space-inline-sm); flex-wrap: wrap; }
+    .v4-when { grid-area: when; }
+    .v4-row > .oaf-list__side { grid-area: side; justify-content: flex-end; }
+    .v4-kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--oaf-space-stack-sm); }
+    @media (max-width: 959px) {
+      .v4-list { grid-template-columns: minmax(0, 1fr) auto auto; }
+      .v4-row { grid-template-areas: "main state side"; }
+      .v4-when { display: none; }
+    }
+    @media (max-width: 599px) {
+      .v4-list { display: block; }
+      .v4-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "main side" "state state"; }
+      .v4-kinds { grid-template-columns: minmax(0, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <a class="oaf-skip-link" href="#main">Skip to content</a>
+
+  <div class="oaf-app" data-shell="expanded">
+    <div class="oaf-shell-float">
+      <button class="oaf-btn oaf-btn--secondary oaf-btn--icon" type="button" data-nav-toggle aria-expanded="false" aria-controls="oaf-drawer" aria-label="Open navigation">
+        <span class="oaf-icon oaf-icon--md" data-icon="menu" aria-hidden="true"></span>
+      </button>
+    </div>
+    <aside class="oaf-sidebar" id="oaf-drawer" aria-label="Main navigation">
+      <div class="oaf-sidebar__head">
+        <a class="oaf-brand" href="agents.html">
+          <span class="oaf-brand__mark" aria-hidden="true">O</span>
+          <span class="oaf-brand__text">OAF<span class="oaf-brand__instance">Acme</span></span>
+        </a>
+        <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-sidebar__toggle" type="button" data-shell-toggle aria-expanded="true" aria-controls="oaf-drawer" aria-label="Collapse navigation">
+          <span class="oaf-icon oaf-icon--md" data-icon="panel-left" aria-hidden="true"></span>
+        </button>
+        <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-sidebar__close" type="button" data-nav-close aria-label="Close navigation">
+          <span class="oaf-icon oaf-icon--md" data-icon="x" aria-hidden="true"></span>
+        </button>
+      </div>
+      <button class="oaf-search-trigger" type="button" aria-keyshortcuts="Meta+K Control+K">
+        <span class="oaf-icon" data-icon="search" aria-hidden="true"></span>
+        <span class="oaf-nav__text">Search</span>
+        <kbd class="oaf-kbd">⌘K</kbd>
+      </button>
+      <!-- "New agent": opens the create modal (builder-steps round); new-agent.html stays its URL -->
+      <a class="oaf-nav__item" href="new-agent.html"><span class="oaf-icon oaf-icon--md" data-icon="plus" aria-hidden="true"></span><span class="oaf-nav__text">New agent</span></a>
+      <nav class="oaf-nav" aria-label="Sections">
+        <a class="oaf-nav__item" href="#"><span class="oaf-icon oaf-icon--md" data-icon="home" aria-hidden="true"></span><span class="oaf-nav__text">Home</span></a>
+        <a class="oaf-nav__item" href="needs-you.html"><span class="oaf-icon oaf-icon--md" data-icon="hand" aria-hidden="true"></span><span class="oaf-nav__text">Needs you</span><span class="oaf-nav__count">2<span class="oaf-sr-only"> pending</span></span></a>
+        <a class="oaf-nav__item" href="agents.html"><span class="oaf-icon oaf-icon--md" data-icon="agent" aria-hidden="true"></span><span class="oaf-nav__text">Agents</span></a>
+        <a class="oaf-nav__item" href="workflows.html"><span class="oaf-icon oaf-icon--md" data-icon="workflow" aria-hidden="true"></span><span class="oaf-nav__text">Workflows</span></a>
+        <a class="oaf-nav__item" href="runs.html"><span class="oaf-icon oaf-icon--md" data-icon="runs" aria-hidden="true"></span><span class="oaf-nav__text">Runs</span></a>
+        <a class="oaf-nav__item" href="connections.html" aria-current="page"><span class="oaf-icon oaf-icon--md" data-icon="connections" aria-hidden="true"></span><span class="oaf-nav__text">Connections</span></a>
+        <!-- FOUNDATION-REQUEST (V5): Templates in the drawer, as the product has it -->
+        <a class="oaf-nav__item" href="templates.html"><span class="oaf-icon oaf-icon--md" data-icon="template" aria-hidden="true"></span><span class="oaf-nav__text">Templates</span></a>
+      </nav>
+      <div class="oaf-sidebar__footer">
+        <a class="oaf-nav__item" href="#"><span class="oaf-icon oaf-icon--md" data-icon="help" aria-hidden="true"></span><span class="oaf-nav__text">Help</span></a>
+        <!-- FOUNDATION-REQUEST (V3, decision 26): People lives only here, beside Settings (admins) -->
+        <a class="oaf-nav__item" href="#"><span class="oaf-icon oaf-icon--md" data-icon="user" aria-hidden="true"></span><span class="oaf-nav__text">People</span></a>
+        <a class="oaf-nav__item" href="settings.html"><span class="oaf-icon oaf-icon--md" data-icon="settings" aria-hidden="true"></span><span class="oaf-nav__text">Settings</span></a>
+        <span class="oaf-menu-anchor">
+          <button class="oaf-nav__item oaf-nav__item--user" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="oaf-user-menu">
+            <span class="oaf-avatar" aria-hidden="true">AP</span><span class="oaf-nav__text">Ana Pérez<span class="oaf-sr-only">, your account</span></span>
+            <span class="oaf-icon" data-icon="more" aria-hidden="true"></span>
+          </button>
+          <div class="oaf-menu oaf-menu--up" id="oaf-user-menu" role="menu" aria-label="Your account" hidden>
+            <button class="oaf-menu__item" role="menuitemcheckbox" aria-checked="true" type="button" data-theme-toggle><span class="oaf-icon" data-icon="moon" aria-hidden="true"></span>Dark theme<span class="oaf-menu__hint" aria-hidden="true">Yes</span></button>
+            <button class="oaf-menu__item" role="menuitemcheckbox" aria-checked="false" type="button" data-level-toggle><span class="oaf-icon" data-icon="code" aria-hidden="true"></span>Technical details<span class="oaf-menu__hint" aria-hidden="true">No</span></button>
+            <!-- FOUNDATION-REQUEST (V3, decision 26): the language lives only here (removed from the Account page) -->
+            <button class="oaf-menu__item" role="menuitem" type="button"><span class="oaf-icon" data-icon="conversation" aria-hidden="true"></span>Language<span class="oaf-menu__hint">English</span></button>
+            <a class="oaf-menu__item" role="menuitem" href="#"><span class="oaf-icon" data-icon="user" aria-hidden="true"></span>Profile</a>
+            <hr class="oaf-menu__sep">
+            <button class="oaf-menu__item" role="menuitem" type="button"><span class="oaf-icon" data-icon="log-out" aria-hidden="true"></span>Sign out</button>
+          </div>
+        </span>
+      </div>
+    </aside>
+
+    <div class="oaf-main">
+      <main id="main" class="oaf-page oaf-page--list" tabindex="-1">
+        <header class="oaf-page-header">
+          <div class="oaf-page-header__row">
+            <div class="oaf-page-header__title">
+              <h1 class="oaf-h1">Connections</h1>
+              <p class="oaf-page-header__meta"><span>What Acme’s agents and workflows can reach</span><span>Keys stay in the vault</span></p>
+            </div>
+          </div>
+          <nav class="oaf-tabs" aria-label="Connections sections">
+            <a class="oaf-tab" href="connections.html?state=providers" aria-current="page" data-states="providers add remove" hidden>AI providers</a>
+            <a class="oaf-tab" href="connections.html?state=providers" data-states="-providers -add -remove">AI providers</a>
+            <a class="oaf-tab" href="connections.html?state=services" aria-current="page" data-states="services" hidden>Services</a>
+            <a class="oaf-tab" href="connections.html?state=services" data-states="-services">Services</a>
+            <a class="oaf-tab" href="connections.html?state=mcp" aria-current="page" data-states="mcp" hidden>MCP servers</a>
+            <a class="oaf-tab" href="connections.html?state=mcp" data-states="-mcp">MCP servers</a>
+            <a class="oaf-tab" href="#">APIs</a>
+            <a class="oaf-tab" href="#">OAuth apps</a>
+            <a class="oaf-tab" href="#">Extensions</a>
+          </nav>
+        </header>
+
+        <!-- ============ AI providers ============ -->
+        <section class="v4-section" aria-labelledby="v4-prov" data-states="providers add remove">
+          <div class="v4-head">
+            <h2 class="oaf-h2" id="v4-prov">AI providers</h2>
+            <a class="oaf-btn oaf-btn--primary" href="connections.html?state=add" aria-haspopup="dialog" aria-controls="v4-add" aria-expanded="false" data-dialog-open="v4-add"><span class="oaf-icon" data-icon="plus" aria-hidden="true"></span>Add a provider</a>
+          </div>
+          <p class="oaf-muted">An agent answers through one of these. Acme’s default model, gpt-x, comes from Main provider (<a class="oaf-link" href="settings.html?state=models">Settings › Models</a>).</p>
+          <ul class="oaf-list v4-list" aria-label="AI providers">
+            <li class="oaf-list__row v4-row">
+              <div class="oaf-list__main"><span class="oaf-list__title">Main provider</span><p class="oaf-list__meta">OpenAI · 14 models</p></div>
+              <div class="v4-state"><span class="oaf-badge" data-tone="success"><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Key works</span></div>
+              <p class="v4-when oaf-muted">Tested 2 h ago</p>
+              <div class="oaf-list__side">
+                <span class="oaf-menu-anchor">
+                  <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="v4-p1" aria-label="Actions for Main provider"><span class="oaf-icon" data-icon="more" aria-hidden="true"></span></button>
+                  <div class="oaf-menu" id="v4-p1" role="menu" aria-label="Main provider" hidden>
+                    <button class="oaf-menu__item" role="menuitem" type="button"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span>Test the key</button>
+                    <button class="oaf-menu__item" role="menuitem" type="button"><span class="oaf-icon" data-icon="lock" aria-hidden="true"></span>Replace the key</button>
+                    <button class="oaf-menu__item" role="menuitem" type="button"><span class="oaf-icon" data-icon="pencil" aria-hidden="true"></span>Edit</button>
+                    <hr class="oaf-menu__sep">
+                    <a class="oaf-menu__item oaf-menu__item--danger" role="menuitem" href="connections.html?state=remove"><span class="oaf-icon" data-icon="trash" aria-hidden="true"></span>Remove…</a>
+                  </div>
+                </span>
+              </div>
+            </li>
+            <li class="oaf-list__row v4-row">
+              <div class="oaf-list__main"><span class="oaf-list__title">Local models</span><p class="oaf-list__meta">Ollama · localhost:11434 · 3 models</p></div>
+              <div class="v4-state"><span class="oaf-badge oaf-badge--outline"><span class="oaf-icon" data-icon="lock" aria-hidden="true"></span>No key needed</span></div>
+              <p class="v4-when oaf-muted">Tested yesterday</p>
+              <div class="oaf-list__side">
+                <span class="oaf-menu-anchor">
+                  <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-btn--sm" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="v4-p2" aria-label="Actions for Local models"><span class="oaf-icon" data-icon="more" aria-hidden="true"></span></button>
+                  <div class="oaf-menu" id="v4-p2" role="menu" aria-label="Local models" hidden>
+                    <button class="oaf-menu__item" role="menuitem" type="button"><span class="oaf-icon" data-icon="check" aria-hidden="true"></span>Test the connection</button>
+                    <button class="oaf-menu__item" role="menuitem" type="button"><span class="oaf-icon" data-icon="pencil" aria-hidden="true"></span>Edit</button>
+                    <hr class="oaf-menu__sep">
+                    <button class="oaf-menu__item oaf-menu__item--danger" role="menuitem" type="button"><span class="oaf-icon" data-icon="trash" aria-hidden="true"></span>Remove…</button>
+                  </div>
+                </span>
+              </div>
+            </li>
+          </ul>
+        </section>
+
+        <!-- ============ Services ============ -->
+        <section class="v4-section" aria-labelledby="v4-svc" data-states="services" hidden>
+          <div class="v4-head">
+            <h2 class="oaf-h2" id="v4-svc">Services</h2>
+            <button class="oaf-btn oaf-btn--primary" type="button"><span class="oaf-icon" data-icon="plus" aria-hidden="true"></span>Add a connection</button>
+          </div>
+          <p class="oaf-muted">Accounts that tools use: email, files, search, web APIs. The key is added on the way out; the agent never sees it.</p>
+          <ul class="oaf-list v4-list" aria-label="Services">
+            <li class="oaf-list__row v4-row">
+              <div class="oaf-list__main"><a class="oaf-list__title" href="#">Acme mail</a><p class="oaf-list__meta">Email (IMAP and SMTP) · used by Daily news, Weekly newsletter</p></div>
+              <div class="v4-state">
+                <span class="oaf-badge" data-tone="warning"><span class="oaf-icon" data-icon="alert" aria-hidden="true"></span>Needs attention</span>
+                <span class="oaf-text-caption oaf-muted">team@acme.com no longer gives OAF access</span>
+              </div>
+              <p class="v4-when oaf-muted">Used today 8:00 AM</p>
+              <div class="oaf-list__side"><button class="oaf-btn oaf-btn--secondary oaf-btn--sm" type="button"><span class="oaf-icon" data-icon="alert" aria-hidden="true"></span>Reconnect<span class="oaf-sr-only"> Acme mail</span></button></div>
+            </li>
+            <li class="oaf-list__row v4-row">
+              <div class="oaf-list__main"><a class="oaf-list__title" href="#">Acme files</a><p class="oaf-list__meta">Files · used by Daily news</p></div>
+              <div class="v4-state"><span class="oaf-badge" data-tone="success"><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Working</span></div>
+              <p class="v4-when oaf-muted">Used yesterday</p>
+              <div class="oaf-list__side"><a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="#">Settings<span class="oaf-sr-only"> of Acme files</span></a></div>
+            </li>
+            <li class="oaf-list__row v4-row">
+              <div class="oaf-list__main"><a class="oaf-list__title" href="#">Web search</a><p class="oaf-list__meta">SerpApi (Google search) · used by Daily news, Research a topic</p></div>
+              <div class="v4-state"><span class="oaf-badge" data-tone="success"><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Working</span></div>
+              <p class="v4-when oaf-muted">Used today 10:32 AM</p>
+              <div class="oaf-list__side"><a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="#">Settings<span class="oaf-sr-only"> of Web search</span></a></div>
+            </li>
+            <li class="oaf-list__row v4-row">
+              <div class="oaf-list__main"><a class="oaf-list__title" href="#">Partner API</a><p class="oaf-list__meta">Web API (bearer token) · not used yet</p></div>
+              <div class="v4-state"><span class="oaf-badge oaf-badge--outline"><span class="oaf-icon" data-icon="info" aria-hidden="true"></span>No requests allowed yet</span></div>
+              <p class="v4-when oaf-muted">Never used</p>
+              <div class="oaf-list__side"><a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="#">Settings<span class="oaf-sr-only"> of Partner API</span></a></div>
+            </li>
+          </ul>
+        </section>
+
+        <!-- ============ MCP servers: empty, never a dead end ============ -->
+        <section class="oaf-empty" aria-labelledby="v4-mcp" data-states="mcp" hidden>
+          <span class="oaf-icon oaf-icon--md" data-icon="tool" aria-hidden="true"></span>
+          <h2 class="oaf-h2" id="v4-mcp">No MCP servers yet</h2>
+          <p class="oaf-empty__text">An MCP server gives agents more tools. Add one by its address; its tools then appear in every agent’s Capabilities.</p>
+          <button class="oaf-btn oaf-btn--primary" type="button"><span class="oaf-icon" data-icon="plus" aria-hidden="true"></span>Add an MCP server</button>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- ============ Add a provider: a short form ============ -->
+  <div class="oaf-scrim" data-states="add" hidden></div>
+  <div class="oaf-sheet" id="v4-add" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="v4-add-title" data-states="add" data-close-href="connections.html" hidden>
+    <div class="oaf-sheet__header">
+      <h2 class="oaf-h2" id="v4-add-title">Add a provider</h2>
+      <a class="oaf-btn oaf-btn--ghost oaf-btn--icon" href="connections.html" data-dialog-close aria-label="Close" aria-keyshortcuts="Escape"><span class="oaf-icon" data-icon="x" aria-hidden="true"></span></a>
+    </div>
+    <form class="oaf-sheet__body" id="v4-add-form" aria-labelledby="v4-add-title" novalidate>
+      <fieldset class="oaf-fieldset">
+        <legend class="oaf-label">Provider</legend>
+        <div class="v4-kinds">
+          <label class="oaf-choice"><input class="oaf-choice__input" type="radio" name="v4-kind" checked><span class="oaf-choice__body"><span class="oaf-choice__title">Anthropic</span></span></label>
+          <label class="oaf-choice"><input class="oaf-choice__input" type="radio" name="v4-kind"><span class="oaf-choice__body"><span class="oaf-choice__title">OpenAI</span></span></label>
+          <label class="oaf-choice"><input class="oaf-choice__input" type="radio" name="v4-kind"><span class="oaf-choice__body"><span class="oaf-choice__title">Ollama</span><span class="oaf-choice__desc">On your machines, no key</span></span></label>
+          <label class="oaf-choice"><input class="oaf-choice__input" type="radio" name="v4-kind"><span class="oaf-choice__body"><span class="oaf-choice__title">Another one</span><span class="oaf-choice__desc">Gemini, Bedrock, OpenRouter, any OpenAI-compatible server</span></span></label>
+        </div>
+      </fieldset>
+      <div class="oaf-field">
+        <div class="oaf-field__top">
+          <label class="oaf-label" for="v4-name">Name <span class="oaf-label__req">(required)</span></label>
+          <p class="oaf-hint" id="v4-name-hint">What your team will call it.</p>
+        </div>
+        <input class="oaf-input" id="v4-name" required value="Anthropic" aria-describedby="v4-name-hint" autofocus>
+      </div>
+      <div class="oaf-field">
+        <div class="oaf-field__top">
+          <label class="oaf-label" for="v4-key">API key <span class="oaf-label__req">(required)</span></label>
+          <p class="oaf-hint" id="v4-key-hint">Pasted once and kept in the vault. Nobody can read it back, not even you.</p>
+        </div>
+        <input class="oaf-input" id="v4-key" type="password" required autocomplete="off" aria-describedby="v4-key-hint">
+      </div>
+    </form>
+    <div class="oaf-sheet__footer">
+      <a class="oaf-btn oaf-btn--ghost" href="connections.html" data-dialog-close>Cancel</a>
+      <button class="oaf-btn oaf-btn--primary" type="submit" form="v4-add-form"><span class="oaf-icon" data-icon="plus" aria-hidden="true"></span>Add and test</button>
+    </div>
+  </div>
+
+  <!-- ============ Remove: a confirm ============ -->
+  <div class="oaf-scrim" data-states="remove" hidden></div>
+  <div class="oaf-dialog" id="v4-remove" role="alertdialog" aria-modal="true" tabindex="-1" aria-labelledby="v4-remove-title" aria-describedby="v4-remove-desc" data-states="remove" hidden>
+    <div class="oaf-dialog__header"><h2 class="oaf-h2" id="v4-remove-title">Remove Main provider?</h2></div>
+    <div class="oaf-dialog__body"><p id="v4-remove-desc">Its stored key is destroyed. gpt-x is Acme’s default model, so 4 agents and the assistant stop answering until you pick another in Settings › Models.</p></div>
+    <div class="oaf-dialog__footer">
+      <a class="oaf-btn oaf-btn--ghost" href="connections.html">Cancel</a>
+      <button class="oaf-btn oaf-btn--danger" type="button">Remove this provider</button>
+    </div>
+  </div>
+
+  <div class="oaf-toast-region" role="status" aria-live="polite"></div>
+</body>
+</html>

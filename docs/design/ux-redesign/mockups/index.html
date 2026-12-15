@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Redesign mockups · OAF</title>
+  <link rel="stylesheet" href="tokens/tokens.css">
+  <link rel="stylesheet" href="components/components.css">
+  <script src="screens/mock.js" defer></script>
+  <style>
+    .gal-row { align-items: flex-start; }
+    .gal-id { flex: none; width: var(--oaf-size-control-lg); color: var(--oaf-color-fg-muted); font-weight: var(--oaf-font-weight-semibold); font-variant-numeric: tabular-nums; }
+    .gal-states { display: flex; flex-wrap: wrap; gap: var(--oaf-space-inline-xs); }
+    .gal-row[data-ready="false"] .oaf-h3 { color: var(--oaf-color-fg-muted); }
+    .gal-decisions { display: flex; flex-direction: column; gap: var(--oaf-space-stack-sm); padding-inline-start: var(--oaf-space-stack-lg); }
+  </style>
+</head>
+<body>
+<main class="oaf-page oaf-page--content" id="main">
+  <header class="oaf-page-header">
+    <div class="oaf-page-header__title">
+      <h1 class="oaf-h1 oaf-h1--display">Redesign mockups</h1>
+      <p class="oaf-text-body oaf-muted">Flows <em>create an agent</em> and <em>run it</em>, and (v1.15) the <a href="#g-workflows">workflow views</a>. Each screen links to the section of the proposal (<code class="oaf-mono">proposal/v1.md</code>) it illustrates. All in dark (the default theme since v1.5) and in light with <code class="oaf-mono">?theme=light</code> or from the account menu in the drawer; the R4 ones also at 390 px. English is the default language (v1.6); Spanish is the translation.</p>
+    </div>
+  </header>
+
+  <!-- To register a screen: set data-ready="true", turn the title into a link, add its states. See CONTRIBUTING-SCREENS.md. -->
+
+  <section class="oaf-stack" aria-labelledby="g-decisions">
+    <div class="oaf-cluster">
+      <h2 class="oaf-h2" id="g-decisions">Decisions applied by default</h2>
+      <span class="oaf-badge" data-tone="warning"><span class="oaf-icon" data-icon="alert" aria-hidden="true"></span>To be validated</span>
+    </div>
+    <p class="oaf-muted">The mockups already show them this way; the team must confirm or change them in review.</p>
+    <ol class="gal-decisions">
+      <li><strong>One action when creating:</strong> the modal names the choice (“Build with the assistant”, “Create agent” when blank, “Create from template”); with no model, the only action is “Create draft” · <a class="oaf-link" href="screens/new-agent.html?state=blank">Blank</a>, <a class="oaf-link" href="screens/new-agent.html?state=no-model">no model</a> · <span class="oaf-subtle">to be validated</span></li>
+      <li><strong>“Technical details” by level:</strong> at the technical level (<code class="oaf-mono">?level=technical</code>) they show open; at the normal level, only admins see a “Show technical details” line (Ana Pérez is an admin) · <a class="oaf-link" href="screens/run.html?state=failed">normal</a>, <a class="oaf-link" href="screens/run.html?state=failed&amp;level=technical">technical</a> · <span class="oaf-subtle">to be validated</span></li>
+      <li><strong>Read-only role:</strong> use-only viewers see only the Chat and Runs tabs (their own runs); Edit, Versions and the change actions of the ⋯ menu are absent · <a class="oaf-link" href="screens/agent-anatomy.html?role=viewer">view</a> · <span class="oaf-subtle">to be validated</span></li>
+      <li><strong>Run page:</strong> the title (h1) is an excerpt of the input; the agent and its version go in the metadata line · <a class="oaf-link" href="screens/run.html">view</a> · <span class="oaf-subtle">to be validated</span></li>
+      <li><strong>Profile questions:</strong> they stay as the last, optional step of first use · <a class="oaf-link" href="screens/first-use.html?state=profile">view</a> · <span class="oaf-subtle">to be validated</span></li>
+    </ol>
+  </section>
+
+  <section class="oaf-stack" aria-labelledby="g-base">
+    <h2 class="oaf-h2" id="g-base">Foundation</h2>
+    <ul class="oaf-list">
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">F1</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/components.html">Components</a></h3>
+          <p class="oaf-muted">Live catalogue: every component in every state, light and dark; v1.7 “Motion” section: every open/close animation, live, with the reduced-motion fallback · §6.4, §7</p>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">F2</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/_shell.html">Shell and page header</a></h3>
+          <p class="oaf-muted">No top bar: expanded side drawer, icon rail (remembered) or hidden in immersive views; below 1024 px, an overlay drawer with a single floating button; ⌘K search, Needs you, help and account inside the drawer; a single header at the start of the content · §4.5, §7</p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/_shell.html?state=loading">loading</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/_shell.html?shell=rail">rail</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/_shell.html?shell=immersive">immersive</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/_shell.html?nav=open">drawer open</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/_shell.html?shell=immersive&amp;nav=open">immersive with drawer</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/_shell.html?theme=light">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">F3</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="tokens/TOKENS.md">Tokens</a></h3>
+          <p class="oaf-muted">Three layers, role and allowed pairs, contrast checked · §6.1–6.5</p>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">F4</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="references.md">References</a></h3>
+          <p class="oaf-muted">What we take (and what we do not) from the two reference platforms: navigation, rail or drawer, the agent’s try area, density, headerless views · §5</p>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+    </ul>
+  </section>
+
+  <section class="oaf-stack" aria-labelledby="g-create">
+    <h2 class="oaf-h2" id="g-create">Create an agent</h2>
+    <ul class="oaf-list">
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">C1</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/agents.html">Agents</a> <code class="oaf-mono">agents.html</code></h3>
+          <p class="oaf-muted">List as the main component (list width): each agent’s author (“You” for you), All · Mine filter (status in a menu, no noise), “New agent” here and in the drawer; empty with one-click examples; first load · <a class="oaf-link" href="../proposal/v1.md">§3.1</a></p>
+          <p class="oaf-text-caption oaf-subtle">Default state: default</p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agents.html?state=mine">mine</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agents.html?state=empty">empty</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agents.html?state=loading">loading</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agents.html?theme=light">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">C2</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/new-agent.html">New agent</a> <code class="oaf-mono">new-agent.html</code></h3>
+          <p class="oaf-muted">Modal over the list (from the drawer or the list): name, short description, how to start (with the assistant → builder · blank → empty diagram · template → diagram); one primary that names the choice · <a class="oaf-link" href="../proposal/v1.md">§3.1–3.2</a></p>
+          <p class="oaf-text-caption oaf-subtle">Default state: default · Esc, × or Cancel go back to Agents</p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/new-agent.html?state=filled">filled</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/new-agent.html?state=blank">blank</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/new-agent.html?state=template">template</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/new-agent.html?state=creating">creating</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/new-agent.html?state=error">error</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/new-agent.html?state=no-model">no-model</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/new-agent.html?theme=light">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">C3</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3">Blank <code class="oaf-mono">new-agent-blank.html</code></h3>
+          <p class="oaf-muted">Retired: “Blank” is an option of the New agent modal; the old URL redirects to the modal (<a class="oaf-link" href="screens/new-agent.html?state=blank">blank</a>) keeping the state · <a class="oaf-link" href="../proposal/v1.md">§3.2</a></p>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge">Redirects</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">C4</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/agent-edit.html">Draft editor</a> <code class="oaf-mono">agent-edit.html</code></h3>
+          <p class="oaf-muted">v1.11: ONE right panel with tabs <strong>Chat · Edit · Runs · Versions</strong> (arrow keys, Home/End; Alt+Shift+C / E / R / V), open here on Edit. v1.12: the panel head is the page header (name, status and version, Unpublished changes, save state, Publish, ⋯ above the tabs); nothing floats on the diagram but the nav button and “View as list”; closed, the ribbon keeps an “Unpublished” flag. Chat replaces Try draft: “Published v3 | Draft” at its top, remembered; coming from Edit with unpublished changes it suggests Draft, never switches by itself; the Draft composer says “To: Draft” and has its own border. A node opens Edit on its own field and stays selected; × or Esc close the whole panel from any tab and focus returns to the node or the ribbon, named after the last tab. The active field marks its node and every saved change shows on the diagram (draft of v4 of the Published v3 agent); autosave (no Save/Done), 412, lock lost, removing a safeguard asks for confirmation; Publish version 4 in a modal sheet with checks; bottom sheet with the same tabs below 600 px · <a class="oaf-link" href="../proposal/v1.md">§3.3–3.4, §4.5</a></p>
+          <p class="oaf-text-caption oaf-subtle">Default state: saved</p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-edit.html?state=saving">saving</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-edit.html?state=offline">offline</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-edit.html?state=conflict">conflict</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-edit.html?state=lock-lost">lock-lost</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-edit.html?state=needs-confirmation">needs-confirmation</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-edit.html?state=publish">publish</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-edit.html?state=try" title="v1.11 · the Chat tab on Draft: “To: Draft”, its own border">chat draft</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-edit.html?drawer=closed" title="v1.12 · panel closed: the ribbon “Edit” on the right edge, flagged “Unpublished”">closed</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-edit.html?state=try&amp;drawer=closed" title="v1.11 · closed on Chat: the ribbon is named “Chat” and reopens on that tab">chat closed</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-edit.html?theme=light">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">C5</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/builder.html">Build with the assistant</a> <code class="oaf-mono">builder.html</code></h3>
+          <p class="oaf-muted">Agent page structure: canvas with the diagram growing (immersive) + the agent page’s ONE right panel, here with tabs <strong>Assistant · Edit</strong> (v1.11: a never-published draft has no runs or versions yet, and its tries are in the assistant’s thread; Edit is the same settings by hand, and each node opens it on its field). Open on Assistant (the reason for this page); v1.12: its head is the page header (name, Draft, save state, Publish, ⋯; Publish asks through the approval card, so it steps aside while that card is up); wide or narrow, closes to a ribbon named after the last tab; bottom sheet below 600 px. Only the last step, in one line of the panel; pressing it opens the “Step history” modal. Approval pinned above the composer; the assistant always asks before publishing, never for draft edits, and the card lists each tool that acts outside OAF on its own line · <a class="oaf-link" href="../proposal/v1.md">§3.5, §7, §9</a></p>
+          <p class="oaf-text-caption oaf-subtle">Default state: needs-you · open at 390 px for R4 · <a class="oaf-link" href="screens/builder.html?play=1">play</a></p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/builder.html?state=building">building</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/builder.html?state=published">published</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/builder.html?dialog=c5-steps" title="§3.5 · the last step opens the full history">step history</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/builder.html?drawer=closed" title="v1.12 · panel closed: the diagram at full width and the ribbon “Assistant” on the edge, flagged “Needs you”">panel closed</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/builder.html?theme=light">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">C6</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/first-use.html">First use</a> <code class="oaf-mono">first-use.html</code></h3>
+          <p class="oaf-muted">Provider (the button says what is missing) → default model for the organization and the assistant → first agent with one-click examples → optional profile as the last step (decision 5, to be validated) · <a class="oaf-link" href="../proposal/v1.md">§3.6</a></p>
+          <p class="oaf-text-caption oaf-subtle">Default state: provider</p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/first-use.html?state=connecting">connecting</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/first-use.html?state=provider-error">provider-error</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/first-use.html?state=model">model</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/first-use.html?state=agent">agent</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/first-use.html?state=profile">profile</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/first-use.html?theme=light">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+    </ul>
+  </section>
+
+  <section class="oaf-stack" aria-labelledby="g-run">
+    <h2 class="oaf-h2" id="g-run">Run an agent</h2>
+    <ul class="oaf-list">
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">R1</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/agent-use.html">Chat</a> <code class="oaf-mono">agent-use.html</code></h3>
+          <p class="oaf-muted">v1.11: Chat replaces Use and Try draft. The conversation is the Chat tab of the ONE right panel (Chat · Edit · Runs · Versions); editors pick “Published v3 | Draft” at its top (remembered), use-only viewers have no selector and only Chat and Runs (their own runs). Sliding in from the right over the canvas (wide or narrow, closes to the ribbon named after the last tab; bottom sheet on mobile); run statuses Working · Done · Needs you; one message = one run, and the run lights up the nodes, which stay in view beside the panel. A node opens Edit on its field (viewers: its read-only details inside Chat, what it did in this run); viewers see “Email · Acme account”, never the address · <a class="oaf-link" href="../proposal/v1.md">§4.1–4.3, §4.5, §4.7</a></p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-use.html?state=slow-start" title="§4.2 · more than 5 s with no id: one notice + Cancel">slow-start</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-use.html?state=queued" title="§4.3 · Queued: waiting for a free slot + position">queued</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-use.html?state=working" title="§4.3 · Working: current activity + Stop">working</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-use.html?state=needs-you" title="§4.3 · Needs you: approval panel pinned above the composer; the card stays at one line (v1.13, on a phone: the peek, with “Needs you” in it)">needs-you</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-use.html?state=needs-you&amp;drawer=open" title="v1.13 · Needs you with the panel open from the start (on a phone: the expanded sheet, approval above the composer)">needs-you open</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-use.html?state=done" title="§4.2–4.3 · Done: answer in markdown + footer">done</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-use.html?state=failed" title="§4.3, §4.6 · Failed: human cause, Try again with the same input, Show technical details (admin)">failed</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-use.html?state=failed&amp;level=technical" title="Decision 2 · technical level: Technical details open">failed technical</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-use.html?state=timed-out" title="§4.3 · Timed out: which limit + Adjust limit">timed-out</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-use.html?state=cancelled" title="§4.3 · Cancelled: who and when + Try again">cancelled</a>
+            <a class="oaf-btn oaf-btn--secondary oaf-btn--sm" href="screens/agent-use.html?demo=timeline" title="§4.2 · real-time timeline: echo at 0 ms, Starting with a timer, notice at 5 s, Queued, Working, answer, Done"><span class="oaf-icon" data-icon="play" aria-hidden="true"></span>Timeline</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-use.html?state=done&amp;role=viewer" title="v1.11 · use-only viewer: only the Chat and Runs tabs, no target selector">done viewer</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-use.html?state=done&amp;drawer=wide" title="v1.5 · wide panel (switch in its header, remembered)">done wide</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-use.html?state=working&amp;drawer=closed" title="v1.11 · panel closed: the run continues on the diagram; the ribbon “Chat” opens it again">working closed</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-use.html?state=needs-you&amp;drawer=closed" title="v1.12 · closed while the run needs you: the ribbon keeps a “Needs you” flag">needs-you closed</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-use.html?state=done&amp;theme=light">light</a>
+          </div>
+          <p class="oaf-text-caption oaf-subtle">The title opens <em>starting</em> (§4.2, 0–1 s). Hover each state to see its section.</p>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">R2</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/run.html">Run page</a> <code class="oaf-mono">run.html</code></h3>
+          <p class="oaf-muted">Human header (h1 = excerpt of the input, decision 4), answer first, steps, details collapsed; two-layer error; actions beside the column · <a class="oaf-link" href="../proposal/v1.md">§4.4, §4.6</a></p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/run.html?state=failed" title="§4.6 · message + next step for everyone; operator detail in one line, admin only">failed</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/run.html?state=failed&amp;level=technical" title="Decision 2 · technical level: Technical details and Details open">failed technical</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/run.html?theme=light">light</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/run.html?state=failed&amp;theme=light">failed light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">R3</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/agent-anatomy.html">Agent anatomy</a> <code class="oaf-mono">agent-anatomy.html</code></h3>
+          <p class="oaf-muted">The agent page is its diagram (immersive) beside ONE right panel, <strong>Chat · Edit · Runs · Versions</strong>, OPEN on entry (v1.12). Its head is the page header: name and version, save state, the one primary only with unpublished changes, ⋯; back is the nav drawer and the browser. × or Esc close it to a ribbon on the right edge, flagged when something needs attention; Alt+Shift+C / E / R / V open a tab; nodes open their field in Edit (viewers: read-only details in Chat); use-only viewers have Chat and Runs only (Edit and Versions are absent, not disabled) · <a class="oaf-link" href="../proposal/v1.md">§4.5</a></p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-anatomy.html?state=menu" title="§4.5 · ⋯ menu open">menu</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-anatomy.html?state=runs" title="§4.5 · v1.11 Runs tab of the right panel: open one on the diagram or as a full page">runs</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-anatomy.html?state=versions" title="§4.5 · v1.11 Versions tab of the right panel: who published and when; compare or restore from ⋯">versions</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-anatomy.html?role=viewer" title="§4.5 · use-only: Chat and Runs tabs only, no change actions">viewer</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-anatomy.html?theme=light">light</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-anatomy.html?role=viewer&amp;theme=light">viewer light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">R4</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/mobile.html">Mobile 390 px</a> <code class="oaf-mono">mobile.html</code></h3>
+          <p class="oaf-muted">The agent on mobile: the list first (with “View diagram”) and the conversation as a bottom sheet; R1 and C5 with the approval panel pinned above the composer and at least 40% of the screen for the conversation · <a class="oaf-link" href="../proposal/v1.md">§3.5, §4.5, §7</a></p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-use.html?state=needs-you" title="§3.5 · open it in a 390 px window">R1 needs-you</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/builder.html" title="§3.5 · open it in a 390 px window">C5 needs-you</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/mobile.html?theme=light">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+    </ul>
+  </section>
+
+  <section class="oaf-stack" aria-labelledby="g-diagram">
+    <h2 class="oaf-h2" id="g-diagram">Agent diagram</h2>
+    <p class="oaf-muted">Diagram round: how the agent’s anatomy looks and how it is built (Inputs → Agent → Capabilities → Output). Proposed new section: <a class="oaf-link" href="proposal-addendum-diagram.md">4.7 Agent diagram</a>.</p>
+    <ul class="oaf-list">
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">D1</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/agent-diagram.html">Agent diagram</a> <code class="oaf-mono">agent-diagram.html</code></h3>
+          <p class="oaf-muted">What opening an agent shows (v1.12, team decision): the diagram beside the right panel, OPEN on Chat; its head is the page header (v1.13: row 1 the name, up to two lines, with the status and version badges beside ⋯; row 2, only with a draft, the save state and Publish) above the tabs; on the canvas only the Menu ribbon (v1.13, left edge, level with the drawer’s ×), “View as list” and, when the panel is closed, its ribbon (flagged “Unpublished” or “1 problem”); below 600 px the sheet starts as a peek (name, status, Publish). Selecting a node switches the panel to the Edit tab, focused on that node’s field (the form is the settings; click email.send: one line says it Needs approval because it acts outside OAF, <code class="oaf-mono">side_effect: external</code>, stricter only); the node stays selected and Esc returns to it; viewer: structure and names, no addresses, credentials or full instructions, Chat and Runs only, and a node opens its read-only details; “View as list” is the accessible alternative and the default view on mobile · <a class="oaf-link" href="../proposal/v1.md">§4.5, §4.7, §3.4</a></p>
+          <p class="oaf-text-caption oaf-subtle">Default state: default (Published v3, draft same as v3, panel open on Chat)</p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-diagram.html?state=draft-changes" title="4.7 · changes against Published v3: new, changed, removed, with a legend in words">draft-changes</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-diagram.html?state=problem" title="4.7 · a connection lost access: node in error with Reconnect">problem</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-diagram.html?state=empty" title="4.7, §3.2 · new agent: only the Agent node, defaults and slots to add to">empty</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-diagram.html?state=node-selected" title="4.7, §3.4 · v1.11 the right panel on Edit, scrolled to email.send’s fields; autosave and confirmation to remove a safeguard">node-selected</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-diagram.html?state=outline" title="§7 · the same content as a keyboard-navigable list">outline</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-diagram.html?state=viewer" title="§4.5, decision 3 · Use → How it works, read-only, with approvals visible to everyone">viewer</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-diagram.html?state=viewer-node" title="§4.5, §4.7 · v1.11 a viewer selects email.send: its read-only details inside Chat">viewer-node</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-diagram.html?drawer=closed" title="v1.12 · panel closed by a person: the whole diagram, the ribbon “Chat” on the right edge">closed</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-diagram.html?state=draft-changes&amp;drawer=closed" title="v1.12 · closed with unpublished changes: the ribbon keeps an “Unpublished” flag">draft-changes closed</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-diagram.html?state=long-name" title="v1.13 · a long agent name: two lines with an ellipsis, the full name in its title and accessible name; the badges stay beside ⋯ (on a phone: the peek)">long-name</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-diagram.html?state=long-name&amp;drawer=wide" title="v1.13 · the long name in the wide panel (640 px): the badges side by side">long-name wide</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-diagram.html?state=long-name&amp;drawer=open" title="v1.13 · the long name with the panel open (on a phone: the expanded sheet, not the peek)">long-name open</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-diagram.html?nav=open" title="v1.13 · the nav drawer open from the Menu ribbon: its × sits where the ribbon was">nav open</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-diagram.html?theme=light">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">D2</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/builder.html?state=diagram-review">The assistant builds the diagram</a> <code class="oaf-mono">builder.html</code></h3>
+          <p class="oaf-muted">The “Agent” panel shows the diagram growing node by node, each new node marked with what changed; the approval names the nodes it publishes · <a class="oaf-link" href="proposal-addendum-diagram.md">4.7</a>, <a class="oaf-link" href="../proposal/v1.md">§3.5</a></p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/builder.html?state=diagram-building" title="4.7 · the assistant adds web_search; Instructions just added">diagram-building</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/builder.html?state=diagram-review" title="4.7, §3.5 · tried; 2 new nodes; approval panel with links to those nodes">diagram-review</a>
+            <a class="oaf-btn oaf-btn--secondary oaf-btn--sm" href="screens/builder.html?demo=diagram" title="4.7 · real-time build: name and instructions, web_search, try, review (no animation with reduced motion)"><span class="oaf-icon" data-icon="play" aria-hidden="true"></span>Build</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/builder.html?state=diagram-review&amp;theme=light">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">D3</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/agent-diagram.html?state=run-trace">A run on the diagram</a> <code class="oaf-mono">agent-diagram.html?state=run-trace</code></h3>
+          <p class="oaf-muted">Nodes used in order, with status and duration; the tool that failed in red with the human message once; the steps in a run inside the Runs tab of the right panel (v1.11; back to Runs, with a link to the full run page). v1.7: the trace shows the version that ran (“Ran on v2 — current is v3” + View version 2); draft runs (Chat on Draft) only for people who can edit. Opens from the Runs tab or from <a class="oaf-link" href="screens/run.html">the run page</a> · <a class="oaf-link" href="../proposal/v1.md">§4.4, §4.6, §4.7</a></p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-diagram.html?state=run-trace&amp;level=technical" title="Decision 2 · technical level: Technical details open">run-trace technical</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/agent-diagram.html?state=run-trace&amp;theme=light">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+    </ul>
+  </section>
+  <section class="oaf-stack" aria-labelledby="g-workflows">
+    <h2 class="oaf-h2" id="g-workflows">Workflows</h2>
+    <p class="oaf-muted">v1.15: the workflow views designed before they are rebuilt (oaf-ui#106). The agent page’s pattern applied to a workflow: canvas + one right panel. Proposal section <a class="oaf-link" href="../proposal/v1.md">§4.8 Workflows</a>, decisions 21–27. Story: <strong>Weekly newsletter</strong> (Published v3), the workflow that calls Daily news on Mondays.</p>
+    <ul class="oaf-list">
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">W1</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/workflow.html">Workflow page</a> <code class="oaf-mono">workflow.html</code></h3>
+          <p class="oaf-muted">The agent page’s pattern for a workflow (v1.15): the canvas fills the view, ONE right panel open on entry with Run · Edit · Runs · Versions; its head is the page header (name, Published v3 / Draft / Unpublished / Paused, ⋯; row 2 with a draft: save state and Publish, or who holds the lock). On the canvas only the Menu ribbon, “Add step” and “View as list”; no back link, no row of buttons, no palette column · <a class="oaf-link" href="../proposal/v1.md">§4.8, decisions 21–27</a></p>
+          <p class="oaf-text-caption oaf-subtle">Default state: published (panel on Run, the form ready)</p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow.html?state=draft-empty" title="a new workflow: “Add a trigger” on the empty canvas, the panel on Edit, no Publish yet">draft-empty</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow.html?state=draft" title="never published, with steps: Run on Draft only; the “No” output still open with its “+”">draft</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow.html?state=locked" title="Luis Romero is editing: one line in the head with Take over; Edit read-only">locked</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow.html?state=needs-you" title="a run waits at “Email the newsletter”: answered in Run, the canvas marks the path">needs-you</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow.html?state=paused" title="triggers paused: badge, ribbon flag, on the schedule node and a banner in Run">paused</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow.html?drawer=closed" title="panel closed: the ribbon “Run” on the right edge">closed</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow.html?state=paused&amp;drawer=closed" title="closed while paused: the ribbon keeps a “Paused” flag">paused closed</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow.html?theme=light" title="light theme">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">W2</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/workflow-run.html">Run tab</a> <code class="oaf-mono">workflow-run.html</code></h3>
+          <p class="oaf-muted">The workflow’s Chat (decision 21): the entry trigger’s form sent to “Published v3 | Draft” (“Start as” picks another trigger); each run is a card that streams its steps while the canvas marks the path; an approval is answered here, above the form (decision 24). Replaces Run now (dialog + jump to the run page) and Test run · <a class="oaf-link" href="../proposal/v1.md">§4.8, decisions 20, 21, 24</a></p>
+          <p class="oaf-text-caption oaf-subtle">Default state: ready (the form, To: Published v3)</p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-run.html?state=draft" title="target Draft: “To: Draft”, its own border">draft</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-run.html?state=working" title="the run card streams its steps; the edge it is on moves">working</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-run.html?state=needs-you" title="the approval in the dock above the form">needs-you</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-run.html?state=done" title="Done: what was sent, Save as test, Run again">done</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-run.html?state=failed" title="two-layer error, Try again with the same input; the failed edge in red">failed</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-run.html?state=done&amp;theme=light" title="light theme">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">W3</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/workflow-edit.html">Edit tab and Add step</a> <code class="oaf-mono">workflow-edit.html</code></h3>
+          <p class="oaf-muted">Edit beside the canvas (decision 21): a step opens its settings (Esc back to the step), an edge its mapping with previews; Tests with the new test inline (it was a modal); Triggers; Settings autosaved per field (no Save button); Memory. The palette (decision 22): “Add step” on the canvas toolbar and “+” on a step’s open output open the same searchable, grouped menu · <a class="oaf-link" href="../proposal/v1.md">§4.8, decisions 3, 20–23</a></p>
+          <p class="oaf-text-caption oaf-subtle">Default state: step (“Summarize the week” open)</p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-edit.html?state=edge" title="the mapping into “Email the newsletter”">edge</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-edit.html?state=tests" title="saved tests with their last result; “Run” goes to Run on Draft; the new test’s form inline">tests</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-edit.html?state=triggers" title="on and off in one place; Pause triggers is in ⋯">triggers</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-edit.html?state=settings" title="autosaved on leaving a field; a field with a problem is not saved">settings</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-edit.html?state=memory" title="what runs keep, each with the run that wrote it">memory</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-edit.html?state=add-step" title="the toolbar’s Add step menu: search and groups">add-step</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-edit.html?state=add-after" title="the “+” on “Email the newsletter”’s open output">add-after</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-edit.html?theme=light" title="light theme">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">W4</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/workflow-runs.html">Runs tab</a> <code class="oaf-mono">workflow-runs.html</code></h3>
+          <p class="oaf-muted">The runs of this workflow (there was no list anywhere; the API filters by workflow_id): a title draws the run on the canvas with its steps, what was not reached and a link to the run page · <a class="oaf-link" href="../proposal/v1.md">§4.8, decision 21</a></p>
+          <p class="oaf-text-caption oaf-subtle">Default state: list</p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-runs.html?state=run" title="the 10:41 AM run drawn on the canvas">run</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-runs.html?theme=light" title="light theme">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">W5</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/workflow-versions.html">Versions tab</a> <code class="oaf-mono">workflow-versions.html</code></h3>
+          <p class="oaf-muted">The published versions as a list (the old table cut its buttons at 390 px); ⋯ per version: Show on canvas, Compare, Restore as draft, Make live… · <a class="oaf-link" href="../proposal/v1.md">§4.8, decision 21</a></p>
+          <p class="oaf-text-caption oaf-subtle">Default state: list</p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-versions.html?state=menu" title="version 2’s actions">menu</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-versions.html?theme=light" title="light theme">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">W6</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/workflow-builder.html">Build a workflow with the assistant</a> <code class="oaf-mono">workflow-builder.html</code></h3>
+          <p class="oaf-muted">The same canvas and ONE panel, Assistant · Edit · Steps · History, like the agent builder (#101): the last-step line, the conversation, the approval above the composer; Steps with Show on canvas and Undo; every step the assistant added is marked New on the canvas; publishing asks once, in the card · <a class="oaf-link" href="../proposal/v1.md">§3.5, §4.8, decisions 8, 20, 27</a></p>
+          <p class="oaf-text-caption oaf-subtle">Default state: needs-you (publish version 1?)</p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-builder.html?state=building" title="steps appear on the canvas as they are added">building</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-builder.html?state=steps" title="what the assistant did, beside the canvas">steps</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-builder.html?state=history" title="your conversations about this workflow">history</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-builder.html?state=published" title="version 1 published; the schedule is on">published</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-builder.html?theme=light" title="light theme">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">W7</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/workflow-mobile.html">Workflow on a phone (390 px)</a> <code class="oaf-mono">workflow-mobile.html</code></h3>
+          <p class="oaf-muted">The canvas as a list first; the panel is a bottom sheet that starts as its peek (name, status, Publish, “Needs you”); Run’s form, an approval and a step’s settings in the expanded sheet · <a class="oaf-link" href="../proposal/v1.md">§4.8, §7</a></p>
+          <p class="oaf-text-caption oaf-subtle">Default state: dark frames</p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflow-mobile.html?theme=light" title="light theme">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+    </ul>
+  </section>
+  <section class="oaf-stack" aria-labelledby="g-views">
+    <h2 class="oaf-h2" id="g-views">Other views</h2>
+    <p class="oaf-muted">oaf-ui#124 (audit-views W16): the views that had no mockup, drawn from what ships on <code class="oaf-mono">design/ux-redesign</code> and the proposal, before they are redesigned. Lists stack on a phone instead of clipping a table. Their drawer adds Templates, People and the account menu’s Language (FOUNDATION-REQUEST in each file).</p>
+    <ul class="oaf-list">
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">V1</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/runs.html">Runs</a> <code class="oaf-mono">runs.html</code></h3>
+          <p class="oaf-muted">Every run of the workspace (agents and workflows, from Chat, schedules, webhooks, the API). Titles option 1: what ran · how it started · when, from the row alone; the run id is the second line. One “What ran” picker for agents and workflows, Status, Started; on a phone one Filters menu and rows that stack; “Needs you (2)” links the inbox · <a class="oaf-link" href="../proposal/v1.md">§4.1, §4.4, decision 9</a></p>
+          <p class="oaf-text-caption oaf-subtle">Default state: default (all runs, newest first)</p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/runs.html?state=workflow" title="narrowed to Weekly newsletter: its five runs">workflow</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/runs.html?state=filters" title="the What ran picker open, “news” typed">filters</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/runs.html?state=no-match" title="filters that leave nothing; Clear filters">no-match</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/runs.html?state=empty" title="a workspace with no runs yet">empty</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/runs.html?state=loading" title="first load">loading</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/runs.html?theme=light" title="light theme">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">V2</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/needs-you.html">Needs you (inbox)</a> <code class="oaf-mono">needs-you.html</code></h3>
+          <p class="oaf-muted">/runs/pending as the inbox of what waits on someone, above all for email links (decision 24): the subject as title, kind, what is waiting and who asked, deadline and what happens after it, “Open its run”. An action’s page: what is asked, the run it holds, Reject / Approve (one confirm, an answer cannot be changed). A request you made says who can answer · <a class="oaf-link" href="../proposal/v1.md">§4.3, decisions 9, 20, 24</a></p>
+          <p class="oaf-text-caption oaf-subtle">Default state: default (2 waiting)</p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/needs-you.html?state=all" title="answered ones too: Approved, Rejected, Expired">all</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/needs-you.html?state=detail" title="an action’s own page, from the list or an email">detail</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/needs-you.html?state=confirm" title="Approve this? with an optional comment">confirm</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/needs-you.html?state=answered" title="approved: the run goes on">answered</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/needs-you.html?state=own" title="a request you made: somebody else answers">own</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/needs-you.html?state=empty" title="nothing is waiting">empty</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/needs-you.html?theme=light" title="light theme">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">V3</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/settings.html">Settings</a> <code class="oaf-mono">settings.html</code></h3>
+          <p class="oaf-muted">Section links like Connections, each at its address: General · Models · Runs · Usage · Alerts · Notifications · Security · Delete workspace (decision 26). People only in the drawer, the language only in the account menu. One save model: each field saves on leaving it. Ids under Details or turned into names · <a class="oaf-link" href="../proposal/v1.md">decisions 3, 26</a></p>
+          <p class="oaf-text-caption oaf-subtle">Default state: general</p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/settings.html?state=models" title="the assistant’s model, the default, fallbacks, the knowledge model; Saved">models</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/settings.html?state=runs" title="how long ended runs are kept">runs</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/settings.html?state=usage" title="this month by agent and workflow, the soft limit">usage</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/settings.html?state=alerts" title="rules with names, not ids; recent alerts">alerts</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/settings.html?state=notifications" title="the workspace’s Mattermost">notifications</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/settings.html?state=security" title="two-factor for everyone; the assistant acts without asking">security</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/settings.html?state=danger" title="delete the workspace">danger</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/settings.html?state=delete" title="the confirm: type the name">delete</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/settings.html?theme=light" title="light theme">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">V4</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/connections.html">Connections</a> <code class="oaf-mono">connections.html</code></h3>
+          <p class="oaf-muted">Section links (AI providers · Services · MCP servers · APIs · OAuth apps · Extensions); rows that stack on a phone; one primary per section (Add), Reconnect as a secondary with the warning icon; a connection’s settings on its own page (decision 20) · <a class="oaf-link" href="../proposal/v1.md">§3.2, §3.6, §4.7, decisions 20, 26</a></p>
+          <p class="oaf-text-caption oaf-subtle">Default state: providers</p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/connections.html?state=services" title="Acme mail needs attention: Reconnect">services</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/connections.html?state=mcp" title="an empty section, never a dead end">mcp</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/connections.html?state=add" title="Add a provider: a short form in a sheet">add</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/connections.html?state=remove" title="the confirm, saying what stops">remove</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/connections.html?theme=light" title="light theme">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">V5</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/templates.html">Templates</a> <code class="oaf-mono">templates.html</code></h3>
+          <p class="oaf-muted">The catalogue of ready-made agents and workflows: the same starter list, names and words as New agent’s and New workflow’s “From a template”. A template’s page: its own fields and one primary; what was made is a draft, then Open · <a class="oaf-link" href="../proposal/v1.md">§3.1, §3.6, decision 27</a></p>
+          <p class="oaf-text-caption oaf-subtle">Default state: default (all)</p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/templates.html?state=agents" title="only agent templates">agents</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/templates.html?state=use" title="the Newsletter template’s form">use</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/templates.html?state=made" title="what was made: a draft workflow and its agent">made</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/templates.html?theme=light" title="light theme">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">V6</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/workflows.html">Workflows</a> <code class="oaf-mono">workflows.html</code></h3>
+          <p class="oaf-muted">The list like Agents: name and description, author, Last run (status and when), Published vN / Draft / Unpublished changes / Paused, ⋯. ONE “New workflow” (with the assistant, blank, from a template) as a modal like New agent; Export and Import in the page’s ⋯ (decision 27) · <a class="oaf-link" href="../proposal/v1.md">§4.8, decisions 20, 27</a></p>
+          <p class="oaf-text-caption oaf-subtle">Default state: default (all)</p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflows.html?state=mine" title="your workflows">mine</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflows.html?state=menu" title="⋯ open: Export, Import a file">menu</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflows.html?state=new" title="New workflow: with the assistant">new</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflows.html?state=new-blank" title="Blank: the empty canvas">new-blank</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflows.html?state=new-template" title="From a template: the starter list">new-template</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflows.html?state=empty" title="no workflows yet">empty</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflows.html?state=loading" title="first load">loading</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflows.html?theme=light" title="light theme">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+    </ul>
+    <div class="oaf-stack" data-gap="sm">
+      <h3 class="oaf-h3" id="g-views-q">Open questions</h3>
+      <ol class="gal-decisions" aria-labelledby="g-views-q">
+        <li><strong>Runs, a workflow’s filter:</strong> should it also list the agent runs its steps made (“Daily news · Workflow”), or only the workflow’s own runs, as drawn?</li>
+        <li><strong>Runs, titles:</strong> option 1 names what ran, not what was asked. Add the input excerpt (“give me today’s news”) when <code class="oaf-mono">RunSummary</code> carries it, or keep it for the run page only (decision 4)?</li>
+        <li><strong>Settings, eight section links:</strong> more than the five tabs COMPONENTS.md allows (they scroll on a phone). Keep them, fold Delete workspace into General, or a side list of sections at 960 px and up?</li>
+        <li><strong>Settings › Models:</strong> save each field on leaving it (drawn, as the workflow’s Settings) or keep today’s “Save models” button?</li>
+        <li><strong>Drawer:</strong> add Templates and People (and Language in the account menu) to every screen’s shell? And a “New workflow” beside “New agent”, or one “New…” menu?</li>
+        <li><strong>Templates:</strong> an agent template opens New agent with it chosen; a workflow template opens its own form. Should New workflow’s “From a template” also land on that form (drawn), or create the draft at once?</li>
+        <li><strong>Needs you:</strong> approving on an action’s page asks once more (an answer cannot be changed), while the approval dock in Chat and Run does not. Keep the extra confirm only here?</li>
+      </ol>
+    </div>
+  </section>
+</main>
+</body>
+</html>
