@@ -235,10 +235,13 @@ test("an MCP server is registered with its read-only tools named, and refreshed"
   await dialog.getByLabel("Address").fill("https://mcp.example.test/mcp");
   await dialog.getByLabel("Tools that only read").fill("search_docs");
   await dialog.getByRole("button", { name: "Add and import" }).click();
+  // Its tools are folded under its row (oaf-ui#132); Refresh is in its ⋯.
+  await page.getByText("Tools from Docs", { exact: true }).click();
   const tools = page.getByRole("list", { name: "Tools from Docs" });
   await expect(tools.getByRole("listitem").filter({ hasText: "search_docs" })).toContainText("Only reads");
   await expect(tools.getByRole("listitem").filter({ hasText: "create_ticket" })).toContainText("Asks first");
-  await page.getByRole("button", { name: "Refresh Docs" }).click();
+  await page.getByRole("button", { name: "Actions for Docs" }).click();
+  await page.getByRole("menuitem", { name: "Refresh" }).click();
   await expect(page.getByText("Docs is refreshed: 0 new tool versions.")).toBeVisible();
 });
 
@@ -313,7 +316,7 @@ for (const theme of ["light", "dark"] as const) {
       await scan(link);
     }
     await page.getByRole("link", { name: "Extensions" }).click();
-    await expect(page.getByRole("row", { name: /acme-lookup/ })).toBeVisible();
+    await expect(page.getByRole("list", { name: "Extensions" }).getByRole("listitem").filter({ hasText: /acme-lookup/ }).first()).toBeVisible();
     await scan("extensions");
 
     await visitTrust(page, theme);

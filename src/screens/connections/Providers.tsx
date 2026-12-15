@@ -27,7 +27,7 @@ import { Badge, type BadgeTone } from "../../ds/patterns/Badge";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
-import { ConnectionList, ConnectionRow, RowWhen, StateReason } from "./ConnectionList";
+import { ConnectionList, ConnectionRow, RowWhen, StateReason, hostOf } from "./ConnectionList";
 import { ConnectionsFrame } from "./ConnectionsFrame";
 import { PROVIDERS_KEY, ProviderForm, type Provider, type SaveNotice } from "./ProviderForm";
 
@@ -238,15 +238,6 @@ function KeyState({ provider }: { provider: Provider }) {
       {t(`connections.providers.status_${provider.status}`)}
     </Badge>
   );
-}
-
-/** An address as people say it: its host and port, the scheme and path left out. */
-function hostOf(url: string): string {
-  try {
-    return new URL(url).host || url;
-  } catch {
-    return url;
-  }
 }
 
 /** Removing destroys the key, so it is asked rather than assumed, and a refusal keeps the ask open. */

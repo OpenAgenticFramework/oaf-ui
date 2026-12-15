@@ -338,6 +338,64 @@ test("OAuth apps are offered to an admin only, and the client secret never comes
   expect(document.body.textContent).not.toContain(KEY);
 });
 
+describe("each section's list (oaf-ui#132, mockup V4)", () => {
+  test("an empty section offers its Add once, in the empty state, and not above it", async () => {
+    await renderSignedIn(new FakeApi(), () => <Connections path="/connections/mcp" />);
+    expect(await screen.findByText("No MCP servers yet")).toBeVisible();
+    expect(screen.getAllByRole("button", { name: "Add an MCP server" })).toHaveLength(1);
+  });
+
+  test("an MCP server is removed only once the confirm says so", async () => {
+    const fake = new FakeApi();
+    fake.connections.mcpTools.set("https://mcp.example.test/mcp", ["search_docs"]);
+    await renderSignedIn(fake, () => <Connections path="/connections/mcp" />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Add an MCP server" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(await within(dialog).findByLabelText("Name"), "Docs");
+    await user.clear(within(dialog).getByLabelText("Address"));
+    await user.type(within(dialog).getByLabelText("Address"), "https://mcp.example.test/mcp");
+    await user.click(within(dialog).getByRole("button", { name: "Add and import" }));
+
+    // Its row: the address as a host and how many tools it brought; the one Add is above the list.
+    const list = await screen.findByRole("list", { name: "MCP servers" });
+    expect(await within(list).findByText("mcp.example.test · 1 tool")).toBeVisible();
+    expect(screen.getAllByRole("button", { name: "Add an MCP server" })).toHaveLength(1);
+
+    await user.click(within(list).getByRole("button", { name: "Actions for Docs" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Remove…" }));
+    const confirm = await screen.findByRole("dialog", { name: "Remove Docs?" });
+    await user.click(within(confirm).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(fake.requests.filter((r) => r.method === "DELETE")).toEqual([]);
+
+    await user.click(within(list).getByRole("button", { name: "Actions for Docs" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Remove…" }));
+    await user.click(within(await screen.findByRole("dialog", { name: "Remove Docs?" })).getByRole("button", { name: "Remove this server" }));
+    expect(await screen.findByText("Docs is removed.")).toBeVisible();
+    expect(fake.requests.filter((r) => r.method === "DELETE")).toHaveLength(1);
+  });
+
+  test("an OAuth app's row names what it signs in to, not its client id, and Remove asks first", async () => {
+    const fake = new FakeApi();
+    fake.connections.plantOAuthApp("google");
+    await renderSignedIn(fake, () => <Connections path="/connections/oauth-apps" />);
+    const list = await screen.findByRole("list", { name: "OAuth apps" });
+    expect(within(list).getByText("Google app")).toBeVisible();
+    expect(within(list).getByText("Signs in to Gmail and Google Calendar")).toBeVisible();
+    const clientId = fake.connections.oauthApps[0].client_id;
+    expect(list).not.toHaveTextContent(clientId);
+
+    const user = userEvent.setup();
+    await user.click(within(list).getByRole("button", { name: "Actions for Google" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Remove…" }));
+    const confirm = await screen.findByRole("dialog", { name: "Remove the Google app?" });
+    await user.click(within(confirm).getByRole("button", { name: "Remove this app" }));
+    expect(await screen.findByText("The Google app is removed.")).toBeVisible();
+    expect(fake.requests.filter((r) => r.method === "DELETE")).toHaveLength(1);
+  });
+});
+
 test.each([
   [{ reason: "rejected" }, "The service refused the key or password. Check it and try again."],
   [{ reason: "unreachable" }, "The service did not answer, or its address is not allowed. Check the address, then try again."],

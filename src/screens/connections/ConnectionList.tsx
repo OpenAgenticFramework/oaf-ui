@@ -17,8 +17,12 @@
  * A list, not a table: there are no column headings to read across, and each row reads as one sentence
  * to a screen reader ("Main provider, OpenAI, Key works, tested 2 hours ago, Actions for Main provider").
  */
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { asErrorBody, type ApiErrorBody } from "../../api/errors";
+import { Button } from "../../ds/components/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../../ds/components/dialog";
+import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
 
 export function ConnectionList({ label, children }: { label: string; children: ReactNode }) {
@@ -32,7 +36,24 @@ export function ConnectionList({ label, children }: { label: string; children: R
   );
 }
 
-export function ConnectionRow({ title, meta, state, when, side, testId }: { title: ReactNode; meta?: ReactNode; state: ReactNode; when?: ReactNode; side?: ReactNode; testId?: string }) {
+export function ConnectionRow({
+  title,
+  meta,
+  state,
+  when,
+  side,
+  below,
+  testId,
+}: {
+  title: ReactNode;
+  meta?: ReactNode;
+  state: ReactNode;
+  when?: ReactNode;
+  side?: ReactNode;
+  /** A line across the whole row under it: what the thing holds (an MCP server's tools), folded. */
+  below?: ReactNode;
+  testId?: string;
+}) {
   return (
     <li
       data-testid={testId}
@@ -45,8 +66,18 @@ export function ConnectionRow({ title, meta, state, when, side, testId }: { titl
       <div className="col-span-2 row-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 tablet:col-span-1 tablet:col-start-2 tablet:row-start-1">{state}</div>
       {when && <p className="hidden text-sm whitespace-nowrap text-fg-muted desktop:col-start-3 desktop:row-start-1 desktop:block">{when}</p>}
       <div className="col-start-2 row-start-1 flex items-center justify-end gap-2 tablet:col-start-3 desktop:col-start-4">{side}</div>
+      {below && <div className="col-span-full row-start-3 min-w-0 tablet:row-start-2">{below}</div>}
     </li>
   );
+}
+
+/** An address as people say it: its host and port, the scheme and path left out. */
+export function hostOf(url: string): string {
+  try {
+    return new URL(url).host || url;
+  } catch {
+    return url;
+  }
 }
 
 /** A badge's reason, beside it: "team@acme.com no longer gives OAF access". */
@@ -85,5 +116,43 @@ export function RowWhen({ at, doneKey, neverKey }: { at: string | null | undefin
     <time dateTime={at} title={exact}>
       {t(doneKey, { when: sinceNow(at, i18n.language) })}
     </time>
+  );
+}
+
+/**
+ * **Removing asks first** (decision 20: a confirm is a short dialog). It says what stops, and a refusal
+ * keeps it open with the reason, so nothing is assumed gone that is not.
+ */
+export function ConfirmRemove({ title, body, submit, onConfirm, onClose }: { title: string; body: string; submit: string; onConfirm(): Promise<void>; onClose(): void }) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiErrorBody | null>(null);
+  const confirm = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await onConfirm();
+    } catch (thrown) {
+      setError(asErrorBody(thrown));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent>
+        <DialogTitle>{title}</DialogTitle>
+        <DialogDescription>{body}</DialogDescription>
+        {error && <ApiErrorMessage error={error} />}
+        <DialogFooter>
+          <Button variant="secondary" onClick={onClose}>
+            {t("ds.cancel")}
+          </Button>
+          <Button variant="danger" disabled={busy} onClick={() => void confirm()}>
+            {submit}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
