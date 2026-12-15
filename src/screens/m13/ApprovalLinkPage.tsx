@@ -15,6 +15,11 @@
  * for an `assistant_change`, the platform-rendered diff (repository rule 9). The page never decides
  * anything itself: approve and reject each send the person's answer, with their comment.
  *
+ * **It reads like the request's own page** (oaf-ui#137): the state in one word beside the title
+ * ("Needs you", then Approved or Rejected), the kind under it, the deadline in the same sentence,
+ * the comment folded under "Add a comment", and Reject before the one primary, Approve. Both answer
+ * at once: no dialog asks again.
+ *
  * **Refusals are said plainly, by code** (never by parsing `message`):
  * - no credential at all (a reload, or a link copied without its end) — open it again from the message;
  * - `auth.unauthenticated` — the link has expired (links last at most 24 hours);
@@ -25,7 +30,7 @@
  * A **form** is not answered through a link (M01 admits a link only to approve or reject), so a form
  * says to open it in the workspace, where `FormAnswer` takes it with the person's session.
  */
-import { Check, CircleAlert, CircleCheck, X } from "lucide-react";
+import { Check, CircleAlert, CircleCheck, Clock, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { createLinkClient } from "../../api/approvalLink";
@@ -33,12 +38,12 @@ import { asErrorBody, isApiErrorBody, type ApiErrorBody } from "../../api/errors
 import type { components } from "../../api/schema";
 import type { SessionHolder } from "../../api/session";
 import { Button } from "../../ds/components/button";
-import { Field } from "../../ds/components/form";
-import { Textarea } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { usePageTitle } from "../../ds/patterns/Page";
 import { useT, type Translate } from "../../i18n";
 import { Link } from "../../shell/router";
+import { ChangeDiff, CommentDisclosure } from "../m09/PendingActionInline";
+import { PendingStatusBadge } from "../m09/PendingActionShared";
 
 type PendingAction = components["schemas"]["PendingAction"];
 
@@ -71,13 +76,16 @@ function useNoReferrer(): void {
   }, []);
 }
 
-function Frame({ title, children }: { title: string; children: ReactNode }) {
+function Frame({ title, badge, children }: { title: string; badge?: ReactNode; children: ReactNode }) {
   const t = useT();
   usePageTitle(title);
   return (
     <main className="mx-auto grid w-full max-w-2xl grid-cols-1 gap-4 p-6 md:p-8">
       <p className="text-sm font-medium text-fg-muted">{t("app.title")}</p>
-      <h1 className="text-2xl font-semibold wrap-anywhere text-fg">{title}</h1>
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="min-w-0 text-2xl font-semibold wrap-anywhere text-fg">{title}</h1>
+        {badge}
+      </div>
       {children}
     </main>
   );
@@ -161,37 +169,24 @@ function WithLink({ actionId, credential, session }: { actionId: string; credent
   };
 
   return (
-    <Frame title={subjectOf(action, t)}>
-      <section className="grid gap-3 rounded-lg border border-border bg-surface p-4" aria-labelledby="approval-about">
-        <h2 id="approval-about" className="text-base font-semibold text-fg">
+    <Frame title={subjectOf(action, t)} badge={<PendingStatusBadge status={action.status} />}>
+      <p className="text-sm text-fg-muted" data-testid="approval-kind">
+        {t(`runs.pending.kind.${action.kind}`)}
+      </p>
+      {action.status === "open" && action.deadline && (
+        <p className="flex items-start gap-2 text-sm text-fg" data-testid="approval-deadline">
+          <Clock aria-hidden className="mt-0.5 size-4 shrink-0 text-fg-muted" />
+          <span>
+            {t(`runs.pending.deadline_line.${action.deadline_outcome ?? "none"}`, { when: dateTime.format(new Date(action.deadline)) })}
+          </span>
+        </p>
+      )}
+      <section className="grid gap-3" aria-labelledby="approval-about">
+        <h2 id="approval-about" className="text-lg font-semibold text-fg">
           {t("runs.pending.description")}
         </h2>
         {action.description && <p className="text-sm whitespace-pre-wrap text-fg">{action.description}</p>}
-        <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
-          <dt className="text-fg-muted">{t("runs.pending.kind_label")}</dt>
-          <dd>{t(`runs.pending.kind.${action.kind}`)}</dd>
-          <dt className="text-fg-muted">{t("runs.pending.deadline")}</dt>
-          <dd>
-            {action.deadline ? (
-              <>
-                <time dateTime={action.deadline}>{dateTime.format(new Date(action.deadline))}</time>
-                {action.deadline_outcome && (
-                  <span className="text-fg-muted"> {t("runs.pending.deadline_then", { outcome: t(`runs.pending.outcome.${action.deadline_outcome}`) })}</span>
-                )}
-              </>
-            ) : (
-              <span className="text-fg-muted">{t("runs.pending.no_deadline")}</span>
-            )}
-          </dd>
-        </dl>
-        {action.change_diff && (
-          <>
-            <h3 className="text-sm font-semibold text-fg">{t("runs.pending.change")}</h3>
-            <pre data-testid="approval-diff" className="overflow-x-auto rounded-md border border-border bg-surface-muted p-3 font-mono text-xs whitespace-pre text-fg">
-              {action.change_diff}
-            </pre>
-          </>
-        )}
+        {action.change_diff && <ChangeDiff diff={action.change_diff} level={3} />}
       </section>
 
       {answered ? (
@@ -213,22 +208,20 @@ function WithLink({ actionId, credential, session }: { actionId: string; credent
         </p>
       ) : (
         <section className="grid gap-3" aria-labelledby="approval-answer">
-          <h2 id="approval-answer" className="text-base font-semibold text-fg">
+          <h2 id="approval-answer" className="text-lg font-semibold text-fg">
             {t("approval_link.answer_title")}
           </h2>
           <p className="text-sm text-fg-muted">{t("approval_link.answer_body")}</p>
           {refusal && <ApiErrorMessage error={refusal} />}
-          <Field label={t("runs.pending.comment_label")}>
-            {(p) => <Textarea {...p} rows={3} value={comment} onChange={(e) => setComment(e.target.value)} disabled={busy !== null} />}
-          </Field>
+          <CommentDisclosure value={comment} onChange={setComment} disabled={busy !== null} />
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => void decide("approve")} disabled={busy !== null}>
-              <Check aria-hidden />
-              {t("runs.pending.approve")}
-            </Button>
-            <Button variant="danger" onClick={() => void decide("reject")} disabled={busy !== null}>
+            <Button variant="secondary" onClick={() => void decide("reject")} disabled={busy !== null} aria-busy={busy === "reject" || undefined}>
               <X aria-hidden />
               {t("runs.pending.reject")}
+            </Button>
+            <Button onClick={() => void decide("approve")} disabled={busy !== null} aria-busy={busy === "approve" || undefined}>
+              <Check aria-hidden />
+              {t("runs.pending.approve")}
             </Button>
           </div>
         </section>

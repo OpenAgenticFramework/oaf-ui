@@ -39,40 +39,40 @@ test("approve_pending_action_with_comment_resumes_run", async ({ page }) => {
   await expect(page.getByText("Send last week's summary")).toHaveCount(0);
 
   await page.getByRole("link", { name: "Send the weekly report by email" }).click();
+  // The comment is folded under "Add a comment"; Approve answers at once, no dialog asks again.
+  await page.getByText("Add a comment").click();
+  await page.getByLabel("Comment (optional)").fill("Twelve is fine.");
   await page.getByRole("button", { name: "Approve" }).click();
-  const dialog = page.getByRole("dialog", { name: "Approve this?" });
-  await dialog.getByLabel("Comment (optional)").fill("Twelve is fine.");
-  await dialog.getByRole("button", { name: "Approve" }).click();
-  await expect(dialog).toBeHidden();
-  await expect(page.getByRole("status")).toContainText("Approved. The run it was holding goes on.");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "Approved." })).toContainText("Approved. The run it was holding goes on.");
   await expect(page.getByTestId("pending-comment")).toHaveText("Twelve is fine.");
 
   // The run it held goes on to the end.
-  await page.getByRole("link", { name: "run_1" }).click();
+  await page.getByTestId("pending-run").getByRole("link", { name: "Open its run" }).click();
   await expect(page.getByTestId("run-status")).toHaveAttribute("data-run-status", "succeeded", { timeout: 60_000 });
 });
 
 test("own_pending_action_cannot_be_answered", async ({ page }) => {
   await visit(page, "/runs/pending", "&theme=light");
   await page.getByRole("link", { name: "Publish Report bot" }).click();
-  await expect(page.getByTestId("pending-self-note")).toContainText("You cannot answer a request you created.");
-  await expect(page.getByRole("button", { name: "Approve" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Reject" })).toBeDisabled();
+  await expect(page.getByTestId("pending-self-note")).toContainText("You cannot answer a request you made");
+  await expect(page.getByRole("button", { name: "Copy link" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Reject" })).toHaveCount(0);
   const calls = await page.evaluate(() => (window as unknown as { __oafRequests(): string[] }).__oafRequests());
   expect(calls.filter((c) => c.startsWith("POST /v1/pending-actions"))).toEqual([]);
 });
 
 test("second_answer_shows_already_answered", async ({ page }) => {
   await visit(page, "/runs/pending/pact_other", "&theme=light");
-  await page.getByRole("button", { name: "Reject" }).click();
-  const dialog = page.getByRole("dialog", { name: "Reject this?" });
-  await expect(dialog).toBeVisible();
-  // Somebody else answers while the dialog is open.
+  const reject = page.getByRole("button", { name: "Reject" });
+  await expect(reject).toBeVisible();
+  // Somebody else answers while the page is open.
   await page.evaluate(() => (window as unknown as { __oafAnswerElsewhere(id: string): void }).__oafAnswerElsewhere("pact_other"));
-  await dialog.getByRole("button", { name: "Reject" }).click();
-  await expect(dialog.getByRole("alert")).toContainText("This pending action has already been answered.");
-  await dialog.getByRole("button", { name: "Got it" }).click();
+  await reject.click();
+  await expect(page.getByRole("alert")).toContainText("This pending action has already been answered.");
   await expect(page.getByTestId("pending-answer")).toContainText("usr_other");
+  await expect(page.getByRole("button", { name: "Reject" })).toHaveCount(0);
 });
 
 test("retention_out_of_range_shows_message", async ({ page }) => {
@@ -107,7 +107,7 @@ test("test_every_screen_passes_axe (pending actions, run settings, run limits)",
     for (const [at, ready] of [
       ["/runs/pending", "Send the weekly report by email"],
       ["/runs/pending/pact_tool", "The agent wants to call email.send with 12 recipients."],
-      ["/runs/pending/pact_mine", "You cannot answer a request you created. Somebody else in this workspace has to."],
+      ["/runs/pending/pact_mine", "You cannot answer a request you made"],
       ["/runs/pending/pact_done", "Fine by me."],
       ["/settings/runs", "How long runs are kept"],
     ] as const) {
@@ -117,13 +117,13 @@ test("test_every_screen_passes_axe (pending actions, run settings, run limits)",
       await settled(page);
       expect(await axe(page), `${theme} ${at}`).toEqual([]);
     }
-    // The answer dialog, scanned on its own: the rest is hidden on purpose while it is open.
+    // The comment, unfolded: no dialog asks again, so this is everything an answer shows.
     await visit(page, "/runs/pending/pact_tool", `&theme=${theme}`);
     await inTheme(page, theme);
-    await page.getByRole("button", { name: "Approve" }).click();
-    await expect(page.getByRole("dialog", { name: "Approve this?" })).toBeVisible();
+    await page.getByText("Add a comment").click();
+    await expect(page.getByLabel("Comment (optional)")).toBeVisible();
     await settled(page);
-    expect(await axe(page, "[role=dialog]"), `${theme} approve dialog`).toEqual([]);
+    expect(await axe(page), `${theme} comment open`).toEqual([]);
 
     await visitAsOperator(page, "/operator/run-limits", `&theme=${theme}`);
     await expect(page.getByRole("navigation", { name: "Server sections" }).getByRole("link", { name: "Run limits" })).toHaveAttribute("aria-current", "page");

@@ -3,7 +3,8 @@
 
 /**
  * "Needs you", answered where the run is (oaf-ui#108): in the run's card (Run, Chat, Test) and in the
- * published chat's turn, with the same body the pending action's own page uses; people by name.
+ * published chat's turn, with the same answer the pending action's own page gives; people by name.
+ * Approve and Reject answer at once, with no dialog (oaf-ui#137).
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -17,7 +18,7 @@ import PendingActions, { PendingActionPage } from "./PendingActions";
 
 const POLL = 5;
 
-test("a_waiting_run_is_approved_in_its_card_with_one_confirm_and_the_answer_stays_while_it_goes_on", async () => {
+test("a_waiting_run_is_approved_in_its_card_at_once_and_the_answer_stays_while_it_goes_on", async () => {
   const fake = new FakeApi();
   const { runId, actionId } = fake.plantWaitingRun({ action: { subject: "Send the weekly report", description: "To 12 people.", deadline: "2026-11-30T17:00:00.000Z", deadline_outcome: "reject" } });
   await renderSignedIn(fake, () => <LiveRunCard runId={runId} pollMs={POLL} />);
@@ -30,13 +31,12 @@ test("a_waiting_run_is_approved_in_its_card_with_one_confirm_and_the_answer_stay
   expect(within(inline).getByTestId("pending-deadline")).toHaveTextContent("then rejected");
   expect(within(inline).getByText("Needs you")).toBeVisible();
 
+  // The optional comment is folded under "Add a comment"; Approve answers at once, no dialog asks again.
+  await user.click(within(inline).getByText("Add a comment"));
+  await user.type(within(inline).getByLabelText("Comment (optional)"), "Go ahead.");
   await user.click(within(inline).getByRole("button", { name: "Approve" }));
-  // The answer cannot be changed, so it is confirmed once, with an optional comment.
-  const dialog = await screen.findByRole("dialog", { name: "Approve this?" });
-  expect(fake.requestsTo(`/v1/pending-actions/${actionId}/approve`)).toHaveLength(0);
-  await user.type(within(dialog).getByLabelText("Comment (optional)"), "Go ahead.");
-  await user.click(within(dialog).getByRole("button", { name: "Approve" }));
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await waitFor(() => expect(fake.requestsTo(`/v1/pending-actions/${actionId}/approve`)).toHaveLength(1));
   expect(fake.requestsTo(`/v1/pending-actions/${actionId}/approve`)[0].body).toEqual({ comment: "Go ahead." });
 
   // The run goes on to Done in the same card, and what was answered stays in view.
@@ -99,11 +99,10 @@ test("the_published_chat_answers_what_its_run_asks_in_the_turn", async () => {
   const inline = await within(turn).findByTestId("pending-inline", {}, { timeout: 5000 });
   expect(within(inline).getByRole("heading", { name: "Send the refund" })).toBeVisible();
   await user.click(within(inline).getByRole("button", { name: "Reject" }));
-  const dialog = await screen.findByRole("dialog", { name: "Reject this?" });
-  await user.click(within(dialog).getByRole("button", { name: "Reject" }));
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(screen.queryByRole("dialog")).toBeNull();
   const rejected = fake.pendingActions.find((a) => a.subject === "Send the refund")!;
-  expect(rejected.status).toBe("rejected");
+  await waitFor(() => expect(rejected.status).toBe("rejected"));
+  expect(fake.requestsTo(`/v1/pending-actions/${rejected.id}/reject`)).toHaveLength(1);
 }, 15_000);
 
 test("people_read_by_name_in_the_list_and_on_the_page", async () => {
@@ -123,8 +122,8 @@ test("people_read_by_name_in_the_list_and_on_the_page", async () => {
     answered_at: "2026-11-12T10:00:00.000Z",
   });
   const list = await renderSignedIn(fake, () => <PendingActions />);
-  const table = await screen.findByRole("table", { name: "Needs you" });
-  const row = within(table).getByRole("link", { name: "Delete old exports" }).closest("tr")!;
+  const table = await screen.findByRole("table", { name: "Requests" });
+  const row = (await within(table).findByRole("link", { name: "Delete old exports" })).closest("tr")!;
   await waitFor(() => expect(row).toHaveTextContent("Bruno Díaz"));
   expect(row).not.toHaveTextContent("usr_2");
   list.unmount();

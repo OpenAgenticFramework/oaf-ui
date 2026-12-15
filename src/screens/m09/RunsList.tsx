@@ -42,7 +42,7 @@ import { helpUrl } from "../../shell/help";
 import { Link } from "../../shell/router";
 import { useAgent } from "../m06/agents";
 import { ConversationAwareBadge, isConversationRun, useOpenAction } from "./conversationRun";
-import { PENDING_KEY, PENDING_PAGE } from "./PendingActions";
+import { PENDING_KEY, PENDING_PAGE } from "./PendingActionShared";
 import { RunsPagerControls, useRunsPager } from "./RunsPager";
 import { ICON_OF } from "./runStatus";
 import { durationWords, runSeconds, startedWords } from "./runsListFormat";

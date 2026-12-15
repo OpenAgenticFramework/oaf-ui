@@ -82,7 +82,7 @@ test("a list table is a column of cards on a phone: every cell on screen, the st
   await page.setViewportSize({ width: 390, height: 844 });
   for (const [path, seed, table] of [
     ["/settings/usage", "&usage", "Usage by provider"],
-    ["/runs/pending", "&pending", "Needs you"],
+    ["/runs/pending", "&pending", "Requests"],
   ]) {
     await visit(page, path, seed, `role=table[name='${table}']`);
     const rows = page.getByRole("table", { name: table }).locator("tbody > tr");
@@ -99,7 +99,7 @@ test("a list table is a column of cards on a phone: every cell on screen, the st
     expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(390);
   }
   // A status that comes last in the row still sits on the title's line.
-  const first = page.getByRole("table", { name: "Needs you" }).locator("tbody > tr").first();
+  const first = page.getByRole("table", { name: "Requests" }).locator("tbody > tr").first();
   const title = (await first.locator("td[data-slot=title]").boundingBox())!;
   const status = (await first.locator("td[data-slot=status]").boundingBox())!;
   expect(Math.abs(status.y - title.y)).toBeLessThan(title.height);

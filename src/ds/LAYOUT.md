@@ -22,8 +22,8 @@ the mockups' CONTRIBUTING-SCREENS §1). All share the left edge; only the right 
 | `width` | Max | For |
 |---|---|---|
 | `form` | 640 (`max-w-form`) | One-screen forms and step flows: account, password, a policy, sign-up, import/export |
-| `content` | 760 (`max-w-content`, the default) | Reading and detail pages, the conversation, a run, settings sections that are forms |
-| `list` | 1040 (`max-w-list`) | Collection pages whose list or table is the main component: agents, workflows, runs, Needs you, connections, people |
+| `content` | 760 (`max-w-content`, the default) | Reading and detail pages, the conversation, a run, settings sections that are forms, Needs you (its inbox and one request, as its mockup draws them) |
+| `list` | 1040 (`max-w-list`) | Collection pages whose list or table is the main component: agents, workflows, runs, connections, people |
 | `full` | the work area | Only a diagram beside the assistant (the builders' split views): decision 25 leaves those as they were, like the canvas pages |
 
 ```tsx

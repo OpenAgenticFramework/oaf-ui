@@ -42,11 +42,11 @@ test("approve_in_the_chat_run_card_without_leaving_chat", async ({ page }) => {
   await expect(card.getByText("Needs you").first()).toBeVisible();
   // A waiting run says since when, not a clock counting up.
   await expect(card.getByTestId("run-waiting-since")).toHaveText(/^Waiting since /);
+  // Approve answers at once (oaf-ui#137): the comment is folded in the card, and no dialog asks again.
+  await inline.getByText("Add a comment").click();
+  await inline.getByLabel("Comment (optional)").fill("Fine.");
   await inline.getByRole("button", { name: "Approve" }).click();
-  const dialog = page.getByRole("dialog", { name: "Approve this?" });
-  await dialog.getByLabel("Comment (optional)").fill("Fine.");
-  await dialog.getByRole("button", { name: "Approve" }).click();
-  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 
   await expect(inline.getByRole("status")).toHaveText("Approved. The run it was holding goes on.");
   await expect(card.getByText("Done", { exact: true })).toBeVisible({ timeout: 30_000 });
@@ -62,9 +62,7 @@ test("reject_on_the_run_page", async ({ page }) => {
   await expect(inline.getByRole("heading", { name: "Send the weekly report by email" })).toBeVisible();
   await expect(inline).toContainText("The agent wants to call email.send with 12 recipients.");
   await inline.getByRole("button", { name: "Reject" }).click();
-  const dialog = page.getByRole("dialog", { name: "Reject this?" });
-  await dialog.getByRole("button", { name: "Reject" }).click();
-  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(inline.getByRole("status")).toHaveText("Rejected.");
   await expect(page.getByTestId("run-status")).toHaveAttribute("data-run-status", "failed", { timeout: 30_000 });
 });
@@ -85,8 +83,7 @@ test("runs_header_counts_what_needs_you_and_filters_by_workflow", async ({ page 
   await link.click();
   await expect(page.getByRole("heading", { name: "Needs you", level: 1 })).toBeVisible();
   // People by name: the one who asked to delete the exports.
-  await page.getByRole("combobox", { name: "Show" }).click();
-  await page.getByRole("option", { name: "All" }).click();
+  await page.getByRole("radiogroup", { name: "Show" }).getByText("All", { exact: true }).click();
   await expect(page.locator('[data-pending-id="pact_other"]')).toContainText("Bruno Díaz");
 });
 
