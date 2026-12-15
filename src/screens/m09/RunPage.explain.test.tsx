@@ -42,7 +42,7 @@ test("Explain on a failed run opens beside the run, not in a dialog, and keeps i
   // The page keeps its one h1 and the run's own sections beside the panel.
   expect(within(panel).getByRole("heading", { level: 2, name: "Why did this run fail?" })).toBeInTheDocument();
   expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-  expect(screen.getByRole("list", { name: "What happened" })).toBeVisible();
+  expect(screen.getByRole("list", { name: "Steps" })).toBeVisible();
   expect(explain()).toHaveAttribute("aria-expanded", "true");
   expect(explain()).toHaveAttribute("aria-controls", panel.id);
   expect(started(fake)).toHaveLength(1);

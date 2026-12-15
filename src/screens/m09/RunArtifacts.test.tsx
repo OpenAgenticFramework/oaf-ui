@@ -8,6 +8,7 @@ import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import { ARTIFACTS_PAGE, sameOriginLink } from "./RunArtifacts";
 import RunPage from "./RunPage";
+import { openRunDetails } from "./runPage.testing";
 
 const POLL = 5;
 
@@ -41,7 +42,7 @@ test("download_artifact_from_run_view", async () => {
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
 
-  const files = await screen.findByRole("region", { name: "Files" });
+  const files = within(await openRunDetails()).getByRole("region", { name: "Files" });
   await within(files).findByText("report.md");
   // The link is asked for when the button is pressed, not before.
   expect(fake.requestsTo(`/v1/files/${file}/download-link`)).toHaveLength(0);
@@ -65,7 +66,7 @@ test("a link pointing anywhere but the API is refused, with the file named", asy
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
 
-  const files = await screen.findByRole("region", { name: "Files" });
+  const files = within(await openRunDetails()).getByRole("region", { name: "Files" });
   await user.click(await within(files).findByRole("button", { name: "Download report.md" }));
   expect(await within(files).findByText(`Something went wrong. Reference: ${file}`)).toBeVisible();
   expect(followed).toEqual([]);
@@ -82,7 +83,7 @@ test("a file not yet stored has no download, and a refused link shows its key", 
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
 
-  const files = await screen.findByRole("region", { name: "Files" });
+  const files = within(await openRunDetails()).getByRole("region", { name: "Files" });
   const pending = (await within(files).findByText("partial.bin")).closest("li")!;
   expect(within(pending).queryByRole("button")).toBeNull();
   expect(within(pending).getByTestId("artifact-state")).toHaveTextContent("Still uploading");
@@ -97,7 +98,7 @@ test("a run with no files says so", async () => {
   fake.publishAgent({ name: "Trial agent" });
   const runId = fake.plantRun();
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
-  const files = await screen.findByRole("region", { name: "Files" });
+  const files = within(await openRunDetails()).getByRole("region", { name: "Files" });
   expect(await within(files).findByText("This run produced no files.")).toBeVisible();
 });
 
@@ -109,7 +110,7 @@ test("more files than a page are reached through next_cursor with Show more", as
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
 
-  const files = await screen.findByRole("region", { name: "Files" });
+  const files = within(await openRunDetails()).getByRole("region", { name: "Files" });
   const names = () => within(files).getAllByTestId("artifact-name").map((n) => n.textContent);
   await waitFor(() => expect(names()).toHaveLength(ARTIFACTS_PAGE));
   await user.click(within(files).getByRole("button", { name: "Show more files" }));
@@ -127,7 +128,7 @@ test("files a run writes while it runs appear, and the list stops being read onc
   fake.holdRuns = true;
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
 
-  const files = await screen.findByRole("region", { name: "Files" });
+  const files = within(await openRunDetails()).getByRole("region", { name: "Files" });
   expect(await within(files).findByText("This run produced no files.")).toBeVisible();
   // Written later in a long run: it shows up without a reload.
   fake.plantRunFile(runId, { name: "late.txt" });
@@ -149,7 +150,7 @@ test("a file still pending once the run failed says it was not saved, not still 
   fake.plantRunFile(runId, { name: "news-digest.json", state: "pending" });
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveAttribute("data-run-status", "failed"));
-  const files = await screen.findByRole("region", { name: "Files" });
+  const files = within(await openRunDetails()).getByRole("region", { name: "Files" });
   const row = (await within(files).findByText("news-digest.json")).closest("li")!;
   expect(within(row).getByTestId("artifact-state")).toHaveTextContent("Not saved (the run failed)");
 });

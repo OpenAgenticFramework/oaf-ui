@@ -22,7 +22,7 @@
  * Loaded lazily: it carries the canvas, which the initial bundle does not.
  */
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import type { components } from "../../api/schema";
 import type { ApiClient } from "../../api/client";
 import { asErrorBody } from "../../api/errors";
@@ -56,7 +56,18 @@ async function listAllRunSteps(client: ApiClient, runId: string): Promise<StepRo
   return out;
 }
 
-export default function WorkflowRunView({ run, events, pollMs }: { run: Run; events: readonly RunEvent[]; pollMs: number }) {
+export default function WorkflowRunView({
+  run,
+  events,
+  pollMs,
+  details,
+}: {
+  run: Run;
+  events: readonly RunEvent[];
+  pollMs: number;
+  /** The run page's folded Details, given the timeline to hold (oaf-ui#116); the timeline on its own without it. */
+  details?: (timeline: ReactNode) => ReactNode;
+}) {
   const t = useT();
   const client = useApi();
   const [opened, setOpened] = useState<string | null>(null);
@@ -160,7 +171,7 @@ export default function WorkflowRunView({ run, events, pollMs }: { run: Run; eve
           )}
         </div>
       </section>
-      <RunTimeline events={events} model={model} onOpenNode={setOpened} />
+      {details ? details(<RunTimeline events={events} model={model} onOpenNode={setOpened} />) : <RunTimeline events={events} model={model} onOpenNode={setOpened} />}
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { FakeApi } from "../../api/fake";
 import { e1Script, plantE1Run } from "../../api/fake.workflowRuns";
 import { renderSignedIn } from "../harness";
 import RunPage from "./RunPage";
+import { openRunDetails } from "./runPage.testing";
 
 const POLL = 5;
 /** Under a loaded runner the canvas takes a while to draw: every wait gets the same wider budget. */
@@ -39,6 +40,8 @@ function watchFrames(): { seen: string[]; stop(): void } {
 }
 
 async function openStep(user: ReturnType<typeof userEvent.setup>, name: string) {
+  // The timeline is in the page's folded Details (oaf-ui#116).
+  await openRunDetails();
   await user.click(within(screen.getByTestId("workflow-timeline")).getAllByRole("button", { name: `Open step ${name}` })[0]);
   return screen.findByRole("region", { name: `Step ${name}` }, WAIT);
 }
@@ -194,7 +197,7 @@ test("a failed test run of a draft is drawn from its snapshot, the failed step r
   // The timeline shows the log line and labels the box stopping, with its reason.
   const timeline = screen.getByTestId("workflow-timeline");
   expect(timeline).toHaveTextContent("oaf-box: stopping with exit 70");
-  expect(timeline).toHaveTextContent("The sealed box stopped");
+  expect(timeline).toHaveTextContent("The run's workspace stopped");
   expect(timeline).not.toHaveTextContent("run.box.exited");
 
   const user = userEvent.setup();
