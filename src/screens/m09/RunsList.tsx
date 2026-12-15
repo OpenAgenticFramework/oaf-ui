@@ -152,7 +152,7 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
 
   return (
     <section className="grid gap-stack-sm" aria-labelledby={`runs-list-title-${agentId ?? "all"}`}>
-      <h2 id={`runs-list-title-${agentId ?? "all"}`} className="sr-only">
+      <h2 id={`runs-list-title-${agentId ?? "all"}`} className="sr-only text-fg">
         {t("runs.list_v1.list_title")}
       </h2>
       {/* Wide: What ran · Status · Started, side by side. */}
@@ -387,7 +387,7 @@ function PhoneFilters({ what, onWhat, status, onStatus, time, onTime, active }: 
           <ChevronDown aria-hidden />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" aria-label={t("runs.list_v1.filters")} className="grid w-72 max-w-[calc(100vw-2rem)] gap-stack-sm">
+      <PopoverContent align="start" aria-label={t("runs.list_v1.filters")} className="grid w-72 gap-stack-sm">
         {what !== undefined && row("what", t("runs.list_v1.what_ran"), <WhatRanPicker value={what} onChange={onWhat} className="w-full justify-start" />)}
         {row("status", t("runs.list.status"), <StatusMenu value={status} onChange={onStatus} className="w-full justify-start" />)}
         {row("time", t("runs.list.time_filter"), <TimeMenu value={time} onChange={onTime} className="w-full justify-start" />)}

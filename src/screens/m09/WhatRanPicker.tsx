@@ -75,7 +75,7 @@ export function WhatRanPicker({ value, onChange, className }: { value: WhatRan |
           <ChevronDown aria-hidden />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-80 max-w-[calc(100vw-2rem)] p-0">
+      <PopoverContent align="start" className="w-80 p-0">
         <WhatRanList
           value={value}
           onPick={(next) => {
