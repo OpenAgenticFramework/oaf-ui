@@ -18,18 +18,24 @@
  * the only outcome of choosing it would be that refusal. An existing Bedrock provider is still shown
  * and editable; what is withheld is the offer to add one.
  *
+ * **In the Connections sheet** (not `inline`; oaf-ui#132, mockup V4) a new provider's kind is a set of
+ * cards rather than a menu, its name is suggested from the kind until somebody types one, and the
+ * submit says what it does: "Add and test". The inline form keeps its menu and its words.
+ *
  * **`inline`** draws the same form on a page instead of in a dialog (Home's assistant place, M15
  * rule 2: "the place … offers the provider form"): a heading and a paragraph instead of the
  * dialog's title and description, and no Cancel unless `onCancel` is given. The fields, the checks
  * and the one call it makes are the same code, so the place cannot drift from the connections
  * screen.
  */
-import { useState, type ReactNode } from "react";
+import { Plus } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useApi } from "../../api/react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import type { components } from "../../api/schema";
 import { Button } from "../../ds/components/button";
+import { cn } from "../../ds/cn";
 import { DialogDescription, DialogFooter, DialogTitle } from "../../ds/components/dialog";
 import { Field, Form, Label } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
@@ -87,7 +93,10 @@ export function ProviderForm({
   const client = useApi();
   const queryClient = useQueryClient();
   const [kind, setKind] = useState<ProviderKind>(provider?.kind ?? OFFERED_KINDS[0]);
-  const [name, setName] = useState(provider?.name ?? "");
+  /** The sheet suggests the kind's name until somebody types one (mockup V4: "Anthropic"). */
+  const sheet = !inline;
+  const [name, setName] = useState(provider?.name ?? (mode === "create" && sheet ? suggestedName(OFFERED_KINDS[0], t) : ""));
+  const [named, setNamed] = useState(false);
   const [baseUrl, setBaseUrl] = useState(provider?.base_url ?? "");
   const [region, setRegion] = useState(provider?.region ?? "");
   /** Never seeded, never read back: the only way a value gets in here is somebody typing it. */
@@ -95,9 +104,15 @@ export function ProviderForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
 
+  const pickKind = (next: ProviderKind) => {
+    setKind(next);
+    if (!named) setName(suggestedName(next, t));
+  };
+
   const title =
     mode === "create" ? t("connections.provider_form.add_title") : t(`connections.provider_form.${mode === "key" ? "key_title" : "edit_title"}`, { name: provider?.name ?? "" });
-  const submitLabel = t(`connections.provider_form.save_${mode === "create" ? "add" : mode}`);
+  // The sheet says what happens on Add: the key is tested at once (`createProvider` answers with the test).
+  const submitLabel = mode === "create" && sheet ? t("connections.list.add_and_test") : t(`connections.provider_form.save_${mode === "create" ? "add" : mode}`);
   const wantsKey = needsKey(kind);
   const wantsBaseUrl = needsBaseUrl(kind);
   const ready =
@@ -178,7 +193,17 @@ export function ProviderForm({
           if (ready && !busy) void save();
         }}
       >
-        {mode === "create" ? (
+        {mode === "create" && sheet ? (
+          // The sheet (mockup V4): the kinds as cards, one choice, the native radios keep the keyboard.
+          <fieldset className="grid gap-2">
+            <legend className="mb-2 text-sm font-medium text-fg">{t("connections.provider_form.kind")}</legend>
+            <div className="grid gap-2 tablet:grid-cols-2">
+              {OFFERED_KINDS.map((k) => (
+                <KindCard key={k} kind={k} checked={kind === k} onPick={() => pickKind(k)} />
+              ))}
+            </div>
+          </fieldset>
+        ) : mode === "create" ? (
           <Field label={t("connections.provider_form.kind")}>
             {(p) => (
               <Select value={kind} onValueChange={(v) => setKind(v as ProviderKind)}>
@@ -204,7 +229,20 @@ export function ProviderForm({
 
         {mode !== "key" && (
           <Field label={t("connections.provider_form.name")} description={t("connections.provider_form.name_hint")}>
-            {(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" autoFocus={mode === "create" && !inline} />}
+            {(p) => (
+              <Input
+                {...p}
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setNamed(true);
+                }}
+                // The sheet suggests a name; typing replaces it rather than adding to it.
+                onFocus={sheet && !named ? (e) => e.target.select() : undefined}
+                autoComplete="off"
+                autoFocus={mode === "create" && !inline}
+              />
+            )}
           </Field>
         )}
 
@@ -244,6 +282,7 @@ export function ProviderForm({
             </Button>
           )}
           <Button type="submit" disabled={busy || !ready}>
+            {mode === "create" && sheet && <Plus aria-hidden />}
             {submitLabel}
           </Button>
         </Footer>
@@ -255,3 +294,54 @@ export function ProviderForm({
 function InlineFooter({ children }: { children: ReactNode }) {
   return <div className="flex flex-wrap gap-2">{children}</div>;
 }
+
+/** The name the sheet suggests for `kind`: its own name, but none for a server only its owner can name. */
+function suggestedName(kind: ProviderKind, t: (key: string) => string): string {
+  return kind === "openai_compatible" ? "" : t(`connections.provider_form.kind_${kind}`);
+}
+
+/**
+ * One kind as a card: the whole card is the radio's label. Its name is the kind's; the line under it,
+ * for the kinds that need one, says what is different about it.
+ */
+function KindCard({ kind, checked, onPick }: { kind: ProviderKind; checked: boolean; onPick(): void }) {
+  const t = useT();
+  const titleId = useId();
+  const bodyId = useId();
+  const hint = KIND_HINTS[kind];
+  return (
+    <label
+      className={cn(
+        "flex cursor-pointer items-start gap-3 rounded-md border border-border bg-surface p-3 text-sm hover:border-border-strong has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent",
+        checked && "border-accent bg-accent-subtle",
+      )}
+    >
+      <input
+        type="radio"
+        name="provider-kind"
+        value={kind}
+        className="mt-0.5 size-4 shrink-0 accent-accent"
+        checked={checked}
+        onChange={onPick}
+        aria-labelledby={titleId}
+        aria-describedby={hint ? bodyId : undefined}
+      />
+      <span className="grid min-w-0 gap-0.5">
+        <span id={titleId} className="font-medium text-fg">
+          {t(`connections.provider_form.kind_${kind}`)}
+        </span>
+        {hint && (
+          <span id={bodyId} className="text-fg-muted">
+            {t(hint)}
+          </span>
+        )}
+      </span>
+    </label>
+  );
+}
+
+/** The kinds whose card says one more thing: where it runs, or what it covers. */
+const KIND_HINTS: Partial<Record<ProviderKind, string>> = {
+  ollama: "connections.list.kind_hint_ollama",
+  openai_compatible: "connections.list.kind_hint_compatible",
+};

@@ -1,0 +1,48 @@
+{
+  "en": {
+    "connections": {
+      "frame": {
+        "meta_reach": "What this workspace's agents and workflows can reach",
+        "meta_vault": "Keys stay in the vault"
+      },
+      "list": {
+        "models_link": "Choose the workspace's default model in Settings › Models.",
+        "tested": "Tested {when}",
+        "never_tested": "Never tested",
+        "used": "Used {when}",
+        "never_used": "Never used",
+        "added": "Added {when}",
+        "installed": "Installed {when}",
+        "providers_body": "An agent answers through one of these.",
+        "test_connection": "Test the connection",
+        "add_and_test": "Add and test",
+        "kind_hint_ollama": "On your own machines, no key",
+        "kind_hint_compatible": "vLLM, LM Studio or any server that speaks OpenAI's API",
+        "services_body": "Accounts that tools use: email, files, search, web APIs. The key is added on the way out; the agent never sees it."
+      }
+    }
+  },
+  "es": {
+    "connections": {
+      "frame": {
+        "meta_reach": "Lo que pueden alcanzar los agentes y flujos de este espacio de trabajo",
+        "meta_vault": "Las claves se quedan en la bóveda"
+      },
+      "list": {
+        "models_link": "Elige el modelo predeterminado del espacio de trabajo en Configuración › Modelos.",
+        "tested": "Probado {when}",
+        "never_tested": "Nunca probado",
+        "used": "Usado {when}",
+        "never_used": "Nunca usado",
+        "added": "Añadido {when}",
+        "installed": "Instalado {when}",
+        "providers_body": "Un agente responde a través de uno de estos.",
+        "test_connection": "Probar la conexión",
+        "add_and_test": "Agregar y probar",
+        "kind_hint_ollama": "En tus propias máquinas, sin clave",
+        "kind_hint_compatible": "vLLM, LM Studio o cualquier servidor que hable la API de OpenAI",
+        "services_body": "Cuentas que usan las herramientas: correo, archivos, búsqueda, APIs web. La clave se agrega a la salida; el agente nunca la ve."
+      }
+    }
+  }
+}
