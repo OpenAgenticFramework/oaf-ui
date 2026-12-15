@@ -9,6 +9,8 @@
 import { CircleAlert, CircleCheck, CircleDashed, FilePen, Pause } from "lucide-react";
 import { useState } from "react";
 import { uiError } from "../api/errors";
+import { Canvas, type WorkflowGraph } from "../ds/canvas";
+import { CATALOGUE_V1, sampleDraft } from "../ds/canvas/fixtures";
 import { RUN_NODE_STATES } from "../ds/contrast";
 import {
   Button,
@@ -50,6 +52,17 @@ import {
   useToast,
 } from "../ds/components";
 import { ApiErrorMessage, Badge, DetailOnDemand, EditLockBanner, EmptyState, LockLine, StatusBadge } from "../ds/patterns";
+
+/** Three edges, one per look: passed (done colour), feeding a working step (accent, faster), not reached yet. */
+const FLOW_GRAPH: WorkflowGraph = (() => {
+  const g = sampleDraft();
+  const keep = new Set(["webhook", "triage", "urgent", "reply"]);
+  return {
+    nodes: g.nodes.filter((n) => keep.has(n.id)).map((n) => (n.id === "reply" ? { ...n, position: { x: 840, y: 0 } } : n)),
+    edges: g.edges.filter((e) => keep.has(e.from_node) && keep.has(e.to_node) && e.from_port !== "true"),
+  };
+})();
+const FLOW_STATES = { webhook: "done", triage: "done", urgent: "running" } as const;
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -97,6 +110,15 @@ export function Gallery() {
           <Badge tone="danger" icon={CircleAlert}>
             Key refused
           </Badge>
+        </div>
+      </Section>
+      <Section title="Diagram edges">
+        <p className="text-sm text-fg-muted">
+          Every edge always flows from its source to its target, with an arrowhead at the target. In a run: passed (done colour), feeding a working step
+          (accent, faster), not reached (calm). Reduced motion: still lines, the arrowheads keep the direction.
+        </p>
+        <div className="h-96" data-testid="diagram-edges">
+          <Canvas graph={FLOW_GRAPH} kinds={CATALOGUE_V1} mode="run" states={FLOW_STATES} label="Diagram edges sample" />
         </div>
       </Section>
       <Section title="Segmented">

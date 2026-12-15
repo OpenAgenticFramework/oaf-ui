@@ -72,6 +72,8 @@
 /* The attribution stays visible (ADR 0008 point 8), in readable text. */
 .oaf-canvas .react-flow__attribution {
   padding: 0 var(--oaf-space-inline-xs);
+  font-size: var(--oaf-text-caption-size);
+  line-height: var(--oaf-text-caption-line);
 }
 
 .oaf-canvas .react-flow__attribution a {
@@ -95,20 +97,46 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .oaf-canvas .react-flow__edge.animated path,
   .oaf-canvas .oaf-canvas-appear {
     animation: none;
   }
 }
 
-/* A run's edge that items have passed along (OpenAgenticFramework#652): the succeeded colour, a little
-   heavier. One feeding a running node is React Flow's moving dash, stopped for reduced motion. */
+/*
+ * The diagram rule: every edge always shows its direction. A calm flow (dashes with short gaps) travels
+ * along it from the source to the target, the way the data goes, and an arrowhead marks the target.
+ * In a run, an edge items have passed along takes the succeeded colour, a little heavier
+ * (OpenAgenticFramework#652); one feeding a working step takes the accent, heavier, and flows faster.
+ * Under reduced motion the line is solid and still and the arrowhead alone shows the direction.
+ */
+@keyframes oaf-canvas-edge-flow {
+  from {
+    stroke-dashoffset: calc(var(--oaf-diagram-edge-flow-calm-dash) + var(--oaf-diagram-edge-flow-calm-gap));
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.oaf-canvas .react-flow__edge.oaf-edge-flow .react-flow__edge-path {
+  stroke-dasharray: var(--oaf-diagram-edge-flow-calm-dash) var(--oaf-diagram-edge-flow-calm-gap);
+  animation: oaf-canvas-edge-flow var(--oaf-diagram-edge-flow-calm-duration) linear infinite;
+}
+
 .oaf-canvas .react-flow__edge.oaf-edge-passed .react-flow__edge-path {
   stroke: var(--oaf-diagram-edge-color-passed);
   stroke-width: 2.5;
 }
+
+.oaf-canvas .react-flow__edge.oaf-edge-running .react-flow__edge-path {
+  stroke: var(--oaf-diagram-edge-color-active);
+  stroke-width: 3;
+  animation-duration: var(--oaf-diagram-edge-flow-duration);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .oaf-canvas .react-flow__edge.animated .react-flow__edge-path {
+  .oaf-canvas .react-flow__edge.oaf-edge-flow .react-flow__edge-path {
+    stroke-dasharray: none;
     animation: none;
   }
 }

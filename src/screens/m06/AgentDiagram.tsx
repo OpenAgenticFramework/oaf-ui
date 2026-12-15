@@ -13,10 +13,12 @@
  * - **The lines are SVG drawn from the nodes' boxes** (measured, redrawn on resize), decorative for
  *   assistive technology: the order is in the stage headings and in "View as list", which shows the
  *   same nodes as four lists under headings, opening with a sentence that says the order. Pointing at
- *   or focusing a node brings its lines forward; nothing moves by itself.
+ *   or focusing a node brings its lines forward. Every line always carries a calm flow from its source to
+ *   its target and an arrowhead at the target (the diagram rule, src/ds/LAYOUT.md "Canvas"); under reduced
+ *   motion the line is still and the arrowhead shows the direction.
  * - **A draft run in Chat moves along it** (slice C3c, `run`): the edges it took stay highlighted, the one
- *   it is on now carries a slow flow, the node it works in is marked, and the edge into a failed node is
- *   red and still. Under reduced motion the flow is a static 2 px stroke (agentPage.css). The words are
+ *   it is on now carries a faster flow, the node it works in is marked, and the edge into a failed node is
+ *   red. Under reduced motion the live edge is a static 2 px stroke (agentPage.css). The words are
  *   Chat's (the run's status and what it is doing); the lines only show where.
  * - **Below 960 px** the stages stack top to bottom without lines; below 600 px the list is first.
  */

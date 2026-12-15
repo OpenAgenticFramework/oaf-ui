@@ -106,6 +106,9 @@ The workflow node states keep their classes, which map onto the same tokens: `st
 `status-waiting_for_person` → waiting. Use `StatusBadge` rather than composing these by hand.
 
 Diagram lines (component use only): `stroke-diagram-link`, `-edge-dim`, `-edge-active`, `-edge-failed`, `-edge-passed`.
+Every diagram edge always shows a calm flow towards its target (`--oaf-diagram-edge-flow-calm-dash` / `-gap` /
+`-duration`, 12 / 4 / 1600 ms; a run's edge into a working step uses `--oaf-diagram-edge-flow-duration`, 900 ms) and an
+arrowhead; under reduced motion both durations are 0 and the lines are still (LAYOUT.md, "Diagram edges").
 QR codes: `bg-qr-light` / `fill-qr-dark`, black on white in both themes on purpose.
 
 ## Space (4 px base)
@@ -177,8 +180,8 @@ Only to show a change of state or where something comes from or goes. Animate `t
 
 - Durations: `duration-fast` 120 (small exits, swaps), `duration-normal` 160 (menus enter; the default transition),
   `duration-slow` 200, `duration-enter` 200 (panels, sheets, dialogs enter), `duration-exit` 140 (they leave: exit is
-  always faster), `duration-swap` 120 (tab content crossfade). Never above `duration-slow`; nothing loops except spinners
-  and skeletons. The numeric `duration-300` etc. still exist for existing screens; new code uses the names.
+  always faster), `duration-swap` 120 (tab content crossfade). Never above `duration-slow`; nothing loops except spinners,
+  skeletons and the diagrams' edge flow (below). The numeric `duration-300` etc. still exist for existing screens; new code uses the names.
 - Easings: `ease-out` (entering), `ease-in` (leaving), `ease-in-out` (moving between two places).
 - `prefers-reduced-motion: reduce` collapses every duration token to 0 and a global rule cuts any other animation:
   still write `motion-safe:` on decorative animations (`motion-safe:animate-spin`). No surface may rely on motion.

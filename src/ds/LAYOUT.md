@@ -235,6 +235,31 @@ an icon and a word. Any other prop goes to the chip (`data-testid`, `title`, `ar
 
 Don't find steps in the canvas's DOM (`.react-flow__node[data-id]`) to open them: use these.
 
+### Diagram edges: the flow is always shown
+
+The rule for **every** diagram (the workflow canvas in each mode: the workflow page, the builder, a run; and the
+agent diagram, `src/screens/m06/AgentDiagram.tsx`): each edge always shows the direction the data goes, from its
+source to its target, not only during a run.
+
+- **The flow.** Dashes with short gaps travel along the line towards the target: `--oaf-diagram-edge-flow-calm-dash`
+  (12) / `-gap` (4), one cycle every `--oaf-diagram-edge-flow-calm-duration` (1600 ms), linear, looping. It is calm on
+  purpose: it reads as direction, not as activity. `Canvas` gives every edge the class `oaf-edge-flow` (`canvas.css`);
+  the agent diagram does it on `.oaf-ad__line` (`agentPage.css`).
+- **An arrowhead** at the target of every edge (`MarkerType.ArrowClosed` in the line's colour on the canvas, the
+  `-head` markers on the agent diagram).
+- **A run on top of it** (canvas `mode="run"` with `states`): an edge items have passed along takes the done colour,
+  2.5 px (`oaf-edge-passed`); one feeding a working step (or one waiting for a person) takes the accent, 3 px, and the
+  faster `--oaf-diagram-edge-flow-duration` (900 ms) (`oaf-edge-running`); each with its own arrowhead colour. The
+  agent diagram keeps its run marks (taken, live with its own fast dashes on a solid line, failed in red). Colour is
+  never the only sign: the steps' badges say their state in words.
+- **Reduced motion** (`prefers-reduced-motion: reduce`): the lines are solid and still (no dashes, no animation) and
+  the arrowheads alone show the direction; the run colours and widths stay.
+
+A new diagram keeps this: draw each edge as one path from its source to its target, give it the calm dashes and
+animation from these tokens and an arrowhead, and stop both under reduced motion. Checked by
+`src/ds/canvas/edgeFlow.test.ts` and `e2e/diagram-flow.spec.ts`; shown in the gallery (`ds-gallery.html`, "Diagram
+edges", and `?canvas`, `?canvas=run`).
+
 ## Accessibility contract (WCAG 2.2 AA)
 
 - **Focus.** Opening the panel moves focus to the selected tab (or `initialFocus`); closing it (×, Esc) moves focus to
