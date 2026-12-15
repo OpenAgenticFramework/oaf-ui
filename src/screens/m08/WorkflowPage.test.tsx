@@ -100,7 +100,7 @@ test("a published workflow opens on Run with no lock; opening Edit takes it sile
   fake.workflows.publishAsSomebody(wf.id);
   await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
   await heading("Order sync");
-  expect(screen.getByRole("tab", { name: "Run", exact: true })).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByRole("tab", { name: "Run" })).toHaveAttribute("aria-selected", "true");
   expect(screen.getByTestId("workflow-status")).toHaveTextContent("Published v1");
   expect(screen.queryByRole("button", { name: /Edit next version/ })).toBeNull();
   await new Promise((r) => setTimeout(r, 80));
@@ -199,4 +199,61 @@ test("on a published workflow, Add step takes the next version's lock first and 
   await waitFor(() => expect(fake.workflows.locks.get(wf.id)?.holder).toBe(fake.me.user_id));
   expect(await screen.findByTestId("edit-step", {}, { timeout: 5_000 })).toBeVisible();
   await waitFor(() => expect(fake.workflows.saves.get(wf.id)?.at(-1)?.nodes).toHaveLength(3));
+});
+
+test("paused: every live trigger off shows Paused in the head, a ribbon flag, and Start triggers in Run; the ⋯ menu offers it too", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  seed(fake);
+  // A webhook start has a trigger row to pause (a manual start has none).
+  const hooked: WorkflowGraph = { ...sample, nodes: [{ ...sample.nodes[0], kind: { slug: "trigger.webhook", version: 1 } }, sample.nodes[1]] };
+  const wf = fake.workflows.draft("Order sync", hooked);
+  fake.workflows.publishAsSomebody(wf.id);
+  for (const tr of fake.triggers) if (tr.target.id === wf.id) tr.enabled = false;
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await heading("Order sync");
+  expect(await screen.findByTestId("paused-badge")).toHaveTextContent("Paused");
+  const notice = await screen.findByTestId("paused-notice");
+  await user.click(screen.getByRole("button", { name: "More actions" }));
+  expect(await screen.findByRole("menuitem", { name: /Start triggers/ })).toBeVisible();
+  await user.keyboard("{Escape}");
+  await user.click(within(notice).getByRole("button", { name: "Start triggers" }));
+  await waitFor(() => expect(fake.requestsTo(`/v1/workflows/${wf.id}/triggers/start`, "POST").map((r) => r.body)).toEqual([{ version: 1 }]));
+  await waitFor(() => expect(screen.queryByTestId("paused-badge")).toBeNull());
+  // Running again: the menu offers Pause triggers, which stops them and keeps it published.
+  await user.click(screen.getByRole("button", { name: "More actions" }));
+  await user.click(await screen.findByRole("menuitem", { name: /Pause triggers/ }));
+  await waitFor(() => expect(fake.requestsTo(`/v1/workflows/${wf.id}/triggers/stop`, "POST")).toHaveLength(1));
+  expect(await screen.findByTestId("paused-badge")).toBeVisible();
+});
+
+test("Edit › Settings saves field by field: a field on leaving it, a choice at once, and never a field with a problem", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  seed(fake);
+  const wf = fake.workflows.draft("Intake", sample);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await heading("Intake");
+  await waitFor(() => expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "saved"));
+  await user.click(within(screen.getByTestId("edit-root")).getByRole("button", { name: /^Settings/ }));
+  const panel = await screen.findByTestId("workflow-settings");
+  expect(within(panel).queryByRole("button", { name: /Save/ })).toBeNull();
+  const patches = () => fake.requestsTo(`/v1/workflows/${wf.id}`, "PATCH").filter((r) => (r.body as { settings?: unknown }).settings !== undefined);
+
+  const limit = within(panel).getByLabelText(/Time limit for one run/);
+  await user.clear(limit);
+  await user.type(limit, "abc");
+  await user.tab();
+  await new Promise((r) => setTimeout(r, 50));
+  expect(patches()).toHaveLength(0);
+  await user.clear(limit);
+  await user.type(limit, "600");
+  await user.tab();
+  await waitFor(() => expect(patches()).toHaveLength(1));
+  expect((patches()[0].body as { settings: { max_run_time_s: number } }).settings.max_run_time_s).toBe(600);
+  await waitFor(() => expect(within(panel).getByTestId("settings-autosave")).toHaveTextContent("Settings saved."));
+
+  await user.click(within(panel).getByRole("checkbox", { name: /Keep only a summary/ }));
+  await waitFor(() => expect(patches()).toHaveLength(2));
+  expect((patches()[1].body as { settings: { summary_only: boolean } }).settings.summary_only).toBe(true);
 });

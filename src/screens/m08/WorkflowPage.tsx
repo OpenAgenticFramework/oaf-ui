@@ -22,7 +22,7 @@
  * - **Below 600 px** the panel is the bottom sheet starting as its peek, and the steps show as a list first.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, FilePen, Lock, PencilLine, TriangleAlert } from "lucide-react";
+import { CheckCircle2, FilePen, Lock, Pause, PencilLine, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { hasUnpublishedChanges } from "../../api/liveVersion";
@@ -46,7 +46,7 @@ import { EDIT_ROOT, EditTab, type EditView } from "./EditTab";
 import { LOCK_CODES, useWorkflowEditLock } from "./editLock";
 import { EmptyCanvas } from "./EmptyCanvas";
 import { NodePanel } from "./NodePanel";
-import { RunTab, traceStates, type RunTrace } from "./RunTab";
+import { PausedNotice, RunTab, traceStates, type RunTrace } from "./RunTab";
 import type { DraftSync } from "./samples";
 import { SaveStatus } from "./SaveStatus";
 import { PublishWithTests } from "./TestsPanel";
@@ -55,6 +55,7 @@ import { WorkflowMenu } from "./WorkflowMenu";
 import { workflowQuery, type Loaded } from "./workflowQuery";
 import { WorkflowRunsTab } from "./WorkflowRunsTab";
 import { WorkflowVersions } from "./WorkflowVersions";
+import { workflowTriggersKey, workflowTriggersQuery } from "./WorkflowWebhook";
 import { ApiDraftSource, listAllNodeKinds, NODE_KINDS_KEY, WORKFLOW_DELETE, WORKFLOW_EDIT, WORKFLOW_LOCK_TAKEOVER, WORKFLOW_PUBLISH, workflowKey, type Workflow } from "./workflows";
 
 addCatalogue(words);
@@ -189,6 +190,29 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
   }, [draftError, lost]);
 
   const published = workflow?.state === "published";
+  // Paused (proposal section 4.8): published, with every trigger of the live version switched off.
+  const triggers = useQuery({ ...workflowTriggersQuery(client, workflowId), enabled: published && actions.has("trigger.read") });
+  const liveTriggers = (triggers.data ?? []).filter((tr) => tr.target.version === workflow?.published_version);
+  const paused = published && liveTriggers.length > 0 && liveTriggers.every((tr) => !tr.enabled);
+  const [switching, setSwitching] = useState(false);
+  /** Pause or start every trigger of the live version; the workflow stays published either way. */
+  const switchTriggers = async (on: boolean) => {
+    if (!workflow?.published_version) return;
+    setSwitching(true);
+    setMenuError(null);
+    try {
+      const { data, error: refused } = await client.POST(on ? "/v1/workflows/{workflow_id}/triggers/start" : "/v1/workflows/{workflow_id}/triggers/stop", {
+        params: { path: { workflow_id: workflowId } },
+        body: { version: workflow.published_version },
+      });
+      if (!data) throw refused;
+    } catch (thrown) {
+      setMenuError(asErrorBody(thrown));
+    } finally {
+      setSwitching(false);
+    }
+    await queryClient.invalidateQueries({ queryKey: workflowTriggersKey(workflowId) });
+  };
   const defaultTab: WorkflowTab = canEdit && workflow?.state === "draft" ? "edit" : "run";
   const tab: WorkflowTab = chosenTab && tabsFor(canEdit).includes(chosenTab) ? chosenTab : defaultTab;
   const setTab = (next: WorkflowTab) => {
@@ -325,6 +349,11 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
           <Badge icon={PencilLine}>{t("workflowCanvas.badge_unpublished")}</Badge>
         </span>
       )}
+      {paused && (
+        <span data-testid="paused-badge">
+          <Badge icon={Pause}>{t("workflowCanvas.badge_paused")}</Badge>
+        </span>
+      )}
     </>
   );
   const somethingToPublish = graph.nodes.length > 0 && (!published || unpublished || dirty);
@@ -362,6 +391,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     flags.push({ id: "draft", icon: PencilLine, label: t("workflowCanvas.flag_unpublished"), description: t(published ? "workflowCanvas.flag_unpublished_long" : "workflowCanvas.flag_draft_long"), tone: "warning" });
   if (problems.length > 0)
     flags.push({ id: "problem", icon: TriangleAlert, label: t("workflowCanvas.flag_problem", { count: problems.length }), description: t("workflowCanvas.flag_problem_long"), tone: "danger" });
+  if (paused) flags.push({ id: "paused", icon: Pause, label: t("workflowCanvas.flag_paused"), description: t("workflowCanvas.flag_paused_long"), tone: "warning" });
 
   const menu = (
     <WorkflowMenu
@@ -371,11 +401,12 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
         // Export needs the edit action, as the list's own Export does: a file carries what people typed.
         export: canEdit,
         copy: canEdit,
-        triggers: null,
+        triggers: published && liveTriggers.length > 0 && actions.has("trigger.edit") ? (paused ? "start" : "pause") : null,
         unpublish: published && actions.has(WORKFLOW_PUBLISH),
         delete: actions.has(WORKFLOW_DELETE) && !heldByOther,
       }}
       onStopped={reread}
+      onTriggers={(on) => void switchTriggers(on)}
       onError={setMenuError}
     />
   );
@@ -417,6 +448,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
       top={
         <>
           {menuError && <ApiErrorMessage error={menuError} />}
+          {paused && <PausedNotice canStart={actions.has("trigger.edit")} busy={switching} onStart={() => void switchTriggers(true)} />}
           {detailNode && (
             <NodePanel node={detailNode} kind={kindOf(index, detailNode)} problems={problemsFor(problems, detailNode.id)} editable={false} onChange={() => undefined} onClose={() => setDetails(null)} />
           )}

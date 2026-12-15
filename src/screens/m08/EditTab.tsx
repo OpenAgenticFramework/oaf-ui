@@ -175,7 +175,7 @@ export function EditTab(props: EditTabProps) {
     if (view.section === "settings")
       body = (
         <>
-          <WorkflowSettingsPanel workflow={workflow} editable={editable && canEdit} sync={sync} />
+          <WorkflowSettingsPanel workflow={workflow} editable={editable && canEdit} sync={sync} autosave />
           {/* The service reads the SAVED draft, so the list is keyed on the saved graph. */}
           <TargetConnections kind="workflow" id={workflow.id} named={stepConnections(workflow.graph as unknown as WorkflowGraph)} />
         </>
