@@ -21,11 +21,32 @@ describe("SectionLinks", () => {
     expect(within(nav).getByRole("link", { name: "Models" })).toHaveAttribute("aria-current", "page");
     expect(within(nav).getByRole("link", { name: "Models" })).toHaveAttribute("href", "/settings/models");
     expect(within(nav).getByRole("link", { name: "General" })).not.toHaveAttribute("aria-current");
-    // They wrap, never scroll sideways: none is hidden off screen on a phone.
+    // By default they wrap, never scroll sideways: none is hidden off screen on a phone.
     expect(nav.querySelector("ul")).toHaveClass("flex-wrap");
     expect(nav.querySelector("ul")).not.toHaveClass("overflow-x-auto");
     // Each item draws the rule under itself, so every wrapped row has its own line.
     for (const item of nav.querySelectorAll("li")) expect(item).toHaveClass("border-b");
+  });
+
+  test("overflow=scroll: one row that scrolls sideways, every item on the rule, none wraps", () => {
+    render(<SectionLinks label="Settings sections" links={LINKS} current="runs" overflow="scroll" />);
+    const list = screen.getByRole("navigation", { name: "Settings sections" }).querySelector("ul")!;
+    expect(list).toHaveAttribute("data-overflow", "scroll");
+    expect(list).toHaveClass("overflow-x-auto");
+    expect(list).not.toHaveClass("flex-wrap");
+    for (const item of list.querySelectorAll("li")) expect(item).toHaveClass("border-b", "shrink-0");
+    for (const link of within(list).getAllByRole("link")) expect(link).toHaveClass("whitespace-nowrap");
+  });
+
+  test("layout=side: a list beside the page from 960 px, the row below; still one nav of links", () => {
+    render(<SectionLinks label="Settings sections" links={LINKS} current="general" layout="side" overflow="scroll" />);
+    const nav = screen.getByRole("navigation", { name: "Settings sections" });
+    const list = nav.querySelector("ul")!;
+    expect(list).toHaveAttribute("data-layout", "side");
+    expect(list).toHaveClass("desktop:flex-col", "desktop:border-s", "overflow-x-auto");
+    expect(nav).toHaveClass("desktop:sticky");
+    expect(within(nav).getByRole("link", { name: "General" })).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getAllByRole("link")).toHaveLength(3);
   });
 
   test("PageHeader reserves a control's height with or without an action", () => {
