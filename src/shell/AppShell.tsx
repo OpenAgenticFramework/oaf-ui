@@ -8,7 +8,7 @@
  * session; the root decides what a signed-out visitor sees.
  */
 import { useQueryClient } from "@tanstack/react-query";
-import { Building2, LogOut, Menu as MenuIcon, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, ShieldCheck, UserRound } from "lucide-react";
+import { Bot, Building2, LogOut, Menu as MenuIcon, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, ShieldCheck, UserRound, Workflow } from "lucide-react";
 import { Suspense, useCallback, type ComponentType, useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../api/errors";
@@ -253,13 +253,17 @@ function DrawerBody({ rail, onNavigate, onLanguage }: { rail: boolean; onNavigat
       <WorkspaceSwitcher rail={rail} />
       {/* The one way to create an agent from anywhere (proposal 3.1): the New agent modal (slice C4a),
           with the assistant, blank, from a template or as a copy. Under it, only where New agent is,
-          New workflow (decision 27, oaf-ui#121): the same kind of modal for a workflow. */}
-      {actions.has(AGENT_EDIT) && (
-        <div className="grid gap-1">
-          <NewEntry rail={rail} className={itemClass(false)} label={t("agents.list.new")} Modal={NewAgentDialog} />
-          {actions.has(WORKFLOW_EDIT) && <NewEntry rail={rail} className={itemClass(false)} label={t("workflows.list.new")} Modal={NewWorkflowDialog} />}
-        </div>
-      )}
+          New workflow (decision 27, oaf-ui#121): the same kind of modal for a workflow. On the rail the
+          two would be two identical "+", so there they are one "+" with a small menu (oaf-ui#128). */}
+      {actions.has(AGENT_EDIT) &&
+        (rail && actions.has(WORKFLOW_EDIT) ? (
+          <NewMenu className={itemClass(false)} />
+        ) : (
+          <div className="grid gap-1">
+            <NewEntry rail={rail} className={itemClass(false)} label={t("agents.list.new")} Modal={NewAgentDialog} />
+            {actions.has(WORKFLOW_EDIT) && <NewEntry rail={rail} className={itemClass(false)} label={t("workflows.list.new")} Modal={NewWorkflowDialog} />}
+          </div>
+        ))}
       {/* Each group under its heading; on the rail the heading is kept for screen readers and a rule shows
           where one group ends. A lone group needs no heading. */}
       <nav aria-label={t("nav.label")} className="grid gap-4">
@@ -303,6 +307,56 @@ function NewEntry({ rail, className, label, Modal }: { rail: boolean; className:
       {open && (
         <Suspense fallback={null}>
           <Modal onClose={() => setOpen(false)} />
+        </Suspense>
+      )}
+    </>
+  );
+}
+
+/**
+ * The rail's one "+" (oaf-ui#128, team decision 2026-12-15): a menu with New agent and New workflow,
+ * opening to the right as the account menu does. A choice opens its create modal once the menu has
+ * closed and given focus back to the "+", so the modal returns focus there when it closes.
+ */
+function NewMenu({ className }: { className: string }) {
+  const t = useT();
+  const [chosen, setChosen] = useState<"agent" | "workflow" | null>(null);
+  const [open, setOpen] = useState<"agent" | "workflow" | null>(null);
+  const label = t("nav.new");
+  const Modal = open === "agent" ? NewAgentDialog : open === "workflow" ? NewWorkflowDialog : null;
+  return (
+    <>
+      <Menu>
+        <MenuTrigger asChild>
+          <button type="button" aria-label={label} data-rail-item="" className={className}>
+            <Plus aria-hidden className="size-4 shrink-0" />
+            <RailTip label={label} hidden />
+          </button>
+        </MenuTrigger>
+        <MenuContent
+          side="right"
+          align="start"
+          onCloseAutoFocus={() => {
+            // Focus is back on the "+" right after this; the modal opens then and remembers it.
+            if (chosen === null) return;
+            const next = chosen;
+            setChosen(null);
+            window.setTimeout(() => setOpen(next), 0);
+          }}
+        >
+          <MenuItem aria-haspopup="dialog" onSelect={() => setChosen("agent")}>
+            <Bot aria-hidden />
+            {t("agents.list.new")}
+          </MenuItem>
+          <MenuItem aria-haspopup="dialog" onSelect={() => setChosen("workflow")}>
+            <Workflow aria-hidden />
+            {t("workflows.list.new")}
+          </MenuItem>
+        </MenuContent>
+      </Menu>
+      {Modal && (
+        <Suspense fallback={null}>
+          <Modal onClose={() => setOpen(null)} />
         </Suspense>
       )}
     </>

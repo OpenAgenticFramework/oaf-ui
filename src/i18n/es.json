@@ -129,7 +129,8 @@
     "drawer": "Navegación principal",
     "menu": "Menú",
     "collapse": "Contraer la navegación",
-    "expand": "Expandir la navegación"
+    "expand": "Expandir la navegación",
+    "new": "Nuevo agente o flujo de trabajo"
   },
   "shell": {
     "skip_to_content": "Ir al contenido",

@@ -129,7 +129,8 @@
     "drawer": "Main navigation",
     "menu": "Menu",
     "collapse": "Collapse navigation",
-    "expand": "Expand navigation"
+    "expand": "Expand navigation",
+    "new": "New agent or workflow"
   },
   "shell": {
     "skip_to_content": "Skip to content",
