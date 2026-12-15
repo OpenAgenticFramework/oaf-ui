@@ -325,7 +325,7 @@ export default function AgentProfile({
   // screen showed its error message and saved the invalid pair anyway, leaving oaf-api to
   // refuse it at publish -- a validator whose only caller was its own test.
   const engineHere = (engineList.data?.items ?? []).find(
-    (candidate) => candidate.engine_id === agent?.engine?.engine_id && candidate.version === agent?.engine?.version,
+    (candidate) => candidate.engine_id === judged?.engine?.engine_id && candidate.version === judged?.engine?.version,
   );
   const gitContext: GitContext | null = agent
     ? {

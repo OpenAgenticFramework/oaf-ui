@@ -75,7 +75,7 @@ export function AiAndToolsTab(props: ProfileTabProps) {
   const modelInfo = models.data?.find((m) => m.model_name === values.model?.model_name);
   // The engine side, for a draft: its engine's descriptor from `listEngines`, `null` until known.
   const engines = useEngines();
-  const engine = (engines.data?.items ?? []).find((e) => e.engine_id === agent.engine?.engine_id && e.version === agent.engine?.version);
+  const engine = (engines.data?.items ?? []).find((e) => e.engine_id === values.engine?.engine_id && e.version === values.engine?.version);
   const engineSupports = engine ? new Set(engine.supported_settings) : null;
   const held = heldSettings({ reasoning_strategy: values.reasoningStrategy, creativity: values.creativity, max_tokens: values.maxTokens });
   const offered = visibleModelSettings(modelInfo, engineSupports);
@@ -180,7 +180,15 @@ export function AiAndToolsTab(props: ProfileTabProps) {
         )}
       </section>
 
-      <EngineSettings {...props} />
+      <EngineSettings
+        {...props}
+        providerProtocol={providers.data?.find((p) => p.id === values.model?.provider_id)?.protocol ?? null}
+        fallbackProtocols={
+          values.fallback === "use_tenant"
+            ? []
+            : values.fallback.flatMap((m) => providers.data?.find((p) => p.id === m.provider_id)?.protocol ?? [])
+        }
+      />
 
       <ToolPicker
         tools={values.tools}

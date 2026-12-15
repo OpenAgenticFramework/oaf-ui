@@ -54,7 +54,11 @@
         "allowed_hosts_twice": "{host} is already on the list.",
         "allowed_hosts_full": "An agent can reach at most {max} sites.",
         "allowed_hosts_stored_invalid": "{host} is not a host name this screen can save. Remove it to save your changes.",
-        "allowed_hosts_stored_twice": "{host} is on the list twice. Remove one of them to save your changes."
+        "allowed_hosts_stored_twice": "{host} is on the list twice. Remove one of them to save your changes.",
+        "engine_choice": "Engine that runs it",
+        "engine_name_minimal": "Standard",
+        "engine_name_opencode": "Coding (opencode)",
+        "engine_provider_mismatch": "This engine can't use your current model's provider. Pick a model from OpenAI, OpenRouter or another provider that uses the OpenAI format."
       }
     }
   },
@@ -113,7 +117,11 @@
         "allowed_hosts_twice": "{host} ya está en la lista.",
         "allowed_hosts_full": "Un agente puede alcanzar como máximo {max} sitios.",
         "allowed_hosts_stored_invalid": "{host} no es un nombre de servidor que esta pantalla pueda guardar. Quítalo para poder guardar los cambios.",
-        "allowed_hosts_stored_twice": "{host} está dos veces en la lista. Quita una para poder guardar los cambios."
+        "allowed_hosts_stored_twice": "{host} está dos veces en la lista. Quita una para poder guardar los cambios.",
+        "engine_choice": "Motor que lo ejecuta",
+        "engine_name_minimal": "Estándar",
+        "engine_name_opencode": "Programación (opencode)",
+        "engine_provider_mismatch": "Este motor no puede usar el proveedor de tu modelo actual. Elige un modelo de OpenAI, OpenRouter u otro proveedor que use el formato de OpenAI."
       }
     }
   }

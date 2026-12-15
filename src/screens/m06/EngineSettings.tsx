@@ -4,7 +4,10 @@
 /**
  * **Engine** (design 6.6, M07): which engine runs the agent, its settings, and its memory settings.
  *
- * The engine is shown and not chosen here (oaf-ui#20 owns choosing it). Its **memory settings are
+ * A draft **chooses its engine** here (oaf-ui#20) from the release's engines, each at its newest
+ * version; a version shows the one it froze. When the agent's provider speaks a protocol the chosen
+ * engine does not, the picker says so before the save, because publish refuses the pair
+ * (`engine.provider_unsupported`). Its **memory settings are
  * the draft's own**: conversation memory keeps a thread's turns for the next run of that thread, and
  * notes memory lets a run save facts it chose to keep, agent-wide or per thread (`notes_scope`).
  *
@@ -21,29 +24,52 @@
  * The engine's own settings are an open map; the technical view shows them as they are.
  */
 import { useId } from "react";
+import fieldWords from "../../i18n/lazy/agentFields.json";
+import { addCatalogue } from "../../i18n/lazy";
 import { DetailOnDemand } from "../../ds/patterns/DetailOnDemand";
 import { DETAILS_CLASS, DETAILS_ROW_CLASS } from "../../ds/patterns/Details";
 import { Field } from "../../ds/components/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { useT } from "../../i18n";
-import { memoryConflict, type NotesScope } from "./draft";
+import { draftValues, memoryConflict, type NotesScope } from "./draft";
 import { useEngines } from "./engineGit";
+import { engineChoices, providerFits } from "./enginePicker";
 import type { ProfileTabProps } from "./profile";
 import { SettingSwitch } from "./SettingSwitch";
 
-const SCOPES: readonly NotesScope[] = ["agent", "thread"];
+addCatalogue(fieldWords);
 
-export function EngineSettings({ agent, version, values, setValues, editable, technicalLevel }: ProfileTabProps) {
+const SCOPES: readonly NotesScope[] = ["agent", "thread"];
+/** Plain names for the engines a release ships; any other engine is shown by its id. */
+const ENGINE_NAMES: Record<string, string> = {
+  minimal: "agents.profile.engine_name_minimal",
+  "engine_a.opencode": "agents.profile.engine_name_opencode",
+};
+
+export interface EngineSettingsProps extends ProfileTabProps {
+  /** The protocol of the draft model's provider, or `null` while it is not known. */
+  providerProtocol: string | null;
+  /**
+   * The protocols of the agent's own fallback models' providers. Publish checks those against the
+   * engine too. The workspace's fallback list (`use_tenant`) is not read here.
+   */
+  fallbackProtocols: readonly string[];
+}
+
+export function EngineSettings({ agent, version, values, setValues, editable, technicalLevel, providerProtocol, fallbackProtocols }: EngineSettingsProps) {
   const t = useT();
   const id = useId();
   const frozen = agent.state === "published" ? version?.definition : undefined;
-  const engine = frozen ? `${frozen.engine_id} ${frozen.engine_version}` : agent.engine ? `${agent.engine.engine_id} ${agent.engine.version}` : null;
+  const chosen = frozen ? null : values.engine;
+  const engine = frozen ? `${frozen.engine_id} ${frozen.engine_version}` : chosen ? `${chosen.engine_id} ${chosen.version}` : null;
   const settings = frozen ? frozen.engine_settings : agent.engine_settings;
   const hasSettings = settings !== undefined && Object.keys(settings).length > 0;
   // What this agent's engine declares, or `null` while the read is in flight or the engine is
   // unknown to the catalogue (an engine it cannot look up vouches for nothing).
   const engines = useEngines();
-  const descriptor = (engines.data?.items ?? []).find((e) => e.engine_id === agent.engine?.engine_id && e.version === agent.engine?.version);
+  const descriptor = (engines.data?.items ?? []).find((e) => e.engine_id === chosen?.engine_id && e.version === chosen?.version);
+  const choices = engineChoices(engines.data?.items ?? []);
+  const name = (engineId: string) => (ENGINE_NAMES[engineId] ? t(ENGINE_NAMES[engineId]) : engineId);
   const declares = engines.isSuccess && descriptor ? new Set(descriptor.supported_settings) : null;
   const offers = (setting: "memory.conversation" | "memory.notes", held: boolean) => held || (declares !== null && declares.has(setting));
 
@@ -58,6 +84,48 @@ export function EngineSettings({ agent, version, values, setValues, editable, te
           <dd className="font-mono text-xs">{engine ?? t("agents.profile.engine_default")}</dd>
         </div>
       </dl>
+      {!frozen && engines.isSuccess && choices.length > 0 && (
+        <Field label={t("agents.profile.engine_choice")} className="sm:max-w-sm">
+          {(p) => (
+            <Select
+              value={chosen?.engine_id ?? ""}
+              disabled={!editable}
+              onValueChange={(engineId) => {
+                const pick = choices.find((c) => c.engine_id === engineId);
+                if (!pick || pick.engine_id === chosen?.engine_id) return;
+                if (agent.engine && pick.engine_id === agent.engine.engine_id) {
+                  // Back to the saved engine: its own version and the repository it held, so
+                  // trying another engine and coming back changes nothing.
+                  const saved = draftValues(agent);
+                  setValues((v) => ({ ...v, engine: saved.engine, gitConnectionId: saved.gitConnectionId, gitBaseRef: saved.gitBaseRef }));
+                  return;
+                }
+                const target = (engines.data?.items ?? []).find((e) => e.engine_id === pick.engine_id && e.version === pick.version);
+                // An engine that cannot hold `git` hides its field, so the pair is cleared here
+                // rather than left where nobody can reach it and every save is refused.
+                const keepsGit = !!target?.supported_settings.includes("git");
+                setValues((v) => (keepsGit ? { ...v, engine: pick } : { ...v, engine: pick, gitConnectionId: "", gitBaseRef: "" }));
+              }}
+            >
+              <SelectTrigger id={p.id}>
+                <SelectValue placeholder={t("agents.profile.engine_default")} />
+              </SelectTrigger>
+              <SelectContent>
+                {choices.map((c) => (
+                  <SelectItem key={c.engine_id} value={c.engine_id}>
+                    {name(c.engine_id)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </Field>
+      )}
+      {!frozen && [providerProtocol, ...fallbackProtocols].some((protocol) => !providerFits(descriptor, protocol)) && (
+        <p role="alert" className="text-sm text-danger">
+          {t("agents.profile.engine_provider_mismatch")}
+        </p>
+      )}
       {technicalLevel === "technical" && hasSettings && (
         <DetailOnDemand summary={<p className="text-sm text-fg-muted">{t("agents.profile.engine_settings")}</p>} raw={settings} />
       )}
