@@ -55,6 +55,7 @@ import { WorkflowMenu } from "./WorkflowMenu";
 import { workflowQuery, type Loaded } from "./workflowQuery";
 import { WorkflowRunsTab } from "./WorkflowRunsTab";
 import { WorkflowVersions } from "./WorkflowVersions";
+import { liveTriggerRows, triggerStatesByNode } from "./WorkflowTriggers";
 import { workflowTriggersKey, workflowTriggersQuery } from "./WorkflowWebhook";
 import { ApiDraftSource, listAllNodeKinds, NODE_KINDS_KEY, WORKFLOW_DELETE, WORKFLOW_EDIT, WORKFLOW_LOCK_TAKEOVER, WORKFLOW_PUBLISH, workflowKey, type Workflow } from "./workflows";
 
@@ -181,7 +182,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
   const published = workflow?.state === "published";
   // Paused (proposal section 4.8): published, with every trigger of the live version switched off.
   const triggers = useQuery({ ...workflowTriggersQuery(client, workflowId), enabled: published && actions.has("trigger.read") });
-  const liveTriggers = (triggers.data ?? []).filter((tr) => tr.target.version === workflow?.published_version);
+  const liveTriggers = liveTriggerRows(triggers.data, workflow);
   const paused = published && liveTriggers.length > 0 && liveTriggers.every((tr) => !tr.enabled);
   const [switching, setSwitching] = useState(false);
   /** Pause or start every trigger of the live version; the workflow stays published either way. */
@@ -470,7 +471,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     </div>
   ) : (
     <div className="oaf-wf-page__canvas">
-      <AddAfterContext.Provider value={{ editable, graph, kinds: kindList, onAddAfter: add }}>
+      <AddAfterContext.Provider value={{ editable, graph, kinds: kindList, onAddAfter: add, triggers: published ? triggerStatesByNode(liveTriggers) : undefined, paused }}>
         {/* One click opens a step (as the agent page does; the canvas sends no click after a drag), and the
             step open in the panel stays selected. A connection opens on one click while editing. */}
         <Canvas

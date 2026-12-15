@@ -10,7 +10,7 @@
  * The same list opens from the "+" on a step's open output (`afterOutput`): there the triggers are left out,
  * since a trigger starts a workflow and never follows a step.
  */
-import { Plus, Search } from "lucide-react";
+import { Pause, Plus, Search, Square } from "lucide-react";
 import { createContext, useContext, useId, useState, type ReactNode } from "react";
 import { DefaultNodeContent, portText, type CanvasNodeContentProps } from "../../ds/canvas";
 import type { WorkflowGraph } from "../../ds/canvas/graph";
@@ -19,6 +19,7 @@ import { addableKinds, NODE_KIND_GROUPS, portsOf, type NodeKind } from "../../ds
 import { Button } from "../../ds/components/button";
 import { Input } from "../../ds/components/input";
 import { Popover, PopoverContent, PopoverTrigger } from "../../ds/components/popover";
+import { Badge } from "../../ds/patterns/Badge";
 import { useT } from "../../i18n";
 
 export interface AddStepListProps {
@@ -116,12 +117,35 @@ export interface AddAfterApi {
   graph: WorkflowGraph;
   kinds: readonly NodeKind[];
   onAddAfter(kind: NodeKind, from: { node: string; port: string }): void;
+  /** Whether each trigger step of the live version is running (oaf-ui#125), by step; none while unpublished. */
+  triggers?: ReadonlyMap<string, boolean>;
+  /** Every live trigger is off: the workflow is Paused, as its head and ribbon say. */
+  paused?: boolean;
 }
 export const AddAfterContext = createContext<AddAfterApi | null>(null);
 
 /**
- * The inside of a step on the workflow page: the canvas's own, then a "+" for each output nothing leaves from
- * yet, while editing. It opens the kinds (no triggers) and the new step is joined to that output.
+ * A trigger step's state on the canvas (oaf-ui#125; mockup `workflow.html?state=paused`): nothing while it
+ * runs; "Paused" when every trigger is off (the head's badge and the ribbon's flag say the same), "Stopped"
+ * when only this one is, each with what that means. Switching is in Edit › Triggers.
+ */
+function TriggerFlag({ running, paused }: { running: boolean | undefined; paused: boolean }) {
+  const t = useT();
+  if (running !== false) return null;
+  return (
+    <div className="mt-2 grid max-w-56 gap-1" data-testid="trigger-flag" data-state={paused ? "paused" : "stopped"}>
+      <Badge tone="warning" icon={paused ? Pause : Square}>
+        {t(paused ? "workflowCanvas.node.paused" : "workflowCanvas.node.stopped")}
+      </Badge>
+      <span className="text-xs text-fg-muted">{t(paused ? "workflowCanvas.node.paused_note" : "workflowCanvas.node.stopped_note")}</span>
+    </div>
+  );
+}
+
+/**
+ * The inside of a step on the workflow page: the canvas's own, a trigger's state when it is off, then a "+"
+ * for each output nothing leaves from yet, while editing. It opens the kinds (no triggers) and the new step is
+ * joined to that output.
  */
 export function StepWithAdd(props: CanvasNodeContentProps) {
   const t = useT();
@@ -132,6 +156,7 @@ export function StepWithAdd(props: CanvasNodeContentProps) {
   return (
     <>
       <DefaultNodeContent {...props} />
+      {api?.triggers && node.kind.slug.startsWith("trigger.") && <TriggerFlag running={api.triggers.get(node.id)} paused={api.paused === true} />}
       {open.length > 0 && (
         <div className="nodrag nopan mt-2 flex flex-wrap gap-1">
           {open.map((port) => (
