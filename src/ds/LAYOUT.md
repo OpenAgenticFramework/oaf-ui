@@ -344,8 +344,10 @@ Props: `title` · `description?` · `bodyLabel` (the body region's name: the tit
 
 - **Fixed header and footer, one scrolling body**: the primary is always in view. The body is reachable from the
   keyboard (`tabIndex=0`) and a region named as the modal is.
-- **Desktop**: hung `stack-2xl` from the top, at the sheet width (640). **Below 640 px a bottom sheet**: full width,
-  the footer above the safe-area inset, the buttons stacked with the primary on top.
+- **Desktop**: hung `stack-2xl` from the top, at the sheet width (640). **Below 600 px a bottom sheet** (the ds's one
+  phone breakpoint, as the mockup's `.oaf-sheet`: `max-tablet:` in classes, `MOBILE_QUERY` in code; never `sm`):
+  full width, the footer above the safe-area inset, the buttons stacked with the primary on top. `DialogFooter`
+  stacks below the same 600 px in every dialog.
 - Mount it while open (it is always `open`); give focus back to the opener in `onClose` when the opener is not a
   Radix trigger. For a confirmation keep `Dialog` + `DialogContent`.
 

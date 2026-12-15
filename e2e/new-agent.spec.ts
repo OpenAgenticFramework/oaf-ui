@@ -225,6 +225,22 @@ test("on a phone the modal is a bottom sheet that fits the screen", async ({ pag
   expect(widths.page).toBeLessThanOrEqual(widths.screen);
 });
 
+// The ds's one phone breakpoint (oaf-ui#133): a bottom sheet below 600 px, hung from the top from 600 up.
+test("from 600 px the modal hangs from the top; at 599 it is a bottom sheet", async ({ page }) => {
+  await page.setViewportSize({ width: 600, height: 900 });
+  await visit(page, "/agents", "&assistant=ready&theme=light");
+  await page.locator("#main").getByRole("button", { name: "New agent" }).click();
+  await settled(page);
+  const hung = await modal(page).boundingBox();
+  expect(Math.round(hung!.y)).toBe(48);
+  expect(Math.round(hung!.y + hung!.height)).toBeLessThan(900);
+  await page.setViewportSize({ width: 599, height: 900 });
+  await settled(page);
+  const sheet = await modal(page).boundingBox();
+  expect(Math.round(sheet!.y + sheet!.height)).toBe(900);
+  expect(Math.round(sheet!.width)).toBe(599);
+});
+
 // Round 2: header and footer stay put and only the body scrolls, so the primary action is always
 // fully on screen, in the two longest states, on a laptop, a small laptop and a phone.
 for (const [width, height] of [

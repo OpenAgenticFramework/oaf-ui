@@ -42,7 +42,7 @@ export function DialogDescription({ className, ...props }: ComponentProps<typeof
 }
 
 export function DialogFooter({ className, ...props }: ComponentProps<"div">) {
-  return <div className={cn("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end", className)} {...props} />;
+  return <div className={cn("flex flex-col-reverse gap-2 tablet:flex-row tablet:justify-end", className)} {...props} />;
 }
 
 /**
@@ -52,7 +52,8 @@ export function DialogFooter({ className, ...props }: ComponentProps<"div">) {
  *
  * - **Header** (title, the one-line description, the ×) and **footer** (`footer`: Cancel, then the one
  *   primary) stay put; only the **body** scrolls, so the primary is always in view.
- * - Hung near the top at the sheet width (640) on a desktop; **below 640 px a bottom sheet**, full
+ * - Hung near the top at the sheet width (640) on a desktop; **below 600 px a bottom sheet** (the ds's
+ *   one phone breakpoint: `tablet` in CSS, `MOBILE_QUERY` in code, as the mockup's `.oaf-sheet`), full
  *   width, its footer above the safe-area inset and its buttons stacked with the primary on top.
  * - The `Form` holds body and footer, so Enter submits (`onSubmit`, default prevented).
  * - The body is the one scroll container: reachable from the keyboard (`tabIndex=0`) and a region named
@@ -84,11 +85,11 @@ export function CreateDialog({ title, description, bodyLabel, onClose, onSubmit,
     <Dialog open onOpenChange={(isOpen) => !isOpen && onClose()}>
       <DialogContent
         data-create-dialog=""
-        className="top-stack-2xl flex max-h-[calc(100dvh-2*var(--oaf-space-stack-xl))] max-w-sheet translate-y-0 flex-col gap-0 overflow-hidden p-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[calc(100dvh-var(--oaf-size-header))] max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none"
+        className="top-stack-2xl flex max-h-[calc(100dvh-2*var(--oaf-space-stack-xl))] max-w-sheet translate-y-0 flex-col gap-0 overflow-hidden p-0 max-tablet:top-auto max-tablet:bottom-0 max-tablet:max-h-[calc(100dvh-var(--oaf-size-header))] max-tablet:w-full max-tablet:max-w-none max-tablet:rounded-b-none"
         onInteractOutside={(e) => busy && e.preventDefault()}
         onEscapeKeyDown={(e) => busy && e.preventDefault()}
       >
-        <div className="grid shrink-0 gap-stack-xs border-b border-border px-inset-lg pt-inset-lg pr-12 pb-inset-md max-sm:px-inset-md max-sm:pt-inset-md max-sm:pr-12">
+        <div className="grid shrink-0 gap-stack-xs border-b border-border px-inset-lg pt-inset-lg pr-12 pb-inset-md max-tablet:px-inset-md max-tablet:pt-inset-md max-tablet:pr-12">
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
         </div>
@@ -105,11 +106,11 @@ export function CreateDialog({ title, description, bodyLabel, onClose, onSubmit,
             role="region"
             aria-label={bodyLabel}
             data-testid={bodyTestId}
-            className="grid min-h-0 flex-1 content-start gap-stack-md overflow-y-auto px-inset-lg py-inset-md focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent max-sm:px-inset-md"
+            className="grid min-h-0 flex-1 content-start gap-stack-md overflow-y-auto px-inset-lg py-inset-md focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent max-tablet:px-inset-md"
           >
             {children}
           </div>
-          <DialogFooter className="shrink-0 border-t border-border px-inset-lg py-inset-md max-sm:px-inset-md max-sm:pb-[max(var(--oaf-space-inset-md),env(safe-area-inset-bottom))]">{footer}</DialogFooter>
+          <DialogFooter className="shrink-0 border-t border-border px-inset-lg py-inset-md max-tablet:px-inset-md max-tablet:pb-[max(var(--oaf-space-inset-md),env(safe-area-inset-bottom))]">{footer}</DialogFooter>
           <p role="status" className="sr-only">
             {status ?? ""}
           </p>
