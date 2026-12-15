@@ -2406,12 +2406,7 @@
       "updated": "Last changed",
       "published": "Published",
       "draft": "Draft",
-      "build_with_assistant": "Build with the assistant",
       "new": "New workflow",
-      "new_title": "New workflow",
-      "new_body": "Give it a name. You add its steps in the editor.",
-      "new_name": "Name",
-      "create": "Create",
       "no_match_title": "No workflows match",
       "no_match_body": "Try another name, or clear the search."
     },

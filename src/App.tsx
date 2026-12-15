@@ -104,7 +104,6 @@ const AcceptInvitation = lazyRoute(() => import("./screens/m01/AcceptInvitation"
 const TrustPolicy = lazyRoute(() => import("./screens/operator/TrustPolicy"));
 // The agent builder's split view (oaf-ui#20) loads when first opened, like the workflow builder.
 const AgentBuilder = lazyRoute(loadAgentBuilder);
-const WorkflowBuildStart = lazyRoute(() => loadWorkflowBuilder().then((m) => ({ default: m.WorkflowBuildStart })));
 
 /**
  * The route chunks fetched shortly after sign-in (OpenAgenticFramework#654): opening a workflow or a
@@ -423,16 +422,20 @@ function SignedInPage({ path }: { path: string }) {
   if (buildingAgent) return <AgentBuilder key={buildingAgent[1]} conversationId={decodeURIComponent(buildingAgent[1])} />;
   const agent = /^\/agents\/([^/]+)$/.exec(path);
   if (agent) return <AgentProfile key={agent[1]} agentId={decodeURIComponent(agent[1])} extraTabs={AGENT_EXTRA_TABS} />;
-  // Workflows (Phase 4 Task 6): the list, and one workflow in the editor.
+  // Workflows (Phase 4 Task 6): the list, and one workflow in the editor. `/workflows/new` is the list
+  // with the New workflow modal open (oaf-ui#121, decision 27), and leaves for `/workflows`; before
+  // the editor's pattern, which would otherwise read "new" as a workflow id.
   if (path === "/workflows") return <WorkflowList />;
+  if (path === "/workflows/new") return <WorkflowList openNew />;
   // Export and import (oaf-ui#73), before the editor's pattern, as on the agents side.
   if (path === WORKFLOW_EXPORT_PATH) return <ExportScreen area="workflows" />;
   if (path === WORKFLOW_IMPORT_PATH) return <ImportScreen area="workflows" />;
   const exportingWorkflow = /^\/workflows\/export\/([^/]+)$/.exec(path);
   if (exportingWorkflow) return <ExportScreen area="workflows" preselect={decodeURIComponent(exportingWorkflow[1])} />;
   // The workflow builder (Phase 4 Task 8c): before the editor's pattern, which would read "build" as
-  // a workflow id.
-  if (path === "/workflows/build") return <WorkflowBuildStart />;
+  // a workflow id. Its start page is retired (oaf-ui#121): a workflow starts in the New workflow
+  // modal, so `/workflows/build` opens it over the list, keeping whatever the address carried.
+  if (path === "/workflows/build") return <ToNewWorkflow />;
   const building = /^\/workflows\/build\/([^/]+)$/.exec(path);
   if (building) return <WorkflowBuilder key={building[1]} conversationId={decodeURIComponent(building[1])} />;
   const workflow = /^\/workflows\/([^/]+)$/.exec(path);
@@ -491,6 +494,17 @@ function ToNewAgent() {
     query.delete("new");
     const rest = query.toString();
     redirect(`/agents?new=1${rest ? `&${rest}` : ""}`);
+  }, []);
+  return null;
+}
+
+/** `/workflows/build`, the builder's retired start page: the New workflow modal (`/workflows?new=1`), the rest of the query kept. */
+function ToNewWorkflow() {
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    query.delete("new");
+    const rest = query.toString();
+    redirect(`/workflows?new=1${rest ? `&${rest}` : ""}`);
   }, []);
   return null;
 }
