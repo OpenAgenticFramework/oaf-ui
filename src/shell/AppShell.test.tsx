@@ -137,12 +137,21 @@ test("the New agent entry in the drawer opens the create dialog over the current
   expect(window.location.pathname).toBe("/runs");
 });
 
+test("under New agent, New workflow opens its own create dialog over the current page (oaf-ui#121)", async () => {
+  await shell(new FakeApi(), "/runs");
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "New workflow" }));
+  expect(await screen.findByRole("dialog", { name: "New workflow" })).toBeVisible();
+  expect(window.location.pathname).toBe("/runs");
+});
+
 test("New agent is not offered in the drawer to a role that may not create one", async () => {
   const fake = new FakeApi();
   fake.me.role = "viewer";
   await shell(fake, "/runs");
   await screen.findByRole("navigation", { name: "Main" });
   expect(screen.queryByRole("button", { name: "New agent" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "New workflow" })).toBeNull();
 });
 
 test("immersive routes are the canvas pages and split views, not the pages beside them", () => {
