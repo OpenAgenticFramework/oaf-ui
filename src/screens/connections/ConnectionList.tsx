@@ -9,8 +9,7 @@
  * columns line up from row to row (a subgrid), and the list fills the page's list width.
  *
  * - **960 px and up:** the four columns.
- * - **600 to 959 px:** name · state · action; the time leaves the row, as the mockup draws it (it is on
- *   the thing's own page, or one test away).
+ * - **600 to 959 px:** name · state · action; the time leaves the row, as the mockup draws it.
  * - **Under 600 px:** each row stacks: the name and the action on the first line, the state under them,
  *   so nothing is cut at the right edge (the table this replaces cut "Last tested" at 390 px).
  *
@@ -43,7 +42,6 @@ export function ConnectionRow({
   when,
   side,
   below,
-  testId,
 }: {
   title: ReactNode;
   meta?: ReactNode;
@@ -52,11 +50,9 @@ export function ConnectionRow({
   side?: ReactNode;
   /** A line across the whole row under it: what the thing holds (an MCP server's tools), folded. */
   below?: ReactNode;
-  testId?: string;
 }) {
   return (
     <li
-      data-testid={testId}
       className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-1.5 border-border px-4 py-3 not-first:border-t focus-within:bg-surface-hover hover:bg-surface-hover tablet:col-span-full tablet:grid-cols-subgrid"
     >
       <div className="col-start-1 row-start-1 grid min-w-0 gap-0.5">
