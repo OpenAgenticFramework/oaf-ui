@@ -386,6 +386,13 @@ test("each step the assistant added says New on the canvas until it is published
   await renderSignedIn(fake, () => <WorkflowBuilder conversationId={id} pollMs={30} />);
   const canvas = await screen.findByTestId("builder-canvas");
   await waitFor(() => expect(within(canvas).getAllByTestId("step-new")).toHaveLength(3), { timeout: 5_000 });
+  // The list says New on the same steps, on the side of each row (oaf-ui#134).
+  const list = screen.getByRole("switch", { name: "View as list" });
+  fireEvent.click(list);
+  const outline = await screen.findByRole("list", { name: "Steps" });
+  expect(within(outline).getAllByTestId("step-new")).toHaveLength(3);
+  for (const badge of within(outline).getAllByTestId("step-new")) expect(badge.closest('[data-testid="outline-meta"]')).not.toBeNull();
+  fireEvent.click(list);
   await answer(await screen.findByTestId("approval-card"), "Approve");
   await answer(await screen.findByRole("region", { name: /^Publish / }), "Approve");
   const wf = fake.workflowAssistant.workflowOf(id)!;

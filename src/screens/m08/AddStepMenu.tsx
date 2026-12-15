@@ -133,7 +133,7 @@ function TriggerFlag({ running, paused }: { running: boolean | undefined; paused
   const t = useT();
   if (running !== false) return null;
   return (
-    <div className="mt-2 grid max-w-56 gap-1" data-testid="trigger-flag" data-state={paused ? "paused" : "stopped"}>
+    <div className="grid max-w-56 justify-items-start gap-1" data-testid="trigger-flag" data-state={paused ? "paused" : "stopped"}>
       <Badge tone="warning" icon={paused ? Pause : Square}>
         {t(paused ? "workflowCanvas.node.paused" : "workflowCanvas.node.stopped")}
       </Badge>
@@ -143,9 +143,28 @@ function TriggerFlag({ running, paused }: { running: boolean | undefined; paused
 }
 
 /**
- * The inside of a step on the workflow page: the canvas's own, a trigger's state when it is off, then a "+"
- * for each output nothing leaves from yet, while editing. It opens the kinds (no triggers) and the new step is
- * joined to that output.
+ * The trigger steps that start nothing as things stand (`CanvasProps.unused`): each one that is off, Paused
+ * or Stopped (mockup `paused:unused`). None while unpublished.
+ */
+export function offTriggers(triggers: ReadonlyMap<string, boolean> | undefined): ReadonlySet<string> | undefined {
+  if (!triggers) return undefined;
+  return new Set([...triggers].filter(([, running]) => !running).map(([id]) => id));
+}
+
+/**
+ * A step's meta on the workflow page (`CanvasProps.nodeMeta`, oaf-ui#134): a trigger's state when it is off.
+ * The canvas draws it in the node and the outline on the side of the step's row, so both say the same.
+ */
+export function StepMeta({ node }: CanvasNodeContentProps) {
+  const api = useContext(AddAfterContext);
+  if (!api?.triggers || !node.kind.slug.startsWith("trigger.")) return null;
+  return <TriggerFlag running={api.triggers.get(node.id)} paused={api.paused === true} />;
+}
+
+/**
+ * The inside of a step on the workflow page: the canvas's own, then a "+" for each output nothing leaves from
+ * yet, while editing. It opens the kinds (no triggers) and the new step is joined to that output. A trigger's
+ * state is the step's meta (`StepMeta`), drawn under it by the canvas.
  */
 export function StepWithAdd(props: CanvasNodeContentProps) {
   const t = useT();
@@ -156,7 +175,6 @@ export function StepWithAdd(props: CanvasNodeContentProps) {
   return (
     <>
       <DefaultNodeContent {...props} />
-      {api?.triggers && node.kind.slug.startsWith("trigger.") && <TriggerFlag running={api.triggers.get(node.id)} paused={api.paused === true} />}
       {open.length > 0 && (
         <div className="nodrag nopan mt-2 flex flex-wrap gap-1">
           {open.map((port) => (

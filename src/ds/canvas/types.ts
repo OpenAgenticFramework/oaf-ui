@@ -22,6 +22,8 @@ export interface CanvasNodeContentProps {
   problems: readonly GraphProblem[];
   state: RunNodeState | undefined;
   mode: CanvasMode;
+  /** The step starts nothing as things stand (`CanvasProps.unused`): its name reads muted. */
+  unused?: boolean;
 }
 
 /**
@@ -81,5 +83,18 @@ export interface CanvasProps {
   ref?: Ref<CanvasHandle>;
   /** Caller components for the inside of nodes and for edges. */
   nodeComponent?: ComponentType<CanvasNodeContentProps>;
+  /**
+   * What a step says about itself beside its name (oaf-ui#134): Paused or Stopped on an off trigger, New on
+   * a step not in the live version. One component with the same props as `nodeComponent`, drawn by both
+   * views, so they say the same: `Canvas` inside the node, under its content; `CanvasOutline` on the side of
+   * the step's row (the mockup's `.oaf-list__side`). It draws nothing when there is nothing to say.
+   */
+  nodeMeta?: ComponentType<CanvasNodeContentProps>;
+  /**
+   * The steps that start nothing as things stand, by name: a Paused workflow's trigger (mockup
+   * `workflow.html?state=paused`, `paused:unused`). The canvas draws their frame dashed and muted, the
+   * outline mutes their title. Never alone: `nodeMeta` says why in words. A run's state wins over it.
+   */
+  unused?: ReadonlySet<string>;
   edgeComponent?: EdgeTypes[string];
 }
