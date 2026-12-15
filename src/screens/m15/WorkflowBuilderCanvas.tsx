@@ -19,7 +19,7 @@
  * - **Assistant**: the model line and the act-without-asking banner at its head, the last step (it opens
  *   Steps), the conversation, and the requests **pinned above the box** (also on a phone).
  * - **Approvals** (decision 8): draft changes and tests are the platform's to wave through (approval rules,
- *   act without asking); a request that does come is a card answered **once, on the card** (`oneStep`), with
+ *   act without asking); a request that does come is a card answered **once, on the card**, with
  *   no second confirm dialog. A publish card lists the external effects it would let loose, one per line.
  * - **Edit** is the workflow page's own Edit tab (`m08/EditTab`): the workflow's parts, a step's settings, a
  *   connection's mapping. It is held (`BusyPanel`) while the assistant works on the draft or waits for an
@@ -484,7 +484,6 @@ function BuilderCanvas({
         onAnswered={answered}
         stickyActions
         effects={effectsOf(action)}
-        oneStep
       />
     ))
   );

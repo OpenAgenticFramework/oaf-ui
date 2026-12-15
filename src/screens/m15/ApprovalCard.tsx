@@ -4,7 +4,7 @@
 /**
  * **A request the assistant is waiting on** (M15 rule 5; M09 `assistant_change`), shown inline in the
  * builder: what it asks, and the **platform-rendered diff** as the service gave it, never one the
- * screen made up, laid out in words (`ChangeDiff`, oaf-ui#117). A person approves or rejects it, once, through M09's answer dialog; the
+ * screen made up, laid out in words (`ChangeDiff`, oaf-ui#117). A person approves or rejects it, once, on the card; the
  * assistant cannot (a `run` credential answers nothing, ruling R12), and until somebody does, the
  * run waits — the card says so.
  *
@@ -24,11 +24,11 @@
  * asking the assistant to test is the way out that does not override the check
  * (OpenAgenticFramework#779).
  *
- * **Answered in one step** (`oneStep`, both builders, oaf-ui#120 and #128, decision 8): publishing asks once,
- * on this card. Approve and Reject answer at once, with no second confirm dialog; the optional comment and
- * why it asks are folded inside the card. The card lists the **external effects** it would let loose, one
- * per line (`effects`, "Will be able to send messages through Acme mail"). The agent builder answers the same
- * way (oaf-ui#128); without `oneStep` the answer still goes through M09's answer dialog, which no builder uses now.
+ * **Answered in one step** (both builders, oaf-ui#120 and #128, decision 8): publishing asks once, on this
+ * card. Approve and Reject answer at once, with no second confirm dialog; the optional comment and why it
+ * asks are folded inside the card, and the change is one click away under its disclosure. The card lists the
+ * **external effects** it would let loose, one per line (`effects`, "Will be able to send messages through
+ * Acme mail"). M09's answer dialog is the Runs page's, not the card's (oaf-ui#134 dropped it from here).
  */
 import { Check, Hourglass, RefreshCw, Rocket, TriangleAlert, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -46,7 +46,7 @@ import { useTranslation } from "react-i18next";
 import { ChangeDiff, fieldLabel } from "./ChangeDiff";
 import { useCardTitle, useTargetName } from "./cardTitle";
 import { readChangeRisk, withoutDigest, type ChangeRisk } from "./changeRisk";
-import { AnswerDialog, isOwnAction, PENDING_KEY, type PendingAction } from "../m09/PendingActions";
+import { isOwnAction, PENDING_KEY, type PendingAction } from "../m09/PendingActions";
 import { addCatalogue } from "../../i18n/lazy";
 import builderWords from "../../i18n/lazy/builderWords.json";
 
@@ -62,7 +62,6 @@ export function ApprovalCard({
   gate,
   onPublishAnyway,
   stickyActions = false,
-  oneStep = false,
   effects,
 }: {
   action: PendingAction;
@@ -79,14 +78,11 @@ export function ApprovalCard({
   onPublishAnyway?(reason: string): Promise<number | null | void>;
   /** Approve and Reject stay at the bottom of a scrolling dock (the builder's card pinned above the box on a phone). */
   stickyActions?: boolean;
-  /** Approve and Reject answer at once, the comment folded in the card: no confirm dialog (decision 8). */
-  oneStep?: boolean;
   /** What it would let the workflow do outside the draft, one line each ("Will be able to…"). */
   effects?: readonly string[];
 }) {
   const t = useT();
   const me = useMe();
-  const [deciding, setDeciding] = useState<"approve" | "reject" | null>(null);
   const [asking, setAsking] = useState(false);
   const own = isOwnAction(action, me);
   const [reason, setReason] = useState("");
@@ -123,18 +119,12 @@ export function ApprovalCard({
           <pre className="m-0 rounded-md border border-border bg-inset px-inset-md py-inset-sm font-mono text-caption whitespace-pre-wrap break-all">{action.description}</pre>
         </Disclosure>
       )}
-      {action.change_diff &&
-        (oneStep ? (
-          // Above the box the card stays short (the mockup's approval dock): the change is one click away.
-          <Disclosure bare summary={t("runs.pending.change")} data-testid="approval-change" className="text-sm">
-            <ChangeDiff diff={action.change_diff} label={t("runs.pending.change")} />
-          </Disclosure>
-        ) : (
-          <>
-            <h4 className="text-xs font-semibold text-fg">{t("runs.pending.change")}</h4>
-            <ChangeDiff diff={action.change_diff} label={t("runs.pending.change")} />
-          </>
-        ))}
+      {action.change_diff && (
+        // Above the box the card stays short (the mockup's approval dock): the change is one click away.
+        <Disclosure bare summary={t("runs.pending.change")} data-testid="approval-change" className="text-sm">
+          <ChangeDiff diff={action.change_diff} label={t("runs.pending.change")} />
+        </Disclosure>
+      )}
       {effects && effects.length > 0 && (
         <ul data-testid="approval-effects" aria-label={t("builder_words.effects")} className="grid list-disc gap-1 ps-5 text-sm text-fg">
           {effects.map((line) => (
@@ -204,12 +194,10 @@ export function ApprovalCard({
           )}
         </div>
       )}
-      {oneStep && (
-        <Disclosure bare summary={t("builder_words.why_and_comment")} data-testid="approval-why" className="text-sm">
-          <p className="text-fg-muted">{t("builder_words.why_it_asks")}</p>
-          <Field label={t("runs.pending.comment_label")}>{(p) => <Textarea {...p} rows={2} maxLength={2_000} value={answer.comment} onChange={(e) => answer.setComment(e.target.value)} />}</Field>
-        </Disclosure>
-      )}
+      <Disclosure bare summary={t("builder_words.why_and_comment")} data-testid="approval-why" className="text-sm">
+        <p className="text-fg-muted">{t("builder_words.why_it_asks")}</p>
+        <Field label={t("runs.pending.comment_label")}>{(p) => <Textarea {...p} rows={2} maxLength={2_000} value={answer.comment} onChange={(e) => answer.setComment(e.target.value)} />}</Field>
+      </Disclosure>
       {answer.error && <ApiErrorMessage error={answer.error} />}
       <div className={stickyActions ? "sticky -bottom-3 -mx-3 -mb-3 flex flex-wrap gap-2 rounded-b-md border-t border-border bg-surface p-3" : "flex flex-wrap gap-2"}>
         {stale && onAskAgain && (
@@ -228,29 +216,18 @@ export function ApprovalCard({
         <Button
           size="sm"
           variant={stale ? "secondary" : "primary"}
-          onClick={() => (oneStep ? void answer.send("approve") : setDeciding("approve"))}
+          onClick={() => void answer.send("approve")}
           disabled={own || stale || Boolean(gate) || answer.busy !== false}
           aria-busy={answer.busy === "approve" || undefined}
         >
           <Check aria-hidden />
           {t("runs.pending.approve")}
         </Button>
-        <Button size="sm" variant="secondary" onClick={() => (oneStep ? void answer.send("reject") : setDeciding("reject"))} disabled={own || answer.busy !== false} aria-busy={answer.busy === "reject" || undefined}>
+        <Button size="sm" variant="secondary" onClick={() => void answer.send("reject")} disabled={own || answer.busy !== false} aria-busy={answer.busy === "reject" || undefined}>
           <X aria-hidden />
           {t("runs.pending.reject")}
         </Button>
       </div>
-      {deciding && (
-        <AnswerDialog
-          action={action}
-          decision={deciding}
-          onClose={() => setDeciding(null)}
-          onAnswered={() => {
-            setDeciding(null);
-            onAnswered();
-          }}
-        />
-      )}
     </section>
   );
 }
@@ -259,7 +236,7 @@ export function ApprovalCard({
 const STALE_CODES = new Set(["pending_action.already_answered", "pending_action.expired", "pending_action.not_found"]);
 
 /**
- * The card's own answer (`oneStep`): the same calls as M09's answer dialog, from the card itself. A refusal
+ * The card's own answer: the same calls as M09's answer dialog, from the card itself. A refusal
  * stays on the card, and a request answered elsewhere meanwhile is read again so the card goes.
  */
 function useAnswer(action: PendingAction, onAnswered: () => void) {

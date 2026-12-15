@@ -15,7 +15,7 @@
  *   up, and once the agent is published with nothing new, Publish steps aside: Approve is the one primary.
  * - **Approvals answer in one step, on the card** (decision 8, oaf-ui#128, as the workflow builder): draft
  *   changes and tests are the platform's to wave through (approval rules, act without asking); a request
- *   that does come is answered once with Approve or Reject on its card (`oneStep`), the comment folded in it,
+ *   that does come is answered once with Approve or Reject on its card, the comment folded in it,
  *   and no second confirm dialog. A publish card lists what the agent would do outside the draft, one line
  *   per acting tool (`agentEffects`).
  * - **Tabs Assistant · Edit · Steps · History** (Alt+Shift+A / E / S / H; decisions 15 and 20: nothing here is a
@@ -317,7 +317,6 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
         onAnswered={answered}
         stickyActions={phone}
         effects={effectsOf(action)}
-        oneStep
       />
     ))
   );
