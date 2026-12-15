@@ -25,7 +25,7 @@ import { Button } from "../../ds/components/button";
 import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
-import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
@@ -90,7 +90,7 @@ export default function NotificationChannels() {
             {t("notifications.load_more")}
           </Button>
         )}
-        {query.isError && <ApiErrorMessage error={asErrorBody(query.error)} />}
+        {query.isError && <ApiErrorBanner error={asErrorBody(query.error)} onRetry={() => void query.refetch()} />}
       </section>
 
       <AddChannel />

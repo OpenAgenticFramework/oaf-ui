@@ -32,7 +32,8 @@ import type { RibbonFlag } from "../../ds/components/ribbon";
 import { Canvas, CanvasOutline, addNode, connect, kindOf, indexKinds, portsOf, problemsFor, undisplay, useWorkflowDraft, type CanvasHandle, type NodeKindIndex, type WorkflowDraftState } from "../../ds/canvas";
 import type { CanvasTarget, GraphProblem, WorkflowGraph } from "../../ds/canvas/graph";
 import type { NodeKind } from "../../ds/canvas/nodeKinds";
-import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Page } from "../../ds/patterns/Page";
 import { Badge } from "../../ds/patterns/Badge";
 import { LockLine } from "../../ds/patterns/LockLine";
 import { useT } from "../../i18n";
@@ -298,9 +299,15 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
 
   if (loaded.isError || kinds.isError) {
     return (
-      <div className="p-6">
-        <ApiErrorMessage error={asErrorBody(loaded.error ?? kinds.error)} />
-      </div>
+      <Page width="content">
+        <ApiErrorBanner
+          error={asErrorBody(loaded.error ?? kinds.error)}
+          onRetry={() => {
+            if (loaded.isError) void loaded.refetch();
+            if (kinds.isError) void kinds.refetch();
+          }}
+        />
+      </Page>
     );
   }
   if (!workflow || !kinds.data || !graph) return <p className="p-6 text-fg-muted">{t("shell.loading")}</p>;

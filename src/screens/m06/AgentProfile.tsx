@@ -38,7 +38,7 @@ import { RUN_POLL_MS } from "../../api/poll";
 import { useApi, useMe, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../ds/components/tabs";
-import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { EditLockBanner } from "../../ds/patterns/EditLockBanner";
 import { Page, PageHeader } from "../../ds/patterns/Page";
@@ -464,7 +464,7 @@ export default function AgentProfile({
     return (
       <Page width="content">
         {back}
-        <ApiErrorMessage error={asErrorBody(loaded.error)} />
+        <ApiErrorBanner error={asErrorBody(loaded.error)} onRetry={() => void loaded.refetch()} />
       </Page>
     );
   }

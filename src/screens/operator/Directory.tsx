@@ -20,7 +20,7 @@ import type { components } from "../../api/schema";
 import { Button } from "../../ds/components/button";
 import { Input } from "../../ds/components/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
-import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
 import { Badge, type BadgeTone } from "../../ds/patterns/Badge";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
@@ -111,7 +111,7 @@ function WorkspaceList({ search }: { search: string }) {
     return data;
   });
   if (query.isPending) return <p className="text-sm text-fg-muted">{t("shell.loading")}</p>;
-  if (query.isError) return <ApiErrorMessage error={asErrorBody(query.error)} />;
+  if (query.isError) return <ApiErrorBanner error={asErrorBody(query.error)} onRetry={() => void query.refetch()} />;
   const rows = query.data.pages.flatMap((p) => p.items);
   if (rows.length === 0) return <p className="text-sm text-fg-muted">{t(search ? "directory.no_match" : "directory.workspaces.empty")}</p>;
   return (
@@ -167,7 +167,7 @@ function UserList({ search }: { search: string }) {
     return data;
   });
   if (query.isPending) return <p className="text-sm text-fg-muted">{t("shell.loading")}</p>;
-  if (query.isError) return <ApiErrorMessage error={asErrorBody(query.error)} />;
+  if (query.isError) return <ApiErrorBanner error={asErrorBody(query.error)} onRetry={() => void query.refetch()} />;
   const rows = query.data.pages.flatMap((p) => p.items);
   if (rows.length === 0) return <p className="text-sm text-fg-muted">{t(search ? "directory.no_match" : "directory.users.empty")}</p>;
   return (

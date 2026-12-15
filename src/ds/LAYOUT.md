@@ -313,6 +313,11 @@ runs OAF and give them the report.") · `actions?` (yours first; Copy report is 
 the operator's layer, after the code and the reference) · `children` (what you know beyond the code, in the body) ·
 `page?`. **Use it for a page-level failure** (the page could not load what it shows, or start what it runs); keep
 `ApiErrorMessage` for a refusal inside a form, a dialog or a row, where the person fixes it in place.
+`onRetry` (a query's `refetch`) puts Try again first. Used today by the pages whose main read failed: agents, an
+agent, a workflow and its editor, runs, Needs you (list and one action), a connection, templates, people, run
+settings, alert rules, spend limits, notification channels, the chat adapters, and the operator pages. The run page
+adopts it in a follow-up (oaf-ui#122). In the gallery, `?screens&down=/v1/agents&at=/agents` shows one (`?down=`
+fails every GET of a path until `window.__oafUp()`).
 
 ### Disclosure
 

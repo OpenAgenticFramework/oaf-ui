@@ -32,7 +32,7 @@ import { Button } from "../../ds/components/button";
 import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
-import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
 import { formatUsd, parseAmount, toUnits, fromUnits } from "../m13/money";
 
@@ -75,7 +75,7 @@ export function SpendLimits({ mayManage }: { mayManage: boolean }) {
       </h2>
       <p className="text-sm text-fg-muted">{t("settings.spend_limits.intro")}</p>
       {limits.isPending && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
-      {limits.isError && <ApiErrorMessage error={asErrorBody(limits.error)} />}
+      {limits.isError && <ApiErrorBanner error={asErrorBody(limits.error)} onRetry={() => void limits.refetch()} />}
       {limits.data && (
         <>
           {limits.data.length === 0 ? (

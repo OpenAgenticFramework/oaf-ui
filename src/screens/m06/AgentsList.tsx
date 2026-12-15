@@ -31,7 +31,7 @@ import { asErrorBody } from "../../api/errors";
 import { useApi, useMe, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { Input } from "../../ds/components/input";
-import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { Page, PageHeader } from "../../ds/patterns/Page";
@@ -178,7 +178,7 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
         />
         <AuthorFilter value={filter} onChange={setFilter} />
       </div>
-      {agents.isError && <ApiErrorMessage error={asErrorBody(agents.error)} />}
+      {agents.isError && <ApiErrorBanner error={asErrorBody(agents.error)} onRetry={() => void agents.refetch()} />}
       {items && items.length === 0 ? (
         mine && q === "" ? (
           <NoMatch title={t("agents.list.no_mine_title")} body={t("agents.list.no_mine_body")} />

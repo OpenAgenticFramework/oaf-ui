@@ -99,7 +99,8 @@ export function ApiErrorMessage({ error, children }: { error: ApiErrorBody; chil
  * the page could not do what it is for (load what it shows, start what it runs). The message by its
  * `message_key`, once, as the title; the next step as the body (`nextStep`, else "try again, then tell
  * whoever runs OAF"); the caller's `actions` (Try again) and Copy report; and the operator's layer (the
- * code and the reference) under "Show technical details", open at the technical level.
+ * code and the reference) under "Show technical details", open at the technical level. `onRetry` (a
+ * query's `refetch`) puts Try again first.
  *
  * Use `ApiErrorMessage` for a refusal inside a form or a dialog, where the person fixes it in place.
  * `children` add what the caller knows beyond the code, in the body (the step a run failed at).
@@ -107,6 +108,7 @@ export function ApiErrorMessage({ error, children }: { error: ApiErrorBody; chil
 export function ApiErrorBanner({
   error,
   nextStep,
+  onRetry,
   actions,
   technical,
   page,
@@ -115,6 +117,8 @@ export function ApiErrorBanner({
 }: {
   error: ApiErrorBody;
   nextStep?: ReactNode;
+  /** Try the failed read again (a query's `refetch`): shown first, as "Try again". */
+  onRetry?: () => void;
   actions?: ReactNode;
   /** More of the operator's layer (a run's cause, its route), after the code and the reference. */
   technical?: ReactNode;
@@ -139,6 +143,11 @@ export function ApiErrorBanner({
       data-testid={rest["data-testid"]}
       actions={
         <>
+          {onRetry && (
+            <Button size="sm" variant="secondary" onClick={onRetry}>
+              {t("ds.retry")}
+            </Button>
+          )}
           {actions}
           <Button size="sm" variant="secondary" onClick={report}>
             <Copy aria-hidden />
