@@ -125,3 +125,17 @@ export function milestoneDuration(step: Milestone): number | null {
   const ms = Date.parse(step.endedAt) - Date.parse(step.startedAt);
   return Number.isFinite(ms) && ms >= 0 ? ms : null;
 }
+
+/**
+ * A duration as the steps and the header's meta line say it, short and to a tenth under ten seconds:
+ * "1.2 s", "18 s", "3.5 min", "2 h", in the reader's language through `Intl`.
+ */
+export function shortDuration(ms: number, language: string): string {
+  const seconds = Math.max(0, ms) / 1000;
+  const unit = (value: number, name: "second" | "minute" | "hour", digits: number) =>
+    new Intl.NumberFormat(language, { style: "unit", unit: name, unitDisplay: "short", maximumFractionDigits: digits }).format(value);
+  if (seconds < 10) return unit(Math.round(seconds * 10) / 10, "second", 1);
+  if (seconds < 60) return unit(Math.round(seconds), "second", 0);
+  if (seconds < 3600) return unit(seconds / 60, "minute", 1);
+  return unit(seconds / 3600, "hour", 1);
+}

@@ -140,7 +140,7 @@ export default function WorkflowRunView({
   return (
     <div className="grid gap-4" data-testid="workflow-run" data-run-over={over || undefined}>
       <section aria-labelledby="workflow-run-steps" className="grid gap-3 rounded-lg border border-border bg-surface p-4">
-        <h2 id="workflow-run-steps" className="text-base font-semibold text-fg">
+        <h2 id="workflow-run-steps" className="text-lg font-semibold text-fg">
           {t("runs.workflow.title")}
         </h2>
         {!drawable && <p className="text-sm text-fg-muted">{t("runs.workflow.no_drawing")}</p>}

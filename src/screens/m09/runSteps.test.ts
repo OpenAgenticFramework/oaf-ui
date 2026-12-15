@@ -80,3 +80,12 @@ test("a waiting run: the open approval is current, else it Needs you", () => {
 test("nothing before the run is read", () => {
   expect(milestonesOf(undefined, [])).toEqual([]);
 });
+
+test("durations are said short: tenths under ten seconds, then seconds, minutes, hours", async () => {
+  const { shortDuration } = await import("./runSteps");
+  expect(shortDuration(1234, "en")).toBe("1.2 sec");
+  expect(shortDuration(18_400, "en")).toBe("18 sec");
+  expect(shortDuration(210_000, "en")).toBe("3.5 min");
+  expect(shortDuration(2 * 3600_000, "en")).toBe("2 hr");
+  expect(shortDuration(-5, "en")).toBe("0 sec");
+});

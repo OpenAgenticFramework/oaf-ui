@@ -28,8 +28,7 @@ import { useTools } from "../m06/catalogue";
 import { useActionSubject, type PendingActionWithTool } from "./approvalSubject";
 import { ChildRunRow } from "./ChildRunRow";
 import { LlmCallRow } from "./LlmCallRow";
-import { formatDuration } from "./RunDetails";
-import { milestoneDuration, milestonesOf, type Milestone } from "./runSteps";
+import { milestoneDuration, milestonesOf, shortDuration, type Milestone } from "./runSteps";
 import { ToolCallRow } from "./ToolCallRow";
 import { limitOf, missingTrace, type Approval, type TraceStep } from "./trace";
 
@@ -121,7 +120,7 @@ function MilestoneLabel({ step, toolName, conversationIdle }: { step: Milestone;
   }
   if (step.state === "failed" && step.kind !== "cancelled") parts.push(<span key="stopped">{t("run_page.steps.stopped_here")}</span>);
   return (
-    <span className="min-w-0 flex-1 text-sm text-fg">
+    <span className={`min-w-0 flex-1 text-sm ${step.state === "failed" && step.kind !== "cancelled" ? "text-danger" : "text-fg"}`}>
       {parts.map((part, n) => (
         <span key={n}>
           {n > 0 && " · "}
@@ -140,10 +139,10 @@ function MilestoneRow({ step, pollMs, toolName, conversationIdle }: { step: Mile
   const ms = ["answered", "finished", "cancelled", "waiting"].includes(step.kind) ? null : milestoneDuration(step);
   const head = (
     <>
-      <Icon aria-hidden className={`mt-0.5 size-4 shrink-0 ${iconClass}`} />
+      <Icon aria-hidden className={`size-4 shrink-0 ${iconClass}`} />
       <span className="sr-only">{t(`run_page.steps.state.${step.state}`)}: </span>
       <MilestoneLabel step={step} toolName={toolName} conversationIdle={conversationIdle} />
-      {ms !== null && <span className="shrink-0 font-mono text-xs text-fg-muted tabular-nums">{formatDuration(ms, i18n.language)}</span>}
+      {ms !== null && <span className="shrink-0 font-mono text-xs text-fg-muted tabular-nums">{shortDuration(ms, i18n.language)}</span>}
     </>
   );
   // Model and tool calls fold under their step; a child run and an approval are short and carry a link,
@@ -151,10 +150,10 @@ function MilestoneRow({ step, pollMs, toolName, conversationIdle }: { step: Mile
   const folded = step.steps.filter((s) => s.kind === "llm" || s.kind === "tool");
   const inline = step.steps.filter((s) => s.kind !== "llm" && s.kind !== "tool");
   return (
-    <li data-testid="run-step" data-kind={step.kind} data-state={step.state} className="grid gap-1.5 border-b border-border py-2 last:border-0">
+    <li data-testid="run-step" data-kind={step.kind} data-state={step.state} className="grid gap-1">
       {folded.length > 0 ? (
         <details className="group/step grid gap-2">
-          <summary className="flex min-h-target cursor-pointer list-none items-start gap-2 rounded-md select-none hover:bg-surface-muted [&::-webkit-details-marker]:hidden">{head}</summary>
+          <summary className="flex min-h-target cursor-pointer list-none items-center gap-2 rounded-md select-none hover:bg-surface-muted [&::-webkit-details-marker]:hidden">{head}</summary>
           <ul className="grid gap-2 pl-6">
             {folded.map((s) => (
               <li key={s.id} className="rounded-md border border-border p-3">
@@ -164,7 +163,7 @@ function MilestoneRow({ step, pollMs, toolName, conversationIdle }: { step: Mile
           </ul>
         </details>
       ) : (
-        <div className="flex min-h-target items-start gap-2">{head}</div>
+        <div className="flex min-h-target items-center gap-2">{head}</div>
       )}
       {inline.map((s) => (
         <div key={s.id} className="pl-6">

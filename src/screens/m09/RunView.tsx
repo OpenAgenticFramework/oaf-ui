@@ -57,9 +57,10 @@ import { Markdown } from "./Markdown";
 import { RunNeedsYou } from "./PendingActionInline";
 import { RawTimeline } from "./RawTimeline";
 import { RunArtifacts } from "./RunArtifacts";
-import { DataNotKept, formatDuration, RunDetails, useStarterLabel, useWorkflowName } from "./RunDetails";
+import { DataNotKept, RunDetails, useStarterLabel, useWorkflowName } from "./RunDetails";
 import { failureOf, RunStatusBadge } from "./runStatus";
 import { relativeTime, runSourceOf } from "./runTitle";
+import { shortDuration } from "./runSteps";
 import { UsageTotals } from "./UsageTotals";
 
 addCatalogue(runPageWords);
@@ -199,7 +200,7 @@ function MetaLine({ run, name }: { run: Run; name: string | undefined }) {
   if (run.started_at && run.ended_at)
     items.push(
       <span key="took" data-testid="run-took" className="tabular-nums">
-        {formatDuration(Date.parse(run.ended_at) - Date.parse(run.started_at), i18n.language)}
+        {shortDuration(Date.parse(run.ended_at) - Date.parse(run.started_at), i18n.language)}
       </span>,
     );
   return (
@@ -335,12 +336,12 @@ function AnswerSection({ run, events, stopped }: { run: Run | undefined; events:
 export function Disclosure({ summary, open, children, testId, level = 2 }: { summary: string; open: boolean; children: ReactNode; testId?: string; level?: 2 | 3 }) {
   const Heading = level === 2 ? "h2" : "h3";
   return (
-    <details open={open || undefined} data-testid={testId} className="group/disclosure grid gap-3 rounded-lg border border-border bg-surface">
-      <summary className="flex min-h-target cursor-pointer list-none items-center gap-2 rounded-lg px-4 py-2.5 select-none hover:bg-surface-muted [&::-webkit-details-marker]:hidden">
+    <details open={open || undefined} data-testid={testId} className="group/disclosure grid gap-3 border-t border-border pt-2">
+      <summary className="flex min-h-target w-fit cursor-pointer list-none items-center gap-2 rounded-md pe-2 select-none hover:text-fg [&::-webkit-details-marker]:hidden">
         <ChevronRight aria-hidden className="size-4 shrink-0 text-fg-muted transition-transform group-open/disclosure:rotate-90 motion-reduce:transition-none" />
-        <Heading className={level === 2 ? "text-base font-semibold text-fg" : "text-sm font-semibold text-fg"}>{summary}</Heading>
+        <Heading className="text-sm font-medium text-fg">{summary}</Heading>
       </summary>
-      <div className="grid gap-5 px-4 pb-4">{children}</div>
+      <div className="grid gap-5 ps-6 pb-2">{children}</div>
     </details>
   );
 }
@@ -382,14 +383,14 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
     );
 
   return (
-    <Page className={`oaf-explain-beside ${workflow ? CANVAS_WIDTH : CONTENT_WIDTH}`}>
+    <Page className={`oaf-explain-beside gap-6 ${workflow ? CANVAS_WIDTH : CONTENT_WIDTH}`}>
       <header className="grid gap-2">
         <Link href="/runs" className="inline-flex w-fit items-center gap-1 text-sm text-fg-muted underline-offset-4 hover:text-fg hover:underline">
           <ArrowLeft aria-hidden className="size-4" />
           {t("run_page.back")}
         </Link>
         <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
-          <div className="grid min-w-0 flex-1 basis-80 gap-1.5">
+          <div className="grid min-w-0 flex-1 basis-64 gap-1.5">
             <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
               <h1 className="min-w-0 text-2xl font-semibold wrap-anywhere text-fg" data-testid="run-heading">
                 <span className="sr-only">{t("run_page.heading_prefix")}</span>
