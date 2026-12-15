@@ -32,20 +32,24 @@ function withOpencode(fake: FakeApi) {
   );
 }
 
-function Holder({ subject, protocol, onValues }: { subject: Agent; protocol: string | null; onValues: (v: DraftValues) => void }) {
+function Holder({ subject, protocol, fallbackProtocols = [], onValues }: {
+  subject: Agent; protocol: string | null; fallbackProtocols?: string[]; onValues: (v: DraftValues) => void;
+}) {
   const [values, setValues] = useState<DraftValues>(draftValues(subject));
   onValues(values);
   return (
     <EngineSettings agent={subject} version={undefined} values={values} setValues={setValues} editable
-      technicalLevel="non-technical" providerProtocol={protocol} />
+      technicalLevel="non-technical" providerProtocol={protocol} fallbackProtocols={fallbackProtocols} />
   );
 }
 
-async function harness(protocol: string | null = "openai_chat", subject: Agent = agent) {
+async function harness(protocol: string | null = "openai_chat", subject: Agent = agent, fallbackProtocols: string[] = []) {
   const fake = new FakeApi();
   withOpencode(fake);
   let held = draftValues(subject);
-  await renderSignedIn(fake, () => <Holder subject={subject} protocol={protocol} onValues={(v) => { held = v; }} />);
+  await renderSignedIn(fake, () => (
+    <Holder subject={subject} protocol={protocol} fallbackProtocols={fallbackProtocols} onValues={(v) => { held = v; }} />
+  ));
   return { values: () => held };
 }
 
@@ -91,8 +95,33 @@ test("a published agent shows the engine and offers no choice", async () => {
   await renderSignedIn(fake, () => (
     <EngineSettings agent={published} version={{ definition: { engine_id: "minimal", engine_version: "0.4.0", engine_settings: {},
       memory: { conversation: false, notes: false, notes_scope: "agent" } } } as never}
-      values={draftValues(published)} setValues={() => {}} editable={false} technicalLevel="non-technical" providerProtocol="openai_chat" />
+      values={draftValues(published)} setValues={() => {}} editable={false} technicalLevel="non-technical" providerProtocol="openai_chat" fallbackProtocols={[]} />
   ));
   expect(await screen.findByText("minimal 0.4.0")).toBeTruthy();
   expect(screen.queryByLabelText("Engine that runs it")).toBeNull();
+});
+
+async function pick(name: string) {
+  await userEvent.click(await screen.findByLabelText("Engine that runs it"));
+  await userEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name }));
+}
+
+test("switching to an engine without git clears the repository, and switching back restores it", async () => {
+  const withRepo = { ...agent, engine: { engine_id: "minimal", version: "0.3.0" },
+    engine_settings: { other: 1, git: { connection_id: "con_1", base_ref: "main" } } };
+  const { values } = await harness("openai_chat", withRepo);
+  await pick("Coding (opencode)");
+  expect(values().gitConnectionId).toBe("");
+  expect(values().gitBaseRef).toBe("");
+  expect(draftChange(withRepo, values()).engine_settings).toEqual({ other: 1 });
+  // Back to the saved engine: its own version, not the newest, and the repository it held.
+  await pick("Standard");
+  expect(values().engine).toEqual({ engine_id: "minimal", version: "0.3.0" });
+  expect(values().gitConnectionId).toBe("con_1");
+  expect(draftChange(withRepo, values())).toEqual({});
+});
+
+test("a fallback model the engine cannot use is warned about too", async () => {
+  await harness("openai_chat", { ...agent, engine: { engine_id: "engine_a.opencode", version: "0.1.0" } }, ["anthropic_messages"]);
+  expect((await screen.findByRole("alert")).textContent).toBe(words.en.agents.profile.engine_provider_mismatch);
 });

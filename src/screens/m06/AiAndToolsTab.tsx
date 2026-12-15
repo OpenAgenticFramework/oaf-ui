@@ -183,6 +183,11 @@ export function AiAndToolsTab(props: ProfileTabProps) {
       <EngineSettings
         {...props}
         providerProtocol={providers.data?.find((p) => p.id === values.model?.provider_id)?.protocol ?? null}
+        fallbackProtocols={
+          values.fallback === "use_tenant"
+            ? []
+            : values.fallback.flatMap((m) => providers.data?.find((p) => p.id === m.provider_id)?.protocol ?? [])
+        }
       />
 
       <ToolPicker
