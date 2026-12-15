@@ -76,8 +76,9 @@ test.each([
 test.each(["en", "es"] as const)("test_title_of_a_run_page_names_the_run_%s", async (lang) => {
   const { fake, runId } = seeded();
   await visit(fake, `/runs/${runId}`, lang);
-  const word = lang === "en" ? "Run" : "Ejecución";
-  await waitFor(() => expect(document.title).toBe(`${word} ${runId} - ${PRODUCT}`));
+  // What ran, not its id (oaf-ui#116): the input it was given, as the h1 reads to a screen reader.
+  const title = lang === "en" ? "Run: “A question”" : "Ejecución: «A question»";
+  await waitFor(() => expect(document.title).toBe(`${title} - ${PRODUCT}`));
 });
 
 test("test_title_follows_a_language_change_without_a_reload", async () => {

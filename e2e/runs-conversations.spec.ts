@@ -39,7 +39,8 @@ test("runs_list_shows_idle_assistant_conversations_as_conversations", async ({ p
 test("paused_conversation_run_links_to_its_conversation", async ({ page }) => {
   const { idle } = await visit(page, "/runs");
   await page.locator(`a[href="/runs/${idle.runId}"]`).click();
-  await expect(page.getByRole("heading", { name: `Run ${idle.runId}` })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/runs/${idle.runId}$`));
+  await expect(page.getByTestId("run-status")).toBeVisible();
 
   const notice = page.getByTestId("run-waiting-on");
   await expect(notice).toHaveText(/Conversation: paused\. It resumes when you write\./);
@@ -55,7 +56,8 @@ test("paused_conversation_run_links_to_its_conversation", async ({ page }) => {
 test("conversation_with_open_action_waits_for_a_person_and_is_answered_on_the_run_page", async ({ page }) => {
   const { asking } = await visit(page, "/runs");
   await page.locator(`a[href="/runs/${asking.runId}"]`).click();
-  await expect(page.getByRole("heading", { name: `Run ${asking.runId}` })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/runs/${asking.runId}$`));
+  await expect(page.getByTestId("run-status")).toBeVisible();
 
   const notice = page.getByTestId("run-waiting-on");
   await expect(notice).toHaveAttribute("data-waiting-on", "person");

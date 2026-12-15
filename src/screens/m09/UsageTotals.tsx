@@ -110,10 +110,10 @@ export function UsageTotals({
     : null;
 
   return (
-    <section aria-labelledby={`${id}-usage`} className="grid gap-2 rounded-lg border border-border bg-surface p-4" data-testid="run-usage">
-      <h2 id={`${id}-usage`} className="text-base font-semibold text-fg">
+    <section aria-labelledby={`${id}-usage`} className="grid gap-2" data-testid="run-usage">
+      <h3 id={`${id}-usage`} className="text-sm font-semibold text-fg">
         {t("runs.trace.usage")}
-      </h2>
+      </h3>
       <dl className="grid grid-cols-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-[max-content_1fr]">
         <dt className="text-fg-muted">{t("runs.trace.usage_this_run")}</dt>
         <dd data-testid="run-usage-own">

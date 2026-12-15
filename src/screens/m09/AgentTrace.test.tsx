@@ -15,6 +15,7 @@ import { provideQueryClient, renderSignedIn } from "../harness";
 import { AgentTrace } from "./AgentTrace";
 import PendingActions from "./PendingActions";
 import RunPage from "./RunPage";
+import { openRunDetails, openSteps } from "./runPage.testing";
 import RunsList, { AGENT_PICK_PAGE } from "./RunsList";
 import { UsageTotals } from "./UsageTotals";
 
@@ -58,7 +59,7 @@ test("engine_without_tool_events_says_so", async () => {
   // Only the fields the trace reads of the run: no limit, so the note is the one thing to find.
   const shown = { id: runId, status: "succeeded", limit_hit: null } as unknown as Run;
   const { unmount } = await renderSignedIn(fake, () => <AgentTrace run={shown} events={[]} pollMs={POLL} optionalEvents={["run.llm_call.completed", "run.progress.reported"]} />);
-  expect(await screen.findByTestId("trace-engine-note")).toHaveTextContent("This engine reports tool calls only as log lines, so they are not listed here.");
+  expect(await screen.findByTestId("trace-engine-note")).toHaveTextContent("This agent reports tool calls only as log lines, so they are not listed here.");
   unmount();
   // An engine that declares every optional event, or one whose descriptor is not known: no note.
   const second = await renderSignedIn(fake, () => (
@@ -116,8 +117,9 @@ test("tool_calls_show_input_output_and_the_outside_content_mark", async () => {
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   const list = await steps();
   const tools = await within(list).findAllByTestId("trace-tool");
-  // Started and completed are one row, named from the catalogue.
+  // Started and completed are one row, named from the catalogue, folded under its step ("Used web.fetch").
   expect(tools).toHaveLength(2);
+  await openSteps();
   await waitFor(() => expect(tools[0]).toHaveTextContent("Fetch a web page"));
   expect(within(tools[0]).getByText("Outside content")).toBeVisible();
   await userEvent.setup().click(within(tools[0]).getByRole("button", { name: "Show details" }));
@@ -173,6 +175,7 @@ test("usage_shows_this_run_and_the_tree_total", async () => {
   fake.plantTraceRun({ agentId: agent.id, parentRunId: parent, steps: [{ type: "run.engine.finished", payload: { usage: { input_tokens: 50, output_tokens: 5 } } }] });
   fake.plantTraceRun({ agentId: agent.id, parentRunId: parent, steps: [{ type: "run.engine.finished", payload: { usage: "unknown" } }] });
   await renderSignedIn(fake, () => <RunPage runId={parent} pollMs={POLL} />);
+  await openRunDetails();
   expect(await screen.findByTestId("run-usage-own")).toHaveTextContent("100 tokens in, 10 out");
   const tree = await screen.findByTestId("run-usage-tree");
   expect(tree).toHaveTextContent("150 tokens in, 15 out");

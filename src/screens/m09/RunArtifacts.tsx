@@ -163,8 +163,8 @@ export function RunArtifacts({ runId, over, status, pollMs = RUN_POLL_MS }: { ru
   const items = files.data?.pages.flatMap((page) => page.items);
 
   return (
-    <section aria-label={t("runs.artifacts.title")} className="grid gap-2 rounded-lg border border-border bg-surface p-4">
-      <h2 className="text-base font-semibold text-fg">{t("runs.artifacts.title")}</h2>
+    <section aria-label={t("runs.artifacts.title")} className="grid gap-2">
+      <h3 className="text-sm font-semibold text-fg">{t("runs.artifacts.title")}</h3>
       {files.isError && <ApiErrorMessage error={asErrorBody(files.error)} />}
       {items && items.length === 0 && <p className="text-sm text-fg-muted">{t("runs.artifacts.none")}</p>}
       {items && items.length > 0 && (
