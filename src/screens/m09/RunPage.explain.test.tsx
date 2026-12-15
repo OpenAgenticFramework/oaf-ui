@@ -34,6 +34,8 @@ test("Explain on a failed run opens beside the run, not in a dialog, and keeps i
   const fake = await failedRun();
   const user = userEvent.setup();
   expect(explain()).toHaveAttribute("aria-expanded", "false");
+  // Explain is one of the failure banner's actions (oaf-ui#129).
+  expect(within(screen.getByTestId("run-failure")).getByRole("button", { name: "Explain" })).toBe(explain());
   await user.click(explain());
 
   const panel = await screen.findByRole("region", { name: "Explanation" });

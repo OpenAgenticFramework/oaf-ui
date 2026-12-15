@@ -193,6 +193,14 @@ test("a failed test run of a draft is drawn from its snapshot, the failed step r
   // The banner names the step and the run's own words, not only "Something went wrong".
   expect(screen.getByTestId("run-failed-step")).toHaveTextContent("It failed at step triage.");
   expect(screen.getByTestId("run-failure-cause")).toHaveTextContent("broker.request_form_refused");
+  // The two layers of proposal §4.6 (oaf-ui#129): the run's own words in the banner's body, for everyone;
+  // the step it failed at under the folded technical details; Copy report among the actions.
+  const banner = screen.getByTestId("run-failure");
+  expect(within(banner).getByTestId("run-failure-cause")).toBeVisible();
+  const technical = within(banner).getByTestId("banner-technical");
+  expect(technical).not.toHaveAttribute("open");
+  expect(within(technical).getByTestId("run-failed-step")).toBeInTheDocument();
+  expect(within(banner).getByRole("button", { name: "Copy report" })).toBeVisible();
 
   // The timeline shows the log line and labels the box stopping, with its reason.
   const timeline = screen.getByTestId("workflow-timeline");
