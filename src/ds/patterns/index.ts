@@ -9,6 +9,7 @@ export * from "./ActivityList";
 export * from "./DetailOnDemand";
 export * from "./EditLockBanner";
 export * from "./LockLine";
+export * from "./MetaLine";
 export * from "./EmptyState";
 export * from "./ErrorBoundary";
 export * from "./StatusBadge";
