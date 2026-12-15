@@ -15,13 +15,15 @@
  *
  * **Any version can be moved to the current release** (OpenAgenticFramework#35,
  * `migrateAgentGeneration`) by a role with `agent.publish`: a new version is made from it and becomes
- * live, and it keeps running unchanged. The open version shows the release generation its definition
- * was frozen against, when it has one.
+ * live, and it keeps running unchanged. The dialog only asks; the move is followed above the list
+ * (`MigrationProgress`, oaf-ui#126): the tests on the new version, one line per test with its state
+ * and its run, and the reason to go ahead when some fail. The open version shows the release
+ * generation its definition was frozen against, when it has one.
  *
  * Loaded with the tab, not the first page (`check:bundle-size`).
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
 import { useApi, useMyActions } from "../../api/react";
@@ -31,9 +33,11 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { DetailOnDemand } from "../../ds/patterns/DetailOnDemand";
 import { DETAILS_CLASS, DETAILS_ROW_CLASS } from "../../ds/patterns/Details";
 import { useT } from "../../i18n";
-import type { MigrateOutcome } from "../shared/MigrateGeneration";
 import { LiveBadge, LiveVersionAction } from "../shared/LiveVersion";
 import { MigrateVersionAction, shortGeneration } from "../shared/MigrateVersionAction";
+import type { MigrateOutcome } from "../shared/migrationOutcome";
+import { MigrationProgress } from "../shared/MigrationProgress";
+import type { MigrationTestLine } from "../shared/migrationStore";
 import { PagerControls, usePager } from "../shared/Pager";
 import type { Agent } from "./agents";
 import { useAgentVersion } from "./agentVersion";
@@ -69,10 +73,37 @@ export default function VersionsPanel({
     await onLiveChanged?.();
     return null;
   };
-  /** The agent's test names, read only when a migration names failing tests. */
+  /** The agent's test names, read when a move to the current release is asked or followed. */
   const testNames = async (): Promise<ReadonlyMap<string, string>> => {
-    const { data } = await client.GET("/v1/agents/{agent_id}/tests", { params: { path: { agent_id: agentId }, query: { limit: 200 } } });
-    return new Map((data?.items ?? []).map((test) => [test.id, test.name]));
+    const { data, error } = await client.GET("/v1/agents/{agent_id}/tests", { params: { path: { agent_id: agentId }, query: { limit: 200 } } });
+    if (!data) throw error;
+    return new Map(data.items.map((test) => [test.id, test.name]));
+  };
+  /** Which test snapshot each run executed, by run id: a run never changes it, so it is read once. */
+  const runSnapshots = useRef(new Map<string, string | null>());
+  /**
+   * Each test's outcome on the move's candidate. An agent's results do not name their snapshot, so a
+   * result is the candidate's when its run executed `snapshotId` (`getRun`'s `test_snapshot_id`);
+   * results come newest first, and a test's first such result is its current one. A result whose run
+   * has not started yet is left to the service's own answer.
+   */
+  const migrationResults = async (snapshotId: string): Promise<ReadonlyMap<string, MigrationTestLine>> => {
+    const { data, error } = await client.GET("/v1/agents/{agent_id}/tests/results", { params: { path: { agent_id: agentId }, query: { limit: 200 } } });
+    if (!data) throw error;
+    const lines = new Map<string, MigrationTestLine>();
+    for (const result of data.items) {
+      if (lines.has(result.test_id) || result.run_id === null) continue;
+      let snapshot = runSnapshots.current.get(result.run_id);
+      if (snapshot === undefined) {
+        const run = await client.GET("/v1/runs/{run_id}", { params: { path: { run_id: result.run_id } } });
+        if (!run.data) continue;
+        snapshot = run.data.definition.test_snapshot_id ?? null;
+        runSnapshots.current.set(result.run_id, snapshot);
+      }
+      if (snapshot !== snapshotId) continue;
+      lines.set(result.test_id, { state: result.status === "pending" ? "working" : result.status, runId: result.run_id });
+    }
+    return lines;
   };
   /** `migrateAgentGeneration` with the agent's ETag as it is now, as publish sends it. */
   const migrate = async (version: number, reason: string | null): Promise<MigrateOutcome> => {
@@ -108,6 +139,7 @@ export default function VersionsPanel({
 
   return (
     <div className="grid gap-4">
+      <MigrationProgress target={`agent:${agentId}`} testNames={testNames} results={migrationResults} />
       {versions.isError && <ApiErrorMessage error={asErrorBody(versions.error)} />}
       {items && items.length === 0 && <p className="text-sm text-fg-muted">{t("agents.profile.no_versions")}</p>}
       {items && items.length > 0 && (
@@ -149,7 +181,13 @@ export default function VersionsPanel({
                     </Button>
                     {mayRollBack && <LiveVersionAction version={row.version} isLive={row.version === live} rollback={rollback} />}
                     {mayPublish && (
-                      <MigrateVersionAction version={row.version} migrate={(reason) => migrate(row.version, reason)} testNames={testNames} onClosed={afterMigrate} />
+                      <MigrateVersionAction
+                        target={`agent:${agentId}`}
+                        version={row.version}
+                        migrate={(reason) => migrate(row.version, reason)}
+                        testNames={testNames}
+                        onMade={afterMigrate}
+                      />
                     )}
                   </div>
                 </TableCell>

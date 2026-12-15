@@ -949,6 +949,37 @@ if (params.has("provider_login")) {
   fake.on("POST", "/v1/auth/login/start", () => new Response(JSON.stringify({ redirect_url: redirectUrl }), { status: 200, headers: { "content-type": "application/json" } }), Infinity);
 }
 
+// `?migration_tests` (oaf-ui#126): the first published agent and the first published workflow get two
+// tests each, which a move to the current release runs on its candidate (one will fail). Followed in
+// Versions; `window.__oafMigrationTestsDone()` finishes them, each with an outcome and a run to link.
+if (params.has("migration_tests")) {
+  const contains = [{ type: "contains" as const, path: "answer", text: "Re:", case_sensitive: false }];
+  const agent = fake.agents.find((a) => a.state === "published");
+  const agentTests = agent ? ["Greets the customer", "Routes billing questions"].map((name) => fake.plantAgentTest(agent.id, { name, input: { message: name }, assertions: contains })) : [];
+  if (agent) fake.agentMigrationTests = { tests: agentTests, failing: agentTests.slice(0, 1), state: "not_run" };
+  const flow = fake.workflows.rows.find((w) => w.state === "published");
+  const flowTests = flow ? ["Quiet week", "Busy week"].map((name) => fake.workflowSamples.plantTest(flow.id, { name, input: {}, node_id: null, assertions: contains })) : [];
+  if (flow) fake.workflows.migrationTests = { tests: flowTests.map((t) => t.id), failing: flowTests.slice(0, 1).map((t) => t.id), state: "not_run" };
+  (window as unknown as { __oafMigrationTestsDone(): void }).__oafMigrationTestsDone = () => {
+    const now = new Date().toISOString();
+    if (agent && fake.agentMigrationTests) {
+      fake.agentMigrationTests.state = "done";
+      agentTests.forEach((testId, n) => {
+        const runId = fake.plantRun({ agentId: agent.id, outcome: n === 0 ? "failed" : "succeeded" });
+        fake.runs.get(runId)!.run.definition.test_snapshot_id = "tsnap_migration";
+        fake.agentTestResults.push({ id: `atr_m${n}`, agent_id: agent.id, test_id: testId, run_id: runId, draft_revision: null, version: null, status: n === 0 ? "failed" : "passed", details: [], created_at: now, completed_at: now });
+      });
+    }
+    if (flow && fake.workflows.migrationTests) {
+      fake.workflows.migrationTests.state = "done";
+      flowTests.forEach((test, n) => {
+        const runId = fake.plantRun({ outcome: n === 0 ? "failed" : "succeeded" });
+        fake.workflowSamples.results.push({ id: `wtr_m${n}`, test_id: test.id, run_id: runId, test_snapshot_id: "tsnap_migration", passed: n !== 0, failures: n === 0 ? ["testformat.field_mismatch"] : [], created_at: now });
+      });
+    }
+  };
+}
+
 // The screens route on the address, so the harness puts the address where the test asks. The
 // document itself stays the one Vite served; only the path and fragment the app reads change.
 const at = params.get("at");
