@@ -26,6 +26,7 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
 import { leaveOrigin, Link } from "../../shell/router";
 import { leaveSignIn, rememberReturnPath } from "./returnTo";
+import { lastSignUp } from "./signUpOutcome";
 import SecondFactor from "./SecondFactor";
 import { asErrorBody, SignedOutFrame } from "./signed-out";
 
@@ -64,12 +65,29 @@ export function useSignInOptions() {
   });
 }
 
+/**
+ * `auth.email_not_verified` in this screen's own words (oaf-ui#143, A5). The service's sentence says
+ * a link was sent, which is false on a server that sends no email, and nothing a signed-out page may
+ * read says which kind of server this is. So: what the sign-up on this page was told, when there was
+ * one (`signUpOutcome`), and otherwise a sentence that is true on both kinds. The code and the
+ * request id stay the service's.
+ */
+function inOwnWords(body: ApiErrorBody): ApiErrorBody {
+  const told = lastSignUp()?.verification;
+  if (told === "sent") return body;
+  const key = told === "not_configured" ? "auth.sign_in.not_confirmed_no_email" : "auth.sign_in.not_confirmed";
+  return { ...body, error: { ...body.error, message_key: key } };
+}
+
 export default function SignIn({ notice }: { notice?: ApiErrorBody }) {
   const t = useT();
   const client = useApi();
   const session = useSessionHolder();
   const options = useSignInOptions();
-  const [email, setEmail] = useState("");
+  // Just signed up on this page: the address is the one the account was made with.
+  const [email, setEmail] = useState(() => lastSignUp()?.email ?? "");
+  /** Read once: the focus starts on the first field left to fill. */
+  const [prefilled] = useState(() => email !== "");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
@@ -107,7 +125,7 @@ export default function SignIn({ notice }: { notice?: ApiErrorBody }) {
       // Kept only for the code step, which checks it again with the code.
       if (!notConfirmed) setPassword("");
       setUnconfirmed(notConfirmed);
-      setError(body);
+      setError(notConfirmed ? inOwnWords(body) : body);
     } finally {
       setBusy(false);
     }
@@ -192,7 +210,7 @@ export default function SignIn({ notice }: { notice?: ApiErrorBody }) {
               {...p}
               type="email"
               autoComplete="username"
-              autoFocus
+              autoFocus={!prefilled}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
@@ -204,6 +222,7 @@ export default function SignIn({ notice }: { notice?: ApiErrorBody }) {
               {...p}
               type="password"
               autoComplete="current-password"
+              autoFocus={prefilled}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />

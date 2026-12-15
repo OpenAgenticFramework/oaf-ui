@@ -19,6 +19,8 @@
       "code_body": "Si quien te invitó te dio un código, escríbelo para confirmar tu correo.",
       "code_label": "Código de invitación",
       "code_submit": "Confirmar e iniciar sesión",
+      "not_confirmed": "Tu dirección de correo aún no está confirmada. Si recibiste un correo para confirmarla, abre su enlace. Si te dieron un código de invitación, escríbelo abajo.",
+      "not_confirmed_no_email": "Tu dirección de correo aún no está confirmada y este servidor no envía correos. Escribe abajo el código de invitación que te dieron, o pide a tu administrador que confirme tu cuenta.",
       "invite_only": "El registro es solo por invitación. Pide una invitación a un administrador."
     },
     "second_factor": {
@@ -43,6 +45,8 @@
       "sent_body": "Enviamos un enlace a {email}. Ábrelo para confirmar tu dirección.",
       "not_configured_title": "Pide a tu administrador que confirme tu cuenta",
       "not_configured_body": "Este servidor no envía correos, así que nadie puede enviarte un enlace. Tu administrador puede confirmar {email} por ti.",
+      "invited_code_title": "Confirma tu cuenta con tu código de invitación",
+      "invited_code_body": "Este servidor no envía correos. Inicia sesión con {email} y tu contraseña, y luego escribe el código de invitación que te dio quien te invitó.",
       "have_account": "¿Ya tienes una cuenta?",
       "sign_in": "Iniciar sesión",
       "have_account_invited": "¿Ya tienes una cuenta? Inicia sesión y vuelve a abrir el enlace de invitación.",

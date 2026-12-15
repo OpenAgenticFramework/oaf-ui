@@ -206,9 +206,20 @@ test("accept_invitation_from_copied_link_when_email_not_configured", async ({ pa
   await page.getByLabel("Confirm password").fill(LONG_PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
 
-  // On an install that sends no email, "check your email" would be a sentence nobody can act on.
-  await expect(page.getByText("Ask your administrator to confirm your account")).toBeVisible();
+  // On an install that sends no email, "check your email" would be a sentence nobody can act on:
+  // an invited account confirms with the invite code its inviter was given (oaf-ui#143, A5).
+  await expect(page.getByRole("heading", { name: "Confirm your account with your invite code" })).toBeVisible();
   await expect(page.getByText("Check your email")).toHaveCount(0);
+
+  // And signing in before that says the same, never "we sent you a link".
+  await page.getByRole("link", { name: "Sign in" }).click();
+  await expect(page.getByLabel("Email")).toHaveValue("invitada@example.test");
+  await page.getByLabel("Password").fill(LONG_PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("this server does not send email");
+  await expect(alert).not.toContainText("We sent you a link");
+  await expect(page.getByRole("textbox", { name: "Invite code" })).toBeVisible();
 });
 
 test("reset_password_from_copied_link", async ({ page }) => {
