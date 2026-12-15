@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-import { CircleAlert } from "lucide-react";
+import { CircleAlert, Copy } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { ApiErrorBody } from "../../api/errors";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
+import { Button } from "../components/button";
+import { Banner } from "./Banner";
+import { useCopy } from "./copy";
 
 /**
  * A refusal because a secret is not assigned to the agent or workflow (OpenAgenticFramework#671):
@@ -24,6 +27,35 @@ function notAssigned(error: ApiErrorBody): { name: string; kind: "agent" | "work
   return { name, kind, connectionId };
 }
 
+type Secret = NonNullable<ReturnType<typeof notAssigned>>;
+
+function SecretLink({ secret }: { secret: Secret }) {
+  const t = useT();
+  return (
+    <Link href={`/connections/services/${encodeURIComponent(secret.connectionId)}`} className="w-fit text-xs text-accent underline-offset-4 hover:underline">
+      {t("errors.connection.open_secret", { name: secret.name })}
+    </Link>
+  );
+}
+
+/** The person's words for an API error, by its `message_key` (shared by the message and the banner). */
+function useApiErrorText(error: ApiErrorBody): { text: string; known: boolean; secret: Secret | null; requestId: string } {
+  const t = useT();
+  const { i18n } = useTranslation();
+  const { message_key: key, request_id: requestId } = error.error;
+  // `ui.unknown_error_key` is itself in the catalogue, but is never shown bare: it needs the id.
+  const known = key !== "ui.unknown_error_key" && i18n.exists(key);
+  const secret = known ? notAssigned(error) : null;
+  const text = secret
+    ? t(`errors.connection.not_assigned_${secret.kind}`, { name: secret.name })
+    : known
+      ? t(key)
+      : requestId
+        ? t("ui.unknown_error_key", { request_id: requestId })
+        : t("ui.unknown_error_no_reference");
+  return { text, known, secret, requestId };
+}
+
 /**
  * M16: shows an API error by its `message_key`, never by parsing `message` (ADR 0007 point 5). A key
  * with no UI translation falls back to `ui.unknown_error_key` with the request id. The request id of
@@ -39,30 +71,14 @@ function notAssigned(error: ApiErrorBody): { name: string; kind: "agent" | "work
  */
 export function ApiErrorMessage({ error, children }: { error: ApiErrorBody; children?: ReactNode }) {
   const t = useT();
-  const { i18n } = useTranslation();
   const [showRef, setShowRef] = useState(false);
-  const { message_key: key, request_id: requestId } = error.error;
-  // `ui.unknown_error_key` is itself in the catalogue, but is never shown bare: it needs the id.
-  const known = key !== "ui.unknown_error_key" && i18n.exists(key);
-  const secret = known ? notAssigned(error) : null;
+  const { text, known, secret, requestId } = useApiErrorText(error);
   return (
     <div role="alert" className="flex items-start gap-2 rounded-md border border-danger bg-surface px-3 py-2 text-sm text-danger">
       <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
       <div className="grid gap-1">
-        <p>
-          {secret
-            ? t(`errors.connection.not_assigned_${secret.kind}`, { name: secret.name })
-            : known
-              ? t(key)
-              : requestId
-                ? t("ui.unknown_error_key", { request_id: requestId })
-                : t("ui.unknown_error_no_reference")}
-        </p>
-        {secret && (
-          <Link href={`/connections/services/${encodeURIComponent(secret.connectionId)}`} className="w-fit text-xs text-accent underline-offset-4 hover:underline">
-            {t("errors.connection.open_secret", { name: secret.name })}
-          </Link>
-        )}
+        <p>{text}</p>
+        {secret && <SecretLink secret={secret} />}
         {known && requestId && (
           showRef ? (
             <p className="font-mono text-xs text-fg-muted">{t("ds.error.reference", { request_id: requestId })}</p>
@@ -75,5 +91,73 @@ export function ApiErrorMessage({ error, children }: { error: ApiErrorBody; chil
         {children}
       </div>
     </div>
+  );
+}
+
+/**
+ * M16: **a page-level failure as the two-layer error** (proposal §4.6; `Banner`, mockup `run.html?state=failed`):
+ * the page could not do what it is for (load what it shows, start what it runs). The message by its
+ * `message_key`, once, as the title; the next step as the body (`nextStep`, else "try again, then tell
+ * whoever runs OAF"); the caller's `actions` (Try again) and Copy report; and the operator's layer (the
+ * code and the reference) under "Show technical details", open at the technical level.
+ *
+ * Use `ApiErrorMessage` for a refusal inside a form or a dialog, where the person fixes it in place.
+ * `children` add what the caller knows beyond the code, in the body (the step a run failed at).
+ */
+export function ApiErrorBanner({
+  error,
+  nextStep,
+  actions,
+  technical,
+  page,
+  children,
+  ...rest
+}: {
+  error: ApiErrorBody;
+  nextStep?: ReactNode;
+  actions?: ReactNode;
+  /** More of the operator's layer (a run's cause, its route), after the code and the reference. */
+  technical?: ReactNode;
+  page?: boolean;
+  children?: ReactNode;
+  "data-testid"?: string;
+}) {
+  const t = useT();
+  const { text, secret, requestId } = useApiErrorText(error);
+  const [copied, copy] = useCopy();
+  const { code } = error.error;
+  const lines: [string, string][] = [[t("ds.banner.code"), code]];
+  if (requestId) lines.push([t("ds.banner.reference"), requestId]);
+  const report = () =>
+    copy([...lines, [t("ds.banner.page"), window.location.pathname], [t("ds.banner.at"), new Date().toISOString()]].map(([k, v]) => `${k}: ${v}`).join("\n"));
+  return (
+    <Banner
+      tone="danger"
+      urgent
+      page={page}
+      title={text}
+      data-testid={rest["data-testid"]}
+      actions={
+        <>
+          {actions}
+          <Button size="sm" variant="secondary" onClick={report}>
+            <Copy aria-hidden />
+            {copied ? t("ds.banner.copied") : t("ds.banner.copy_report")}
+          </Button>
+        </>
+      }
+      technical={
+        <>
+          <pre className="m-0 overflow-x-auto whitespace-pre-wrap break-all rounded-md border border-border bg-inset px-inset-md py-inset-sm font-mono text-caption text-fg">
+            {lines.map(([k, v]) => `${k.padEnd(10)} ${v}`).join("\n")}
+          </pre>
+          {technical}
+        </>
+      }
+    >
+      <p>{nextStep ?? t("ds.banner.next_step")}</p>
+      {secret && <SecretLink secret={secret} />}
+      {children}
+    </Banner>
   );
 }

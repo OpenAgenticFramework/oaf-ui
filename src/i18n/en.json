@@ -1040,6 +1040,17 @@
       "no_match": "No model matches",
       "recommended": "Recommended for building",
       "other": "Other"
+    },
+    "banner": {
+      "technical_details": "Technical details",
+      "show_technical_details": "Show technical details",
+      "next_step": "Try again. If it keeps failing, tell whoever runs OAF and give them the report.",
+      "copy_report": "Copy report",
+      "copied": "Copied",
+      "code": "code",
+      "reference": "reference",
+      "page": "page",
+      "at": "at"
     }
   },
   "setup": {

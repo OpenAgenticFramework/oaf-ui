@@ -260,6 +260,41 @@ animation from these tokens and an arrowhead, and stop both under reduced motion
 `src/ds/canvas/edgeFlow.test.ts` and `e2e/diagram-flow.spec.ts`; shown in the gallery (`ds-gallery.html`, "Diagram
 edges", and `?canvas`, `?canvas=run`).
 
+## Feedback and detail patterns
+
+From `src/ds/patterns` (mockup `components.css`: `oaf-banner`, `oaf-disclosure`, `oaf-activity`; COMPONENTS.md). Shown
+in the gallery (`ds-gallery.html`, "Banner"; `&technical_level=technical` opens the technical layer).
+
+### Banner: the two-layer error
+
+A situation that affects the whole surface and may need a decision: a page that failed, offline, a conflict, a lock
+lost, no model available. Its failure form is **the two-layer error** of proposal §4.6: the message once, as the
+title; the next step as the body and its actions; the operator's detail folded under "Show technical details", open
+by default at the technical level ("Technical details").
+
+```tsx
+<Banner tone="danger" urgent title={t("errors.provider.unreachable")}
+  actions={<><Button size="sm" variant="secondary" onClick={retry}>{t("ds.retry")}</Button></>}
+  technical={<pre className="…bg-inset font-mono text-caption">{report}</pre>}>
+  <p>{t("run.failed.next_step")}</p>
+</Banner>
+
+// A page that could not load or do what it is for, from the API's error:
+<ApiErrorBanner error={error} actions={<Button size="sm" onClick={retry}>{t("ds.retry")}</Button>} />
+```
+
+`Banner` props: `tone` (`info`, the default · `success` · `warning` · `danger`) · `title` (bold, the message) ·
+`children` (the body: the next step) · `actions` (small buttons) · `technical?` (the operator's layer; leave it out for
+someone who has nothing to do with it) · `urgent` (`role="alert"` when work is blocked or lost; else `role="status"`)
+· `page` (full bleed under a page header) · `icon?` · any `div` prop. Icon and title per tone, never colour alone; one
+banner per surface at a time.
+
+`ApiErrorBanner` props: `error` (an `ApiErrorBody`) · `nextStep?` (else "Try again. If it keeps failing, tell whoever
+runs OAF and give them the report.") · `actions?` (yours first; Copy report is always last) · `technical?` (more of
+the operator's layer, after the code and the reference) · `children` (what you know beyond the code, in the body) ·
+`page?`. **Use it for a page-level failure** (the page could not load what it shows, or start what it runs); keep
+`ApiErrorMessage` for a refusal inside a form, a dialog or a row, where the person fixes it in place.
+
 ## Accessibility contract (WCAG 2.2 AA)
 
 - **Focus.** Opening the panel moves focus to the selected tab (or `initialFocus`); closing it (×, Esc) moves focus to

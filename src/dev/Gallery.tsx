@@ -51,7 +51,7 @@ import {
   Tooltip,
   useToast,
 } from "../ds/components";
-import { ApiErrorMessage, Badge, DetailOnDemand, EditLockBanner, EmptyState, LockLine, StatusBadge } from "../ds/patterns";
+import { ApiErrorBanner, ApiErrorMessage, Badge, Banner, DetailOnDemand, EditLockBanner, EmptyState, LockLine, StatusBadge } from "../ds/patterns";
 
 /** Three edges, one per look: passed (done colour), feeding a working step (accent, faster), not reached yet. */
 const FLOW_GRAPH: WorkflowGraph = (() => {
@@ -119,6 +119,48 @@ export function Gallery() {
         </p>
         <div className="h-96" data-testid="diagram-edges">
           <Canvas graph={FLOW_GRAPH} kinds={CATALOGUE_V1} mode="run" states={FLOW_STATES} label="Diagram edges sample" />
+        </div>
+      </Section>
+      <Section title="Banner">
+        <div className="grid gap-stack-md" data-testid="banners">
+          <Banner
+            tone="danger"
+            urgent
+            title="The model provider could not be reached."
+            actions={
+              <>
+                <Button size="sm" variant="secondary">
+                  Copy report
+                </Button>
+                <Button size="sm" variant="ghost">
+                  Explain
+                </Button>
+              </>
+            }
+            technical={
+              <>
+                <p>Check the egress list: providers on private or IPv6 addresses need an entry for the key test and the provider.</p>
+                <pre className="m-0 overflow-x-auto rounded-md border border-border bg-inset px-inset-md py-inset-sm font-mono text-caption">
+                  {"code     provider.unreachable\nrun      run_01HZX4\ncause    connect ECONNREFUSED fd00:12::7:443"}
+                </pre>
+              </>
+            }
+          >
+            <p>This is usually temporary: try again with the same input. If it keeps failing, tell whoever runs OAF and attach the report.</p>
+          </Banner>
+          <ApiErrorBanner
+            error={{ error: { code: "auth.forbidden", message: "x", message_key: "errors.auth.forbidden", details: {}, request_id: "req_1" } }}
+            actions={<Button size="sm">Try again</Button>}
+          />
+          <Banner tone="warning" urgent title="Someone else took over editing.">
+            <p>Your last change was not saved. Copy it before you reload.</p>
+          </Banner>
+          <Banner title="You are offline.">
+            <p>Changes are kept on this device and saved when you are back.</p>
+          </Banner>
+          <Banner tone="success" title="Published v4.">
+            <p>New conversations use it now.</p>
+          </Banner>
         </div>
       </Section>
       <Section title="Segmented">
