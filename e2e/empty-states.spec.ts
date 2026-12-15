@@ -26,7 +26,7 @@ const HARNESS = "/ds-gallery.html";
 /** Every area whose screens are still to come, with the words its empty state teaches. */
 const AREAS = [
   { id: "workflows", path: "/workflows", title: "No workflows yet", body: "Workflows connect agents and tools into steps that run on their own." },
-  { id: "runs", path: "/runs", title: "No runs yet", body: "Every run of an agent or a workflow is listed here." },
+  { id: "runs", path: "/runs", title: "No runs yet", body: "Every run of an agent or a workflow is listed here: from Chat, a schedule, a webhook or the API." },
 ] as const;
 
 const HELP_BASE = "https://github.com/OpenAgenticFramework/OpenAgenticFramework/blob/main/docs/help";
