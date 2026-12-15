@@ -152,10 +152,11 @@ test("Export on one agent's page, and on one workflow's, opens the screen with i
   await expect(page.getByRole("checkbox", { name: /^Lonely bot/ })).not.toBeChecked();
   await expect(page.getByText("Picked: 1 agents, 0 workflows.")).toBeVisible();
 
-  // The same action on a workflow, from the editor.
+  // The same action on a workflow, from its page's ⋯ menu (oaf-ui#114).
   await visit(page, "/workflows", "&theme=light");
   await page.locator("#main").getByRole("link", { name: "Digest" }).click();
-  await page.getByRole("link", { name: "Export" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Digest" })).toBeVisible();
+  await chooseAction(page, "Export");
   await expect(page).toHaveURL(/\/workflows\/export\/wf_/);
   await expect(page.getByRole("checkbox", { name: /^Digest/ })).toBeChecked();
   await expect(page.getByText("Picked: 0 agents, 1 workflows.")).toBeVisible();
