@@ -6,7 +6,7 @@
  * FakeApi. The browser checks (e2e/ds.spec.ts) run axe, keyboard walks and viewports against it. It is
  * not part of the build (ds-gallery.html is not a build input), so its sample text is not translated.
  */
-import { CircleAlert, CircleCheck, CircleDashed, FilePen, Pause } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleDashed, FilePen, Pause, PencilLine } from "lucide-react";
 import { useState } from "react";
 import { uiError } from "../api/errors";
 import { Canvas, type WorkflowGraph } from "../ds/canvas";
@@ -109,6 +109,9 @@ export function Gallery() {
           </Badge>
           <Badge tone="danger" icon={CircleAlert}>
             Key refused
+          </Badge>
+          <Badge tone="warning" icon={PencilLine}>
+            Unpublished changes
           </Badge>
         </div>
       </Section>

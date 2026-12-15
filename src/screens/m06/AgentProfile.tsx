@@ -29,7 +29,7 @@
  * tabs were touched, and only the fields that changed are sent.
  */
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Check, FilePen, Hand, Pencil, PencilLine, Save, TriangleAlert } from "lucide-react";
+import { ArrowLeft, Check, Hand, Pencil, PencilLine, Save, TriangleAlert } from "lucide-react";
 import { memo, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -759,7 +759,7 @@ export default function AgentProfile({
             <AgentStateBadge state={agent.state} version={agent.current_version} />
             {/* Short beside "Published vN": the long wording pushed the panel's close button out of view. */}
             {unpublished && (
-              <Badge icon={FilePen} data-testid="unpublished-changes">
+              <Badge tone="warning" icon={PencilLine} data-testid="unpublished-changes">
                 {t("agent_page.unpublished_badge")}
               </Badge>
             )}
@@ -861,7 +861,7 @@ export default function AgentProfile({
     <Page width="full">
       <PageHeader title={agent.name}>
         {unpublished ? (
-          <Badge tone="ok" icon={FilePen} data-testid="unpublished-changes">
+          <Badge tone="warning" icon={PencilLine} data-testid="unpublished-changes">
             {t("agents.profile.unpublished_changes")}
           </Badge>
         ) : (

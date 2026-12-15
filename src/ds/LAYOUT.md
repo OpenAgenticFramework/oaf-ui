@@ -221,6 +221,10 @@ with the rest of the row. On an ordinary page use the taller `EditLockBanner`.
 an icon and a word. Any other prop goes to the chip (`data-testid`, `title`, `aria-*`): no wrapping `span`.
 `StatusBadge` stays the one for run and node states.
 
+**Unpublished changes are always `warning`** with the `PencilLine` icon ("Unpublished", "Unpublished changes"), the
+tone and icon of the ribbon's Unpublished flag: on the agents list, the agent page and the workflow page. Draft is
+`neutral` (`FilePen`); Published vN is `ok`.
+
 ### Canvas: one click and the selected step
 
 ```tsx

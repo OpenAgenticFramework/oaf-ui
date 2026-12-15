@@ -326,7 +326,8 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
         </Badge>
       )}
       {unpublished && (
-        <Badge icon={PencilLine} data-testid="unpublished-changes">
+        // Warning, as the ribbon's Unpublished flag (and Paused): one tone for unpublished changes everywhere.
+        <Badge tone="warning" icon={PencilLine} data-testid="unpublished-changes">
           {t("workflowCanvas.badge_unpublished")}
         </Badge>
       )}

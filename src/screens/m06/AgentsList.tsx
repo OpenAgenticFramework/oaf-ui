@@ -60,7 +60,13 @@ export const AGENTS_PAGE = 25;
 export function AgentStateBadge({ state, version, unpublished = false }: { state: AgentSummary["state"]; version?: number | null; unpublished?: boolean }) {
   const t = useT();
   if (state !== "published") return <Badge icon={FilePen}>{t("agents.list.draft")}</Badge>;
-  if (unpublished) return <Badge icon={PencilLine}>{t("agents.list.unpublished")}</Badge>;
+  // Warning, as the ribbon's Unpublished flag: one tone for unpublished changes everywhere.
+  if (unpublished)
+    return (
+      <Badge tone="warning" icon={PencilLine}>
+        {t("agents.list.unpublished")}
+      </Badge>
+    );
   return (
     <Badge tone="ok" icon={CheckCircle2}>
       {version ? t("agents.list.published_version", { version }) : t("agents.list.published")}
