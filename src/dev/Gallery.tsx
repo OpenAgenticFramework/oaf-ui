@@ -51,7 +51,7 @@ import {
   Tooltip,
   useToast,
 } from "../ds/components";
-import { ApiErrorBanner, ApiErrorMessage, Badge, Banner, DetailOnDemand, EditLockBanner, EmptyState, LockLine, StatusBadge } from "../ds/patterns";
+import { ActivityList, ApiErrorBanner, ApiErrorMessage, Badge, Banner, Disclosure, DetailOnDemand, EditLockBanner, EmptyState, LockLine, StatusBadge } from "../ds/patterns";
 
 /** Three edges, one per look: passed (done colour), feeding a working step (accent, faster), not reached yet. */
 const FLOW_GRAPH: WorkflowGraph = (() => {
@@ -162,6 +162,39 @@ export function Gallery() {
             <p>New conversations use it now.</p>
           </Banner>
         </div>
+      </Section>
+      <Section title="Disclosure">
+        <div className="grid" data-testid="disclosures">
+          <Disclosure summary="More options">
+            <p>Shown when opened. Closed by default.</p>
+          </Disclosure>
+          <Disclosure technical summary="Technical details">
+            <pre className="m-0 overflow-x-auto rounded-md border border-border bg-inset px-inset-md py-inset-sm font-mono text-caption">{"code  provider.unreachable\nrun   run_01HZX4"}</pre>
+          </Disclosure>
+          <Disclosure bare summary="Change log (bare: no rule above)">
+            <p>Added a tool. Changed the instructions.</p>
+          </Disclosure>
+        </div>
+      </Section>
+      <Section title="Activity list">
+        <ActivityList
+          aria-label="What the run did"
+          data-testid="activity"
+          items={[
+            { id: "start", state: "done", label: "Starting", time: "10:32:01", dateTime: "2026-12-12T10:32:01Z" },
+            { id: "think", state: "done", label: "Thinking", time: "1.2 s" },
+            { id: "tool", state: "current", label: "Using files.list" },
+            { id: "answer", state: "pending", label: "Answer" },
+          ]}
+        />
+        <ActivityList
+          inline
+          aria-label="What the failed run did"
+          items={[
+            { id: "start", state: "done", label: "Starting" },
+            { id: "think", state: "failed", label: "Could not reach the model" },
+          ]}
+        />
       </Section>
       <Section title="Segmented">
         <Segmented

@@ -295,6 +295,43 @@ the operator's layer, after the code and the reference) · `children` (what you 
 `page?`. **Use it for a page-level failure** (the page could not load what it shows, or start what it runs); keep
 `ApiErrorMessage` for a refusal inside a form, a dialog or a row, where the person fixes it in place.
 
+### Disclosure
+
+A native `<details>` with a chevron that turns (mockup `oaf-disclosure`): "Technical details", "More options", a change
+log, a raw value. Closed by default; `technical` opens it by default at the technical level, also when the level
+arrives after it mounted; once the reader opens or closes it, their choice wins.
+
+```tsx
+<Disclosure technical summary={t("ds.banner.technical_details")}>
+  <pre className="m-0 rounded-md border border-border bg-inset px-inset-md py-inset-sm font-mono text-caption">{raw}</pre>
+</Disclosure>
+<Disclosure bare summary={t("builder.change_log")}>…</Disclosure>
+```
+
+Props: `summary` (the control's name) · `children` · `defaultOpen?` · `technical?` · `bare?` (no rule above: inside a
+banner, a card, a step; `oaf-disclosure--bare`) · `onOpenChange?` · any `details` prop. The summary is the button
+(`<summary>` brings its name, state and keyboard); the chevron is decoration and turns in `duration-fast`. Raw
+technical text goes in an inset mono block as above. `Banner`'s technical layer and `StructuredValue`'s JSON use it.
+Not for navigation, not for content most people need (that stays visible), not for a step's settings (the panel).
+
+### ActivityList
+
+A run's human milestones as one list (mockup `oaf-activity`): Starting · Thinking · Used *files.list* · Answered.
+
+```tsx
+<ActivityList aria-label={t("run.activity")} items={[
+  { id: "start", state: "done", label: t("run.starting"), time: "10:32", dateTime: run.started_at },
+  { id: "tool", state: "current", label: t("run.used_tool", { tool }) },
+  { id: "answer", state: "pending", label: t("run.answer") },
+]} />
+```
+
+Props: `items` (`{ id, state, label, time?, dateTime? }`; states `done` (success check) · `current` (accent spinner,
+`aria-current="step"`, still under reduced motion) · `pending` (subtle circle) · `failed` (danger)) · `inline` (one
+wrapping row, inside a run card) · any `ol` prop (give it an `aria-label`). Each item's state is also said in words to
+assistive technology. The caller picks the milestones: internal events ("sealed box", "engine") never appear. It is
+not a live region; the card or page holding it announces changes.
+
 ## Accessibility contract (WCAG 2.2 AA)
 
 - **Focus.** Opening the panel moves focus to the selected tab (or `initialFocus`); closing it (×, Esc) moves focus to

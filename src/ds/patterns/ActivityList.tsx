@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+import { Circle, CircleCheck, CircleX, LoaderCircle, type LucideIcon } from "lucide-react";
+import type { ComponentProps, ReactNode } from "react";
+import { useT } from "../../i18n";
+import { cn } from "../cn";
+
+export type ActivityState = "done" | "current" | "pending" | "failed";
+
+export interface ActivityItem {
+  id: string;
+  state: ActivityState;
+  /** The milestone, in the person's words: "Starting", "Thinking", "Used files.list", "Answered". */
+  label: ReactNode;
+  /** When, or how long: "10:32", "1.2 s". Optional. */
+  time?: ReactNode;
+  /** The machine-readable time for `<time dateTime>`, when `time` is one. */
+  dateTime?: string;
+}
+
+const LOOK: Record<ActivityState, { Icon: LucideIcon; item: string; icon: string }> = {
+  done: { Icon: CircleCheck, item: "text-fg-muted", icon: "text-success" },
+  current: { Icon: LoaderCircle, item: "text-fg", icon: "text-accent motion-safe:animate-spin" },
+  pending: { Icon: Circle, item: "text-fg-subtle", icon: "" },
+  failed: { Icon: CircleX, item: "text-danger", icon: "" },
+};
+
+export type ActivityListProps = Omit<ComponentProps<"ol">, "children"> & {
+  items: readonly ActivityItem[];
+  /** One wrapping row (inside a run card) instead of one line per milestone. */
+  inline?: boolean;
+};
+
+/**
+ * M16: **a run's human milestones as one list** (mockup `oaf-activity`, COMPONENTS.md "ActivityList"):
+ * a state icon, the label, the time. Internal events ("sealed box", "engine") never appear: the caller
+ * chooses the milestones. An `<ol>`; each item's state is said in words to assistive technology (the
+ * icon is decoration, never colour alone) and the current one is `aria-current="step"`. It is not a live
+ * region: the run card or page that holds it announces changes.
+ *
+ * `inline` is the compact wrapping row a run card uses.
+ */
+export function ActivityList({ items, inline, className, ...rest }: ActivityListProps) {
+  const t = useT();
+  return (
+    <ol {...rest} className={cn("m-0 flex list-none p-0 text-ui", inline ? "flex-row flex-wrap gap-x-inline-md gap-y-inline-xs" : "flex-col gap-stack-xs", className)}>
+      {items.map((item) => {
+        const { Icon, item: itemClass, icon } = LOOK[item.state];
+        return (
+          <li key={item.id} data-state={item.state} aria-current={item.state === "current" ? "step" : undefined} className={cn("flex items-start gap-inline-sm", itemClass)}>
+            <Icon aria-hidden className={cn("mt-0.5 size-icon-sm shrink-0", icon)} />
+            <span className="sr-only">{t(`ds.activity.${item.state}`)}: </span>
+            <span className="min-w-0 flex-1">{item.label}</span>
+            {item.time !== undefined &&
+              (item.dateTime ? (
+                <time dateTime={item.dateTime} className="shrink-0 text-caption text-fg-subtle tabular-nums">
+                  {item.time}
+                </time>
+              ) : (
+                <span className="shrink-0 text-caption text-fg-subtle tabular-nums">{item.time}</span>
+              ))}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}

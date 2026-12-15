@@ -1051,6 +1051,12 @@
       "reference": "reference",
       "page": "page",
       "at": "at"
+    },
+    "activity": {
+      "done": "Done",
+      "current": "Now",
+      "pending": "Not yet",
+      "failed": "Failed"
     }
   },
   "setup": {
