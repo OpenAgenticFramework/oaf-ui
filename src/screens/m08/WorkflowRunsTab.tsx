@@ -73,7 +73,7 @@ export function WorkflowRunsTab({ workflow, refreshMs = WORKFLOW_RUNS_REFRESH_MS
         </div>
       )}
       {items && items.length > 0 && (
-        <Table aria-label={t("workflowPage.runs.table")}>
+        <Table stack aria-label={t("workflowPage.runs.table")}>
           <TableHeader>
             <TableRow>
               <TableHead>{t("runs.list.run")}</TableHead>
@@ -85,17 +85,17 @@ export function WorkflowRunsTab({ workflow, refreshMs = WORKFLOW_RUNS_REFRESH_MS
           <TableBody>
             {items.map((run) => (
               <TableRow key={run.id} data-run-id={run.id}>
-                <TableCell>
+                <TableCell slot="title">
                   {/* A real link: it opens from the keyboard and in a new tab. */}
                   <Link href={`/runs/${encodeURIComponent(run.id)}`} className="font-mono text-xs text-accent underline-offset-4 hover:underline">
                     {run.id}
                   </Link>
                 </TableCell>
-                <TableCell>
+                <TableCell slot="status">
                   <RunStatusBadge status={run.status} />
                 </TableCell>
-                <TableCell>{run.test ? <Badge>{t("workflowPage.runs.test")}</Badge> : <span className="text-fg-muted">{t("workflowPage.runs.real")}</span>}</TableCell>
-                <TableCell>
+                <TableCell label={t("workflowPage.runs.kind")}>{run.test ? <Badge>{t("workflowPage.runs.test")}</Badge> : <span className="text-fg-muted">{t("workflowPage.runs.real")}</span>}</TableCell>
+                <TableCell label={t("runs.list.started")}>
                   {run.started_at ? (
                     <time dateTime={run.started_at} className="text-fg-muted">
                       {dateTime.format(new Date(run.started_at))}

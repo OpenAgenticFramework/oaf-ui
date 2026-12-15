@@ -111,7 +111,7 @@ export default function Providers() {
       {providers.length === 0 ? (
         <EmptyState titleKey="connections.providers.empty_title" bodyKey="connections.providers.body" offerAssistant />
       ) : (
-        <Table>
+        <Table stack>
           <TableCaption>{t("connections.providers.caption")}</TableCaption>
           <TableHeader>
             <TableRow>
@@ -126,17 +126,17 @@ export default function Providers() {
           <TableBody>
             {providers.map((provider) => (
               <TableRow key={provider.id}>
-                <TableCell className="font-medium">{provider.name}</TableCell>
-                <TableCell>{t(`connections.provider_form.kind_${provider.kind}`)}</TableCell>
-                <TableCell>
+                <TableCell slot="title" className="font-medium">{provider.name}</TableCell>
+                <TableCell label={t("connections.providers.column_kind")}>{t(`connections.provider_form.kind_${provider.kind}`)}</TableCell>
+                <TableCell slot="status">
                   <KeyState provider={provider} />
                 </TableCell>
-                <TableCell className="font-mono text-xs break-all">{provider.base_url ?? ""}</TableCell>
-                <TableCell>
+                <TableCell label={t("connections.providers.column_address")} className="font-mono text-xs break-all">{provider.base_url ?? ""}</TableCell>
+                <TableCell label={t("connections.providers.column_tested")}>
                   <LastTested at={provider.last_tested_at} />
                 </TableCell>
                 {mayManage && (
-                  <TableCell className="text-right">
+                  <TableCell slot="actions" className="text-right">
                     <Menu>
                       <MenuTrigger asChild>
                         <Button variant="ghost" size="icon" aria-label={t("connections.providers.actions", { name: provider.name })}>

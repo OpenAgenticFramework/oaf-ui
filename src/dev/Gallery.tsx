@@ -201,6 +201,33 @@ export function Gallery() {
             </TableRow>
           </TableBody>
         </Table>
+        {/* stack: rows become cards when the table's own box is under 600 px; this one sits in a 336 px box, so it shows as cards at any screen size */}
+        <div className="max-w-panel-tight">
+          <Table stack aria-label="Recent runs, stacked">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Run</TableHead>
+                <TableHead>State</TableHead>
+                <TableHead>Started</TableHead>
+                <TableHead className="sr-only">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              <TableRow>
+                <TableCell slot="title">Daily news</TableCell>
+                <TableCell slot="status">
+                  <StatusBadge state="done" />
+                </TableCell>
+                <TableCell label="Started">09:00</TableCell>
+                <TableCell slot="actions">
+                  <Button size="sm" variant="secondary">
+                    Open
+                  </Button>
+                </TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>
+        </div>
       </Section>
       <Section title="Patterns">
         <EditLockBanner holder="Ana" canTakeOver onTakeOver={() => toast({ title: "Taken over" })} />

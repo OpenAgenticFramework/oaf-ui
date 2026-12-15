@@ -155,7 +155,7 @@ export default function PendingActions() {
         </div>
       ) : (
         items && (
-          <Table aria-label={t("runs.pending.title")}>
+          <Table stack aria-label={t("runs.pending.title")}>
             <TableHeader>
               <TableRow>
                 <TableHead>{t("runs.pending.subject")}</TableHead>
@@ -169,20 +169,20 @@ export default function PendingActions() {
             <TableBody>
               {items.map((action) => (
                 <TableRow key={action.id} data-pending-id={action.id}>
-                  <TableCell>
+                  <TableCell slot="title">
                     <Link href={`/runs/pending/${encodeURIComponent(action.id)}`} className="text-accent underline-offset-4 hover:underline">
                       {subjectOf(action)}
                     </Link>
                   </TableCell>
-                  <TableCell>{t(`runs.pending.kind.${action.kind}`)}</TableCell>
-                  <TableCell>
+                  <TableCell label={t("runs.pending.kind_label")}>{t(`runs.pending.kind.${action.kind}`)}</TableCell>
+                  <TableCell label={t("runs.pending.run")}>
                     <RunLink runId={action.run_id} />
                   </TableCell>
-                  <TableCell>
+                  <TableCell label={t("runs.pending.deadline")}>
                     <Deadline action={action} />
                   </TableCell>
-                  <TableCell>{creatorText(action, me, t, nameOf)}</TableCell>
-                  <TableCell>
+                  <TableCell label={t("runs.pending.creator")}>{creatorText(action, me, t, nameOf)}</TableCell>
+                  <TableCell slot="status">
                     <PendingStatusBadge status={action.status} />
                   </TableCell>
                 </TableRow>

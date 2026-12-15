@@ -37,6 +37,32 @@ Don't put `max-w-*` on a `Page` (pass `width`), and don't use `Page` for a canva
 full bleed (`data-canvas-page`) with the right panel. A page with sections of different kinds (Settings) picks per
 section.
 
+## Tables on phones
+
+`Table stack` turns each row into a card when the table's **own box** is under 600 px (a container query: a phone,
+or the right panel's 440 / 336 px). The card: the `title` cell, the `status` cell at the end of the same line, one
+line per `meta` cell after its `label`, then the `actions`. The header row stays for assistive tech, out of sight;
+the parts take explicit table roles so a card row is still announced as a row of cells.
+
+```tsx
+<Table stack aria-label={t("runs.list.title")}>
+  <TableHeader>…</TableHeader>
+  <TableBody>
+    <TableRow>
+      <TableCell slot="title"><Link href={…}>{title}</Link></TableCell>
+      <TableCell slot="status"><StatusBadge state={run.state} /></TableCell>
+      <TableCell label={t("runs.list.started")}><time>…</time></TableCell>
+      <TableCell slot="actions"><Button size="sm">…</Button></TableCell>
+    </TableRow>
+  </TableBody>
+</Table>
+```
+
+`TableCell` props: `slot` (`title` once per row · `status` · `meta`, the default · `actions`) · `label` (the column's
+name, shown before the value only in a card; pass the same words as the header). Use `stack` for any list people
+read on a phone (runs, Needs you, connections, usage, people, versions); leave it off for a matrix compared across
+columns (the roles table), which scrolls sideways in its box instead.
+
 Every container is **controlled or uncontrolled**: pass `open` + `onOpenChange` (or `value`, `wide`, `expanded` with
 their `on…Change`) to own the state, or `defaultOpen` etc. to let the component keep it. **No text inside**: every
 label is a prop (`labels`, `label`, `title`, tab labels), translated by the caller with `useT()`.

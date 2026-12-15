@@ -280,7 +280,7 @@ function PendingInvites({ onTakenBack }: { onTakenBack(id: string): void }) {
       {invites.isPending && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
       {invites.data && invites.data.length === 0 && <p className="text-sm text-fg-muted">{t("settings.people.pending_none")}</p>}
       {invites.data && invites.data.length > 0 && (
-        <Table>
+        <Table stack>
           <TableHeader>
             <TableRow>
               <TableHead>{t("settings.people.email")}</TableHead>
@@ -294,7 +294,7 @@ function PendingInvites({ onTakenBack }: { onTakenBack(id: string): void }) {
           <TableBody>
             {invites.data.map((inv) => (
               <TableRow key={inv.invitation_id}>
-                <TableCell>
+                <TableCell slot="title">
                   {inv.email}
                   {inv.delivery_error && (
                     <p className="text-xs text-danger">
@@ -304,9 +304,9 @@ function PendingInvites({ onTakenBack }: { onTakenBack(id: string): void }) {
                     </p>
                   )}
                 </TableCell>
-                <TableCell>{t(`settings.people.role_${inv.role}`)}</TableCell>
-                <TableCell>{new Date(inv.expires_at).toLocaleDateString()}</TableCell>
-                <TableCell className="text-right">
+                <TableCell label={t("settings.people.role")}>{t(`settings.people.role_${inv.role}`)}</TableCell>
+                <TableCell label={t("settings.people.expires")}>{new Date(inv.expires_at).toLocaleDateString()}</TableCell>
+                <TableCell slot="actions" className="text-right">
                   {(inv.delivery_error || isOperator) && (
                     <Button
                       variant="secondary"
@@ -432,7 +432,7 @@ function Members({ myRole, myMembership }: { myRole: Role; myMembership: string 
       {members.isPending && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
       {members.data && others.length === 0 && <p className="text-sm text-fg-muted">{t("password.reset.members_none")}</p>}
       {others.length > 0 && (
-        <Table>
+        <Table stack>
           <TableHeader>
             <TableRow>
               <TableHead>{t("password.reset.name")}</TableHead>
@@ -446,9 +446,9 @@ function Members({ myRole, myMembership }: { myRole: Role; myMembership: string 
           <TableBody>
             {others.map((m) => (
               <TableRow key={m.membership_id}>
-                <TableCell>{m.name}</TableCell>
-                <TableCell>{m.email}</TableCell>
-                <TableCell>
+                <TableCell slot="title">{m.name}</TableCell>
+                <TableCell label={t("settings.people.email")}>{m.email}</TableCell>
+                <TableCell label={t("settings.people.role")}>
                   {notAbove(m.role) ? (
                     <MemberRole
                       member={m}
@@ -466,7 +466,7 @@ function Members({ myRole, myMembership }: { myRole: Role; myMembership: string 
                     t(`settings.people.role_${m.role}`)
                   )}
                 </TableCell>
-                <TableCell className="text-right">
+                <TableCell slot="actions" className="text-right">
                   <Button variant="secondary" className="mr-2" onClick={() => setChecking(m)} aria-label={t("roles.check_named", { email: m.email })}>
                     {t("roles.check")}
                   </Button>

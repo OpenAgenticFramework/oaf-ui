@@ -98,7 +98,7 @@ function Roots() {
       </p>
       {error && <ApiErrorMessage error={error} />}
       <h2 className="text-base font-semibold text-fg">{t("operator.trust.roots")}</h2>
-      <Table>
+      <Table stack>
         <TableCaption>{t("operator.trust.caption")}</TableCaption>
         <TableHeader>
           <TableRow>
@@ -111,7 +111,7 @@ function Roots() {
         <TableBody>
           {roots.map((root) => (
             <TableRow key={root.fingerprint}>
-              <TableCell>
+              <TableCell slot="title">
                 <span className="grid gap-1">
                   <span className="font-medium">{root.name}</span>
                   {root.own && (
@@ -126,9 +126,9 @@ function Roots() {
                   )}
                 </span>
               </TableCell>
-              <TableCell className="font-mono text-xs break-all">{root.fingerprint}</TableCell>
-              <TableCell>{root.pinned_at ? <time dateTime={root.pinned_at}>{root.pinned_at.slice(0, 10)}</time> : <span className="text-fg-muted">{t("operator.trust.default")}</span>}</TableCell>
-              <TableCell className="text-right">
+              <TableCell label={t("operator.trust.fingerprint")} className="font-mono text-xs break-all">{root.fingerprint}</TableCell>
+              <TableCell label={t("operator.trust.pinned_at")}>{root.pinned_at ? <time dateTime={root.pinned_at}>{root.pinned_at.slice(0, 10)}</time> : <span className="text-fg-muted">{t("operator.trust.default")}</span>}</TableCell>
+              <TableCell slot="actions" className="text-right">
                 {!root.own && !root.platform && (
                   <Button size="sm" variant="ghost" disabled={busy} onClick={() => void unpin(root)}>
                     <PinOff aria-hidden />

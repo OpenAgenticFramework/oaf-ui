@@ -1,0 +1,77 @@
+/*
+ * Table: the stacked-row layout (`Table stack`, table.tsx; LAYOUT.md "Tables on phones"). Tokens only (TOKENS.md
+ * rule 2). Below 600 px of the table's own box (a container query: a phone, or a narrow panel) each body and footer
+ * row is a card: the title cell and the status cell share the first line (whatever their place in the row), each
+ * meta cell is a line of its own with its label, the actions come last. The header row stays in the accessibility tree, out of sight.
+ */
+.oaf-table-box[data-stack] { container-type: inline-size; }
+
+@container (max-width: 599px) {
+  .oaf-table-box[data-stack] { overflow-x: visible; }
+  .oaf-table-box[data-stack] .oaf-table,
+  .oaf-table-box[data-stack] .oaf-table > :is(tbody, tfoot) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--oaf-space-stack-sm);
+  }
+  .oaf-table-box[data-stack] .oaf-table > caption { display: block; order: 1; }
+  .oaf-table-box[data-stack] .oaf-table > thead {
+    position: absolute;
+    width: var(--oaf-border-width);
+    height: var(--oaf-border-width);
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .oaf-table-box[data-stack] .oaf-table > :is(tbody, tfoot) > tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--oaf-space-stack-xs) var(--oaf-space-inline-sm);
+    padding: var(--oaf-space-inset-md);
+    border: var(--oaf-border-width) solid var(--oaf-color-border);
+    border-radius: var(--oaf-radius-lg);
+    background: var(--oaf-color-bg-surface);
+  }
+  .oaf-table-box[data-stack] .oaf-table > tfoot { border: 0; }
+  .oaf-table-box[data-stack] .oaf-table > tfoot > tr { border-color: var(--oaf-color-border-strong); }
+  .oaf-table-box[data-stack] .oaf-table > :is(tbody, tfoot) > tr > td {
+    display: block;
+    padding: 0;
+    min-width: 0;
+    text-align: start;
+  }
+  /* the title keeps its own width (up to the card's) and the status wraps under it when both do not fit */
+  .oaf-table-box[data-stack] td[data-slot="title"] {
+    flex: 1 0 auto;
+    max-width: 100%;
+    font-weight: var(--oaf-font-weight-medium);
+    overflow-wrap: anywhere;
+  }
+  .oaf-table-box[data-stack] td[data-slot="status"] { flex: none; margin-inline-start: auto; }
+  .oaf-table-box[data-stack] .oaf-table td[data-slot="meta"] {
+    flex: 1 1 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--oaf-space-inline-sm);
+    order: 1;
+  }
+  .oaf-table-box[data-stack] td[data-slot="actions"] {
+    flex: 1 1 100%;
+    padding-block-start: var(--oaf-space-stack-xs);
+    order: 2;
+  }
+  .oaf-table-box[data-stack] td[data-slot="actions"] > * { justify-content: flex-start; }
+  /* the column's name before the value; empty alternative text: assistive tech already hears the header */
+  .oaf-table-box[data-stack] td[data-label]::before {
+    content: attr(data-label);
+    content: attr(data-label) / "";
+    color: var(--oaf-color-fg-muted);
+    font-family: var(--oaf-font-family-sans);
+    font-size: var(--oaf-text-ui-size);
+    line-height: var(--oaf-text-ui-line);
+    font-weight: var(--oaf-font-weight-regular);
+  }
+}

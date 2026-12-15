@@ -3,8 +3,8 @@
 
 /**
  * The page frame every signed-in screen shares: one left edge, the page width its layout gives it
- * (the mockups' form 640 / content 760 / list 1040, or the whole work area for a page not yet given
- * one), nothing wider than a phone, a workspace switcher that stays on one line, and badges as wide
+ * (decision 25: the mockups' form 640 / content 760 / list 1040; the agent page is a canvas and fills
+ * the work area), nothing wider than a phone, a workspace switcher that stays on one line, and badges as wide
  * as their labels.
  *
  * jsdom draws no layout, so these are measured here, in the browser, against `FakeApi` through the
@@ -24,24 +24,24 @@ const LONG_RUN_ID = "run_01a1dffc725a736f9a1b27ae36011e7b";
  * answer or its error, which are the things wide enough to push it sideways.
  */
 const PAGES = [
-  { path: "/", seed: "", ready: "role=heading[name='Add a provider']" },
-  { path: "/", seed: "&assistant=ready", ready: "text=Question 1 of at most 5" },
+  { path: "/", seed: "", ready: "role=heading[name='Add a provider']", max: 760 },
+  { path: "/", seed: "&assistant=ready", ready: "text=Question 1 of at most 5", max: 760 },
   { path: "/agents", seed: "", ready: "role=heading[name='No agents yet']", max: 1040 },
   { path: "/agents", seed: "&chat_agent", ready: "role=link[name='Support bot']", max: 1040 },
   // The retired Try an agent: the list with the New agent modal open over it (redesign C4a).
   // Text, not a role: the list is hidden from assistive tech while the modal is open.
   { path: "/agents/new", seed: "", ready: "text=No agents yet", max: 1040 },
   { path: "/agents/agt_1", seed: "&chat_agent", ready: "text=Model" },
-  { path: "/workflows", seed: "", ready: "role=heading[name='No workflows yet']" },
-  { path: "/runs", seed: "", ready: "role=heading[name='No runs yet']" },
-  { path: "/runs", seed: "&chat_agent", ready: "[data-run-id]" },
-  { path: "/runs/run_1", seed: "&planted_run", ready: "ol li" },
-  { path: `/runs/${LONG_RUN_ID}`, seed: "", ready: "role=alert" },
-  { path: "/connections", seed: "", ready: "role=heading[name='No AI providers yet']" },
-  { path: "/connections", seed: "&providers", ready: "role=row[name=/Anthropic prod/]" },
-  { path: "/templates", seed: "", ready: "role=heading[name='Newsletter']" },
-  { path: "/templates/newsletter", seed: "", ready: "role=textbox[name='RSS feeds']" },
-  { path: "/buyers", seed: "&publisher=1", ready: "role=heading[name='No buyers yet']" },
+  { path: "/workflows", seed: "", ready: "role=heading[name='No workflows yet']", max: 1040 },
+  { path: "/runs", seed: "", ready: "role=heading[name='No runs yet']", max: 1040 },
+  { path: "/runs", seed: "&chat_agent", ready: "[data-run-id]", max: 1040 },
+  { path: "/runs/run_1", seed: "&planted_run", ready: "ol li", max: 760 },
+  { path: `/runs/${LONG_RUN_ID}`, seed: "", ready: "role=alert", max: 760 },
+  { path: "/connections", seed: "", ready: "role=heading[name='No AI providers yet']", max: 1040 },
+  { path: "/connections", seed: "&providers", ready: "role=row[name=/Anthropic prod/]", max: 1040 },
+  { path: "/templates", seed: "", ready: "role=heading[name='Newsletter']", max: 1040 },
+  { path: "/templates/newsletter", seed: "", ready: "role=textbox[name='RSS feeds']", max: 640 },
+  { path: "/buyers", seed: "&publisher=1", ready: "role=heading[name='No buyers yet']", max: 760 },
   { path: "/settings", seed: "", ready: "text=ten_1", max: 760 },
   { path: "/settings/usage", seed: "&usage&spend_limit=passed", ready: "role=table[name='Usage by provider']", max: 1040 },
   { path: "/account", seed: "", ready: "role=textbox[name='Your name']", max: 640 },
@@ -76,6 +76,33 @@ test("a long run id wraps inside its heading on a phone", async ({ page }) => {
   expect(menu.x + menu.width).toBeLessThanOrEqual(box.x);
 });
 
+test("a list table is a column of cards on a phone: every cell on screen, the status beside the title", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const [path, seed, table] of [
+    ["/settings/usage", "&usage", "Usage by provider"],
+    ["/runs/pending", "&pending", "Needs you"],
+  ]) {
+    await visit(page, path, seed, `role=table[name='${table}']`);
+    const rows = page.getByRole("table", { name: table }).locator("tbody > tr");
+    expect(await rows.count(), path).toBeGreaterThan(0);
+    for (const row of await rows.all()) {
+      for (const cell of await row.locator("td").all()) {
+        const box = (await cell.boundingBox())!;
+        expect(box.x, path).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width, path).toBeLessThanOrEqual(390);
+      }
+    }
+    // The header row is out of sight but still names the columns.
+    await expect(page.getByRole("table", { name: table }).getByRole("columnheader").first()).toBeAttached();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(390);
+  }
+  // A status that comes last in the row still sits on the title's line.
+  const first = page.getByRole("table", { name: "Needs you" }).locator("tbody > tr").first();
+  const title = (await first.locator("td[data-slot=title]").boundingBox())!;
+  const status = (await first.locator("td[data-slot=status]").boundingBox())!;
+  expect(Math.abs(status.y - title.y)).toBeLessThan(title.height);
+});
+
 test("the workspace switcher stays on one line with a long name", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await visit(page, "/");
@@ -108,8 +135,8 @@ test("every signed-in page starts at the same edge and is as wide as its layout 
     const width = Math.round(box.width);
     widths.set(`${path}${seed}`, width);
     lefts.add(Math.round(box.x));
-    // A page with a layout is that wide (or the whole area, where the area is narrower); a page
-    // without one fills the area. A page that still caps itself (`max-w-4xl`) fails either way.
+    // A page is as wide as its layout (or the whole area, where the area is narrower); the canvas
+    // page has no layout and fills the area. A page that caps itself (`max-w-4xl`) fails either way.
     const expected = Math.min(await area(), max ?? Infinity);
     if (width !== expected) wrong.push(`${path}${seed}: ${width} not ${expected}`);
   }

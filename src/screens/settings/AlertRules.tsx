@@ -132,7 +132,7 @@ function Rules({ mayManage }: { mayManage: boolean }) {
           <p className="text-sm text-fg-muted">{t("settings.alerts.empty_body")}</p>
         </div>
       ) : (
-        <Table aria-describedby={stale ? "alert-rules-stale" : undefined} data-stale={stale || undefined}>
+        <Table stack aria-describedby={stale ? "alert-rules-stale" : undefined} data-stale={stale || undefined}>
           <TableCaption>{t("settings.alerts.rules_caption")}</TableCaption>
           <TableHeader>
             <TableRow>
@@ -146,16 +146,16 @@ function Rules({ mayManage }: { mayManage: boolean }) {
           <TableBody>
             {rules.map((rule) => (
               <TableRow key={rule.id}>
-                <TableCell className="font-medium">{t(`settings.alerts.condition.${rule.condition}`)}</TableCell>
-                <TableCell className="font-mono text-xs break-all">{rule.filter ?? <span className="font-sans text-sm text-fg-muted">{t("settings.alerts.any")}</span>}</TableCell>
-                <TableCell>
+                <TableCell slot="title" className="font-medium">{t(`settings.alerts.condition.${rule.condition}`)}</TableCell>
+                <TableCell label={t("settings.alerts.column_filter")} className="font-mono text-xs break-all">{rule.filter ?? <span className="font-sans text-sm text-fg-muted">{t("settings.alerts.any")}</span>}</TableCell>
+                <TableCell label={t("settings.alerts.column_sent_to")}>
                   {t(`settings.alerts.channel.${rule.channel}`)}: {rule.target.map((role) => t(`settings.alerts.role.${role}`)).join(", ")}
                 </TableCell>
-                <TableCell>
+                <TableCell slot="status">
                   <Badge tone={rule.enabled ? "ok" : "neutral"}>{rule.enabled ? t("settings.alerts.on") : t("settings.alerts.off")}</Badge>
                 </TableCell>
                 {mayManage && (
-                  <TableCell className="text-right whitespace-nowrap">
+                  <TableCell slot="actions" className="text-right whitespace-nowrap">
                     <Button variant="secondary" size="sm" onClick={() => void toggle(rule)}>
                       {rule.enabled
                         ? t("settings.alerts.turn_off", { condition: t(`settings.alerts.condition.${rule.condition}`) })
@@ -341,7 +341,7 @@ function RecentAlerts() {
       {alerts.isError && <ApiErrorMessage error={asErrorBody(alerts.error)} />}
       {alerts.data && alerts.data.items.length === 0 && <p className="text-sm text-fg-muted">{t("settings.alerts.recent_empty")}</p>}
       {alerts.data && alerts.data.items.length > 0 && (
-        <Table>
+        <Table stack>
           <TableCaption>{t("settings.alerts.recent_caption")}</TableCaption>
           <TableHeader>
             <TableRow>
@@ -355,13 +355,13 @@ function RecentAlerts() {
           <TableBody>
             {alerts.data.items.map((alert) => (
               <TableRow key={alert.id}>
-                <TableCell>{t(`settings.alerts.condition.${alert.condition}`)}</TableCell>
-                <TableCell className="font-mono text-xs break-all">{alert.subject_id}</TableCell>
-                <TableCell>
+                <TableCell slot="title">{t(`settings.alerts.condition.${alert.condition}`)}</TableCell>
+                <TableCell label={t("settings.alerts.column_subject")} className="font-mono text-xs break-all">{alert.subject_id}</TableCell>
+                <TableCell label={t("settings.alerts.column_last_raised")}>
                   <time dateTime={alert.last_raised_at}>{time.format(new Date(alert.last_raised_at))}</time>
                 </TableCell>
-                <TableCell>{numbers.format(alert.times_raised)}</TableCell>
-                <TableCell>{t(`settings.alerts.delivery.${alert.delivery_state}`)}</TableCell>
+                <TableCell label={t("settings.alerts.column_times")}>{numbers.format(alert.times_raised)}</TableCell>
+                <TableCell label={t("settings.alerts.column_delivery")}>{t(`settings.alerts.delivery.${alert.delivery_state}`)}</TableCell>
               </TableRow>
             ))}
           </TableBody>

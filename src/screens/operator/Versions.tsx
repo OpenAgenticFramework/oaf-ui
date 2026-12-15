@@ -154,7 +154,7 @@ export default function Versions() {
       ) : (
         <>
           <p className="text-sm text-fg-muted">{t("operator.versions.intro")}</p>
-          <Table aria-label={t("operator.versions.title")}>
+          <Table stack aria-label={t("operator.versions.title")}>
             <TableHeader>
               <TableRow>
                 <TableHead>{t("operator.versions.piece")}</TableHead>
@@ -166,17 +166,17 @@ export default function Versions() {
             <TableBody>
               {withOwnReport(query.data.pieces ?? [], UI_COMMIT).map((p) => (
                 <TableRow key={p.name} data-piece={p.name}>
-                  <TableCell className="font-medium">{p.name}</TableCell>
-                  <TableCell>
+                  <TableCell slot="title" className="font-medium">{p.name}</TableCell>
+                  <TableCell label={t("operator.versions.pinned")}>
                     <span className="grid">
                       <span>{p.pinned_version}</span>
                       <span className="font-mono text-xs text-fg-muted">{digestOf(p.pinned_image)}</span>
                     </span>
                   </TableCell>
-                  <TableCell>
+                  <TableCell label={t("operator.versions.running")}>
                     <Running piece={p} />
                   </TableCell>
-                  <TableCell>
+                  <TableCell slot="status">
                     <StatusMark status={p.status} />
                   </TableCell>
                 </TableRow>

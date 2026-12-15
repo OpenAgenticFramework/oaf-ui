@@ -126,7 +126,7 @@ export default function WorkflowList() {
         </div>
       ) : (
         items && (
-          <Table aria-label={t("workflows.list.title")}>
+          <Table stack aria-label={t("workflows.list.title")}>
             <TableHeader>
               <TableRow>
                 <TableHead>{t("workflows.list.name")}</TableHead>
@@ -137,15 +137,15 @@ export default function WorkflowList() {
             <TableBody>
               {items.map((workflow) => (
                 <TableRow key={workflow.id}>
-                  <TableCell>
+                  <TableCell slot="title">
                     <Link href={`/workflows/${encodeURIComponent(workflow.id)}`} className="font-medium text-accent underline-offset-4 hover:underline">
                       {workflow.name}
                     </Link>
                   </TableCell>
-                  <TableCell>
+                  <TableCell slot="status">
                     <WorkflowStateBadge state={workflow.state} />
                   </TableCell>
-                  <TableCell>
+                  <TableCell label={t("workflows.list.updated")}>
                     <time dateTime={workflow.updated_at} className="text-fg-muted">
                       {date.format(new Date(workflow.updated_at))}
                     </time>
