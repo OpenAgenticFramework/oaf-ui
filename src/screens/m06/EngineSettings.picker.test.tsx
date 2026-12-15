@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/** Choosing an agent's engine (oaf-ui#20). */
+import { screen, within } from "@testing-library/react";
+import { useState } from "react";
+import userEvent from "@testing-library/user-event";
+import { expect, test } from "vitest";
+import { FakeApi } from "../../api/fake";
+import { renderSignedIn } from "../harness";
+import words from "../../i18n/lazy/agentFields.json";
+import { EngineSettings } from "./EngineSettings";
+import { draftChange, draftValues, type DraftValues } from "./draft";
+import type { Agent } from "./agents";
+
+const agent: Agent = {
+  id: "agt_1", name: "Bot", prompt: "Be useful.", guidelines: null, state: "draft", unpublished_changes: false, revision: 1,
+  created_at: "2026-11-21T00:00:00Z", created_by: "usr_1", updated_at: "2026-11-21T00:00:00Z",
+  current_version: null, model: { provider_id: "prv_1", model_name: "m" },
+  memory: { conversation: false, notes: false, notes_scope: "agent" },
+  engine: { engine_id: "minimal", version: "0.4.0" }, engine_settings: { other: 1 }, tools: [],
+  child_agents: [], max_run_time: null, allowed_hosts: [], connections: [], examples: [],
+  fallback: "use_tenant", long_lived: false, runner_labels: [], summary_only: false,
+};
+
+function withOpencode(fake: FakeApi) {
+  fake.engines.push(
+    { engine_id: "minimal", version: "0.3.0", can_resume: true, needs_git_checkout: true, needs_workspace: true,
+      optional_events: [], supported_settings: ["git", "memory.conversation"], supported_provider_protocols: ["openai_chat", "anthropic_messages", "gemini"] },
+    { engine_id: "engine_a.opencode", version: "0.1.0", can_resume: false, needs_git_checkout: false, needs_workspace: true,
+      optional_events: [], supported_settings: [], supported_provider_protocols: ["openai_chat"] },
+  );
+}
+
+function Holder({ subject, protocol, onValues }: { subject: Agent; protocol: string | null; onValues: (v: DraftValues) => void }) {
+  const [values, setValues] = useState<DraftValues>(draftValues(subject));
+  onValues(values);
+  return (
+    <EngineSettings agent={subject} version={undefined} values={values} setValues={setValues} editable
+      technicalLevel="non-technical" providerProtocol={protocol} />
+  );
+}
+
+async function harness(protocol: string | null = "openai_chat", subject: Agent = agent) {
+  const fake = new FakeApi();
+  withOpencode(fake);
+  let held = draftValues(subject);
+  await renderSignedIn(fake, () => <Holder subject={subject} protocol={protocol} onValues={(v) => { held = v; }} />);
+  return { values: () => held };
+}
+
+test("offers each engine the release lists, newest version only", async () => {
+  await harness();
+  await userEvent.click(await screen.findByLabelText("Engine that runs it"));
+  const names = within(screen.getByRole("listbox")).getAllByRole("option").map((o) => o.textContent);
+  expect(names).toEqual(["Standard", "plain", "Coding (opencode)"]);
+});
+
+test("the default stays minimal", async () => {
+  await harness();
+  expect((await screen.findByLabelText("Engine that runs it")).textContent).toContain("Standard");
+});
+
+test("picking opencode sends engine on the draft change and keeps other engine_settings", async () => {
+  const { values } = await harness();
+  await userEvent.click(await screen.findByLabelText("Engine that runs it"));
+  await userEvent.click(within(screen.getByRole("listbox")).getByRole("option", { name: "Coding (opencode)" }));
+  expect(values().engine).toEqual({ engine_id: "engine_a.opencode", version: "0.1.0" });
+  const change = draftChange(agent, values());
+  expect(change.engine).toEqual({ engine_id: "engine_a.opencode", version: "0.1.0" });
+  expect(change.engine_settings).toBeUndefined();
+});
+
+test("an Anthropic provider with opencode says what to do", async () => {
+  await harness("anthropic_messages", { ...agent, engine: { engine_id: "engine_a.opencode", version: "0.1.0" } });
+  expect((await screen.findByRole("alert")).textContent).toBe(words.en.agents.profile.engine_provider_mismatch);
+  expect(words.es.agents.profile.engine_provider_mismatch).not.toBe(words.en.agents.profile.engine_provider_mismatch);
+  expect(words.es.agents.profile.engine_provider_mismatch.length).toBeGreaterThan(20);
+});
+
+test("a provider the engine speaks shows no warning", async () => {
+  await harness("openai_chat", { ...agent, engine: { engine_id: "engine_a.opencode", version: "0.1.0" } });
+  await screen.findByLabelText("Engine that runs it");
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("a published agent shows the engine and offers no choice", async () => {
+  const fake = new FakeApi();
+  withOpencode(fake);
+  const published = { ...agent, state: "published" as const };
+  await renderSignedIn(fake, () => (
+    <EngineSettings agent={published} version={{ definition: { engine_id: "minimal", engine_version: "0.4.0", engine_settings: {},
+      memory: { conversation: false, notes: false, notes_scope: "agent" } } } as never}
+      values={draftValues(published)} setValues={() => {}} editable={false} technicalLevel="non-technical" providerProtocol="openai_chat" />
+  ));
+  expect(await screen.findByText("minimal 0.4.0")).toBeTruthy();
+  expect(screen.queryByLabelText("Engine that runs it")).toBeNull();
+});

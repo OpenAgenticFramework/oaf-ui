@@ -26,6 +26,7 @@ import { fromUnits, parseAmount, toUnits } from "../m13/money";
 import { declaredInput, type Agent } from "./agents";
 
 export type DraftChange = components["schemas"]["AgentDraftChange"];
+export type EngineChoice = components["schemas"]["EngineChoice"];
 export type ToolChoice = components["schemas"]["AgentToolChoice"];
 export type ModelChoice = components["schemas"]["AgentModelChoice"];
 export type DraftExample = components["schemas"]["DraftExample"];
@@ -47,6 +48,11 @@ export const INT_MAX = 2_147_483_647;
 
 export interface DraftValues {
   name: string;
+  /**
+   * The engine that runs the agent (oaf-ui#20): an id and an exact version, never a range. `null` is
+   * "none chosen", which oaf-api fills with the installation's default engine.
+   */
+  engine: EngineChoice | null;
   prompt: string;
   guidelines: string;
   /**
@@ -149,6 +155,7 @@ export function plainAmount(amount: string): string {
 export function draftValues(agent: Agent): DraftValues {
   return {
     name: agent.name,
+    engine: agent.engine ? { engine_id: agent.engine.engine_id, version: agent.engine.version } : null,
     prompt: agent.prompt,
     guidelines: agent.guidelines ?? "",
     purpose: agent.purpose ?? "",
@@ -433,6 +440,8 @@ export function draftChange(agent: Agent, values: DraftValues): DraftChange {
   const before = draftValues(agent);
   const change: DraftChange = {};
   if (values.name.trim() !== before.name) change.name = values.name.trim();
+  if (values.engine !== null && (values.engine.engine_id !== before.engine?.engine_id || values.engine.version !== before.engine?.version))
+    change.engine = values.engine;
   if (values.prompt !== before.prompt) change.prompt = values.prompt;
   if (values.guidelines !== before.guidelines) change.guidelines = values.guidelines === "" ? null : values.guidelines;
   if (values.purpose !== before.purpose) change.purpose = values.purpose === "" ? null : values.purpose;
