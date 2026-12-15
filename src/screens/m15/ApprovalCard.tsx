@@ -122,12 +122,21 @@ export function ApprovalCard({
           <p className="mt-1 whitespace-pre-wrap break-all">{action.description}</p>
         </details>
       )}
-      {action.change_diff && (
-        <>
-          <h4 className="text-xs font-semibold text-fg">{t("runs.pending.change")}</h4>
-          <ChangeDiff diff={action.change_diff} label={t("runs.pending.change")} />
-        </>
-      )}
+      {action.change_diff &&
+        (oneStep ? (
+          // Above the box the card stays short (the mockup's approval dock): the change is one click away.
+          <details className="text-sm" data-testid="approval-change">
+            <summary className="cursor-pointer text-xs font-semibold text-fg">{t("runs.pending.change")}</summary>
+            <div className="mt-2">
+              <ChangeDiff diff={action.change_diff} label={t("runs.pending.change")} />
+            </div>
+          </details>
+        ) : (
+          <>
+            <h4 className="text-xs font-semibold text-fg">{t("runs.pending.change")}</h4>
+            <ChangeDiff diff={action.change_diff} label={t("runs.pending.change")} />
+          </>
+        ))}
       {effects && effects.length > 0 && (
         <ul data-testid="approval-effects" aria-label={t("builder_words.effects")} className="grid list-disc gap-1 ps-5 text-sm text-fg">
           {effects.map((line) => (

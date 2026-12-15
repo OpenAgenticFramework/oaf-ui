@@ -252,9 +252,11 @@ test("approving a request the draft has moved past is refused, and nothing is pu
   const id = await startBuild(fake, "Answer open support tickets.");
   const wf = fake.workflowAssistant.workflowOf(id)!;
   const user = userEvent.setup();
-  await renderSignedIn(fake, () => <WorkflowBuilder conversationId={id} pollMs={30} />);
+  await renderSignedIn(fake, () => <WorkflowBuilder conversationId={id} pollMs={30} gatePollMs={50} />);
   await answer(await screen.findByTestId("approval-card"), "Approve");
   const publish = await screen.findByRole("region", { name: /^Publish / });
+  // Once the screen has read the test's result, Approve is offered (#779).
+  await waitFor(() => expect(within(publish).getByRole("button", { name: "Approve" })).toBeEnabled(), { timeout: 5_000 });
   // Somebody saves the draft behind the screen just before the person approves: the race the screen cannot
   // see, so the service's refusal is what holds, said on the card itself.
   fake.workflows.saveAsHolder(wf, { ...graphOf(fake, id), edges: [] });

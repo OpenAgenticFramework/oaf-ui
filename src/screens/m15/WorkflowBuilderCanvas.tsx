@@ -484,7 +484,7 @@ function BuilderCanvas({
         onPublishAnyway={isStale(action) ? undefined : publishAnyway}
         onAskAgain={askAgain}
         onAnswered={answered}
-        stickyActions={phone}
+        stickyActions
         effects={effectsOf(action)}
         oneStep
       />

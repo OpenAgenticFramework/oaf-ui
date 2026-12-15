@@ -7,6 +7,8 @@
  * travelling along it from source to target, always, not only during a run. Under `prefers-reduced-motion`
  * the dashes are left out and the arrowhead alone says the direction (`workflowBuilder.css`).
  *
+ * The head stops short of the target's port, so the port's circle does not cover it.
+ *
  * The canvas's own edge stays underneath (`BaseEdge`: its click area, its selection, its run colours); this
  * only adds the head and the travelling dashes over it, which take no pointer events.
  */
@@ -30,7 +32,7 @@ export function FlowMarkers() {
   return (
     <svg aria-hidden className="oaf-wfb-markers" focusable="false">
       <defs>
-        <marker id={FLOW_HEAD_ID} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+        <marker id={FLOW_HEAD_ID} viewBox="0 0 10 10" refX="17" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
           <path d="M 0 0 L 10 5 L 0 10 z" className="oaf-wfb-head" />
         </marker>
       </defs>
