@@ -5,7 +5,8 @@
  * **The workflow page's Edit tab** (oaf-ui#114; proposal v1 section 4.8 "Edit", decisions 3, 20 and 23).
  *
  * - **The root lists the workflow's parts**: Tests (how many, and whether one failed the last time), Triggers
- *   (a published workflow's), Settings, and Memory (only when a run kept something). Each opens as a view of
+ *   (how many are on, or Paused; a draft's turn on when it is published: oaf-ui#125), Settings, and Memory
+ *   (only when a run kept something). Each opens as a view of
  *   this tab, with a way back. Steps are not listed here: they are on the canvas (or its list).
  * - **A step opens its settings** as a view of Edit (`NodePanel`, its pinned samples, a webhook's address);
  *   **a connection opens its mapping** (`EdgeMappingPanel`), always beside the canvas, never in a modal.
@@ -13,10 +14,10 @@
  *   reason at the top; the head's second row says who holds it and offers Take over.
  */
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ChevronRight, CircleAlert, Lock } from "lucide-react";
+import { ArrowLeft, ChevronRight, CircleAlert, Lock, Pause } from "lucide-react";
 import { useId, type ReactNode } from "react";
 import { walkPages } from "../../api/paging";
-import { useApi } from "../../api/react";
+import { useApi, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { kindOf, indexKinds, problemsFor } from "../../ds/canvas";
 import type { GraphProblem, WorkflowGraph, WorkflowNode } from "../../ds/canvas/graph";
@@ -31,12 +32,12 @@ import { workflowResultsKey, workflowTestsKey, type DraftSync } from "./samples"
 import { TestsPanel } from "./TestsPanel";
 import { WorkflowMemory } from "./WorkflowMemory";
 import { WorkflowSettingsPanel } from "./WorkflowSettingsPanel";
-import { WorkflowTriggers } from "./WorkflowTriggers";
-import { WorkflowWebhook } from "./WorkflowWebhook";
+import { liveTriggerRows, ROW_KINDS, triggerNodeId, WorkflowTriggers } from "./WorkflowTriggers";
+import { WorkflowWebhook, workflowTriggersQuery } from "./WorkflowWebhook";
 import type { Workflow } from "./workflows";
 
 export type EditSection = "tests" | "triggers" | "settings" | "memory";
-export type EditView = { kind: "root" } | { kind: "node"; id: string } | { kind: "edge"; index: number } | { kind: "section"; section: EditSection };
+export type EditView = { kind: "root" } | { kind: "node"; id: string; part?: "webhook" } | { kind: "edge"; index: number } | { kind: "section"; section: EditSection };
 export const EDIT_ROOT: EditView = { kind: "root" };
 
 const PAGE = 200;
@@ -92,8 +93,6 @@ function stepConnections(graph: { nodes?: { settings?: unknown }[] } | null | un
     return typeof id === "string" && id !== "" ? [id] : [];
   });
 }
-
-const TRIGGER_ROWS = new Set(["trigger.webhook", "trigger.schedule", "trigger.watcher", "trigger.email"]);
 
 export interface EditTabProps {
   workflow: Workflow;
@@ -153,7 +152,15 @@ export function EditTab(props: EditTabProps) {
         <div className="grid content-start gap-4" data-testid="edit-step">
           {top}
           <NodePanel key={node.id} node={node} kind={kindOf(index, node)} problems={problemsFor(props.problems, node.id)} editable={editable} onChange={change} onClose={toRoot} back={back} />
-          {published && node.kind.slug === "trigger.webhook" && <WorkflowWebhook key={`hook-${node.id}`} workflowId={workflow.id} nodeId={node.id} />}
+          {published && ROW_KINDS.has(node.kind.slug) && (
+            // Starting and stopping a trigger is in one place, Triggers (oaf-ui#125): the step only points there.
+            <p className="text-sm text-fg-muted" data-testid="step-trigger-link">
+              <button type="button" className="text-accent underline-offset-4 hover:underline" onClick={() => onView({ kind: "section", section: "triggers" })}>
+                {t("workflowCanvas.edit.trigger_switch")}
+              </button>
+            </p>
+          )}
+          {published && node.kind.slug === "trigger.webhook" && <WorkflowWebhook key={`hook-${node.id}`} workflowId={workflow.id} nodeId={node.id} focusOnMount={view.part === "webhook"} />}
           <SamplesPanel workflowId={workflow.id} nodeId={node.id} canPin={canEdit} canMakeTest={editable && canEdit} sync={sync} />
         </div>
       );
@@ -171,7 +178,17 @@ export function EditTab(props: EditTabProps) {
     let body: ReactNode = null;
     if (view.section === "tests")
       body = <TestsPanel workflow={workflow} graph={graph} sync={sync} canRun={canEdit} canWrite={editable && canEdit} canPublish={false} actionsAbove problems={props.problems} addFrom={props.addTestFrom} />;
-    if (view.section === "triggers") body = <WorkflowTriggers workflow={workflow} graph={workflow.unpublished_changes === true ? null : (workflow.graph as unknown as WorkflowGraph)} />;
+    if (view.section === "triggers")
+      body = (
+        <WorkflowTriggers
+          workflow={workflow}
+          // A published workflow's live graph (with unpublished changes the saved graph is the next version's,
+          // so only the live rows are listed); a draft's own steps, which turn on when it is published.
+          graph={!published ? graph : workflow.unpublished_changes === true ? null : (workflow.graph as unknown as WorkflowGraph)}
+          kinds={index}
+          onOpenStep={(id, part) => onView({ kind: "node", id, part })}
+        />
+      );
     if (view.section === "settings")
       body = (
         <>
@@ -195,14 +212,43 @@ export function EditTab(props: EditTabProps) {
   return <EditRoot {...props} top={top} />;
 }
 
+/**
+ * Edit root's Triggers row (oaf-ui#125): how many trigger steps there are and, on a published workflow, how
+ * many are on (all off reads Paused, as the head and the ribbon say). None when there is no trigger to switch.
+ */
+function useTriggersSummary(workflow: Workflow, graph: WorkflowGraph): { summary: string; badge?: ReactNode } | null {
+  const t = useT();
+  const client = useApi();
+  const actions = useMyActions();
+  const published = workflow.state === "published";
+  const triggers = useQuery({ ...workflowTriggersQuery(client, workflow.id), enabled: published && actions.has("trigger.read") });
+  const steps = graph.nodes.filter((n) => ROW_KINDS.has(n.kind.slug));
+  const rows = liveTriggerRows(triggers.data, workflow);
+  if (!published) return steps.length ? { summary: t("workflowCanvas.edit.triggers_summary_draft", { count: steps.length }) } : null;
+  const count = new Set([...steps.map((n) => n.id), ...rows.map(triggerNodeId)]).size;
+  if (count === 0) return null;
+  const on = rows.filter((tr) => tr.enabled).length;
+  const total = t("workflowCanvas.edit.triggers_summary", { count });
+  if (!triggers.isSuccess || rows.length === 0) return { summary: total };
+  if (on === 0)
+    return {
+      summary: total,
+      badge: (
+        <Badge tone="warning" icon={Pause}>
+          {t("workflowCanvas.badge_paused")}
+        </Badge>
+      ),
+    };
+  return { summary: `${total} · ${on === rows.length ? t("workflowCanvas.edit.triggers_all_on") : t("workflowCanvas.edit.triggers_some_on", { on, count: rows.length })}` };
+}
+
 function EditRoot(props: EditTabProps & { top: ReactNode }) {
   const { workflow, graph, onView } = props;
   const t = useT();
   const id = useId();
   const tests = useTestsSummary(workflow.id);
   const memory = useMemoryCount(workflow.id);
-  const published = workflow.state === "published";
-  const triggerCount = graph.nodes.filter((n) => n.kind.slug.startsWith("trigger.")).length;
+  const triggerSummary = useTriggersSummary(workflow, graph);
   const rows: { section: EditSection; title: string; summary: string; badge?: ReactNode }[] = [
     {
       section: "tests",
@@ -216,8 +262,7 @@ function EditRoot(props: EditTabProps & { top: ReactNode }) {
         ) : undefined,
     },
   ];
-  if (published && graph.nodes.some((n) => TRIGGER_ROWS.has(n.kind.slug)))
-    rows.push({ section: "triggers", title: t("workflowCanvas.edit.triggers"), summary: t("workflowCanvas.edit.triggers_summary", { count: triggerCount }) });
+  if (triggerSummary) rows.push({ section: "triggers", title: t("workflowCanvas.edit.triggers"), ...triggerSummary });
   rows.push({ section: "settings", title: t("workflowCanvas.edit.settings"), summary: t("workflowCanvas.edit.settings_summary") });
   if (memory > 0) rows.push({ section: "memory", title: t("workflowCanvas.edit.memory"), summary: t("workflowCanvas.edit.memory_summary") });
 
