@@ -517,7 +517,7 @@ function BuilderCanvas({
         </Badge>
       )}
       {published && unpublished && (
-        <Badge icon={PencilLine} data-testid="unpublished-changes">
+        <Badge tone="warning" icon={PencilLine} data-testid="unpublished-changes">
           {t("workflowCanvas.badge_unpublished")}
         </Badge>
       )}
