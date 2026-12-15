@@ -61,7 +61,6 @@ export function EngineSettings({ agent, version, values, setValues, editable, te
   const id = useId();
   const frozen = agent.state === "published" ? version?.definition : undefined;
   const chosen = frozen ? null : values.engine;
-  const engine = frozen ? `${frozen.engine_id} ${frozen.engine_version}` : chosen ? `${chosen.engine_id} ${chosen.version}` : null;
   const settings = frozen ? frozen.engine_settings : agent.engine_settings;
   const hasSettings = settings !== undefined && Object.keys(settings).length > 0;
   // What this agent's engine declares, or `null` while the read is in flight or the engine is
@@ -70,6 +69,8 @@ export function EngineSettings({ agent, version, values, setValues, editable, te
   const descriptor = (engines.data?.items ?? []).find((e) => e.engine_id === chosen?.engine_id && e.version === chosen?.version);
   const choices = engineChoices(engines.data?.items ?? []);
   const name = (engineId: string) => (ENGINE_NAMES[engineId] ? t(ENGINE_NAMES[engineId]) : engineId);
+  // Shown by its plain name and version; an engine with no plain name keeps its id.
+  const engine = frozen ? `${name(frozen.engine_id)} ${frozen.engine_version}` : chosen ? `${name(chosen.engine_id)} ${chosen.version}` : null;
   const declares = engines.isSuccess && descriptor ? new Set(descriptor.supported_settings) : null;
   const offers = (setting: "memory.conversation" | "memory.notes", held: boolean) => held || (declares !== null && declares.has(setting));
 
@@ -81,7 +82,7 @@ export function EngineSettings({ agent, version, values, setValues, editable, te
       <dl className={DETAILS_CLASS}>
         <div className={DETAILS_ROW_CLASS}>
           <dt className="text-fg-muted">{t("agents.profile.runs_on")}</dt>
-          <dd className="font-mono text-xs">{engine ?? t("agents.profile.engine_default")}</dd>
+          <dd>{engine ?? t("agents.profile.engine_default")}</dd>
         </div>
       </dl>
       {!frozen && engines.isSuccess && choices.length > 0 && (
