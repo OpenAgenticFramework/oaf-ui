@@ -19,7 +19,9 @@
  * (`TargetConnections`, OpenAgenticFramework#671), below the one HTTP connection its HTTP tools call
  * through (`HttpConnectionSetting`, OpenAgenticFramework#754).
  */
+import { useQuery } from "@tanstack/react-query";
 import { useId, useState, type ReactNode } from "react";
+import { useApi } from "../../api/react";
 import { asErrorBody } from "../../api/errors";
 import { Field } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
@@ -34,7 +36,7 @@ import { useProviderModels, useProviders } from "./catalogue";
 import { ChildAgents } from "./ChildAgents";
 import { EngineSettings } from "./EngineSettings";
 import { FallbackModels, fallbackSummary } from "./FallbackModels";
-import { sortedByName } from "../m04/modelOptions";
+import { MODEL_DEFAULTS_KEY, sortedByName } from "../m04/modelOptions";
 import { ModelListContent } from "../m04/ModelListContent";
 import { TargetConnections } from "../m05/TargetConnections";
 import { HttpConnectionSetting } from "./HttpConnectionSetting";
@@ -68,6 +70,18 @@ export function AiAndToolsTab(props: ProfileTabProps) {
   const { agent, version, values, setValues, editable, technicalLevel } = props;
   const frozen = agent.state === "published" ? version?.definition : undefined;
   const providers = useProviders();
+  const client = useApi();
+  // The workspace's fallback order, which `use_tenant` resolves to at publish: the engine warning
+  // checks those models too. Only read while the draft uses it.
+  const tenantDefaults = useQuery({
+    queryKey: MODEL_DEFAULTS_KEY,
+    queryFn: async () => {
+      const { data, error } = await client.GET("/v1/model-defaults");
+      if (!data) throw error;
+      return data;
+    },
+    enabled: !frozen && values.fallback === "use_tenant",
+  });
   // The provider picked before a model of it is: the draft's model names its provider once chosen.
   const [picked, setPicked] = useState<string | null>(null);
   const providerId = picked ?? values.model?.provider_id ?? null;
@@ -184,9 +198,9 @@ export function AiAndToolsTab(props: ProfileTabProps) {
         {...props}
         providerProtocol={providers.data?.find((p) => p.id === values.model?.provider_id)?.protocol ?? null}
         fallbackProtocols={
-          values.fallback === "use_tenant"
-            ? []
-            : values.fallback.flatMap((m) => providers.data?.find((p) => p.id === m.provider_id)?.protocol ?? [])
+          (values.fallback === "use_tenant" ? (tenantDefaults.data?.fallback_order ?? []) : values.fallback).flatMap(
+            (m) => providers.data?.find((p) => p.id === m.provider_id)?.protocol ?? [],
+          )
         }
       />
 
