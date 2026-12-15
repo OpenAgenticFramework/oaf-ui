@@ -14,6 +14,8 @@ import { CATALOGUE_V1, sampleDraft } from "../ds/canvas/fixtures";
 import { RUN_NODE_STATES } from "../ds/contrast";
 import {
   Button,
+  ChoiceCard,
+  CreateDialog,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -80,6 +82,8 @@ export function Gallery() {
   const [fruit, setFruit] = useState("apple");
   const [menuChoice, setMenuChoice] = useState("none");
   const [target, setTarget] = useState<"published" | "draft">("published");
+  const [way, setWay] = useState("assistant");
+  const [creating, setCreating] = useState(false);
   return (
     <div className="grid max-w-4xl gap-6">
       <h1 className="text-2xl font-semibold">Design system</h1>
@@ -244,6 +248,52 @@ export function Gallery() {
             )}
           </Field>
         </Form>
+      </Section>
+      <Section title="Choice cards and the create modal">
+        <fieldset className="grid gap-2">
+          <legend className="mb-1.5 text-sm font-medium text-fg">How to start</legend>
+          <div className="grid gap-2 sm:grid-cols-3" data-testid="choice-cards">
+            <ChoiceCard name="gallery-way" checked={way === "assistant"} title="With the assistant" description="Describe it; the assistant builds it." onChange={() => setWay("assistant")} />
+            <ChoiceCard name="gallery-way" checked={way === "blank"} title="Blank" description="An empty diagram to fill in." onChange={() => setWay("blank")} />
+            <ChoiceCard name="gallery-way" checked={way === "template"} disabled title="From a template" description="Ask whoever runs OAF for permission to use templates." onChange={() => setWay("template")} />
+          </div>
+        </fieldset>
+        <div>
+          <Button variant="secondary" onClick={() => setCreating(true)}>
+            Open create modal
+          </Button>
+        </div>
+        {creating && (
+          <CreateDialog
+            title="New agent"
+            description="Name it and pick how to start. You can change everything later."
+            bodyLabel="New agent"
+            onClose={() => setCreating(false)}
+            onSubmit={() => setCreating(false)}
+            footer={
+              <>
+                <Button variant="secondary" onClick={() => setCreating(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit">Create agent</Button>
+              </>
+            }
+          >
+            <Field label="Name" mark="(required)">
+              {(p) => <Input {...p} required autoFocus />}
+            </Field>
+            <Field label="Short description" mark="(optional)">
+              {(p) => <Textarea {...p} rows={2} />}
+            </Field>
+            <fieldset className="grid gap-2">
+              <legend className="mb-1.5 text-sm font-medium text-fg">How to start</legend>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <ChoiceCard name="gallery-modal-way" checked={way === "assistant"} title="With the assistant" description="Describe it; the assistant builds it." onChange={() => setWay("assistant")} />
+                <ChoiceCard name="gallery-modal-way" checked={way === "blank"} title="Blank" description="An empty diagram to fill in." onChange={() => setWay("blank")} />
+              </div>
+            </fieldset>
+          </CreateDialog>
+        )}
       </Section>
       <Section title="Overlays">
         <div className="flex flex-wrap gap-2">

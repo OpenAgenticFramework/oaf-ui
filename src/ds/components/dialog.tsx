@@ -3,9 +3,10 @@
 
 import { X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import type { ComponentProps } from "react";
+import type { ComponentProps, FormEvent, ReactNode, Ref } from "react";
 import { useT } from "../../i18n";
 import { cn } from "../cn";
+import { Form } from "./form";
 
 export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
@@ -42,4 +43,78 @@ export function DialogDescription({ className, ...props }: ComponentProps<typeof
 
 export function DialogFooter({ className, ...props }: ComponentProps<"div">) {
   return <div className={cn("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end", className)} {...props} />;
+}
+
+/**
+ * **The create-modal frame** (mockup `.oaf-sheet`, COMPONENTS.md "Dialog and Sheet", "Create agent modal"):
+ * a short form that makes something (New agent, New workflow). Decision 20: a modal only for a short
+ * form or a confirmation, never for runs, traces or anything that needs the diagram.
+ *
+ * - **Header** (title, the one-line description, the ×) and **footer** (`footer`: Cancel, then the one
+ *   primary) stay put; only the **body** scrolls, so the primary is always in view.
+ * - Hung near the top at the sheet width (640) on a desktop; **below 640 px a bottom sheet**, full
+ *   width, its footer above the safe-area inset and its buttons stacked with the primary on top.
+ * - The `Form` holds body and footer, so Enter submits (`onSubmit`, default prevented).
+ * - The body is the one scroll container: reachable from the keyboard (`tabIndex=0`) and a region named
+ *   as the modal is (`bodyLabel`, text: a custom title id would break Radix's own `aria-labelledby`).
+ * - While `busy`, Esc and a click outside do not close it (the caller disables its buttons).
+ * - `status`: the words a screen reader hears while it works (a polite live region, mounted empty).
+ *
+ * Mount it while it is open and give focus back to the opener in `onClose` when the opener is not a
+ * Radix trigger (COMPONENTS.md, Dialog: focus returns to the opener).
+ */
+export interface CreateDialogProps {
+  title: ReactNode;
+  description?: ReactNode;
+  /** The body region's accessible name: the title's words. */
+  bodyLabel: string;
+  onClose(): void;
+  onSubmit(): void;
+  footer: ReactNode;
+  children: ReactNode;
+  busy?: boolean;
+  status?: string;
+  bodyRef?: Ref<HTMLDivElement>;
+  /** `data-testid` on the body. */
+  bodyTestId?: string;
+}
+
+export function CreateDialog({ title, description, bodyLabel, onClose, onSubmit, footer, children, busy = false, status, bodyRef, bodyTestId }: CreateDialogProps) {
+  return (
+    <Dialog open onOpenChange={(isOpen) => !isOpen && onClose()}>
+      <DialogContent
+        data-create-dialog=""
+        className="top-stack-2xl flex max-h-[calc(100dvh-2*var(--oaf-space-stack-xl))] max-w-sheet translate-y-0 flex-col gap-0 overflow-hidden p-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[calc(100dvh-var(--oaf-size-header))] max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none"
+        onInteractOutside={(e) => busy && e.preventDefault()}
+        onEscapeKeyDown={(e) => busy && e.preventDefault()}
+      >
+        <div className="grid shrink-0 gap-stack-xs border-b border-border px-inset-lg pt-inset-lg pr-12 pb-inset-md max-sm:px-inset-md max-sm:pt-inset-md max-sm:pr-12">
+          <DialogTitle>{title}</DialogTitle>
+          {description && <DialogDescription>{description}</DialogDescription>}
+        </div>
+        <Form
+          className="flex min-h-0 flex-1 flex-col gap-0"
+          onSubmit={(e: FormEvent<HTMLFormElement>) => {
+            e.preventDefault();
+            onSubmit();
+          }}
+        >
+          <div
+            ref={bodyRef}
+            tabIndex={0}
+            role="region"
+            aria-label={bodyLabel}
+            data-testid={bodyTestId}
+            className="grid min-h-0 flex-1 content-start gap-stack-md overflow-y-auto px-inset-lg py-inset-md focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent max-sm:px-inset-md"
+          >
+            {children}
+          </div>
+          <DialogFooter className="shrink-0 border-t border-border px-inset-lg py-inset-md max-sm:px-inset-md max-sm:pb-[max(var(--oaf-space-inset-md),env(safe-area-inset-bottom))]">{footer}</DialogFooter>
+          <p role="status" className="sr-only">
+            {status ?? ""}
+          </p>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
 }

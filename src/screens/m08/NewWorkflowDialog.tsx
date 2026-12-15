@@ -31,11 +31,11 @@ import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../../ds/components/dialog";
-import { Field, Form } from "../../ds/components/form";
+import { ChoiceCard } from "../../ds/components/choiceCard";
+import { CreateDialog } from "../../ds/components/dialog";
+import { Field } from "../../ds/components/form";
 import { Input, Textarea } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
-import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/newWorkflow.json";
@@ -225,145 +225,128 @@ export default function NewWorkflowDialog({ onClose, initialWay }: NewWorkflowDi
   const nameHint = nearLimit ? t("workflows.new_workflow.name_count", { used: name.length, max: NAME_MAX }) : assistant ? t("workflows.new_workflow.name_hint_assistant") : undefined;
 
   return (
-    <Dialog open onOpenChange={(isOpen) => !isOpen && close()}>
-      <DialogContent
-        // As New agent: header and footer stay put and only the body scrolls inside the 90vh cap; below
-        // 640 px a bottom sheet, its footer above the safe-area inset.
-        className="flex max-w-2xl flex-col gap-0 overflow-hidden p-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[90dvh] max-sm:w-full max-sm:max-w-none max-sm:translate-y-0 max-sm:rounded-b-none"
-        onInteractOutside={(e) => busy && e.preventDefault()}
-        onEscapeKeyDown={(e) => busy && e.preventDefault()}
-      >
-        <div className="grid shrink-0 gap-1 border-b border-border px-6 pt-6 pr-12 pb-4 max-sm:px-4 max-sm:pt-4">
-          <DialogTitle>{t("workflows.new_workflow.title")}</DialogTitle>
-          <DialogDescription>{t("workflows.new_workflow.body")}</DialogDescription>
+    <CreateDialog
+      title={t("workflows.new_workflow.title")}
+      description={t("workflows.new_workflow.body")}
+      bodyLabel={t("workflows.new_workflow.title")}
+      bodyRef={bodyRef}
+      bodyTestId="new-workflow-body"
+      busy={busy}
+      status={busy ? submitLabel : ""}
+      onClose={close}
+      onSubmit={() => void submit()}
+      footer={
+        <>
+          <Button variant="secondary" onClick={close} disabled={busy}>
+            {t("ds.cancel")}
+          </Button>
+          <Button type="submit" aria-busy={busy} disabled={busy}>
+            <SubmitIcon aria-hidden />
+            {submitLabel}
+          </Button>
+        </>
+      }
+    >
+      <fieldset className="grid gap-2">
+        <legend className="mb-1.5 text-sm font-medium text-fg">{t("workflows.new_workflow.how")}</legend>
+        <div className="grid gap-2 sm:grid-cols-3">
+          {WAYS.map((option) => (
+            <ChoiceCard
+              key={option}
+              name={`${ids}-way`}
+              checked={way === option}
+              disabled={busy || why[option] !== null}
+              title={t(`workflows.new_workflow.${option}`)}
+              description={why[option] ?? t(`workflows.new_workflow.${option}_body`)}
+              onChange={() => {
+                setTouched(true);
+                setPicked(option);
+                setMissing(null);
+                setError(null);
+              }}
+            />
+          ))}
         </div>
-        <Form
-          className="flex min-h-0 flex-1 flex-col gap-0"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void submit();
-          }}
+      </fieldset>
+      {assistant && (
+        <Field
+          label={t("workflows.new_workflow.describe")}
+          mark={t("workflows.new_workflow.required")}
+          error={missing === "sentence" ? t("workflows.new_workflow.describe_missing") : undefined}
+          description={t("workflows.new_workflow.describe_hint")}
         >
-          <div
-            ref={bodyRef}
-            tabIndex={0}
-            role="region"
-            aria-label={t("workflows.new_workflow.title")}
-            data-testid="new-workflow-body"
-            className="grid min-h-0 flex-1 gap-4 overflow-y-auto px-6 py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent max-sm:px-4"
-          >
-            <fieldset className="grid gap-2">
-              <legend className="mb-1.5 text-sm font-medium text-fg">{t("workflows.new_workflow.how")}</legend>
-              <div className="grid gap-2 sm:grid-cols-3">
-                {WAYS.map((option) => (
-                  <RadioCard
-                    key={option}
-                    name={`${ids}-way`}
-                    checked={way === option}
-                    disabled={busy || why[option] !== null}
-                    title={t(`workflows.new_workflow.${option}`)}
-                    body={why[option] ?? t(`workflows.new_workflow.${option}_body`)}
-                    onChange={() => {
-                      setTouched(true);
-                      setPicked(option);
-                      setMissing(null);
-                      setError(null);
-                    }}
-                  />
-                ))}
-              </div>
-            </fieldset>
-            {assistant && (
-              <Field
-                label={<Labelled text={t("workflows.new_workflow.describe")} mark={t("workflows.new_workflow.required")} />}
-                error={missing === "sentence" ? t("workflows.new_workflow.describe_missing") : undefined}
-                description={t("workflows.new_workflow.describe_hint")}
-              >
-                {(p) => (
-                  <Textarea
-                    {...p}
-                    ref={sentenceRef}
-                    required
-                    aria-required
-                    autoFocus
-                    rows={3}
-                    maxLength={20_000}
-                    placeholder={t("workflows.new_workflow.describe_placeholder")}
-                    value={sentence}
-                    onChange={(e) => {
-                      setSentence(e.target.value);
-                      if (missing === "sentence" && e.target.value.trim() !== "") setMissing(null);
-                    }}
-                  />
-                )}
-              </Field>
-            )}
-            <Field
-              label={<Labelled text={t("workflows.new_workflow.name")} mark={t(assistant ? "workflows.new_workflow.optional" : "workflows.new_workflow.required")} />}
-              error={missing === "name" ? t("workflows.new_workflow.name_missing") : undefined}
-              description={nameHint}
-            >
-              {(p) => (
-                <Input
-                  {...p}
-                  ref={nameRef}
-                  required={!assistant}
-                  aria-required={!assistant}
-                  autoFocus={!assistant}
-                  autoComplete="off"
-                  maxLength={NAME_MAX}
-                  placeholder={t("workflows.new_workflow.name_placeholder")}
-                  value={name}
-                  onChange={(e) => {
-                    setName(e.target.value);
-                    if (missing === "name" && e.target.value.trim() !== "") setMissing(null);
-                  }}
-                />
-              )}
-            </Field>
-            {way === "blank" && (
-              <Field
-                label={<Labelled text={t("workflows.new_workflow.description")} mark={t("workflows.new_workflow.optional")} />}
-                description={t("workflows.new_workflow.description_hint")}
-              >
-                {(p) => <Textarea {...p} rows={2} maxLength={2_000} placeholder={t("workflows.new_workflow.description_placeholder")} value={description} onChange={(e) => setDescription(e.target.value)} />}
-              </Field>
-            )}
-            {way === "template" && (
-              <TemplateChoice
-                fieldsetRef={choiceRef}
-                chosen={starter}
-                disabled={busy}
-                missing={missing === "template"}
-                formFirst={formFirst}
-                onChoose={(s) => {
-                  setStarter(s);
-                  setMissing(null);
-                }}
-              />
-            )}
-            {assistant && <BuildWithoutAskingStart on={withoutAsking} onChange={setWithoutAsking} disabled={busy} />}
-            {error && (
-              <div data-inline-error="" className="scroll-my-4">
-                <ApiErrorMessage error={error} />
-              </div>
-            )}
-          </div>
-          <DialogFooter className="shrink-0 border-t border-border px-6 py-4 max-sm:px-4 max-sm:pb-[max(1rem,env(safe-area-inset-bottom))]">
-            <Button variant="secondary" onClick={close} disabled={busy}>
-              {t("ds.cancel")}
-            </Button>
-            <Button type="submit" aria-busy={busy} disabled={busy}>
-              <SubmitIcon aria-hidden />
-              {submitLabel}
-            </Button>
-          </DialogFooter>
-          <p role="status" className="sr-only">
-            {busy ? submitLabel : ""}
-          </p>
-        </Form>
-      </DialogContent>
-    </Dialog>
+          {(p) => (
+            <Textarea
+              {...p}
+              ref={sentenceRef}
+              required
+              aria-required
+              autoFocus
+              rows={3}
+              maxLength={20_000}
+              placeholder={t("workflows.new_workflow.describe_placeholder")}
+              value={sentence}
+              onChange={(e) => {
+                setSentence(e.target.value);
+                if (missing === "sentence" && e.target.value.trim() !== "") setMissing(null);
+              }}
+            />
+          )}
+        </Field>
+      )}
+      <Field
+        label={t("workflows.new_workflow.name")}
+        mark={t(assistant ? "workflows.new_workflow.optional" : "workflows.new_workflow.required")}
+        error={missing === "name" ? t("workflows.new_workflow.name_missing") : undefined}
+        description={nameHint}
+      >
+        {(p) => (
+          <Input
+            {...p}
+            ref={nameRef}
+            required={!assistant}
+            aria-required={!assistant}
+            autoFocus={!assistant}
+            autoComplete="off"
+            maxLength={NAME_MAX}
+            placeholder={t("workflows.new_workflow.name_placeholder")}
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+              if (missing === "name" && e.target.value.trim() !== "") setMissing(null);
+            }}
+          />
+        )}
+      </Field>
+      {way === "blank" && (
+        <Field
+          label={t("workflows.new_workflow.description")}
+          mark={t("workflows.new_workflow.optional")}
+          description={t("workflows.new_workflow.description_hint")}
+        >
+          {(p) => <Textarea {...p} rows={2} maxLength={2_000} placeholder={t("workflows.new_workflow.description_placeholder")} value={description} onChange={(e) => setDescription(e.target.value)} />}
+        </Field>
+      )}
+      {way === "template" && (
+        <TemplateChoice
+          fieldsetRef={choiceRef}
+          chosen={starter}
+          disabled={busy}
+          missing={missing === "template"}
+          formFirst={formFirst}
+          onChoose={(s) => {
+            setStarter(s);
+            setMissing(null);
+          }}
+        />
+      )}
+      {assistant && <BuildWithoutAskingStart on={withoutAsking} onChange={setWithoutAsking} disabled={busy} />}
+      {error && (
+        <div data-inline-error="" className="scroll-my-4">
+          <ApiErrorMessage error={error} />
+        </div>
+      )}
+    </CreateDialog>
   );
 }
 
@@ -372,38 +355,7 @@ function makesHere(starter: Starter, name: string, language: string): boolean {
   return isComplete(starter, { ...firstDraft(starter, language), name });
 }
 
-function Labelled({ text, mark }: { text: string; mark: string }) {
-  return (
-    <>
-      {text} <span className="font-normal text-fg-muted">{mark}</span>
-    </>
-  );
-}
 
-/** One option as a card, as in New agent: the whole card is the radio's label; the native radio keeps its keyboard. */
-function RadioCard({ name, checked, disabled, title, body, onChange }: { name: string; checked: boolean; disabled: boolean; title: string; body: string; onChange(): void }) {
-  const titleId = useId();
-  const bodyId = useId();
-  return (
-    <label
-      className={cn(
-        "flex items-start gap-3 rounded-md border border-border bg-surface p-3 text-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent",
-        checked && "border-accent bg-accent-subtle",
-        disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:border-border-strong",
-      )}
-    >
-      <input type="radio" name={name} className="mt-0.5 size-4 shrink-0 accent-accent" checked={checked} disabled={disabled} aria-labelledby={titleId} aria-describedby={bodyId} onChange={onChange} />
-      <span className="grid min-w-0 flex-1 gap-0.5">
-        <span id={titleId} className="font-medium text-fg">
-          {title}
-        </span>
-        <span id={bodyId} className="text-fg-muted">
-          {body}
-        </span>
-      </span>
-    </label>
-  );
-}
 
 function TemplateChoice({
   fieldsetRef,
@@ -435,13 +387,13 @@ function TemplateChoice({
       {workflows && workflows.length > 0 && (
         <div className="grid max-h-56 gap-2 overflow-y-auto sm:grid-cols-2">
           {workflows.map((s) => (
-            <RadioCard
+            <ChoiceCard
               key={s.slug}
               name={`${ids}-template`}
               checked={chosen?.slug === s.slug}
               disabled={disabled}
               title={local(s.title, i18n.language)}
-              body={local(s.summary, i18n.language)}
+              description={local(s.summary, i18n.language)}
               onChange={() => onChoose(s)}
             />
           ))}

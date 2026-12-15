@@ -4,6 +4,7 @@
 // Styling: token classes only. Which class for which role, and the allowed pairings: ../TOKENS.md.
 
 export * from "./button";
+export * from "./choiceCard";
 export * from "./dialog";
 export * from "./form";
 export * from "./input";
