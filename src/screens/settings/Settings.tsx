@@ -28,13 +28,12 @@
  */
 import { Suspense, type ReactNode } from "react";
 import { useCurrentTenant, useMe, useMyActions } from "../../api/react";
-import { cn } from "../../ds/cn";
 import { Page, PageHeader } from "../../ds/patterns/Page";
+import { SectionLinks } from "../../ds/patterns/SectionLinks";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import settingsWords from "../../i18n/lazy/settingsFrame.json";
 import { lazyRoute } from "../../lazyRoute";
-import { Link } from "../../shell/router";
 import { ModelDefaults } from "../m04/ModelDefaults";
 import ChatAdapterSettings, { NOTIFICATION_SETTINGS_MANAGE } from "../m13/ChatAdapterSettings";
 import Usage, { USAGE_READ } from "../m13/Usage";
@@ -146,24 +145,11 @@ export function SettingsFrame({ current, offered, children }: { current: Setting
   return (
     <Page width={LIST_WIDTH.has(current) ? "list" : "content"} className="gap-6">
       <PageHeader title={t("settings.workspace.title")} />
-      <nav aria-label={t("settings.sections")}>
-        <ul className="flex flex-wrap gap-1 border-b border-border">
-          {SETTINGS_SECTIONS.filter((s) => offered.has(s.id)).map((s) => (
-            <li key={s.id}>
-              <Link
-                href={s.path}
-                aria-current={s.id === current ? "page" : undefined}
-                className={cn(
-                  "-mb-px inline-block border-b-2 border-transparent px-3 py-2 text-sm font-medium text-fg-muted hover:text-fg",
-                  s.id === current && "border-accent text-fg",
-                )}
-              >
-                {t(`settings.section.${s.id}`)}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <SectionLinks
+        label={t("settings.sections")}
+        current={current}
+        links={SETTINGS_SECTIONS.filter((s) => offered.has(s.id)).map((s) => ({ id: s.id, href: s.path, label: t(`settings.section.${s.id}`) }))}
+      />
       {children}
     </Page>
   );

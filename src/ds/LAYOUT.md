@@ -42,6 +42,38 @@ Don't put `max-w-*` on a `Page` (pass `width`), and don't use `Page` for a canva
 full bleed (`data-canvas-page`) with the right panel. A page with sections of different kinds (Settings) picks per
 section.
 
+**`PageHeader` is as tall as a control** (`min-h-control-md`: 36, 44 on phones and touch) whether or not it has an
+`action`, so what comes after it sits at the same height on every section of a frame. Don't wrap it to reserve
+that height.
+
+## A page's sections: SectionLinks
+
+One page whose sections each have their own address (Settings, Connections, Server): the route tabs of the mockups
+(`nav.oaf-tabs > a.oaf-tab[aria-current="page"]`, COMPONENTS.md "Tabs"), under the `PageHeader`. Shown in the
+gallery ("Section links").
+
+```tsx
+<Page width={LIST_WIDTH.has(current) ? "list" : "content"} className="gap-6">
+  <PageHeader title={t("operator.frame.title")} action={action} />
+  <SectionLinks
+    label={t("operator.frame.sections")}
+    current={current}
+    links={OPERATOR_SECTIONS.map((s) => ({ id: s.id, href: s.path, label: t(`operator.frame.section.${s.id}`) }))}
+  />
+  {children}
+</Page>
+```
+
+Props: `label` (the `nav`'s name) · `links` (`{ id, href, label }`) · `current` (the open section's `id`) · any `nav`
+prop (`className`, `data-testid`). Links, not tab buttons: history, a new tab, a bookmark and a reload land on the same
+section, and `aria-current="page"` marks the open one (fg text and a 2 px accent bar on the bottom rule). They
+**wrap instead of scrolling**, so at 390 px none is cut off or hidden in any language; every row has its own rule
+under it (each item draws it, the last stretches to the row's end), so a wrapped row's accent bar sits on a line.
+**They may be more than five**: the mockups' five-tab limit (COMPONENTS.md, "Tabs") is for in-page tabs; a page's
+sections (Settings' eight, Server's nine) may exceed it. A section a person may not use
+is left out, never disabled. Each link is a `control-md` target. Not for in-page views without an address (Radix
+`Tabs`, the right panel's tabs) nor for a choice among two or three (`Segmented`).
+
 ## Tables on phones
 
 `Table stack` turns each row into a card when the table's **own box** is under 600 px (a container query: a phone,
@@ -278,6 +310,71 @@ A new diagram keeps this: draw each edge as one path from its source to its targ
 animation from these tokens and an arrowhead, and stop both under reduced motion. Checked by
 `src/ds/canvas/edgeFlow.test.ts` and `e2e/diagram-flow.spec.ts`; shown in the gallery (`ds-gallery.html`, "Diagram
 edges", and `?canvas`, `?canvas=run`).
+
+## Create modals and choice cards
+
+The short form that makes something (New agent, New workflow): mockup `.oaf-sheet` and `.oaf-choice` (COMPONENTS.md,
+"Dialog and Sheet", "Fields", "Create agent modal"). Decision 20: a modal only for a short form or a confirmation,
+never for runs, traces or anything that needs the diagram. Shown in the gallery ("Choice cards and the create modal").
+
+### CreateDialog
+
+```tsx
+<CreateDialog
+  title={t("agents.new_agent.title")}
+  description={t("agents.new_agent.body")}
+  bodyLabel={t("agents.new_agent.title")}
+  bodyRef={bodyRef}
+  busy={busy}
+  status={busy ? submitLabel : ""}
+  onClose={close}
+  onSubmit={() => void submit()}
+  footer={<><Button variant="secondary" onClick={close} disabled={busy}>{t("ds.cancel")}</Button>
+          <Button type="submit" aria-busy={busy} disabled={busy}>{submitLabel}</Button></>}
+>
+  <Field label={t("agents.new_agent.name")} mark={t("agents.new_agent.required")}>{(p) => <Input {...p} autoFocus />}</Field>
+  <fieldset>…ChoiceCards…</fieldset>
+</CreateDialog>
+```
+
+Props: `title` · `description?` · `bodyLabel` (the body region's name: the title's words) · `onClose` · `onSubmit`
+(Enter or the submit button; the event's default is prevented) · `footer` (Cancel, then the one primary, `type="submit"`)
+· `children` (the body) · `busy?` (Esc and a click outside do not close it; disable the buttons yourself) · `status?`
+(a polite live region, mounted empty) · `bodyRef?` (scroll an error into view) · `bodyTestId?`.
+
+- **Fixed header and footer, one scrolling body**: the primary is always in view. The body is reachable from the
+  keyboard (`tabIndex=0`) and a region named as the modal is.
+- **Desktop**: hung `stack-2xl` from the top, at the sheet width (640). **Below 600 px a bottom sheet** (the ds's one
+  phone breakpoint, as the mockup's `.oaf-sheet`: `max-tablet:` in classes, `MOBILE_QUERY` in code; never `sm`):
+  full width, the footer above the safe-area inset, the buttons stacked with the primary on top. `DialogFooter`
+  stacks below the same 600 px in every dialog.
+- Mount it while open (it is always `open`); give focus back to the opener in `onClose` when the opener is not a
+  Radix trigger. For a confirmation keep `Dialog` + `DialogContent`.
+
+`Field`'s `mark` puts "(required)" / "(optional)" after the label, muted and regular (COMPONENTS.md, Fields); it is
+part of the label's accessible name.
+
+### ChoiceCard
+
+```tsx
+<fieldset className="grid gap-2">
+  <legend className="mb-1.5 text-sm font-medium text-fg">{t("agents.new_agent.how")}</legend>
+  <div className="grid gap-2 sm:grid-cols-2">
+    {WAYS.map((way) => (
+      <ChoiceCard key={way} name={`${ids}-way`} checked={picked === way} onChange={() => pick(way)}
+        disabled={busy || why[way] !== null}
+        title={t(`agents.new_agent.${way}`)} description={why[way] ?? t(`agents.new_agent.${way}_body`)} />
+    ))}
+  </div>
+</fieldset>
+```
+
+Props: `name` (the group's) · `checked` · `title` (the accessible name) · `description` (its description; for a
+disabled card, **the reason**, never disabled without one) · `onChange` · `disabled?` · `side?` (a trailing badge or
+icon) · `value?` · `className?`. A native radio inside a label: the whole card is the hit area, arrows move and pick
+within the group. Checked: accent edge, selected fill, filled radio. One per option of a "pick one, then confirm"
+group (how to start, a template, an agent to copy); not for actions or navigation (links), not for two or three short
+options side by side (`Segmented`).
 
 ## Feedback and detail patterns
 

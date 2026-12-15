@@ -54,11 +54,15 @@ export function Page({ width = "content", children, className }: { width?: PageW
  * says why it is empty). `children` sit right beside the title (an agent's state, say).
  *
  * The title wraps anywhere: it is often an id, and an id is one word wider than a phone.
+ *
+ * **As tall as a control whether or not it has an action** (`min-h-control-md`: 36, 44 on phones and
+ * touch), so what follows it (a frame's section links) sits at the same height on every section, with
+ * or without a button in the header, and no frame needs a wrapper for it.
  */
 export function PageHeader({ title, action, children }: { title: ReactNode; action?: ReactNode; children?: ReactNode }) {
   usePageTitle(typeof title === "string" ? title : undefined);
   return (
-    <div className="flex flex-wrap items-center gap-3">
+    <div className="flex min-h-control-md flex-wrap items-center gap-3">
       <div className="mr-auto flex min-w-0 flex-wrap items-center gap-3">
         <h1 className="min-w-0 text-2xl font-semibold wrap-anywhere text-fg">{title}</h1>
         {children}

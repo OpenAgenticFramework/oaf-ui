@@ -15,13 +15,12 @@
  */
 import type { ReactNode } from "react";
 import { useMyActions } from "../../api/react";
-import { cn } from "../../ds/cn";
 import { Page, PageHeader } from "../../ds/patterns/Page";
+import { SectionLinks } from "../../ds/patterns/SectionLinks";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import apisWords from "../../i18n/lazy/apis.json";
 import listWords from "../../i18n/lazy/connectionsList.json";
-import { Link } from "../../shell/router";
 
 // The APIs section's words, and the lists' (oaf-ui#132), load with this (lazily loaded) page, not with the first load.
 addCatalogue(apisWords);
@@ -58,25 +57,8 @@ export function ConnectionsFrame({ current, children }: { current: ConnectionsSe
           <span>{t("connections.frame.meta_vault")}</span>
         </p>
       </div>
-      {/* One line of links that scrolls sideways on a phone, as the mockup draws it, rather than two rows. */}
-      <nav aria-label={t("connections.sections")} className="overflow-x-auto">
-        <ul className="flex gap-1 border-b border-border">
-          {sections.map((s) => (
-            <li key={s.id}>
-              <Link
-                href={s.path}
-                aria-current={s.id === current ? "page" : undefined}
-                className={cn(
-                  "-mb-px inline-block border-b-2 border-transparent px-3 py-2 text-sm font-medium whitespace-nowrap text-fg-muted hover:text-fg",
-                  s.id === current && "border-accent text-fg",
-                )}
-              >
-                {t(`connections.section.${s.id}`)}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      {/* The links wrap on a phone rather than scroll, so none is hidden off screen (`SectionLinks`). */}
+      <SectionLinks label={t("connections.sections")} current={current} links={sections.map((s) => ({ id: s.id, href: s.path, label: t(`connections.section.${s.id}`) }))} />
       {children}
     </Page>
   );
