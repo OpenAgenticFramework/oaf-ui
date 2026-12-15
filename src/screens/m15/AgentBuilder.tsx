@@ -37,8 +37,8 @@
  * sends the first message and comes here (`App.tsx` sends the old address there).
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Bot, CircleCheck, ChevronRight, Ellipsis, Hand, Hammer, History, List, LoaderCircle, MessageSquare, Pencil, Rocket, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { ArrowLeft, Bot, CircleCheck, Ellipsis, Hand, Hammer, History, List, LoaderCircle, MessageSquare, Pencil, Rocket, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { asErrorBody } from "../../api/errors";
 import { hasUnpublishedChanges } from "../../api/liveVersion";
 import { usePolledRun } from "../../api/poll";
@@ -71,10 +71,11 @@ import { PENDING_KEY, type PendingAction } from "../m09/PendingActions";
 import { AssistantChat } from "./AssistantChat";
 import { ApprovalCard } from "./ApprovalCard";
 import { BuilderHistory } from "./BuilderHistory";
-import { BUILDER_LOG_TITLE_ID, BuilderLog, groupLines, lineLabel, logLinesOf, withoutCardlessAsks, type Change, type LogLine } from "./BuilderLog";
+import { BUILDER_LOG_TITLE_ID, BuilderLog, logLinesOf, type Change } from "./BuilderLog";
+import { LastStep, WaitingInline } from "./builderPanelParts";
 import { BuilderModelLine } from "./BuilderModelLine";
 import InlineConnectionSetup from "./InlineConnectionSetup";
-import { listAllChanges } from "./WorkflowBuilder";
+import { listAllChanges } from "./builderChanges";
 import { modelFailureOf } from "./modelFailure";
 import { useRunPendingActions } from "./runPendingActions";
 import { ASSISTANT_CONVERSE, approvalRulesOf, turnsKey, type Conversation } from "./assistant";
@@ -494,17 +495,6 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
   );
 }
 
-/** The cards in the conversation, with the way out the held box needs said beside them (#779). */
-function WaitingInline({ children }: { children: ReactNode }) {
-  const t = useT();
-  return (
-    <div className="grid gap-2">
-      {children}
-      <p className="text-sm text-fg-muted">{t("waiting_for_you.hint")}</p>
-    </div>
-  );
-}
-
 /** Before the assistant has made the agent, the canvas says where it will appear. */
 function EmptyStage({ working }: { working: boolean }) {
   const t = useT();
@@ -514,32 +504,6 @@ function EmptyStage({ working }: { working: boolean }) {
       <h2 className="text-lg font-semibold text-fg">{t("builder_canvas.diagram_empty_title")}</h2>
       <p className="text-sm text-fg-muted">{t("builder_canvas.diagram_empty")}</p>
     </div>
-  );
-}
-
-/**
- * The last step the assistant did, in one line (proposal §3.5): it opens the Steps tab, the one place every
- * step and every change is listed.
- */
-function LastStep({ lines, approvalRules, onShow }: { lines: readonly LogLine[]; approvalRules: ReadonlyMap<string, string>; onShow(): void }) {
-  const t = useT();
-  const groups = groupLines(withoutCardlessAsks(lines, approvalRules));
-  const last = groups.at(-1);
-  if (!last) return <p className="text-xs text-fg-muted">{t("builder_canvas.no_steps")}</p>;
-  const count = lines.length;
-  return (
-    <button
-      type="button"
-      data-testid="builder-last-step"
-      onClick={onShow}
-      className="flex min-h-target w-full items-center gap-2 rounded-md border border-border bg-surface px-3 py-2 text-start text-sm text-fg hover:bg-surface-muted"
-    >
-      <CircleCheck aria-hidden className="size-4 shrink-0 text-fg-muted" />
-      <span className="min-w-0 flex-1 truncate">{t("builder_canvas.last_step", { label: lineLabel(last.tool, t) })}</span>
-      <span className="shrink-0 text-xs text-fg-muted">{t("builder_canvas.steps", { count })}</span>
-      <span className="sr-only">{t("builder_canvas.steps_show")}</span>
-      <ChevronRight aria-hidden className="size-4 shrink-0 text-fg-muted" />
-    </button>
   );
 }
 

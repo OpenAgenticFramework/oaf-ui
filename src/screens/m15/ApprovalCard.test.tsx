@@ -99,3 +99,20 @@ test("a gated publish card does not show the assistant's 'Latest test run' line 
   await renderSignedIn(fake, () => <ApprovalCard action={asked} gate={null} onAnswered={() => undefined} />);
   expect(await screen.findByTestId("approval-card")).toHaveTextContent("Latest test run: run_01a23f3bcae67386bac8794b24d6fc05, succeeded");
 });
+
+test("answered in one step: Approve answers on the card, the comment folded in it, and the external effects listed (#120)", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const id = fake.plantPendingAction({ kind: "assistant_change", subject: "Publish this workflow: Digest", tool_id: "workflows.request_publish" });
+  const action = fake.pendingActions.find((a) => a.id === id)! as unknown as PendingAction;
+  const answered = vi.fn();
+  await renderSignedIn(fake, () => <ApprovalCard action={action} oneStep effects={["Will be able to send messages through Acme mail"]} onAnswered={answered} />);
+  const card = await screen.findByTestId("approval-card");
+  expect(within(within(card).getByTestId("approval-effects")).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Will be able to send messages through Acme mail"]);
+  await user.click(within(card).getByText("Why it asks, and add a comment"));
+  await user.type(within(card).getByLabelText("Comment (optional)"), "Start next week");
+  await user.click(within(card).getByRole("button", { name: "Approve" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await vi.waitFor(() => expect(answered).toHaveBeenCalled());
+  expect(fake.requestsTo(`/v1/pending-actions/${id}/approve`, "POST").map((r) => r.body)).toEqual([{ comment: "Start next week" }]);
+});

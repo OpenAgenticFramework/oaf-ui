@@ -24,6 +24,7 @@
  */
 import type { RunEvent } from "../../api/runs";
 import type { components } from "../../api/schema";
+import { Button } from "../../ds/components/button";
 import { DetailOnDemand } from "../../ds/patterns/DetailOnDemand";
 import { StickyScroll } from "../../ds/patterns/StickyScroll";
 import { showPane } from "../../ds/patterns/SplitPanes";
@@ -181,6 +182,7 @@ export function BuilderLog({
   onAsk,
   approvalRules,
   description,
+  showOnCanvas,
 }: {
   lines: readonly LogLine[];
   changes: readonly Change[];
@@ -190,6 +192,11 @@ export function BuilderLog({
   approvalRules?: ReadonlyMap<string, string>;
   /** A line under the heading saying what the log holds (the agent builder's Steps tab). */
   description?: string;
+  /**
+   * The workflow builder's "Show on canvas" (oaf-ui#120): the step a line changed, when one is still on the
+   * canvas (`nodeOf`), and what showing it does. Left out, the lines offer nothing beside their detail.
+   */
+  showOnCanvas?: { nodeOf(line: LogLine): string | null; onShow(nodeId: string): void };
 }) {
   const t = useT();
   const lines = approvalRules ? withoutCardlessAsks(all, approvalRules) : all;
@@ -210,6 +217,7 @@ export function BuilderLog({
             {groupLines(lines).map((group) => {
               const label = lineLabel(group.tool, t);
               const calls = group.lines.map(callOf);
+              const node = showOnCanvas ? group.lines.map(showOnCanvas.nodeOf).filter((id) => id !== null).at(-1) : undefined;
               return (
                 <li
                   key={group.lines[0].event.id}
@@ -225,6 +233,18 @@ export function BuilderLog({
                     summary={<span>{group.lines.length > 1 ? t("assistant.workflow_builder.log_repeated", { label, count: group.lines.length }) : label}</span>}
                     raw={calls.length > 1 ? calls : calls[0]}
                   />
+                  {node && showOnCanvas && (
+                    <Button
+                      variant="link"
+                      size="sm"
+                      data-testid="builder-show-on-canvas"
+                      className="h-auto px-0"
+                      aria-label={t("builder_words.show_on_canvas_step", { step: node })}
+                      onClick={() => showOnCanvas.onShow(node)}
+                    >
+                      {t("builder_words.show_on_canvas")}
+                    </Button>
+                  )}
                 </li>
               );
             })}

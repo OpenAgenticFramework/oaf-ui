@@ -23,11 +23,17 @@
  * "Latest test run" line, which read as if it were enough, and says that rejecting the request and
  * asking the assistant to test is the way out that does not override the check
  * (OpenAgenticFramework#779).
+ *
+ * **Answered in one step** (`oneStep`, the workflow builder, oaf-ui#120, decision 8): publishing asks once,
+ * on this card. Approve and Reject answer at once, with no second confirm dialog; the optional comment and
+ * why it asks are folded inside the card. The card lists the **external effects** it would let loose, one
+ * per line (`effects`, "Will be able to send messages through Acme mail"). The agent builder keeps the dialog.
  */
 import { Check, Hourglass, RefreshCw, Rocket, TriangleAlert, X } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
-import { useMe } from "../../api/react";
+import { useApi, useMe } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { Field } from "../../ds/components/form";
 import { Textarea } from "../../ds/components/input";
@@ -38,7 +44,12 @@ import { useTranslation } from "react-i18next";
 import { ChangeDiff, fieldLabel } from "./ChangeDiff";
 import { useCardTitle, useTargetName } from "./cardTitle";
 import { readChangeRisk, withoutDigest, type ChangeRisk } from "./changeRisk";
-import { AnswerDialog, isOwnAction, type PendingAction } from "../m09/PendingActions";
+import { AnswerDialog, isOwnAction, PENDING_KEY, type PendingAction } from "../m09/PendingActions";
+import { addCatalogue } from "../../i18n/lazy";
+import builderWords from "../../i18n/lazy/builderWords.json";
+
+// The card's words are the builders' (it is only drawn by them).
+addCatalogue(builderWords);
 
 export function ApprovalCard({
   action,
@@ -49,6 +60,8 @@ export function ApprovalCard({
   gate,
   onPublishAnyway,
   stickyActions = false,
+  oneStep = false,
+  effects,
 }: {
   action: PendingAction;
   /** Something the person should know before approving (OpenAgenticFramework#573: no model). */
@@ -64,6 +77,10 @@ export function ApprovalCard({
   onPublishAnyway?(reason: string): Promise<number | null | void>;
   /** Approve and Reject stay at the bottom of a scrolling dock (the builder's card pinned above the box on a phone). */
   stickyActions?: boolean;
+  /** Approve and Reject answer at once, the comment folded in the card: no confirm dialog (decision 8). */
+  oneStep?: boolean;
+  /** What it would let the workflow do outside the draft, one line each ("Will be able to…"). */
+  effects?: readonly string[];
 }) {
   const t = useT();
   const me = useMe();
@@ -76,6 +93,7 @@ export function ApprovalCard({
   const [refused, setRefused] = useState<ApiErrorBody | null>(null);
   const [publishedAs, setPublishedAs] = useState<number | null>(null);
   const titleId = `approval-${action.id}`;
+  const answer = useAnswer(action, onAnswered);
   const title = useCardTitle(action);
   // A change-risk card in words (#646): the target by name, its fields by their labels.
   const risk = readChangeRisk(action.subject, action.description ?? "");
@@ -109,6 +127,13 @@ export function ApprovalCard({
           <h4 className="text-xs font-semibold text-fg">{t("runs.pending.change")}</h4>
           <ChangeDiff diff={action.change_diff} label={t("runs.pending.change")} />
         </>
+      )}
+      {effects && effects.length > 0 && (
+        <ul data-testid="approval-effects" aria-label={t("builder_words.effects")} className="grid list-disc gap-1 ps-5 text-sm text-fg">
+          {effects.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
       )}
       {warning && (
         <p role="status" data-testid="approval-warning" className="inline-flex items-start gap-1.5 text-sm text-fg">
@@ -172,6 +197,16 @@ export function ApprovalCard({
           )}
         </div>
       )}
+      {oneStep && (
+        <details className="text-sm text-fg-muted" data-testid="approval-why">
+          <summary className="cursor-pointer">{t("builder_words.why_and_comment")}</summary>
+          <div className="mt-2 grid gap-2">
+            <p>{t("builder_words.why_it_asks")}</p>
+            <Field label={t("runs.pending.comment_label")}>{(p) => <Textarea {...p} rows={2} maxLength={2_000} value={answer.comment} onChange={(e) => answer.setComment(e.target.value)} />}</Field>
+          </div>
+        </details>
+      )}
+      {answer.error && <ApiErrorMessage error={answer.error} />}
       <div className={stickyActions ? "sticky -bottom-3 -mx-3 -mb-3 flex flex-wrap gap-2 rounded-b-md border-t border-border bg-surface p-3" : "flex flex-wrap gap-2"}>
         {stale && onAskAgain && (
           <Button
@@ -186,11 +221,17 @@ export function ApprovalCard({
             {t("assistant.workflow_builder.ask_again")}
           </Button>
         )}
-        <Button size="sm" variant={stale ? "secondary" : "primary"} onClick={() => setDeciding("approve")} disabled={own || stale || Boolean(gate)}>
+        <Button
+          size="sm"
+          variant={stale ? "secondary" : "primary"}
+          onClick={() => (oneStep ? void answer.send("approve") : setDeciding("approve"))}
+          disabled={own || stale || Boolean(gate) || answer.busy !== false}
+          aria-busy={answer.busy === "approve" || undefined}
+        >
           <Check aria-hidden />
           {t("runs.pending.approve")}
         </Button>
-        <Button size="sm" variant="secondary" onClick={() => setDeciding("reject")} disabled={own}>
+        <Button size="sm" variant="secondary" onClick={() => (oneStep ? void answer.send("reject") : setDeciding("reject"))} disabled={own || answer.busy !== false} aria-busy={answer.busy === "reject" || undefined}>
           <X aria-hidden />
           {t("runs.pending.reject")}
         </Button>
@@ -208,6 +249,42 @@ export function ApprovalCard({
       )}
     </section>
   );
+}
+
+/** Answers already answered, expired or gone: the list is read again, so the card leaves. */
+const STALE_CODES = new Set(["pending_action.already_answered", "pending_action.expired", "pending_action.not_found"]);
+
+/**
+ * The card's own answer (`oneStep`): the same calls as M09's answer dialog, from the card itself. A refusal
+ * stays on the card, and a request answered elsewhere meanwhile is read again so the card goes.
+ */
+function useAnswer(action: PendingAction, onAnswered: () => void) {
+  const client = useApi();
+  const queryClient = useQueryClient();
+  const [comment, setComment] = useState("");
+  const [busy, setBusy] = useState<"approve" | "reject" | false>(false);
+  const [error, setError] = useState<ApiErrorBody | null>(null);
+  const send = async (decision: "approve" | "reject") => {
+    setBusy(decision);
+    setError(null);
+    try {
+      const options = { params: { path: { action_id: action.id } }, body: { comment: comment.trim() === "" ? null : comment } };
+      const { data, error: refused } =
+        decision === "approve" ? await client.POST("/v1/pending-actions/{action_id}/approve", options) : await client.POST("/v1/pending-actions/{action_id}/reject", options);
+      if (!data) throw refused;
+      queryClient.setQueryData([...PENDING_KEY, "one", action.id], data);
+      void queryClient.invalidateQueries({ queryKey: PENDING_KEY });
+      void queryClient.invalidateQueries({ queryKey: ["runs"] });
+      onAnswered();
+    } catch (thrown) {
+      const body = asErrorBody(thrown);
+      setError(body);
+      if (STALE_CODES.has(body.error.code)) void queryClient.invalidateQueries({ queryKey: PENDING_KEY });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { comment, setComment, busy, error, send };
 }
 
 /** `text` without the assistant's "Latest test run:" lines (#779), its blank lines closed up. */
