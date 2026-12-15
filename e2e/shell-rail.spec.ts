@@ -27,8 +27,9 @@ for (const theme of ["light", "dark"] as const) {
     await expect(drawer.getByRole("button", { name: "New workflow", exact: true })).toBeVisible();
 
     await page.getByRole("button", { name: "Collapse navigation" }).click();
-    const plus = drawer.getByRole("button", { name: "New agent or workflow" });
-    await expect(plus).toBeVisible();
+    await expect(drawer.getByRole("button", { name: "New agent or workflow" })).toBeVisible();
+    // By its attributes: while the menu is open the rest of the page is hidden from assistive tech (Radix).
+    const plus = page.locator('aside button[aria-label="New agent or workflow"]');
     await expect(drawer.getByRole("button", { name: "New agent", exact: true })).toHaveCount(0);
     await expect(drawer.getByRole("button", { name: "New workflow", exact: true })).toHaveCount(0);
     await expect(plus).toHaveAttribute("aria-haspopup", "menu");
@@ -45,12 +46,16 @@ for (const theme of ["light", "dark"] as const) {
     const menuBox = (await menu.boundingBox())!;
     expect(menuBox.x).toBeGreaterThanOrEqual(plusBox.x + plusBox.width);
     await settled(page);
-    expect(await axe(page), `${theme} rail menu`).toEqual([]);
+    // The menu is modal: the rest of the page is hidden on purpose while it is open, so the layer is scanned
+    // (as `axe` does for a dialog); the page itself is scanned with the rail and the menu closed below.
+    expect(await axe(page, "[role=menu]"), `${theme} rail menu`).toEqual([]);
 
     // Esc closes it and gives focus back to the "+".
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
     await expect(plus).toBeFocused();
+    await settled(page);
+    expect(await axe(page), `${theme} rail`).toEqual([]);
 
     // A choice opens its modal over the page; closing it gives focus back to the "+".
     await page.keyboard.press("Enter");
