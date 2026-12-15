@@ -441,7 +441,7 @@ test("the header says what ran: the input as the heading, the status beside it, 
 
   const heading = screen.getByRole("heading", { level: 1 });
   expect(heading).toHaveTextContent("Run: “A question”");
-  expect(document.title).toBe("“A question” - OpenAgenticFramework");
+  expect(document.title).toBe("Run: “A question” - OpenAgenticFramework");
   // Never the id as the headline: it is in Details, the reference to quote.
   expect(heading).not.toHaveTextContent(runId);
   const meta = screen.getByTestId("run-meta");

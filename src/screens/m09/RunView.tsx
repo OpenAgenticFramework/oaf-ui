@@ -69,9 +69,12 @@ const WorkflowRunView = lazyRoute(() => import("./WorkflowRunView"));
 // Where a failed run failed and why (OpenAgenticFramework#652), lazily: only a failed run needs it.
 const RunFailureCause = lazyRoute(() => import("./RunFailureCause"));
 
-/** The content width of decision 25 (`oaf-page--content`); a workflow run's canvas takes the list width. */
-const CONTENT_WIDTH = "max-w-[760px]";
-const CANVAS_WIDTH = "max-w-[1040px]";
+/**
+ * The content width of decision 25 (`oaf-page--content`, 760 px); a workflow run's canvas takes the list
+ * width (1040 px). From the layout tokens, set here until `Page` takes a width itself.
+ */
+const CONTENT_WIDTH = "max-w-content";
+const CANVAS_WIDTH = "max-w-list";
 
 /** How long the h1's excerpt of an input may be before it is cut. */
 export const EXCERPT_CHARS = 120;
@@ -363,7 +366,8 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
   const tryAgain = useTryAgain(run);
   const name = useRanName(run);
   const heading = useHeading(run, name);
-  usePageTitle(heading ?? (error ? t("run_page.unread", { id: runId }) : undefined));
+  // The document title is the h1 as a screen reader hears it, "Run: “give me today’s news”".
+  usePageTitle(heading !== undefined ? `${t("run_page.heading_prefix")}${heading}` : error ? `${t("run_page.heading_prefix")}${t("run_page.unread", { id: runId })}` : undefined);
   const workflow = run?.definition.kind === "workflow";
 
   const details = (timeline: ReactNode) =>
