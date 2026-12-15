@@ -3,66 +3,94 @@
 
 /**
  * Moving a published version to the current release (OpenAgenticFramework#35) from the agent's and
- * the workflow's Versions, over `FakeApi`: asked first, sent with the target's ETag and no target
- * generation, every missing piece said in words with nothing made, the failing-tests override, and
- * hidden from a role without the publish action.
+ * the workflow's Versions, over `FakeApi`. The dialog only asks (oaf-ui#126, decision 20): what moves
+ * and which tests will check it. Everything after the confirmation is followed in Versions, never in a
+ * dialog: the tests' progress, one line per test with its state and run, the missing pieces, and the
+ * reason to go ahead over failing tests. Hidden from a role without the publish action.
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { FAKE_CURRENT_GENERATION, FakeApi } from "../../api/fake";
 import { migrationTestsRefusal, type MigrationTests } from "../../api/fake.workflows";
 import { renderSignedIn } from "../harness";
 import VersionsPanel from "../m06/VersionsPanel";
 import { WorkflowVersions } from "../m08/WorkflowVersions";
 import { failingOf, missingOf, testsStartedOf } from "./MigrateGeneration";
+import { migrationTiming, resetMigrations } from "./migrationStore";
 
 vi.setConfig({ testTimeout: 20_000 });
+
+const POLL = migrationTiming.pollMs;
+beforeEach(() => {
+  migrationTiming.pollMs = 60;
+});
+afterEach(() => {
+  resetMigrations();
+  migrationTiming.pollMs = POLL;
+});
+
+const MOVE = "Move to the current release";
 
 const row = async (n: number) => {
   const table = await screen.findByRole("table", { name: "Versions" });
   return within(table).getByRole("row", { name: new RegExp(`^Version ${n}(?!\\d)`) });
 };
 
+const progress = () => screen.findByTestId("migration-progress");
+
 function publishedAgent(fake: FakeApi) {
   const agent = fake.publishAgent({ name: "Triage bot" });
   return { agent, panel: () => <VersionsPanel agent={fake.agents.find((a) => a.id === agent.id)!} /> };
 }
 
-test("an_agent_version_moves_to_the_current_release_after_asking_and_the_new_version_is_live", async () => {
+const assertion = [{ type: "contains" as const, path: "answer", text: "Re:", case_sensitive: false }];
+
+/** Opens the dialog of version `n`, confirms it, and waits for the dialog to be gone. */
+async function confirmMove(user: ReturnType<typeof userEvent.setup>, n = 1) {
+  await user.click(within(await row(n)).getByRole("button", { name: MOVE }));
+  const dialog = await screen.findByRole("dialog", { name: `Move version ${n} to the current release?` });
+  await user.click(within(dialog).getByRole("button", { name: MOVE }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+}
+
+test("the_dialog_only_asks_and_a_move_without_tests_is_made_and_said_in_versions", async () => {
   const user = userEvent.setup();
   const fake = new FakeApi();
   const { agent, panel } = publishedAgent(fake);
   await renderSignedIn(fake, panel);
 
-  await user.click(within(await row(1)).getByRole("button", { name: "Move to the current release" }));
+  await user.click(within(await row(1)).getByRole("button", { name: MOVE }));
   const dialog = await screen.findByRole("dialog", { name: "Move version 1 to the current release?" });
   expect(within(dialog).getByText(/Version 1 is not changed and keeps running/)).toBeVisible();
+  expect(await within(dialog).findByText("It has no tests, so it is made as soon as you confirm.")).toBeVisible();
   // Nothing is sent until the person confirms.
   expect(fake.requestsTo(`/v1/agents/${agent.id}/versions/1/migrate`, "POST")).toHaveLength(0);
   const tagBefore = fake.agentRevisions.get(agent.id);
 
-  await user.click(within(dialog).getByRole("button", { name: "Move to the current release" }));
-  expect(await within(dialog).findByText("Version 2 was made from version 1 on the current release. It is live now.")).toBeVisible();
+  await user.click(within(dialog).getByRole("button", { name: MOVE }));
+  // The dialog closes at once: the outcome is said in Versions.
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  const section = await progress();
+  expect(await within(section).findByText("Version 2 was made from version 1 on the current release. It is live now.")).toBeVisible();
+  expect(screen.getByTestId("migration-announce")).toHaveTextContent("Version 2 was made from version 1");
   const sent = fake.requestsTo(`/v1/agents/${agent.id}/versions/1/migrate`, "POST");
   expect(sent).toHaveLength(1);
   // The current release is the default target: no generation is named.
   expect(sent[0].body).toEqual({});
   // The agent's ETag as it stood when the person confirmed, as publish sends it.
   expect(sent[0].headers.get("if-match")).toBe(tagBefore);
-  expect(fake.agentRevisions.get(agent.id)).not.toBe(tagBefore);
   expect(fake.lastAgentMigration).toEqual({ agentId: agent.id, version: 1, made: 2, reason: null });
-  expect(fake.agentVersions.get(agent.id)).toHaveLength(2);
 
-  await user.click(within(dialog).getAllByRole("button", { name: "Close" })[0]);
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await user.click(within(section).getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(screen.queryByTestId("migration-progress")).toBeNull());
   // The new version is listed, and opened it shows the generation it was frozen against.
   await user.click(within(await screen.findByRole("row", { name: /^Version 2(?!\d)/ })).getByRole("button", { name: "View version 2" }));
   const short = FAKE_CURRENT_GENERATION.replace("sha256:", "").slice(0, 12);
   expect(await screen.findByText(short)).toHaveAttribute("title", FAKE_CURRENT_GENERATION);
 });
 
-test("a_refused_migration_names_every_missing_piece_in_words_and_makes_nothing", async () => {
+test("a_refused_migration_names_every_missing_piece_in_versions_and_makes_nothing", async () => {
   const user = userEvent.setup();
   const fake = new FakeApi();
   const { agent, panel } = publishedAgent(fake);
@@ -77,62 +105,117 @@ test("a_refused_migration_names_every_missing_piece_in_words_and_makes_nothing",
     },
   };
   await renderSignedIn(fake, panel);
+  await confirmMove(user);
 
-  await user.click(within(await row(1)).getByRole("button", { name: "Move to the current release" }));
-  const dialog = await screen.findByRole("dialog");
-  await user.click(within(dialog).getByRole("button", { name: "Move to the current release" }));
-  const gaps = await within(dialog).findByRole("list", { name: "Nothing was made. These are missing in the current release:" });
+  const gaps = await within(await progress()).findByRole("list", { name: "Nothing was made. These are missing in the current release:" });
   const items = within(gaps).getAllByRole("listitem");
   expect(items).toHaveLength(2);
   expect(items[0]).toHaveTextContent("The engine in this release does not support the setting engine_settings.conversation.");
   expect(items[0]).toHaveTextContent("minimal 0.4.0");
   expect(items[1]).toHaveTextContent("The tool web.fetch is not in this release.");
-  // Nothing made, and no second try offered from the same refusal.
   expect(fake.agentVersions.get(agent.id)).toHaveLength(1);
   expect(fake.lastAgentMigration).toBeNull();
-  expect(within(dialog).queryByRole("button", { name: "Move to the current release" })).toBeNull();
 });
 
-test("tests_started_reads_as_running_and_failing_tests_can_then_be_overridden_with_a_reason", async () => {
+test("the_tests_progress_in_versions_line_by_line_and_failing_tests_are_overridden_there_with_a_reason", async () => {
   const user = userEvent.setup();
   const fake = new FakeApi();
   const { agent, panel } = publishedAgent(fake);
-  fake.agentMigrationTests = { tests: ["tst_1", "tst_2"], failing: ["tst_1"], state: "not_run" };
+  const greets = fake.plantAgentTest(agent.id, { name: "Greets the customer", input: { message: "hi" }, assertions: assertion });
+  const routes = fake.plantAgentTest(agent.id, { name: "Routes billing questions", input: { message: "bill" }, assertions: assertion });
+  const tests: MigrationTests = { tests: [greets, routes], failing: [greets], state: "not_run" };
+  fake.agentMigrationTests = tests;
   await renderSignedIn(fake, panel);
   const calls = () => fake.requestsTo(`/v1/agents/${agent.id}/versions/1/migrate`, "POST");
-  const running = "The tests are running on the current release. Try again in a minute to see if they passed.";
 
-  // The first call starts the tests on a candidate: said as running, not as a failure.
-  await user.click(within(await row(1)).getByRole("button", { name: "Move to the current release" }));
-  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Move to the current release" }));
-  expect(await screen.findByText(running)).toBeVisible();
-  expect(screen.queryByRole("list", { name: "Failing tests" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Move anyway" })).toBeNull();
+  // The dialog says what the tests will check, by name.
+  await user.click(within(await row(1)).getByRole("button", { name: MOVE }));
+  const dialog = await screen.findByRole("dialog");
+  const toCheck = await within(dialog).findByRole("list", { name: "Tests on the current release" });
+  expect(within(toCheck).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Greets the customer", "Routes billing questions"]);
+  await user.click(within(dialog).getByRole("button", { name: MOVE }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
-  // Still running: tried again, the answer is tests_pending, read the same way, nothing made.
-  await user.click(screen.getByRole("button", { name: "Try again" }));
-  await waitFor(() => expect(calls()).toHaveLength(2));
-  expect(await screen.findByText(running)).toBeVisible();
-  expect(screen.queryByRole("button", { name: "Move anyway" })).toBeNull();
-  expect(screen.queryByRole("list", { name: "Failing tests" })).toBeNull();
+  // Started: one line per test, each Working, in Versions.
+  const section = await progress();
+  const lines = await within(section).findByRole("list", { name: "Tests on the current release" });
+  await waitFor(() => expect(within(lines).getAllByTestId("migration-test")).toHaveLength(2));
+  for (const line of within(lines).getAllByTestId("migration-test")) expect(line).toHaveTextContent("Working");
+  expect(screen.getByTestId("migration-announce")).toHaveTextContent("Version 1: the tests are running on the current release.");
+  // While a move is under way, no other move of this agent is started.
+  const button = within(await row(1)).getByRole("button", { name: MOVE });
+  expect(button).toHaveAttribute("aria-disabled", "true");
+  expect(button).toHaveAccessibleDescription("Version 1 is moving to the current release; see above.");
+  await user.click(button);
+  expect(screen.queryByRole("dialog")).toBeNull();
+
+  // Asked again by itself while they run: pending, nothing made.
+  await waitFor(() => expect(calls().length).toBeGreaterThanOrEqual(2));
   expect(fake.agentVersions.get(agent.id)).toHaveLength(1);
 
-  // They finished and one failed: now the override is offered.
-  fake.agentMigrationTests.state = "done";
-  await user.click(screen.getByRole("button", { name: "Try again" }));
-  const dialog = await screen.findByRole("dialog", { name: "The tests did not pass on the current release" });
-  expect(within(within(dialog).getByRole("list", { name: "Failing tests" })).getByText("tst_1")).toBeVisible();
+  // They finish and one fails: Failed and Passed, and the reason is asked in line.
+  tests.state = "done";
+  expect(await within(section).findByRole("heading", { name: "The tests did not pass on the current release" })).toBeVisible();
+  const [first, second] = within(section).getAllByTestId("migration-test");
+  expect(first).toHaveTextContent("Greets the customer");
+  expect(first).toHaveTextContent("Failed");
+  expect(second).toHaveTextContent("Routes billing questions");
+  expect(second).toHaveTextContent("Passed");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  const settled = calls().length;
 
-  // A reason is required before it goes ahead.
-  await user.click(within(dialog).getByRole("button", { name: "Move anyway" }));
-  expect(await within(dialog).findByText("Give a reason to move anyway.")).toBeVisible();
-  expect(calls()).toHaveLength(3);
+  await user.click(within(section).getByRole("button", { name: "Move anyway" }));
+  expect(await within(section).findByText("Give a reason to move anyway.")).toBeVisible();
+  expect(calls()).toHaveLength(settled);
 
-  await user.type(within(dialog).getByLabelText("Why move anyway?"), "Known flaky check");
-  await user.click(within(dialog).getByRole("button", { name: "Move anyway" }));
-  expect(await within(dialog).findByText(/Version 2 was made from version 1/)).toBeVisible();
+  await user.type(within(section).getByLabelText(/Why move anyway\?/), "Known flaky check");
+  await user.click(within(section).getByRole("button", { name: "Move anyway" }));
+  expect(await within(section).findByText(/Version 2 was made from version 1/)).toBeVisible();
   expect(calls().at(-1)!.body).toEqual({ override_failing_tests: { reason: "Known flaky check" } });
   expect(fake.lastAgentMigration?.reason).toBe("Known flaky check");
+  expect(within(await row(1)).getByRole("button", { name: MOVE })).not.toHaveAttribute("aria-disabled");
+});
+
+test("an_agent_tests_line_links_to_its_run_once_the_run_on_the_candidate_is_known", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const { agent, panel } = publishedAgent(fake);
+  const greets = fake.plantAgentTest(agent.id, { name: "Greets the customer", input: { message: "hi" }, assertions: assertion });
+  fake.agentMigrationTests = { tests: [greets], failing: [greets], state: "not_run" };
+  // A result of a draft run of the same test, newer, must not be read as the candidate's.
+  const candidateRun = fake.plantRun({ agentId: agent.id });
+  fake.runs.get(candidateRun)!.run.definition.test_snapshot_id = "tsnap_migration";
+  const draftRun = fake.plantRun({ agentId: agent.id });
+  fake.runs.get(draftRun)!.run.definition.test_snapshot_id = "tsnap_draft";
+  const result = (id: string, runId: string, status: "pending" | "passed" | "failed") => ({
+    id, agent_id: agent.id, test_id: greets, run_id: runId, draft_revision: 1, version: null, status, details: [], created_at: new Date().toISOString(), completed_at: null,
+  });
+  fake.agentTestResults.push(result("atr_c", candidateRun, "pending"), result("atr_d", draftRun, "passed"));
+  await renderSignedIn(fake, panel);
+  await confirmMove(user);
+
+  const line = await within(await progress()).findByTestId("migration-test");
+  const link = await within(line).findByRole("link", { name: "View the run: Greets the customer" });
+  expect(link).toHaveAttribute("href", `/runs/${candidateRun}`);
+  // The fake settles the candidate's outcome on its first read: the line says it, not the draft's.
+  expect(line).toHaveTextContent("Passed");
+});
+
+test("stop_waiting_ends_the_follow_and_no_more_calls_are_made", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const { agent, panel } = publishedAgent(fake);
+  const greets = fake.plantAgentTest(agent.id, { name: "Greets the customer", input: { message: "hi" }, assertions: assertion });
+  fake.agentMigrationTests = { tests: [greets], failing: [], state: "not_run" };
+  await renderSignedIn(fake, panel);
+  await confirmMove(user);
+  const section = await progress();
+  await user.click(await within(section).findByRole("button", { name: "Stop waiting" }));
+  await waitFor(() => expect(screen.queryByTestId("migration-progress")).toBeNull());
+  const made = fake.requestsTo(`/v1/agents/${agent.id}/versions/1/migrate`, "POST").length;
+  await new Promise((r) => setTimeout(r, 250));
+  expect(fake.requestsTo(`/v1/agents/${agent.id}/versions/1/migrate`, "POST")).toHaveLength(made);
+  expect(fake.agentVersions.get(agent.id)).toHaveLength(1);
 });
 
 test("the_fake_honours_an_override_only_once_the_tests_have_outcomes_and_some_failed", () => {
@@ -158,12 +241,11 @@ test("an_unrelated_refusal_whose_code_merely_ends_alike_is_shown_as_itself", asy
   const { panel } = publishedAgent(fake);
   fake.agentMigrationRefusal = { status: 409, code: "knowledge.migration_refused", details: { missing: [{ kind: "tool", name: "web.fetch" }] } };
   await renderSignedIn(fake, panel);
-  await user.click(within(await row(1)).getByRole("button", { name: "Move to the current release" }));
-  const dialog = await screen.findByRole("dialog");
-  await user.click(within(dialog).getByRole("button", { name: "Move to the current release" }));
-  const alert = await within(dialog).findByRole("alert");
+  await confirmMove(user);
+  const section = await progress();
+  const alert = await within(section).findByRole("alert");
   // Not read as missing pieces: the app's own text for a code it has no words for.
-  expect(within(dialog).queryByRole("list", { name: /These are missing/ })).toBeNull();
+  expect(within(section).queryByRole("list", { name: /These are missing/ })).toBeNull();
   expect(alert).not.toHaveTextContent("web.fetch");
   expect(alert).toHaveTextContent(/Something went wrong|reference/i);
 });
@@ -174,10 +256,13 @@ test("another_persons_edit_lock_is_shown_by_its_key", async () => {
   const { panel } = publishedAgent(fake);
   fake.agentMigrationRefusal = { status: 409, code: "agent.locked", details: { holder: "usr_other" } };
   await renderSignedIn(fake, panel);
-  await user.click(within(await row(1)).getByRole("button", { name: "Move to the current release" }));
-  const dialog = await screen.findByRole("dialog");
-  await user.click(within(dialog).getByRole("button", { name: "Move to the current release" }));
-  expect(await within(dialog).findByRole("alert")).toHaveTextContent("Somebody else is editing this agent.");
+  await confirmMove(user);
+  const section = await progress();
+  expect(await within(section).findByRole("alert")).toHaveTextContent("Somebody else is editing this agent.");
+  // Asked again once the lock is gone, from Versions.
+  fake.agentMigrationRefusal = null;
+  await user.click(within(section).getByRole("button", { name: "Try again" }));
+  expect(await within(section).findByText(/Version 2 was made from version 1/)).toBeVisible();
 });
 
 test("move_to_the_current_release_is_hidden_from_a_viewer", async () => {
@@ -188,6 +273,8 @@ test("move_to_the_current_release_is_hidden_from_a_viewer", async () => {
   await row(1);
   expect(screen.queryByRole("button", { name: "Move to the current release" })).toBeNull();
 });
+
+const assertions = [{ type: "contains" as const, path: "summary", text: "story", case_sensitive: false }];
 
 const sample = {
   nodes: [
@@ -211,24 +298,58 @@ test("a_workflow_version_moves_and_a_refusal_names_the_quick_agent_step", async 
     code: "workflow.migration_refused",
     details: { missing: [{ kind: "quick_agent", name: "classify" }, { kind: "package", name: "oaf/builtin" }] },
   };
-  await user.click(within(await row(1)).getByRole("button", { name: "Move to the current release" }));
-  let dialog = await screen.findByRole("dialog");
-  await user.click(within(dialog).getByRole("button", { name: "Move to the current release" }));
-  const gaps = await within(dialog).findByRole("list", { name: /These are missing/ });
+  await confirmMove(user);
+  const gaps = await within(await progress()).findByRole("list", { name: /These are missing/ });
   expect(within(gaps).getByText("The quick agent in step classify uses a setting the engine in this release does not support.")).toBeVisible();
   expect(within(gaps).getByText("The tool package oaf/builtin is not in this release.")).toBeVisible();
   expect(fake.workflows.versions.get(wf.id)).toHaveLength(1);
-  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  await user.click(within(await progress()).getByRole("button", { name: "Close" }));
   page.unmount();
 
   fake.workflows.migrationRefusal = null;
   await renderSignedIn(fake, view);
-  await user.click(within(await row(1)).getByRole("button", { name: "Move to the current release" }));
-  dialog = await screen.findByRole("dialog");
-  await user.click(within(dialog).getByRole("button", { name: "Move to the current release" }));
-  expect(await within(dialog).findByText(/Version 2 was made from version 1/)).toBeVisible();
+  await confirmMove(user);
+  expect(await within(await progress()).findByText(/Version 2 was made from version 1/)).toBeVisible();
   expect(fake.workflows.lastMigration).toEqual({ workflowId: wf.id, version: 1, made: 2, reason: null });
   expect(fake.workflows.row(wf.id)!.published_version).toBe(2);
+});
+
+test("a_workflows_tests_are_followed_in_its_versions_with_a_link_to_each_finished_run", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  fake.me.role = "owner";
+  const wf = fake.workflows.draft("Order sync", sample);
+  fake.workflows.publishAsSomebody(wf.id);
+  const quiet = fake.workflowSamples.plantTest(wf.id, { name: "Quiet week", input: {}, node_id: null, assertions });
+  const busy = fake.workflowSamples.plantTest(wf.id, { name: "Busy week", input: {}, node_id: null, assertions });
+  const tests: MigrationTests = { tests: [quiet.id, busy.id], failing: [quiet.id], state: "not_run" };
+  fake.workflows.migrationTests = tests;
+  await renderSignedIn(fake, () => <WorkflowVersions workflow={fake.workflows.row(wf.id)!} />);
+  await confirmMove(user);
+  const section = await progress();
+  await waitFor(() => expect(within(section).getAllByTestId("migration-test")).toHaveLength(2));
+
+  // Busy week has finished on the candidate; Quiet week is still going. An outcome of another
+  // snapshot (a draft run) is not the candidate's.
+  fake.workflowSamples.results.push(
+    { id: "wtr_c", test_id: busy.id, run_id: "run_busy", test_snapshot_id: "tsnap_migration", passed: true, failures: [], created_at: new Date().toISOString() },
+    { id: "wtr_d", test_id: quiet.id, run_id: "run_draft", test_snapshot_id: "snap_draft", passed: true, failures: [], created_at: new Date().toISOString() },
+  );
+  const link = await within(section).findByRole("link", { name: "View the run: Busy week" });
+  expect(link).toHaveAttribute("href", "/runs/run_busy");
+  const [first, second] = within(section).getAllByTestId("migration-test");
+  expect(first).toHaveTextContent("Quiet week");
+  expect(first).toHaveTextContent("Working");
+  expect(within(first).queryByRole("link")).toBeNull();
+  expect(second).toHaveTextContent("Passed");
+
+  tests.state = "done";
+  expect(await within(section).findByRole("heading", { name: "The tests did not pass on the current release" })).toBeVisible();
+  expect(within(section).getAllByTestId("migration-test")[0]).toHaveTextContent("Failed");
+  // Cancel leaves it as it was: nothing made.
+  await user.click(within(section).getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(screen.queryByTestId("migration-progress")).toBeNull());
+  expect(fake.workflows.versions.get(wf.id)).toHaveLength(1);
 });
 
 test("only_the_two_refusals_it_understands_are_read_as_gaps_or_failing_tests", () => {

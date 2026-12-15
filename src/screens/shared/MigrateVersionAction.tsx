@@ -4,9 +4,13 @@
 /**
  * **Move to the current release** in a versions list (OpenAgenticFramework#35), shared by the agent's
  * and the workflow's Versions and offered to a role with the publish action: a new version made from
- * this one on the release the server runs now. The dialog, and its words, load when it is opened
- * (`MigrateGeneration.tsx`). The button's own words are in the versions catalogue, added here too
- * so the button never depends on `LiveVersion.tsx` having loaded first.
+ * this one on the release the server runs now. The dialog only asks (oaf-ui#126, decision 20); on
+ * confirm the move starts in `migrationStore.ts` and Versions follows it (`MigrationProgress.tsx`).
+ * While one move of the target is under way, the button of every version says so and does nothing.
+ *
+ * The dialog, and its words, load when it is opened (`MigrateGeneration.tsx`). The button's own words
+ * are in the versions catalogue, added here too so the button never depends on `LiveVersion.tsx`
+ * having loaded first.
  */
 import { ArrowUpCircle } from "lucide-react";
 import { Suspense, useState } from "react";
@@ -15,7 +19,9 @@ import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/versions.json";
 import { lazyRoute } from "../../lazyRoute";
-import type { MigrateOutcome } from "./MigrateGeneration";
+import type { MigrateOutcome } from "./migrationOutcome";
+import { migrationNoteId } from "./MigrationProgress";
+import { ACTIVE_PHASES, startMigration, useMigration } from "./migrationStore";
 
 addCatalogue(words);
 
@@ -27,26 +33,38 @@ export function shortGeneration(generation: string): string {
 }
 
 /**
- * **Move to the current release** for one version. `migrate` makes the new version (`reason` is set
- * only to go ahead over failing tests) and answers its number or the refusal; the dialog says which.
+ * **Move to the current release** for one version of `target` (`agent:<id>`, `workflow:<id>`).
+ * `migrate` makes the new version (`reason` is set only to go ahead over failing tests) and answers its
+ * number or the refusal; `onMade` runs once it is made.
  */
 export function MigrateVersionAction({
+  target,
   version,
   migrate,
   testNames,
-  onClosed,
+  onMade,
 }: {
+  target: string;
   version: number;
   migrate(reason: string | null): Promise<MigrateOutcome>;
   testNames?(): Promise<ReadonlyMap<string, string>>;
-  /** After the dialog closes, whatever it did: read the versions and the target again. */
-  onClosed?(): void;
+  /** After the new version is made: read the versions and the target again. */
+  onMade?(): void;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const moving = useMigration(target);
+  const busy = moving !== null && ACTIVE_PHASES.has(moving.phase);
   return (
     <>
-      <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
+      <Button
+        size="sm"
+        variant="secondary"
+        aria-disabled={busy || undefined}
+        aria-describedby={busy ? migrationNoteId(target) : undefined}
+        className={busy ? "opacity-60" : undefined}
+        onClick={() => !busy && setOpen(true)}
+      >
         <ArrowUpCircle aria-hidden />
         {t("versions.move_to_current")}
       </Button>
@@ -54,12 +72,9 @@ export function MigrateVersionAction({
         <Suspense fallback={null}>
           <MigrateGenerationDialog
             version={version}
-            migrate={migrate}
             testNames={testNames}
-            onClose={() => {
-              setOpen(false);
-              onClosed?.();
-            }}
+            onConfirm={() => startMigration(target, version, migrate, onMade)}
+            onClose={() => setOpen(false)}
           />
         </Suspense>
       )}

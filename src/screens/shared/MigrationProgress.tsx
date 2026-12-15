@@ -1,0 +1,261 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * **A move to the current release, in Versions** (oaf-ui#126, decision 20; audit-views 1.14, W12).
+ * After the person confirms in the dialog, the move is followed here, above the list of versions:
+ *
+ * - **Checking**: the first call is on its way.
+ * - **Testing**: the tests run on a candidate of the new version. One line per test with its state
+ *   (Working, Passed, Failed) and, once it has one, a link to its run. The call is made again every
+ *   few seconds (`migrationStore.ts`), and the one that finds them all passed makes the version.
+ * - **Failed**: nothing was made. The failing tests are marked, and the reason to go ahead anyway is
+ *   asked here, in line, never in a dialog.
+ * - **Made**, **missing pieces** or another **refusal**: said here, until the person closes it.
+ *
+ * One polite live region, mounted empty, says each change of phase. The lines' outcomes come from
+ * `results(snapshotId)` when the caller can read them (each answer re-reads them); without a result a
+ * test's state is the service's own answer: no passing outcome yet means Working while the tests run
+ * and Failed once they are done.
+ */
+import { useQuery } from "@tanstack/react-query";
+import { ArrowUpCircle, CheckCircle2, LoaderCircle, XCircle } from "lucide-react";
+import { useId, useState } from "react";
+import { asErrorBody } from "../../api/errors";
+import { Button } from "../../ds/components/button";
+import { Field } from "../../ds/components/form";
+import { Textarea } from "../../ds/components/input";
+import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Badge } from "../../ds/patterns/Badge";
+import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import words from "../../i18n/lazy/migrateGeneration.json";
+import { Link } from "../../shell/router";
+import { dismissMigration, overrideMigration, retryMigration, useMigration, type MigrationState, type MigrationTestLine } from "./migrationStore";
+
+addCatalogue(words);
+
+const OVERRIDE_REASON_MAX = 500;
+const KINDS = new Set(["engine", "setting", "package", "tool", "quick_agent"]);
+
+/** The id of the note a disabled "Move to the current release" points to while a move is under way. */
+export function migrationNoteId(target: string): string {
+  return `migration-note-${target.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
+}
+
+export function MigrationProgress({
+  target,
+  testNames,
+  results,
+}: {
+  /** `agent:<id>` or `workflow:<id>`, as `startMigration` was given. */
+  target: string;
+  /** The target's tests, id to name. */
+  testNames?(): Promise<ReadonlyMap<string, string>>;
+  /** Each test's outcome on the candidate test snapshot `snapshotId`, by test id. */
+  results?(snapshotId: string): Promise<ReadonlyMap<string, MigrationTestLine>>;
+}) {
+  const t = useT();
+  const state = useMigration(target);
+  return (
+    <>
+      <p role="status" aria-live="polite" className="sr-only" data-testid="migration-announce">
+        {state ? announcement(t, state) : ""}
+      </p>
+      {state && <Progress key={`${state.version}`} target={target} state={state} testNames={testNames} results={results} />}
+    </>
+  );
+}
+
+function announcement(t: ReturnType<typeof useT>, state: MigrationState): string {
+  const version = state.version;
+  switch (state.phase) {
+    case "checking":
+    case "overriding":
+      return t("migrate_generation.checking", { version });
+    case "testing":
+      return t("migrate_generation.announce_testing", { version });
+    case "failed":
+      return t("migrate_generation.announce_failed", { version });
+    case "made":
+      return t("migrate_generation.done", { version: state.made, source: version });
+    case "missing":
+      return t("migrate_generation.announce_missing", { version });
+    case "error":
+      return t("migrate_generation.announce_error", { version });
+  }
+}
+
+function Progress({
+  target,
+  state,
+  testNames,
+  results,
+}: {
+  target: string;
+  state: MigrationState;
+  testNames?(): Promise<ReadonlyMap<string, string>>;
+  results?(snapshotId: string): Promise<ReadonlyMap<string, MigrationTestLine>>;
+}) {
+  const t = useT();
+  const id = useId();
+  const { phase, version, snapshotId } = state;
+  const testsShown = phase === "testing" || phase === "failed" || phase === "overriding";
+  const names = useQuery({
+    queryKey: ["migration-test-names", target, version],
+    queryFn: () => testNames!(),
+    enabled: testsShown && testNames !== undefined,
+    retry: false,
+    staleTime: Infinity,
+  });
+  const outcomes = useQuery({
+    queryKey: ["migration-test-results", target, snapshotId, state.reads],
+    queryFn: () => results!(snapshotId!),
+    enabled: testsShown && results !== undefined && snapshotId !== null,
+    retry: false,
+    placeholderData: (previous) => previous,
+  });
+  const [reason, setReason] = useState("");
+  const [tried, setTried] = useState(false);
+  const noReason = reason.trim() === "";
+  const busy = phase === "checking" || phase === "overriding";
+
+  const ids = lineIds(state, names.data);
+  const lineOf = (testId: string): MigrationTestLine => {
+    // Once the tests are done the service's answer decides passed or failed; while they run, a result
+    // read says it sooner. Either way the result gives the run.
+    const read = outcomes.data?.get(testId);
+    const runId = read?.runId ?? null;
+    if (!state.failing.includes(testId)) return { state: "passed", runId };
+    if (phase !== "testing") return { state: "failed", runId };
+    return { state: read?.state ?? "working", runId };
+  };
+
+  const failedTitle = phase === "failed" || phase === "overriding";
+  const title = failedTitle ? t("migrate_generation.tests_title") : t("migrate_generation.progress_title", { version });
+
+  return (
+    <section aria-labelledby={`${id}-title`} className="grid gap-3 rounded-lg border border-border bg-surface p-4 text-sm" data-testid="migration-progress" data-phase={phase}>
+      <h3 id={`${id}-title`} className="text-base font-semibold">
+        {title}
+      </h3>
+      <p id={migrationNoteId(target)} className="sr-only">
+        {t("migrate_generation.in_progress", { version })}
+      </p>
+      {phase === "checking" && <p className="text-fg-muted">{t("migrate_generation.checking", { version })}</p>}
+      {phase === "testing" && <p>{t("migrate_generation.testing")}</p>}
+      {failedTitle && <p>{t("migrate_generation.tests_body")}</p>}
+      {testsShown && ids.length > 0 && (
+        <ul className="grid divide-y divide-border" aria-label={t("migrate_generation.tests_list")} data-testid="migration-tests">
+          {ids.map((testId) => {
+            const name = names.data?.get(testId) ?? testId;
+            const line = lineOf(testId);
+            return (
+              <li key={testId} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 first:pt-0 last:pb-0" data-testid="migration-test">
+                <span className="min-w-0 flex-1 break-words font-medium">{name}</span>
+                <TestState state={line.state} />
+                {line.runId && (
+                  <Link href={`/runs/${encodeURIComponent(line.runId)}`} className="text-accent underline-offset-4 hover:underline">
+                    {t("migrate_generation.view_run")}
+                    <span className="sr-only">: {name}</span>
+                  </Link>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {phase === "made" && <p>{t("migrate_generation.done", { version: state.made, source: version })}</p>}
+      {phase === "missing" && state.missing && (
+        <div className="grid gap-1 rounded-md border border-danger px-3 py-2">
+          <p className="font-medium text-danger">{t("migrate_generation.missing_title")}</p>
+          <ul className="grid list-disc gap-1 pl-5" aria-label={t("migrate_generation.missing_title")}>
+            {state.missing.map((gap, n) => (
+              <li key={`${gap.kind}:${gap.name}:${n}`}>
+                {t(`migrate_generation.missing.${KINDS.has(gap.kind) ? gap.kind : "other"}`, { name: gap.name })}
+                {gap.detail && <span className="block text-xs text-fg-muted">{gap.detail}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {state.error && <ApiErrorMessage error={state.error} />}
+      {outcomes.isError && <ApiErrorMessage error={asErrorBody(outcomes.error)} />}
+      {failedTitle && (
+        <form
+          className="grid gap-3"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            setTried(true);
+            if (!noReason && !busy) overrideMigration(target, reason.trim());
+          }}
+        >
+          <Field
+            label={t("migrate_generation.override_reason")}
+            description={t("migrate_generation.override_reason_hint")}
+            error={tried && noReason ? t("migrate_generation.override_reason_required") : undefined}
+          >
+            {(p) => <Textarea {...p} rows={3} maxLength={OVERRIDE_REASON_MAX} required value={reason} onChange={(e) => setReason(e.target.value)} />}
+          </Field>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" variant="danger" size="sm" disabled={busy}>
+              <ArrowUpCircle aria-hidden />
+              {t("migrate_generation.move_anyway")}
+            </Button>
+            <Button type="button" variant="secondary" size="sm" onClick={() => dismissMigration(target)} disabled={busy}>
+              {t("ds.cancel")}
+            </Button>
+          </div>
+        </form>
+      )}
+      {phase === "testing" && (
+        <div className="grid gap-1">
+          <Button variant="secondary" size="sm" className="justify-self-start" aria-describedby={`${id}-stop`} onClick={() => dismissMigration(target)}>
+            {t("migrate_generation.stop_waiting")}
+          </Button>
+          <p id={`${id}-stop`} className="text-xs text-fg-muted">
+            {t("migrate_generation.stop_waiting_hint")}
+          </p>
+        </div>
+      )}
+      {(phase === "made" || phase === "missing" || phase === "error") && (
+        <div className="flex flex-wrap gap-2">
+          {phase === "error" && (
+            <Button size="sm" variant="secondary" onClick={() => retryMigration(target)}>
+              {t("migrate_generation.try_again")}
+            </Button>
+          )}
+          <Button size="sm" variant="secondary" onClick={() => dismissMigration(target)}>
+            {t("ds.close")}
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** The tests to list: every test the target has, else those the service named. */
+function lineIds(state: MigrationState, names: ReadonlyMap<string, string> | undefined): string[] {
+  const known = names ? [...names.keys()] : [];
+  return [...known, ...state.failing.filter((id) => !names?.has(id))];
+}
+
+function TestState({ state }: { state: MigrationTestLine["state"] }) {
+  const t = useT();
+  if (state === "working")
+    return (
+      <Badge icon={LoaderCircle} className="[&_[data-icon]]:motion-safe:animate-spin">
+        {t("migrate_generation.test_working")}
+      </Badge>
+    );
+  return state === "passed" ? (
+    <Badge tone="ok" icon={CheckCircle2}>
+      {t("migrate_generation.test_passed")}
+    </Badge>
+  ) : (
+    <Badge tone="danger" icon={XCircle}>
+      {t("migrate_generation.test_failed")}
+    </Badge>
+  );
+}

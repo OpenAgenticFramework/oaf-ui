@@ -9,7 +9,9 @@
  *
  * Any version can also be moved to the current release (`migrateWorkflowGeneration`,
  * OpenAgenticFramework#35) by a role with the publish action: a new version is made from it and
- * becomes live, and it keeps running unchanged.
+ * becomes live, and it keeps running unchanged. The dialog only asks; the move is followed above the
+ * list (`MigrationProgress`, oaf-ui#126): the tests on the new version, one line per test with its
+ * state and its run, and the reason to go ahead when some fail.
  *
  * Below 600 px (`MOBILE_QUERY`) the versions are stacked rows rather than a table (oaf-ui#107): one
  * row per version with its actions under it, so no button is cut off on a phone. Only one of the two
@@ -27,7 +29,9 @@ import { useT } from "../../i18n";
 import { useMemberNames } from "../m06/catalogue";
 import { LiveBadge, LiveVersionAction } from "../shared/LiveVersion";
 import { MigrateVersionAction } from "../shared/MigrateVersionAction";
-import type { MigrateOutcome } from "../shared/MigrateGeneration";
+import type { MigrateOutcome } from "../shared/migrationOutcome";
+import { MigrationProgress } from "../shared/MigrationProgress";
+import type { MigrationTestLine } from "../shared/migrationStore";
 import { PagerControls, usePager } from "../shared/Pager";
 import { WORKFLOW_PUBLISH, workflowKey, workflowVersionsKey, type Workflow } from "./workflows";
 
@@ -73,6 +77,23 @@ export function WorkflowVersions({ workflow, list = false }: { workflow: Pick<Wo
     if (!data) return { refused: asErrorBody(error) };
     return { version: data.version };
   };
+  /** The workflow's test names, read when a move to the current release is asked or followed. */
+  const testNames = async (): Promise<ReadonlyMap<string, string>> => {
+    const { data, error } = await client.GET("/v1/workflows/{workflow_id}/tests", { params: { path: { workflow_id: workflow.id }, query: { limit: 200 } } });
+    if (!data) throw error;
+    return new Map(data.items.map((test) => [test.id, test.name]));
+  };
+  /** Each test's outcome on the move's candidate test snapshot; newest first, so the first one counts. */
+  const migrationResults = async (snapshotId: string): Promise<ReadonlyMap<string, MigrationTestLine>> => {
+    const { data, error } = await client.GET("/v1/workflows/{workflow_id}/tests/results", { params: { path: { workflow_id: workflow.id }, query: { limit: 200 } } });
+    if (!data) throw error;
+    const lines = new Map<string, MigrationTestLine>();
+    for (const result of data.items) {
+      if (result.test_snapshot_id !== snapshotId || lines.has(result.test_id)) continue;
+      lines.set(result.test_id, { state: result.passed ? "passed" : "failed", runId: result.run_id });
+    }
+    return lines;
+  };
   const afterMigrate = () => {
     void queryClient.invalidateQueries({ queryKey: workflowVersionsKey(workflow.id) });
     void queryClient.invalidateQueries({ queryKey: workflowKey(workflow.id) });
@@ -86,7 +107,15 @@ export function WorkflowVersions({ workflow, list = false }: { workflow: Pick<Wo
   const actionsOf = (version: number) => (
     <div className="flex flex-wrap items-start gap-2">
       {mayRollBack && <LiveVersionAction version={version} isLive={version === live} rollback={rollback} />}
-      {mayPublish && <MigrateVersionAction version={version} migrate={(reason) => migrate(version, reason)} onClosed={afterMigrate} />}
+      {mayPublish && (
+        <MigrateVersionAction
+          target={`workflow:${workflow.id}`}
+          version={version}
+          migrate={(reason) => migrate(version, reason)}
+          testNames={testNames}
+          onMade={afterMigrate}
+        />
+      )}
     </div>
   );
 
@@ -95,6 +124,7 @@ export function WorkflowVersions({ workflow, list = false }: { workflow: Pick<Wo
       <h2 id={`${id}-versions`} className="text-base font-semibold">
         {t("versions.title")}
       </h2>
+      <MigrationProgress target={`workflow:${workflow.id}`} testNames={testNames} results={migrationResults} />
       {versions.isError && <ApiErrorMessage error={asErrorBody(versions.error)} />}
       {items && items.length === 0 && <p className="text-sm text-fg-muted">{t("versions.none")}</p>}
       {items && items.length > 0 && phone && (

@@ -2,8 +2,23 @@
   "en": {
     "migrate_generation": {
       "title": "Move version {version} to the current release?",
-      "body": "This makes a new version from version {version} that uses the engine and platform tools of the release this server runs now. It becomes the live version. Version {version} is not changed and keeps running for anything that still uses it. If something it uses is not in the current release, nothing is made and you see what is missing.",
+      "body": "This makes a new version from version {version} that uses the engine and platform tools of the release this server runs now. It becomes the live version. Version {version} is not changed and keeps running for anything that still uses it. If something it uses is not in the current release, nothing is made and Versions says what is missing.",
+      "tests_will_check": "Before it is made, these tests run on the new version. It is made only if they all pass, and you follow them in Versions:",
+      "tests_none": "It has no tests, so it is made as soon as you confirm.",
+      "tests_unknown": "If it has tests, they run on the new version first, and it is made only if they all pass. You follow them in Versions.",
+      "tests_reading": "Reading its tests…",
+      "tests_more": "and {count} more",
       "confirm": "Move to the current release",
+      "progress_title": "Moving version {version} to the current release",
+      "checking": "Checking what version {version} uses in the current release…",
+      "testing": "The tests are running on the new version. It is made and goes live once they all pass. This list updates by itself.",
+      "stop_waiting": "Stop waiting",
+      "stop_waiting_hint": "The tests already started finish anyway; nothing is made until someone moves this version again.",
+      "tests_list": "Tests on the current release",
+      "test_working": "Working",
+      "test_passed": "Passed",
+      "test_failed": "Failed",
+      "view_run": "View the run",
       "done": "Version {version} was made from version {source} on the current release. It is live now.",
       "missing_title": "Nothing was made. These are missing in the current release:",
       "missing": {
@@ -15,14 +30,17 @@
         "other": "{name} is missing in this release."
       },
       "tests_title": "The tests did not pass on the current release",
-      "tests_body": "The tests ran against the new version and some failed, so nothing was made. You can still make it, with a reason that is kept with the version.",
-      "failing_tests": "Failing tests",
+      "tests_body": "Some tests failed on the new version, so nothing was made. You can still make it, with a reason that is kept with the version.",
       "move_anyway": "Move anyway",
       "override_reason": "Why move anyway?",
       "override_reason_hint": "Required. It is kept in the audit log with the failing tests.",
       "override_reason_required": "Give a reason to move anyway.",
-      "tests_running": "The tests are running on the current release. Try again in a minute to see if they passed.",
-      "try_again": "Try again"
+      "try_again": "Try again",
+      "in_progress": "Version {version} is moving to the current release; see above.",
+      "announce_testing": "Version {version}: the tests are running on the current release.",
+      "announce_failed": "Version {version}: some tests failed on the current release. Nothing was made.",
+      "announce_missing": "Version {version}: nothing was made, something it uses is missing in the current release.",
+      "announce_error": "Version {version} could not be moved."
     },
     "errors": {
       "agent": {
@@ -36,8 +54,23 @@
   "es": {
     "migrate_generation": {
       "title": "¿Pasar la versión {version} a la versión actual de la plataforma?",
-      "body": "Esto crea una versión nueva a partir de la versión {version}, con el motor y las herramientas de la plataforma que este servidor usa ahora. La nueva pasa a ser la versión activa. La versión {version} no cambia y sigue funcionando para todo lo que todavía la usa. Si algo que usa no está en la versión actual, no se crea nada y ves lo que falta.",
+      "body": "Esto crea una versión nueva a partir de la versión {version}, con el motor y las herramientas de la plataforma que este servidor usa ahora. La nueva pasa a ser la versión activa. La versión {version} no cambia y sigue funcionando para todo lo que todavía la usa. Si algo que usa no está en la versión actual, no se crea nada y Versiones dice lo que falta.",
+      "tests_will_check": "Antes de crearla, estas pruebas se ejecutan con la versión nueva. Se crea solo si todas pasan, y las sigues en Versiones:",
+      "tests_none": "No tiene pruebas, así que se crea en cuanto confirmes.",
+      "tests_unknown": "Si tiene pruebas, primero se ejecutan con la versión nueva, y se crea solo si todas pasan. Las sigues en Versiones.",
+      "tests_reading": "Leyendo sus pruebas…",
+      "tests_more": "y {count} más",
       "confirm": "Pasar a la versión actual",
+      "progress_title": "Pasando la versión {version} a la versión actual de la plataforma",
+      "checking": "Revisando lo que usa la versión {version} en la versión actual…",
+      "testing": "Las pruebas se están ejecutando con la versión nueva. Se crea y pasa a estar activa cuando todas pasen. Esta lista se actualiza sola.",
+      "stop_waiting": "Dejar de esperar",
+      "stop_waiting_hint": "Las pruebas ya iniciadas terminan igual; no se crea nada hasta que alguien vuelva a pasar esta versión.",
+      "tests_list": "Pruebas en la versión actual",
+      "test_working": "Trabajando",
+      "test_passed": "Pasó",
+      "test_failed": "Falló",
+      "view_run": "Ver la ejecución",
       "done": "La versión {version} se creó a partir de la versión {source} en la versión actual de la plataforma. Ya está activa.",
       "missing_title": "No se creó nada. Esto falta en la versión actual:",
       "missing": {
@@ -49,14 +82,17 @@
         "other": "{name} falta en esta versión."
       },
       "tests_title": "Las pruebas no pasaron en la versión actual",
-      "tests_body": "Las pruebas se ejecutaron con la versión nueva y algunas fallaron, así que no se creó nada. Aún puedes crearla, con un motivo que se guarda con la versión.",
-      "failing_tests": "Pruebas que fallan",
+      "tests_body": "Algunas pruebas fallaron con la versión nueva, así que no se creó nada. Aún puedes crearla, con un motivo que se guarda con la versión.",
       "move_anyway": "Pasar de todos modos",
       "override_reason": "¿Por qué pasar de todos modos?",
       "override_reason_hint": "Obligatorio. Se guarda en el registro de auditoría con las pruebas que fallan.",
       "override_reason_required": "Indica un motivo para pasar de todos modos.",
-      "tests_running": "Las pruebas se están ejecutando en la versión actual. Vuelve a intentarlo en un minuto para ver si pasaron.",
-      "try_again": "Intentar de nuevo"
+      "try_again": "Intentar de nuevo",
+      "in_progress": "La versión {version} se está pasando a la versión actual; mira arriba.",
+      "announce_testing": "Versión {version}: las pruebas se están ejecutando en la versión actual.",
+      "announce_failed": "Versión {version}: algunas pruebas fallaron en la versión actual. No se creó nada.",
+      "announce_missing": "Versión {version}: no se creó nada, falta algo que usa en la versión actual.",
+      "announce_error": "No se pudo pasar la versión {version}."
     },
     "errors": {
       "agent": {
