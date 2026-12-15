@@ -155,9 +155,12 @@ function Progress({
                 <span className="min-w-0 flex-1 break-words font-medium">{name}</span>
                 <TestState state={line.state} />
                 {line.runId && (
-                  <Link href={`/runs/${encodeURIComponent(line.runId)}`} className="text-accent underline-offset-4 hover:underline">
+                  <Link
+                    href={`/runs/${encodeURIComponent(line.runId)}`}
+                    aria-label={`${t("migrate_generation.view_run")}: ${name}`}
+                    className="text-accent underline-offset-4 hover:underline"
+                  >
                     {t("migrate_generation.view_run")}
-                    <span className="sr-only">: {name}</span>
                   </Link>
                 )}
               </li>
