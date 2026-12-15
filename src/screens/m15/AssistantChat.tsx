@@ -363,7 +363,9 @@ function History({ scroll, count, children }: { scroll: boolean; count: number; 
   const t = useT();
   if (!scroll) return <>{children}</>;
   return (
-    <StickyScroll count={count} label={t("assistant.chat.messages_scroll")} newLabel={t("assistant.chat.new_messages")}>
+    // The conversation keeps some height of its own (oaf-ui#134): a request docked above the box scrolls
+    // inside its dock rather than squeezing the conversation to nothing on a short window.
+    <StickyScroll className="min-h-32" count={count} label={t("assistant.chat.messages_scroll")} newLabel={t("assistant.chat.new_messages")}>
       <div className="grid grid-cols-1 gap-3 pr-1">{children}</div>
     </StickyScroll>
   );

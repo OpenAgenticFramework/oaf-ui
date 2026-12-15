@@ -3,24 +3,12 @@
 
 /**
  * **What both builders' panels show the same way** (oaf-ui#101 for the agent, #120 for the workflow): the
- * last-step line at the top of Assistant, which opens Steps, and the requests in the conversation with the
- * way out the held box needs said beside them.
+ * last-step line at the top of Assistant, which opens Steps. The requests are docked above the box by each
+ * builder (oaf-ui#134), with `WaitingForYou` in the conversation.
  */
 import { CircleCheck, ChevronRight } from "lucide-react";
-import type { ReactNode } from "react";
 import { useT } from "../../i18n";
 import { groupLines, lineLabel, withoutCardlessAsks, type LogLine } from "./BuilderLog";
-
-/** The cards in the conversation, with the way out the held box needs said beside them (#779). */
-export function WaitingInline({ children }: { children: ReactNode }) {
-  const t = useT();
-  return (
-    <div className="grid gap-2">
-      {children}
-      <p className="text-sm text-fg-muted">{t("waiting_for_you.hint")}</p>
-    </div>
-  );
-}
 
 /**
  * The last step the assistant did, in one line (proposal §3.5): it opens the Steps tab, the one place every

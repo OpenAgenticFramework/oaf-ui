@@ -76,7 +76,7 @@ export function ApprovalCard({
   gate?: { reason: "last_test_failed" | "no_passing_test"; runId?: string } | null;
   /** The person's own publish with a reason; offered only with `gate`. */
   onPublishAnyway?(reason: string): Promise<number | null | void>;
-  /** Approve and Reject stay at the bottom of a scrolling dock (the builder's card pinned above the box on a phone). */
+  /** Approve and Reject stay at the bottom of a scrolling dock (the builders' cards docked above the box). */
   stickyActions?: boolean;
   /** What it would let the workflow do outside the draft, one line each ("Will be able to…"). */
   effects?: readonly string[];
