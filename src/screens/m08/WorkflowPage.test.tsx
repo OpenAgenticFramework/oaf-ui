@@ -214,6 +214,9 @@ test("paused: every live trigger off shows Paused in the head, a ribbon flag, an
   await heading("Order sync");
   expect(await screen.findByTestId("paused-badge")).toHaveTextContent("Paused");
   const notice = await screen.findByTestId("paused-notice");
+  // In the warning tone, as the Paused badge (oaf-ui#134).
+  expect(notice).toHaveAttribute("data-tone", "warning");
+  expect(notice).toHaveTextContent("Triggers are paused");
   await user.click(screen.getByRole("button", { name: "More actions" }));
   expect(await screen.findByRole("menuitem", { name: /Start triggers/ })).toBeVisible();
   await user.keyboard("{Escape}");

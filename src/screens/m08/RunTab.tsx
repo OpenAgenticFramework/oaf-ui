@@ -37,6 +37,7 @@ import type { WorkflowGraph, WorkflowNode } from "../../ds/canvas/graph";
 import { indexKinds, kindOf, type NodeKind } from "../../ds/canvas/nodeKinds";
 import type { RunNodeState } from "../../ds/patterns/StatusBadge";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Banner } from "../../ds/patterns/Banner";
 import { SchemaForm } from "../../ds/patterns/SchemaForm";
 import { fieldsOf, initialValues, readValues, type FieldProblem, type FieldValues, type JsonSchema } from "../../ds/patterns/schemaFormModel";
 import { useT } from "../../i18n";
@@ -506,22 +507,29 @@ function RunCard({
   );
 }
 
-/** The notice in Run while the triggers are paused (proposal section 4.8 "Pausado"), with Start triggers. */
+/**
+ * The notice in Run while the triggers are paused (proposal section 4.8 "Pausado"), with Start triggers. In
+ * the warning tone (oaf-ui#134), as the head's Paused badge and the ribbon's flag: nothing starts it until
+ * its triggers are started again. Pause stays its icon, beside the title.
+ */
 export function PausedNotice({ onStart, busy, canStart }: { onStart(): void; busy: boolean; canStart: boolean }) {
   const t = useT();
   return (
-    <section role="status" className="grid gap-2 rounded-md border border-status-waiting_for_person bg-status-waiting_for_person-bg p-3 text-sm text-status-waiting_for_person-fg" data-testid="paused-notice">
-      <p className="flex items-center gap-2 font-semibold">
-        <Pause aria-hidden className="size-4" />
-        {t("workflowCanvas.run.paused_title")}
-      </p>
+    <Banner
+      tone="warning"
+      icon={Pause}
+      data-testid="paused-notice"
+      title={t("workflowCanvas.run.paused_title")}
+      actions={
+        canStart && (
+          <Button size="sm" variant="secondary" onClick={onStart} disabled={busy}>
+            <Play aria-hidden />
+            {t("workflowCanvas.run.start_triggers")}
+          </Button>
+        )
+      }
+    >
       <p>{t("workflowCanvas.run.paused_body")}</p>
-      {canStart && (
-        <Button size="sm" variant="secondary" className="w-fit" onClick={onStart} disabled={busy}>
-          <Play aria-hidden />
-          {t("workflowCanvas.run.start_triggers")}
-        </Button>
-      )}
-    </section>
+    </Banner>
   );
 }
