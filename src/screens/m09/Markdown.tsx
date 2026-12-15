@@ -1,0 +1,269 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * **A run's answer as markdown** (oaf-ui#116, proposal v1 section 4.4): headings, paragraphs, lists,
+ * tables, quotes, code, emphasis and links, drawn as React elements.
+ *
+ * - **Never markup.** The text is an agent's, and through it whatever the agent read: it is split into
+ *   blocks and inline runs here and every piece reaches the page as a text node. No `innerHTML`, no
+ *   HTML passthrough: `<b>x</b>` in an answer reads as those characters.
+ * - **A link is a link only when it is `http(s)`** (`safeHttpUrl`), opened away from this page with
+ *   `noopener noreferrer`; anything else (`javascript:`, `data:`, a relative path) is its text.
+ * - **Headings start at h3**: the page owns h1 (what ran) and h2 (Answer, Steps), so an answer's `#`
+ *   sits under the Answer heading instead of competing with the page's own.
+ * - It is a subset on purpose (no HTML blocks, footnotes or reference links); what it does not know
+ *   stays readable as text. No dependency ships one in this build, and the page loads lazily, so it
+ *   costs the first load nothing.
+ */
+import type { ReactNode } from "react";
+import { safeHttpUrl } from "./events";
+
+type Block =
+  | { kind: "heading"; level: number; text: string }
+  | { kind: "paragraph"; text: string }
+  | { kind: "code"; text: string }
+  | { kind: "quote"; blocks: Block[] }
+  | { kind: "list"; ordered: boolean; start: number; items: Block[][] }
+  | { kind: "table"; head: string[]; rows: string[][] }
+  | { kind: "rule" };
+
+const FENCE = /^\s{0,3}(```|~~~)/;
+const HEADING = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
+const RULE = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/;
+const QUOTE = /^\s{0,3}>\s?/;
+const ITEM = /^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/;
+const TABLE_SEPARATOR = /^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?\s*$/;
+
+function cells(line: string): string[] {
+  let row = line.trim();
+  if (row.startsWith("|")) row = row.slice(1);
+  if (row.endsWith("|") && !row.endsWith("\\|")) row = row.slice(0, -1);
+  return row.split(/(?<!\\)\|/).map((cell) => cell.trim().replace(/\\\|/g, "|"));
+}
+
+function startsBlock(line: string, next: string | undefined): boolean {
+  return FENCE.test(line) || HEADING.test(line) || RULE.test(line) || QUOTE.test(line) || ITEM.test(line) || (line.includes("|") && next !== undefined && TABLE_SEPARATOR.test(next));
+}
+
+/** The blocks of `source`, read line by line. */
+export function parseBlocks(source: string): Block[] {
+  const lines = source.replace(/\r\n?/g, "\n").split("\n");
+  const blocks: Block[] = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (line.trim() === "") {
+      i += 1;
+      continue;
+    }
+    const fence = FENCE.exec(line);
+    if (fence) {
+      const body: string[] = [];
+      i += 1;
+      while (i < lines.length && !lines[i].trimStart().startsWith(fence[1])) body.push(lines[i++]);
+      i += 1;
+      blocks.push({ kind: "code", text: body.join("\n") });
+      continue;
+    }
+    const heading = HEADING.exec(line);
+    if (heading) {
+      blocks.push({ kind: "heading", level: heading[1].length, text: heading[2] });
+      i += 1;
+      continue;
+    }
+    if (RULE.test(line)) {
+      blocks.push({ kind: "rule" });
+      i += 1;
+      continue;
+    }
+    if (QUOTE.test(line)) {
+      const body: string[] = [];
+      while (i < lines.length && lines[i].trim() !== "" && (QUOTE.test(lines[i]) || !startsBlock(lines[i], lines[i + 1]))) body.push(lines[i++].replace(QUOTE, ""));
+      blocks.push({ kind: "quote", blocks: parseBlocks(body.join("\n")) });
+      continue;
+    }
+    if (line.includes("|") && i + 1 < lines.length && TABLE_SEPARATOR.test(lines[i + 1])) {
+      const head = cells(line);
+      const rows: string[][] = [];
+      i += 2;
+      while (i < lines.length && lines[i].trim() !== "" && lines[i].includes("|")) rows.push(cells(lines[i++]));
+      blocks.push({ kind: "table", head, rows });
+      continue;
+    }
+    const item = ITEM.exec(line);
+    if (item) {
+      const indent = item[1].length;
+      const ordered = /\d/.test(item[2]);
+      const start = ordered ? Number.parseInt(item[2], 10) : 1;
+      const items: string[][] = [];
+      while (i < lines.length) {
+        const current = ITEM.exec(lines[i]);
+        if (current && current[1].length <= indent + 1 && /\d/.test(current[2]) === ordered) {
+          items.push([current[3]]);
+          i += 1;
+          continue;
+        }
+        if (current && current[1].length <= indent + 1) break;
+        // A blank line ends the list unless the next line is still indented under the item.
+        if (lines[i].trim() === "") {
+          const next = lines[i + 1];
+          if (next !== undefined && (/^\s{2,}\S/.test(next) || (ITEM.exec(next)?.[1].length ?? -1) > indent + 1)) {
+            items.at(-1)!.push("");
+            i += 1;
+            continue;
+          }
+          if (next !== undefined && ITEM.exec(next) && ITEM.exec(next)![1].length <= indent + 1 && /\d/.test(ITEM.exec(next)![2]) === ordered) {
+            i += 1;
+            continue;
+          }
+          break;
+        }
+        if (/^\s{2,}/.test(lines[i]) || !startsBlock(lines[i], lines[i + 1])) {
+          items.at(-1)!.push(lines[i].replace(new RegExp(`^\\s{0,${indent + 4}}`), ""));
+          i += 1;
+          continue;
+        }
+        break;
+      }
+      blocks.push({ kind: "list", ordered, start, items: items.map((body) => parseBlocks(body.join("\n"))) });
+      continue;
+    }
+    const body: string[] = [];
+    while (i < lines.length && lines[i].trim() !== "" && (body.length === 0 || !startsBlock(lines[i], lines[i + 1]))) body.push(lines[i++]);
+    blocks.push({ kind: "paragraph", text: body.join("\n") });
+  }
+  return blocks;
+}
+
+const INLINE = /(`+)([\s\S]*?[^`])\1(?!`)|\*\*([\s\S]+?)\*\*|__([\s\S]+?)__|\*([^\s*][\s\S]*?)\*|(?<![\w])_([^\s_][\s\S]*?)_(?![\w])|~~([\s\S]+?)~~|\[([^\]]+)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])|( {2,}|\\)\n/;
+
+/** `text`'s inline runs as React nodes: code, strong, emphasis, strike, links and hard breaks. */
+export function inline(text: string, key = "i"): ReactNode[] {
+  const out: ReactNode[] = [];
+  let rest = text;
+  let n = 0;
+  while (rest.length > 0) {
+    const match = INLINE.exec(rest);
+    if (!match) {
+      out.push(rest);
+      break;
+    }
+    if (match.index > 0) out.push(rest.slice(0, match.index));
+    const k = `${key}.${n++}`;
+    const [whole, , code, strong1, strong2, em1, em2, strike, label, href, bare] = match;
+    if (code !== undefined) out.push(<code key={k} className="rounded-sm bg-surface-muted px-1 py-0.5 font-mono text-[0.85em]">{code.trim()}</code>);
+    else if (strong1 !== undefined || strong2 !== undefined) out.push(<strong key={k} className="font-semibold">{inline(strong1 ?? strong2, k)}</strong>);
+    else if (em1 !== undefined || em2 !== undefined) out.push(<em key={k}>{inline(em1 ?? em2, k)}</em>);
+    else if (strike !== undefined) out.push(<s key={k}>{inline(strike, k)}</s>);
+    else if (label !== undefined) out.push(<Anchor key={k} href={href}>{inline(label, k)}</Anchor>);
+    else if (bare !== undefined) out.push(<Anchor key={k} href={bare}>{bare}</Anchor>);
+    else out.push(<br key={k} />);
+    rest = rest.slice(match.index + whole.length);
+  }
+  return out;
+}
+
+function Anchor({ href, children }: { href: string; children: ReactNode }) {
+  const safe = safeHttpUrl(href);
+  if (safe === null) return <>{children}</>;
+  return (
+    <a href={safe} target="_blank" rel="noopener noreferrer" className="font-medium text-accent underline underline-offset-4">
+      {children}
+    </a>
+  );
+}
+
+const HEADING_CLASS = ["", "text-lg font-semibold", "text-base font-semibold", "text-base font-semibold", "text-sm font-semibold", "text-sm font-semibold", "text-sm font-semibold"];
+
+function BlockView({ block, id }: { block: Block; id: string }): ReactNode {
+  switch (block.kind) {
+    case "heading": {
+      // The page's h1 and h2 are its own: an answer's headings start at h3.
+      const level = Math.min(6, block.level + 2) as 3 | 4 | 5 | 6;
+      const Tag = `h${level}` as const;
+      return <Tag className={`${HEADING_CLASS[block.level]} text-fg`}>{inline(block.text, id)}</Tag>;
+    }
+    case "paragraph":
+      return <p>{inline(block.text, id)}</p>;
+    case "code":
+      return (
+        <pre className="overflow-x-auto rounded-md border border-border bg-surface-muted p-3 font-mono text-xs">
+          <code>{block.text}</code>
+        </pre>
+      );
+    case "quote":
+      return (
+        <blockquote className="grid gap-2 border-l-2 border-border pl-3 text-fg-muted">
+          <Blocks blocks={block.blocks} id={id} />
+        </blockquote>
+      );
+    case "list": {
+      const items = block.items.map((item, n) => (
+        <li key={n} className="grid gap-1 pl-1">
+          <Blocks blocks={item} id={`${id}.${n}`} />
+        </li>
+      ));
+      return block.ordered ? (
+        <ol start={block.start === 1 ? undefined : block.start} className="grid list-decimal gap-1 pl-6">
+          {items}
+        </ol>
+      ) : (
+        <ul className="grid list-disc gap-1 pl-6">{items}</ul>
+      );
+    }
+    case "table":
+      return (
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left">
+            <thead>
+              <tr>
+                {block.head.map((cell, n) => (
+                  <th key={n} scope="col" className="border-b border-border px-2 py-1.5 font-semibold">
+                    {inline(cell, `${id}.h${n}`)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {block.rows.map((row, r) => (
+                <tr key={r}>
+                  {block.head.map((_, n) => (
+                    <td key={n} className="border-b border-border px-2 py-1.5 align-top">
+                      {inline(row[n] ?? "", `${id}.${r}.${n}`)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+    case "rule":
+      return <hr className="border-border" />;
+  }
+}
+
+function Blocks({ blocks, id }: { blocks: Block[]; id: string }) {
+  // A list item of one paragraph reads as its text, without a paragraph's spacing around it.
+  if (blocks.length === 1 && blocks[0].kind === "paragraph") return <>{inline(blocks[0].text, id)}</>;
+  return (
+    <>
+      {blocks.map((block, n) => (
+        <BlockView key={n} block={block} id={`${id}.${n}`} />
+      ))}
+    </>
+  );
+}
+
+/** `source` drawn as markdown, as text nodes only. */
+export function Markdown({ source }: { source: string }) {
+  const blocks = parseBlocks(source);
+  return (
+    <div data-testid="run-answer-markdown" className="grid min-w-0 gap-3 text-sm leading-relaxed break-words text-fg">
+      {blocks.map((block, n) => (
+        <BlockView key={n} block={block} id={`b${n}`} />
+      ))}
+    </div>
+  );
+}
