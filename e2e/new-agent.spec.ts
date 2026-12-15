@@ -67,7 +67,7 @@ test("blank creates the draft on the workspace's default model and opens it on E
   expect(await page.evaluate(() => (window as unknown as { __oafAgentModel(name: string): unknown }).__oafAgentModel("Invoice reader"))).toMatchObject({ model_name: "model-1" });
 });
 
-test("from a template: one that needs a name is made here, one that asks for more opens its form with the name", async ({ page }) => {
+test("from a template: only agent templates are listed, and one that needs a name is made here", async ({ page }) => {
   await visit(page, "/agents", "&theme=light");
   await page.locator("#main").getByRole("button", { name: "New agent" }).click();
   await modal(page).getByRole("radio", { name: "From a template" }).check();
@@ -78,13 +78,12 @@ test("from a template: one that needs a name is made here, one that asks for mor
   await expect(page).toHaveURL(/\/agents\/agt_\d+\?tab=edit$/);
   await expect(page.getByRole("heading", { level: 1, name: "Policy answers" })).toBeVisible();
 
+  // A workflow template belongs to New workflow (mockup new-agent.html).
   await openFromDrawer(page);
   await modal(page).getByRole("radio", { name: "From a template" }).check();
-  await nameBox(page).fill("Morning issue");
-  await modal(page).getByRole("group", { name: "Template" }).getByRole("radio", { name: "Newsletter" }).check();
-  await modal(page).getByRole("button", { name: "Continue to the template" }).click();
-  await expect(page).toHaveURL(/\/templates\/newsletter\?name=Morning%20issue$/);
-  await expect(page.locator("#main").getByRole("textbox", { name: "Name" })).toHaveValue("Morning issue");
+  const listed = modal(page).getByRole("group", { name: "Template" });
+  await expect(listed.getByRole("radio", { name: "Answers from my documents" })).toBeVisible();
+  await expect(listed.getByRole("radio")).toHaveCount(1);
 });
 
 test("copy an agent copies a draft too, under the name given", async ({ page }) => {

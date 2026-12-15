@@ -136,16 +136,23 @@ test("From a template that needs only a name creates the agent here and opens it
   expect(window.location.search).toBe("?tab=edit");
 });
 
-test("From a template that asks for more goes to its form with the name filled in", async () => {
+test("From a template lists only agent templates; one that asks for more goes to its form with the name filled in", async () => {
   const fake = new FakeApi();
+  const [, documents] = fake.starters.items;
+  const folder = { name: "folder", kind: "text" as const, label: { en: "Folder", es: "Carpeta" }, required: true, connection_kinds: [] };
+  fake.starters.items = [...fake.starters.items, { ...documents, slug: "answers-from-a-folder", title: { en: "Answers from a folder", es: "Respuestas de una carpeta" }, fields: [...documents.fields, folder] }];
   const { dialog, user } = await open(fake, { initialWay: "template" });
   await user.type(nameBox(dialog), "Morning issue");
-  await user.click(await within(dialog).findByRole("radio", { name: "Newsletter" }));
+  const templates = within(dialog).getByRole("group", { name: "Template" });
+  await user.click(await within(templates).findByRole("radio", { name: "Answers from a folder" }));
+  // A workflow template belongs to New workflow.
+  expect(within(templates).queryByRole("radio", { name: "Newsletter" })).toBeNull();
+  expect(within(templates).queryByRole("radio", { name: "Lead finder" })).toBeNull();
   expect(within(dialog).getByText(/Its form opens with the name filled in/)).toBeVisible();
   await user.click(within(dialog).getByRole("button", { name: "Continue to the template" }));
-  expect(window.location.pathname).toBe("/templates/newsletter");
+  expect(window.location.pathname).toBe("/templates/answers-from-a-folder");
   expect(new URLSearchParams(window.location.search).get("name")).toBe("Morning issue");
-  expect(fake.requestsTo("/v1/starters/newsletter/use", "POST")).toEqual([]);
+  expect(fake.requestsTo("/v1/starters/answers-from-a-folder/use", "POST")).toEqual([]);
 });
 
 test("Copy an agent copies a draft too, under the name given, and opens the copy", async () => {

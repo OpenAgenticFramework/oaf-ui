@@ -19,7 +19,8 @@
  * - **Blank**: `createAgent` with the name; the service gives a new draft the workspace's default model
  *   (`new_agent_model`, else the assistant's). A description is written as its purpose, with the ETag
  *   the create answered (the creator holds the draft's edit lock). Lands on the agent page, on Edit.
- * - **From a template**: the templates, inline. One that makes an agent and asks only for its name is
+ * - **From a template**: the agent templates, inline (a workflow template belongs to New workflow, as
+ *   in mockup `new-agent.html`). One that asks only for its name is
  *   made here (`useStarter`) and lands on that agent; any other opens its form at `/templates/<slug>`
  *   with the name filled in.
  * - **Copy an agent**: any agent this person can read, drafts included (`copyAgent` copies the draft's
@@ -419,6 +420,8 @@ function TemplateChoice({
   const t = useT();
   const { i18n } = useTranslation();
   const starters = useQuery(startersQuery(useApi()));
+  // Only the templates that make an agent: a workflow template belongs to New workflow.
+  const agents = starters.data?.filter((s) => s.kind === "agent");
   const ids = useId();
   // A template checked when the modal opened (Templates' "Use") is scrolled into the list's view.
   const list = useRef<HTMLDivElement>(null);
@@ -431,10 +434,10 @@ function TemplateChoice({
       <legend className="mb-1.5 text-sm font-medium text-fg">{t("agents.new_agent.templates")}</legend>
       {starters.isError && <ApiErrorMessage error={asErrorBody(starters.error)} />}
       {starters.isPending && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
-      {starters.data?.length === 0 && <p className="text-sm text-fg-muted">{t("agents.new_agent.no_templates")}</p>}
-      {starters.data && starters.data.length > 0 && (
+      {agents?.length === 0 && <p className="text-sm text-fg-muted">{t("agents.new_agent.no_templates")}</p>}
+      {agents && agents.length > 0 && (
         <div ref={list} className="grid max-h-56 gap-2 overflow-y-auto sm:grid-cols-2">
-          {starters.data.map((s) => (
+          {agents.map((s) => (
             <ChoiceCard
               key={s.slug}
               name={`${ids}-template`}
