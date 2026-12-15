@@ -23,12 +23,11 @@
  * Loaded with the operator console's chunk, with its own words (`lazy/operatorFrame.json`).
  */
 import type { ReactNode } from "react";
-import { cn } from "../../ds/cn";
 import { Page, PageHeader, type PageWidth } from "../../ds/patterns/Page";
+import { SectionLinks } from "../../ds/patterns/SectionLinks";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import frameWords from "../../i18n/lazy/operatorFrame.json";
-import { Link } from "../../shell/router";
 
 addCatalogue(frameWords);
 
@@ -61,29 +60,14 @@ export function OperatorFrame({ current, action, children }: { current: Operator
   const width = OPERATOR_SECTIONS.find((s) => s.id === current)?.width ?? "content";
   return (
     <Page width={width} className="gap-6">
-      {/* As tall as a button whether or not this section has one (Health's Refresh), so the links do
-          not move up and down from one section to the next. */}
-      <div className="grid min-h-control-md content-center">
-        <PageHeader title={t("operator.frame.title")} action={action} />
-      </div>
-      <nav aria-label={t("operator.frame.sections")}>
-        <ul className="flex flex-wrap gap-1 border-b border-border">
-          {OPERATOR_SECTIONS.map((s) => (
-            <li key={s.id}>
-              <Link
-                href={s.path}
-                aria-current={s.id === current ? "page" : undefined}
-                className={cn(
-                  "-mb-px inline-block border-b-2 border-transparent px-3 py-2 text-sm font-medium text-fg-muted hover:text-fg",
-                  s.id === current && "border-accent text-fg",
-                )}
-              >
-                {t(`operator.frame.section.${s.id}`)}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      {/* `PageHeader` is as tall as a button whether or not this section has one (Health's Refresh), so
+          the links do not move up and down from one section to the next. */}
+      <PageHeader title={t("operator.frame.title")} action={action} />
+      <SectionLinks
+        label={t("operator.frame.sections")}
+        current={current}
+        links={OPERATOR_SECTIONS.map((s) => ({ id: s.id, href: s.path, label: t(`operator.frame.section.${s.id}`) }))}
+      />
       {children}
     </Page>
   );

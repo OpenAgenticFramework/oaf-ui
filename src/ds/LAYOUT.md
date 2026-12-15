@@ -42,6 +42,34 @@ Don't put `max-w-*` on a `Page` (pass `width`), and don't use `Page` for a canva
 full bleed (`data-canvas-page`) with the right panel. A page with sections of different kinds (Settings) picks per
 section.
 
+**`PageHeader` is as tall as a control** (`min-h-control-md`: 36, 44 on phones and touch) whether or not it has an
+`action`, so what comes after it sits at the same height on every section of a frame. Don't wrap it to reserve
+that height.
+
+## A page's sections: SectionLinks
+
+One page whose sections each have their own address (Settings, Connections, Server): the route tabs of the mockups
+(`nav.oaf-tabs > a.oaf-tab[aria-current="page"]`, COMPONENTS.md "Tabs"), under the `PageHeader`. Shown in the
+gallery ("Section links").
+
+```tsx
+<Page width={LIST_WIDTH.has(current) ? "list" : "content"} className="gap-6">
+  <PageHeader title={t("operator.frame.title")} action={action} />
+  <SectionLinks
+    label={t("operator.frame.sections")}
+    current={current}
+    links={OPERATOR_SECTIONS.map((s) => ({ id: s.id, href: s.path, label: t(`operator.frame.section.${s.id}`) }))}
+  />
+  {children}
+</Page>
+```
+
+Props: `label` (the `nav`'s name) · `links` (`{ id, href, label }`) · `current` (the open section's `id`) · any `nav`
+prop (`className`, `data-testid`). Links, not tab buttons: history, a new tab, a bookmark and a reload land on the same
+section, and `aria-current="page"` marks the open one (fg text and a 2 px accent bar on the bottom rule). They
+**wrap instead of scrolling**, so at 390 px none is cut off or hidden in any language. A section a person may not use
+is left out, never disabled. Each link is a `control-md` target. Not for in-page views without an address (Radix
+`Tabs`, the right panel's tabs) nor for a choice among two or three (`Segmented`).
 
 ## Tables on phones
 

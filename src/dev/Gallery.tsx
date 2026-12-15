@@ -53,7 +53,7 @@ import {
   Tooltip,
   useToast,
 } from "../ds/components";
-import { ActivityList, ApiErrorBanner, ApiErrorMessage, Badge, Banner, Disclosure, DetailOnDemand, EditLockBanner, EmptyState, LockLine, Markdown, StatusBadge } from "../ds/patterns";
+import { ActivityList, ApiErrorBanner, ApiErrorMessage, Badge, Banner, Disclosure, DetailOnDemand, EditLockBanner, EmptyState, LockLine, Markdown, SectionLinks, StatusBadge } from "../ds/patterns";
 
 import { SAMPLE_ANSWER } from "./sampleAnswer";
 
@@ -338,6 +338,22 @@ export function Gallery() {
         <p className="text-sm text-fg-muted" data-testid="menu-choice">
           Menu: {menuChoice}
         </p>
+      </Section>
+      <Section title="Section links (a page's sections, each at its own address)">
+        <SectionLinks
+          label="Settings sections"
+          current="models"
+          links={[
+            { id: "general", href: "#general", label: "General" },
+            { id: "models", href: "#models", label: "Models" },
+            { id: "runs", href: "#runs", label: "Runs" },
+            { id: "usage", href: "#usage", label: "Usage" },
+            { id: "alerts", href: "#alerts", label: "Alerts" },
+            { id: "notifications", href: "#notifications", label: "Notifications" },
+            { id: "security", href: "#security", label: "Security" },
+            { id: "danger", href: "#danger", label: "Delete workspace" },
+          ]}
+        />
       </Section>
       <Section title="Tabs">
         <Tabs defaultValue="one">

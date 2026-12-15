@@ -16,3 +16,4 @@ export * from "./Page";
 export * from "./Details";
 export * from "./SplitPanes";
 export * from "./Markdown";
+export * from "./SectionLinks";
