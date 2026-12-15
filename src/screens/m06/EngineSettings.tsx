@@ -97,14 +97,30 @@ export function EngineSettings({ agent, version, values, setValues, editable, te
                   // Back to the saved engine: its own version and the repository it held, so
                   // trying another engine and coming back changes nothing.
                   const saved = draftValues(agent);
-                  setValues((v) => ({ ...v, engine: saved.engine, gitConnectionId: saved.gitConnectionId, gitBaseRef: saved.gitBaseRef }));
+                  setValues((v) => ({
+                    ...v,
+                    engine: saved.engine,
+                    gitConnectionId: saved.gitConnectionId,
+                    gitBaseRef: saved.gitBaseRef,
+                    conversationMemory: saved.conversationMemory,
+                    notesMemory: saved.notesMemory,
+                    reasoningStrategy: saved.reasoningStrategy,
+                  }));
                   return;
                 }
                 const target = (engines.data?.items ?? []).find((e) => e.engine_id === pick.engine_id && e.version === pick.version);
-                // An engine that cannot hold `git` hides its field, so the pair is cleared here
-                // rather than left where nobody can reach it and every save is refused.
-                const keepsGit = !!target?.supported_settings.includes("git");
-                setValues((v) => (keepsGit ? { ...v, engine: pick } : { ...v, engine: pick, gitConnectionId: "", gitBaseRef: "" }));
+                // A setting the new engine does not declare is turned off here, because publish
+                // refuses it (`agent.setting_unsupported`) and the field that could clear it may be
+                // hidden. Switching back to the saved engine above puts each one back.
+                const declares = new Set(target?.supported_settings ?? []);
+                setValues((v) => ({
+                  ...v,
+                  engine: pick,
+                  ...(declares.has("git") ? {} : { gitConnectionId: "", gitBaseRef: "" }),
+                  ...(declares.has("memory.conversation") ? {} : { conversationMemory: false }),
+                  ...(declares.has("memory.notes") ? {} : { notesMemory: false }),
+                  ...(declares.has("reasoning_strategy") ? {} : { reasoningStrategy: "" }),
+                }));
               }}
             >
               <SelectTrigger id={p.id}>

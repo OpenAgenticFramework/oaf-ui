@@ -125,3 +125,18 @@ test("a fallback model the engine cannot use is warned about too", async () => {
   await harness("openai_chat", { ...agent, engine: { engine_id: "engine_a.opencode", version: "0.1.0" } }, ["anthropic_messages"]);
   expect((await screen.findByRole("alert")).textContent).toBe(words.en.agents.profile.engine_provider_mismatch);
 });
+
+test("switching to an engine without memory or reasoning turns those off, and switching back restores them", async () => {
+  const chatty = { ...agent, memory: { conversation: true, notes: false, notes_scope: "agent" as const }, reasoning_strategy: "high" };
+  const { values } = await harness("openai_chat", chatty);
+  await pick("Coding (opencode)");
+  expect(values().conversationMemory).toBe(false);
+  expect(values().reasoningStrategy).toBe("");
+  const change = draftChange(chatty, values());
+  expect(change.memory).toEqual({ conversation: false, notes: false, notes_scope: "agent" });
+  expect(change.reasoning_strategy).toBeNull();
+  await pick("Standard");
+  expect(values().conversationMemory).toBe(true);
+  expect(values().reasoningStrategy).toBe("high");
+  expect(draftChange(chatty, values())).toEqual({});
+});
