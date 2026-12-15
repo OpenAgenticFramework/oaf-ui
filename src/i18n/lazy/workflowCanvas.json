@@ -60,7 +60,12 @@
         "view_only": "You can view this workflow but not change it.",
         "step": "Step",
         "connection": "Connection",
-        "opening": "Opening the draft…"
+        "opening": "Opening the draft…",
+        "triggers_summary_draft_one": "{count} trigger · it turns on when you publish",
+        "triggers_summary_draft_other": "{count} triggers · they turn on when you publish",
+        "triggers_all_on": "all on",
+        "triggers_some_on": "{on} of {count} on",
+        "trigger_switch": "Start or stop it in Triggers"
       },
       "run": {
         "target_group": "Run which version",
@@ -107,6 +112,12 @@
         "none": "No step matches \"{query}\".",
         "after": "Add a step after {step} ({port})",
         "taking": "Opening the draft to add the step…"
+      },
+      "node": {
+        "paused": "Paused",
+        "paused_note": "Won’t start runs until triggers start again.",
+        "stopped": "Stopped",
+        "stopped_note": "Won’t start runs until it is started again in Triggers."
       }
     }
   },
@@ -171,7 +182,12 @@
         "view_only": "Puedes ver este flujo de trabajo, pero no cambiarlo.",
         "step": "Paso",
         "connection": "Conexión",
-        "opening": "Abriendo el borrador…"
+        "opening": "Abriendo el borrador…",
+        "triggers_summary_draft_one": "{count} activador · se enciende al publicar",
+        "triggers_summary_draft_other": "{count} activadores · se encienden al publicar",
+        "triggers_all_on": "todos encendidos",
+        "triggers_some_on": "{on} de {count} encendidos",
+        "trigger_switch": "Inícialo o detenlo en Activadores"
       },
       "run": {
         "target_group": "Qué versión ejecutar",
@@ -218,6 +234,12 @@
         "none": "Ningún paso coincide con \"{query}\".",
         "after": "Añadir un paso después de {step} ({port})",
         "taking": "Abriendo el borrador para añadir el paso…"
+      },
+      "node": {
+        "paused": "En pausa",
+        "paused_note": "No iniciará ejecuciones hasta que los activadores vuelvan a iniciarse.",
+        "stopped": "Detenido",
+        "stopped_note": "No iniciará ejecuciones hasta que vuelva a iniciarse en Activadores."
       }
     }
   }

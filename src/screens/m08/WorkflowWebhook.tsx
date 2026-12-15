@@ -17,10 +17,13 @@
  *
  * The webhook is the one whose `spec_view.source_node_id` is this step (or the workflow's only
  * webhook, from a service that does not say). Controls are gated like the agent's (`trigger.edit`).
+ *
+ * This is the one place the how-to lives (oaf-ui#125): Edit › Triggers links its webhook rows here
+ * (`focusOnMount`, which brings this part into view with the focus on its heading) instead of repeating it.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, KeyRound, Webhook } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { walkPages } from "../../api/paging";
 import { useApi, useMyActions } from "../../api/react";
@@ -75,7 +78,7 @@ export function curlExample(url: string, mode: "signature" | "header_key", secre
   ].join("\n");
 }
 
-export function WorkflowWebhook({ workflowId, nodeId }: { workflowId: string; nodeId: string }) {
+export function WorkflowWebhook({ workflowId, nodeId, focusOnMount }: { workflowId: string; nodeId: string; focusOnMount?: boolean }) {
   addWebhookWords(useTranslation().i18n);
   const t = useT();
   const id = useId();
@@ -89,6 +92,12 @@ export function WorkflowWebhook({ workflowId, nodeId }: { workflowId: string; no
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const rotating = useLatestRequest();
   const triggers = useQuery({ ...workflowTriggersQuery(client, workflowId), enabled: permissions.read });
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!focusOnMount) return;
+    heading.current?.focus();
+    heading.current?.scrollIntoView?.({ block: "start" });
+  }, [focusOnMount]);
   if (!permissions.read) return null;
   const hook = triggers.data ? webhookOfStep(triggers.data, nodeId) : undefined;
   const mode = hook?.spec_view.auth_mode === "header_key" ? "header_key" : "signature";
@@ -110,7 +119,7 @@ export function WorkflowWebhook({ workflowId, nodeId }: { workflowId: string; no
 
   return (
     <section aria-labelledby={`${id}-title`} className="grid gap-3 rounded-lg border border-border bg-surface p-4" data-testid="workflow-webhook">
-      <h2 id={`${id}-title`} className="flex items-center gap-2 text-base font-semibold">
+      <h2 id={`${id}-title`} ref={heading} tabIndex={-1} className="flex items-center gap-2 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
         <Webhook aria-hidden className="size-4 text-fg-muted" />
         {t("workflows.webhook.title")}
       </h2>
