@@ -50,8 +50,8 @@ export interface EngineSettingsProps extends ProfileTabProps {
   /** The protocol of the draft model's provider, or `null` while it is not known. */
   providerProtocol: string | null;
   /**
-   * The protocols of the agent's own fallback models' providers. Publish checks those against the
-   * engine too. The workspace's fallback list (`use_tenant`) is not read here.
+   * The protocols of the fallback models' providers: the agent's own list, or the workspace's for
+   * `use_tenant`. Publish checks those against the engine too.
    */
   fallbackProtocols: readonly string[];
 }
