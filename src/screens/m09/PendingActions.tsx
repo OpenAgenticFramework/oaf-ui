@@ -188,7 +188,9 @@ function RequestRow({ action }: { action: PendingAction }) {
           <Link href={`/runs/pending/${encodeURIComponent(action.id)}`} className="font-medium text-fg underline-offset-4 hover:underline">
             {subject}
           </Link>
-          <p className="text-sm text-fg-muted" data-testid="pending-meta">
+          {/* The lines under the subject take the cell's width and add none of their own, so on a phone the
+              card's first line is the subject with the state beside it (LAYOUT.md, "Tables on phones"). */}
+          <p className="w-0 min-w-full text-sm text-fg-muted" data-testid="pending-meta">
             {t(`runs.pending.kind.${action.kind}`)}
             {what && (
               <>
@@ -206,7 +208,7 @@ function RequestRow({ action }: { action: PendingAction }) {
             <span data-testid="pending-creator">{t("runs.pending.asked_by", { who: askedByText(action, me, t, nameOf) })}</span>
           </p>
           {action.run_id && action.status === "open" && (
-            <p className="text-sm">
+            <p className="w-0 min-w-full text-sm">
               <Link href={`/runs/${encodeURIComponent(action.run_id)}`} className="text-accent underline underline-offset-4">
                 {t("runs.pending.open_run")}
                 <span className="sr-only">: {what?.name ?? subject}</span>
@@ -218,7 +220,7 @@ function RequestRow({ action }: { action: PendingAction }) {
       <TableCell label={t("runs.pending.deadline")} className="text-sm text-fg-muted">
         <DueText action={action} />
       </TableCell>
-      <TableCell slot="status">
+      <TableCell slot="status" className="whitespace-nowrap">
         <PendingStatusBadge status={action.status} />
       </TableCell>
     </TableRow>
@@ -305,7 +307,7 @@ export default function PendingActions() {
             <Table stack aria-label={t("runs.pending.requests")}>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("runs.pending.request")}</TableHead>
+                  <TableHead className="w-1/2">{t("runs.pending.request")}</TableHead>
                   <TableHead>{t("runs.pending.deadline")}</TableHead>
                   <TableHead>{t("runs.pending.status_label")}</TableHead>
                 </TableRow>
