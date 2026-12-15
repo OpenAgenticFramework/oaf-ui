@@ -10,6 +10,7 @@
  * attribute, the pull request's address, is admitted only as an absolute `http:` or `https:` URL.
  */
 import type { Run, RunEvent } from "../../api/runs";
+import { safeHttpUrl } from "../../ds/patterns/markdownShared";
 import type en from "../../i18n/en.json";
 
 /**
@@ -230,23 +231,14 @@ export function closedToolStarts(events: readonly RunEvent[]): Set<string> {
 }
 
 /**
- * An absolute `http:` or `https:` address, or nothing.
+ * An absolute `http:` or `https:` address, or nothing: the design system's one rule
+ * (`ds/patterns/markdownShared`, also what an answer's links pass), re-exported for the run screens.
  *
- * The address is the forge's answer as the box reported it, so it is untrusted: a `javascript:` or
- * `data:` URL in an `href` would run in this origin, where the access token lives. A relative address
- * is refused too — it would resolve against this UI, not the forge.
+ * A pull request's address is the forge's answer as the box reported it, so it is untrusted: a
+ * `javascript:` or `data:` URL in an `href` would run in this origin, where the access token lives. A
+ * relative address is refused too: it would resolve against this UI, not the forge.
  */
-export function safeHttpUrl(value: unknown): string | null {
-  if (typeof value !== "string" || value === "") return null;
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    return null;
-  }
-  if (url.protocol !== "http:" && url.protocol !== "https:") return null;
-  return url.href;
-}
+export { safeHttpUrl };
 
 /** What the Answer panel says about a pull request: only what passed the checks above. */
 export interface PullRequestLink {

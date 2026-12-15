@@ -12,8 +12,11 @@
  *    how long it took. Never "Run run_…": the id is in Details.
  * 2. **Actions in the header**: Continue in conversation (the primary once it is done), Try again with
  *    the same input (the primary once it failed, timed out or was cancelled), Cancel while it is active.
- * 3. **A failure once**, in the alert with its cause and Explain (oaf-ui#102: beside the run, never a
- *    modal; decision 20). What a waiting run waits on is answered here, in place (oaf-ui#108).
+ * 3. **A failure once**, as the two-layer error (`ApiErrorBanner`, proposal §4.6, oaf-ui#129): the message
+ *    by its code as the title; the next step and the run's own words as the body; Explain (oaf-ui#102:
+ *    beside the run, never a modal; decision 20) and Copy report as its actions; the step it failed at
+ *    and the cause's code under the technical details. What a waiting run waits on is answered here, in
+ *    place (oaf-ui#108).
  * 4. **The answer**, as markdown, with Copy; the pull request it opened; and the files it kept, under the
  *    answer with a download each (oaf-ui#122; Details keeps the full list).
  * 5. **Steps**: one list of what a person would call steps (`AgentTrace`, `runSteps.ts`). A workflow run
@@ -24,7 +27,7 @@
  * Live like Chat's run card: one `useLiveRun` read follows the run's event stream (ADR 0015), falling
  * back to polling from the same position when the stream is refused or stays down.
  */
-import { ArrowLeft, ChevronRight, CircleSlash, Copy, ExternalLink, GitPullRequest, MessageCircle, MessageSquare, RotateCcw } from "lucide-react";
+import { ArrowLeft, CircleSlash, Copy, ExternalLink, GitPullRequest, MessageCircle, MessageSquare, RotateCcw } from "lucide-react";
 import { Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
@@ -34,13 +37,13 @@ import { RUN_POLL_MS, useLiveRun } from "../../api/poll";
 import { useApi } from "../../api/react";
 import { isRunOver, topLevelRun, type Run, type RunEvent } from "../../api/runs";
 import { Button } from "../../ds/components/button";
-import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Disclosure } from "../../ds/patterns/Disclosure";
 import { Markdown } from "../../ds/patterns/Markdown";
 import { useCopy } from "../../ds/patterns/copy";
 import { Page, usePageTitle } from "../../ds/patterns/Page";
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { StructuredValue } from "../../ds/patterns/StructuredValue";
-import { useTechnicalLevel } from "../../ds/technicalLevel";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import runPageWords from "../../i18n/lazy/runPage.json";
@@ -339,23 +342,8 @@ function AnswerSection({ run, events, stopped, pollMs, onShowAllFiles }: { run: 
   );
 }
 
-/** A disclosure: a `<details>` with the chevron the design system's disclosures use. */
-export function Disclosure({ summary, open, children, testId, level = 2, id }: { summary: string; open: boolean; children: ReactNode; testId?: string; level?: 2 | 3; id?: string }) {
-  const Heading = level === 2 ? "h2" : "h3";
-  return (
-    <details id={id} open={open || undefined} data-testid={testId} className="group/disclosure grid gap-3 border-t border-border pt-2">
-      <summary className="flex min-h-target w-fit cursor-pointer list-none items-center gap-2 rounded-md pe-2 select-none hover:text-fg [&::-webkit-details-marker]:hidden">
-        <ChevronRight aria-hidden className="size-4 shrink-0 text-fg-muted transition-transform group-open/disclosure:rotate-90 motion-reduce:transition-none" />
-        <Heading className="text-sm font-medium text-fg">{summary}</Heading>
-      </summary>
-      <div className="grid gap-5 ps-6 pb-2">{children}</div>
-    </details>
-  );
-}
-
 export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string; pollMs?: number }) {
   const t = useT();
-  const technical = useTechnicalLevel() === "technical";
   // `pollMs` is the harness's seam: a browser check and a unit test should exercise this screen's own
   // polling rather than a copy of it, and neither can wait a second a tick.
   const { run, events, error, stopped, retrying } = useLiveRun(runId, { intervalMs: pollMs });
@@ -385,17 +373,21 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
 
   const details = (timeline: ReactNode) =>
     run && (
-      <Disclosure id={detailsId} summary={t("run_page.details.title")} open={technical} testId="run-details">
+      // Folded for everyone but a technical reader (M15 rule 3), who finds it open; the summary keeps the
+      // page's h2 so Details stays in the heading outline.
+      <Disclosure
+        id={detailsId}
+        technical
+        data-testid="run-details"
+        className="[&>div]:gap-stack-lg"
+        summary={<h2 className="text-ui font-medium text-fg-muted [summary:hover>&]:text-fg">{t("run_page.details.title")}</h2>}
+      >
         <RunDetails run={run} events={events} />
         {run.definition.kind === "agent" && <UsageTotals runId={runId} events={events} over={isRunOver(run)} pollMs={pollMs} />}
         <RunArtifacts runId={runId} over={isRunOver(run)} status={run.status} pollMs={pollMs} sectionId={`${detailsId}-files`} />
-        <details open={technical || undefined} data-testid="run-timeline" className="group/timeline grid gap-2">
-          <summary className="flex min-h-target w-fit cursor-pointer list-none items-center gap-2 rounded-md text-sm font-semibold text-fg select-none [&::-webkit-details-marker]:hidden">
-            <ChevronRight aria-hidden className="size-4 shrink-0 text-fg-muted transition-transform group-open/timeline:rotate-90 motion-reduce:transition-none" />
-            {t("run_page.details.timeline")}
-          </summary>
+        <Disclosure bare technical data-testid="run-timeline" summary={<span className="text-ui">{t("run_page.details.timeline")}</span>}>
           {timeline}
-        </details>
+        </Disclosure>
       </Disclosure>
     );
 
@@ -441,20 +433,26 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
           {t("runs.run.reconnecting")}
         </p>
       )}
-      {/* The read's own refusal (the run is not there, the cursor was rejected) before anything else. */}
-      {error && <ApiErrorMessage error={error} />}
-      {/* The failure, once: its cause, and Explain (oaf-ui#21) beside the run. */}
+      {/* The read's own refusal before anything else: a run that could not be read at all is a page that
+          failed (the banner); a later read refused while the run is on the page stays a line. */}
+      {error && (run ? <ApiErrorMessage error={error} /> : <ApiErrorBanner error={error} data-testid="run-unread" />)}
+      {/* The failure, once (proposal §4.6): the run's own words for everyone, where it failed for the
+          operator, and Explain (oaf-ui#21) beside the run. */}
       {failure && (
-        <ApiErrorMessage error={failure}>
+        <ApiErrorBanner
+          error={failure}
+          data-testid="run-failure"
+          actions={run?.status === "failed" && <ExplainButton ref={explainButton} onOpen={explain.open} expanded={explain.openedAt !== null} controls={explain.id} />}
+          technical={
+            <Suspense fallback={null}>
+              <RunFailureCause events={events} part="where" />
+            </Suspense>
+          }
+        >
           <Suspense fallback={null}>
-            <RunFailureCause events={events} />
+            <RunFailureCause events={events} part="words" />
           </Suspense>
-          {run?.status === "failed" && (
-            <div className="pt-1">
-              <ExplainButton ref={explainButton} onOpen={explain.open} expanded={explain.openedAt !== null} controls={explain.id} />
-            </div>
-          )}
-        </ApiErrorMessage>
+        </ApiErrorBanner>
       )}
       {run && <WaitingOn run={run} openAction={openAction} seen={actionEvents} />}
 

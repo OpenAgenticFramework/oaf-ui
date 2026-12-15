@@ -12,13 +12,12 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { i18n } from "../../i18n";
-import { ROLES_KEY, createQueryClient } from "../../api/react";
-import { provideQueryClient, renderSignedIn } from "../harness";
+import { renderSignedIn } from "../harness";
 import AgentBuilder from "./AgentBuilder";
-import WorkflowBuilder, { WorkflowBuildStart } from "./WorkflowBuilder";
+import WorkflowBuilder from "./WorkflowBuilder";
 import { forgetUnstored } from "./assistant";
 
-// The start form leaves its first message for the chat; conversation ids repeat across fakes.
+// Send leaves its message for the chat until the turn is stored; conversation ids repeat across fakes.
 afterEach(() => forgetUnstored());
 
 function fakeAs(role: FakeApi["me"]["role"]): FakeApi {
@@ -136,44 +135,10 @@ test("it is not shown to a role without the action, nor on somebody else's build
   expect(await screen.findByTestId("build-switch")).toBeVisible();
 });
 
-// ---- OpenAgenticFramework#610: beside Start building and beside Send, once per screen -------------
+// ---- OpenAgenticFramework#610: beside Send, once per screen ---------------------------------------
 
-// The agent builder's start form is retired (redesign C4b: an agent starts in the New agent modal); the
-// workflow builder's keeps the switch beside Start building.
-test("on the start form it sits beside Start building, once, and goes on before the first message", async () => {
-  const fake = fakeAs("builder");
-  fake.makeAssistantReady();
-  fake.enableWorkflowAssistant();
-  const user = userEvent.setup();
-  await renderSignedIn(fake, () => <WorkflowBuildStart />);
-  const start = await screen.findByRole("button", { name: "Start building" });
-  expect(screen.getAllByTestId("build-switch")).toHaveLength(1);
-  // Beside the button: the same row.
-  expect(start.parentElement).toContainElement(screen.getByTestId("build-switch"));
-  await user.type(screen.getByLabelText("Describe the workflow in one sentence"), "Read the feed every morning and send me a summary.");
-  await user.click(screen.getByTestId("build-switch"));
-  await user.click(start);
-
-  await waitFor(() => expect(fake.buildSwitchWrites).toHaveLength(1));
-  const id = fake.assistantConversations[0].id;
-  // In this order: the conversation, its switch, then the first message.
-  await waitFor(() => expect(fake.requests.some((r) => r.method === "POST" && r.path === `/v1/assistant/conversations/${id}/messages`)).toBe(true));
-  const order = fake.requests.filter((r) => r.method !== "GET" && r.path.startsWith("/v1/assistant/conversations")).map((r) => `${r.method} ${r.path}`);
-  expect(order.slice(0, 3)).toEqual(["POST /v1/assistant/conversations", `PUT ${settingsPath(id)}`, `POST /v1/assistant/conversations/${id}/messages`]);
-});
-
-test("off on the start form, the switch is never written", async () => {
-  const fake = fakeAs("builder");
-  fake.makeAssistantReady();
-  fake.enableWorkflowAssistant();
-  const user = userEvent.setup();
-  await renderSignedIn(fake, () => <WorkflowBuildStart />);
-  await user.type(await screen.findByLabelText("Describe the workflow in one sentence"), "Read the feed every morning and send me a summary.");
-  await user.click(screen.getByRole("button", { name: "Start building" }));
-  await waitFor(() => expect(fake.requests.some((r) => r.method === "POST" && /\/messages$/.test(r.path))).toBe(true));
-  expect(fake.requests.filter((r) => r.method === "PUT" && r.path.endsWith("/settings"))).toEqual([]);
-});
-
+// Both start forms are retired: an agent starts in the New agent modal (redesign C4b), a workflow in New
+// workflow (oaf-ui#121), whose own tests put the switch on before the first message.
 test("in the builder it sits beside Send, once, and shows the conversation's state", async () => {
   const fake = fakeAs("builder");
   const conversation = fake.plantConversation({ mode: "build_workflow" });
@@ -183,17 +148,6 @@ test("in the builder it sits beside Send, once, and shows the conversation's sta
   expect(screen.getAllByTestId("build-switch")).toHaveLength(1);
   expect(toggle).toBeChecked();
   expect(screen.getByRole("button", { name: "Send" }).parentElement).toContainElement(toggle);
-});
-
-test("a role that may build but not use the switch sees the start form without it", async () => {
-  const fake = fakeAs("builder");
-  const client = createQueryClient();
-  // Every grant the form needs to build, and not `assistant.build_settings`.
-  client.setQueryData(ROLES_KEY, [{ role: "builder", actions: ["workflow.read", "workflow.edit", "assistant.read", "assistant.converse"] }]);
-  provideQueryClient(fake, client);
-  await renderSignedIn(fake, () => <WorkflowBuildStart />);
-  expect(await screen.findByRole("button", { name: "Start building" })).toBeVisible();
-  expect(screen.queryByTestId("build-switch")).toBeNull();
 });
 
 test("Send waits while the switch is being written, so the next turn runs under the new value", async () => {

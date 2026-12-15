@@ -14,14 +14,18 @@
  *   runner's descriptor declares it). `optionalEvents` is that list; oaf-api does not serve descriptors
  *   yet, so the run page passes `null` and no note is shown until it does.
  * - **The limit that ended the run is named** (`limit_hit`, or the last `run.limit.reached`).
- * - A failed run's last step says "stopped here"; why is the alert's to say, once (section 4.6).
+ * - A failed run's last step says "stopped here"; why is the banner's to say, once (section 4.6).
+ * - **Drawn with the design system's `ActivityList`** (oaf-ui#129, mockup `oaf-activity`): a state icon,
+ *   the step, how long it took. A step that folds calls is a `<details>` inside its label, so the list
+ *   keeps one line per step and the calls open under it.
  */
 import { useQuery } from "@tanstack/react-query";
-import { Check, CircleX, Hand, Info, LoaderCircle, MessageCircle, ShieldAlert, TimerOff } from "lucide-react";
+import { ChevronRight, Hand, Info, ShieldAlert, TimerOff } from "lucide-react";
 import { useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useApi } from "../../api/react";
 import type { Run, RunEvent } from "../../api/runs";
+import { ActivityList, type ActivityItem, type ActivityState } from "../../ds/patterns/ActivityList";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { useTools } from "../m06/catalogue";
@@ -37,8 +41,14 @@ const LIMITS = new Set(["max_steps", "max_run_time", "max_spend", "parent_limit"
 /** `run.input.marked_untrusted`'s sources (M09 section 4). */
 const SOURCES = new Set(["tool_result", "knowledge_file", "knowledge_url", "run_input"]);
 
-const STATE_ICON = { done: Check, current: LoaderCircle, failed: CircleX } as const;
-const STATE_CLASS = { done: "text-status-done", current: "text-status-running motion-safe:animate-spin", failed: "text-status-failed" } as const;
+/**
+ * A step's state on the list. An assistant conversation between messages is not working on anything:
+ * its waiting step is `pending` (the next message has not come), never the spinner.
+ */
+function activityState(step: Milestone, conversationIdle: boolean): ActivityState {
+  if (step.kind === "waiting" && conversationIdle) return "pending";
+  return step.state;
+}
 
 export function AgentTrace({
   run,
@@ -55,6 +65,7 @@ export function AgentTrace({
   conversationIdle?: boolean;
 }) {
   const t = useT();
+  const { i18n } = useTranslation();
   const id = useId();
   const tools = useTools();
   const milestones = milestonesOf(run, events);
@@ -86,11 +97,17 @@ export function AgentTrace({
       {milestones.length === 0 ? (
         <p className="text-sm text-fg-muted">{t("run_page.steps.none")}</p>
       ) : (
-        <ol aria-label={t("runs.trace.title")} className="grid">
-          {milestones.map((step) => (
-            <MilestoneRow key={step.id} step={step} pollMs={pollMs} toolName={toolName} conversationIdle={conversationIdle} />
-          ))}
-        </ol>
+        <ActivityList
+          aria-label={t("runs.trace.title")}
+          items={milestones.map(
+            (step): ActivityItem => ({
+              id: step.id,
+              state: activityState(step, conversationIdle),
+              label: <MilestoneRow step={step} pollMs={pollMs} toolName={toolName} conversationIdle={conversationIdle} />,
+              time: duration(step, i18n.language),
+            }),
+          )}
+        />
       )}
     </section>
   );
@@ -120,57 +137,60 @@ function MilestoneLabel({ step, toolName, conversationIdle }: { step: Milestone;
   }
   if (step.state === "failed" && step.kind !== "cancelled") parts.push(<span key="stopped">{t("run_page.steps.stopped_here")}</span>);
   return (
-    <span className={`min-w-0 flex-1 text-sm ${step.state === "failed" && step.kind !== "cancelled" ? "text-danger" : "text-fg"}`}>
+    <>
       {parts.map((part, n) => (
         <span key={n}>
           {n > 0 && " · "}
           {part}
         </span>
       ))}
-    </span>
+    </>
   );
 }
 
-function MilestoneRow({ step, pollMs, toolName, conversationIdle }: { step: Milestone; pollMs: number; toolName: (toolId: string) => string | undefined; conversationIdle: boolean }) {
-  const t = useT();
-  const { i18n } = useTranslation();
-  const Icon = conversationIdle && step.kind === "waiting" ? MessageCircle : step.kind === "waiting" || (step.kind === "approval" && step.state === "current") ? Hand : STATE_ICON[step.state];
-  const iconClass = Icon === Hand ? "text-status-waiting_for_person" : Icon === MessageCircle ? "text-fg-muted" : STATE_CLASS[step.state];
+/** How long a step took, as the list's time; none for the end of a run or a step still going. */
+function duration(step: Milestone, language: string): string | undefined {
   const ms = ["answered", "finished", "cancelled", "waiting"].includes(step.kind) ? null : milestoneDuration(step);
-  const head = (
-    <>
-      <Icon aria-hidden className={`size-4 shrink-0 ${iconClass}`} />
-      <span className="sr-only">{t(`run_page.steps.state.${step.state}`)}: </span>
-      <MilestoneLabel step={step} toolName={toolName} conversationIdle={conversationIdle} />
-      {ms !== null && <span className="shrink-0 font-mono text-xs text-fg-muted tabular-nums">{shortDuration(ms, i18n.language)}</span>}
-    </>
-  );
+  return ms === null ? undefined : shortDuration(ms, language);
+}
+
+/**
+ * One step's label in the list. The list draws its state icon, its state in words and its time; this is
+ * the step's words (carrying the test hooks `run-step`, `data-kind`, `data-state`), its model and tool
+ * calls folded under them, and a child run or an approval as they are, with their links.
+ */
+function MilestoneRow({ step, pollMs, toolName, conversationIdle }: { step: Milestone; pollMs: number; toolName: (toolId: string) => string | undefined; conversationIdle: boolean }) {
+  const words = <MilestoneLabel step={step} toolName={toolName} conversationIdle={conversationIdle} />;
   // Model and tool calls fold under their step; a child run and an approval are short and carry a link,
   // so they show under it as they are.
   const folded = step.steps.filter((s) => s.kind === "llm" || s.kind === "tool");
   const inline = step.steps.filter((s) => s.kind !== "llm" && s.kind !== "tool");
   return (
-    <li data-testid="run-step" data-kind={step.kind} data-state={step.state} className="grid gap-1">
+    <div data-testid="run-step" data-kind={step.kind} data-state={step.state} className="grid gap-stack-xs">
       {folded.length > 0 ? (
-        <details className="group/step grid gap-2">
-          <summary className="flex min-h-target cursor-pointer list-none items-center gap-2 rounded-md select-none hover:bg-surface-muted [&::-webkit-details-marker]:hidden">{head}</summary>
-          <ul className="grid gap-2 pl-6">
+        <details className="group/step grid gap-stack-xs">
+          {/* As tall as a target (24 px) without moving the line off its icon: padding the margin takes back. */}
+          <summary className="-my-0.5 flex w-fit cursor-pointer list-none items-center gap-inline-xs rounded-sm py-0.5 select-none hover:text-fg [&::-webkit-details-marker]:hidden">
+            <span>{words}</span>
+            <ChevronRight aria-hidden className="size-icon-sm shrink-0 text-fg-muted transition-transform duration-fast ease-out group-open/step:rotate-90" />
+          </summary>
+          <ul className="grid gap-stack-xs text-fg">
             {folded.map((s) => (
-              <li key={s.id} className="rounded-md border border-border p-3">
+              <li key={s.id} className="rounded-md border border-border p-inset-sm">
                 <StepDetail step={s} pollMs={pollMs} toolName={toolName} />
               </li>
             ))}
           </ul>
         </details>
       ) : (
-        <div className="flex min-h-target items-center gap-2">{head}</div>
+        <span>{words}</span>
       )}
       {inline.map((s) => (
-        <div key={s.id} className="pl-6">
+        <div key={s.id} className="text-fg">
           <StepDetail step={s} pollMs={pollMs} toolName={toolName} />
         </div>
       ))}
-    </li>
+    </div>
   );
 }
 

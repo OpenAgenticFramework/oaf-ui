@@ -41,12 +41,7 @@
         "finished": "Finished",
         "cancelled": "Cancelled",
         "waiting": "Needs you",
-        "stopped_here": "stopped here",
-        "state": {
-          "done": "Done",
-          "current": "In progress",
-          "failed": "Stopped"
-        }
+        "stopped_here": "stopped here"
       },
       "details": {
         "title": "Details",
@@ -102,12 +97,7 @@
         "finished": "Terminó",
         "cancelled": "Cancelada",
         "waiting": "Te necesita",
-        "stopped_here": "se detuvo aquí",
-        "state": {
-          "done": "Hecho",
-          "current": "En curso",
-          "failed": "Detenido"
-        }
+        "stopped_here": "se detuvo aquí"
       },
       "details": {
         "title": "Detalles",

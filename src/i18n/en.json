@@ -2231,12 +2231,6 @@
     },
     "workflow_builder": {
       "title": "Building a workflow with the assistant",
-      "start_title": "Build a workflow with the assistant",
-      "start_body": "Say what the workflow should do in a sentence. The assistant builds it on the canvas while you watch, and asks you before it publishes it.",
-      "describe": "Describe the workflow in one sentence",
-      "start": "Start building",
-      "starting": "Starting…",
-      "not_allowed": "Your role can't build workflows. Ask a workspace admin for builder access.",
       "pane_chat": "Conversation",
       "pane_log": "What the assistant is doing",
       "pane_main": "The workflow",
@@ -2415,12 +2409,7 @@
     },
     "editor": {
       "back": "All workflows",
-      "actions": "Workflow actions",
-      "edit": "Edit",
-      "lock_free": "Nobody is editing this workflow now. Choose Edit to make changes.",
       "another_member": "Another member",
-      "view_only": "You can view this workflow but not change it.",
-      "open_hint": "Open a step on the canvas or in the list of steps to see its settings.",
       "status_loading": "Loading the draft…",
       "status_saving": "Saving…",
       "status_saved": "All changes saved",
@@ -2429,7 +2418,6 @@
       "changes_discarded": "You no longer hold the lock on this workflow, so your unsaved changes were discarded. You're seeing it read-only now."
     },
     "palette": {
-      "title": "Add a step",
       "add": "Add {kind}"
     },
     "panel": {
