@@ -2,11 +2,11 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * The workflow builder (oaf-ui#28) over `FakeApi`, whose assistant builds a workflow from the first
- * message, asks for a test and then for publish through pending actions, and records each change in
- * the undo log.
+ * The workflow builder (oaf-ui#28; the canvas with one panel, oaf-ui#120) over `FakeApi`, whose assistant
+ * builds a workflow from the first message, asks for a test and then for publish through pending actions,
+ * and records each change in the undo log. A request is answered once, on its card: no confirm dialog.
  */
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { FakeApi } from "../../api/fake";
@@ -37,6 +37,17 @@ async function startBuild(fake: FakeApi, sentence: string): Promise<string> {
 }
 
 const lines = () => screen.queryAllByTestId("builder-log-line");
+/** Opens a tab of the builder's one panel. */
+const openTab = async (name: "Assistant" | "Edit" | "Steps" | "History") => {
+  await userEvent.setup().click(within(await screen.findByRole("region", { name: "Builder panel" }, { timeout: 5_000 })).getByRole("tab", { name }));
+};
+/** Approves or rejects a card: one click, on the card, with no dialog after it (decision 8). */
+async function answer(card: HTMLElement, decision: "Approve" | "Reject") {
+  await userEvent.setup().click(within(card).getByRole("button", { name: decision }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+}
+/** The last-step line has caught up with every call the assistant made. */
+const caughtUp = (fake: FakeApi) => waitFor(() => expect(screen.getByTestId("builder-last-step")).toHaveTextContent(`${fake.workflowAssistant.calls.length} steps`));
 /**
  * Every call the log accounts for, in order: a line of repeated calls stands for each of them.
  * By path, because no event on the stream names the operation (oaf-ui#57).
@@ -63,7 +74,7 @@ test("a long turn stored only when it ends: the first message shows at once, and
   expect(await within(chat).findByText("Answer open support tickets.")).toBeVisible();
   expect(await within(chat).findByTestId("waiting-for-you")).toBeVisible();
   expect(within(chat).queryByText("The assistant is working…")).toBeNull();
-  await waitFor(() => expect(shownPaths()).toHaveLength(fake.workflowAssistant.calls.length));
+  await caughtUp(fake);
   expect(within(chat).queryByText(/^I built "/)).toBeNull();
   // Then the reply, with nothing done by the person, and the message once.
   expect(await within(chat).findByText(/^I built "/, {}, { timeout: 10_000 })).toBeVisible();
@@ -105,8 +116,12 @@ test("every log line is one API call the assistant made, in order, and the run w
   const fake = builderFake();
   const id = await startBuild(fake, "Answer open support tickets.");
   await renderSignedIn(fake, () => <WorkflowBuilder conversationId={id} pollMs={30} />);
+  // The log is the panel's Steps tab; the last-step line opens it.
+  await caughtUp(fake);
+  await userEvent.setup().click(screen.getByTestId("builder-last-step"));
   await waitFor(() => expect(shownPaths()).toHaveLength(fake.workflowAssistant.calls.length));
   expect(shownPaths()).toEqual(fake.workflowAssistant.calls.map((c) => c.path));
+  await openTab("Assistant");
   // Create, list kinds, three steps, two connections, then the request.
   expect(fake.workflowAssistant.calls.map((c) => c.tool)).toEqual([
     "workflows.create",
@@ -128,19 +143,18 @@ test("every log line is one API call the assistant made, in order, and the run w
 test("the test runs only after approval, then publish waits for its own approval with the version's diff", async () => {
   const fake = builderFake();
   const id = await startBuild(fake, "Answer open support tickets.");
-  const user = userEvent.setup();
   await renderSignedIn(fake, () => <WorkflowBuilder conversationId={id} pollMs={30} />);
-  await user.click(within(await screen.findByTestId("approval-card")).getByRole("button", { name: "Approve" }));
-  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Approve" }));
+  await answer(await screen.findByTestId("approval-card"), "Approve");
   await waitFor(() => expect(fake.workflowAssistant.calls.map((c) => c.operation)).toContain("startWorkflowTestRun"));
   const publish = await screen.findByRole("region", { name: /^Publish / });
   expect(within(publish).getByTestId("approval-diff").textContent).toContain("Adds the step intake (Webhook)");
   const wf = fake.workflowAssistant.workflowOf(id)!;
   expect(fake.workflows.row(wf)!.state).toBe("draft");
-  await user.click(within(publish).getByRole("button", { name: "Approve" }));
-  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Approve" }));
+  // Publish asks once, on the card: one click, and the approval names no comment it was not given.
+  await answer(publish, "Approve");
   await waitFor(() => expect(fake.workflows.row(wf)!.state).toBe("published"));
-  await waitFor(() => expect(shownPaths()).toHaveLength(fake.workflowAssistant.calls.length));
+  expect(fake.requestsTo(`/v1/pending-actions/${publish.dataset.action}/approve`, "POST").map((r) => r.body)).toEqual([{ comment: null }]);
+  await caughtUp(fake);
   expect(await screen.findByText("Published as version 1.")).toBeVisible();
 });
 
@@ -149,6 +163,7 @@ test("the assistant's last change can be undone; an earlier one reads changed si
   const id = await startBuild(fake, "Answer open support tickets.");
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <WorkflowBuilder conversationId={id} pollMs={30} />);
+  await openTab("Steps");
   // Newest first: only the newest is still undoable; the rest were overtaken by the next change.
   // The newest of those keeps its row; the earlier ones are one (OpenAgenticFramework#646).
   const shown = () => screen.queryAllByTestId("builder-change").length + screen.queryAllByTestId("builder-change-group").reduce((n, g) => n + Number(g.dataset.count), 0);
@@ -185,8 +200,13 @@ test("a hand edit saves only the positions the API returned or the person set, n
   const id = await startBuild(fake, "Answer open support tickets.");
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <WorkflowBuilder conversationId={id} pollMs={30} />);
-  await user.click(await screen.findByRole("button", { name: "Add Wait" }, { timeout: 5_000 }));
-  // An edit made through the drawn graph (the opened step's panel), not only the palette's add.
+  // Hand edits wait while a request does (#624): say no to the test first.
+  await answer(await screen.findByTestId("approval-card"), "Reject");
+  await waitFor(() => expect(screen.getByTestId("builder-canvas")).toHaveAttribute("data-busy", "no"), { timeout: 5_000 });
+  await waitFor(() => expect(screen.getByTestId("add-step")).toBeEnabled(), { timeout: 5_000 });
+  await user.click(screen.getByTestId("add-step"));
+  await user.click(await screen.findByRole("button", { name: "Add Wait" }));
+  // An edit made through the drawn graph (the opened step's settings in Edit), not only the add.
   const panel = await screen.findByTestId("node-panel");
   await user.type(within(panel).getByLabelText("Retries", { exact: true }), "{backspace}3");
   const wf = fake.workflowAssistant.workflowOf(id)!;
@@ -196,14 +216,19 @@ test("a hand edit saves only the positions the API returned or the person set, n
   for (const node of ["intake", "keep_open", "reply"]) expect(saved.nodes.find((n) => n.id === node)!.position).toEqual({ x: 0, y: 0 });
 });
 
-test("a request asked before a hand edit is stale: no Approve, and Ask again asks about the draft as it is now", async () => {
+test("a request asked before the draft moved is stale: no Approve, and Ask again asks about the draft as it is now", async () => {
   const fake = builderFake();
   const id = await startBuild(fake, "Answer open support tickets.");
   const user = userEvent.setup();
+  const wf = fake.workflowAssistant.workflowOf(id)!;
+  const conversation = fake.assistantConversations.find((c) => c.id === id)!;
   await renderSignedIn(fake, () => <WorkflowBuilder conversationId={id} pollMs={30} />);
   const first = await screen.findByTestId("approval-card");
   const firstId = first.dataset.action!;
-  await user.click(await screen.findByRole("button", { name: "Add Wait" }, { timeout: 5_000 }));
+  // The draft moves behind the screen (the workflow page in another tab), and the builder reads it again when
+  // the assistant next reads it.
+  fake.workflows.saveAsHolder(wf, { ...graphOf(fake, id), nodes: [...graphOf(fake, id).nodes, { id: "wait", kind: { slug: "logic.wait", version: 1 }, settings: {}, position: { x: 0, y: 0 }, mode: "all_items" }] });
+  fake.runEmits(conversation.run_id, "run.tool_call.completed", { tool_id: "workflows.get", output: null, error: null });
   expect(await within(first).findByText(/The workflow changed since this was asked/)).toBeVisible();
   expect(within(first).getByRole("button", { name: "Approve" })).toBeDisabled();
   await user.click(within(first).getByRole("button", { name: "Ask again" }));
@@ -214,13 +239,10 @@ test("a request asked before a hand edit is stale: no Approve, and Ask again ask
     return card;
   });
   expect(within(again).queryByTestId("approval-stale")).toBeNull();
-  await user.click(within(again).getByRole("button", { name: "Approve" }));
-  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Approve" }));
+  await answer(again, "Approve");
   const publish = await screen.findByRole("region", { name: /^Publish / });
   expect(within(publish).getByTestId("approval-diff").textContent).toContain("Adds the step wait (Wait)");
-  await user.click(within(publish).getByRole("button", { name: "Approve" }));
-  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Approve" }));
-  const wf = fake.workflowAssistant.workflowOf(id)!;
+  await answer(publish, "Approve");
   await waitFor(() => expect(fake.workflows.row(wf)!.state).toBe("published"));
   expect(fake.workflows.versions.get(wf)!.at(-1)!.frozen.nodes.map((n) => n.id)).toContain("wait");
 });
@@ -230,17 +252,17 @@ test("approving a request the draft has moved past is refused, and nothing is pu
   const id = await startBuild(fake, "Answer open support tickets.");
   const wf = fake.workflowAssistant.workflowOf(id)!;
   const user = userEvent.setup();
-  await renderSignedIn(fake, () => <WorkflowBuilder conversationId={id} pollMs={30} />);
-  await user.click(within(await screen.findByTestId("approval-card")).getByRole("button", { name: "Approve" }));
-  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Approve" }));
+  await renderSignedIn(fake, () => <WorkflowBuilder conversationId={id} pollMs={30} gatePollMs={50} />);
+  await answer(await screen.findByTestId("approval-card"), "Approve");
   const publish = await screen.findByRole("region", { name: /^Publish / });
-  await user.click(within(publish).getByRole("button", { name: "Approve" }));
-  const dialog = await screen.findByRole("dialog");
-  // Somebody saves the draft behind the screen while the person is confirming: the race the
-  // screen cannot see, so the service's refusal is what holds.
+  // Once the screen has read the test's result, Approve is offered (#779).
+  await waitFor(() => expect(within(publish).getByRole("button", { name: "Approve" })).toBeEnabled(), { timeout: 5_000 });
+  // Somebody saves the draft behind the screen just before the person approves: the race the screen cannot
+  // see, so the service's refusal is what holds, said on the card itself.
   fake.workflows.saveAsHolder(wf, { ...graphOf(fake, id), edges: [] });
-  await user.click(within(dialog).getByRole("button", { name: "Approve" }));
-  expect(await within(dialog).findByText("This changed since it was approved. Ask for a new confirmation.")).toBeVisible();
+  await user.click(within(publish).getByRole("button", { name: "Approve" }));
+  expect(await within(publish).findByText("This changed since it was approved. Ask for a new confirmation.")).toBeVisible();
+  expect(screen.queryByRole("dialog")).toBeNull();
   expect(fake.workflows.row(wf)!.state).toBe("draft");
   expect(fake.workflowAssistant.calls.map((c) => c.operation)).not.toContain("publishWorkflow");
   expect(fake.pendingActions.find((a) => a.id === publish.dataset.action)!.status).toBe("open");
@@ -254,10 +276,8 @@ test("a publish card asked before the screen saw its test pass gains Approve onc
   const id = await startBuild(fake, "Answer open support tickets.");
   const wf = fake.workflowAssistant.workflowOf(id)!;
   fake.workflows.lastTests.set(wf, null);
-  const user = userEvent.setup();
   await renderSignedIn(fake, () => <WorkflowBuilder conversationId={id} pollMs={30} gatePollMs={50} />);
-  await user.click(within(await screen.findByTestId("approval-card")).getByRole("button", { name: "Approve" }));
-  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Approve" }));
+  await answer(await screen.findByTestId("approval-card"), "Approve");
   const publish = await screen.findByRole("region", { name: /^Publish / });
   expect(await within(publish).findByTestId("approval-test-gate")).toHaveTextContent("No passing test of this version yet.");
   expect(within(publish).getByRole("button", { name: "Approve" })).toBeDisabled();
@@ -275,7 +295,8 @@ test("the build's workflow is found when its createWorkflow is past the first pa
   // A long build: 250 later changes put the create on the second page, newest first.
   for (let i = 0; i < 250; i++) fake.workflowAssistant.changes.push({ ...last, id: `chg_more_${i}`, state: "superseded" });
   await renderSignedIn(fake, () => <WorkflowBuilder conversationId={id} pollMs={30} />);
-  expect(await screen.findByRole("heading", { name: "Answer open support tickets", level: 2 }, { timeout: 5_000 })).toBeVisible();
+  // The panel's head is the page header: the workflow's name is the h1.
+  expect(await screen.findByRole("heading", { name: "Answer open support tickets", level: 1 }, { timeout: 5_000 })).toBeInTheDocument();
   const reads = fake.requestsTo("/v1/assistant/changes", "GET");
   expect(reads.some((r) => r.query.get("cursor") !== null)).toBe(true);
 });
@@ -299,7 +320,7 @@ test("a request the run makes shows on its pending-action event, though no tool 
   const fake = builderFake();
   const conversation = await quietBuild(fake);
   await renderSignedIn(fake, () => <WorkflowBuilder conversationId={conversation.id} pollMs={10} pendingPollMs={600_000} />);
-  expect(await screen.findByText("The workflow appears here as soon as the assistant starts it.")).toBeVisible();
+  expect(await screen.findByText("The workflow takes shape here")).toBeVisible();
   expect(screen.queryByTestId("approval-card")).toBeNull();
 
   const actionId = fake.plantPendingAction({ run_id: conversation.run_id, created_by_run: conversation.run_id, subject: "Create the workflow Ticket answers", tool_id: "workflows.create" });
@@ -312,7 +333,7 @@ test("a request the run makes shows on the timer while the run waits, with no ev
   const fake = builderFake();
   const conversation = await quietBuild(fake);
   await renderSignedIn(fake, () => <WorkflowBuilder conversationId={conversation.id} pollMs={600_000} pendingPollMs={20} />);
-  expect(await screen.findByText("The workflow appears here as soon as the assistant starts it.")).toBeVisible();
+  expect(await screen.findByText("The workflow takes shape here")).toBeVisible();
 
   fake.plantPendingAction({ run_id: conversation.run_id, created_by_run: conversation.run_id, subject: "Create the workflow Ticket answers", tool_id: "workflows.create" });
   const card = await screen.findByTestId("approval-card", {}, { timeout: 2_000 });
@@ -351,4 +372,98 @@ test("a workflow build's connection request is the account set-up, never an appr
   expect(await screen.findByTestId("inline-connection-setup")).toBeVisible();
   expect(screen.queryByTestId("approval-card")).toBeNull();
   expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+});
+
+test("one canvas and one panel, Assistant · Edit · Steps · History: no columns, and the request above the box (#120)", async () => {
+  const fake = builderFake();
+  const id = await startBuild(fake, "Answer open support tickets.");
+  await renderSignedIn(fake, () => <WorkflowBuilder conversationId={id} pollMs={30} />);
+  const panel = await screen.findByRole("region", { name: "Builder panel" });
+  expect(within(panel).getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Assistant", "Edit", "Steps", "History"]);
+  expect(screen.queryByTestId("split-panes")).toBeNull();
+  expect(screen.queryByTestId("workflow-editor")).toBeNull();
+  // The head is the page header: the name, Draft and Needs you while the card waits.
+  expect(await within(panel).findByRole("heading", { name: "Answer open support tickets", level: 1 })).toBeInTheDocument();
+  expect(within(panel).getByTestId("workflow-status")).toHaveTextContent("Draft");
+  expect(await within(panel).findByTestId("needs-you")).toHaveTextContent("Needs you");
+  // The card sits between the conversation and the box, and Publish steps aside for its Approve.
+  const pinned = await within(panel).findByTestId("builder-requests");
+  expect(within(pinned).getByTestId("approval-card")).toBeVisible();
+  expect(screen.queryByTestId("builder-publish")).toBeNull();
+});
+
+test("each step the assistant added says New on the canvas until it is published", async () => {
+  const fake = builderFake();
+  const id = await startBuild(fake, "Answer open support tickets.");
+  await renderSignedIn(fake, () => <WorkflowBuilder conversationId={id} pollMs={30} />);
+  const canvas = await screen.findByTestId("builder-canvas");
+  await waitFor(() => expect(within(canvas).getAllByTestId("step-new")).toHaveLength(3), { timeout: 5_000 });
+  await answer(await screen.findByTestId("approval-card"), "Approve");
+  await answer(await screen.findByRole("region", { name: /^Publish / }), "Approve");
+  const wf = fake.workflowAssistant.workflowOf(id)!;
+  await waitFor(() => expect(fake.workflows.row(wf)!.state).toBe("published"));
+  await waitFor(() => expect(within(canvas).queryAllByTestId("step-new")).toHaveLength(0), { timeout: 5_000 });
+  expect(within(screen.getByRole("region", { name: "Builder panel" })).getByTestId("workflow-status")).toHaveTextContent("Published v1");
+});
+
+test("a step on the canvas opens its settings in Edit, the workflow page's own Edit tab", async () => {
+  const fake = builderFake();
+  const id = await startBuild(fake, "Answer open support tickets.");
+  await renderSignedIn(fake, () => <WorkflowBuilder conversationId={id} pollMs={30} />);
+  await openTab("Edit");
+  const edit = screen.getByTestId("builder-edit");
+  expect(await within(edit).findByTestId("edit-root")).toBeInTheDocument();
+  // Held while the card waits (#624): the reason is said over it.
+  expect(within(edit).getByTestId("busy-panel")).toHaveAttribute("data-busy", "approval");
+  await openTab("Assistant");
+  const intake = await waitFor(() => {
+    const el = document.querySelector<HTMLElement>('.react-flow__node[data-id="intake"]');
+    expect(el).not.toBeNull();
+    return el!;
+  });
+  fireEvent.click(intake);
+  expect(within(screen.getByRole("region", { name: "Builder panel" })).getByRole("tab", { name: "Edit" })).toHaveAttribute("aria-selected", "true");
+  expect(await within(edit).findByTestId("edit-step")).toBeInTheDocument();
+});
+
+test("Steps: what the assistant did, each step it changed shown on the canvas from its line", async () => {
+  const fake = builderFake();
+  const id = await startBuild(fake, "Answer open support tickets.");
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <WorkflowBuilder conversationId={id} pollMs={30} />);
+  await caughtUp(fake);
+  await user.click(screen.getByTestId("builder-last-step"));
+  const steps = await screen.findByTestId("builder-steps");
+  await waitFor(() => expect(document.activeElement).toBe(within(steps).getByRole("heading", { name: "What the assistant did" })));
+  // Adding the step and connecting to it both name it.
+  const show = await within(steps).findAllByRole("button", { name: /^Show on canvas ?: reply$/ });
+  expect(show.length).toBeGreaterThan(0);
+  await user.click(show[0]);
+  await waitFor(() => expect(document.querySelector('.react-flow__node[data-id="reply"]')).toHaveClass("selected"));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("Publish in the head asks the assistant, so publishing comes back as a card", async () => {
+  const fake = builderFake();
+  const id = await startBuild(fake, "Answer open support tickets.");
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <WorkflowBuilder conversationId={id} pollMs={30} />);
+  await answer(await screen.findByTestId("approval-card"), "Reject");
+  const publish = await screen.findByTestId("builder-publish", {}, { timeout: 5_000 });
+  await waitFor(() => expect(publish).toBeEnabled(), { timeout: 5_000 });
+  await user.click(publish);
+  await waitFor(() => expect(fake.requestsTo(`/v1/assistant/conversations/${id}/messages`, "POST").at(-1)?.body).toEqual({ text: "Please publish this workflow." }));
+  expect(fake.workflows.row(fake.workflowAssistant.workflowOf(id)!)!.state).toBe("draft");
+});
+
+test("History lists the conversations about this workflow", async () => {
+  const fake = builderFake();
+  const id = await startBuild(fake, "Answer open support tickets.");
+  await renderSignedIn(fake, () => <WorkflowBuilder conversationId={id} pollMs={30} />);
+  await caughtUp(fake);
+  await openTab("History");
+  const history = await screen.findByTestId("builder-history");
+  expect(within(history).getByText("Your conversations with the assistant about this workflow, newest first. Open one to read it or to go on from it.")).toBeVisible();
+  await waitFor(() => expect(within(history).getAllByTestId("builder-history-row").map((r) => r.dataset.conversation)).toEqual([id]));
+  expect(within(history).getByText("This conversation")).toBeVisible();
 });

@@ -1,0 +1,46 @@
+{
+  "en": {
+    "workflow_builder_canvas": {
+      "new_workflow": "New workflow",
+      "publish_message": "Please publish this workflow.",
+      "diagram_empty_title": "The workflow takes shape here",
+      "diagram_empty": "Its steps appear as soon as the assistant creates the workflow, and the canvas grows while it works.",
+      "edit_nothing": "There is nothing to edit yet: the assistant has not created the workflow.",
+      "edit_held": "The assistant is working on the draft or waits for you: change it by hand once that is done.",
+      "step_new": "New",
+      "step_new_long": "Added in this draft, not published yet",
+      "history_body_workflow": "Your conversations with the assistant about this workflow, newest first. Open one to read it or to go on from it.",
+      "history_body_any": "Your conversations with the assistant that build workflows, newest first. Open one to read it or to go on from it.",
+      "effect_message": "Will be able to send messages",
+      "effect_message_via": "Will be able to send messages through {connection}",
+      "effect_webhook": "Will be able to send data to an outside address",
+      "effect_webhook_to": "Will be able to send data to {host}",
+      "effect_webhook_via": "Will be able to send data through {connection}",
+      "effect_tool": "Will be able to use {tool}",
+      "effect_tool_via": "Will be able to use {tool} through {connection}",
+      "effect_a_tool": "a tool"
+    }
+  },
+  "es": {
+    "workflow_builder_canvas": {
+      "new_workflow": "Nuevo flujo de trabajo",
+      "publish_message": "Publica este flujo de trabajo, por favor.",
+      "diagram_empty_title": "Aquí toma forma el flujo de trabajo",
+      "diagram_empty": "Sus pasos aparecen en cuanto el asistente crea el flujo de trabajo, y el lienzo crece mientras trabaja.",
+      "edit_nothing": "Aún no hay nada que editar: el asistente no ha creado el flujo de trabajo.",
+      "edit_held": "El asistente está trabajando en el borrador o te espera: cámbialo a mano cuando termine.",
+      "step_new": "Nuevo",
+      "step_new_long": "Añadido en este borrador, aún sin publicar",
+      "history_body_workflow": "Tus conversaciones con el asistente sobre este flujo de trabajo, de la más reciente a la más antigua. Abre una para leerla o seguir desde ella.",
+      "history_body_any": "Tus conversaciones con el asistente que construyen flujos de trabajo, de la más reciente a la más antigua. Abre una para leerla o seguir desde ella.",
+      "effect_message": "Podrá enviar mensajes",
+      "effect_message_via": "Podrá enviar mensajes a través de {connection}",
+      "effect_webhook": "Podrá enviar datos a una dirección externa",
+      "effect_webhook_to": "Podrá enviar datos a {host}",
+      "effect_webhook_via": "Podrá enviar datos a través de {connection}",
+      "effect_tool": "Podrá usar {tool}",
+      "effect_tool_via": "Podrá usar {tool} a través de {connection}",
+      "effect_a_tool": "una herramienta"
+    }
+  }
+}

@@ -24,16 +24,17 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
-import { agentBuilderPath, type Conversation } from "./assistant";
+import { agentBuilderPath, BUILD_WORKFLOW_PATH, type Conversation } from "./assistant";
 
 const PAGE = 100;
 const HISTORY_TITLE_ID = "builder-history-title";
 const MAX_PAGES = 3;
-type AgentMode = "build_agent" | "change_agent";
+type Kind = "agent" | "workflow";
+type Mode = "build_agent" | "change_agent" | "build_workflow" | "change_workflow";
 
 type Client = ReturnType<typeof useApi>;
 
-async function conversationsOf(client: Client, mode: AgentMode): Promise<Conversation[]> {
+async function conversationsOf(client: Client, mode: Mode): Promise<Conversation[]> {
   const out: Conversation[] = [];
   let cursor: string | undefined;
   for (let page = 0; page < MAX_PAGES; page++) {
@@ -46,11 +47,11 @@ async function conversationsOf(client: Client, mode: AgentMode): Promise<Convers
   return out;
 }
 
-async function conversationsThatChanged(client: Client, agentId: string): Promise<Set<string>> {
+async function conversationsThatChanged(client: Client, targetId: string): Promise<Set<string>> {
   const ids = new Set<string>();
   let cursor: string | undefined;
   for (let page = 0; page < MAX_PAGES; page++) {
-    const { data, error } = await client.GET("/v1/assistant/changes", { params: { query: { target_id: agentId, limit: 200, cursor } } });
+    const { data, error } = await client.GET("/v1/assistant/changes", { params: { query: { target_id: targetId, limit: 200, cursor } } });
     if (!data) throw error;
     for (const change of data.items) ids.add(change.conversation_id);
     cursor = data.next_cursor ?? undefined;
@@ -59,20 +60,26 @@ async function conversationsThatChanged(client: Client, agentId: string): Promis
   return ids;
 }
 
-/** The conversations about `agentId` (any `build_agent` one without it), newest first. */
-export async function builderHistory(client: Client, agentId: string | null): Promise<Conversation[]> {
-  if (agentId === null) return conversationsOf(client, "build_agent");
-  const [changed, builds, changes] = await Promise.all([conversationsThatChanged(client, agentId), conversationsOf(client, "build_agent"), conversationsOf(client, "change_agent")]);
+/**
+ * The conversations about `targetId` (any build conversation of that kind without it), newest first. The
+ * workflow builder's History (#120) reads the same way, with `build_workflow` and `change_workflow`.
+ */
+export async function builderHistory(client: Client, targetId: string | null, kind: Kind = "agent"): Promise<Conversation[]> {
+  const build: Mode = kind === "agent" ? "build_agent" : "build_workflow";
+  const change: Mode = kind === "agent" ? "change_agent" : "change_workflow";
+  if (targetId === null) return conversationsOf(client, build);
+  const [changed, builds, changes] = await Promise.all([conversationsThatChanged(client, targetId), conversationsOf(client, build), conversationsOf(client, change)]);
   return [...builds, ...changes]
-    .filter((c) => changed.has(c.id) || (c.mode === "change_agent" && c.target_id === agentId))
+    .filter((c) => changed.has(c.id) || (c.mode === change && c.target_id === targetId))
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
-export function BuilderHistory({ agentId, current }: { agentId: string | null; current: string }) {
+/** `agentId`: the agent's, or with `kind="workflow"`, the workflow's id (null before the build made one). */
+export function BuilderHistory({ agentId, current, kind = "agent" }: { agentId: string | null; current: string; kind?: Kind }) {
   const t = useT();
   const { i18n } = useTranslation();
   const client = useApi();
-  const history = useQuery({ queryKey: ["assistant", "builder-history", agentId], queryFn: () => builderHistory(client, agentId), retry: false });
+  const history = useQuery({ queryKey: ["assistant", "builder-history", kind, agentId], queryFn: () => builderHistory(client, agentId, kind), retry: false });
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
   const items = history.data ?? [];
   return (
@@ -80,7 +87,11 @@ export function BuilderHistory({ agentId, current }: { agentId: string | null; c
       <h2 id={HISTORY_TITLE_ID} className="text-base font-semibold text-fg">
         {t("builder_canvas.history_title")}
       </h2>
-      <p className="text-sm text-fg-muted">{t(agentId ? "builder_canvas.history_body_agent" : "builder_canvas.history_body_any")}</p>
+      <p className="text-sm text-fg-muted">
+        {kind === "workflow"
+          ? t(agentId ? "workflow_builder_canvas.history_body_workflow" : "workflow_builder_canvas.history_body_any")
+          : t(agentId ? "builder_canvas.history_body_agent" : "builder_canvas.history_body_any")}
+      </p>
       {history.isError && <ApiErrorMessage error={asErrorBody(history.error)} />}
       {history.isPending && (
         <p role="status" className="text-sm text-fg-muted">
@@ -105,14 +116,14 @@ export function BuilderHistory({ agentId, current }: { agentId: string | null; c
                     {when}
                   </time>
                   <span className="block text-xs text-fg-muted">
-                    {t(`builder_canvas.history_mode_${c.mode === "change_agent" ? "change_agent" : "build_agent"}`)} · {t(c.state === "open" ? "builder_canvas.history_open_state" : "builder_canvas.history_closed_state")}
+                    {t(`builder_canvas.history_mode_${c.mode.startsWith("change_") ? "change_agent" : "build_agent"}`)} · {t(c.state === "open" ? "builder_canvas.history_open_state" : "builder_canvas.history_closed_state")}
                   </span>
                 </span>
                 {here ? (
                   <Badge>{t("builder_canvas.history_current")}</Badge>
                 ) : (
                   <Button asChild size="sm" variant="secondary">
-                    <Link href={agentBuilderPath(c.id)} aria-label={t("builder_canvas.history_open_label", { date: when })}>
+                    <Link href={kind === "workflow" ? `${BUILD_WORKFLOW_PATH}/${encodeURIComponent(c.id)}` : agentBuilderPath(c.id)} aria-label={t("builder_canvas.history_open_label", { date: when })}>
                       {t("builder_canvas.history_open")}
                     </Link>
                   </Button>
