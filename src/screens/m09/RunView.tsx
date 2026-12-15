@@ -14,7 +14,8 @@
  *    the same input (the primary once it failed, timed out or was cancelled), Cancel while it is active.
  * 3. **A failure once**, in the alert with its cause and Explain (oaf-ui#102: beside the run, never a
  *    modal; decision 20). What a waiting run waits on is answered here, in place (oaf-ui#108).
- * 4. **The answer**, as markdown, with Copy; and the pull request it opened.
+ * 4. **The answer**, as markdown, with Copy; the pull request it opened; and the files it kept, under the
+ *    answer with a download each (oaf-ui#122; Details keeps the full list).
  * 5. **Steps**: one list of what a person would call steps (`AgentTrace`, `runSteps.ts`). A workflow run
  *    keeps its canvas there instead (`WorkflowRunView`).
  * 6. **Details**, folded: what the run is, its usage, its files and the full timeline. Open by default
@@ -56,7 +57,7 @@ import { ranEmpty } from "./emptyOutput";
 import { pullRequestOf } from "./events";
 import { RunNeedsYou } from "./PendingActionInline";
 import { RawTimeline } from "./RawTimeline";
-import { RunArtifacts } from "./RunArtifacts";
+import { RunAnswerFiles, RunArtifacts } from "./RunArtifacts";
 import { DataNotKept, RunDetails, useStarterLabel, useWorkflowName } from "./RunDetails";
 import { failureOf, RunStatusBadge } from "./runStatus";
 import { relativeTime, runSourceOf } from "./runTitle";
@@ -290,16 +291,25 @@ function CopyButton({ text }: { text: string }) {
   );
 }
 
-function AnswerSection({ run, events, stopped }: { run: Run | undefined; events: RunEvent[]; stopped: boolean }) {
+/**
+ * The answer, then what came with it: the pull request and the files. A run that kept files and gave no
+ * answer still shows its files here, under their own h2, since they are what it made.
+ */
+function AnswerSection({ run, events, stopped, pollMs, onShowAllFiles }: { run: Run | undefined; events: RunEvent[]; stopped: boolean; pollMs: number; onShowAllFiles: () => void }) {
   const t = useT();
   const id = useId();
   const answer = answerOf(run, events);
   const empty = run !== undefined && stopped && ranEmpty(run);
   const structured = answer === null && !empty ? structuredOf(run, events) : undefined;
   const pullRequest = pullRequestOf(run, events);
+  const files = (level: 2 | 3) => run && <RunAnswerFiles runId={run.id} over={isRunOver(run)} status={run.status} pollMs={pollMs} level={level} onShowAll={onShowAllFiles} />;
   if (answer === null && pullRequest === null && structured === undefined) {
-    if (!empty && stopped && run?.status === "succeeded") return <p className="text-sm text-fg-muted">{t("runs.run.no_answer")}</p>;
-    return null;
+    return (
+      <>
+        {!empty && stopped && run?.status === "succeeded" && <p className="text-sm text-fg-muted">{t("runs.run.no_answer")}</p>}
+        {files(2)}
+      </>
+    );
   }
   const copyText = answer ?? (structured !== undefined ? JSON.stringify(structured, null, 2) : (pullRequest?.url ?? ""));
   return (
@@ -324,15 +334,16 @@ function AnswerSection({ run, events, stopped }: { run: Run | undefined; events:
           {pullRequest.branch !== null && <span className="font-mono text-xs break-all text-fg-muted">{t("runs.run.pull_request_branch", { branch: pullRequest.branch })}</span>}
         </p>
       )}
+      {files(3)}
     </section>
   );
 }
 
 /** A disclosure: a `<details>` with the chevron the design system's disclosures use. */
-export function Disclosure({ summary, open, children, testId, level = 2 }: { summary: string; open: boolean; children: ReactNode; testId?: string; level?: 2 | 3 }) {
+export function Disclosure({ summary, open, children, testId, level = 2, id }: { summary: string; open: boolean; children: ReactNode; testId?: string; level?: 2 | 3; id?: string }) {
   const Heading = level === 2 ? "h2" : "h3";
   return (
-    <details open={open || undefined} data-testid={testId} className="group/disclosure grid gap-3 border-t border-border pt-2">
+    <details id={id} open={open || undefined} data-testid={testId} className="group/disclosure grid gap-3 border-t border-border pt-2">
       <summary className="flex min-h-target w-fit cursor-pointer list-none items-center gap-2 rounded-md pe-2 select-none hover:text-fg [&::-webkit-details-marker]:hidden">
         <ChevronRight aria-hidden className="size-4 shrink-0 text-fg-muted transition-transform group-open/disclosure:rotate-90 motion-reduce:transition-none" />
         <Heading className="text-sm font-medium text-fg">{summary}</Heading>
@@ -362,13 +373,22 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
   // The document title is the h1 as a screen reader hears it, "Run: “give me today’s news”".
   usePageTitle(heading !== undefined ? `${t("run_page.heading_prefix")}${heading}` : error ? `${t("run_page.heading_prefix")}${t("run_page.unread", { id: runId })}` : undefined);
   const workflow = run?.definition.kind === "workflow";
+  const detailsId = `run-details-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  // "More files in Details": open Details and take the person to its files.
+  const showAllFiles = () => {
+    const disclosure = document.getElementById(detailsId);
+    if (disclosure instanceof HTMLDetailsElement) disclosure.open = true;
+    const heading = document.getElementById(`${detailsId}-files`);
+    heading?.scrollIntoView({ block: "start" });
+    heading?.focus();
+  };
 
   const details = (timeline: ReactNode) =>
     run && (
-      <Disclosure summary={t("run_page.details.title")} open={technical} testId="run-details">
+      <Disclosure id={detailsId} summary={t("run_page.details.title")} open={technical} testId="run-details">
         <RunDetails run={run} events={events} />
         {run.definition.kind === "agent" && <UsageTotals runId={runId} events={events} over={isRunOver(run)} pollMs={pollMs} />}
-        <RunArtifacts runId={runId} over={isRunOver(run)} status={run.status} pollMs={pollMs} />
+        <RunArtifacts runId={runId} over={isRunOver(run)} status={run.status} pollMs={pollMs} sectionId={`${detailsId}-files`} />
         <details open={technical || undefined} data-testid="run-timeline" className="group/timeline grid gap-2">
           <summary className="flex min-h-target w-fit cursor-pointer list-none items-center gap-2 rounded-md text-sm font-semibold text-fg select-none [&::-webkit-details-marker]:hidden">
             <ChevronRight aria-hidden className="size-4 shrink-0 text-fg-muted transition-transform group-open/timeline:rotate-90 motion-reduce:transition-none" />
@@ -439,7 +459,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
       {run && <WaitingOn run={run} openAction={openAction} seen={actionEvents} />}
 
       {run && <DataNotKept run={run} />}
-      <AnswerSection run={run} events={events} stopped={stopped} />
+      <AnswerSection run={run} events={events} stopped={stopped} pollMs={pollMs} onShowAllFiles={showAllFiles} />
 
       {run && !workflow && <AgentTrace run={run} events={events} pollMs={pollMs} conversationIdle={idleConversation} />}
       {run && !workflow && details(<RawTimeline run={run} events={events} error={error !== null} />)}
