@@ -385,6 +385,32 @@ if (params.has("agent_trace")) {
   const waiting = fake.plantWaitingRun({ agentId: bot.id, action: { tool_id: "email.send", subject: "Approve email.send" } }).runId;
   (window as unknown as { __oafTraceRuns: Record<string, string> }).__oafTraceRuns = { parent, child, limited, waiting };
 }
+// ---- a failed run with long words (oaf-ui#140) --------------------------------------------------
+// `?run_overflow` plants a failed run whose id is a real one's length, whose failure code this build has no
+// words for (so its banner falls back to "Something went wrong." with the run as the reference), and whose
+// steps used a tool with a long id: the words that ran past the banner and the rows. Its id is on
+// `window.__oafOverflowRun`.
+if (params.has("run_overflow")) {
+  const longTool = "connector.acme_customer_relationship_management.records.search_by_external_reference";
+  const bot = fake.publishAgent({ name: "seo" });
+  const planted = fake.plantTraceRun({
+    agentId: bot.id,
+    status: "failed",
+    steps: [
+      { type: "run.tool_call.started", payload: { tool_id: longTool, schema_version: 1, input: { q: "x" }, untrusted: false, ledger_key: "k1" } },
+      { type: "run.tool_call.completed", payload: { tool_id: longTool, schema_version: 1, error: { code: "tool.something_new" }, untrusted: false, ledger_key: "k1" } },
+    ],
+  });
+  const state = fake.runs.get(planted)!;
+  // The reason is read from the script's last step (the run's `status_reason`) and from the events (the cause).
+  for (const event of [...state.script.flatMap((step) => step.events), ...state.events])
+    if (event.type === "run.run.failed") event.payload = { ...event.payload, reason: "run.something_new" };
+  const id = "run_01a27b880c457a408c988246caa36843";
+  fake.runs.delete(planted);
+  Object.assign(state.run, { id, root_run_id: id });
+  fake.runs.set(id, state);
+  (window as unknown as { __oafOverflowRun: string }).__oafOverflowRun = id;
+}
 // ---- the Triggers & API tab (oaf-ui#17) -------------------------------------------------------
 // `?entry_points` plants a published agent ("Intake bot") with a webhook and a schedule, a run of it
 // and a run of another agent, and a draft ("Half built").
