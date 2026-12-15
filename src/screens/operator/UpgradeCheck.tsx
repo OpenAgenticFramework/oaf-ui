@@ -35,7 +35,7 @@ import { useApi } from "../../api/react";
 import type { components } from "../../api/schema";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
-import { Page, PageHeader } from "../../ds/patterns/Page";
+import { OperatorFrame } from "./OperatorFrame";
 import { useT, type Translate } from "../../i18n";
 import { Link } from "../../shell/router";
 
@@ -97,8 +97,7 @@ export function problemText(problem: UpgradeCheckProblem, t: Translate, i18n: I1
 export default function Maintenance() {
   const t = useT();
   return (
-    <Page width="content" className="gap-6">
-      <PageHeader title={t("operator.maintenance.title")} />
+    <OperatorFrame current="maintenance">
       <UpgradeCheck />
       <section className="grid gap-1 rounded-lg border border-border bg-surface p-4" aria-labelledby="maintenance-isolation">
         <h2 id="maintenance-isolation" className="text-base font-semibold text-fg">
@@ -109,7 +108,7 @@ export default function Maintenance() {
           {t("operator.maintenance.isolation_link")}
         </Link>
       </section>
-    </Page>
+    </OperatorFrame>
   );
 }
 

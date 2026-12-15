@@ -1,12 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-import { Activity, Bot, Building2, FileStack, Gauge, Home, Mail, PlayCircle, Plug, RadioTower, Settings, ShieldCheck, UserPlus, Users, Workflow, Wrench, type LucideIcon } from "lucide-react";
+import { Bot, Building2, FileStack, Home, PlayCircle, Plug, Server, Settings, Users, Workflow, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
-  id: "home" | "agents" | "workflows" | "runs" | "connections" | "templates" | "settings" | "buyers" | "health" | "telemetry" | "maintenance" | "run_limits" | "trust_policy" | "sign_up" | "email" | "people" | "invite" | "all_workspaces" | "all_users";
+  id: "home" | "agents" | "workflows" | "runs" | "connections" | "templates" | "settings" | "buyers" | "people" | "invite" | "server";
   path: string;
   icon: LucideIcon;
+  /**
+   * The addresses the entry stands for, when they are more than `path` and what lies under it:
+   * Server opens `/operator/health` and is the current entry on every `/operator/...` section.
+   */
+  scope?: string;
 }
 
 /** The side menu's groups, each under its own heading. */
@@ -23,8 +28,10 @@ export interface NavGroup {
  * - **Admin**, for a workspace's admins and owners: People, Invite people (sharing the workspace), Buyers on a publisher
  *   workspace, and Settings. Somebody who is not an admin keeps Settings (and Buyers) at the end of
  *   Workspace instead, with no Admin heading over pages that are mostly not theirs.
- * - **Server**, for the installation operator only: the operator console (the API refuses everybody
- *   else anyway; hiding the entries keeps a link that can only be refused out of everybody else's way).
+ * - **Operator**, for the installation operator only: one entry, Server (oaf-ui#127), whose page holds
+ *   the operator console's sections as links (`OperatorFrame`). Nine entries of their own did not fit
+ *   a 900-px screen. The API refuses everybody else anyway; hiding the entry keeps a link that can
+ *   only be refused out of everybody else's way.
  *
  * A group with nothing in it is left out, heading and all.
  */
@@ -47,20 +54,7 @@ export function navGroups(isPublisher: boolean, isOperator = false, isAdmin = fa
   manage.push({ id: "settings", path: "/settings", icon: Settings });
   const groups: NavGroup[] = isAdmin ? [{ id: "workspace", items: workspace }, { id: "admin", items: manage }] : [{ id: "workspace", items: [...workspace, ...manage] }];
   if (isOperator) {
-    groups.push({
-      id: "server",
-      items: [
-        { id: "all_workspaces", path: "/operator/workspaces", icon: Building2 },
-        { id: "all_users", path: "/operator/users", icon: Users },
-        { id: "health", path: "/operator/health", icon: Activity },
-        { id: "telemetry", path: "/operator/telemetry", icon: RadioTower },
-        { id: "maintenance", path: "/operator/maintenance", icon: Wrench },
-        { id: "run_limits", path: "/operator/run-limits", icon: Gauge },
-        { id: "trust_policy", path: "/operator/trust", icon: ShieldCheck },
-        { id: "sign_up", path: "/operator/sign-up", icon: UserPlus },
-        { id: "email", path: "/operator/email", icon: Mail },
-      ],
-    });
+    groups.push({ id: "server", items: [{ id: "server", path: "/operator/health", scope: "/operator", icon: Server }] });
   }
   return groups;
 }
@@ -75,11 +69,12 @@ export function navItems(isPublisher: boolean, isOperator = false, isAdmin = fal
  * People and not Settings as well.
  */
 export function activeItem(items: readonly NavItem[], path: string): NavItem | undefined {
-  return items.filter((item) => isActive(item, path)).sort((a, b) => b.path.length - a.path.length)[0];
+  return items.filter((item) => isActive(item, path)).sort((a, b) => (b.scope ?? b.path).length - (a.scope ?? a.path).length)[0];
 }
 
 export function isActive(item: NavItem, path: string): boolean {
-  return item.path === "/" ? path === "/" : path === item.path || path.startsWith(`${item.path}/`);
+  const base = item.scope ?? item.path;
+  return base === "/" ? path === "/" : path === base || path.startsWith(`${base}/`);
 }
 
 /** Second segments under `/workflows` that are pages of their own, not a workflow's id. */

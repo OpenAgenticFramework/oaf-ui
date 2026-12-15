@@ -28,7 +28,7 @@ test("operator_health_shows_runner_capacity_queue_and_failing_boxes", async () =
   fake.platformHealth = { ...fake.platformHealth, runners: { capacity: 8, busy: 3 }, failing_boxes: 2, queue_depth: 4, queue_oldest_wait_s: 95, purges_overdue: 1 };
   await renderSignedIn(fake, () => <PlatformHealth />);
 
-  expect(await screen.findByRole("heading", { name: "Platform health", level: 1 })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Server", level: 1 })).toBeVisible();
   await screen.findByRole("region", { name: "Runners" });
   expect(fact("Runners", "Box capacity")).toBe("8");
   expect(fact("Runners", "Boxes running")).toBe("3");

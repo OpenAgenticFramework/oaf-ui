@@ -29,7 +29,7 @@ import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
-import { Page, PageHeader } from "../../ds/patterns/Page";
+import { OperatorFrame } from "./OperatorFrame";
 import { useT } from "../../i18n";
 
 export type TelemetrySettings = components["schemas"]["TelemetrySettings"];
@@ -67,8 +67,7 @@ export default function Telemetry() {
     },
   });
   return (
-    <Page width="form" className="gap-6">
-      <PageHeader title={t("operator.telemetry.title")} />
+    <OperatorFrame current="telemetry">
       {query.isPending ? (
         <p className="text-sm text-fg-muted">{t("shell.loading")}</p>
       ) : query.isError ? (
@@ -76,7 +75,7 @@ export default function Telemetry() {
       ) : (
         <TelemetryForm stored={query.data} />
       )}
-    </Page>
+    </OperatorFrame>
   );
 }
 

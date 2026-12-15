@@ -26,7 +26,7 @@ import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
-import { Page, PageHeader } from "../../ds/patterns/Page";
+import { OperatorFrame } from "./OperatorFrame";
 import { useT } from "../../i18n";
 import words from "../../i18n/lazy/emailDelivery.json";
 import { addCatalogue } from "../../i18n/lazy";
@@ -87,8 +87,7 @@ export default function EmailDelivery() {
     refetchOnWindowFocus: false,
   });
   return (
-    <Page width="form" className="gap-6">
-      <PageHeader title={t("email_delivery.title")} />
+    <OperatorFrame current="email">
       <p className="text-sm text-fg-muted">{t("email_delivery.intro")}</p>
       {query.isPending ? (
         <p className="text-sm text-fg-muted">{t("shell.loading")}</p>
@@ -101,7 +100,7 @@ export default function EmailDelivery() {
           <TestForm configured={query.data.configured} />
         </>
       )}
-    </Page>
+    </OperatorFrame>
   );
 }
 

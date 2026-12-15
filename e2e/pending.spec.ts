@@ -87,7 +87,7 @@ test("retention_out_of_range_shows_message", async ({ page }) => {
 
 test("operator_sets_workspace_run_cap", async ({ page }) => {
   await visitAsOperator(page, "/operator/run-limits", "&theme=light");
-  await expect(page.getByRole("heading", { name: "Run limits", level: 1 })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Server sections" }).getByRole("link", { name: "Run limits" })).toHaveAttribute("aria-current", "page");
   const section = page.getByRole("region", { name: "A workspace's limit" });
   await section.getByRole("combobox", { name: "Workspace" }).click();
   await page.getByRole("option", { name: "Beta Labs" }).click();
@@ -125,7 +125,7 @@ test("test_every_screen_passes_axe (pending actions, run settings, run limits)",
     expect(await axe(page, "[role=dialog]"), `${theme} approve dialog`).toEqual([]);
 
     await visitAsOperator(page, "/operator/run-limits", `&theme=${theme}`);
-    await expect(page.getByRole("heading", { name: "Run limits", level: 1 })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Server sections" }).getByRole("link", { name: "Run limits" })).toHaveAttribute("aria-current", "page");
     await inTheme(page, theme);
     await settled(page);
     expect(await axe(page), `${theme} /operator/run-limits`).toEqual([]);

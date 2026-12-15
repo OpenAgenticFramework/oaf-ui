@@ -112,19 +112,11 @@
     "label": "Principal",
     "open_menu": "Abrir menú",
     "close_menu": "Cerrar menú",
-    "health": "Estado de la plataforma",
-    "telemetry": "Telemetría",
-    "maintenance": "Mantenimiento",
-    "run_limits": "Límites de ejecución",
-    "trust_policy": "Política de confianza",
-    "sign_up": "Registro",
-    "email": "Correo",
     "people": "Personas",
-    "all_workspaces": "Espacios de trabajo",
-    "all_users": "Usuarios",
+    "server": "Servidor",
     "group_workspace": "Espacio de trabajo",
     "group_admin": "Administración",
-    "group_server": "Servidor",
+    "group_server": "Operador",
     "invite": "Invitar personas",
     "drawer": "Navegación principal",
     "menu": "Menú",
@@ -1789,9 +1781,8 @@
   },
   "operator": {
     "maintenance": {
-      "title": "Mantenimiento",
-      "isolation_body": "La verificación de aislamiento se ejecuta en Estado de la plataforma, junto a las cajas con fallos que explica.",
-      "isolation_link": "Ejecutarla en Estado de la plataforma"
+      "isolation_body": "La verificación de aislamiento se ejecuta en la sección Estado, junto a las cajas con fallos que explica.",
+      "isolation_link": "Ejecutarla en Estado"
     },
     "runner_check": {
       "title": "Verificación de aislamiento",
@@ -1824,7 +1815,6 @@
       "empty_body": "Todavía no se ha ejecutado ninguna verificación de actualización en este servidor. Ejecuta una antes de actualizar:"
     },
     "health": {
-      "title": "Estado de la plataforma",
       "refresh": "Volver a revisar",
       "not_reported": "Sin informar",
       "nothing_waiting": "Nada en espera",
@@ -1848,7 +1838,6 @@
       "signup_keys_pending": "Claves de registro en espera por más de 5 minutos"
     },
     "telemetry": {
-      "title": "Telemetría",
       "export_title": "Exportación de OpenTelemetry",
       "intro": "Envía trazas, métricas y registros de cada servicio a tu Collector de OpenTelemetry. Solo salen identificadores, tiempos y conteos; nunca datos de los espacios de trabajo ni credenciales. Cada servicio lee esto la próxima vez que se inicia.",
       "collector_note": "Aquí no hay lugar para un encabezado, un token ni una contraseña. Si tu backend necesita uno, ejecuta un Collector de OpenTelemetry que lo agregue y apunta esto al Collector.",
@@ -1865,7 +1854,6 @@
       "saved": "Guardado. Cada servicio lo toma la próxima vez que se inicia."
     },
     "run_cap": {
-      "title": "Límites de ejecución",
       "intro": "Cuántas ejecuciones puede tener en curso a la vez cada espacio de trabajo. Las que superan el límite esperan en la cola.",
       "not_readable": "Todavía no se pueden leer aquí los límites vigentes, así que esta página solo muestra lo que configures mientras está abierta.",
       "default_title": "Límite predeterminado",
@@ -1892,7 +1880,6 @@
       "keep": "Volver"
     },
     "trust": {
-      "title": "Política de confianza",
       "body": "La firma de una extensión se comprueba contra estas raíces al instalarla y cada vez que arranca una caja. Por defecto son la raíz propia de esta instalación y la del editor de la plataforma.",
       "roots": "Raíces fijadas",
       "caption": "Las raíces de confianza fijadas en esta instalación.",
@@ -1910,7 +1897,6 @@
       "unpinned": "{name} ya no está fijada."
     },
     "sign_up": {
-      "title": "Registro",
       "intro": "Elige quién puede crear una cuenta en este servidor.",
       "who_title": "Quién puede registrarse",
       "mode_invite_only": "Solo personas con invitación",

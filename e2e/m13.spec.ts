@@ -218,7 +218,7 @@ test("operator_page_says_telegram_is_not_available", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Chat notifications", level: 1 })).toBeVisible();
   await expect(page.getByText("Telegram is not available yet.")).toBeVisible();
   await expect(page.getByLabel("Bot token")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Run limits" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Server" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Chat notifications" })).toHaveCount(0);
   expect((await calls(page, "__oafRequests")).filter((c) => c.includes("telegram"))).toEqual([]);
 });

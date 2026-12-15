@@ -112,19 +112,11 @@
     "label": "Main",
     "open_menu": "Open menu",
     "close_menu": "Close menu",
-    "health": "Platform health",
-    "telemetry": "Telemetry",
-    "maintenance": "Maintenance",
-    "run_limits": "Run limits",
-    "trust_policy": "Trust policy",
-    "sign_up": "Sign-up",
-    "email": "Email",
     "people": "People",
-    "all_workspaces": "Workspaces",
-    "all_users": "Users",
+    "server": "Server",
     "group_workspace": "Workspace",
     "group_admin": "Admin",
-    "group_server": "Server",
+    "group_server": "Operator",
     "invite": "Invite people",
     "drawer": "Main navigation",
     "menu": "Menu",
@@ -1789,9 +1781,8 @@
   },
   "operator": {
     "maintenance": {
-      "title": "Maintenance",
-      "isolation_body": "The isolation check is run from Platform health, beside the failing boxes it explains.",
-      "isolation_link": "Run it on Platform health"
+      "isolation_body": "The isolation check is run from the Health section, beside the failing boxes it explains.",
+      "isolation_link": "Run it on Health"
     },
     "runner_check": {
       "title": "Isolation check",
@@ -1824,7 +1815,6 @@
       "empty_body": "No upgrade check has run on this server. Run one before you upgrade:"
     },
     "health": {
-      "title": "Platform health",
       "refresh": "Check again",
       "not_reported": "Not reported",
       "nothing_waiting": "Nothing waiting",
@@ -1848,7 +1838,6 @@
       "signup_keys_pending": "Sign-up keys waiting over 5 minutes"
     },
     "telemetry": {
-      "title": "Telemetry",
       "export_title": "OpenTelemetry export",
       "intro": "Send traces, metrics and logs from every service to your OpenTelemetry Collector. Only ids, timings and counts leave; never workspace data or credentials. Each service reads this when it next starts.",
       "collector_note": "There is no place for a header, token or password here. If your backend needs one, run an OpenTelemetry Collector that adds it, and point this at the Collector.",
@@ -1865,7 +1854,6 @@
       "saved": "Saved. Each service picks this up when it next starts."
     },
     "run_cap": {
-      "title": "Run limits",
       "intro": "How many runs each workspace may have going at once. Runs over the limit wait in the queue.",
       "not_readable": "The limits in force cannot be read here yet, so this page shows only what you set while it is open.",
       "default_title": "Default limit",
@@ -1892,7 +1880,6 @@
       "keep": "Go back"
     },
     "trust": {
-      "title": "Trust policy",
       "body": "An extension's signature is checked against these roots when it is installed and every time a box starts. By default that is this installation's own root and the platform publisher's.",
       "roots": "Pinned roots",
       "caption": "The trust roots pinned on this installation.",
@@ -1910,7 +1897,6 @@
       "unpinned": "{name} is unpinned."
     },
     "sign_up": {
-      "title": "Sign-up",
       "intro": "Choose who can create an account on this server.",
       "who_title": "Who can sign up",
       "mode_invite_only": "Only people with an invite",

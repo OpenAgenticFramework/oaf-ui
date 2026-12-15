@@ -22,7 +22,7 @@ import { Input } from "../../ds/components/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
 import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
 import { Badge, type BadgeTone } from "../../ds/patterns/Badge";
-import { Page, PageHeader } from "../../ds/patterns/Page";
+import { OperatorFrame } from "./OperatorFrame";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/directory.json";
@@ -53,8 +53,7 @@ export default function Directory({ view }: { view: DirectoryView }) {
   const search = useSettled(typed);
   const searchId = useId();
   return (
-    <Page width="list" className="gap-6">
-      <PageHeader title={t(`directory.${view}.title`)} />
+    <OperatorFrame current={view}>
       <p className="text-sm text-fg-muted">{t(`directory.${view}.intro`)}</p>
       <div className="relative max-w-sm">
         <label htmlFor={searchId} className="sr-only">
@@ -64,7 +63,7 @@ export default function Directory({ view }: { view: DirectoryView }) {
         <Input id={searchId} type="search" className="pl-8" placeholder={t(`directory.${view}.search`)} value={typed} onChange={(e) => setTyped(e.target.value)} />
       </div>
       {view === "workspaces" ? <WorkspaceList search={search} /> : <UserList search={search} />}
-    </Page>
+    </OperatorFrame>
   );
 }
 

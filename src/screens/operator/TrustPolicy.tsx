@@ -25,7 +25,7 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { ReadErrorBoundary } from "../../ds/patterns/ErrorBoundary";
-import { Page, PageHeader } from "../../ds/patterns/Page";
+import { OperatorFrame } from "./OperatorFrame";
 import { useT } from "../../i18n";
 import { PAGE, readAll, TRUST_ROOTS_KEY, type TrustRoot } from "../m05/data";
 
@@ -34,15 +34,14 @@ export default function TrustPolicy() {
   // The heading first, outside the read: an operator read may first ask for a recent second factor,
   // and the page is still this page while that question is open.
   return (
-    <Page width="list">
-      <PageHeader title={t("operator.trust.title")} />
+    <OperatorFrame current="trust">
       <p className="text-sm text-fg-muted">{t("operator.trust.body")}</p>
       <ReadErrorBoundary>
         <Suspense fallback={<p className="text-sm text-fg-muted">{t("shell.loading")}</p>}>
           <Roots />
         </Suspense>
       </ReadErrorBoundary>
-    </Page>
+    </OperatorFrame>
   );
 }
 
