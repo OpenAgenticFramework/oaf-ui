@@ -134,7 +134,11 @@ test("onboarding ends with one suggestion from the answers; Build this opens New
   // The New agent modal carries it: the request is the description, nothing is sent yet (redesign C4a).
   const dialog = page.getByRole("dialog", { name: "New agent" });
   await expect(dialog.getByRole("textbox", { name: /^Short description/ })).toHaveValue(request);
-  await expect(dialog.getByRole("textbox", { name: /^Name/ })).not.toHaveValue("");
+  // A short name, not the suggestion's whole sentence (oaf-ui#141, A14).
+  const title = (await card.locator("p.font-medium").textContent()) ?? "";
+  const name = dialog.getByRole("textbox", { name: /^Name/ });
+  await expect(name).toHaveValue("Agent: answering order and shipping");
+  expect(title).not.toBe(await name.inputValue());
   await expect(dialog.getByRole("radio", { name: "With the assistant" })).toBeChecked();
   await dialog.getByRole("button", { name: "Start with the assistant" }).click();
   await expect(page).toHaveURL(/agents%2Fbuild%2F|\/agents\/build\//);

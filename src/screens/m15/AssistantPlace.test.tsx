@@ -332,9 +332,11 @@ test("onboarding ends with one suggestion made from the answers; Build this open
 
   const { title, request } = fake.onboardingProfile().suggestion!;
   await user.click(within(card).getByRole("button", { name: "Build this" }));
-  // The New agent modal, carrying the suggestion: its title as the name, its request as the description.
+  // The New agent modal, carrying the suggestion: a short name from its title (oaf-ui#141, A14), never the
+  // whole sentence, and its request as the description.
   const dialog = await screen.findByRole("dialog", { name: "New agent" });
-  expect(within(dialog).getByRole("textbox", { name: /^Name/ })).toHaveValue(title.slice(0, 120));
+  expect(title).toBe("An agent that helps with answering order and shipping questions in Spanish");
+  expect(within(dialog).getByRole("textbox", { name: /^Name/ })).toHaveValue("Agent: answering order and shipping");
   expect(within(dialog).getByRole("textbox", { name: /^Short description/ })).toHaveValue(request);
   expect(within(dialog).getByRole("radio", { name: "With the assistant" })).toBeChecked();
   // Nothing sent on the person's behalf until they start, and still offered.
@@ -430,7 +432,7 @@ test("a refused start from Build this is shown in the modal and the generic choi
   // Inline in the modal, which stays open with what was written.
   expect(await within(dialog).findByRole("alert")).toBeVisible();
   expect(window.location.pathname).toBe("/");
-  expect(within(dialog).getByRole("textbox", { name: /^Name/ })).toHaveValue(REFUND.title);
+  expect(within(dialog).getByRole("textbox", { name: /^Name/ })).toHaveValue("Agent: refund questions");
   expect(fake.onboardingProfile().suggestion).not.toBeNull();
   await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
   expect(screen.getByRole("button", { name: "Build an agent" })).toBeEnabled();

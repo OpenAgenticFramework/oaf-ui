@@ -40,6 +40,7 @@ import { lazyRoute } from "../../lazyRoute";
 import type { NewAgentDialogProps } from "../m06/NewAgentDialog";
 import { WORKFLOW_EDIT } from "../m08/workflows";
 import { BuilderModelLine } from "./BuilderModelLine";
+import { shortName } from "./suggestionName";
 import { AssistantStopped, useConversationEnd } from "./AssistantStopped";
 import SkipLink from "./SkipLink";
 import {
@@ -398,7 +399,7 @@ export function BuildChoice() {
           busy={busy}
           setBusy={setBusy}
           setError={setError}
-          onAgent={() => setCreating({ name: offered.title, description: offered.request, fromSuggestion: true })}
+          onAgent={() => setCreating({ name: shortName(offered.title), description: offered.request, fromSuggestion: true })}
         />
       )}
       <section aria-labelledby="build-choice-title" className="grid gap-3">
