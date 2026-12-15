@@ -147,10 +147,12 @@ if (params.has("chat_tools")) {
       : answer(question, history);
 }
 // `?run_markdown` (oaf-ui#122): runs answer in markdown (every piece the renderer knows), the planted
-// run and Chat's thread runs alike, so the run page and the run card can be seen drawing it.
+// run, Chat's thread runs and draft (test) runs alike, so the run page and the run card can be seen
+// drawing it.
 if (params.has("run_markdown")) {
   for (const run of fake.runs.values()) for (const step of run.script) for (const e of step.events) if (e.type === "run.output.produced") e.payload.answer = SAMPLE_ANSWER;
   fake.threadAnswer = () => SAMPLE_ANSWER;
+  fake.testAnswer = () => ({ answer: SAMPLE_ANSWER });
 }
 // ---- the agent profile (oaf-ui#14) ------------------------------------------------------------
 // `?profile` plants what the profile's tabs need: a tool catalogue, a second member, a draft

@@ -84,3 +84,12 @@ test("headingFrom moves the levels: under a run card's h3, an answer's # is an h
   expect(screen.getByRole("heading", { level: 4, name: "One" })).toBeInTheDocument();
   expect(screen.getByRole("heading", { level: 5, name: "Two" })).toBeInTheDocument();
 });
+
+test("a list keeps its markers and an item's inline pieces stay on one line", async () => {
+  const { root } = await renderMarkdown("1. **Bold.** then [a link](https://example.test/x)\n2. two");
+  const items = root.querySelectorAll("li");
+  // A list item stays a list item (a grid would drop its marker and stack its pieces).
+  for (const li of items) expect(li.className).not.toMatch(/\bgrid\b/);
+  expect(items[0].children).toHaveLength(1);
+  expect(items[0].firstElementChild?.tagName).toBe("SPAN");
+});

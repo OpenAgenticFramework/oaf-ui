@@ -207,16 +207,16 @@ function BlockView({ block, id, from }: { block: Block; id: string; from: number
       );
     case "list": {
       const items = block.items.map((item, n) => (
-        <li key={n} className="grid gap-stack-xs ps-inline-xs marker:text-fg-muted">
+        <li key={n} className="space-y-stack-xs ps-inline-xs marker:text-fg-muted">
           <Blocks blocks={item} id={`${id}.${n}`} from={from} />
         </li>
       ));
       return block.ordered ? (
-        <ol start={block.start === 1 ? undefined : block.start} className="grid list-decimal gap-stack-xs ps-stack-lg">
+        <ol start={block.start === 1 ? undefined : block.start} className="list-decimal space-y-stack-xs ps-stack-lg">
           {items}
         </ol>
       ) : (
-        <ul className="grid list-disc gap-stack-xs ps-stack-lg">{items}</ul>
+        <ul className="list-disc space-y-stack-xs ps-stack-lg">{items}</ul>
       );
     }
     case "table":
@@ -253,7 +253,8 @@ function BlockView({ block, id, from }: { block: Block; id: string; from: number
 
 function Blocks({ blocks, id, from }: { blocks: Block[]; id: string; from: number }) {
   // A list item of one paragraph reads as its text, without a paragraph's spacing around it.
-  if (blocks.length === 1 && blocks[0].kind === "paragraph") return <>{inline(blocks[0].text, id)}</>;
+  // One element, so its inline pieces flow as a line inside a list item or a quote's grid.
+  if (blocks.length === 1 && blocks[0].kind === "paragraph") return <span>{inline(blocks[0].text, id)}</span>;
   return (
     <>
       {blocks.map((block, n) => (
