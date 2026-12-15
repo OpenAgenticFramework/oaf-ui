@@ -14,8 +14,11 @@ test("shows the workspace as the server has it", async () => {
 
   expect(await screen.findByRole("heading", { name: "Workspace settings" })).toBeVisible();
   expect(screen.getByText("Acme")).toBeVisible();
-  expect(screen.getByText("ten_1")).toBeVisible();
   expect(screen.getByText("Active")).toBeVisible();
+  // The raw id is under Details, not among the plain facts (mockup settings.html).
+  expect(screen.getByText("ten_1")).not.toBeVisible();
+  await userEvent.setup().click(screen.getByText("Details"));
+  expect(screen.getByText("ten_1")).toBeVisible();
 });
 
 test("the name is shown and not editable: no operation changes it", async () => {

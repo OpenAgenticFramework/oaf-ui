@@ -38,6 +38,9 @@ test("the workspace is shown, and its name is not a field", async ({ page }) => 
   // Scoped to the content: the top bar's workspace switcher shows this name too.
   const main = page.locator("#main");
   await expect(main.getByText("Acme", { exact: true })).toBeVisible();
+  // The raw id is under Details, not among the plain facts (oaf-ui#135).
+  await expect(main.getByText("ten_1")).toBeHidden();
+  await main.getByText("Details", { exact: true }).click();
   await expect(main.getByText("ten_1")).toBeVisible();
   // No rename operation exists, so there is no control that pretends to be one.
   await expect(page.getByLabel("Name")).toHaveCount(0);
@@ -110,7 +113,7 @@ test("the confirmation is usable from the keyboard alone", async ({ page }) => {
 // shared a budget they outgrew — see `AXE_SWEEP_BUDGET_MS`, and oaf-ui#75 for the measurement.
 /** Every section an owner is offered, and the content each one draws once its read answered. */
 const SECTIONS = [
-  { name: "General", path: "/settings", ready: "text=ten_1" },
+  { name: "General", path: "/settings", ready: "text=Standard" },
   { name: "Models", path: "/settings/models", ready: "role=heading[name='Models']" },
   { name: "Runs", path: "/settings/runs", ready: "role=textbox[name='Keep ended runs for (days)']" },
   { name: "Usage", path: "/settings/usage", ready: "role=table[name='Usage by provider']" },
@@ -144,14 +147,41 @@ test("an address opens its own section", async ({ page }) => {
   await expect(page.getByRole("textbox", { name: "Keep ended runs for (days)" })).toBeVisible();
 });
 
-test("the sections wrap on a phone and the page does not scroll sideways", async ({ page }) => {
+test("on a phone the sections are one row that scrolls sideways, and the page does not", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   for (const section of SECTIONS) {
     await visit(page, "&theme=light&usage&alert_rules&mattermost", section.path);
     await expect(page.locator("#main").locator(section.ready).first(), section.name).toBeVisible();
     const widths = await page.evaluate(() => ({ page: document.documentElement.scrollWidth, screen: window.innerWidth }));
     expect(widths.page, section.name).toBeLessThanOrEqual(widths.screen);
+    // One row: every link on the first one's line, and the open one scrolled into view.
+    const nav = page.getByRole("navigation", { name: "Settings sections" });
+    const tops = await nav.getByRole("link").evaluateAll((links) => links.map((l) => Math.round(l.getBoundingClientRect().top)));
+    expect(new Set(tops).size, section.name).toBe(1);
+    const open = (await sectionLink(page, section.name).boundingBox())!;
+    expect(open.x, section.name).toBeGreaterThanOrEqual(0);
+    expect(open.x + open.width, section.name).toBeLessThanOrEqual(390);
   }
+});
+
+test("from 960 px the sections are a list beside the section; a form keeps to 760", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await visit(page, "&theme=light&usage&alert_rules&mattermost", "/settings/runs");
+  const nav = page.getByRole("navigation", { name: "Settings sections" });
+  const beside = async () => {
+    const links = await nav.getByRole("link").evaluateAll((all) => all.map((l) => l.getBoundingClientRect()).map((b) => ({ x: Math.round(b.x), y: Math.round(b.y) })));
+    // One per line, all on one left edge.
+    expect(new Set(links.map((l) => l.x)).size).toBe(1);
+    expect(new Set(links.map((l) => l.y)).size).toBe(links.length);
+    const list = (await nav.boundingBox())!;
+    const section = (await page.locator("#main [data-section]").boundingBox())!;
+    expect(section.x).toBeGreaterThan(list.x + list.width);
+    return section;
+  };
+  expect(Math.round((await beside()).width)).toBeLessThanOrEqual(760);
+  // Between 960 and 1023 the drawer is not docked; the list is beside the section all the same.
+  await page.setViewportSize({ width: 960, height: 800 });
+  await beside();
 });
 
 // One test per theme, not one test over both: the halves share nothing, and as a single test they

@@ -17,9 +17,11 @@
  * or whoever holds `assistant.settings.manage` (acting without asking), Delete `tenancy.delete`. Its
  * address opens General instead, so no read of a section somebody cannot use ever starts.
  *
- * **Widths follow the mockups' layouts** (CONTRIBUTING-SCREENS.md): the forms sit at the content
- * width (760 px), and the two sections whose main component is a table (Usage, Alerts) at the list
- * width (1040 px). The left edge stays put either way.
+ * **The sections are a side list from 960 px**, one row of links that scrolls sideways below that
+ * (oaf-ui#135). **Widths follow the mockups' layouts** (CONTRIBUTING-SCREENS.md): the frame is the list
+ * width (1040 px) so the side list and a section fit side by side; the forms keep to the content width
+ * (760 px) and the two sections whose main component is a table (Usage, Alerts) take the rest of the
+ * row. The left edge stays put either way.
  *
  * **A deleted workspace shows that, on every section**: nothing in it can be changed any more, and
  * what happens next is the one thing to say.
@@ -29,7 +31,8 @@
 import { Suspense, type ReactNode } from "react";
 import { useCurrentTenant, useMe, useMyActions } from "../../api/react";
 import { Page, PageHeader } from "../../ds/patterns/Page";
-import { SectionLinks } from "../../ds/patterns/SectionLinks";
+import { SECTION_LINKS_SIDE_FRAME, SectionLinks } from "../../ds/patterns/SectionLinks";
+import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import settingsWords from "../../i18n/lazy/settingsFrame.json";
@@ -140,17 +143,29 @@ function Section({ id }: { id: SettingsSection }) {
 /** Sections whose main component is a table: the list width. The rest, forms: the content width. */
 const LIST_WIDTH: ReadonlySet<SettingsSection> = new Set(["usage", "alerts"]);
 
+/**
+ * The page, its sections as a side list from 960 px and one row that scrolls sideways below that
+ * (oaf-ui#135, the user's answer to the mockup's open question: eight sections are more than a row of
+ * tabs holds). The frame is the list width so the side list and a form fit side by side; a form
+ * section keeps to the content width inside it, a table section takes the rest of the row.
+ */
 export function SettingsFrame({ current, offered, children }: { current: SettingsSection; offered: ReadonlySet<SettingsSection>; children: ReactNode }) {
   const t = useT();
   return (
-    <Page width={LIST_WIDTH.has(current) ? "list" : "content"} className="gap-6">
+    <Page width="list" className="gap-6">
       <PageHeader title={t("settings.workspace.title")} />
-      <SectionLinks
-        label={t("settings.sections")}
-        current={current}
-        links={SETTINGS_SECTIONS.filter((s) => offered.has(s.id)).map((s) => ({ id: s.id, href: s.path, label: t(`settings.section.${s.id}`) }))}
-      />
-      {children}
+      <div className={SECTION_LINKS_SIDE_FRAME}>
+        <SectionLinks
+          label={t("settings.sections")}
+          current={current}
+          layout="side"
+          overflow="scroll"
+          links={SETTINGS_SECTIONS.filter((s) => offered.has(s.id)).map((s) => ({ id: s.id, href: s.path, label: t(`settings.section.${s.id}`) }))}
+        />
+        <div data-section={current} className={cn("grid min-w-0 content-start gap-6", !LIST_WIDTH.has(current) && "max-w-content")}>
+          {children}
+        </div>
+      </div>
     </Page>
   );
 }
