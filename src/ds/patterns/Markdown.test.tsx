@@ -3,7 +3,26 @@
 
 import { render, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
-import { Markdown, parseBlocks } from "./Markdown";
+import { Markdown } from "./Markdown";
+import { parseBlocks } from "./MarkdownBody";
+
+/** Renders `source` and waits for the lazily loaded renderer to replace the plain-text fallback. */
+async function renderMarkdown(source: string, headingFrom?: 2 | 3 | 4) {
+  const view = render(<Markdown source={source} headingFrom={headingFrom} testId="md" />);
+  await expect.poll(() => screen.getByTestId("md").dataset.markdown).toBe("ready");
+  return { ...view, root: screen.getByTestId("md") };
+}
+
+// First in the file: React.lazy resolves only once, so later renders no longer suspend.
+test("while the renderer loads, the source shows as plain text in the same box", () => {
+  render(<Markdown source={"**Hi**\nthere"} testId="md" />);
+  // Synchronously, before the lazy chunk resolves: the fallback, line breaks kept, no markup read.
+  const root = screen.getByTestId("md");
+  expect(root.dataset.markdown).toBe("loading");
+  expect(root.querySelector("p")).toHaveClass("whitespace-pre-wrap");
+  expect(root).toHaveTextContent("**Hi** there");
+  expect(root.querySelector("strong")).toBeNull();
+});
 
 test("blocks: headings, paragraphs, lists, quotes, code, tables and rules", () => {
   const blocks = parseBlocks(
@@ -24,16 +43,15 @@ test("a list item's indented lines and nested list stay in the item", () => {
   expect(list.items[0].map((b) => b.kind)).toEqual(["paragraph", "list"]);
 });
 
-test("headings start at h3, under the page's own h1 and h2", () => {
-  render(<Markdown source={"# One\n\n## Two\n\n###### Six"} />);
+test("headings start at h3, under the page's own h1 and h2", async () => {
+  await renderMarkdown("# One\n\n## Two\n\n###### Six");
   expect(screen.getByRole("heading", { level: 3, name: "One" })).toBeInTheDocument();
   expect(screen.getByRole("heading", { level: 4, name: "Two" })).toBeInTheDocument();
   expect(screen.getByRole("heading", { level: 6, name: "Six" })).toBeInTheDocument();
 });
 
-test("inline: code, strong, emphasis, strike, links and bare addresses", () => {
-  render(<Markdown source={"Use `files.list`, **bold**, *soft*, ~~gone~~, [docs](https://docs.example.test/a) and https://example.test/b."} />);
-  const root = screen.getByTestId("run-answer-markdown");
+test("inline: code, strong, emphasis, strike, links and bare addresses", async () => {
+  const { root } = await renderMarkdown("Use `files.list`, **bold**, *soft*, ~~gone~~, [docs](https://docs.example.test/a) and https://example.test/b.");
   expect(root.querySelector("code")).toHaveTextContent("files.list");
   expect(root.querySelector("strong")).toHaveTextContent("bold");
   expect(root.querySelector("em")).toHaveTextContent("soft");
@@ -43,9 +61,9 @@ test("inline: code, strong, emphasis, strike, links and bare addresses", () => {
   expect(within(root).getByRole("link", { name: "https://example.test/b" })).toHaveAttribute("href", "https://example.test/b");
 });
 
-test("never markup: HTML is text, and a link that is not http(s) is its words", () => {
+test("never markup: HTML is text, and a link that is not http(s) is its words", async () => {
   const hostile = '<img src=x onerror="window.__md=1"> <b>b</b> [click](javascript:alert(1)) [data](data:text/html,x) [rel](/runs/run_1)';
-  const { container } = render(<Markdown source={hostile} />);
+  const { container } = await renderMarkdown(hostile);
   expect(container.querySelector("img")).toBeNull();
   expect(container.querySelector("b")).toBeNull();
   expect(container.querySelector("a")).toBeNull();
@@ -54,9 +72,15 @@ test("never markup: HTML is text, and a link that is not http(s) is its words", 
   expect((window as unknown as { __md?: number }).__md).toBeUndefined();
 });
 
-test("a table renders with column headers", () => {
-  render(<Markdown source={"| Topic | Sources |\n|---|---|\n| AI | 4 |\n| Chips | 2 |"} />);
+test("a table renders with column headers", async () => {
+  await renderMarkdown("| Topic | Sources |\n|---|---|\n| AI | 4 |\n| Chips | 2 |");
   const table = screen.getByRole("table");
   expect(within(table).getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["Topic", "Sources"]);
   expect(within(table).getAllByRole("row")).toHaveLength(3);
+});
+
+test("headingFrom moves the levels: under a run card's h3, an answer's # is an h4", async () => {
+  await renderMarkdown("# One\n\n## Two", 4);
+  expect(screen.getByRole("heading", { level: 4, name: "One" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { level: 5, name: "Two" })).toBeInTheDocument();
 });

@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/** What `Markdown` and its lazily loaded renderer share: the props, the root's look, the link check. */
+
+export interface MarkdownProps {
+  /** The markdown text; an agent's, so drawn as text nodes only. */
+  source: string;
+  /**
+   * The level of the source's `#`: the levels above it belong to the page (the run page's h1 and its
+   * "Answer" h2, so 3; Chat's run card has an "Answer" h3, so 4). Deeper headings follow, up to h6.
+   */
+  headingFrom?: 2 | 3 | 4;
+  testId?: string;
+}
+
+/**
+ * The root's classes, the same while the renderer loads and once it is in, so the text keeps its place
+ * (the mockups' `.oaf-markdown`: reading width, body text, long words broken anywhere).
+ */
+export const MARKDOWN_ROOT = "grid min-w-0 max-w-prose gap-stack-md text-sm leading-relaxed wrap-anywhere text-fg";
+
+/**
+ * `value` when it is an absolute `http:` or `https:` address, normalised; else `null`. The same rule as
+ * the run screens' `safeHttpUrl` (`screens/m09/events.ts`), kept here so the design system does not
+ * reach into a screen.
+ */
+export function safeHttpUrl(value: unknown): string | null {
+  if (typeof value !== "string" || value === "") return null;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+  return url.href;
+}

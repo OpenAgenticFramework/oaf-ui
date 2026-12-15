@@ -34,6 +34,7 @@ import { useApi } from "../../api/react";
 import { isRunOver, topLevelRun, type Run, type RunEvent } from "../../api/runs";
 import { Button } from "../../ds/components/button";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Markdown } from "../../ds/patterns/Markdown";
 import { useCopy } from "../../ds/patterns/copy";
 import { Page, usePageTitle } from "../../ds/patterns/Page";
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
@@ -53,7 +54,6 @@ import { CancelRun } from "./CancelRun";
 import { conversationPath, isConversationRun, pendingEventsOf, useConversationOf, useOpenAction } from "./conversationRun";
 import { ranEmpty } from "./emptyOutput";
 import { pullRequestOf } from "./events";
-import { Markdown } from "./Markdown";
 import { RunNeedsYou } from "./PendingActionInline";
 import { RawTimeline } from "./RawTimeline";
 import { RunArtifacts } from "./RunArtifacts";
@@ -310,7 +310,7 @@ function AnswerSection({ run, events, stopped }: { run: Run | undefined; events:
         </h2>
         {copyText !== "" && <CopyButton text={copyText} />}
       </div>
-      {answer !== null && <Markdown source={answer} />}
+      {answer !== null && <Markdown source={answer} testId="run-answer-markdown" />}
       {structured !== undefined && <StructuredValue value={structured} label={t("runs.run.answer")} />}
       {pullRequest !== null && (
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
