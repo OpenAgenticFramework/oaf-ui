@@ -9,7 +9,7 @@ import { renderSignedIn } from "../harness";
 import ConnectionPage from "./ConnectionPage";
 import { ConnectionSetup } from "./ConnectionSetup";
 import Connections from "./Connections";
-import { connectionPage, openSettings, renderConnections } from "./connectionsTesting";
+import { connectionPage, findRow, getRow, openSettings, queryRow, renderConnections } from "./connectionsTesting";
 import { i18n } from "../../i18n";
 
 const KEY = "conn-pasted-secret-4b1d";
@@ -164,10 +164,10 @@ test("needs_attention_badge_and_reconnect", async () => {
   const fake = new FakeApi();
   seed(fake);
   await renderSignedIn(fake, () => <Connections path="/connections/services" />);
-  const row = await screen.findByRole("row", { name: /Billing API/ });
+  const row = await findRow(/Billing API/);
   expect(within(row).getByText("Needs attention")).toBeVisible();
   // A working row carries no Reconnect.
-  expect(within(screen.getByRole("row", { name: /Support inbox/ })).queryByRole("button", { name: /Reconnect/ })).toBeNull();
+  expect(within(getRow(/Support inbox/)).queryByRole("button", { name: /Reconnect/ })).toBeNull();
   await userEvent.setup().click(within(row).getByRole("button", { name: "Reconnect Billing API" }));
   const dialog = await screen.findByRole("dialog");
   expect(await within(dialog).findByRole("heading", { name: "A new key for Billing API" })).toBeVisible();
@@ -180,17 +180,18 @@ test("builder_sees_use_but_not_settings_of_shared_connection", async () => {
   fake.me.role = "builder";
   seed(fake);
   await renderSignedIn(fake, () => <Connections path="/connections/services" />);
-  const shared = await screen.findByRole("row", { name: /Team calendar/ });
+  const shared = await findRow(/Team calendar/);
   expect(within(shared).getByText("Shared with you: you can use it")).toBeVisible();
   expect(within(shared).queryByRole("button")).toBeNull();
   expect(within(shared).queryByRole("link")).toBeNull();
   // Their own connection is theirs to change, on its own page.
-  expect(within(screen.getByRole("row", { name: /Billing API/ })).getByRole("link", { name: "Settings for Billing API" })).toHaveAttribute(
+  // (Its Reconnect is the row's action; its name leads to the same page.)
+  expect(within(getRow(/Billing API/)).getByRole("link", { name: "Billing API" })).toHaveAttribute(
     "href",
     `/connections/services/${fake.connections.connections.find((c) => c.name === "Billing API")!.id}`,
   );
   // One shared for use only is never listed: its settings are not theirs to see.
-  expect(screen.queryByRole("row", { name: /Finance ledger/ })).toBeNull();
+  expect(queryRow(/Finance ledger/)).toBeNull();
 });
 
 test("enters_box_switch_hidden_for_builder", async () => {
@@ -528,10 +529,11 @@ describe("a connection's own page (oaf-ui#103)", () => {
     const fake = new FakeApi();
     seed(fake);
     await renderConnections(fake);
-    await openSettings(userEvent.setup(), "Office mail");
+    await userEvent.setup().click(await screen.findByRole("link", { name: "Settings for Office mail" }));
+    await connectionPage("Office mail");
     expect(window.location.pathname).toMatch(/^\/connections\/services\/.+/);
     window.history.back();
-    expect(await screen.findByRole("row", { name: /Office mail/ })).toBeVisible();
+    expect(await findRow(/Office mail/)).toBeVisible();
   });
 
   test("Remove asks first; confirmed, it goes, and the list says so without it", async () => {
@@ -553,7 +555,7 @@ describe("a connection's own page (oaf-ui#103)", () => {
     expect(await screen.findByText("Billing API is removed.")).toBeVisible();
     expect(await screen.findByRole("heading", { level: 1, name: "Connections" })).toBeVisible();
     expect(window.location.pathname).toBe("/connections/services");
-    await waitFor(() => expect(screen.queryByRole("row", { name: /Billing API/ })).toBeNull());
+    await waitFor(() => expect(queryRow(/Billing API/)).toBeNull());
     expect(fake.connections.connections.some((c) => c.name === "Billing API")).toBe(false);
     // The removed connection was not asked for again on the way out.
     const id = fake.requests.find((r) => r.method === "DELETE")!.path;

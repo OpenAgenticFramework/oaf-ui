@@ -2,7 +2,7 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /** Test helpers for the Connections screens: the page at its address, as the app routes it. */
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import type { FakeApi } from "../../api/fake";
 import { usePath } from "../../shell/router";
@@ -25,8 +25,30 @@ export async function connectionPage(name: string) {
   return within(heading.closest<HTMLElement>("[data-page]")!);
 }
 
-/** Follows a row's Settings link to the connection's page. */
+/**
+ * Follows a row's name to the connection's page. Every row the person may change links its name there;
+ * the row's Settings button is that link too, except on a row whose action is Reconnect (oaf-ui#132).
+ */
 export async function openSettings(user: UserEvent, name: string) {
-  await user.click(await screen.findByRole("link", { name: `Settings for ${name}` }));
+  await user.click(await screen.findByRole("link", { name }));
   return connectionPage(name);
+}
+
+/** The services list's row for the connection whose name matches `name`, or `null`. */
+export function queryRow(name: RegExp): HTMLElement | null {
+  const list = screen.queryByRole("list", { name: "Services" });
+  if (!list) return null;
+  return within(list).queryAllByRole("listitem").find((li) => name.test(li.textContent ?? "")) ?? null;
+}
+
+export function getRow(name: RegExp): HTMLElement {
+  const row = queryRow(name);
+  if (!row) throw new Error(`no row for ${name}`);
+  return row;
+}
+
+/** {@link getRow}, once the list has it. */
+export async function findRow(name: RegExp): Promise<HTMLElement> {
+  await screen.findByRole("list", { name: "Services" });
+  return waitFor(() => getRow(name));
 }

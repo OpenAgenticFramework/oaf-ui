@@ -12,7 +12,7 @@ import { renderSignedIn } from "../harness";
 import ConnectionPage from "./ConnectionPage";
 import { ConnectionSetup } from "./ConnectionSetup";
 import Connections from "./Connections";
-import { openSettings as followSettings, renderConnections } from "./connectionsTesting";
+import { findRow, getRow, openSettings as followSettings, renderConnections } from "./connectionsTesting";
 import { pathProblem, queryKeysOf, queryKeysProblem, waitsForRequests } from "./requestRules";
 import type { Connection } from "./data";
 
@@ -243,8 +243,8 @@ test("one left without requests is named in the notice and on its row, until it 
   fake.connections.plant({ name: "Empty", kind: "http_api_key", status: "needs_attention" });
   await renderConnections(fake);
   const badge = "No requests allowed yet";
-  expect(within(await screen.findByRole("row", { name: /Empty/ })).getByText(badge)).toBeVisible();
-  for (const name of [/Limited/, /Inbox/, /Imported/]) expect(within(screen.getByRole("row", { name })).queryByText(badge)).toBeNull();
+  expect(within(await findRow(/Empty/)).getByText(badge)).toBeVisible();
+  for (const name of [/Limited/, /Inbox/, /Imported/]) expect(within(getRow(name)).queryByText(badge)).toBeNull();
 
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Reconnect Empty" }));
@@ -259,7 +259,7 @@ test("one left without requests is named in the notice and on its row, until it 
   await user.click(page.getByRole("button", { name: "Save the requests" }));
   await page.findByText("The requests Empty may make are saved.");
   await user.click(page.getByRole("link", { name: "All connections" }));
-  await screen.findByRole("row", { name: /Empty/ });
+  await findRow(/Empty/);
   await waitFor(() => expect(screen.queryByText(badge)).toBeNull());
 });
 
@@ -267,9 +267,11 @@ test("a row's buttons say what they do, not the connection's name: that is the r
   const fake = new FakeApi();
   const name = "The billing system of the northern region, production, read only";
   fake.connections.plant({ name, kind: "http_api_key", status: "needs_attention" });
+  fake.connections.plant({ name: `${name}, staging`, kind: "http_api_key", status: "ok" });
   await renderSignedIn(fake, () => <Connections path="/connections/services" />);
-  expect(await screen.findByRole("link", { name: `Settings for ${name}` })).toHaveTextContent(/^Settings$/);
-  expect(screen.getByRole("button", { name: `Reconnect ${name}` })).toHaveTextContent(/^Reconnect$/);
+  // A row that needs attention has Reconnect as its action; any other row, its Settings.
+  expect(await screen.findByRole("button", { name: `Reconnect ${name}` })).toHaveTextContent(/^Reconnect$/);
+  expect(screen.getByRole("link", { name: `Settings for ${name}, staging` })).toHaveTextContent(/^Settings$/);
 });
 
 test("a row the person may not change says nothing of its requests", async () => {
@@ -278,8 +280,8 @@ test("a row the person may not change says nothing of its requests", async () =>
   fake.connections.plant({ name: "Mine", kind: "http_api_key" });
   fake.connections.plant({ name: "Shared", kind: "http_api_key", created_by: "usr_2", share: "read" });
   await renderSignedIn(fake, () => <Connections path="/connections/services" />);
-  expect(within(await screen.findByRole("row", { name: /Mine/ })).getByText("No requests allowed yet")).toBeVisible();
-  expect(within(screen.getByRole("row", { name: /Shared/ })).queryByText("No requests allowed yet")).toBeNull();
+  expect(within(await findRow(/Mine/)).getByText("No requests allowed yet")).toBeVisible();
+  expect(within(getRow(/Shared/)).queryByText("No requests allowed yet")).toBeNull();
 });
 
 test("the block is in Spanish for a person who reads Spanish", async () => {
