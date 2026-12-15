@@ -117,6 +117,28 @@ test("the_live_card_follows_the_run_over_the_stream_and_announces_the_answer", a
   expect(within(card).getByRole("link", { name: "Open the run" })).toHaveAttribute("href", `/runs/${runId}`);
 });
 
+test("the_live_card_draws_a_markdown_answer_with_the_run_pages_renderer_its_headings_under_the_cards_h3", async () => {
+  const fake = new FakeApi();
+  fake.publishAgent({ name: "Trial agent" });
+  const runId = fake.plantRun();
+  const source = "# Today\n\nThree **stories**, from [the wire](https://news.example.test) and [not this](javascript:alert(1)).\n\n- one\n- two\n\n<b>raw</b>";
+  for (const step of fake.runs.get(runId)!.script) for (const e of step.events) if (e.type === "run.output.produced") e.payload.answer = source;
+  await renderSignedIn(fake, () => <LiveRunCard runId={runId} pollMs={5} />);
+  const card = await screen.findByTestId("live-run");
+  await waitFor(() => expect(within(card).getByTestId("run-answer-markdown")).toHaveAttribute("data-markdown", "ready"), { timeout: 8000 });
+  const answer = within(card).getByTestId("run-answer");
+  expect(within(answer).getByRole("heading", { level: 3, name: "Answer" })).toBeVisible();
+  expect(within(answer).getByRole("heading", { level: 4, name: "Today" })).toBeVisible();
+  expect(answer.querySelector("strong")).toHaveTextContent("stories");
+  expect(within(answer).getAllByRole("listitem")).toHaveLength(2);
+  const links = within(answer).getAllByRole("link");
+  expect(links).toHaveLength(1);
+  expect(links[0]).toHaveAttribute("href", "https://news.example.test/");
+  expect(links[0]).toHaveAttribute("rel", "noopener noreferrer");
+  expect(answer.querySelector("b")).toBeNull();
+  expect(answer).toHaveTextContent("<b>raw</b>");
+});
+
 test("a_failed_run_on_the_live_card_says_why_once", async () => {
   const fake = new FakeApi();
   fake.liveRunStreams = "full";
