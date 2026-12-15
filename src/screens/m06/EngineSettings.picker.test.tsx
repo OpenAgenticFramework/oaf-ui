@@ -97,7 +97,7 @@ test("a published agent shows the engine and offers no choice", async () => {
       memory: { conversation: false, notes: false, notes_scope: "agent" } } } as never}
       values={draftValues(published)} setValues={() => {}} editable={false} technicalLevel="non-technical" providerProtocol="openai_chat" fallbackProtocols={[]} />
   ));
-  expect(await screen.findByText("minimal 0.4.0")).toBeTruthy();
+  expect(await screen.findByText("Standard 0.4.0")).toBeTruthy();
   expect(screen.queryByLabelText("Engine that runs it")).toBeNull();
 });
 
@@ -139,4 +139,9 @@ test("switching to an engine without memory or reasoning turns those off, and sw
   expect(values().conversationMemory).toBe(true);
   expect(values().reasoningStrategy).toBe("high");
   expect(draftChange(chatty, values())).toEqual({});
+});
+
+test("the engine a draft runs on is shown by its plain name", async () => {
+  await harness("openai_chat", { ...agent, engine: { engine_id: "engine_a.opencode", version: "0.1.0" } });
+  expect(await screen.findByText("Coding (opencode) 0.1.0")).toBeTruthy();
 });
