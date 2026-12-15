@@ -20,8 +20,9 @@
  *   of Chat for a viewer. The node stays marked until the panel closes or shows another tab, and focus
  *   goes back to it on close.
  *
- * - **A draft run in Chat moves along the diagram** (slice C3c, `runTrace`): the diagram alone reads the
- *   latest draft run and marks its path; a request for a tab (Edit › Tests → Chat) also opens the panel.
+ * - **A run in Chat moves along the diagram** (slice C3c, `runTrace`): the diagram alone reads the latest
+ *   run of Chat (to the draft or to the published version, oaf-ui#141) and marks its path, live for a
+ *   moment at least; a request for a tab (Edit › Tests → Chat) also opens the panel.
  *
  * Everything the page does with the agent (the lock, the save, publish, run, chat, the actions) is the
  * profile's (`AgentProfile`), handed in as slots: this component only arranges it.

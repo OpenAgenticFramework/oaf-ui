@@ -250,6 +250,7 @@ export function ChatPanel({
                 version={version}
                 remembers={false}
                 pollMs={pollMs}
+                trace={trace}
                 context={several ? t("agent_page.chat.to_published", { version }) : undefined}
               />
             ) : (
@@ -258,6 +259,7 @@ export function ChatPanel({
                 pollMs={pollMs}
                 openThreadId={openThreadId}
                 turnsWait={turnsWait}
+                trace={trace}
                 context={several ? t("agent_page.chat.to_published", { version: version ?? "" }) : undefined}
               />
             )}
@@ -357,17 +359,17 @@ export function RunChat({
   const latest = useRef<string | null>(null);
   const progress = useCallback(
     (key: string, run: Run, events: readonly RunEvent[]) => {
-      if (draft && latest.current === key) trace?.set({ run, events });
+      if (latest.current === key) trace?.set({ run, events });
       setTurns((all) => (all.some((turn) => turn.key === key && turn.status !== run.status) ? all.map((turn) => (turn.key === key ? { ...turn, status: run.status } : turn)) : all));
     },
-    [draft, trace],
+    [trace],
   );
 
   const send = async (text: string = question) => {
     if (busy || text.trim() === "") return;
     const key = newId();
     latest.current = key;
-    if (draft) trace?.set(null);
+    trace?.set(null);
     setSending(true);
     setTurns((all) => [...all, { key, question: text, runId: null, error: null, over: false }]);
     onSent?.();
@@ -428,7 +430,7 @@ export function RunChat({
 
   const restart = () => {
     latest.current = null;
-    if (draft) trace?.set(null);
+    trace?.set(null);
     setTurns([]);
     setThreadKey(`${DRAFT_THREAD_PREFIX}${newId()}`);
   };
