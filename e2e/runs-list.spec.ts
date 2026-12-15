@@ -13,7 +13,7 @@ const HARNESS = "/ds-gallery.html";
 
 async function visit(page: Page, theme: "light" | "dark") {
   await page.goto(`${HARNESS}?screens&providers&chat_agent&theme=${theme}&at=${encodeURIComponent("/runs")}`);
-  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+  // The table rather than the navigation: on a phone the drawer is closed.
   await expect(page.getByRole("table", { name: "Runs" })).toBeVisible();
   await inTheme(page, theme);
 }
@@ -29,7 +29,7 @@ test("runs_list_wide_has_one_what_ran_picker_status_started_and_the_took_column"
     await expect(m.getByRole("button", { name: "Status: Any status" })).toBeVisible();
     await expect(m.getByRole("button", { name: "Started: Any time" })).toBeVisible();
     await expect(m.getByTestId("phone-filters")).toBeHidden();
-    await expect(m.getByRole("columnheader", { name: "Took" })).toBeVisible();
+    await expect(m.getByTestId("run-duration").first()).toBeVisible();
     await expect(m.getByRole("link", { name: /^Needs you/ })).toHaveAttribute("href", "/runs/pending");
     await settled(page);
     expect(await axe(page), `${theme} /runs`).toEqual([]);
@@ -55,7 +55,7 @@ test("runs_list_on_a_phone_folds_the_filters_into_one_menu_and_never_scrolls_sid
   const m = main(page);
   await expect(m.getByTestId("phone-filters")).toHaveText("Filters");
   await expect(m.getByRole("button", { name: /^What ran: / })).toBeHidden();
-  await expect(m.getByRole("columnheader", { name: "Took" })).toBeHidden();
+  await expect(m.getByTestId("run-duration").first()).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   await m.getByTestId("phone-filters").click();

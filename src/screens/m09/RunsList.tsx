@@ -21,9 +21,9 @@
  * The header links to **Needs you** (`/runs/pending`, decision 9) with how many requests wait there:
  * one page of open ones is counted, and a fuller page reads "25+".
  */
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, ChevronDown, Hand, ListFilter, Search, X } from "lucide-react";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
 import { TENANT_KEY, useApi, type CurrentTenant } from "../../api/react";
@@ -175,19 +175,24 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
       {items && items.length === 0 ? (
         <NoMatch what={filters.what} onClear={clear} />
       ) : (
-        items && <RunRows items={items} language={i18n.language} />
+        items && <RunRows items={items} language={i18n.language} boxed={agentId === undefined} />
       )}
       <RunsPagerControls pager={pager} pageSize={RUNS_PAGE} shown={items?.length ?? 0} nextCursor={runs.data?.next_cursor} busy={runs.isFetching} />
     </section>
   );
 }
 
-function RunRows({ items, language }: { items: RunSummary[]; language: string }) {
+/**
+ * The rows. `boxed` (the runs page) draws them in one bordered box from 600 px, as the mockup's list;
+ * the agent page's tab sits in a panel already. The column names are for assistive tech only: the
+ * mockup draws none, and each value says what it is.
+ */
+function RunRows({ items, language, boxed }: { items: RunSummary[]; language: string; boxed: boolean }) {
   const t = useT();
   const now = new Date();
-  return (
-    <Table stack aria-label={t("runs.list.title")}>
-      <TableHeader>
+  const table = (
+    <Table stack aria-label={t("runs.list.title")} className="[&>tbody>tr:last-child]:border-b-0">
+      <TableHeader className="sr-only">
         <TableRow>
           <TableHead>{t("runs.list.run")}</TableHead>
           <TableHead>{t("runs.list.started")}</TableHead>
@@ -200,11 +205,13 @@ function RunRows({ items, language }: { items: RunSummary[]; language: string })
           const seconds = runSeconds(run);
           return (
             <TableRow key={run.id} data-run-id={run.id}>
-              <TableCell slot="title">
+              {/* From 600 px of the table's own box the title takes what the other columns leave, as the
+                  mockup's minmax(0, 1fr); a card keeps the stacked layout's own widths. */}
+              <TableCell slot="title" className="@min-[600px]:w-full">
                 <div className="grid">
                   {/* The row's way in is a real link, so it opens from the keyboard and in a new tab. Its
                       words are the run's title; the id is the line below, plain text to copy. */}
-                  <Link href={`/runs/${encodeURIComponent(run.id)}`} className="w-fit font-medium text-accent underline-offset-4 hover:underline">
+                  <Link href={`/runs/${encodeURIComponent(run.id)}`} className="w-fit font-medium text-fg underline-offset-4 hover:underline">
                     <RunTitle run={run} />
                   </Link>
                   <span data-testid="run-id" className="w-fit select-all font-mono text-caption text-fg-muted">
@@ -212,7 +219,8 @@ function RunRows({ items, language }: { items: RunSummary[]; language: string })
                   </span>
                 </div>
               </TableCell>
-              <TableCell label={t("runs.list.started")} className="whitespace-nowrap">
+              {/* No label on a card: "Today 10:41 AM" says what it is (the header names it for assistive tech). */}
+              <TableCell className="whitespace-nowrap">
                 {run.started_at ? (
                   <time dateTime={run.started_at} className="text-fg-muted">
                     {startedWords(run.started_at, language, t, now)}
@@ -231,7 +239,7 @@ function RunRows({ items, language }: { items: RunSummary[]; language: string })
                   durationWords(seconds, t)
                 )}
               </TableCell>
-              <TableCell slot="status" className="text-end">
+              <TableCell slot="status" className="whitespace-nowrap text-end">
                 <RowStatus run={run} />
               </TableCell>
             </TableRow>
@@ -240,6 +248,7 @@ function RunRows({ items, language }: { items: RunSummary[]; language: string })
       </TableBody>
     </Table>
   );
+  return boxed ? <div className="tablet:rounded-lg tablet:border tablet:border-border tablet:bg-surface tablet:px-inset-sm">{table}</div> : table;
 }
 
 /** The first load, shaped like the list (mockup V1 "loading"). */
@@ -264,7 +273,7 @@ function RunsSkeleton() {
 function NoMatch({ what, onClear }: { what: WhatRan | null; onClear(): void }) {
   const t = useT();
   return (
-    <div className="flex flex-col items-center gap-stack-sm rounded-lg border border-dashed border-border-strong bg-surface p-inset-lg text-center" data-testid="runs-no-match">
+    <div className="flex flex-col items-center gap-stack-sm rounded-lg border border-dashed border-border-strong bg-surface px-inset-lg py-stack-2xl text-center" data-testid="runs-no-match">
       <Search aria-hidden className="size-icon-md text-fg-muted" />
       <h2 className="text-title font-semibold text-fg">{t("runs.list.no_match_title")}</h2>
       <p className="max-w-prose text-sm text-fg-muted">{what ? t("runs.list_v1.no_match_body_one", { name: what.name }) : t("runs.list.no_match_body")}</p>
@@ -391,7 +400,7 @@ function PhoneFilters({ what, onWhat, status, onStatus, time, onTime, active }: 
  * "Needs you (2)" with how many requests wait on somebody: one page of open ones counted, "25+" past
  * it. Just the words while the count is not known (or cannot be read).
  */
-function NeedsYouLink() {
+function NeedsYouLink({ className }: { className?: string }) {
   const t = useT();
   const client = useApi();
   const open = useQuery({
@@ -406,7 +415,7 @@ function NeedsYouLink() {
   const more = Boolean(open.data?.next_cursor);
   const text = count === 0 ? t("runs.pending.link") : t(more ? "runs.pending.link_count_more" : "runs.pending.link_count", { count });
   return (
-    <Button asChild variant="secondary">
+    <Button asChild variant="secondary" className={className}>
       <Link href="/runs/pending" data-testid="needs-you-link" data-count={count}>
         <Hand aria-hidden />
         {text}
@@ -415,10 +424,14 @@ function NeedsYouLink() {
   );
 }
 
-/** The workspace's name, if the shell has read it already: no read of its own. */
+/**
+ * The workspace's name, if the shell has read it already: no read of its own, and no observer either
+ * (one without the shell's `queryFn` would replace it on the shared query), only the cache.
+ */
 function useWorkspaceName(): string | undefined {
-  const tenant = useQuery<CurrentTenant>({ queryKey: TENANT_KEY, enabled: false });
-  return tenant.data?.name;
+  const client = useQueryClient();
+  const read = () => client.getQueryData<CurrentTenant>(TENANT_KEY)?.name;
+  return useSyncExternalStore((changed) => client.getQueryCache().subscribe(changed), read, read);
 }
 
 export default function RunsList() {
@@ -429,11 +442,14 @@ export default function RunsList() {
   return (
     <Page width="list">
       <div className="grid gap-1">
-        <PageHeader title={t("runs.list.title")} action={<NeedsYouLink />} />
-        <p className="flex flex-wrap gap-x-inline-md text-sm text-fg-muted">
+        {/* The header's action from 600 px; on a phone it goes under the meta line, full width (mockup V1). */}
+        <PageHeader title={t("runs.list.title")} action={<NeedsYouLink className="max-tablet:hidden" />} />
+        <p className="flex flex-wrap gap-x-inline-sm text-sm text-fg-muted">
           <span>{workspace ? t("runs.list_v1.meta_all_in", { name: workspace }) : t("runs.list_v1.meta_all")}</span>
+          <span aria-hidden="true" className="max-tablet:hidden">·</span>
           <span>{t("runs.list_v1.meta_newest")}</span>
         </p>
+        <NeedsYouLink className="mt-stack-sm w-full tablet:hidden" />
       </div>
       {/* No runs at all is a workspace that has not run anything: the area's teaching empty state,
           with the one thing that fills it. A filter that matches nothing says so instead. */}

@@ -200,15 +200,17 @@ test("the_header_links_to_needs_you_with_how_many_wait", async () => {
   fake.plantWaitingRun();
   fake.plantPendingAction({ status: "approved" });
   await renderSignedIn(fake, () => <RunsList />);
-  const link = await screen.findByRole("link", { name: "Needs you (2)" });
-  expect(link).toHaveAttribute("href", "/runs/pending");
+  // One in the header from 600 px, one under the meta line on a phone (CSS picks; jsdom has both).
+  const links = await screen.findAllByRole("link", { name: "Needs you (2)" });
+  expect(links).toHaveLength(2);
+  for (const link of links) expect(link).toHaveAttribute("href", "/runs/pending");
 });
 
 test("needs_you_has_no_count_when_nothing_waits", async () => {
   const fake = new FakeApi();
   await renderSignedIn(fake, () => <RunsList />);
   await waitFor(() => expect(fake.requestsTo("/v1/pending-actions", "GET").length).toBeGreaterThan(0));
-  expect(await screen.findByRole("link", { name: "Needs you" })).toHaveAttribute("href", "/runs/pending");
+  for (const link of await screen.findAllByRole("link", { name: "Needs you" })) expect(link).toHaveAttribute("href", "/runs/pending");
 });
 
 test("a_row_is_titled_by_what_ran_how_and_when_with_the_id_under_it", async () => {
