@@ -11,6 +11,8 @@
  *   the bottom rule, the rest are muted (never colour alone: the bar and the weight of the text).
  * - **They wrap instead of scrolling**: at 390 px none is cut off or hidden off screen, whatever the
  *   language. A section a person may not use is left out by the caller, never shown disabled.
+ * - **Every row has its own rule**: each item draws the rule under itself (its gap included) and the
+ *   last one stretches to the end of its row, so a wrapped first row's accent bar still sits on a line.
  * - Each link is a `control-md` tall target (44 px on phones and touch).
  *
  * No text inside: `label` and every link's `label` come translated from the caller.
@@ -34,9 +36,9 @@ export function SectionLinks<Id extends string>({
 }: { label: string; links: readonly SectionLink<Id>[]; current: Id } & Omit<ComponentProps<"nav">, "aria-label" | "children">) {
   return (
     <nav aria-label={label} className={className} {...props}>
-      <ul className="flex flex-wrap gap-x-inline-lg border-b border-border">
+      <ul className="flex flex-wrap">
         {links.map((link) => (
-          <li key={link.id}>
+          <li key={link.id} className="border-b border-border pe-inline-lg last:flex-1 last:pe-0">
             <Link
               href={link.href}
               aria-current={link.id === current ? "page" : undefined}

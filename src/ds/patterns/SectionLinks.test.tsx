@@ -24,6 +24,8 @@ describe("SectionLinks", () => {
     // They wrap, never scroll sideways: none is hidden off screen on a phone.
     expect(nav.querySelector("ul")).toHaveClass("flex-wrap");
     expect(nav.querySelector("ul")).not.toHaveClass("overflow-x-auto");
+    // Each item draws the rule under itself, so every wrapped row has its own line.
+    for (const item of nav.querySelectorAll("li")) expect(item).toHaveClass("border-b");
   });
 
   test("PageHeader reserves a control's height with or without an action", () => {

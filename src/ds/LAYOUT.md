@@ -67,7 +67,10 @@ gallery ("Section links").
 Props: `label` (the `nav`'s name) · `links` (`{ id, href, label }`) · `current` (the open section's `id`) · any `nav`
 prop (`className`, `data-testid`). Links, not tab buttons: history, a new tab, a bookmark and a reload land on the same
 section, and `aria-current="page"` marks the open one (fg text and a 2 px accent bar on the bottom rule). They
-**wrap instead of scrolling**, so at 390 px none is cut off or hidden in any language. A section a person may not use
+**wrap instead of scrolling**, so at 390 px none is cut off or hidden in any language; every row has its own rule
+under it (each item draws it, the last stretches to the row's end), so a wrapped row's accent bar sits on a line.
+**They may be more than five**: the mockups' five-tab limit (COMPONENTS.md, "Tabs") is for in-page tabs; a page's
+sections (Settings' eight, Server's nine) may exceed it. A section a person may not use
 is left out, never disabled. Each link is a `control-md` target. Not for in-page views without an address (Radix
 `Tabs`, the right panel's tabs) nor for a choice among two or three (`Segmented`).
 
