@@ -380,7 +380,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
         technical
         data-testid="run-details"
         className="[&>div]:gap-stack-lg"
-        summary={<h2 className="text-ui font-medium">{t("run_page.details.title")}</h2>}
+        summary={<h2 className="text-ui font-medium text-fg-muted [summary:hover>&]:text-fg">{t("run_page.details.title")}</h2>}
       >
         <RunDetails run={run} events={events} />
         {run.definition.kind === "agent" && <UsageTotals runId={runId} events={events} over={isRunOver(run)} pollMs={pollMs} />}
