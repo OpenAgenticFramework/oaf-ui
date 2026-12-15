@@ -759,9 +759,9 @@ export default function AgentProfile({
             <AgentStateBadge state={agent.state} version={agent.current_version} />
             {/* Short beside "Published vN": the long wording pushed the panel's close button out of view. */}
             {unpublished && (
-              <span data-testid="unpublished-changes">
-                <Badge icon={FilePen}>{t("agent_page.unpublished_badge")}</Badge>
-              </span>
+              <Badge icon={FilePen} data-testid="unpublished-changes">
+                {t("agent_page.unpublished_badge")}
+              </Badge>
             )}
           </>
         }
@@ -861,11 +861,9 @@ export default function AgentProfile({
     <Page width="split">
       <PageHeader title={agent.name}>
         {unpublished ? (
-          <span data-testid="unpublished-changes">
-            <Badge tone="ok" icon={FilePen}>
-              {t("agents.profile.unpublished_changes")}
-            </Badge>
-          </span>
+          <Badge tone="ok" icon={FilePen} data-testid="unpublished-changes">
+            {t("agents.profile.unpublished_changes")}
+          </Badge>
         ) : (
           <AgentStateBadge state={agent.state} />
         )}
