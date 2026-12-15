@@ -5,7 +5,8 @@
  * **A workflow's versions** (`listWorkflowVersions`; OpenAgenticFramework#597): who published which
  * version and when, newest first, with the live one marked. While a version is live, any other can be
  * made live again (`rollbackWorkflow`) and the live one can reconnect its triggers (a roll back to
- * itself); see `LiveVersion.tsx`. The draft is untouched either way.
+ * itself), said as **Reconnect triggers** with what it does under it (oaf-ui#134); see `LiveVersion.tsx`.
+ * The draft is untouched either way.
  *
  * Any version can also be moved to the current release (`migrateWorkflowGeneration`,
  * OpenAgenticFramework#35) by a role with the publish action: a new version is made from it and
@@ -106,7 +107,7 @@ export function WorkflowVersions({ workflow, list = false }: { workflow: Pick<Wo
   const by = (row: { published_by: string }) => names.data?.get(row.published_by) ?? t("versions.a_member");
   const actionsOf = (version: number) => (
     <div className="flex flex-wrap items-start gap-2">
-      {mayRollBack && <LiveVersionAction version={version} isLive={version === live} rollback={rollback} />}
+      {mayRollBack && <LiveVersionAction version={version} isLive={version === live} rollback={rollback} triggers />}
       {mayPublish && (
         <MigrateVersionAction
           target={`workflow:${workflow.id}`}

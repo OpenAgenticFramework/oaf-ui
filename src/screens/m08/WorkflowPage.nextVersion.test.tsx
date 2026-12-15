@@ -158,8 +158,11 @@ test("Versions marks the live one, makes another live, and reconnects the live o
   const row = (n: number) => within(list).getAllByRole("listitem").find((li) => new RegExp(`^Version ${n}(?!\\d)`).test(li.textContent ?? ""))!;
   await waitFor(() => expect(within(row(2)).getByText("Live")).toBeVisible());
 
-  await user.click(within(row(2)).getByRole("button", { name: "Reconnect entry points" }));
-  expect(await within(row(2)).findByText("The entry points are connected to the live version again.")).toBeVisible();
+  // It says what it does, in the workflow's words (oaf-ui#134).
+  const reconnect = within(row(2)).getByRole("button", { name: "Reconnect triggers" });
+  expect(reconnect).toHaveAccessibleDescription("Points the triggers at version 2, the live one, again. The draft and runs in progress don't change.");
+  await user.click(reconnect);
+  expect(await within(row(2)).findByText("The triggers point at the live version again.")).toBeVisible();
   expect(fake.workflows.lastRollback).toEqual({ workflowId: wf.id, version: 2 });
   expect(fake.workflows.row(wf.id)!.published_version).toBe(2);
 
