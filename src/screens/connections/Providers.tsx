@@ -15,19 +15,19 @@
  * refusal is still shown by its `message_key`.
  */
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleAlert, CircleDashed, CircleCheck, KeyRound, MoreHorizontal, Pencil, Plus, TestTube, Trash2 } from "lucide-react";
+import { CircleAlert, CircleDashed, CircleCheck, KeyRound, Lock, MoreHorizontal, Pencil, Plus, TestTube, Trash2, TriangleAlert } from "lucide-react";
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
 import { useApi, useMyActions } from "../../api/react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { Button } from "../../ds/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../../ds/components/dialog";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "../../ds/components/menu";
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge, type BadgeTone } from "../../ds/patterns/Badge";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { useT } from "../../i18n";
+import { Link } from "../../shell/router";
+import { ConnectionList, ConnectionRow, RowWhen, StateReason, hostOf } from "./ConnectionList";
 import { ConnectionsFrame } from "./ConnectionsFrame";
 import { PROVIDERS_KEY, ProviderForm, type Provider, type SaveNotice } from "./ProviderForm";
 
@@ -35,6 +35,13 @@ const MANAGE = "provider.manage";
 /** `listProviders` allows 100 a page; the cap bounds the walk rather than trusting the cursor. */
 const PAGE = 100;
 const MAX_PAGES = 10;
+
+/**
+ * Adding a provider is a short form, so a sheet (decision 20; mockup V4): the dialog's width for a
+ * sheet, hung from the top of the screen rather than centred, and a bottom sheet on a phone.
+ */
+const SHEET =
+  "max-w-sheet top-stack-2xl translate-y-0 max-tablet:top-auto max-tablet:bottom-0 max-tablet:max-h-[90dvh] max-tablet:w-full max-tablet:max-w-none max-tablet:rounded-b-none";
 
 type Dialogue = { kind: "create" } | { kind: "edit" | "key" | "remove"; provider: Provider };
 
@@ -63,6 +70,19 @@ export default function Providers() {
   const [notice, setNotice] = useState<SaveNotice | null>(null);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const mayManage = actions.has(MANAGE);
+
+  const add = mayManage ? (
+    <Button onClick={() => setOpen({ kind: "create" })}>
+      <Plus aria-hidden />
+      {t("connections.providers.add")}
+    </Button>
+  ) : null;
+
+  /** What it is, in words: "OpenAI", "Ollama · localhost:11434". */
+  const describe = (provider: Provider) => {
+    const kind = t(`connections.provider_form.kind_${provider.kind}`);
+    return provider.base_url ? `${kind} · ${hostOf(provider.base_url)}` : kind;
+  };
 
   const finish = (saved: SaveNotice) => {
     setOpen(null);
@@ -94,13 +114,17 @@ export default function Providers() {
       {/* The page is the navigation's "Connections"; AI providers are one section of it. */}
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="mr-auto text-base font-semibold text-fg">{t("connections.providers.title")}</h2>
-        {mayManage && (
-          <Button onClick={() => setOpen({ kind: "create" })}>
-            <Plus aria-hidden />
-            {t("connections.providers.add")}
-          </Button>
-        )}
+        {/* One primary: the section's Add, here while there is a list and in the empty state when not. */}
+        {providers.length > 0 && add}
       </div>
+      {providers.length > 0 && (
+        <p className="text-sm text-fg-muted">
+          {t("connections.list.providers_body")}{" "}
+          <Link href="/settings/models" className="text-accent underline underline-offset-4">
+            {t("connections.list.models_link")}
+          </Link>
+        </p>
+      )}
       {/* Announced where it happened, and it stays on screen: a notice that fades is a notice the
           person who looked away never had. */}
       <p role="status" className="text-sm text-fg-muted empty:hidden">
@@ -109,34 +133,34 @@ export default function Providers() {
       {error && <ApiErrorMessage error={error} />}
 
       {providers.length === 0 ? (
-        <EmptyState titleKey="connections.providers.empty_title" bodyKey="connections.providers.body" offerAssistant />
+        <EmptyState titleKey="connections.providers.empty_title" bodyKey="connections.providers.body" offerAssistant action={add} />
       ) : (
-        <Table stack>
-          <TableCaption>{t("connections.providers.caption")}</TableCaption>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("connections.providers.column_name")}</TableHead>
-              <TableHead>{t("connections.providers.column_kind")}</TableHead>
-              <TableHead>{t("connections.providers.column_status")}</TableHead>
-              <TableHead>{t("connections.providers.column_address")}</TableHead>
-              <TableHead>{t("connections.providers.column_tested")}</TableHead>
-              {mayManage && <TableHead className="sr-only">{t("connections.providers.actions", { name: "" })}</TableHead>}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {providers.map((provider) => (
-              <TableRow key={provider.id}>
-                <TableCell slot="title" className="font-medium">{provider.name}</TableCell>
-                <TableCell label={t("connections.providers.column_kind")}>{t(`connections.provider_form.kind_${provider.kind}`)}</TableCell>
-                <TableCell slot="status">
+        <ConnectionList label={t("connections.providers.title")}>
+          {providers.map((provider) => (
+            <ConnectionRow
+              key={provider.id}
+              title={provider.name}
+              meta={describe(provider)}
+              state={
+                <>
                   <KeyState provider={provider} />
-                </TableCell>
-                <TableCell label={t("connections.providers.column_address")} className="font-mono text-xs break-all">{provider.base_url ?? ""}</TableCell>
-                <TableCell label={t("connections.providers.column_tested")}>
-                  <LastTested at={provider.last_tested_at} />
-                </TableCell>
-                {mayManage && (
-                  <TableCell slot="actions" className="text-right">
+                  {provider.has_key && provider.status === "failing" && provider.last_test_error && (
+                    <StateReason>{t(`errors.${provider.last_test_error}`, { defaultValue: "" })}</StateReason>
+                  )}
+                </>
+              }
+              when={<RowWhen at={provider.last_tested_at} doneKey="connections.list.tested" neverKey="connections.list.never_tested" />}
+              side={
+                mayManage && (
+                  <>
+                    {/* A refused key is the row's one thing to do: said on the row, not only in ⋯. */}
+                    {provider.has_key && provider.status === "failing" && (
+                      <Button size="sm" variant="secondary" onClick={() => setOpen({ kind: "key", provider })}>
+                        <TriangleAlert aria-hidden />
+                        {t("connections.providers.replace_key")}
+                        <span className="sr-only">{` ${provider.name}`}</span>
+                      </Button>
+                    )}
                     <Menu>
                       <MenuTrigger asChild>
                         <Button variant="ghost" size="icon" aria-label={t("connections.providers.actions", { name: provider.name })}>
@@ -146,7 +170,7 @@ export default function Providers() {
                       <MenuContent align="end">
                         <MenuItem onSelect={() => void test(provider)}>
                           <TestTube aria-hidden />
-                          {t("connections.providers.test")}
+                          {t(provider.has_key ? "connections.providers.test" : "connections.list.test_connection")}
                         </MenuItem>
                         {provider.has_key && (
                           <MenuItem onSelect={() => setOpen({ kind: "key", provider })}>
@@ -161,22 +185,22 @@ export default function Providers() {
                         <MenuSeparator />
                         <MenuItem onSelect={() => setOpen({ kind: "remove", provider })}>
                           <Trash2 aria-hidden />
-                          {t("connections.providers.remove")}
+                          {t("connections.providers.remove")}…
                         </MenuItem>
                       </MenuContent>
                     </Menu>
-                  </TableCell>
-                )}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+                  </>
+                )
+              }
+            />
+          ))}
+        </ConnectionList>
       )}
 
       {/* Mounted only while open, so a key typed into a form that was cancelled does not survive it. */}
       {open !== null && open.kind !== "remove" && (
         <Dialog open onOpenChange={(isOpen) => !isOpen && setOpen(null)}>
-          <DialogContent>
+          <DialogContent className={open.kind === "create" ? SHEET : undefined}>
             <ProviderForm
               mode={open.kind}
               provider={open.kind === "create" ? undefined : open.provider}
@@ -202,7 +226,7 @@ function KeyState({ provider }: { provider: Provider }) {
   const t = useT();
   if (!provider.has_key) {
     return (
-      <Badge tone="neutral" icon={CircleDashed}>
+      <Badge tone="neutral" icon={Lock}>
         {t("connections.providers.status_no_key")}
       </Badge>
     );
@@ -214,13 +238,6 @@ function KeyState({ provider }: { provider: Provider }) {
       {t(`connections.providers.status_${provider.status}`)}
     </Badge>
   );
-}
-
-function LastTested({ at }: { at: string | null }) {
-  const t = useT();
-  const { i18n } = useTranslation();
-  if (!at) return <span className="text-fg-muted">{t("connections.providers.never_tested")}</span>;
-  return <time dateTime={at}>{new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(new Date(at))}</time>;
 }
 
 /** Removing destroys the key, so it is asked rather than assumed, and a refusal keeps the ask open. */

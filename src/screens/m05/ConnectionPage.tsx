@@ -4,7 +4,7 @@
 /**
  * One connection's page, `/connections/services/<id>` (oaf-ui#103; Phase 3 Task 2g before it, in a
  * modal): what is known about it, **Test**, a new key or a new sign-in, where its key may be sent, what
- * it may be used for, who may use it, whether it enters the box, and removing it.
+ * it may be used for, who may use it, whether its password is given to the agent's code, and removing it.
  *
  * **A page, not a modal** (proposal decision 20, one place for each thing): these are settings read and
  * changed at leisure, often beside a link that led here (an error naming the secret, a run). A modal is
@@ -16,7 +16,7 @@
  * - **What it may be used for** (`limits`, OpenAgenticFramework#671) is offered to the same people, for
  *   the kinds whose route is those limits; `http_basic` has no route, and says so.
  * - **Enters the box** (6.3 way 3) is offered only to an admin and only for a kind that can, with
- *   the design's plain warning beside it: the key is handed to the box itself, which is the one
+ *   the design's plain warning beside it: the key is handed to the agent's code itself, which is the one
  *   delivery where the secret is inside the run's reach.
  * - **Who may use this** (OpenAgenticFramework#671 slice 1c) is shown to everyone who may see the
  *   connection; Add and Remove to who may assign it (`ConnectionUsers`).

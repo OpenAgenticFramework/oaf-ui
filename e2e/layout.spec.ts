@@ -38,7 +38,7 @@ const PAGES = [
   { path: "/runs/run_1", seed: "&planted_run", ready: "ol li", max: 760 },
   { path: `/runs/${LONG_RUN_ID}`, seed: "", ready: "role=alert", max: 760 },
   { path: "/connections", seed: "", ready: "role=heading[name='No AI providers yet']", max: 1040 },
-  { path: "/connections", seed: "&providers", ready: "role=row[name=/Anthropic prod/]", max: 1040 },
+  { path: "/connections", seed: "&providers", ready: "role=list[name='AI providers']", max: 1040 },
   { path: "/templates", seed: "", ready: "role=heading[name='Newsletter']", max: 1040 },
   { path: "/templates/newsletter", seed: "", ready: "role=textbox[name='RSS feeds']", max: 640 },
   { path: "/buyers", seed: "&publisher=1", ready: "role=heading[name='No buyers yet']", max: 760 },

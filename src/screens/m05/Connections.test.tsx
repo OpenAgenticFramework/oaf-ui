@@ -9,7 +9,7 @@ import { renderSignedIn } from "../harness";
 import ConnectionPage from "./ConnectionPage";
 import { ConnectionSetup } from "./ConnectionSetup";
 import Connections from "./Connections";
-import { connectionPage, openSettings, renderConnections } from "./connectionsTesting";
+import { connectionPage, findRow, getRow, openSettings, queryRow, renderConnections } from "./connectionsTesting";
 import { i18n } from "../../i18n";
 
 const KEY = "conn-pasted-secret-4b1d";
@@ -164,10 +164,10 @@ test("needs_attention_badge_and_reconnect", async () => {
   const fake = new FakeApi();
   seed(fake);
   await renderSignedIn(fake, () => <Connections path="/connections/services" />);
-  const row = await screen.findByRole("row", { name: /Billing API/ });
+  const row = await findRow(/Billing API/);
   expect(within(row).getByText("Needs attention")).toBeVisible();
   // A working row carries no Reconnect.
-  expect(within(screen.getByRole("row", { name: /Support inbox/ })).queryByRole("button", { name: /Reconnect/ })).toBeNull();
+  expect(within(getRow(/Support inbox/)).queryByRole("button", { name: /Reconnect/ })).toBeNull();
   await userEvent.setup().click(within(row).getByRole("button", { name: "Reconnect Billing API" }));
   const dialog = await screen.findByRole("dialog");
   expect(await within(dialog).findByRole("heading", { name: "A new key for Billing API" })).toBeVisible();
@@ -180,17 +180,18 @@ test("builder_sees_use_but_not_settings_of_shared_connection", async () => {
   fake.me.role = "builder";
   seed(fake);
   await renderSignedIn(fake, () => <Connections path="/connections/services" />);
-  const shared = await screen.findByRole("row", { name: /Team calendar/ });
+  const shared = await findRow(/Team calendar/);
   expect(within(shared).getByText("Shared with you: you can use it")).toBeVisible();
   expect(within(shared).queryByRole("button")).toBeNull();
   expect(within(shared).queryByRole("link")).toBeNull();
   // Their own connection is theirs to change, on its own page.
-  expect(within(screen.getByRole("row", { name: /Billing API/ })).getByRole("link", { name: "Settings for Billing API" })).toHaveAttribute(
+  // (Its Reconnect is the row's action; its name leads to the same page.)
+  expect(within(getRow(/Billing API/)).getByRole("link", { name: "Billing API" })).toHaveAttribute(
     "href",
     `/connections/services/${fake.connections.connections.find((c) => c.name === "Billing API")!.id}`,
   );
   // One shared for use only is never listed: its settings are not theirs to see.
-  expect(screen.queryByRole("row", { name: /Finance ledger/ })).toBeNull();
+  expect(queryRow(/Finance ledger/)).toBeNull();
 });
 
 test("enters_box_switch_hidden_for_builder", async () => {
@@ -201,7 +202,7 @@ test("enters_box_switch_hidden_for_builder", async () => {
   const page = await openSettings(userEvent.setup(), "Office mail");
   await page.findByRole("heading", { name: "Where its key may be sent" });
   expect(page.queryByRole("switch")).toBeNull();
-  expect(page.queryByText(/Enters the box/)).toBeNull();
+  expect(page.queryByText(/Give the password to the agent's code/)).toBeNull();
 });
 
 test("an admin turns enters-the-box on beside the warning, and only for a kind that can", async () => {
@@ -210,7 +211,7 @@ test("an admin turns enters-the-box on beside the warning, and only for a kind t
   await renderConnections(fake);
   const user = userEvent.setup();
   let page = await openSettings(user, "Office mail");
-  const toggle = await page.findByRole("switch", { name: "Hand this connection's password to the box" });
+  const toggle = await page.findByRole("switch", { name: "Give this connection's password to the agent's code" });
   expect(toggle).toHaveAccessibleDescription(/can read it until the run ends/);
   await user.click(toggle);
   await waitFor(() => expect(fake.connections.connections.find((c) => c.name === "Office mail")!.enters_box).toBe(true));
@@ -335,6 +336,64 @@ test("OAuth apps are offered to an admin only, and the client secret never comes
   await screen.findByText("The Google app is saved.");
   expect(responses.filter((b) => b.includes(KEY))).toEqual([]);
   expect(document.body.textContent).not.toContain(KEY);
+});
+
+describe("each section's list (oaf-ui#132, mockup V4)", () => {
+  test("an empty section offers its Add once, in the empty state, and not above it", async () => {
+    await renderSignedIn(new FakeApi(), () => <Connections path="/connections/mcp" />);
+    expect(await screen.findByText("No MCP servers yet")).toBeVisible();
+    expect(screen.getAllByRole("button", { name: "Add an MCP server" })).toHaveLength(1);
+  });
+
+  test("an MCP server is removed only once the confirm says so", async () => {
+    const fake = new FakeApi();
+    fake.connections.mcpTools.set("https://mcp.example.test/mcp", ["search_docs"]);
+    await renderSignedIn(fake, () => <Connections path="/connections/mcp" />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Add an MCP server" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(await within(dialog).findByLabelText("Name"), "Docs");
+    await user.clear(within(dialog).getByLabelText("Address"));
+    await user.type(within(dialog).getByLabelText("Address"), "https://mcp.example.test/mcp");
+    await user.click(within(dialog).getByRole("button", { name: "Add and import" }));
+
+    // Its row: the address as a host and how many tools it brought; the one Add is above the list.
+    const list = await screen.findByRole("list", { name: "MCP servers" });
+    expect(await within(list).findByText("mcp.example.test · 1 tool")).toBeVisible();
+    expect(screen.getAllByRole("button", { name: "Add an MCP server" })).toHaveLength(1);
+
+    await user.click(within(list).getByRole("button", { name: "Actions for Docs" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Remove…" }));
+    const confirm = await screen.findByRole("dialog", { name: "Remove Docs?" });
+    await user.click(within(confirm).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(fake.requests.filter((r) => r.method === "DELETE")).toEqual([]);
+
+    await user.click(within(list).getByRole("button", { name: "Actions for Docs" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Remove…" }));
+    await user.click(within(await screen.findByRole("dialog", { name: "Remove Docs?" })).getByRole("button", { name: "Remove this server" }));
+    expect(await screen.findByText("Docs is removed.")).toBeVisible();
+    expect(fake.requests.filter((r) => r.method === "DELETE")).toHaveLength(1);
+  });
+
+  test("an OAuth app's row names what it signs in to, not its client id, and Remove asks first", async () => {
+    const fake = new FakeApi();
+    fake.connections.plantOAuthApp("google");
+    await renderSignedIn(fake, () => <Connections path="/connections/oauth-apps" />);
+    const list = await screen.findByRole("list", { name: "OAuth apps" });
+    expect(within(list).getByText("Google app")).toBeVisible();
+    expect(within(list).getByText("Signs in to Gmail and Google Calendar")).toBeVisible();
+    const clientId = fake.connections.oauthApps[0].client_id;
+    expect(list).not.toHaveTextContent(clientId);
+
+    const user = userEvent.setup();
+    await user.click(within(list).getByRole("button", { name: "Actions for Google" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Remove…" }));
+    const confirm = await screen.findByRole("dialog", { name: "Remove the Google app?" });
+    await user.click(within(confirm).getByRole("button", { name: "Remove this app" }));
+    expect(await screen.findByText("The Google app is removed.")).toBeVisible();
+    expect(fake.requests.filter((r) => r.method === "DELETE")).toHaveLength(1);
+  });
 });
 
 test.each([
@@ -528,10 +587,11 @@ describe("a connection's own page (oaf-ui#103)", () => {
     const fake = new FakeApi();
     seed(fake);
     await renderConnections(fake);
-    await openSettings(userEvent.setup(), "Office mail");
+    await userEvent.setup().click(await screen.findByRole("link", { name: "Settings for Office mail" }));
+    await connectionPage("Office mail");
     expect(window.location.pathname).toMatch(/^\/connections\/services\/.+/);
     window.history.back();
-    expect(await screen.findByRole("row", { name: /Office mail/ })).toBeVisible();
+    expect(await findRow(/Office mail/)).toBeVisible();
   });
 
   test("Remove asks first; confirmed, it goes, and the list says so without it", async () => {
@@ -553,7 +613,7 @@ describe("a connection's own page (oaf-ui#103)", () => {
     expect(await screen.findByText("Billing API is removed.")).toBeVisible();
     expect(await screen.findByRole("heading", { level: 1, name: "Connections" })).toBeVisible();
     expect(window.location.pathname).toBe("/connections/services");
-    await waitFor(() => expect(screen.queryByRole("row", { name: /Billing API/ })).toBeNull());
+    await waitFor(() => expect(queryRow(/Billing API/)).toBeNull());
     expect(fake.connections.connections.some((c) => c.name === "Billing API")).toBe(false);
     // The removed connection was not asked for again on the way out.
     const id = fake.requests.find((r) => r.method === "DELETE")!.path;

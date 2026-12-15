@@ -37,6 +37,14 @@ async function visitTrust(page: Page, theme: string) {
   await expect(page.getByRole("navigation", { name: "Server sections" }).getByRole("link", { name: "Trust" })).toHaveAttribute("aria-current", "page");
 }
 
+/**
+ * A row of the Services list (oaf-ui#132: a list, not a table). A row that needs attention has Reconnect
+ * as its action; its name is the link to its page, as every row's is.
+ */
+function serviceRow(page: Page, name: RegExp) {
+  return page.getByRole("list", { name: "Services" }).getByRole("listitem").filter({ hasText: name });
+}
+
 async function addConnection(page: Page, service: string) {
   await page.getByRole("button", { name: "Add a connection" }).click();
   const dialog = page.getByRole("dialog");
@@ -69,8 +77,8 @@ test("connection_created_with_key_is_never_shown_again", async ({ page }) => {
   // A working key is not one that can be used (OpenAgenticFramework#671): the last step says so.
   await expect(dialog.getByText("No workflow step or agent can use this key yet: add the requests it may make.")).toBeVisible();
   await dialog.getByRole("button", { name: "Done" }).click();
-  await expect(page.getByRole("row", { name: /Weather API/ })).toContainText("Working");
-  await expect(page.getByRole("row", { name: /Weather API/ })).toContainText("No requests allowed yet");
+  await expect(serviceRow(page, /Weather API/)).toContainText("Working");
+  await expect(serviceRow(page, /Weather API/)).toContainText("No requests allowed yet");
   await expect(page.getByText(/Weather API is saved, but no workflow step or agent can use it yet/)).toBeVisible();
 
   // Stored once, and gone from everything the browser holds.
@@ -84,9 +92,9 @@ test("connection_created_with_key_is_never_shown_again", async ({ page }) => {
 
 test("what a connection may be used for is set on its page, and its row stops warning (OpenAgenticFramework#671)", async ({ page }) => {
   await visit(page, "/connections/services", "&theme=light");
-  const row = page.getByRole("row", { name: /Billing API/ });
+  const row = serviceRow(page, /Billing API/);
   await expect(row).toContainText("No requests allowed yet");
-  await page.getByRole("link", { name: "Settings for Billing API" }).click();
+  await page.getByRole("link", { name: "Billing API", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Billing API" })).toBeVisible();
   const dialog = page.locator("[data-page]");
   await expect(dialog.getByRole("heading", { name: "What it may be used for" })).toBeVisible();
@@ -108,20 +116,20 @@ test("what a connection may be used for is set on its page, and its row stops wa
   await expect(row).not.toContainText("No requests allowed yet");
 
   // Read back from the service, not from what was typed.
-  await page.getByRole("link", { name: "Settings for Billing API" }).click();
+  await page.getByRole("link", { name: "Billing API", exact: true }).click();
   await expect(listed.getByRole("listitem")).toHaveText(["POST /v1/itemsMay carry: page"]);
 });
 
-test("a long connection name stays in its cell, and its row's buttons keep to their boxes", async ({ page }) => {
+test("a long connection name stays in its row, and its row's buttons keep to their boxes", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 900 });
   await visit(page, "/connections/services", "&theme=light&long_name");
-  const row = page.getByRole("row", { name: /The billing system/ });
+  const row = serviceRow(page, /The billing system/);
   await expect(row).toBeVisible();
   for (const button of await row.locator("button, a").all()) {
     // What is drawn in the button fits the button: nothing runs out of its box.
     expect(await button.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
   }
-  const fits = await row.evaluate((el) => [...el.querySelectorAll("td")].every((td) => td.scrollWidth <= td.clientWidth));
+  const fits = await row.evaluate((el) => [...el.children].every((part) => part.scrollWidth <= part.clientWidth));
   expect(fits).toBe(true);
   await settled(page);
   expect(await axe(page)).toEqual([]);
@@ -143,12 +151,12 @@ test("oauth_popup_completes_and_status_becomes_ok", async ({ page }) => {
   await popup.close();
   await expect(dialog.getByRole("heading", { name: "Google Calendar is connected" })).toBeVisible({ timeout: 10_000 });
   await dialog.getByRole("button", { name: "Done" }).click();
-  await expect(page.getByRole("row", { name: /Google Calendar/ }).first()).toContainText("Working");
+  await expect(serviceRow(page, /Google Calendar/).first()).toContainText("Working");
 });
 
 test("needs_attention_badge_and_reconnect", async ({ page }) => {
   await visit(page, "/connections/services", "&theme=light");
-  const row = page.getByRole("row", { name: /Billing API/ });
+  const row = serviceRow(page, /Billing API/);
   await expect(row).toContainText("Needs attention");
   // Icon plus label, never colour alone.
   await expect(row.getByText("Needs attention").locator("[data-icon]")).toHaveCount(1);
@@ -168,10 +176,10 @@ test("needs_attention_badge_and_reconnect", async ({ page }) => {
 
 test("builder_sees_use_but_not_settings_of_shared_connection", async ({ page }) => {
   await visit(page, "/connections/services", "&role=builder&theme=light");
-  const shared = page.getByRole("row", { name: /Team calendar/ });
+  const shared = serviceRow(page, /Team calendar/);
   await expect(shared).toContainText("Shared with you: you can use it");
   await expect(shared.getByRole("button")).toHaveCount(0);
-  await expect(page.getByRole("row", { name: /Finance ledger/ })).toHaveCount(0);
+  await expect(serviceRow(page, /Finance ledger/)).toHaveCount(0);
   await expect(page.getByRole("link", { name: "OAuth apps" })).toHaveCount(0);
 });
 
@@ -183,10 +191,10 @@ test("enters_box_switch_hidden_for_builder", async ({ page }) => {
 
   await visit(page, "/connections/services", "&role=admin&theme=light");
   await page.getByRole("link", { name: "Settings for Office mail" }).click();
-  const toggle = page.getByRole("switch", { name: "Hand this connection's password to the box" });
+  const toggle = page.getByRole("switch", { name: "Give this connection's password to the agent's code" });
   await expect(toggle).toBeVisible();
   await toggle.check();
-  await expect(page.getByText("Office mail now enters the box.")).toBeVisible();
+  await expect(page.getByText("Office mail's password is now given to the agent's code.")).toBeVisible();
 });
 
 test("ConnectionSetup is usable from the keyboard alone", async ({ page }) => {
@@ -227,10 +235,13 @@ test("an MCP server is registered with its read-only tools named, and refreshed"
   await dialog.getByLabel("Address").fill("https://mcp.example.test/mcp");
   await dialog.getByLabel("Tools that only read").fill("search_docs");
   await dialog.getByRole("button", { name: "Add and import" }).click();
+  // Its tools are folded under its row (oaf-ui#132); Refresh is in its ⋯.
+  await page.getByText("Tools from Docs", { exact: true }).click();
   const tools = page.getByRole("list", { name: "Tools from Docs" });
   await expect(tools.getByRole("listitem").filter({ hasText: "search_docs" })).toContainText("Only reads");
   await expect(tools.getByRole("listitem").filter({ hasText: "create_ticket" })).toContainText("Asks first");
-  await page.getByRole("button", { name: "Refresh Docs" }).click();
+  await page.getByRole("button", { name: "Actions for Docs" }).click();
+  await page.getByRole("menuitem", { name: "Refresh" }).click();
   await expect(page.getByText("Docs is refreshed: 0 new tool versions.")).toBeVisible();
 });
 
@@ -256,7 +267,7 @@ for (const theme of ["light", "dark"] as const) {
     };
     await visit(page, "/connections/services", `&theme=${theme}`);
     await inTheme(page, theme);
-    await expect(page.getByRole("row", { name: /Billing API/ })).toBeVisible();
+    await expect(serviceRow(page, /Billing API/)).toBeVisible();
     await scan("services");
 
     await addConnection(page, "Web API (API key)");
@@ -268,7 +279,7 @@ for (const theme of ["light", "dark"] as const) {
     // The requests block: empty, then with a request in it and a problem under the path.
     // The connection's page (oaf-ui#103), whole: the requests block empty, then with a request in it
     // and a problem under the path.
-    await page.getByRole("link", { name: "Settings for Billing API" }).click();
+    await page.getByRole("link", { name: "Billing API", exact: true }).click();
     const requests = page.getByTestId("connection-limits");
     await expect(requests.getByRole("note")).toBeVisible();
     await scan("connection page, requests none");
@@ -293,7 +304,7 @@ for (const theme of ["light", "dark"] as const) {
 
     await page.getByRole("link", { name: "Settings for Office mail" }).click();
     await expect(page.getByRole("switch")).toBeVisible();
-    await scan("connection page, enters the box");
+    await scan("connection page, password given to the agent's code");
     await page.getByRole("link", { name: "All connections" }).click();
 
     for (const [link, ready] of [
@@ -305,7 +316,7 @@ for (const theme of ["light", "dark"] as const) {
       await scan(link);
     }
     await page.getByRole("link", { name: "Extensions" }).click();
-    await expect(page.getByRole("row", { name: /acme-lookup/ })).toBeVisible();
+    await expect(page.getByRole("list", { name: "Extensions" }).getByRole("listitem").filter({ hasText: /acme-lookup/ }).first()).toBeVisible();
     await scan("extensions");
 
     await visitTrust(page, theme);
@@ -317,7 +328,7 @@ for (const theme of ["light", "dark"] as const) {
 
 test("a connection's settings are a page at its own address: heading, the way back, and removing it (oaf-ui#103)", async ({ page }) => {
   await visit(page, "/connections/services", "&theme=light");
-  await page.getByRole("link", { name: "Settings for Billing API" }).click();
+  await page.getByRole("link", { name: "Billing API", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Billing API" })).toBeVisible();
   await expect.poll(() => new URL(page.url()).pathname).toMatch(/^\/connections\/services\/.+/);
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -327,7 +338,7 @@ test("a connection's settings are a page at its own address: heading, the way ba
 
   // The browser's Back returns to the list, Forward to the page.
   await page.goBack();
-  await expect(page.getByRole("row", { name: /Billing API/ })).toBeVisible();
+  await expect(serviceRow(page, /Billing API/)).toBeVisible();
   await page.goForward();
   await expect(page.getByRole("heading", { level: 1, name: "Billing API" })).toBeVisible();
 
@@ -338,14 +349,14 @@ test("a connection's settings are a page at its own address: heading, the way ba
   await confirm.getByRole("button", { name: "Remove it" }).click();
   await expect(page.getByText("Billing API is removed.", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "Connections" })).toBeVisible();
-  await expect(page.getByRole("row", { name: /Billing API/ })).toHaveCount(0);
+  await expect(serviceRow(page, /Billing API/)).toHaveCount(0);
 });
 
 test("a connection's page fits a phone: nothing runs off the side", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   // Below 1024 px the navigation is a drawer behind the Menu ribbon, so the list's own heading says it is loaded.
   await page.goto(`${HARNESS}?screens&connections&at=${encodeURIComponent("/connections/services")}&theme=dark&long_name`);
-  await page.getByRole("link", { name: /^Settings for The billing system/ }).click();
+  await page.getByRole("link", { name: /^The billing system/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: /The billing system/ })).toBeVisible();
   await settled(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
