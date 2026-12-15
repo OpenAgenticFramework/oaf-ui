@@ -222,6 +222,15 @@ test("accept_invitation_from_copied_link_when_email_not_configured", async ({ pa
   await expect(page.getByRole("textbox", { name: "Invite code" })).toBeVisible();
 });
 
+test("an_invitation_link_that_names_its_address_starts_the_form_with_it", async ({ page }) => {
+  // oaf-ui#143 (A6): `#token=…&email=…`, the shape asked of oaf-api's invitation link.
+  const at = encodeURIComponent("/auth/invitation#token=inv_e2e&email=invitada@example.test");
+  await visit(page, `signup=invite_only&invitation=inv_e2e&at=${at}`);
+  await expect(page.getByRole("heading", { name: "Accept your invitation" })).toBeVisible();
+  await expect(page.getByLabel("Email")).toHaveValue("invitada@example.test");
+  expect(new URL(page.url()).hash).toBe("");
+});
+
 test("reset_password_from_copied_link", async ({ page }) => {
   await visit(page, "at=/reset-password");
   await page.getByLabel("Email").fill(EMAIL);

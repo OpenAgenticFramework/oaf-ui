@@ -34,8 +34,12 @@ export default function SignUp({ tokenName = "invitation_token" }: { tokenName?:
   const { i18n } = useTranslation();
   const client = useApi();
   const invitation = useLinkToken(tokenName);
+  // The address the invitation was sent to, when the link names it beside the token
+  // (`#token=…&email=…`, oaf-ui#143 A6). Only a starting value: the service checks the address
+  // against the invitation, and refuses any other.
+  const invitedEmail = useLinkToken("email");
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() => (invitation ? (invitedEmail ?? "") : ""));
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [language, setLanguage] = useState<Language>(i18n.language === "es" ? "es" : "en");

@@ -133,6 +133,35 @@ test("an invitation link signs up with its token, which never reaches the addres
   expect(window.location.search).toBe("");
 });
 
+test("an invitation link that names its address starts the form with it (oaf-ui#143)", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  fake.signInOptions = { methods: ["password"], sign_up: "invite_only" };
+  fake.issueInvitation("inv_named", "invited@example.test");
+  window.history.replaceState(null, "", "/auth/invitation#token=inv_named&email=invited%40example.test");
+  renderScreen(fake, () => <SignUp tokenName="token" />);
+
+  expect(await screen.findByLabelText("Email")).toHaveValue("invited@example.test");
+  // Neither the token nor the address is left in the address bar.
+  expect(window.location.hash).toBe("");
+
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText("Your name"), "Invitada");
+  await user.type(screen.getByLabelText("Password"), GOOD_PASSWORD);
+  await user.click(screen.getByLabelText("Confirm password"));
+  await user.paste(GOOD_PASSWORD);
+  await user.click(screen.getByRole("button", { name: "Create account" }));
+  await waitFor(() => expect(fake.signUps).toHaveLength(1));
+  expect(fake.signUps[0]).toMatchObject({ email: "invited@example.test", invitation_token: "inv_named" });
+});
+
+test("an address in a link with no invitation is not taken", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  window.history.replaceState(null, "", "/sign-up#email=someone%40example.test");
+  renderScreen(fake, () => <SignUp />);
+
+  expect(await screen.findByLabelText("Email")).toHaveValue("");
+});
+
 test("an invitation is spent once: the same link cannot sign up a second person", async () => {
   const fake = new FakeApi({ signedIn: false });
   fake.signInOptions = { methods: ["password"], sign_up: "invite_only" };
