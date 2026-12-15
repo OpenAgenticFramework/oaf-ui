@@ -59,7 +59,7 @@ export function About() {
         <div className={DETAILS_ROW_CLASS}>
           <dt className="text-fg-muted">{t("settings.workspace.name")}</dt>
           <dd className="text-fg">
-            {tenant.name}
+            <span>{tenant.name}</span>
             <span aria-hidden className="text-fg-muted">
               {" · "}
             </span>
