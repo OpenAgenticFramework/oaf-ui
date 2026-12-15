@@ -20,6 +20,8 @@ const PHASE_2_SCREENS = [
   "src/screens/m09/RunDetails.tsx",
   "src/screens/m09/RunArtifacts.tsx",
   "src/screens/m09/PendingActions.tsx",
+  // One request's own page (oaf-ui#137), moved out of PendingActions.tsx.
+  "src/screens/m09/PendingActionPage.tsx",
   "src/screens/settings/RunSettings.tsx",
   "src/screens/m09/CancelRun.tsx",
   "src/screens/settings/AlertRules.tsx",

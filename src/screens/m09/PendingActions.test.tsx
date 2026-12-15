@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
+/**
+ * Needs you (oaf-ui#10, #108, #137): the inbox and one request's own page, as the mockup
+ * `needs-you.html` draws them. Approve and Reject answer at once, with no dialog.
+ */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
@@ -10,9 +14,10 @@ import PendingActions, { PendingActionPage, isOwnAction } from "./PendingActions
 
 function seeded() {
   const fake = new FakeApi();
-  fake.publishAgent({ name: "Report bot" });
+  const agent = fake.publishAgent({ name: "Report bot" });
   fake.plantPendingAction({ id: "pact_closed", subject: "Old one", status: "rejected", created_by_kind: "session", created_by_subject: "usr_2" });
   const { runId, actionId } = fake.plantWaitingRun({
+    agentId: agent.id,
     action: { subject: "Send the weekly report", deadline: "2026-11-30T17:00:00.000Z", deadline_outcome: "reject" },
   });
   return { fake, runId, actionId };
@@ -27,55 +32,110 @@ test("the creator rule: only a person's own action is theirs, never a run's", ()
   expect(isOwnAction({ ...base, created_by_kind: "run" } as never, { user_id: "usr_1" })).toBe(false);
 });
 
-test("the list opens on open actions, with kind, subject, run, deadline and its outcome, and creator", async () => {
+test("the list opens on what needs you: the subject, its kind, what waits by name, who asked, the deadline and one word for its state", async () => {
   const { fake, runId } = seeded();
   await renderSignedIn(fake, () => <PendingActions />);
 
-  const table = await screen.findByRole("table", { name: "Needs you" });
+  const table = await screen.findByRole("table", { name: "Requests" });
   const rows = within(table).getAllByRole("row").slice(1);
   expect(rows).toHaveLength(1);
   const row = rows[0];
-  expect(within(row).getByRole("link", { name: "Send the weekly report" })).toBeVisible();
-  expect(row).toHaveTextContent("Tool approval");
-  expect(within(row).getByRole("link", { name: runId })).toHaveAttribute("href", `/runs/${runId}`);
-  expect(within(row).getByTestId("pending-deadline")).toHaveTextContent("then rejected");
-  expect(row).toHaveTextContent("A run");
-  expect(row).toHaveTextContent("Needs you");
+  expect(within(row).getByRole("link", { name: "Send the weekly report" })).toHaveAttribute("href", expect.stringMatching(/^\/runs\/pending\//));
+  expect(within(row).getByTestId("pending-meta")).toHaveTextContent("Tool approval");
+  // What waits on it is named, never by its run's id.
+  await waitFor(() => expect(within(row).getByTestId("pending-what")).toHaveTextContent("Report bot"));
+  expect(within(row).getByTestId("pending-creator")).toHaveTextContent("Asked by its run");
+  expect(within(row).getByRole("link", { name: "Open its run: Report bot" })).toHaveAttribute("href", `/runs/${runId}`);
+  expect(row).not.toHaveTextContent(runId);
+  expect(within(row).getByTestId("pending-deadline")).toHaveTextContent(", then rejected");
+  expect(row.querySelector("[data-pending-status]")).toHaveTextContent("Needs you");
+
+  // The filter says how many wait; the header says it in words.
+  expect(screen.getByRole("radio", { name: "Needs you (1)" })).toBeChecked();
+  expect(screen.getByTestId("pending-count")).toHaveTextContent("1 waiting on someone");
   expect(fake.requestsTo("/v1/pending-actions", "GET").at(-1)?.query.get("status")).toBe("open");
   expect(screen.queryByText("Old one")).toBeNull();
 });
 
-test("approve_pending_action_with_comment_resumes_run", async () => {
+test("All shows answered requests too, each with who answered and its state", async () => {
+  const { fake } = seeded();
+  fake.members.push({ user_id: "usr_3", membership_id: "mem_10", name: "Carla Ruiz", email: "carla@example.test", role: "builder", language: "es" });
+  fake.plantPendingAction({ id: "pact_ok", subject: "Publish it", status: "approved", answered_by: { kind: "user", id: "usr_3" }, answered_by_kind: "session" });
+  fake.plantPendingAction({ id: "pact_late", subject: "Too late", status: "expired", answered_by_kind: "deadline" });
+  await renderSignedIn(fake, () => <PendingActions />);
+  const user = userEvent.setup();
+
+  await user.click(await screen.findByRole("radio", { name: "All" }));
+  const table = await screen.findByRole("table", { name: "Requests" });
+  const rowOf = async (name: string) => (await within(table).findByRole("link", { name })).closest("tr")!;
+  // "All" asks for every status; the open page is still read for the count.
+  await waitFor(() => expect(fake.requestsTo("/v1/pending-actions", "GET").some((r) => r.query.get("status") === null)).toBe(true));
+  const approved = await rowOf("Publish it");
+  await waitFor(() => expect(approved).toHaveTextContent("Approved by Carla Ruiz."));
+  expect(approved.querySelector("[data-pending-status]")).toHaveTextContent("Approved");
+  expect(await rowOf("Too late")).toHaveTextContent("It passed its deadline.");
+  expect((await rowOf("Too late")).querySelector("[data-pending-status]")).toHaveTextContent("Expired");
+  // An answered request has no "Open its run": nothing waits on it any more.
+  expect(within(approved).queryByRole("link", { name: /Open its run/ })).toBeNull();
+});
+
+test("nothing waiting says so, and offers the answered ones", async () => {
+  const fake = new FakeApi();
+  fake.plantPendingAction({ id: "pact_closed", subject: "Old one", status: "rejected" });
+  await renderSignedIn(fake, () => <PendingActions />);
+  const user = userEvent.setup();
+
+  expect(await screen.findByRole("heading", { name: "Nothing is waiting on you" })).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "See answered requests" }));
+  expect(await screen.findByRole("link", { name: "Old one" })).toBeVisible();
+  expect(screen.getByRole("radio", { name: "All" })).toBeChecked();
+});
+
+test("approve_pending_action_with_comment_resumes_run: Approve answers at once, no dialog", async () => {
   const { fake, actionId, runId } = seeded();
   await renderSignedIn(fake, () => <PendingActionPage actionId={actionId} />);
   const user = userEvent.setup();
 
-  // A run-created action: the person who started the run may answer it.
-  await user.click(await screen.findByRole("button", { name: "Approve" }));
-  const dialog = await screen.findByRole("dialog", { name: "Approve this?" });
-  // Nothing is sent until the dialog is confirmed.
-  expect(fake.requestsTo(`/v1/pending-actions/${actionId}/approve`)).toHaveLength(0);
-  await user.type(within(dialog).getByLabelText("Comment (optional)"), "Looks right.");
-  await user.click(within(dialog).getByRole("button", { name: "Approve" }));
+  expect(await screen.findByRole("heading", { level: 1, name: "Send the weekly report" })).toBeVisible();
+  expect(screen.getByTestId("pending-deadline")).toHaveTextContent("If nobody does, it is rejected.");
+  // The run it holds, by name, with its id to quote and the way to it.
+  const held = screen.getByTestId("pending-run");
+  await waitFor(() => expect(within(held).getByTestId("pending-run-title")).toHaveTextContent("Report bot"));
+  expect(within(held).getByTestId("run-id")).toHaveTextContent(runId);
+  expect(within(held).getByRole("link", { name: "Open its run" })).toHaveAttribute("href", `/runs/${runId}`);
+  await waitFor(() => expect(screen.getByTestId("pending-what")).toHaveAttribute("href", expect.stringMatching(/^\/agents\//)));
 
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await user.click(screen.getByText("Add a comment"));
+  await user.type(screen.getByLabelText("Comment (optional)"), "Looks right.");
+  await user.click(screen.getByRole("button", { name: "Approve" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+
+  await waitFor(() => expect(fake.requestsTo(`/v1/pending-actions/${actionId}/approve`)).toHaveLength(1));
   expect(fake.requestsTo(`/v1/pending-actions/${actionId}/approve`)[0].body).toEqual({ comment: "Looks right." });
   expect(await screen.findByRole("status")).toHaveTextContent("Approved. The run it was holding goes on.");
   expect(screen.getByTestId("pending-comment")).toHaveTextContent("Looks right.");
+  // One word for the state, now that it is answered; nothing more to press.
+  await waitFor(() => expect(document.querySelector("[data-pending-status]")).toHaveTextContent("Approved"));
+  expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Reject" })).toBeNull();
   // The run it held goes on: its next events are the answer and its success.
-  const { data } = await fake.fetch(new Request(`${fake.baseUrl}/v1/runs/${runId}/events?after=1.5`, { headers: { authorization: `Bearer ${fake.lastToken}` } })).then(async (r) => ({ data: (await r.json()) as { items: { type: string }[] } }));
+  const { data } = await fake
+    .fetch(new Request(`${fake.baseUrl}/v1/runs/${runId}/events?after=1.5`, { headers: { authorization: `Bearer ${fake.lastToken}` } }))
+    .then(async (r) => ({ data: (await r.json()) as { items: { type: string }[] } }));
   expect(data.items.map((e) => e.type)).toContain("run.pending_action.approved");
 });
 
-test("own_pending_action_cannot_be_answered", async () => {
+test("own_pending_action_cannot_be_answered: a banner says who can, and nothing is offered", async () => {
   const fake = new FakeApi();
   const id = fake.plantPendingAction({ kind: "workflow_approval", subject: "Publish it", created_by_kind: "session", created_by_subject: fake.me.user_id });
   await renderSignedIn(fake, () => <PendingActionPage actionId={id} />);
 
-  expect(await screen.findByTestId("pending-self-note")).toHaveTextContent("You cannot answer a request you created.");
-  expect(screen.getByTestId("pending-creator")).toHaveTextContent("You");
-  expect(screen.getByRole("button", { name: "Approve" })).toBeDisabled();
-  expect(screen.getByRole("button", { name: "Reject" })).toBeDisabled();
+  expect(await screen.findByTestId("pending-self-note")).toHaveTextContent("You cannot answer a request you made");
+  expect(screen.getByTestId("pending-self-note")).toHaveTextContent("Somebody else in this workspace has to.");
+  expect(screen.getByRole("button", { name: "Copy link" })).toBeVisible();
+  expect(screen.getByTestId("pending-creator")).toHaveTextContent("Asked by you");
+  expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Reject" })).toBeNull();
 });
 
 test("a self-answer the service refuses anyway is shown by its key", async () => {
@@ -87,9 +147,7 @@ test("a self-answer the service refuses anyway is shown by its key", async () =>
   const user = userEvent.setup();
 
   await user.click(await screen.findByRole("button", { name: "Reject" }));
-  const dialog = await screen.findByRole("dialog", { name: "Reject this?" });
-  await user.click(within(dialog).getByRole("button", { name: "Reject" }));
-  expect(await within(dialog).findByRole("alert")).toHaveTextContent("You cannot answer a pending action you created.");
+  expect(await screen.findByRole("alert")).toHaveTextContent("You cannot answer a pending action you created.");
 });
 
 test("second_answer_shows_already_answered", async () => {
@@ -97,16 +155,14 @@ test("second_answer_shows_already_answered", async () => {
   await renderSignedIn(fake, () => <PendingActionPage actionId={actionId} />);
   const user = userEvent.setup();
 
-  await user.click(await screen.findByRole("button", { name: "Reject" }));
-  const dialog = await screen.findByRole("dialog", { name: "Reject this?" });
+  const reject = await screen.findByRole("button", { name: "Reject" });
   // Somebody else gets there first.
   fake.answerAsSomebodyElse(actionId, "approve");
-  await user.click(within(dialog).getByRole("button", { name: "Reject" }));
+  await user.click(reject);
 
-  expect(await within(dialog).findByRole("alert")).toHaveTextContent("This pending action has already been answered.");
-  // The page behind it catches up: it was approved, by somebody else.
+  expect(await screen.findByRole("alert")).toHaveTextContent("This pending action has already been answered.");
+  // The page catches up: it was approved, by somebody else.
   await waitFor(() => expect(screen.getByTestId("pending-answer")).toHaveTextContent("usr_other"));
-  await user.click(within(dialog).getByRole("button", { name: "Got it" }));
   expect(screen.queryByRole("button", { name: "Reject" })).toBeNull();
 });
 
