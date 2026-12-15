@@ -34,13 +34,19 @@ import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { lazyRoute } from "../../lazyRoute";
 import { Link } from "../../shell/router";
+import { addCatalogue } from "../../i18n/lazy";
+import needsYouWords from "../../i18n/lazy/needsYou.json";
 import { useActionSubject } from "./approvalSubject";
 import { connectionKindOf } from "./connectionForm";
 import { FormAnswer } from "./FormAnswer";
 import { AnsweredHere, ChangeDiff, CommentDisclosure, answeredLine, useAnswer, usePendingAction, usePersonName, type Done } from "./PendingActionInline";
-import { ANSWERED_BADGE, PENDING_KEY, PendingStatusBadge, askedByText, isOwnAction, useHeldRun, useWhatRan, type PendingAction } from "./PendingActions";
+import { askedByText, useHeldRun, useWhatRan } from "./PendingActions";
+import { ANSWERED_BADGE, PENDING_KEY, PendingStatusBadge, isOwnAction, type PendingAction } from "./PendingActionShared";
 import { RunStatusBadge } from "./runStatus";
 import { relativeTime, runSourceOf } from "./runTitle";
+
+// The inbox's and the action page's own words load with them (lazy routes, oaf-ui#137).
+addCatalogue(needsYouWords);
 
 const InlineConnectionSetup = lazyRoute(() => import("../m15/InlineConnectionSetup"));
 

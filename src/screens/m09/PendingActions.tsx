@@ -25,73 +25,36 @@
  * person who started the run included.
  */
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Ban, CircleCheck, CircleMinus, ClockAlert, Hand, type LucideIcon } from "lucide-react";
+import { Hand } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
 import { useApi, useMe, type Me } from "../../api/react";
 import type { Run } from "../../api/runs";
-import type { components } from "../../api/schema";
 import { Button } from "../../ds/components/button";
 import { Segmented } from "../../ds/components/segmented";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
 import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
-import { Badge, type BadgeTone } from "../../ds/patterns/Badge";
 import { Page, PageHeader } from "../../ds/patterns/Page";
-import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { useT, type Translate } from "../../i18n";
 import { Link } from "../../shell/router";
+import { addCatalogue } from "../../i18n/lazy";
+import needsYouWords from "../../i18n/lazy/needsYou.json";
 import { useAgent } from "../m06/agents";
 import { useActionSubject } from "./approvalSubject";
 import { answeredLine, usePersonName } from "./PendingActionInline";
 import { PagerControls, usePager } from "../shared/Pager";
+import { PENDING_KEY, PENDING_PAGE, PendingStatusBadge, isOwnAction, type PendingAction } from "./PendingActionShared";
+
+// The inbox's and the action page's own words load with them (lazy routes, oaf-ui#137).
+addCatalogue(needsYouWords);
 
 export { PendingActionPage } from "./PendingActionPage";
-
-export type PendingAction = components["schemas"]["PendingAction"];
-type PendingStatus = PendingAction["status"];
-
-/** A screenful; `listPendingActions` allows 1..200. */
-export const PENDING_PAGE = 25;
-export const PENDING_KEY = ["pending-actions"] as const;
+// For the modules that import them from here; the first load takes them from `PendingActionShared`.
+export { ANSWERED_BADGE, PENDING_KEY, PENDING_PAGE, PendingStatusBadge, isOwnAction, type PendingAction } from "./PendingActionShared";
 
 const ALL = "all";
 type Show = "open" | typeof ALL;
-const PERSON_KINDS = new Set<PendingAction["created_by_kind"]>(["session", "api_key", "delegation"]);
-
-/** Whether `me` created this action themselves, which is what `pending_action.self_answer` refuses. */
-export function isOwnAction(action: PendingAction, me: Pick<Me, "user_id">): boolean {
-  return PERSON_KINDS.has(action.created_by_kind) && action.created_by_subject === me.user_id;
-}
-
-/** An answered state's tone and icon; an open request is the run state "Needs you" (`StatusBadge`). */
-export const ANSWERED_BADGE: Record<Exclude<PendingStatus, "open">, { tone: BadgeTone; icon: LucideIcon }> = {
-  approved: { tone: "ok", icon: CircleCheck },
-  rejected: { tone: "neutral", icon: Ban },
-  expired: { tone: "warning", icon: ClockAlert },
-  cancelled: { tone: "neutral", icon: CircleMinus },
-};
-
-/**
- * A request's state in one word, the same everywhere: "Needs you" with the hand while it is open (the
- * run state of a run waiting on it, in the same colours), then Approved, Rejected, Expired or Cancelled.
- */
-export function PendingStatusBadge({ status }: { status: PendingStatus }) {
-  const t = useT();
-  const label = t(`runs.pending.status.${status}`);
-  if (status === "open")
-    return (
-      <span data-pending-status={status} className="inline-flex">
-        <StatusBadge state="waiting_for_person" icon={Hand} label={label} />
-      </span>
-    );
-  const { tone, icon } = ANSWERED_BADGE[status];
-  return (
-    <Badge data-pending-status={status} tone={tone} icon={icon}>
-      {label}
-    </Badge>
-  );
-}
 
 /** A date and time in the reader's language, short. */
 function useWhen(): (at: string) => string {

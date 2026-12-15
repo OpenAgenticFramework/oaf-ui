@@ -42,7 +42,7 @@ import { useMemberNames } from "../m06/catalogue";
 import { useActionSubject } from "./approvalSubject";
 import { connectionKindOf } from "./connectionForm";
 import { FormAnswer } from "./FormAnswer";
-import { PENDING_KEY, isOwnAction, type PendingAction } from "./PendingActions";
+import { PENDING_KEY, isOwnAction, type PendingAction } from "./PendingActionShared";
 import { useOpenAction } from "./conversationRun";
 
 const InlineConnectionSetup = lazyRoute(() => import("../m15/InlineConnectionSetup"));

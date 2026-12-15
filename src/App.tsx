@@ -28,10 +28,8 @@ import { OAuthDone } from "./screens/m05/OAuthDone";
 import { TRIGGERS_TAB } from "./screens/m06/TriggersAndApiTab";
 import { TESTS_TAB } from "./screens/m06/TestsPanel";
 import { TechnicalLevelProvider } from "./screens/m15/TechnicalLevelProvider";
-import PendingActions, { PendingActionPage } from "./screens/m09/PendingActions";
 import RunPage from "./screens/m09/RunPage";
 import RunsList from "./screens/m09/RunsList";
-import ApprovalLinkPage from "./screens/m13/ApprovalLinkPage";
 import { TelegramUnavailable } from "./screens/m13/ChatAdapterSettings";
 import NotificationChannels from "./screens/m13/NotificationChannels";
 import { takeSetupToken } from "./screens/setup/setup";
@@ -64,6 +62,12 @@ const AgentProfile = lazyRoute(() => import("./screens/m06/AgentProfile"));
 // Mine filter it outgrew the room the first load has. The navigation drawer's "New agent" opens the same
 // dialog from the same chunk.
 const AgentsList = lazyRoute(() => import("./screens/m06/AgentsList"));
+// Needs you (oaf-ui#137): the inbox and one request's page load with their route; what the run card and
+// the Runs header share with them lives in `PendingActionShared`, which stays in the first load.
+const PendingActions = lazyRoute(() => import("./screens/m09/PendingActions"));
+const PendingActionPage = lazyRoute(() => import("./screens/m09/PendingActionPage").then((m) => ({ default: m.PendingActionPage })));
+// The approval link page (M13) too: it is opened from an email or a chat, alone, never from the app.
+const ApprovalLinkPage = lazyRoute(() => import("./screens/m13/ApprovalLinkPage"));
 const Connections = lazyRoute(() => import("./screens/m05/Connections"));
 // Invites and the sign-up policy (oaf-ui#28): opened rarely, so not part of every first download.
 const People = lazyRoute(() => import("./screens/settings/People"));
@@ -259,7 +263,11 @@ export function Routes({ session, apiBaseUrl }: { session: SessionHolder; apiBas
   const approval = new RegExp(`^${APPROVAL_PATH}/([^/]+)$`).exec(path);
   if (approval) {
     const credential = takeApprovalLink();
-    return <ApprovalLinkPage key={approval[1]} actionId={decodeURIComponent(approval[1])} credential={credential} session={session} />;
+    return (
+      <Suspense fallback={<p className="p-8 text-fg-muted">{t("shell.loading")}</p>}>
+        <ApprovalLinkPage key={approval[1]} actionId={decodeURIComponent(approval[1])} credential={credential} session={session} />
+      </Suspense>
+    );
   }
   // The setup link's token leaves the address bar now, while the session is still being resumed,
   // rather than once the wizard first draws (rule 2). It is held in memory for the wizard.

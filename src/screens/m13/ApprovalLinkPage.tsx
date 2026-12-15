@@ -43,7 +43,7 @@ import { usePageTitle } from "../../ds/patterns/Page";
 import { useT, type Translate } from "../../i18n";
 import { Link } from "../../shell/router";
 import { ChangeDiff, CommentDisclosure } from "../m09/PendingActionInline";
-import { PendingStatusBadge } from "../m09/PendingActions";
+import { PendingStatusBadge } from "../m09/PendingActionShared";
 
 type PendingAction = components["schemas"]["PendingAction"];
 
