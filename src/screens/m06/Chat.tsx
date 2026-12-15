@@ -41,6 +41,9 @@
  *   was given, and whether it worked. No message with no text is ever drawn (`chatEntries`).
  * - **A JSON answer reads as structured** (`StructuredValue`, shared with the run page, #601): a
  *   reply that is a JSON object or list shows as fields or a table, with the JSON one click away.
+ * - **Any other answer reads as markdown** (`ds/patterns/Markdown`, oaf-ui#116, #128), as on the run
+ *   page and in the run card: headings, lists, tables, code and links, as text nodes only. The renderer
+ *   is loaded when the chat mounts (`preloadMarkdown`); until it is in, the answer is its plain text.
  * - **A question is answered at once** (proposal v1 section 4.2): the moment it is sent, the person's
  *   bubble and the starting card (`RunStarting`) appear, while `startRun` is still out; once the run
  *   has an id, its turn shows the live status and what the agent is doing, read from the event stream
@@ -68,6 +71,7 @@ import type { Run, Thread, ThreadMessage, ThreadPage } from "../../api/runs";
 import { Button } from "../../ds/components/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Markdown, preloadMarkdown } from "../../ds/patterns/Markdown";
 import { StructuredValue } from "../../ds/patterns/StructuredValue";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
@@ -277,16 +281,11 @@ function Turn({ role, text }: { role: ThreadMessage["role"]; text: string }) {
         <div className="max-w-full rounded-lg border border-border px-3 py-2">
           <StructuredValue value={structured} label={t("agents.chat.agent")} />
         </div>
+      ) : role === "user" ? (
+        <p className="max-w-[85%] rounded-lg bg-surface-muted px-3 py-2 text-sm whitespace-pre-wrap text-fg">{text}</p>
       ) : (
-        <p
-          className={
-            role === "user"
-              ? "max-w-[85%] rounded-lg bg-surface-muted px-3 py-2 text-sm whitespace-pre-wrap text-fg"
-              : "max-w-[85%] rounded-lg border border-border px-3 py-2 text-sm whitespace-pre-wrap text-fg"
-          }
-        >
-          {text}
-        </p>
+        // No bubble for the answer (COMPONENTS.md "User message / Answer"): markdown at reading width.
+        <Markdown source={text} testId="chat-answer-markdown" />
       )}
     </li>
   );
@@ -311,6 +310,8 @@ export function Chat({
   const client = useApi();
   const queryClient = useQueryClient();
   const me = useMe();
+  // The answers' renderer, fetched as the panel opens so the history arrives already drawn.
+  useEffect(preloadMarkdown, []);
 
   const threads = useInfiniteQuery({
     queryKey: threadsKey(agent.id),
