@@ -436,6 +436,129 @@
       </li>
     </ul>
   </section>
+  <section class="oaf-stack" aria-labelledby="g-views">
+    <h2 class="oaf-h2" id="g-views">Other views</h2>
+    <p class="oaf-muted">oaf-ui#124 (audit-views W16): the views that had no mockup, drawn from what ships on <code class="oaf-mono">design/ux-redesign</code> and the proposal, before they are redesigned. Lists stack on a phone instead of clipping a table. Their drawer adds Templates, People and the account menu’s Language (FOUNDATION-REQUEST in each file).</p>
+    <ul class="oaf-list">
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">V1</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/runs.html">Runs</a> <code class="oaf-mono">runs.html</code></h3>
+          <p class="oaf-muted">Every run of the workspace (agents and workflows, from Chat, schedules, webhooks, the API). Titles option 1: what ran · how it started · when, from the row alone; the run id is the second line. One “What ran” picker for agents and workflows, Status, Started; on a phone one Filters menu and rows that stack; “Needs you (2)” links the inbox · <a class="oaf-link" href="../proposal/v1.md">§4.1, §4.4, decision 9</a></p>
+          <p class="oaf-text-caption oaf-subtle">Default state: default (all runs, newest first)</p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/runs.html?state=workflow" title="narrowed to Weekly newsletter: its five runs">workflow</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/runs.html?state=filters" title="the What ran picker open, “news” typed">filters</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/runs.html?state=no-match" title="filters that leave nothing; Clear filters">no-match</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/runs.html?state=empty" title="a workspace with no runs yet">empty</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/runs.html?state=loading" title="first load">loading</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/runs.html?theme=light" title="light theme">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">V2</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/needs-you.html">Needs you (inbox)</a> <code class="oaf-mono">needs-you.html</code></h3>
+          <p class="oaf-muted">/runs/pending as the inbox of what waits on someone, above all for email links (decision 24): the subject as title, kind, what is waiting and who asked, deadline and what happens after it, “Open its run”. An action’s page: what is asked, the run it holds, Reject / Approve (one confirm, an answer cannot be changed). A request you made says who can answer · <a class="oaf-link" href="../proposal/v1.md">§4.3, decisions 9, 20, 24</a></p>
+          <p class="oaf-text-caption oaf-subtle">Default state: default (2 waiting)</p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/needs-you.html?state=all" title="answered ones too: Approved, Rejected, Expired">all</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/needs-you.html?state=detail" title="an action’s own page, from the list or an email">detail</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/needs-you.html?state=confirm" title="Approve this? with an optional comment">confirm</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/needs-you.html?state=answered" title="approved: the run goes on">answered</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/needs-you.html?state=own" title="a request you made: somebody else answers">own</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/needs-you.html?state=empty" title="nothing is waiting">empty</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/needs-you.html?theme=light" title="light theme">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">V3</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/settings.html">Settings</a> <code class="oaf-mono">settings.html</code></h3>
+          <p class="oaf-muted">Section links like Connections, each at its address: General · Models · Runs · Usage · Alerts · Notifications · Security · Delete workspace (decision 26). People only in the drawer, the language only in the account menu. One save model: each field saves on leaving it. Ids under Details or turned into names · <a class="oaf-link" href="../proposal/v1.md">decisions 3, 26</a></p>
+          <p class="oaf-text-caption oaf-subtle">Default state: general</p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/settings.html?state=models" title="the assistant’s model, the default, fallbacks, the knowledge model; Saved">models</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/settings.html?state=runs" title="how long ended runs are kept">runs</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/settings.html?state=usage" title="this month by agent and workflow, the soft limit">usage</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/settings.html?state=alerts" title="rules with names, not ids; recent alerts">alerts</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/settings.html?state=notifications" title="the workspace’s Mattermost">notifications</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/settings.html?state=security" title="two-factor for everyone; the assistant acts without asking">security</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/settings.html?state=danger" title="delete the workspace">danger</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/settings.html?state=delete" title="the confirm: type the name">delete</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/settings.html?theme=light" title="light theme">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">V4</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/connections.html">Connections</a> <code class="oaf-mono">connections.html</code></h3>
+          <p class="oaf-muted">Section links (AI providers · Services · MCP servers · APIs · OAuth apps · Extensions); rows that stack on a phone; one primary per section (Add), Reconnect as a secondary with the warning icon; a connection’s settings on its own page (decision 20) · <a class="oaf-link" href="../proposal/v1.md">§3.2, §3.6, §4.7, decisions 20, 26</a></p>
+          <p class="oaf-text-caption oaf-subtle">Default state: providers</p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/connections.html?state=services" title="Acme mail needs attention: Reconnect">services</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/connections.html?state=mcp" title="an empty section, never a dead end">mcp</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/connections.html?state=add" title="Add a provider: a short form in a sheet">add</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/connections.html?state=remove" title="the confirm, saying what stops">remove</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/connections.html?theme=light" title="light theme">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">V5</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/templates.html">Templates</a> <code class="oaf-mono">templates.html</code></h3>
+          <p class="oaf-muted">The catalogue of ready-made agents and workflows: the same starter list, names and words as New agent’s and New workflow’s “From a template”. A template’s page: its own fields and one primary; what was made is a draft, then Open · <a class="oaf-link" href="../proposal/v1.md">§3.1, §3.6, decision 27</a></p>
+          <p class="oaf-text-caption oaf-subtle">Default state: default (all)</p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/templates.html?state=agents" title="only agent templates">agents</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/templates.html?state=use" title="the Newsletter template’s form">use</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/templates.html?state=made" title="what was made: a draft workflow and its agent">made</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/templates.html?theme=light" title="light theme">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+      <li class="oaf-list__row gal-row" data-ready="true">
+        <span class="gal-id">V6</span>
+        <div class="oaf-list__main">
+          <h3 class="oaf-h3"><a class="oaf-link oaf-link--quiet" href="screens/workflows.html">Workflows</a> <code class="oaf-mono">workflows.html</code></h3>
+          <p class="oaf-muted">The list like Agents: name and description, author, Last run (status and when), Published vN / Draft / Unpublished changes / Paused, ⋯. ONE “New workflow” (with the assistant, blank, from a template) as a modal like New agent; Export and Import in the page’s ⋯ (decision 27) · <a class="oaf-link" href="../proposal/v1.md">§4.8, decisions 20, 27</a></p>
+          <p class="oaf-text-caption oaf-subtle">Default state: default (all)</p>
+          <div class="gal-states">
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflows.html?state=mine" title="your workflows">mine</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflows.html?state=menu" title="⋯ open: Export, Import a file">menu</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflows.html?state=new" title="New workflow: with the assistant">new</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflows.html?state=new-blank" title="Blank: the empty canvas">new-blank</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflows.html?state=new-template" title="From a template: the starter list">new-template</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflows.html?state=empty" title="no workflows yet">empty</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflows.html?state=loading" title="first load">loading</a>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm" href="screens/workflows.html?theme=light" title="light theme">light</a>
+          </div>
+        </div>
+        <div class="oaf-list__side"><span class="oaf-badge" data-tone="success">Ready</span></div>
+      </li>
+    </ul>
+    <div class="oaf-stack" data-gap="sm">
+      <h3 class="oaf-h3" id="g-views-q">Open questions</h3>
+      <ol class="gal-decisions" aria-labelledby="g-views-q">
+        <li><strong>Runs, a workflow’s filter:</strong> should it also list the agent runs its steps made (“Daily news · Workflow”), or only the workflow’s own runs, as drawn?</li>
+        <li><strong>Runs, titles:</strong> option 1 names what ran, not what was asked. Add the input excerpt (“give me today’s news”) when <code class="oaf-mono">RunSummary</code> carries it, or keep it for the run page only (decision 4)?</li>
+        <li><strong>Settings, eight section links:</strong> more than the five tabs COMPONENTS.md allows (they scroll on a phone). Keep them, fold Delete workspace into General, or a side list of sections at 960 px and up?</li>
+        <li><strong>Settings › Models:</strong> save each field on leaving it (drawn, as the workflow’s Settings) or keep today’s “Save models” button?</li>
+        <li><strong>Drawer:</strong> add Templates and People (and Language in the account menu) to every screen’s shell? And a “New workflow” beside “New agent”, or one “New…” menu?</li>
+        <li><strong>Templates:</strong> an agent template opens New agent with it chosen; a workflow template opens its own form. Should New workflow’s “From a template” also land on that form (drawn), or create the draft at once?</li>
+        <li><strong>Needs you:</strong> approving on an action’s page asks once more (an answer cannot be changed), while the approval dock in Chat and Run does not. Keep the extra confirm only here?</li>
+      </ol>
+    </div>
+  </section>
 </main>
 </body>
 </html>

@@ -1,0 +1,421 @@
+<!doctype html>
+<!-- V1 · Runs (/runs). Proposal §4.1 (runs that are not born in the UI are listed here), §4.4, decision 9; oaf-ui#124
+     (audit-views W4, W11, W16). Built from what ships on design/ux-redesign (src/screens/m09/RunsList.tsx, runTitle.tsx).
+     Every run of the workspace: agents and workflows, from Chat, the API, schedules, webhooks and workflows.
+     Run titles, option 1 (team decision, 2026-12-14): the title is built from what the row already has, with no extra
+     request: what ran (the agent's or workflow's name) · how it started (Chat, Manual, Trigger, Workflow, Test) · when
+     ("13 min ago"). The run id is the row's second line, plain text to copy, never the headline.
+     Filters: What ran (one picker for agents AND workflows, searched on the server; a run is one or the other) ·
+     Status · Started. On a phone the three collapse into one "Filters" menu and each row stacks (no table to clip).
+     Needs you (2) is a link to the inbox (needs-you.html), not a filter of this list.
+     States: default · workflow (narrowed to Weekly newsletter) · filters (the What ran picker open) · no-match ·
+     empty · loading.
+     FOUNDATION-REQUEST: .v1-row — the stacked list row with aligned columns (subgrid) here, in C1 agents and in V6
+     workflows: candidate component "List with columns" (.oaf-list--columns) in components.css. -->
+<html lang="en" data-theme="dark" data-state="default">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Runs · OAF</title>
+  <meta name="oaf-states" content="default workflow filters no-match empty loading">
+  <link rel="stylesheet" href="../tokens/tokens.css">
+  <link rel="stylesheet" href="../components/components.css">
+  <script src="mock.js" defer></script>
+  <style>
+    /* layout only */
+    .v1-tools { display: flex; align-items: center; gap: var(--oaf-space-inline-sm); flex-wrap: wrap; }
+    .v1-tools--phone { display: none; }
+    .v1-count { margin-inline-start: auto; }
+    /* one row = title + id | started | duration | status (the rows share one set of columns) */
+    .v1-list { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; }
+    .v1-row {
+      grid-column: 1 / -1;
+      display: grid; align-items: center;
+      grid-template-columns: subgrid;
+      grid-template-areas: "main when took side";
+      gap: var(--oaf-space-stack-xs) var(--oaf-space-inline-lg);
+      padding-block: var(--oaf-space-inset-sm);
+    }
+    .v1-row > .oaf-list__main { grid-area: main; gap: 0; }
+    .v1-when { grid-area: when; }
+    .v1-took { grid-area: took; text-align: end; }
+    .v1-row > .oaf-list__side { grid-area: side; justify-content: flex-end; }
+    .v1-id { user-select: all; }
+    .v1-pager { display: flex; align-items: center; justify-content: space-between; gap: var(--oaf-space-inline-md); }
+    @media (max-width: 959px) {
+      .v1-list { grid-template-columns: minmax(0, 1fr) auto auto; }
+      .v1-row { grid-template-areas: "main when side"; }
+      .v1-took { display: none; }
+    }
+    @media (max-width: 599px) {
+      .v1-tools--wide { display: none; }
+      .v1-tools--phone { display: flex; }
+      .v1-list { display: block; }
+      .v1-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "main main" "when side"; }
+    }
+  </style>
+</head>
+<body>
+  <a class="oaf-skip-link" href="#main">Skip to content</a>
+
+  <div class="oaf-app" data-shell="expanded">
+    <div class="oaf-shell-float">
+      <button class="oaf-btn oaf-btn--secondary oaf-btn--icon" type="button" data-nav-toggle aria-expanded="false" aria-controls="oaf-drawer" aria-label="Open navigation">
+        <span class="oaf-icon oaf-icon--md" data-icon="menu" aria-hidden="true"></span>
+      </button>
+    </div>
+    <aside class="oaf-sidebar" id="oaf-drawer" aria-label="Main navigation">
+      <div class="oaf-sidebar__head">
+        <a class="oaf-brand" href="agents.html">
+          <span class="oaf-brand__mark" aria-hidden="true">O</span>
+          <span class="oaf-brand__text">OAF<span class="oaf-brand__instance">Acme</span></span>
+        </a>
+        <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-sidebar__toggle" type="button" data-shell-toggle aria-expanded="true" aria-controls="oaf-drawer" aria-label="Collapse navigation">
+          <span class="oaf-icon oaf-icon--md" data-icon="panel-left" aria-hidden="true"></span>
+        </button>
+        <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-sidebar__close" type="button" data-nav-close aria-label="Close navigation">
+          <span class="oaf-icon oaf-icon--md" data-icon="x" aria-hidden="true"></span>
+        </button>
+      </div>
+      <button class="oaf-search-trigger" type="button" aria-keyshortcuts="Meta+K Control+K">
+        <span class="oaf-icon" data-icon="search" aria-hidden="true"></span>
+        <span class="oaf-nav__text">Search</span>
+        <kbd class="oaf-kbd">⌘K</kbd>
+      </button>
+      <!-- "New agent": opens the create modal (builder-steps round); new-agent.html stays its URL -->
+      <a class="oaf-nav__item" href="new-agent.html"><span class="oaf-icon oaf-icon--md" data-icon="plus" aria-hidden="true"></span><span class="oaf-nav__text">New agent</span></a>
+      <nav class="oaf-nav" aria-label="Sections">
+        <a class="oaf-nav__item" href="#"><span class="oaf-icon oaf-icon--md" data-icon="home" aria-hidden="true"></span><span class="oaf-nav__text">Home</span></a>
+        <a class="oaf-nav__item" href="needs-you.html"><span class="oaf-icon oaf-icon--md" data-icon="hand" aria-hidden="true"></span><span class="oaf-nav__text">Needs you</span><span class="oaf-nav__count">2<span class="oaf-sr-only"> pending</span></span></a>
+        <a class="oaf-nav__item" href="agents.html"><span class="oaf-icon oaf-icon--md" data-icon="agent" aria-hidden="true"></span><span class="oaf-nav__text">Agents</span></a>
+        <a class="oaf-nav__item" href="workflows.html"><span class="oaf-icon oaf-icon--md" data-icon="workflow" aria-hidden="true"></span><span class="oaf-nav__text">Workflows</span></a>
+        <a class="oaf-nav__item" href="runs.html" aria-current="page"><span class="oaf-icon oaf-icon--md" data-icon="runs" aria-hidden="true"></span><span class="oaf-nav__text">Runs</span></a>
+        <a class="oaf-nav__item" href="connections.html"><span class="oaf-icon oaf-icon--md" data-icon="connections" aria-hidden="true"></span><span class="oaf-nav__text">Connections</span></a>
+        <!-- FOUNDATION-REQUEST (V5): Templates in the drawer, as the product has it -->
+        <a class="oaf-nav__item" href="templates.html"><span class="oaf-icon oaf-icon--md" data-icon="template" aria-hidden="true"></span><span class="oaf-nav__text">Templates</span></a>
+      </nav>
+      <div class="oaf-sidebar__footer">
+        <a class="oaf-nav__item" href="#"><span class="oaf-icon oaf-icon--md" data-icon="help" aria-hidden="true"></span><span class="oaf-nav__text">Help</span></a>
+        <!-- FOUNDATION-REQUEST (V3, decision 26): People lives only here, beside Settings (admins) -->
+        <a class="oaf-nav__item" href="#"><span class="oaf-icon oaf-icon--md" data-icon="user" aria-hidden="true"></span><span class="oaf-nav__text">People</span></a>
+        <a class="oaf-nav__item" href="settings.html"><span class="oaf-icon oaf-icon--md" data-icon="settings" aria-hidden="true"></span><span class="oaf-nav__text">Settings</span></a>
+        <span class="oaf-menu-anchor">
+          <button class="oaf-nav__item oaf-nav__item--user" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="oaf-user-menu">
+            <span class="oaf-avatar" aria-hidden="true">AP</span><span class="oaf-nav__text">Ana Pérez<span class="oaf-sr-only">, your account</span></span>
+            <span class="oaf-icon" data-icon="more" aria-hidden="true"></span>
+          </button>
+          <div class="oaf-menu oaf-menu--up" id="oaf-user-menu" role="menu" aria-label="Your account" hidden>
+            <button class="oaf-menu__item" role="menuitemcheckbox" aria-checked="true" type="button" data-theme-toggle><span class="oaf-icon" data-icon="moon" aria-hidden="true"></span>Dark theme<span class="oaf-menu__hint" aria-hidden="true">Yes</span></button>
+            <button class="oaf-menu__item" role="menuitemcheckbox" aria-checked="false" type="button" data-level-toggle><span class="oaf-icon" data-icon="code" aria-hidden="true"></span>Technical details<span class="oaf-menu__hint" aria-hidden="true">No</span></button>
+            <!-- FOUNDATION-REQUEST (V3, decision 26): the language lives only here (removed from the Account page) -->
+            <button class="oaf-menu__item" role="menuitem" type="button"><span class="oaf-icon" data-icon="conversation" aria-hidden="true"></span>Language<span class="oaf-menu__hint">English</span></button>
+            <a class="oaf-menu__item" role="menuitem" href="#"><span class="oaf-icon" data-icon="user" aria-hidden="true"></span>Profile</a>
+            <hr class="oaf-menu__sep">
+            <button class="oaf-menu__item" role="menuitem" type="button"><span class="oaf-icon" data-icon="log-out" aria-hidden="true"></span>Sign out</button>
+          </div>
+        </span>
+      </div>
+    </aside>
+
+    <div class="oaf-main">
+      <main id="main" class="oaf-page oaf-page--list" tabindex="-1">
+        <header class="oaf-page-header">
+          <div class="oaf-page-header__row">
+            <div class="oaf-page-header__title">
+              <h1 class="oaf-h1">Runs</h1>
+              <p class="oaf-page-header__meta"><span>Every agent and workflow run in Acme</span><span data-states="default filters loading">Newest first</span><span data-states="workflow" hidden>5 runs of Weekly newsletter</span></p>
+            </div>
+            <!-- No primary: nothing is created here. The inbox is one link with its count (decision 9, 24). -->
+            <div class="oaf-page-header__actions" data-states="-empty">
+              <a class="oaf-btn oaf-btn--secondary" href="needs-you.html"><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span>Needs you (2)</a>
+            </div>
+          </div>
+        </header>
+
+        <section class="oaf-stack" data-gap="sm" aria-labelledby="v1-list-title" data-states="default workflow filters no-match">
+          <h2 class="oaf-sr-only" id="v1-list-title">Run list</h2>
+
+          <!-- ===== Filters, wide: What ran · Status · Started ===== -->
+          <div class="v1-tools v1-tools--wide" role="group" aria-label="Filter runs">
+            <span class="oaf-menu-anchor">
+              <!-- What ran: agents and workflows in one picker -->
+              <button class="oaf-btn oaf-btn--secondary" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="v1-what" data-states="default loading"><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span>All agents and workflows<span class="oaf-icon" data-icon="chevron-down" aria-hidden="true"></span></button>
+              <button class="oaf-btn oaf-btn--secondary" type="button" aria-haspopup="menu" aria-expanded="true" aria-controls="v1-what-open" data-states="filters" hidden><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span>All agents and workflows<span class="oaf-icon" data-icon="chevron-down" aria-hidden="true"></span></button>
+              <button class="oaf-btn oaf-btn--secondary" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="v1-what" data-states="workflow no-match" hidden><span class="oaf-icon" data-icon="workflow" aria-hidden="true"></span><span class="oaf-sr-only">What ran: </span>Weekly newsletter<span class="oaf-icon" data-icon="chevron-down" aria-hidden="true"></span></button>
+              <div class="oaf-menu oaf-menu--start" id="v1-what" hidden>
+                <div class="oaf-menu__head">
+                  <label class="oaf-sr-only" for="v1-what-q">Find an agent or a workflow</label>
+                  <input class="oaf-input" type="search" id="v1-what-q" placeholder="Find an agent or a workflow" autocomplete="off">
+                </div>
+                <div role="menu" aria-label="What ran">
+                  <button class="oaf-menu__item" role="menuitemradio" aria-checked="true" type="button">All agents and workflows</button>
+                  <hr class="oaf-menu__sep">
+                  <div role="group" aria-label="Agents">
+                    <p class="oaf-menu__head oaf-text-caption oaf-muted" aria-hidden="true">Agents</p>
+                    <button class="oaf-menu__item" role="menuitemradio" aria-checked="false" type="button"><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span>Daily news</button>
+                    <button class="oaf-menu__item" role="menuitemradio" aria-checked="false" type="button"><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span>Email replies</button>
+                    <button class="oaf-menu__item" role="menuitemradio" aria-checked="false" type="button"><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span>Meeting notes</button>
+                  </div>
+                  <hr class="oaf-menu__sep">
+                  <div role="group" aria-label="Workflows">
+                    <p class="oaf-menu__head oaf-text-caption oaf-muted" aria-hidden="true">Workflows</p>
+                    <button class="oaf-menu__item" role="menuitemradio" aria-checked="false" type="button"><span class="oaf-icon" data-icon="workflow" aria-hidden="true"></span>Weekly newsletter</button>
+                    <button class="oaf-menu__item" role="menuitemradio" aria-checked="false" type="button"><span class="oaf-icon" data-icon="workflow" aria-hidden="true"></span>Invoice review</button>
+                  </div>
+                  <hr class="oaf-menu__sep">
+                  <button class="oaf-menu__item" role="menuitem" type="button"><span class="oaf-icon" data-icon="chevron-down" aria-hidden="true"></span>Show more</button>
+                </div>
+              </div>
+              <!-- ?state=filters: the picker open, a search typed -->
+              <div class="oaf-menu oaf-menu--start" id="v1-what-open" data-states="filters" hidden>
+                <div class="oaf-menu__head">
+                  <label class="oaf-sr-only" for="v1-what-q2">Find an agent or a workflow</label>
+                  <input class="oaf-input" type="search" id="v1-what-q2" value="news" autocomplete="off">
+                  <p class="oaf-text-caption oaf-muted">2 of 8 match “news”. A run is of one agent or one workflow.</p>
+                </div>
+                <div role="menu" aria-label="What ran">
+                  <button class="oaf-menu__item" role="menuitemradio" aria-checked="true" type="button">All agents and workflows<span class="oaf-icon oaf-push" data-icon="check" aria-hidden="true"></span></button>
+                  <hr class="oaf-menu__sep">
+                  <div role="group" aria-label="Agents">
+                    <p class="oaf-menu__head oaf-text-caption oaf-muted" aria-hidden="true">Agents</p>
+                    <button class="oaf-menu__item" role="menuitemradio" aria-checked="false" type="button"><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span>Daily news</button>
+                  </div>
+                  <hr class="oaf-menu__sep">
+                  <div role="group" aria-label="Workflows">
+                    <p class="oaf-menu__head oaf-text-caption oaf-muted" aria-hidden="true">Workflows</p>
+                    <button class="oaf-menu__item" role="menuitemradio" aria-checked="false" type="button"><span class="oaf-icon" data-icon="workflow" aria-hidden="true"></span>Weekly newsletter</button>
+                  </div>
+                </div>
+              </div>
+            </span>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--icon" href="runs.html" aria-label="Clear the filter Weekly newsletter" data-states="workflow no-match" hidden><span class="oaf-icon" data-icon="x" aria-hidden="true"></span></a>
+
+            <span class="oaf-menu-anchor">
+              <button class="oaf-btn oaf-btn--ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="v1-status" data-states="-no-match">Any status<span class="oaf-icon" data-icon="chevron-down" aria-hidden="true"></span></button>
+              <button class="oaf-btn oaf-btn--ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="v1-status" data-states="no-match" hidden><span class="oaf-sr-only">Status: </span>Timed out<span class="oaf-icon" data-icon="chevron-down" aria-hidden="true"></span></button>
+              <div class="oaf-menu" id="v1-status" role="menu" aria-label="Filter by status" hidden>
+                <button class="oaf-menu__item" role="menuitemradio" aria-checked="true" type="button">Any status</button>
+                <hr class="oaf-menu__sep">
+                <button class="oaf-menu__item" role="menuitemradio" aria-checked="false" type="button"><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span>Needs you</button>
+                <button class="oaf-menu__item" role="menuitemradio" aria-checked="false" type="button"><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span>Working</button>
+                <button class="oaf-menu__item" role="menuitemradio" aria-checked="false" type="button"><span class="oaf-icon" data-icon="clock" aria-hidden="true"></span>Queued</button>
+                <button class="oaf-menu__item" role="menuitemradio" aria-checked="false" type="button"><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Done</button>
+                <button class="oaf-menu__item" role="menuitemradio" aria-checked="false" type="button"><span class="oaf-icon" data-icon="circle-x" aria-hidden="true"></span>Failed</button>
+                <button class="oaf-menu__item" role="menuitemradio" aria-checked="false" type="button"><span class="oaf-icon" data-icon="clock-x" aria-hidden="true"></span>Timed out</button>
+                <button class="oaf-menu__item" role="menuitemradio" aria-checked="false" type="button"><span class="oaf-icon" data-icon="stop" aria-hidden="true"></span>Cancelled</button>
+              </div>
+            </span>
+
+            <span class="oaf-menu-anchor">
+              <button class="oaf-btn oaf-btn--ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="v1-time">Any time<span class="oaf-icon" data-icon="chevron-down" aria-hidden="true"></span></button>
+              <div class="oaf-menu" id="v1-time" role="menu" aria-label="Filter by when it started" hidden>
+                <button class="oaf-menu__item" role="menuitemradio" aria-checked="true" type="button">Any time</button>
+                <button class="oaf-menu__item" role="menuitemradio" aria-checked="false" type="button">In the last hour</button>
+                <button class="oaf-menu__item" role="menuitemradio" aria-checked="false" type="button">In the last 24 hours</button>
+                <button class="oaf-menu__item" role="menuitemradio" aria-checked="false" type="button">In the last 7 days</button>
+                <button class="oaf-menu__item" role="menuitemradio" aria-checked="false" type="button">In the last 30 days</button>
+              </div>
+            </span>
+          </div>
+
+          <!-- ===== Filters, phone: one menu (the four selects wrapped into four rows before) ===== -->
+          <div class="v1-tools v1-tools--phone">
+            <span class="oaf-menu-anchor">
+              <button class="oaf-btn oaf-btn--secondary" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="v1-filters" data-states="default filters"><span class="oaf-icon" data-icon="list" aria-hidden="true"></span>Filters<span class="oaf-icon" data-icon="chevron-down" aria-hidden="true"></span></button>
+              <button class="oaf-btn oaf-btn--secondary" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="v1-filters" data-states="workflow" hidden><span class="oaf-icon" data-icon="list" aria-hidden="true"></span>Filters (1)<span class="oaf-icon" data-icon="chevron-down" aria-hidden="true"></span></button>
+              <button class="oaf-btn oaf-btn--secondary" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="v1-filters" data-states="no-match" hidden><span class="oaf-icon" data-icon="list" aria-hidden="true"></span>Filters (2)<span class="oaf-icon" data-icon="chevron-down" aria-hidden="true"></span></button>
+              <div class="oaf-menu oaf-menu--start" id="v1-filters" role="menu" aria-label="Filter runs" hidden>
+                <button class="oaf-menu__item" role="menuitem" type="button"><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span>What ran<span class="oaf-menu__hint">All</span></button>
+                <button class="oaf-menu__item" role="menuitem" type="button"><span class="oaf-icon" data-icon="dot" aria-hidden="true"></span>Status<span class="oaf-menu__hint">Any</span></button>
+                <button class="oaf-menu__item" role="menuitem" type="button"><span class="oaf-icon" data-icon="clock" aria-hidden="true"></span>Started<span class="oaf-menu__hint">Any time</span></button>
+              </div>
+            </span>
+            <p class="oaf-text-caption oaf-muted" data-states="workflow no-match" hidden>Weekly newsletter</p>
+            <a class="oaf-btn oaf-btn--ghost oaf-btn--sm v1-count" href="runs.html" data-states="workflow no-match" hidden>Clear<span class="oaf-sr-only"> filters</span></a>
+          </div>
+
+          <!-- ===== The list: all runs (default, filters) ===== -->
+          <ul class="oaf-list v1-list" aria-label="Runs in Acme, newest first" data-states="default filters">
+            <li class="oaf-list__row v1-row">
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="workflow-runs.html?state=run">Weekly newsletter · Manual · 4 min ago</a>
+                <p class="oaf-list__meta"><code class="oaf-mono v1-id">run_01J0A2</code></p>
+              </div>
+              <p class="v1-when oaf-muted"><time datetime="2026-12-12T10:41">Today 10:41 AM</time></p>
+              <p class="v1-took oaf-muted oaf-num">—</p>
+              <div class="oaf-list__side"><span class="oaf-run-status" data-status="waiting"><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span>Needs you</span></div>
+            </li>
+            <li class="oaf-list__row v1-row">
+              <div class="oaf-list__main">
+                <span class="oaf-list__title">Daily news · Chat · 12 min ago</span>
+                <p class="oaf-list__meta"><code class="oaf-mono v1-id">run_01HZX9</code></p>
+              </div>
+              <p class="v1-when oaf-muted"><time datetime="2026-12-12T10:33">Today 10:33 AM</time></p>
+              <p class="v1-took oaf-muted oaf-num">—</p>
+              <div class="oaf-list__side"><span class="oaf-run-status" data-status="waiting"><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span>Needs you</span></div>
+            </li>
+            <li class="oaf-list__row v1-row">
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="run.html">Daily news · Chat · 13 min ago</a>
+                <p class="oaf-list__meta"><code class="oaf-mono v1-id">run_01HZX4</code></p>
+              </div>
+              <p class="v1-when oaf-muted"><time datetime="2026-12-12T10:32">Today 10:32 AM</time></p>
+              <p class="v1-took oaf-muted oaf-num">18 s</p>
+              <div class="oaf-list__side"><span class="oaf-run-status" data-status="succeeded"><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Done</span></div>
+            </li>
+            <li class="oaf-list__row v1-row">
+              <div class="oaf-list__main">
+                <span class="oaf-list__title">Weekly newsletter · Test · 25 min ago</span>
+                <p class="oaf-list__meta"><code class="oaf-mono v1-id">run_01J09Z</code></p>
+              </div>
+              <p class="v1-when oaf-muted"><time datetime="2026-12-12T10:20">Today 10:20 AM</time></p>
+              <p class="v1-took oaf-muted oaf-num">6 s</p>
+              <div class="oaf-list__side"><span class="oaf-run-status" data-status="failed"><span class="oaf-icon" data-icon="circle-x" aria-hidden="true"></span>Failed</span></div>
+            </li>
+            <li class="oaf-list__row v1-row">
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="agent-diagram.html?state=run-trace">Daily news · Trigger · 2 h ago</a>
+                <p class="oaf-list__meta"><code class="oaf-mono v1-id">run_01HZX7</code></p>
+              </div>
+              <p class="v1-when oaf-muted"><time datetime="2026-12-12T08:00">Today 8:00 AM</time></p>
+              <p class="v1-took oaf-muted oaf-num">2 min 55 s</p>
+              <div class="oaf-list__side"><span class="oaf-run-status" data-status="failed"><span class="oaf-icon" data-icon="circle-x" aria-hidden="true"></span>Failed</span></div>
+            </li>
+            <li class="oaf-list__row v1-row">
+              <div class="oaf-list__main">
+                <span class="oaf-list__title">Meeting notes · Manual · yesterday</span>
+                <p class="oaf-list__meta"><code class="oaf-mono v1-id">run_01HZ2K</code></p>
+              </div>
+              <p class="v1-when oaf-muted"><time datetime="2026-12-11T16:12">Yesterday 4:12 PM</time></p>
+              <p class="v1-took oaf-muted oaf-num">21 s</p>
+              <div class="oaf-list__side"><span class="oaf-run-status" data-status="succeeded"><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Done</span></div>
+            </li>
+            <li class="oaf-list__row v1-row">
+              <div class="oaf-list__main">
+                <span class="oaf-list__title">Research a topic · Chat · yesterday</span>
+                <p class="oaf-list__meta"><code class="oaf-mono v1-id">run_01HZ1C</code></p>
+              </div>
+              <p class="v1-when oaf-muted"><time datetime="2026-12-11T11:05">Yesterday 11:05 AM</time></p>
+              <p class="v1-took oaf-muted oaf-num">1 min 2 s</p>
+              <div class="oaf-list__side"><span class="oaf-run-status" data-status="cancelled"><span class="oaf-icon" data-icon="stop" aria-hidden="true"></span>Cancelled</span></div>
+            </li>
+            <li class="oaf-list__row v1-row">
+              <div class="oaf-list__main">
+                <span class="oaf-list__title">Weekly newsletter · Trigger · 5 days ago</span>
+                <p class="oaf-list__meta"><code class="oaf-mono v1-id">run_01HY8K</code></p>
+              </div>
+              <p class="v1-when oaf-muted"><time datetime="2026-12-07T09:00">Mon, Dec 7 9:00 AM</time></p>
+              <p class="v1-took oaf-muted oaf-num">2 min 4 s</p>
+              <div class="oaf-list__side"><span class="oaf-run-status" data-status="succeeded"><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Done</span></div>
+            </li>
+            <li class="oaf-list__row v1-row">
+              <div class="oaf-list__main">
+                <span class="oaf-list__title">Daily news · Workflow · 5 days ago</span>
+                <p class="oaf-list__meta"><code class="oaf-mono v1-id">run_01HY8M</code></p>
+              </div>
+              <p class="v1-when oaf-muted"><time datetime="2026-12-07T09:00">Mon, Dec 7 9:00 AM</time></p>
+              <p class="v1-took oaf-muted oaf-num">16 s</p>
+              <div class="oaf-list__side"><span class="oaf-run-status" data-status="succeeded"><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Done</span></div>
+            </li>
+            <li class="oaf-list__row v1-row">
+              <div class="oaf-list__main">
+                <span class="oaf-list__title">Ticket triage · Test · 6 days ago</span>
+                <p class="oaf-list__meta"><code class="oaf-mono v1-id">run_01HY2T</code></p>
+              </div>
+              <p class="v1-when oaf-muted"><time datetime="2026-12-06T15:40">Sun, Dec 6 3:40 PM</time></p>
+              <p class="v1-took oaf-muted oaf-num">5 min</p>
+              <div class="oaf-list__side"><span class="oaf-run-status" data-status="timed-out"><span class="oaf-icon" data-icon="clock-x" aria-hidden="true"></span>Timed out</span></div>
+            </li>
+          </ul>
+
+          <!-- ===== workflow: narrowed to Weekly newsletter (the fixture's five runs) ===== -->
+          <ul class="oaf-list v1-list" aria-label="Runs of Weekly newsletter, newest first" data-states="workflow" hidden>
+            <li class="oaf-list__row v1-row">
+              <div class="oaf-list__main">
+                <a class="oaf-list__title" href="workflow-runs.html?state=run">Weekly newsletter · Manual · 4 min ago</a>
+                <p class="oaf-list__meta"><code class="oaf-mono v1-id">run_01J0A2</code></p>
+              </div>
+              <p class="v1-when oaf-muted"><time datetime="2026-12-12T10:41">Today 10:41 AM</time></p>
+              <p class="v1-took oaf-muted oaf-num">—</p>
+              <div class="oaf-list__side"><span class="oaf-run-status" data-status="waiting"><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span>Needs you</span></div>
+            </li>
+            <li class="oaf-list__row v1-row">
+              <div class="oaf-list__main">
+                <span class="oaf-list__title">Weekly newsletter · Test · 25 min ago</span>
+                <p class="oaf-list__meta"><code class="oaf-mono v1-id">run_01J09Z</code></p>
+              </div>
+              <p class="v1-when oaf-muted"><time datetime="2026-12-12T10:20">Today 10:20 AM</time></p>
+              <p class="v1-took oaf-muted oaf-num">6 s</p>
+              <div class="oaf-list__side"><span class="oaf-run-status" data-status="failed"><span class="oaf-icon" data-icon="circle-x" aria-hidden="true"></span>Failed</span></div>
+            </li>
+            <li class="oaf-list__row v1-row">
+              <div class="oaf-list__main">
+                <span class="oaf-list__title">Weekly newsletter · Trigger · 5 days ago</span>
+                <p class="oaf-list__meta"><code class="oaf-mono v1-id">run_01HY8K</code></p>
+              </div>
+              <p class="v1-when oaf-muted"><time datetime="2026-12-07T09:00">Mon, Dec 7 9:00 AM</time></p>
+              <p class="v1-took oaf-muted oaf-num">2 min 4 s</p>
+              <div class="oaf-list__side"><span class="oaf-run-status" data-status="succeeded"><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Done</span></div>
+            </li>
+            <li class="oaf-list__row v1-row">
+              <div class="oaf-list__main">
+                <span class="oaf-list__title">Weekly newsletter · Trigger · 2 weeks ago</span>
+                <p class="oaf-list__meta"><code class="oaf-mono v1-id">run_01HX4P</code></p>
+              </div>
+              <p class="v1-when oaf-muted"><time datetime="2026-11-30T09:00">Mon, Nov 30 9:00 AM</time></p>
+              <p class="v1-took oaf-muted oaf-num">1 min 48 s</p>
+              <div class="oaf-list__side"><span class="oaf-run-status" data-status="succeeded"><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Done</span></div>
+            </li>
+            <li class="oaf-list__row v1-row">
+              <div class="oaf-list__main">
+                <span class="oaf-list__title">Weekly newsletter · Trigger · 3 weeks ago</span>
+                <p class="oaf-list__meta"><code class="oaf-mono v1-id">run_01HW0R</code></p>
+              </div>
+              <p class="v1-when oaf-muted"><time datetime="2026-11-23T09:00">Mon, Nov 23 9:00 AM</time></p>
+              <p class="v1-took oaf-muted oaf-num">4 s</p>
+              <div class="oaf-list__side"><span class="oaf-run-status" data-status="failed"><span class="oaf-icon" data-icon="circle-x" aria-hidden="true"></span>Failed</span></div>
+            </li>
+          </ul>
+
+          <!-- ===== no-match: the filters leave nothing; one way out ===== -->
+          <div class="oaf-empty" data-states="no-match" hidden>
+            <span class="oaf-icon oaf-icon--md" data-icon="search" aria-hidden="true"></span>
+            <h2 class="oaf-h3">No runs match</h2>
+            <p class="oaf-empty__text">Weekly newsletter has no run that timed out. Try another status, time, agent or workflow.</p>
+            <a class="oaf-btn oaf-btn--secondary" href="runs.html">Clear filters</a>
+          </div>
+
+          <!-- ===== pager: a page at a time, newest first ===== -->
+          <div class="v1-pager" data-states="default filters">
+            <p class="oaf-text-caption oaf-muted" id="v1-newer-why">1–10, newest first</p>
+            <div class="oaf-cluster" data-gap="xs">
+              <button class="oaf-btn oaf-btn--ghost oaf-btn--sm" type="button" aria-disabled="true" aria-describedby="v1-newer-why"><span class="oaf-icon" data-icon="chevron-left" aria-hidden="true"></span>Newer</button>
+              <button class="oaf-btn oaf-btn--secondary oaf-btn--sm" type="button">Older<span class="oaf-icon" data-icon="chevron-right" aria-hidden="true"></span></button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== empty: a workspace with no runs yet; never a dead end ===== -->
+        <section class="oaf-empty" aria-labelledby="v1-empty-title" data-states="empty" hidden>
+          <span class="oaf-icon oaf-icon--md" data-icon="runs" aria-hidden="true"></span>
+          <h2 class="oaf-h2" id="v1-empty-title">No runs yet</h2>
+          <p class="oaf-empty__text">Every run of an agent or a workflow is listed here: from Chat, a schedule, a webhook or the API.</p>
+          <a class="oaf-btn oaf-btn--primary" href="agents.html"><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span>Go to Agents</a>
+        </section>
+
+        <!-- ===== loading: first load, shaped like the list ===== -->
+        <section aria-busy="true" aria-label="Loading runs" data-states="loading" hidden>
+          <ul class="oaf-list" aria-hidden="true">
+            <li class="oaf-list__row"><div class="oaf-list__main"><span class="oaf-skeleton" data-w="1/2"></span><span class="oaf-skeleton oaf-skeleton--caption" data-w="1/3"></span></div></li>
+            <li class="oaf-list__row"><div class="oaf-list__main"><span class="oaf-skeleton" data-w="1/3"></span><span class="oaf-skeleton oaf-skeleton--caption" data-w="1/3"></span></div></li>
+            <li class="oaf-list__row"><div class="oaf-list__main"><span class="oaf-skeleton" data-w="2/3"></span><span class="oaf-skeleton oaf-skeleton--caption" data-w="1/3"></span></div></li>
+            <li class="oaf-list__row"><div class="oaf-list__main"><span class="oaf-skeleton" data-w="1/2"></span><span class="oaf-skeleton oaf-skeleton--caption" data-w="1/3"></span></div></li>
+          </ul>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div class="oaf-toast-region" role="status" aria-live="polite"></div>
+</body>
+</html>
