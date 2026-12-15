@@ -2,22 +2,23 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * **A run's answer as markdown** (oaf-ui#116, proposal v1 section 4.4): headings, paragraphs, lists,
- * tables, quotes, code, emphasis and links, drawn as React elements.
+ * **The markdown renderer** behind `Markdown` (`./Markdown.tsx`), in its own module so it loads only when
+ * an answer is drawn: the first load carries the small wrapper, never this (`check:bundle-size`). Import
+ * `Markdown`, not this file; `parseBlocks` and `inline` are exported for tests.
  *
  * - **Never markup.** The text is an agent's, and through it whatever the agent read: it is split into
  *   blocks and inline runs here and every piece reaches the page as a text node. No `innerHTML`, no
  *   HTML passthrough: `<b>x</b>` in an answer reads as those characters.
  * - **A link is a link only when it is `http(s)`** (`safeHttpUrl`), opened away from this page with
  *   `noopener noreferrer`; anything else (`javascript:`, `data:`, a relative path) is its text.
- * - **Headings start at h3**: the page owns h1 (what ran) and h2 (Answer, Steps), so an answer's `#`
- *   sits under the Answer heading instead of competing with the page's own.
+ * - **Headings start at `headingFrom`** (h3 by default): the page owns the levels above (the run page's
+ *   h1 and its "Answer" h2), so an answer's `#` sits under the heading that introduces it.
  * - It is a subset on purpose (no HTML blocks, footnotes or reference links); what it does not know
- *   stays readable as text. No dependency ships one in this build, and the page loads lazily, so it
- *   costs the first load nothing.
+ *   stays readable as text.
+ * - Styles are the mockups' `.oaf-markdown` (COMPONENTS.md "Markdown"), from token utilities only.
  */
 import type { ReactNode } from "react";
-import { safeHttpUrl } from "./events";
+import { MARKDOWN_ROOT, safeHttpUrl, type MarkdownProps } from "./markdownShared";
 
 type Block =
   | { kind: "heading"; level: number; text: string }
@@ -152,7 +153,12 @@ export function inline(text: string, key = "i"): ReactNode[] {
     if (match.index > 0) out.push(rest.slice(0, match.index));
     const k = `${key}.${n++}`;
     const [whole, , code, strong1, strong2, em1, em2, strike, label, href, bare] = match;
-    if (code !== undefined) out.push(<code key={k} className="rounded-sm bg-surface-muted px-1 py-0.5 font-mono text-[0.85em]">{code.trim()}</code>);
+    if (code !== undefined)
+      out.push(
+        <code key={k} className="rounded-sm border border-border bg-subtle px-inline-xs font-mono text-ui">
+          {code.trim()}
+        </code>,
+      );
     else if (strong1 !== undefined || strong2 !== undefined) out.push(<strong key={k} className="font-semibold">{inline(strong1 ?? strong2, k)}</strong>);
     else if (em1 !== undefined || em2 !== undefined) out.push(<em key={k}>{inline(em1 ?? em2, k)}</em>);
     else if (strike !== undefined) out.push(<s key={k}>{inline(strike, k)}</s>);
@@ -174,52 +180,53 @@ function Anchor({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
-const HEADING_CLASS = ["", "text-lg font-semibold", "text-base font-semibold", "text-base font-semibold", "text-sm font-semibold", "text-sm font-semibold", "text-sm font-semibold"];
+/** The mockup's sizes: a source `#`/`##` at title size, `###`/`####` at body size, deeper at the UI size. */
+const HEADING_CLASS = ["", "text-title", "text-title", "text-body", "text-body", "text-ui", "text-ui"];
 
-function BlockView({ block, id }: { block: Block; id: string }): ReactNode {
+function BlockView({ block, id, from }: { block: Block; id: string; from: number }): ReactNode {
   switch (block.kind) {
     case "heading": {
-      // The page's h1 and h2 are its own: an answer's headings start at h3.
-      const level = Math.min(6, block.level + 2) as 3 | 4 | 5 | 6;
+      // The levels above `from` are the page's own: an answer's `#` is an h`from`.
+      const level = Math.min(6, block.level + from - 1) as 2 | 3 | 4 | 5 | 6;
       const Tag = `h${level}` as const;
-      return <Tag className={`${HEADING_CLASS[block.level]} text-fg`}>{inline(block.text, id)}</Tag>;
+      return <Tag className={`${HEADING_CLASS[block.level]} mt-stack-sm font-semibold text-fg first:mt-0`}>{inline(block.text, id)}</Tag>;
     }
     case "paragraph":
       return <p>{inline(block.text, id)}</p>;
     case "code":
       return (
-        <pre className="overflow-x-auto rounded-md border border-border bg-surface-muted p-3 font-mono text-xs">
+        <pre className="overflow-x-auto rounded-md border border-border bg-inset p-inset-md font-mono text-ui">
           <code>{block.text}</code>
         </pre>
       );
     case "quote":
       return (
-        <blockquote className="grid gap-2 border-l-2 border-border pl-3 text-fg-muted">
-          <Blocks blocks={block.blocks} id={id} />
+        <blockquote className="grid gap-stack-sm border-s-(length:--oaf-border-width-strong) border-border ps-inline-md text-fg-muted">
+          <Blocks blocks={block.blocks} id={id} from={from} />
         </blockquote>
       );
     case "list": {
       const items = block.items.map((item, n) => (
-        <li key={n} className="grid gap-1 pl-1">
-          <Blocks blocks={item} id={`${id}.${n}`} />
+        <li key={n} className="space-y-stack-xs ps-inline-xs marker:text-fg-muted">
+          <Blocks blocks={item} id={`${id}.${n}`} from={from} />
         </li>
       ));
       return block.ordered ? (
-        <ol start={block.start === 1 ? undefined : block.start} className="grid list-decimal gap-1 pl-6">
+        <ol start={block.start === 1 ? undefined : block.start} className="list-decimal space-y-stack-xs ps-stack-lg">
           {items}
         </ol>
       ) : (
-        <ul className="grid list-disc gap-1 pl-6">{items}</ul>
+        <ul className="list-disc space-y-stack-xs ps-stack-lg">{items}</ul>
       );
     }
     case "table":
       return (
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left">
+          <table className="w-full border-collapse text-start text-ui tabular-nums wrap-break-word">
             <thead>
               <tr>
                 {block.head.map((cell, n) => (
-                  <th key={n} scope="col" className="border-b border-border px-2 py-1.5 font-semibold">
+                  <th key={n} scope="col" className="border-b border-border py-stack-xs pe-inline-md text-start font-semibold">
                     {inline(cell, `${id}.h${n}`)}
                   </th>
                 ))}
@@ -229,7 +236,7 @@ function BlockView({ block, id }: { block: Block; id: string }): ReactNode {
               {block.rows.map((row, r) => (
                 <tr key={r}>
                   {block.head.map((_, n) => (
-                    <td key={n} className="border-b border-border px-2 py-1.5 align-top">
+                    <td key={n} className="border-b border-border py-stack-xs pe-inline-md align-top">
                       {inline(row[n] ?? "", `${id}.${r}.${n}`)}
                     </td>
                   ))}
@@ -244,25 +251,26 @@ function BlockView({ block, id }: { block: Block; id: string }): ReactNode {
   }
 }
 
-function Blocks({ blocks, id }: { blocks: Block[]; id: string }) {
+function Blocks({ blocks, id, from }: { blocks: Block[]; id: string; from: number }) {
   // A list item of one paragraph reads as its text, without a paragraph's spacing around it.
-  if (blocks.length === 1 && blocks[0].kind === "paragraph") return <>{inline(blocks[0].text, id)}</>;
+  // One element, so its inline pieces flow as a line inside a list item or a quote's grid.
+  if (blocks.length === 1 && blocks[0].kind === "paragraph") return <span>{inline(blocks[0].text, id)}</span>;
   return (
     <>
       {blocks.map((block, n) => (
-        <BlockView key={n} block={block} id={`${id}.${n}`} />
+        <BlockView key={n} block={block} id={`${id}.${n}`} from={from} />
       ))}
     </>
   );
 }
 
-/** `source` drawn as markdown, as text nodes only. */
-export function Markdown({ source }: { source: string }) {
+/** `source` drawn as markdown, as text nodes only. Loaded through `Markdown`, never imported directly. */
+export default function MarkdownBody({ source, headingFrom = 3, testId }: MarkdownProps) {
   const blocks = parseBlocks(source);
   return (
-    <div data-testid="run-answer-markdown" className="grid min-w-0 gap-3 text-sm leading-relaxed break-words text-fg">
+    <div data-testid={testId} data-markdown="ready" className={MARKDOWN_ROOT}>
       {blocks.map((block, n) => (
-        <BlockView key={n} block={block} id={`b${n}`} />
+        <BlockView key={n} block={block} id={`b${n}`} from={headingFrom} />
       ))}
     </div>
   );

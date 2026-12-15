@@ -20,8 +20,9 @@
  *   section 4.3): the approval with Approve / Reject, the form, or the connection to make, so a person
  *   never leaves Chat to answer.
  *
- * The answer is plain text, line breaks kept: no markdown renderer ships in this build (no dependency
- * was added for it), so a markdown answer reads as its source.
+ * The answer is drawn as markdown with the run page's renderer (`ds/patterns/Markdown`, oaf-ui#122), so an
+ * answer reads the same in Chat and on its page. The renderer loads lazily; the card asks for it as soon as
+ * it mounts (`preloadMarkdown`), long before the answer comes, and until then the answer is its plain text.
  */
 import { LoaderCircle } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -30,6 +31,7 @@ import type { ApiErrorBody } from "../../api/errors";
 import { RUN_POLL_MS, useLiveRun } from "../../api/poll";
 import { isRunOver, type Run, type RunEvent } from "../../api/runs";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Markdown, preloadMarkdown } from "../../ds/patterns/Markdown";
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { StructuredValue } from "../../ds/patterns/StructuredValue";
 import { useT } from "../../i18n";
@@ -178,7 +180,7 @@ export function RunActivity({ run, events }: { run: Run; events: readonly RunEve
   );
 }
 
-/** A run's answer: its text with the line breaks kept, or its structured value. */
+/** A run's answer: its text as markdown (its headings under the card's "Answer" h3), or its structured value. */
 export function RunAnswer({ run, events, focusOnArrival = false }: { run: Run; events: readonly RunEvent[]; focusOnArrival?: boolean }) {
   const t = useT();
   const answer = answerOf(run, events);
@@ -192,7 +194,7 @@ export function RunAnswer({ run, events, focusOnArrival = false }: { run: Run; e
   return (
     <section ref={ref} tabIndex={-1} aria-label={t("runs.live.answer")} data-testid="run-answer" className="grid gap-1.5 outline-none">
       <h3 className="text-sm font-medium text-fg">{t("runs.live.answer")}</h3>
-      {answer !== null ? <p className="text-sm whitespace-pre-wrap text-fg">{answer}</p> : <StructuredValue value={structured} label={t("runs.live.answer")} />}
+      {answer !== null ? <Markdown source={answer} headingFrom={4} testId="run-answer-markdown" /> : <StructuredValue value={structured} label={t("runs.live.answer")} />}
     </section>
   );
 }
@@ -241,6 +243,8 @@ export function LiveRunCard({
   const seconds = useElapsed(startedAt !== null && !Number.isNaN(startedAt) ? startedAt : null);
   const failure = run ? failureOf(run, events) : null;
   const answered = run !== undefined && answerOf(run, events) !== null;
+  // The answer's renderer, fetched while the run works so the answer arrives already drawn.
+  useEffect(preloadMarkdown, []);
   const settled = useRef(false);
   useEffect(() => {
     if (!stopped || settled.current) return;

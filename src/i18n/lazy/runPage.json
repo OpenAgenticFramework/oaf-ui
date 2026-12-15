@@ -54,7 +54,10 @@
         "id": "ID",
         "timeline": "Full timeline"
       },
-      "unread": "Run {id}"
+      "unread": "Run {id}",
+      "files": {
+        "more": "More files in Details"
+      }
     }
   },
   "es": {
@@ -112,7 +115,10 @@
         "id": "ID",
         "timeline": "Línea de tiempo completa"
       },
-      "unread": "Ejecución {id}"
+      "unread": "Ejecución {id}",
+      "files": {
+        "more": "Más archivos en Detalles"
+      }
     }
   }
 }

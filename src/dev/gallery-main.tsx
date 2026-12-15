@@ -16,6 +16,7 @@ import { LayoutDemo } from "./LayoutDemo";
 import type { WorkflowGraph } from "../ds/canvas/graph";
 import { plantE1Run } from "../api/fake.workflowRuns";
 import { plantLeadRouting } from "../api/fake.workflowSamples";
+import { SAMPLE_ANSWER } from "./sampleAnswer";
 
 const params = new URLSearchParams(window.location.search);
 const signedOut = params.has("signedout");
@@ -144,6 +145,14 @@ if (params.has("chat_tools")) {
     /\borg\b/i.test(question)
       ? JSON.stringify({ org: "acme", total_stars: 24, repos: [{ name: "alpha", stars: 20, status: "active" }, { name: "beta", stars: 4, status: "archived" }] })
       : answer(question, history);
+}
+// `?run_markdown` (oaf-ui#122): runs answer in markdown (every piece the renderer knows), the planted
+// run, Chat's thread runs and draft (test) runs alike, so the run page and the run card can be seen
+// drawing it.
+if (params.has("run_markdown")) {
+  for (const run of fake.runs.values()) for (const step of run.script) for (const e of step.events) if (e.type === "run.output.produced") e.payload.answer = SAMPLE_ANSWER;
+  fake.threadAnswer = () => SAMPLE_ANSWER;
+  fake.testAnswer = () => ({ answer: SAMPLE_ANSWER });
 }
 // ---- the agent profile (oaf-ui#14) ------------------------------------------------------------
 // `?profile` plants what the profile's tabs need: a tool catalogue, a second member, a draft

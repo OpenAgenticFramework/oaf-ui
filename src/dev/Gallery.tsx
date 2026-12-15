@@ -49,7 +49,9 @@ import {
   Tooltip,
   useToast,
 } from "../ds/components";
-import { ApiErrorMessage, Badge, DetailOnDemand, EditLockBanner, EmptyState, LockLine, StatusBadge } from "../ds/patterns";
+import { ApiErrorMessage, Badge, DetailOnDemand, EditLockBanner, EmptyState, LockLine, Markdown, StatusBadge } from "../ds/patterns";
+
+import { SAMPLE_ANSWER } from "./sampleAnswer";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -249,6 +251,11 @@ export function Gallery() {
               </TableRow>
             </TableBody>
           </Table>
+        </div>
+      </Section>
+      <Section title="Markdown">
+        <div data-testid="gallery-markdown">
+          <Markdown source={SAMPLE_ANSWER} />
         </div>
       </Section>
       <Section title="Patterns">

@@ -171,7 +171,7 @@ is measured with a `ResizeObserver` (`--oaf-sheet-peek`; the header height until
 
 ## Pieces for the panel and the canvas
 
-What the agent and workflow pages need around the right panel. Each shows in the ds gallery (`ds-gallery.html`;
+What the agent and workflow pages need around the right panel, and the answer they show. Each shows in the ds gallery (`ds-gallery.html`;
 the canvas's one click in `ds-gallery.html?canvas=click`).
 
 ### Segmented
@@ -234,6 +234,36 @@ an icon and a word. Any other prop goes to the chip (`data-testid`, `title`, `ar
   clicks still select in between); `null` clears it; left out, the canvas keeps its own.
 
 Don't find steps in the canvas's DOM (`.react-flow__node[data-id]`) to open them: use these.
+
+### Markdown
+
+An agent's answer as markdown, the same on the run page and in Chat's run card (the mockups' `.oaf-markdown`;
+oaf-ui#116, #122): headings, paragraphs, lists, tables, quotes, code blocks, code spans, bold, italic, strikethrough,
+rules, links and bare `http(s)` addresses.
+
+```tsx
+<h2>{t("runs.run.answer")}</h2>
+<Markdown source={answer} />                 {/* run page: the answer's # is an h3 */}
+
+<h3>{t("runs.live.answer")}</h3>
+<Markdown source={answer} headingFrom={4} />  {/* Chat's run card: under the card's h3 */}
+```
+
+Props: `source` · `headingFrom?` (`2 | 3 | 4`, default 3: the level of the source's `#`; the levels above belong to the
+page) · `testId?`. Import it from `src/ds/patterns/Markdown` (or the patterns index), never `MarkdownBody`.
+
+- **Safe by construction.** Every piece is a React text node: no `innerHTML`, raw HTML stays its characters, and a link
+  is a link only when it is an absolute `http:`/`https:` address, opened in a new tab with `rel="noopener noreferrer"`
+  (`javascript:`, `data:` and relative links read as their words).
+- **Lazy.** The renderer (`MarkdownBody.tsx`) is its own chunk, so the first load carries only the wrapper. Until it is
+  in, the source shows as plain text, line breaks kept, in the same box (`data-markdown="loading"`, then `"ready"`), so
+  the answer never jumps from empty to full. A screen that knows an answer is coming calls `preloadMarkdown()` early
+  (Chat's run card does it when it mounts).
+- **Look**, from token utilities only: reading width (`max-w-prose`), UI text size with relaxed lines, `stack-md`
+  between blocks, headings semibold (title size for `#`/`##`, body below), code spans on `bg-subtle` with a border,
+  code blocks inset (`bg-inset`, `p-inset-md`) and scrolling sideways, tables and long words never widening the page.
+- A subset on purpose: no HTML blocks, footnotes, images or reference links; what it does not know stays readable as
+  text. In the ds gallery under "Markdown".
 
 ## Accessibility contract (WCAG 2.2 AA)
 
