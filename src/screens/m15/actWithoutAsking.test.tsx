@@ -78,7 +78,9 @@ test("Home and both builders show the banner while it is on", async () => {
   expect(await screen.findByTestId("yolo-banner")).toBeVisible();
   agent.unmount();
 
-  await renderSignedIn(fake, () => <WorkflowBuilder conversationId="asc_none" />);
+  // So is the workflow builder's (oaf-ui#120: the same panel).
+  const workflow = fake.plantConversation({ mode: "build_workflow" });
+  await renderSignedIn(fake, () => <WorkflowBuilder conversationId={workflow.id} />);
   expect(await screen.findByTestId("yolo-banner")).toBeVisible();
 });
 

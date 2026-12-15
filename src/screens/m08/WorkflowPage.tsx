@@ -61,10 +61,10 @@ import { ApiDraftSource, listAllNodeKinds, NODE_KINDS_KEY, WORKFLOW_DELETE, WORK
 addCatalogue(words);
 
 /** How far right of the step it follows a new step goes (the canvas lays out the rest). */
-const STEP_GAP_X = 280;
+export const STEP_GAP_X = 280;
 
 /** The step's first output nothing leaves from yet, to join a new step to (none when it has no free one). */
-function firstOpenOutput(graph: WorkflowGraph, kinds: NodeKindIndex, nodeId: string | null): { node: string; port: string } | null {
+export function firstOpenOutput(graph: WorkflowGraph, kinds: NodeKindIndex, nodeId: string | null): { node: string; port: string } | null {
   const node = nodeId ? graph.nodes.find((n) => n.id === nodeId) : undefined;
   const kind = node ? kindOf(kinds, node) : undefined;
   if (!node || !kind) return null;
@@ -79,7 +79,7 @@ export type LiveDraft = WorkflowDraftState & { sync: DraftSync };
  * Holds the draft's read and save while this person holds the lock (`key`ed by the lock's session, so a new
  * session reads the draft fresh), and hands them up: the page around it keeps its tabs and runs mounted.
  */
-function DraftSession({
+export function DraftSession({
   workflowId,
   attempt,
   saveDelayMs,
