@@ -2,7 +2,7 @@
 // Copyright 2026 AInvirion - Xpertians
 
 import type { LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { cn } from "../cn";
 
 /**
@@ -15,18 +15,24 @@ import { cn } from "../cn";
  * **As wide as its label, wherever it is put.** `w-fit` beats a grid or flex-column parent's
  * stretch, which otherwise drew a one-word state as a bar across the whole card.
  */
-export type BadgeTone = "neutral" | "ok" | "danger";
+export type BadgeTone = "neutral" | "ok" | "warning" | "danger";
 
 const STYLES: Record<BadgeTone, string> = {
   neutral: "border-status-waiting bg-status-waiting-bg text-status-waiting-fg",
   ok: "border-status-done bg-status-done-bg text-status-done-fg",
+  // Timed out's triple: the one warning tone of the run states (paused, waits for something, unpublished).
+  warning: "border-run-timed-out bg-run-timed-out-bg text-run-timed-out-fg",
   danger: "border-status-failed bg-status-failed-bg text-status-failed-fg",
 };
 
-export function Badge({ tone = "neutral", icon: Icon, children, className }: { tone?: BadgeTone; icon?: LucideIcon; children: ReactNode; className?: string }) {
+export type BadgeProps = Omit<ComponentProps<"span">, "children"> & { tone?: BadgeTone; icon?: LucideIcon; children: ReactNode };
+
+/** Any other prop (`data-testid`, `title`, `aria-*`, `id`) goes to the chip itself; no wrapper needed. */
+export function Badge({ tone = "neutral", icon: Icon, children, className, ...rest }: BadgeProps) {
   return (
     <span
       data-tone={tone}
+      {...rest}
       className={cn("inline-flex w-fit items-center justify-self-start gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium", STYLES[tone], className)}
     >
       {Icon && <Icon aria-hidden data-icon className="size-3.5" />}

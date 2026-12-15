@@ -5,6 +5,7 @@ export * from "./Badge";
 export * from "./ApiErrorMessage";
 export * from "./DetailOnDemand";
 export * from "./EditLockBanner";
+export * from "./LockLine";
 export * from "./EmptyState";
 export * from "./ErrorBoundary";
 export * from "./StatusBadge";

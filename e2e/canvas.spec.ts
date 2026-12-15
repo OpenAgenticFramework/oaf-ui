@@ -318,3 +318,20 @@ for (const theme of ["light", "dark"] as const) {
     expect(await axe(page)).toEqual([]);
   });
 }
+
+test("one click opens a step through onNodeClick, in edit mode too; a drag does not; the opened step stays selected", async ({ page }) => {
+  await open(page, "canvas=click");
+  const triage = page.locator('.react-flow__node[data-id="triage"]');
+  await triage.click();
+  await expect(page.getByTestId("opened")).toHaveText("Opened step triage");
+  await expect(triage).toHaveClass(/\bselected\b/);
+
+  // A drag that ends on another step moves it and opens nothing.
+  const urgent = page.locator('.react-flow__node[data-id="urgent"]');
+  const box = (await urgent.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + 120, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.getByTestId("opened")).toHaveText("Opened step triage");
+});

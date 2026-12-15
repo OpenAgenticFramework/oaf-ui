@@ -6,7 +6,7 @@
  * FakeApi. The browser checks (e2e/ds.spec.ts) run axe, keyboard walks and viewports against it. It is
  * not part of the build (ds-gallery.html is not a build input), so its sample text is not translated.
  */
-import { CircleAlert, CircleCheck, CircleDashed } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleDashed, FilePen, Pause } from "lucide-react";
 import { useState } from "react";
 import { uiError } from "../api/errors";
 import { RUN_NODE_STATES } from "../ds/contrast";
@@ -28,6 +28,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  Segmented,
   Select,
   SelectContent,
   SelectItem,
@@ -48,7 +49,7 @@ import {
   Tooltip,
   useToast,
 } from "../ds/components";
-import { ApiErrorMessage, Badge, DetailOnDemand, EditLockBanner, EmptyState, StatusBadge } from "../ds/patterns";
+import { ApiErrorMessage, Badge, DetailOnDemand, EditLockBanner, EmptyState, LockLine, StatusBadge } from "../ds/patterns";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -63,6 +64,7 @@ export function Gallery() {
   const toast = useToast();
   const [fruit, setFruit] = useState("apple");
   const [menuChoice, setMenuChoice] = useState("none");
+  const [target, setTarget] = useState<"published" | "draft">("published");
   return (
     <div className="grid max-w-4xl gap-6">
       <h1 className="text-2xl font-semibold">Design system</h1>
@@ -89,9 +91,29 @@ export function Gallery() {
           <Badge tone="ok" icon={CircleCheck}>
             Key works
           </Badge>
+          <Badge tone="warning" icon={Pause} title="Its triggers start nothing until started again">
+            Paused
+          </Badge>
           <Badge tone="danger" icon={CircleAlert}>
             Key refused
           </Badge>
+        </div>
+      </Section>
+      <Section title="Segmented">
+        <Segmented
+          label="Send to"
+          data-testid="segmented"
+          value={target}
+          onValueChange={setTarget}
+          options={[
+            { value: "published", label: "Published v3", icon: CircleCheck },
+            { value: "draft", label: "Draft", icon: FilePen },
+          ]}
+        />
+      </Section>
+      <Section title="Lock line (panel head, row 2)">
+        <div className="flex flex-wrap items-center gap-2" data-testid="lock-line">
+          <LockLine message="Luis Romero is editing" takeOver={{ label: "Take over", onClick: () => toast({ title: "Taken over" }) }} />
         </div>
       </Section>
       <Section title="Form">

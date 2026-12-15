@@ -26,7 +26,7 @@ import {
   type XYPosition,
 } from "@xyflow/react";
 import { TriangleAlert } from "lucide-react";
-import { createContext, createElement, memo, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, createElement, memo, useCallback, useContext, useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { useT, type Translate } from "../../i18n";
 import { cn } from "../cn";
 import { StatusBadge } from "../patterns/StatusBadge";
@@ -302,6 +302,16 @@ function toggled(prev: ReadonlySet<string>, changes: readonly (NodeChange<FlowNo
   return next;
 }
 
+function selectionOf(id: string | null | undefined): ReadonlySet<string> {
+  return new Set(id ? [id] : []);
+}
+
+/** The click landed on a control inside a step or a connection (the step's "+", a link, a port). */
+function onAControl(e: ReactMouseEvent): boolean {
+  const hit = (e.target as Element | null)?.closest?.("button, a, input, select, textarea, .react-flow__handle");
+  return !!hit && hit !== e.currentTarget && (e.currentTarget as Element).contains(hit);
+}
+
 function edgeKeyOf(id: string): string {
   return id.slice(id.indexOf(":") + 1);
 }
@@ -319,7 +329,13 @@ export function Canvas(props: CanvasProps) {
   const t = useT();
   const editing = mode === "edit";
   const kinds = useMemo(() => indexKinds(props.kinds), [props.kinds]);
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => selectionOf(props.selected));
+  // A new `selected` from the host replaces the selection, while rendering (no effect, no extra pass).
+  const [selectedFrom, setSelectedFrom] = useState(props.selected);
+  if (props.selected !== selectedFrom) {
+    setSelectedFrom(props.selected);
+    if (props.selected !== undefined) setSelected(selectionOf(props.selected));
+  }
   const [selectedEdges, setSelectedEdges] = useState<ReadonlySet<string>>(new Set());
   // A drag in progress is drawn here and reported as one change when it ends, not one per frame.
   const [drag, setDrag] = useState<Readonly<Record<string, XYPosition>>>({});
@@ -403,6 +419,23 @@ export function Canvas(props: CanvasProps) {
   // every node and edge wrapper, which on a large graph during a run costs more than the change did.
   const openNode = useCallback((_: unknown, n: Node) => onOpen?.({ type: "node", id: n.id }), [onOpen]);
   const openEdge = useCallback((_: unknown, e: Edge) => onOpen?.({ type: "edge", index: edgeIndex(e.id) }), [onOpen]);
+  const { onNodeClick, onEdgeClick } = props;
+  // One click: the host's `onNodeClick` in every mode, else (nothing to drag or connect outside edit
+  // mode) the read-only open. React Flow sends no click after a drag; a control inside the step keeps its own.
+  const clickNode = useCallback(
+    (e: ReactMouseEvent, n: Node) => {
+      if (onAControl(e)) return;
+      if (onNodeClick) onNodeClick(n.id);
+      else if (!editing) onOpen?.({ type: "node", id: n.id });
+    },
+    [onNodeClick, editing, onOpen],
+  );
+  const clickEdge = useCallback(
+    (e: ReactMouseEvent, edge: Edge) => {
+      if (!onAControl(e)) onEdgeClick?.(edgeIndex(edge.id));
+    },
+    [onEdgeClick],
+  );
   const ariaLabels = useMemo(() => flowLabels(t), [t]);
 
   return (
@@ -426,8 +459,8 @@ export function Canvas(props: CanvasProps) {
             edgesReconnectable={false}
             deleteKeyCode={editing ? ["Delete", "Backspace"] : null}
             onNodeDoubleClick={openNode}
-            // Nothing to drag or connect outside edit mode, so one click opens a step's panel there.
-            onNodeClick={editing ? undefined : openNode}
+            onNodeClick={onNodeClick || !editing ? clickNode : undefined}
+            onEdgeClick={onEdgeClick ? clickEdge : undefined}
             onEdgeDoubleClick={openEdge}
             ariaLabelConfig={ariaLabels}
             fitView

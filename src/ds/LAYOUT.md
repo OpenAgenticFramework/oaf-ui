@@ -1,6 +1,6 @@
 # Layout primitives
 
-For people and LLMs building the app shell and the agent page in `oaf-ui`. The components live in
+For people and LLMs building pages, the app shell and the agent page in `oaf-ui`. The components live in
 [`components/`](./components/) and are exported from `src/ds/components`; their CSS is
 [`components/layout.css`](./components/layout.css) (tokens only). The design they implement: the mockups'
 `COMPONENTS.md` (Right panel, Ribbon, Identity, App shell, Menu ribbon, Canvas page), `PATTERNS.md` (Agent page,
@@ -168,6 +168,72 @@ Props: `label` · `header?` · `children` · `open` / `defaultOpen` (false) / `o
 Props: `label` · `peek` · `children` · `expanded` / `defaultExpanded` (false) / `onExpandedChange` · `labels`
 (`expand`, `collapse`) · `onPeekHeightChange?` (keep that much room at the bottom of the page) · `id?`. The peek's height
 is measured with a `ResizeObserver` (`--oaf-sheet-peek`; the header height until measured).
+
+## Pieces for the panel and the canvas
+
+What the agent and workflow pages need around the right panel. Each shows in the ds gallery (`ds-gallery.html`;
+the canvas's one click in `ds-gallery.html?canvas=click`).
+
+### Segmented
+
+One choice among two or three, side by side: the Chat target and the workflow's Run target ("Published v3 | Draft").
+
+```tsx
+<Segmented
+  label={t("agent_page.chat.target_group")}
+  value={target}
+  onValueChange={pick}
+  options={[
+    { value: "published", label: t("agent_page.chat.target_published", { version }), icon: CircleCheck },
+    { value: "draft", label: t("agent_page.chat.target_draft"), icon: FilePen },
+  ]}
+/>
+```
+
+Props: `label` (the group's name) · `options` (`{ value, label, icon? }`) · `value` · `onValueChange` · `name?` · any `div`
+prop (`data-testid`, `className`). A `radiogroup` of native radios: arrows move and pick, the label is what is seen; the
+checked segment has the surface fill, a strong edge, semibold and an accent icon (never colour alone); full width below
+600 px. Controlled only: the caller owns and remembers the choice. Not for actions, not for more than three, not for
+views with their own address (those are links, `aria-current`).
+
+### LockLine
+
+Somebody else's edit lock in row 2 of a panel head (decision 23): a lock icon and "Luis Romero is editing", Take over
+at the end of the row.
+
+```tsx
+<PanelHeader title={name} below={<LockLine message={t("workflowCanvas.lock_holder", { name })}
+  takeOver={mayTakeOver ? { label: t("workflowCanvas.take_over"), onClick: takeOver } : undefined} />} />
+```
+
+Props: `message` · `takeOver?` (`label`, `onClick`, `disabled?`; leave it out for a person who may not) · any `p` prop
+(`data-testid`, on the line). A fragment of two row items (the `status` line and the button, `ms-auto`), so it lays out
+with the rest of the row. On an ordinary page use the taller `EditLockBanner`.
+
+### Badge tones and props
+
+`Badge` tones: `neutral` · `ok` · `warning` (paused, waits for something; the timed-out triple) · `danger`, always with
+an icon and a word. Any other prop goes to the chip (`data-testid`, `title`, `aria-*`): no wrapping `span`.
+`StatusBadge` stays the one for run and node states.
+
+### Canvas: one click and the selected step
+
+```tsx
+<Canvas graph={graph} kinds={kinds} mode={editable ? "edit" : "readonly"} label={name}
+  onNodeClick={(id) => open({ type: "node", id })}
+  onEdgeClick={editable ? (index) => open({ type: "edge", index }) : undefined}
+  selected={openStepId}
+  onOpen={open} />
+```
+
+- `onNodeClick(id)`: one click on a step, **in every mode** (decision 14: one click opens a step). React Flow sends no
+  click after a drag, and a click on a control inside the step (its "+", a link, a port) stays that control's. Given,
+  it replaces the read-only one-click `onOpen`; a double click still calls `onOpen`.
+- `onEdgeClick(index)`: the same for a connection.
+- `selected`: the step drawn as selected, the one open in the panel. A new value replaces the selection (the person's
+  clicks still select in between); `null` clears it; left out, the canvas keeps its own.
+
+Don't find steps in the canvas's DOM (`.react-flow__node[data-id]`) to open them: use these.
 
 ## Accessibility contract (WCAG 2.2 AA)
 
