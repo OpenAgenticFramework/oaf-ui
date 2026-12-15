@@ -31,10 +31,6 @@ import { TechnicalLevelProvider } from "./screens/m15/TechnicalLevelProvider";
 import PendingActions, { PendingActionPage } from "./screens/m09/PendingActions";
 import RunPage from "./screens/m09/RunPage";
 import RunsList from "./screens/m09/RunsList";
-import PlatformHealth from "./screens/operator/PlatformHealth";
-import RunCap from "./screens/operator/RunCap";
-import Telemetry from "./screens/operator/Telemetry";
-import Maintenance from "./screens/operator/UpgradeCheck";
 import ApprovalLinkPage from "./screens/m13/ApprovalLinkPage";
 import { TelegramUnavailable } from "./screens/m13/ChatAdapterSettings";
 import NotificationChannels from "./screens/m13/NotificationChannels";
@@ -96,12 +92,10 @@ const TwoFactorRequired = lazyRoute(() => import("./screens/m01/TwoFactorRequire
  * words stay, because `en.json` and `es.json` are in the first load whatever imports them.
  */
 const SetupWizard = lazyRoute(() => import("./screens/setup/SetupWizard"));
-const SignUpPolicy = lazyRoute(() => import("./screens/operator/SignUpPolicy"));
-// Operator console → Email: opened rarely, so it loads with its route.
-const EmailDelivery = lazyRoute(() => import("./screens/operator/EmailDelivery"));
-const Directory = lazyRoute(() => import("./screens/operator/Directory"));
+// The operator console (oaf-ui#127): every section of Server, opened by one person per installation,
+// so it loads with its route.
+const OperatorConsole = lazyRoute(() => import("./screens/operator/OperatorConsole"));
 const AcceptInvitation = lazyRoute(() => import("./screens/m01/AcceptInvitation"));
-const TrustPolicy = lazyRoute(() => import("./screens/operator/TrustPolicy"));
 // The agent builder's split view (oaf-ui#20) loads when first opened, like the workflow builder.
 const AgentBuilder = lazyRoute(loadAgentBuilder);
 const WorkflowBuildStart = lazyRoute(() => loadWorkflowBuilder().then((m) => ({ default: m.WorkflowBuildStart })));
@@ -448,28 +442,15 @@ function SignedInPage({ path }: { path: string }) {
   if (pending) return <PendingActionPage key={pending[1]} actionId={decodeURIComponent(pending[1])} />;
   const run = /^\/runs\/([^/]+)$/.exec(path);
   if (run) return <RunPage runId={decodeURIComponent(run[1])} />;
-  // Operator console → Maintenance (P2-9e): the last upgrade check. Read-only; the API refuses
-  // anybody but the operator with a recent second factor. Somebody who is not the operator gets
-  // what a role-gated entry gives everyone outside the role (Buyers outside a publisher
-  // workspace): the path is not one of their navigation entries, so it falls through to Home
-  // below, and the screen and its read never start.
-  if (path === "/operator/maintenance" && me.is_operator) return <Maintenance />;
-  // Operator console → Run limits (oaf-ui#10, G37), gated the same way.
-  if (path === "/operator/run-limits" && me.is_operator) return <RunCap />;
-  // The rest of the operator console (P2-10c), gated the same way: platform health and telemetry.
-  if (path === "/operator/health" && me.is_operator) return <PlatformHealth />;
-  if (path === "/operator/telemetry" && me.is_operator) return <Telemetry />;
-  // Operator console → Chat notifications: in no menu, and says Telegram is not available yet (oaf-api#534).
+  // Operator console (oaf-ui#127): Server, one page whose sections are Health, Maintenance, Run limits,
+  // Telemetry, Trust, Sign-up, Email, Workspaces and Users, each at its own address. Every read in it is
+  // refused by the API for anybody but the operator with a recent second factor. Somebody who is not
+  // the operator gets what a role-gated entry gives everyone outside the role (Buyers outside a
+  // publisher workspace): the path is not one of their navigation entries, so it falls through to Home
+  // below, and no screen and no read start.
+  // Chat notifications is not a section: in no menu, and says Telegram is not available yet (oaf-api#534).
   if (path === "/operator/notifications" && me.is_operator) return <TelegramUnavailable />;
-  // Operator console → Trust policy (Phase 3 Task 2g): the roots extension signatures are checked against.
-  if (path === "/operator/trust" && me.is_operator) return <TrustPolicy />;
-  // Operator console → Sign-up (oaf-ui#28): who may create an account on this server.
-  if (path === "/operator/sign-up" && me.is_operator) return <SignUpPolicy />;
-  // Operator console → Email: the installation's mail server and the mail it could not deliver.
-  if (path === "/operator/email" && me.is_operator) return <EmailDelivery />;
-  // Operator console → Workspaces and Users: every workspace and every account on the server, read only.
-  if (path === "/operator/workspaces" && me.is_operator) return <Directory key="workspaces" view="workspaces" />;
-  if (path === "/operator/users" && me.is_operator) return <Directory key="users" view="users" />;
+  if (path.startsWith("/operator/") && me.is_operator) return <OperatorConsole path={path} />;
   // Verification and reset work the same signed in as signed out — both call operations that need
   // no session — so following one of those links lands on the screen that does the work rather
   // than on a home page that silently drops it.

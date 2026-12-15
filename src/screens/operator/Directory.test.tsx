@@ -24,7 +24,7 @@ function rowOf(name: string): HTMLElement {
 
 test("the operator sees every workspace with its member count and owners", async () => {
   await renderSignedIn(operator(), () => <Directory view="workspaces" />);
-  expect(await screen.findByRole("heading", { name: "Workspaces" })).toBeInTheDocument();
+  expect(await screen.findByRole("link", { name: "Workspaces", current: "page" })).toBeInTheDocument();
   await screen.findByText("Beta Labs");
   const beta = rowOf("Beta Labs");
   expect(within(beta).getByText("Active")).toBeInTheDocument();
@@ -83,7 +83,7 @@ test("the pages read in Spanish", async () => {
   await i18n.changeLanguage("es");
   try {
     await renderSignedIn(operator(), () => <Directory view="workspaces" />);
-    expect(await screen.findByRole("heading", { name: "Espacios de trabajo" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Espacios de trabajo", current: "page" })).toBeInTheDocument();
     await screen.findByText("Beta Labs");
     expect(within(rowOf("New Co")).getByText("Sin propietario")).toBeInTheDocument();
   } finally {

@@ -24,7 +24,7 @@ async function visitSignUp(page: Page, query = "") {
   await dialog.getByLabel("Code").fill(CODE);
   await dialog.getByRole("button", { name: "Confirm" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("heading", { name: "Sign-up", level: 1 })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Server sections" }).getByRole("link", { name: "Sign-up" })).toHaveAttribute("aria-current", "page");
 }
 
 test("an admin invites someone and gets a link that opens this UI's invite page", async ({ page }) => {

@@ -34,7 +34,7 @@ async function visitTrust(page: Page, theme: string) {
   await stepUp.getByLabel("Code").fill(FAKE_STEP_UP_CODE);
   await stepUp.getByRole("button", { name: "Confirm" }).click();
   await expect(stepUp).toBeHidden();
-  await expect(page.getByRole("heading", { name: "Trust policy", level: 1 })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Server sections" }).getByRole("link", { name: "Trust" })).toHaveAttribute("aria-current", "page");
 }
 
 async function addConnection(page: Page, service: string) {

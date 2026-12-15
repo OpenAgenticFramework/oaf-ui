@@ -31,8 +31,8 @@ import { useApi } from "../../api/react";
 import type { components } from "../../api/schema";
 import { Button } from "../../ds/components/button";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
-import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT, type Translate } from "../../i18n";
+import { OperatorFrame } from "./OperatorFrame";
 import { RunnerCheck } from "./RunnerCheck";
 import { lazyRoute } from "../../lazyRoute";
 
@@ -82,16 +82,15 @@ export default function PlatformHealth() {
   const t = useT();
   const query = usePlatformHealth();
   return (
-    <Page width="content" className="gap-6">
-      <PageHeader
-        title={t("operator.health.title")}
-        action={
-          <Button variant="secondary" disabled={query.isFetching} onClick={() => void query.refetch()}>
-            <RefreshCw aria-hidden />
-            {t("operator.health.refresh")}
-          </Button>
-        }
-      />
+    <OperatorFrame
+      current="health"
+      action={
+        <Button variant="secondary" disabled={query.isFetching} onClick={() => void query.refetch()}>
+          <RefreshCw aria-hidden />
+          {t("operator.health.refresh")}
+        </Button>
+      }
+    >
       {query.isPending ? (
         <p className="text-sm text-fg-muted">{t("shell.loading")}</p>
       ) : query.isError ? (
@@ -103,7 +102,7 @@ export default function PlatformHealth() {
         <Versions />
       </Suspense>
       <RunnerCheck />
-    </Page>
+    </OperatorFrame>
   );
 }
 
