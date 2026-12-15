@@ -48,34 +48,40 @@ const edges = (g: Graph) => g.edges.map((e) => `${e.from_node}.${e.from_port}->$
 test("test_build_exit_check_workflow_by_hand", async ({ page }) => {
   test.setTimeout(120_000);
   await openWorkflow(page, "Support intake");
-  await expect(page.getByRole("status").filter({ hasText: "You are editing" }).or(page.getByTestId("save-status"))).toBeVisible();
-  const palette = page.getByRole("navigation", { name: "Add a step" });
+  await expect(page.getByTestId("save-status")).toBeVisible();
   const panel = page.getByTestId("node-panel");
+  // The list of steps is the keyboard way to build (oaf-ui#114: "View as list" on the canvas's toolbar).
+  await showSteps(page);
+  const outline = page.getByRole("region", { name: "Outline of Support intake" });
+  const addStep = async (kind: string, id: string) => {
+    await outline.getByLabel("Kind").selectOption({ label: kind });
+    await outline.getByRole("button", { name: "Add step" }).click();
+    await outline.getByRole("button", { name: `Open step ${id}` }).click();
+  };
 
-  // webhook → agent → if → approval → respond, each added from the palette, which opens its panel.
-  await palette.getByRole("button", { name: "Add Webhook" }).click();
+  // webhook → agent → if → approval → respond, each added and then opened in Edit.
+  await addStep("Webhook", "webhook");
   await expect(panel.getByRole("heading", { name: "webhook (Webhook)" })).toBeVisible();
   await panel.getByLabel("When to answer").selectOption({ label: "With the workflow's result" });
 
-  await palette.getByRole("button", { name: "Add Agent", exact: true }).click();
+  await addStep("Agent", "published");
   await expect(panel.getByRole("heading", { name: "published (Agent)" })).toBeVisible();
   await panel.getByLabel("Agent", { exact: true }).fill("agt_support");
 
-  await palette.getByRole("button", { name: "Add If" }).click();
+  await addStep("If", "if");
   await panel.getByLabel("Condition").fill("item.data.urgent");
 
-  await palette.getByRole("button", { name: "Add Approval" }).click();
+  await addStep("Approval", "approval");
   await panel.getByLabel("Subject").fill("Send the reply");
   // The deadline outcome offers only reject or fail the run (Task 6), never approve.
   await expect(panel.getByLabel("When the deadline passes").locator("option")).toHaveText(["Default", "Reject", "Fail the run"]);
   await panel.getByLabel("When the deadline passes").selectOption({ label: "Fail the run" });
   await panel.getByLabel("Retries", { exact: true }).fill("2");
 
-  await palette.getByRole("button", { name: "Add Respond to webhook" }).click();
+  await outline.getByLabel("Kind").selectOption({ label: "Respond to webhook" });
+  await outline.getByRole("button", { name: "Add step" }).click();
 
   // Connect them in the outline (the keyboard way; the canvas draws the same graph).
-  await showSteps(page);
-  const outline = page.getByRole("region", { name: "Outline of Support intake" });
   const connect = async (from: string, fromPort: string | null, to: string) => {
     const form = outline.getByRole("form", { name: `Connect ${from} to another step` });
     if (fromPort) await form.getByLabel("From output").selectOption({ label: fromPort });
@@ -86,6 +92,7 @@ test("test_build_exit_check_workflow_by_hand", async ({ page }) => {
   await connect("published", null, "if");
   await connect("if", "true", "approval");
   await connect("approval", "approved", "respond_webhook");
+  await page.getByRole("switch", { name: "View as list" }).uncheck();
   await expect(page.locator(".react-flow__edge")).toHaveCount(4);
 
   await expect(page.getByTestId("save-status")).toHaveAttribute("data-status", "saved", { timeout: 10_000 });
@@ -109,39 +116,38 @@ test("test_build_exit_check_workflow_by_hand", async ({ page }) => {
 
 test("test_published_workflow_opens_read_only", async ({ page }) => {
   await openWorkflow(page, "Order sync");
-  // Viewed, not edited: its next version is changed only after Edit next version (#597).
-  await expect(page.getByText("This workflow is published and its live version keeps serving.", { exact: false })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Edit next version" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Add a step" })).toHaveCount(0);
+  // Viewed on Run, not edited (oaf-ui#114): no Edit next version button, no lock asked for.
+  await expect(page.getByRole("tab", { name: "Run", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByTestId("workflow-status")).toHaveText("Published v1");
+  await expect(page.getByRole("button", { name: "Edit next version" })).toHaveCount(0);
   await expect(page.locator(".react-flow__node")).toHaveCount(2);
-  // A step's panel opens with its settings unchangeable.
-  await showSteps(page);
-  await page.getByRole("region", { name: "Outline of Order sync" }).getByRole("button", { name: "Open step notify" }).click();
-  await expect(page.getByTestId("node-panel").getByLabel("Subject")).toHaveValue("Order synced");
-  await expect(page.getByTestId("node-panel").getByLabel("Subject")).toHaveAttribute("readonly", "");
-  await expect(page.getByTestId("node-panel").getByLabel("If it fails")).toBeDisabled();
-  // No lock is asked for a published workflow.
-  const requests = await page.evaluate(() => (window as unknown as { __oafRequests(): string[] }).__oafRequests());
-  expect(requests.filter((r) => r.endsWith("/lock"))).toEqual([]);
+  const locks = async () => (await page.evaluate(() => (window as unknown as { __oafRequests(): string[] }).__oafRequests())).filter((r) => r.endsWith("/lock"));
+  expect(await locks()).toEqual([]);
+  // Opening Edit takes the next version's lock silently (decision 23).
+  await page.getByRole("tab", { name: "Edit" }).click();
+  await expect(page.getByText("Editing the next version")).toBeVisible();
+  expect((await locks()).some((r) => r.startsWith("POST"))).toBe(true);
 });
 
 test("test_locked_draft_updates_within_3_seconds_for_viewer", async ({ page }) => {
   await openWorkflow(page, "Invoice review");
-  await expect(page.getByText("Bruno Díaz is editing")).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Add a step" })).toHaveCount(0);
+  await expect(page.getByTestId("workflow-lock")).toHaveText("Bruno Díaz is editing");
   await expect(page.locator(".react-flow__node")).toHaveCount(2);
-  await showSteps(page);
   await page.evaluate(() => (window as unknown as { __oafWorkflowSaveAsHolder(): void }).__oafWorkflowSaveAsHolder());
   // ADR 0008 point 3: the viewer re-reads every 2–3 s.
   await expect(page.locator(".react-flow__node")).toHaveCount(3, { timeout: 3_000 });
+  await showSteps(page);
   await expect(page.getByRole("region", { name: "Outline of Invoice review" }).getByRole("heading", { name: /archive/ })).toBeVisible();
 });
 
 test("an admin takes over a locked draft and edits it", async ({ page }) => {
   await openWorkflow(page, "Invoice review", "&role=admin");
   await page.getByRole("button", { name: "Take over" }).click();
-  await expect(page.getByRole("navigation", { name: "Add a step" })).toBeVisible();
-  await page.getByRole("navigation", { name: "Add a step" }).getByRole("button", { name: "Add Filter" }).click();
+  await expect(page.getByTestId("save-status")).toBeVisible();
+  await showSteps(page);
+  const outline = page.getByRole("region", { name: "Outline of Invoice review" });
+  await outline.getByLabel("Kind").selectOption({ label: "Filter" });
+  await outline.getByRole("button", { name: "Add step" }).click();
   await expect(page.getByTestId("save-status")).toHaveAttribute("data-status", "saved", { timeout: 10_000 });
   const { locked, saves } = await planted(page);
   expect(saves[locked].at(-1)!.nodes.map((n) => n.id)).toEqual(["start", "notify", "filter"]);
@@ -149,11 +155,12 @@ test("an admin takes over a locked draft and edits it", async ({ page }) => {
 
 test("a builder is not offered Take over, and a viewer is offered no edit at all", async ({ page }) => {
   await openWorkflow(page, "Invoice review", "&role=builder");
-  await expect(page.getByText("Bruno Díaz is editing")).toBeVisible();
+  await expect(page.getByTestId("workflow-lock")).toHaveText("Bruno Díaz is editing");
   await expect(page.getByRole("button", { name: "Take over" })).toHaveCount(0);
 
   await openWorkflow(page, "Support intake", "&role=viewer");
-  await expect(page.getByRole("navigation", { name: "Add a step" })).toHaveCount(0);
+  await expect(page.getByRole("tab")).toHaveText(["Run", "Runs"]);
+  await expect(page.getByRole("button", { name: "More actions" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Copy" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Delete" })).toHaveCount(0);
   const requests = await page.evaluate(() => (window as unknown as { __oafRequests(): string[] }).__oafRequests());
@@ -172,24 +179,20 @@ test("test_every_screen_passes_axe[m08]", async ({ page }) => {
     expect(await axe(page), `list ${theme}`).toEqual([]);
 
     await page.locator("#main").getByRole("link", { name: "Support intake" }).click();
-    await expect(page.getByRole("navigation", { name: "Add a step" })).toBeVisible();
-    await page.getByRole("navigation", { name: "Add a step" }).getByRole("button", { name: "Add Approval" }).click();
+    await page.getByTestId("empty-canvas").getByRole("button", { name: "Manual start" }).click();
     await expect(page.getByTestId("node-panel")).toBeVisible();
     await settled(page);
-    const list = page.getByRole("button", { name: "Show steps as a list" });
-    await expect(list).toHaveAttribute("aria-expanded", "false");
     expect(await axe(page), `editor ${theme}`).toEqual([]);
-    await list.click();
+    const list = page.getByRole("switch", { name: "View as list" });
+    await list.check();
     await expect(page.getByRole("region", { name: "Outline of Support intake" })).toBeVisible();
     await settled(page);
     expect(await axe(page), `editor with the steps list ${theme}`).toEqual([]);
-    // The choice is remembered, so it is put back: the next screens are swept closed.
-    await page.getByRole("button", { name: "Hide the list of steps" }).click();
 
     await visit(page, "/workflows", "", theme);
     await inTheme(page, theme);
     await page.locator("#main").getByRole("link", { name: "Invoice review" }).click();
-    await expect(page.getByText("Bruno Díaz is editing")).toBeVisible();
+    await expect(page.getByTestId("workflow-lock")).toBeVisible();
     await settled(page);
     expect(await axe(page), `locked ${theme}`).toEqual([]);
   }

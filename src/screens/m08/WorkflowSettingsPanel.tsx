@@ -6,7 +6,10 @@
  * when a run fails, a time limit for one run, whether a run keeps only its summary, and the variables
  * every step can read — `WorkflowSettings`, which `updateWorkflowDraft` takes whole under `settings`.
  *
- * - **Saved on Save, not as you type.** A settings field is not a drag on the canvas: a half-typed
+ * - **Saved field by field on the workflow page** (`autosave`, oaf-ui#114 decision 23): a text field when it
+ *   loses the focus, a choice when it changes; a field with a problem is not sent (the others still are)
+ *   and says why under it. There is no Save button then.
+ * - **Elsewhere, saved on Save, not as you type.** A settings field is not a drag on the canvas: a half-typed
  *   host list or a half-typed JSON object is not something to send. What cannot be saved yet is said
  *   under the field it is about (`workflowSettings.ts`) and Save stays off.
  * - **The save is the draft's save.** It goes through the editor's `sync`: the pending graph save
@@ -81,7 +84,7 @@ function useWorkflowChoices() {
   });
 }
 
-export function WorkflowSettingsPanel({ workflow, editable, sync }: { workflow: Workflow; editable: boolean; sync: DraftSync }) {
+export function WorkflowSettingsPanel({ workflow, editable, sync, autosave = false }: { workflow: Workflow; editable: boolean; sync: DraftSync; autosave?: boolean }) {
   const t = useT();
   const id = useId();
   const client = useApi();
@@ -112,8 +115,8 @@ export function WorkflowSettingsPanel({ workflow, editable, sync }: { workflow: 
     setError(null);
   };
 
-  const save = async () => {
-    if (problems.length > 0) return;
+  const save = async (next: SettingsDraft = draft) => {
+    if (checkSettingsDraft(next).length > 0) return;
     setBusy(true);
     setError(null);
     setSavedAs(null);
@@ -123,7 +126,7 @@ export function WorkflowSettingsPanel({ workflow, editable, sync }: { workflow: 
       if (revision === null) return;
       const { data, error: refused } = await client.PATCH("/v1/workflows/{workflow_id}", {
         params: { path: { workflow_id: workflow.id }, header: { "if-match": revisionTag(revision) } },
-        body: { settings: settingsFrom(settings, draft) },
+        body: { settings: settingsFrom(settings, next) },
       });
       if (!data) {
         setError(asErrorBody(refused));
@@ -138,6 +141,24 @@ export function WorkflowSettingsPanel({ workflow, editable, sync }: { workflow: 
     }
   };
 
+  /**
+   * Autosave: what is on screen, less any field with a problem (that one keeps its saved value), when it
+   * differs from what is saved. `patch` is a choice just made, not yet in `draft`.
+   */
+  const commit = (patch: Partial<SettingsDraft> = {}) => {
+    if (!autosave || !editable) return;
+    const shown = { ...draft, ...patch };
+    const stored = draftOf(settings);
+    const bad = new Set(checkSettingsDraft(shown).map((p) => p.field));
+    const next: SettingsDraft = { ...shown };
+    for (const field of bad) (next as unknown as Record<string, unknown>)[field] = stored[field];
+    if (changedSettings(settings, next)) void save(next);
+  };
+  const choose = (patch: Partial<SettingsDraft>) => {
+    set(patch);
+    commit(patch);
+  };
+
   const problemText = (problem: SettingsProblem | undefined) =>
     problem === undefined ? undefined : t(`workflows.settings.${problem.reason}`, { host: problem.host ?? "", min: MAX_RUN_TIME.minimum, max: MAX_RUN_TIME.maximum });
   const others = (choices.data ?? []).filter((w) => w.id !== workflow.id);
@@ -150,18 +171,19 @@ export function WorkflowSettingsPanel({ workflow, editable, sync }: { workflow: 
         {t("workflows.settings.title")}
       </h2>
       {!editable && <p className="text-sm text-fg-muted">{t("workflows.settings.read_only")}</p>}
-      <div className="grid gap-4 lg:grid-cols-2">
+      {/* In the workflow page's panel (autosave) one column: two would not fit its width. */}
+      <div className={autosave ? "grid gap-4" : "grid gap-4 lg:grid-cols-2"}>
         <Field label={t("workflows.settings.allowed_hosts")} description={t("workflows.settings.allowed_hosts_hint")} error={problemText(problemOf("allowed_hosts"))}>
           {(p) => (
-            <Textarea {...p} rows={4} className="font-mono" value={draft.allowed_hosts} readOnly={locked} onChange={(e) => set({ allowed_hosts: e.target.value })} />
+            <Textarea {...p} rows={4} className="font-mono" value={draft.allowed_hosts} readOnly={locked} onChange={(e) => set({ allowed_hosts: e.target.value })} onBlur={() => commit()} />
           )}
         </Field>
         <Field label={t("workflows.settings.vars")} description={t("workflows.settings.vars_hint")} error={problemText(problemOf("vars"))}>
-          {(p) => <Textarea {...p} rows={4} className="font-mono" value={draft.vars} readOnly={locked} onChange={(e) => set({ vars: e.target.value })} />}
+          {(p) => <Textarea {...p} rows={4} className="font-mono" value={draft.vars} readOnly={locked} onChange={(e) => set({ vars: e.target.value })} onBlur={() => commit()} />}
         </Field>
         <Field label={t("workflows.settings.error_workflow")} description={t("workflows.settings.error_workflow_hint")}>
           {(p) => (
-            <select {...p} className={SELECT_CLASS} value={current} disabled={locked} onChange={(e) => set({ error_workflow_id: e.target.value })}>
+            <select {...p} className={SELECT_CLASS} value={current} disabled={locked} onChange={(e) => choose({ error_workflow_id: e.target.value })}>
               <option value="">{t("workflows.settings.error_workflow_none")}</option>
               {/* An id the list does not carry (one this person cannot see) stays a choice. */}
               {unlisted && <option value={current}>{current}</option>}
@@ -174,18 +196,23 @@ export function WorkflowSettingsPanel({ workflow, editable, sync }: { workflow: 
           )}
         </Field>
         <Field label={t("workflows.settings.max_run_time")} description={t("workflows.settings.max_run_time_hint", { max: MAX_RUN_TIME.maximum })} error={problemText(problemOf("max_run_time_s"))}>
-          {(p) => <Input {...p} inputMode="numeric" value={draft.max_run_time_s} readOnly={locked} onChange={(e) => set({ max_run_time_s: e.target.value })} />}
+          {(p) => <Input {...p} inputMode="numeric" value={draft.max_run_time_s} readOnly={locked} onChange={(e) => set({ max_run_time_s: e.target.value })} onBlur={() => commit()} />}
         </Field>
       </div>
       <div className="grid gap-1.5">
         <label className="flex items-center gap-2 text-sm text-fg">
-          <input type="checkbox" className="size-4 accent-accent" checked={draft.summary_only} disabled={locked} onChange={(e) => set({ summary_only: e.target.checked })} />
+          <input type="checkbox" className="size-4 accent-accent" checked={draft.summary_only} disabled={locked} onChange={(e) => choose({ summary_only: e.target.checked })} />
           {t("workflows.settings.summary_only")}
         </label>
         <p className="text-sm text-fg-muted">{t("workflows.settings.summary_only_hint")}</p>
       </div>
       {error && <ApiErrorMessage error={error} />}
-      {editable && (
+      {editable && autosave && (busy || saved) && (
+        <p role="status" className="text-sm text-fg-muted" data-testid="settings-autosave">
+          {busy ? t("workflows.settings.saving") : t("workflows.settings.saved")}
+        </p>
+      )}
+      {editable && !autosave && (
         <div className="flex flex-wrap items-center gap-3">
           <Button onClick={() => void save()} disabled={busy || problems.length > 0 || !changedSettings(settings, draft)}>
             <Save aria-hidden />

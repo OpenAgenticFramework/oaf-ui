@@ -41,8 +41,26 @@ function referrersOf(error: ApiErrorBody | null): Referrer[] {
   return Array.isArray(list) ? (list as Referrer[]) : [];
 }
 
-function ActionDialog(props: {
-  trigger(open: () => void): ReactNode;
+/**
+ * Runs `start` once each time a controlled dialog opens, while rendering (the component's own state only), so the
+ * ⋯ menu's dialogs start as their own buttons start them.
+ */
+function useOnOpening(open: boolean | undefined, start: () => void) {
+  const [was, setWas] = useState(open);
+  if (open !== was) {
+    setWas(open);
+    if (open) start();
+  }
+}
+
+/** Opened by its own button (`trigger`), or by the page's ⋯ menu (`open` and `onOpenChange`, controlled). */
+interface Controlled {
+  open?: boolean;
+  onOpenChange?(open: boolean): void;
+}
+
+function ActionDialog(props: Controlled & {
+  trigger?(open: () => void): ReactNode;
   title: string;
   description: string;
   confirm: string;
@@ -53,13 +71,18 @@ function ActionDialog(props: {
   children?: ReactNode;
 }) {
   const t = useT();
-  const [open, setOpen] = useState(false);
+  const [own, setOwn] = useState(false);
+  const controlled = props.open !== undefined;
+  const open = controlled ? props.open : own;
+  const setOpen = (next: boolean) => (controlled ? props.onOpenChange?.(next) : setOwn(next));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const referrers = referrersOf(error);
+  // Opened from outside: start clean, as its own button does (the caller resets its own state with `useOnOpening`).
+  useOnOpening(controlled ? props.open : undefined, () => setError(null));
   return (
     <>
-      {props.trigger(() => {
+      {props.trigger?.(() => {
         setError(null);
         props.onOpen?.();
         setOpen(true);
@@ -104,13 +127,15 @@ function ActionDialog(props: {
   );
 }
 
-export function StopWorkflow({ workflow, onStopped }: { workflow: Workflow; onStopped(): Promise<void> }) {
+export function StopWorkflow({ workflow, onStopped, ...controlled }: { workflow: Workflow; onStopped(): Promise<void> } & Controlled) {
   const t = useT();
   const client = useApi();
   const [cancelRunning, setCancelRunning] = useState(false);
+  useOnOpening(controlled.open, () => setCancelRunning(false));
   return (
     <ActionDialog
-      trigger={(open) => (
+      {...controlled}
+      trigger={controlled.open !== undefined ? undefined : (open) => (
         <Button variant="secondary" onClick={open}>
           <CircleStop aria-hidden />
           {t("workflows.actions.stop")}
@@ -138,14 +163,16 @@ export function StopWorkflow({ workflow, onStopped }: { workflow: Workflow; onSt
   );
 }
 
-export function CopyWorkflow({ workflow }: { workflow: Workflow }) {
+export function CopyWorkflow({ workflow, ...controlled }: { workflow: Workflow } & Controlled) {
   const t = useT();
   const client = useApi();
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
+  useOnOpening(controlled.open, () => setName(t("workflows.actions.copy_default_name", { name: workflow.name })));
   return (
     <ActionDialog
-      trigger={(open) => (
+      {...controlled}
+      trigger={controlled.open !== undefined ? undefined : (open) => (
         <Button variant="secondary" onClick={open}>
           <Copy aria-hidden />
           {t("workflows.actions.copy")}
@@ -172,13 +199,14 @@ export function CopyWorkflow({ workflow }: { workflow: Workflow }) {
   );
 }
 
-export function DeleteWorkflow({ workflow }: { workflow: Workflow }) {
+export function DeleteWorkflow({ workflow, ...controlled }: { workflow: Workflow } & Controlled) {
   const t = useT();
   const client = useApi();
   const queryClient = useQueryClient();
   return (
     <ActionDialog
-      trigger={(open) => (
+      {...controlled}
+      trigger={controlled.open !== undefined ? undefined : (open) => (
         <Button variant="ghost" onClick={open}>
           <Trash2 aria-hidden />
           {t("workflows.actions.delete")}

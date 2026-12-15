@@ -47,10 +47,10 @@ function signed(secret: string, body: string, key = randomUUID(), at = Math.floo
 test("a published webhook step gives its address and a signing secret, and a call signed with them starts the workflow (oaf-ui#129)", async ({ page }) => {
   await openWorkflow(page, "Lead routing");
   await makePublishable(page);
-  await page.getByTestId("workflow-draft-actions").getByRole("button", { name: "Publish" }).click();
-  await page.getByTestId("workflow-draft-actions").getByLabel("Why publish with failing tests?").fill("Calling it from outside");
-  await page.getByTestId("workflow-draft-actions").getByRole("button", { name: "Publish anyway" }).click();
-  await expect(page.getByText("This workflow is published and its live version keeps serving.", { exact: false })).toBeVisible();
+  await page.getByTestId("publish-with-tests").getByRole("button", { name: "Publish" }).click();
+  await page.getByTestId("publish-with-tests").getByLabel("Why publish with failing tests?").fill("Calling it from outside");
+  await page.getByTestId("publish-with-tests").getByRole("button", { name: "Publish anyway" }).click();
+  await expect(page.getByTestId("workflow-status")).toHaveText("Published v1");
 
   await showSteps(page);
   await page.getByRole("button", { name: "Open step intake" }).first().click();
@@ -97,9 +97,9 @@ test("a published webhook step gives its address and a signing secret, and a cal
 test("test_every_screen_passes_axe (the published webhook step)", async ({ page }) => {
   await openWorkflow(page, "Lead routing");
   await makePublishable(page);
-  await page.getByTestId("workflow-draft-actions").getByRole("button", { name: "Publish" }).click();
-  await page.getByTestId("workflow-draft-actions").getByLabel("Why publish with failing tests?").fill("axe");
-  await page.getByTestId("workflow-draft-actions").getByRole("button", { name: "Publish anyway" }).click();
+  await page.getByTestId("publish-with-tests").getByRole("button", { name: "Publish" }).click();
+  await page.getByTestId("publish-with-tests").getByLabel("Why publish with failing tests?").fill("axe");
+  await page.getByTestId("publish-with-tests").getByRole("button", { name: "Publish anyway" }).click();
   await showSteps(page);
   await page.getByRole("button", { name: "Open step intake" }).first().click();
   await page.getByTestId("workflow-webhook").getByRole("button", { name: "Create signing secret" }).click();

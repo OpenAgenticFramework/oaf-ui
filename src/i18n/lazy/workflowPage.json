@@ -9,7 +9,7 @@
         "test": "Test",
         "real": "Run",
         "empty_title": "No runs yet",
-        "empty_body": "A run starts when its trigger fires, with Run now, or with Test run on the draft."
+        "empty_body": "A run starts when its trigger fires, or from the Run tab, on the published version or the draft."
       },
       "empty": {
         "title": "Add a trigger",
@@ -41,7 +41,7 @@
         "test": "Prueba",
         "real": "Ejecución",
         "empty_title": "Aún no hay ejecuciones",
-        "empty_body": "Una ejecución empieza cuando se activa su disparador, con Ejecutar ahora o con Ejecución de prueba en el borrador."
+        "empty_body": "Una ejecución empieza cuando se activa su disparador, o desde la pestaña Ejecutar, con la versión publicada o el borrador."
       },
       "empty": {
         "title": "Añade un disparador",

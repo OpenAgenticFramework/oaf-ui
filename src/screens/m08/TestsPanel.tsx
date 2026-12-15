@@ -74,6 +74,7 @@ export function TestsPanel({
   actionsAbove = false,
   problems,
   pollMs = TEST_RESULTS_POLL_MS,
+  addFrom,
 }: {
   workflow: Workflow;
   graph: WorkflowGraph;
@@ -85,16 +86,23 @@ export function TestsPanel({
   /** This person holds the edit lock of a draft and may edit it. */
   canWrite: boolean;
   canPublish: boolean;
-  /** The test run and Publish are in the page's action row instead (OpenAgenticFramework#643). */
+  /** The test run and Publish are elsewhere: the page's action row (OpenAgenticFramework#643), Run and the head (oaf-ui#114). */
   actionsAbove?: boolean;
   pollMs?: number;
+  /** "Save as test" on a run card in Run (oaf-ui#114): open Add a test started from that run's input. */
+  addFrom?: { runId: string; at: number };
 }) {
   const t = useT();
   const id = useId();
   const client = useApi();
   const queryClient = useQueryClient();
   const [error, setError] = useState<ApiErrorBody | null>(null);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(addFrom !== undefined && canWrite);
+  const [seenAddFrom, setSeenAddFrom] = useState(addFrom?.at);
+  if (addFrom && addFrom.at !== seenAddFrom) {
+    setSeenAddFrom(addFrom.at);
+    if (canWrite) setAdding(true);
+  }
   // Closing the form gives the focus back to "Add a test", which is drawn again once the form is gone.
   const addButton = useRef<HTMLButtonElement>(null);
   const refocus = useRef(false);
@@ -202,7 +210,7 @@ export function TestsPanel({
       {/* A draft, or the next version's draft of a published workflow being edited (#597). */}
       {canRun && !actionsAbove && (workflow.state === "draft" || canWrite) && <WorkflowTestRun workflow={workflow} sync={sync} />}
       {/* Inline, beside the canvas, never a dialog (decision 20): "What it checks" picks a step on it. */}
-      {adding && canWrite && <AddTest id={`${id}-add`} workflowId={workflow.id} graph={graph} guarded={guarded} onClose={closeAdd} />}
+      {adding && canWrite && <AddTest key={addFrom?.at} id={`${id}-add`} workflowId={workflow.id} graph={graph} guarded={guarded} onClose={closeAdd} startFrom={addFrom?.runId} />}
       {tests.isError && <ApiErrorMessage error={asErrorBody(tests.error)} />}
       {(tests.isError || results.isError) && (
         <div className="grid gap-2">
@@ -306,12 +314,15 @@ function AddTest({
   graph,
   guarded,
   onClose,
+  startFrom,
 }: {
   id: string;
   workflowId: string;
   graph: WorkflowGraph;
   guarded(write: () => Promise<void>): Promise<boolean>;
   onClose(): void;
+  /** A run whose input the test starts from (a run card's "Save as test"). */
+  startFrom?: string;
 }) {
   const t = useT();
   const { i18n } = useTranslation();
@@ -355,6 +366,16 @@ function AddTest({
       setError(asErrorBody(thrown));
     }
   };
+
+  // Started from a run card: its input is copied in at once, as choosing it in "Start from a run" does.
+  const started = useRef(false);
+  useEffect(() => {
+    if (!startFrom || started.current) return;
+    started.current = true;
+    void pickRun(startFrom);
+    // Once, on opening.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startFrom]);
 
   const save = async () => {
     setTried(true);

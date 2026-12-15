@@ -19,7 +19,8 @@
         "max_invalid": "Write a whole number of seconds from {min} to {max}, or leave it empty.",
         "vars_invalid": "Write the variables as one JSON object.",
         "save": "Save settings",
-        "saved": "Settings saved."
+        "saved": "Settings saved.",
+        "saving": "Saving…"
       },
       "triggers": {
         "start_all": "Start all",
@@ -49,7 +50,8 @@
         "max_invalid": "Escribe un número entero de segundos de {min} a {max}, o déjalo vacío.",
         "vars_invalid": "Escribe las variables como un solo objeto JSON.",
         "save": "Guardar la configuración",
-        "saved": "Configuración guardada."
+        "saved": "Configuración guardada.",
+        "saving": "Guardando…"
       },
       "triggers": {
         "start_all": "Iniciar todos",

@@ -49,11 +49,11 @@ import { lazyRoute } from "./lazyRoute";
 // The workflow screens carry the canvas (React Flow), which the rest of the app does not need: they
 // load when first opened, so the initial bundle stays inside its budget (`check:bundle-size`).
 const loadWorkflowList = () => import("./screens/m08/WorkflowList");
-const loadWorkflowEditor = () => import("./screens/m08/WorkflowEditor");
+const loadWorkflowPage = () => import("./screens/m08/WorkflowPage");
 const loadWorkflowBuilder = () => import("./screens/m15/WorkflowBuilder");
 const loadAgentBuilder = () => import("./screens/m15/AgentBuilder");
 const WorkflowList = lazyRoute(loadWorkflowList);
-const WorkflowEditor = lazyRoute(loadWorkflowEditor);
+const WorkflowPage = lazyRoute(loadWorkflowPage);
 const WorkflowBuilder = lazyRoute(loadWorkflowBuilder);
 // The connections sections and the trust policy (oaf-ui#13) load when first opened too: the initial
 // bundle sits close to its budget, and AI providers (the section most people open) stays in it.
@@ -112,7 +112,7 @@ const WorkflowBuildStart = lazyRoute(() => loadWorkflowBuilder().then((m) => ({ 
  * chunk took. They are lazy chunks, so the first-load budget is not touched; a failed fetch is left
  * for the route itself to retry.
  */
-export const PREFETCHED_ROUTES = [loadWorkflowList, loadWorkflowEditor, loadWorkflowBuilder, loadAgentBuilder];
+export const PREFETCHED_ROUTES = [loadWorkflowList, loadWorkflowPage, loadWorkflowBuilder, loadAgentBuilder];
 
 export function prefetchRoutes(loaders: readonly (() => Promise<unknown>)[] = PREFETCHED_ROUTES): void {
   for (const load of loaders) load().catch(() => undefined);
@@ -436,7 +436,7 @@ function SignedInPage({ path }: { path: string }) {
   const building = /^\/workflows\/build\/([^/]+)$/.exec(path);
   if (building) return <WorkflowBuilder key={building[1]} conversationId={decodeURIComponent(building[1])} />;
   const workflow = /^\/workflows\/([^/]+)$/.exec(path);
-  if (workflow) return <WorkflowEditor key={workflow[1]} workflowId={decodeURIComponent(workflow[1])} />;
+  if (workflow) return <WorkflowPage key={workflow[1]} workflowId={decodeURIComponent(workflow[1])} />;
   // Templates (oaf-ui#68): the ready-made workflows, and the form of one.
   if (path === "/templates" || path.startsWith("/templates/")) return <Templates path={path} />;
   // Runs (S37 narrows oaf-ui#9): the list, and one run.

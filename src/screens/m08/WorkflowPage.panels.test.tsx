@@ -2,35 +2,53 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * The mapping, samples and tests panels inside the workflow editor (oaf-ui#25): their writes keep the
- * draft in step with the server (a pending save goes first; a write that moves the revision is read
- * back), publish names the revision of what is on screen, and failures are shown where they happen.
+ * The mapping, samples and tests panels on the workflow page (oaf-ui#25, in the Edit tab since oaf-ui#114): their
+ * writes keep the draft in step with the server (a pending save goes first; a write that moves the revision is
+ * read back), Publish in the panel's head names the revision of what is on screen, and failures are shown where
+ * they happen.
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { LEAD_ROUTING, plantLeadRouting } from "../../api/fake.workflowSamples";
 import { renderSignedIn } from "../harness";
 import { EdgeMappingPanel } from "./EdgeMappingPanel";
 import { SamplesPanel } from "./SamplesPanel";
 import { TestsPanel } from "./TestsPanel";
-import WorkflowEditor from "./WorkflowEditor";
+import WorkflowPage from "./WorkflowPage";
 import type { Workflow } from "./workflows";
 
+afterEach(() => window.history.pushState(null, "", "/"));
 vi.setConfig({ testTimeout: 20_000 });
 
-const palette = () => screen.findByRole("navigation", { name: "Add a step" }, { timeout: 5_000 });
+type User = ReturnType<typeof userEvent.setup>;
+/** The draft is open for editing: its save state is in the panel's head. */
+const editing = () => screen.findByTestId("save-status", {}, { timeout: 5_000 });
+async function addStep(user: User, kind: string) {
+  await user.click(screen.getByTestId("add-step"));
+  await user.click(within(await screen.findByTestId("add-step-list")).getByRole("button", { name: `Add ${kind}` }));
+}
+/** Opens one of the Edit tab's parts (Tests, Settings…) from its root. */
+async function openPart(user: User, part: string) {
+  await user.click(within(await screen.findByTestId("edit-root", {}, { timeout: 5_000 })).getByRole("button", { name: new RegExp(`^${part}`) }));
+}
+/** Turns on "View as list", the canvas's keyboard and screen-reader twin. */
+async function asList(user: User, name: string) {
+  await user.click(screen.getByRole("switch", { name: "View as list" }));
+  return screen.findByRole("region", { name: `Outline of ${name}` });
+}
 
-test("a draft's page carries Test run and Publish above the canvas, not twice (OpenAgenticFramework#643)", async () => {
+test("a draft's page carries Publish once, in the panel's head, and not in its tests (OpenAgenticFramework#643)", async () => {
+  const user = userEvent.setup();
   const fake = new FakeApi();
   const wf = fake.workflows.draft("Intake", LEAD_ROUTING);
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} lockRenewMs={60_000} lockPollMs={60_000} />);
-  await palette();
-  const top = await screen.findByTestId("workflow-draft-actions");
-  expect(within(top).getByRole("button", { name: "Test run" })).toBeVisible();
-  expect(within(top).getByRole("button", { name: "Publish" })).toBeVisible();
-  const tests = screen.getByTestId("workflow-tests");
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} lockRenewMs={60_000} lockPollMs={60_000} />);
+  await editing();
+  expect(within(await screen.findByTestId("publish-with-tests")).getByRole("button", { name: "Publish" })).toBeVisible();
+  expect(screen.getAllByRole("button", { name: "Publish" })).toHaveLength(1);
+  await openPart(user, "Tests");
+  const tests = await screen.findByTestId("workflow-tests");
   expect(within(tests).queryByRole("button", { name: "Test run" })).toBeNull();
   expect(within(tests).queryByRole("button", { name: "Publish" })).toBeNull();
 });
@@ -46,11 +64,12 @@ test("Publish saves the pending change first and names the revision that save re
   const fake = new FakeApi();
   const wf = fake.workflows.draft("Intake", PUBLISHABLE);
   // A save delay far past the test: without the flush, the change would still be pending at publish.
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} lockRenewMs={60_000} lockPollMs={60_000} saveDelayMs={600_000} />);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} lockRenewMs={60_000} lockPollMs={60_000} saveDelayMs={600_000} />);
+  await editing();
   // A second trigger: a step with no problem, so Publish stays on (an unconnected step would turn it off).
-  await user.click(within(await palette()).getByRole("button", { name: "Add Manual start" }));
+  await addStep(user, "Manual start");
   await waitFor(() => expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "saving"));
-  await user.click(within(screen.getByTestId("workflow-draft-actions")).getByRole("button", { name: "Publish" }));
+  await user.click(within(screen.getByTestId("publish-with-tests")).getByRole("button", { name: "Publish" }));
   await waitFor(() => expect(fake.workflows.versions.get(wf.id)).toHaveLength(1));
   // The version holds the step added just before Publish, and publish named the saved revision.
   expect(fake.workflows.versions.get(wf.id)![0].frozen.nodes.map((n) => n.id)).toContain("manual");
@@ -65,17 +84,18 @@ test("a test made from a sample moves the revision, and the next draft save name
   const user = userEvent.setup();
   const fake = new FakeApi();
   const ids = plantLeadRouting(fake);
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={ids.leads} lockRenewMs={60_000} lockPollMs={60_000} saveDelayMs={5} />);
-  await palette();
-  await user.click(screen.getByRole("button", { name: "Show steps as a list" }));
-  await user.click(screen.getByRole("button", { name: "Open step intake" }));
-  const samples = await screen.findByTestId("samples-panel");
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={ids.leads} lockRenewMs={60_000} lockPollMs={60_000} saveDelayMs={5} />);
+  await editing();
+  const name = fake.workflows.row(ids.leads)!.name;
+  await user.click(within(await asList(user, name)).getByRole("button", { name: "Open step intake" }));
+  const samples = await within(await screen.findByTestId("edit-step")).findByTestId("samples-panel");
   await user.click((await within(samples).findAllByRole("button", { name: "Make a test" }))[0]);
   await within(samples).findByText(/Test ".*" added\./);
   const moved = fake.workflows.row(ids.leads)!.revision;
   // Read back after the write: the workflow was fetched again at the new revision.
   await waitFor(() => expect(fake.requestsTo(`/v1/workflows/${ids.leads}`, "GET").length).toBeGreaterThanOrEqual(2));
-  await user.click(within(await palette()).getByRole("button", { name: "Add Filter" }));
+  await addStep(user, "Filter");
+  await waitFor(() => expect(fake.requestsTo(`/v1/workflows/${ids.leads}`, "PATCH").length).toBeGreaterThanOrEqual(1));
   await waitFor(() => expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "saved"));
   const saves = fake.requestsTo(`/v1/workflows/${ids.leads}`, "PATCH");
   expect(saves.at(-1)?.headers.get("if-match")).toBe(`"${moved}"`);
@@ -139,7 +159,7 @@ test("a preview refused at a position marks it in the expression box", async () 
   expect(row).not.toHaveAttribute("data-broken");
 });
 
-test("the workflow's secrets list follows what the saved draft names, after the save and never before", async () => {
+test("the workflow's secrets list follows what the saved draft names, after the save", async () => {
   // Review round 2 (coordinator): the service reads the SAVED draft, so a list keyed on the local
   // graph refetched at the edit, read the old draft and then stayed stale after the save.
   const user = userEvent.setup();
@@ -153,14 +173,18 @@ test("the workflow's secrets list follows what the saved draft names, after the 
     ],
     edges: [{ from_node: "start", from_port: "main", to_node: "fetch", to_port: "main" }],
   });
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} lockRenewMs={60_000} lockPollMs={60_000} saveDelayMs={5} />);
-  await palette();
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} lockRenewMs={60_000} lockPollMs={60_000} saveDelayMs={5} />);
+  await editing();
+  // The list is with the workflow's settings, in Edit.
+  await openPart(user, "Settings");
   const section = await screen.findByRole("region", { name: "Secrets and connections it may use" });
   await waitFor(() => expect(within(section).getAllByRole("listitem").map((li) => li.textContent)).toEqual([expect.stringContaining("Weather API")]));
-  await user.click(screen.getByRole("button", { name: "Show steps as a list" }));
-  await user.click(within(screen.getByRole("region", { name: "Outline of Forecast" })).getByRole("button", { name: "Open step fetch" }));
-  await user.selectOptions(await screen.findByLabelText<HTMLSelectElement>("Connection"), "None");
+  await user.click(within(await asList(user, "Forecast")).getByRole("button", { name: "Open step fetch" }));
+  await user.selectOptions(await within(await screen.findByTestId("edit-step")).findByLabelText<HTMLSelectElement>("Connection"), "None");
   // Saved without the connection; then, and only from the saved draft, the list says it uses none.
   await waitFor(() => expect(fake.workflows.saves.get(wf.id)?.at(-1)?.nodes?.find((n) => n.id === "fetch")?.settings).not.toHaveProperty("connection_id"));
-  expect(await within(section).findByText("This workflow uses no secret or connection that you can see.")).toBeVisible();
+  await user.click(within(screen.getByTestId("edit-step")).getByRole("button", { name: "Back to Edit" }));
+  await openPart(user, "Settings");
+  const again = await screen.findByRole("region", { name: "Secrets and connections it may use" });
+  expect(await within(again).findByText("This workflow uses no secret or connection that you can see.")).toBeVisible();
 });

@@ -79,11 +79,18 @@ test("a person who may read and not edit the agent is told so and nothing change
   expect((await assignments(page))["Weather API"]).toHaveLength(1);
 });
 
+/** A workflow's connections are in Edit › Settings on its page (oaf-ui#114). */
+async function workflowConnections(page: Page) {
+  await page.getByRole("tab", { name: "Edit" }).click();
+  await page.getByTestId("edit-root").getByRole("button", { name: /^Settings/ }).click();
+  return page.getByRole("region", { name: "Secrets and connections it may use" });
+}
+
 test("a workflow's page says which secret it may use and links to it", async ({ page }) => {
   await visit(page, "/workflows");
   const known = await ids(page);
   await go(page, `/workflows/${known["Weekly digest"]}`);
-  const section = page.getByRole("region", { name: "Secrets and connections it may use" });
+  const section = await workflowConnections(page);
   await expect(section.getByRole("listitem")).toHaveText([/Weather API.*Not allowed/]);
   await section.getByRole("link", { name: "Open Weather API" }).click();
   await expect.poll(() => new URL(page.url()).pathname).toBe(`/connections/services/${known["Weather API"]}`);
@@ -95,7 +102,7 @@ test("a workflow's page says which secret it may use and links to it", async ({ 
   await expect.poll(() => new URL(page.url()).pathname).toBe("/connections/services");
 
   await go(page, `/workflows/${known["Morning report"]}`);
-  await expect(page.getByRole("region", { name: "Secrets and connections it may use" }).getByRole("listitem")).toHaveText([/Weather API.*Allowed/]);
+  await expect((await workflowConnections(page)).getByRole("listitem")).toHaveText([/Weather API.*Allowed/]);
 });
 
 test("an agent's page lists the secret once it may use it", async ({ page }) => {
@@ -153,7 +160,7 @@ for (const theme of ["light", "dark"] as const) {
     await settled(page);
     expect(await axe(page)).toEqual([]);
     await go(page, `/workflows/${known["Weekly digest"]}`);
-    await expect(page.getByRole("region", { name: "Secrets and connections it may use" }).getByRole("listitem")).toHaveCount(1);
+    await expect((await workflowConnections(page)).getByRole("listitem")).toHaveCount(1);
     await settled(page);
     expect(await axe(page)).toEqual([]);
   });

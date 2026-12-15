@@ -18,7 +18,7 @@
  *   than left to map `null`.
  */
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { CircleAlert, Plus, Trash2, X } from "lucide-react";
+import { ArrowLeft, CircleAlert, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -91,6 +91,7 @@ export function EdgeMappingPanel({
   onChange,
   onClose,
   previewDelayMs = PREVIEW_DEBOUNCE_MS,
+  back,
 }: {
   workflowId: string;
   graph: WorkflowGraph;
@@ -99,6 +100,8 @@ export function EdgeMappingPanel({
   onChange?(graph: WorkflowGraph): void;
   onClose(): void;
   previewDelayMs?: number;
+  /** A view of the workflow page's Edit tab: no box, and a back arrow named by this text instead of ×. */
+  back?: string;
 }) {
   const t = useT();
   const id = useId();
@@ -172,14 +175,25 @@ export function EdgeMappingPanel({
   const active = shown.find((r) => r.id === activeRow) ?? shown[0];
 
   return (
-    <section aria-labelledby={`${id}-title`} className="grid content-start gap-4 rounded-lg border border-border bg-surface p-4" data-testid="mapping-panel">
+    <section
+      aria-labelledby={`${id}-title`}
+      className={back ? "grid content-start gap-4" : "grid content-start gap-4 rounded-lg border border-border bg-surface p-4"}
+      data-testid="mapping-panel"
+    >
       <div className="flex items-start gap-2">
+        {back && (
+          <Button size="sm" variant="ghost" onClick={onClose} aria-label={back}>
+            <ArrowLeft aria-hidden />
+          </Button>
+        )}
         <h2 id={`${id}-title`} className="mr-auto min-w-0 text-base font-semibold wrap-anywhere">
           {t("workflows.mapping.title", { from: edge.from_node, from_port: portText(t, edge.from_port), to: edge.to_node, to_port: portText(t, edge.to_port) })}
         </h2>
-        <Button size="sm" variant="ghost" onClick={onClose} aria-label={t("workflows.mapping.close")}>
-          <X aria-hidden />
-        </Button>
+        {!back && (
+          <Button size="sm" variant="ghost" onClick={onClose} aria-label={t("workflows.mapping.close")}>
+            <X aria-hidden />
+          </Button>
+        )}
       </div>
       <p className="text-sm text-fg-muted">{t("workflows.mapping.intro")}</p>
 
