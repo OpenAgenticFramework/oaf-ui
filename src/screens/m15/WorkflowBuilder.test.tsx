@@ -11,7 +11,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
-import WorkflowBuilder, { WorkflowBuildStart, workflowOf } from "./WorkflowBuilder";
+import NewWorkflowDialog from "../m08/NewWorkflowDialog";
+import WorkflowBuilder, { workflowOf } from "./WorkflowBuilder";
 import type { WorkflowGraph } from "../../ds/canvas/graph";
 
 afterEach(() => window.history.pushState(null, "", "/"));
@@ -25,12 +26,17 @@ function builderFake(): FakeApi {
   return fake;
 }
 
-/** Starts a build from `sentence` and answers the conversation the start page opened. */
+/**
+ * Starts a build from `sentence` the way a person does now, in New workflow's "With the assistant"
+ * (oaf-ui#121; the start page is gone), and answers the conversation it opened.
+ */
 async function startBuild(fake: FakeApi, sentence: string): Promise<string> {
   const user = userEvent.setup();
-  const { unmount } = await renderSignedIn(fake, () => <WorkflowBuildStart />);
-  await user.type(await screen.findByLabelText("Describe the workflow in one sentence"), sentence);
-  await user.click(screen.getByRole("button", { name: "Start building" }));
+  const { unmount } = await renderSignedIn(fake, () => <NewWorkflowDialog onClose={() => {}} initialWay="assistant" />);
+  const dialog = await screen.findByRole("dialog");
+  await waitFor(() => expect(within(dialog).getByRole("radio", { name: "With the assistant" })).toBeChecked());
+  await user.type(within(dialog).getByRole("textbox", { name: /^Describe the workflow in one sentence/ }), sentence);
+  await user.click(within(dialog).getByRole("button", { name: "Start with the assistant" }));
   await waitFor(() => expect(window.location.pathname).toMatch(/^\/workflows\/build\/asc_/));
   unmount();
   return decodeURIComponent(window.location.pathname.split("/").at(-1)!);
@@ -53,13 +59,6 @@ const caughtUp = (fake: FakeApi) => waitFor(() => expect(screen.getByTestId("bui
  * By path, because no event on the stream names the operation (oaf-ui#57).
  */
 const shownPaths = () => lines().flatMap((l) => (l.dataset.paths ?? "").split(" ").filter(Boolean));
-
-test("the start page opens a build_workflow conversation and sends the sentence as its first message", async () => {
-  const fake = builderFake();
-  const id = await startBuild(fake, "Answer open support tickets.");
-  expect(fake.requestsTo("/v1/assistant/conversations", "POST").map((r) => r.body)).toEqual([{ mode: "build_workflow" }]);
-  expect(fake.requestsTo(`/v1/assistant/conversations/${id}/messages`, "POST").map((r) => r.body)).toEqual([{ text: "Answer open support tickets." }]);
-});
 
 test("a long turn stored only when it ends: the first message shows at once, and the reply lands on its own (oaf-ui#123)", async () => {
   const fake = builderFake();
@@ -99,17 +98,6 @@ test("the first message stays on top, above the steps stored before it (oaf-ui#1
   expect(await first()).toHaveTextContent("Answer open support tickets.");
   expect((await first()).dataset.role).toBe("user");
   expect(within(chat).getAllByText("Answer open support tickets.")).toHaveLength(1);
-});
-
-test("a workflow mode the service refuses is said in plain words, and what was typed stays", async () => {
-  const fake = new FakeApi();
-  fake.makeAssistantReady();
-  const user = userEvent.setup();
-  await renderSignedIn(fake, () => <WorkflowBuildStart />);
-  await user.type(await screen.findByLabelText("Describe the workflow in one sentence"), "Sort the inbox.");
-  await user.click(screen.getByRole("button", { name: "Start building" }));
-  expect(await screen.findByText("The assistant can't do that yet.")).toBeVisible();
-  expect(screen.getByLabelText("Describe the workflow in one sentence")).toHaveValue("Sort the inbox.");
 });
 
 test("every log line is one API call the assistant made, in order, and the run waits on the test request", async () => {

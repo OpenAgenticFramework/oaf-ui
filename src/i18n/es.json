@@ -2245,12 +2245,6 @@
     },
     "workflow_builder": {
       "title": "Construyendo un flujo de trabajo con el asistente",
-      "start_title": "Construye un flujo de trabajo con el asistente",
-      "start_body": "Di en una frase qué debe hacer el flujo de trabajo. El asistente lo construye en el lienzo mientras miras, y te pregunta antes de publicarlo.",
-      "describe": "Describe el flujo de trabajo en una frase",
-      "start": "Empezar a construir",
-      "starting": "Empezando…",
-      "not_allowed": "Tu rol no puede construir flujos de trabajo. Pide acceso de constructor a un administrador del espacio de trabajo.",
       "pane_chat": "Conversación",
       "pane_log": "Lo que está haciendo el asistente",
       "pane_main": "El flujo de trabajo",
@@ -2429,12 +2423,7 @@
     },
     "editor": {
       "back": "Todos los flujos de trabajo",
-      "actions": "Acciones del flujo de trabajo",
-      "edit": "Editar",
-      "lock_free": "Nadie está editando este flujo de trabajo ahora. Elige Editar para hacer cambios.",
       "another_member": "Otro miembro",
-      "view_only": "Puedes ver este flujo de trabajo, pero no cambiarlo.",
-      "open_hint": "Abre un paso en el lienzo o en la lista de pasos para ver su configuración.",
       "status_loading": "Cargando el borrador…",
       "status_saving": "Guardando…",
       "status_saved": "Todos los cambios guardados",
@@ -2443,7 +2432,6 @@
       "changes_discarded": "Ya no tienes el bloqueo de este flujo de trabajo, así que se descartaron tus cambios sin guardar. Ahora lo ves en modo de solo lectura."
     },
     "palette": {
-      "title": "Agregar un paso",
       "add": "Agregar {kind}"
     },
     "panel": {
