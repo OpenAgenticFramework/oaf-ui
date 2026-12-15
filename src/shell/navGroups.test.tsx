@@ -44,16 +44,39 @@ async function menu(): Promise<Record<string, string[]>> {
   return out;
 }
 
-test("an operator who is an admin sees Workspace, Admin and Server, each under its heading", async () => {
+test("an operator who is an admin sees Workspace, Admin and Operator, each under its heading", async () => {
   const fake = new FakeApi();
   fake.me = { ...fake.me, role: "owner", is_operator: true };
   await shell(fake, "/agents");
 
+  // oaf-ui#127: the server's pages are one entry; their sections are links on the page itself.
   expect(await menu()).toEqual({
     Workspace: ["Home", "Agents", "Workflows", "Runs", "Connections", "Templates"],
     Admin: ["People", "Settings"],
-    Server: ["Workspaces", "Users", "Platform health", "Telemetry", "Maintenance", "Run limits", "Trust policy", "Sign-up", "Email"],
+    Operator: ["Server"],
   });
+});
+
+test("Server opens Health and stays the current entry on every server section", async () => {
+  const items = navItems(false, true, true);
+  const server = items.find((item) => item.id === "server");
+  expect(server?.path).toBe("/operator/health");
+  for (const path of ["/operator/health", "/operator/maintenance", "/operator/run-limits", "/operator/users"]) {
+    expect(activeItem(items, path)?.id).toBe("server");
+  }
+  expect(activeItem(items, "/operators")?.id).not.toBe("server");
+  expect(activeItem(navItems(false, false, true), "/operator/health")).toBeUndefined();
+});
+
+test("on a server section the menu marks Server current", async () => {
+  const fake = new FakeApi();
+  fake.me = { ...fake.me, role: "owner", is_operator: true };
+  // A recent second factor, so no step-up dialog hides the page.
+  fake.stepUpDone = true;
+  await shell(fake, "/operator/maintenance");
+
+  const nav = (await screen.findAllByRole("navigation", { name: "Main" }))[0];
+  expect(await within(nav).findByRole("link", { name: "Server" })).toHaveAttribute("aria-current", "page");
 });
 
 test("somebody who is not an admin gets one list with no headings, Settings at its end and no People", async () => {

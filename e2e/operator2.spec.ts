@@ -35,7 +35,8 @@ async function visit(page: Page, query: string) {
 test("operator_sees_what_would_break_before_upgrade", async ({ page }) => {
   await visit(page, "&upgrade_check=failed&theme=light");
 
-  await expect(page.getByRole("heading", { name: "Maintenance", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Server", level: 1 })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Server sections" }).getByRole("link", { name: "Maintenance" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByText("Did not pass")).toBeVisible();
   const broken = page.getByRole("list", { name: "What would break" }).locator("li");
   await expect(broken).toHaveText([
@@ -52,7 +53,7 @@ test("operator_sees_what_would_break_before_upgrade", async ({ page }) => {
   // Nothing on this page starts, retries or rolls back anything — it is read-only. The isolation
   // check is run on Platform health, and only there (oaf-ui#109): this page links to it.
   await expect(page.locator("#main").getByRole("button")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Run it on Platform health" })).toHaveAttribute("href", "/operator/health");
+  await expect(page.getByRole("link", { name: "Run it on Health" })).toHaveAttribute("href", "/operator/health");
 });
 
 test("a passing check shows the upgrade command, and the entry is in the navigation", async ({ page }) => {
@@ -60,13 +61,13 @@ test("a passing check shows the upgrade command, and the entry is in the navigat
 
   await expect(page.getByText("Passed", { exact: true })).toBeVisible();
   await expect(page.getByText(/^oaf-admin upgrade --to 0\.3\.0 --out /)).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Maintenance" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Server" })).toHaveAttribute("aria-current", "page");
 });
 
-test("maintenance is not in the navigation of somebody who is not the operator", async ({ page }) => {
+test("Server is not in the navigation of somebody who is not the operator", async ({ page }) => {
   await page.goto(`${HARNESS}?screens&at=/`);
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Maintenance" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Server" })).toHaveCount(0);
 });
 
 test("somebody who is not the operator who opens the maintenance address gets Home, and nothing is read", async ({ page }) => {
@@ -74,7 +75,7 @@ test("somebody who is not the operator who opens the maintenance address gets Ho
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
   // What any path outside somebody's navigation gives (Buyers outside a publisher workspace): Home.
   await expect(page.getByRole("heading", { name: "Home", level: 1 })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Maintenance" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Server" })).toHaveCount(0);
   await expect(page.getByRole("dialog", { name: "Confirm it's you" })).toHaveCount(0);
   await expect(page.getByText("Did not pass")).toHaveCount(0);
   // The session reads did happen (so the list is live), and the upgrade check was never asked for.
@@ -88,8 +89,8 @@ test("operator_runs_the_isolation_check_and_reads_each_problem", async ({ page }
   // whose Docker, network or box image changed since. Nothing runs until the operator asks: it
   // starts containers. Maintenance leads there.
   await visit(page, "&runner=box_reached_host&theme=light");
-  await page.getByRole("link", { name: "Run it on Platform health" }).click();
-  await expect(page.getByRole("heading", { name: "Platform health", level: 1 })).toBeVisible();
+  await page.getByRole("link", { name: "Run it on Health" }).click();
+  await expect(page.getByRole("navigation", { name: "Server sections" }).getByRole("link", { name: "Health" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByText("This check has not run since you opened this page.")).toBeVisible();
   const calls = await page.evaluate(() => (window as unknown as { __oafRequests(): string[] }).__oafRequests());
   expect(calls.filter((c) => c.includes("/v1/setup/runner-check"))).toEqual([]);
@@ -142,14 +143,14 @@ function fact(page: Page, card: string, label: string) {
 test("operator_health_shows_runner_capacity_queue_and_failing_boxes", async ({ page }) => {
   await visitOperator(page, "/operator/health", "&theme=light");
 
-  await expect(page.getByRole("heading", { name: "Platform health", level: 1 })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Server sections" }).getByRole("link", { name: "Health" })).toHaveAttribute("aria-current", "page");
   await expect(fact(page, "Runners", "Box capacity")).toHaveText("8");
   await expect(fact(page, "Runners", "Boxes running")).toHaveText("3");
   await expect(fact(page, "Runners", "Failing boxes")).toHaveText("1");
   await expect(fact(page, "Run queue", "Runs waiting")).toHaveText("4");
   await expect(fact(page, "Run queue", "Oldest wait")).toHaveText("95 seconds");
   await expect(page.getByRole("list", { name: "Needs attention" })).toContainText("Some egress allowlist entries are reachable from every workspace.");
-  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Platform health" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Server" })).toHaveAttribute("aria-current", "page");
 });
 
 test("a health report nobody could fill reads Not reported, never zero", async ({ page }) => {
