@@ -17,9 +17,9 @@
  *   reach is used again on retry, so a second try leaves no empty one behind.
  * - **Blank**: `createWorkflow` with the name and the short description; the creator holds the new
  *   draft's edit lock. Lands on the workflow page, on Edit.
- * - **From a template**: the workflow templates, inline. The chosen one opens its own form at
- *   `/templates/<slug>` with the name filled in (oaf-ui#136, the user's decision): the same page as
- *   Templates' "Use", so a workflow is made from a template in one place, after its fields are seen.
+ * - **From a template**: the workflow templates, inline, and no name here. The chosen one opens its own
+ *   form at `/templates/<slug>` (oaf-ui#136, the user's decision), the same page as Templates' "Use",
+ *   which asks the name once, with its other fields: a workflow is made from a template in one place.
  *
  * An option this role may not use is disabled with its reason; the service decides either way. Errors
  * show inline; a missing name, sentence or template is a field error, and focus goes to it.
@@ -162,7 +162,7 @@ export default function NewWorkflowDialog({ onClose, initialWay }: NewWorkflowDi
   };
 
   /** Nothing is made here: the template's own form makes it. */
-  const templateForm = (chosen: Starter) => `${TEMPLATES_PATH}/${encodeURIComponent(chosen.slug)}?name=${encodeURIComponent(trimmed)}`;
+  const templateForm = (chosen: Starter) => `${TEMPLATES_PATH}/${encodeURIComponent(chosen.slug)}`;
 
   const submit = async () => {
     if (busy) return;
@@ -171,7 +171,7 @@ export default function NewWorkflowDialog({ onClose, initialWay }: NewWorkflowDi
       sentenceRef.current?.focus();
       return;
     }
-    if (!assistant && trimmed === "") {
+    if (way === "blank" && trimmed === "") {
       setMissing("name");
       nameRef.current?.focus();
       return;
@@ -280,30 +280,32 @@ export default function NewWorkflowDialog({ onClose, initialWay }: NewWorkflowDi
           )}
         </Field>
       )}
-      <Field
-        label={t("workflows.new_workflow.name")}
-        mark={t(assistant ? "workflows.new_workflow.optional" : "workflows.new_workflow.required")}
-        error={missing === "name" ? t("workflows.new_workflow.name_missing") : undefined}
-        description={nameHint}
-      >
-        {(p) => (
-          <Input
-            {...p}
-            ref={nameRef}
-            required={!assistant}
-            aria-required={!assistant}
-            autoFocus={!assistant}
-            autoComplete="off"
-            maxLength={NAME_MAX}
-            placeholder={t("workflows.new_workflow.name_placeholder")}
-            value={name}
-            onChange={(e) => {
-              setName(e.target.value);
-              if (missing === "name" && e.target.value.trim() !== "") setMissing(null);
-            }}
-          />
-        )}
-      </Field>
+      {way !== "template" && (
+        <Field
+          label={t("workflows.new_workflow.name")}
+          mark={t(assistant ? "workflows.new_workflow.optional" : "workflows.new_workflow.required")}
+          error={missing === "name" ? t("workflows.new_workflow.name_missing") : undefined}
+          description={nameHint}
+        >
+          {(p) => (
+            <Input
+              {...p}
+              ref={nameRef}
+              required={!assistant}
+              aria-required={!assistant}
+              autoFocus={!assistant}
+              autoComplete="off"
+              maxLength={NAME_MAX}
+              placeholder={t("workflows.new_workflow.name_placeholder")}
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (missing === "name" && e.target.value.trim() !== "") setMissing(null);
+              }}
+            />
+          )}
+        </Field>
+      )}
       {way === "blank" && (
         <Field
           label={t("workflows.new_workflow.description")}

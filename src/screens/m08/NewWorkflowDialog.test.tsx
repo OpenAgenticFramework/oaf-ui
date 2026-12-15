@@ -122,20 +122,21 @@ test("Blank needs a name, creates the draft with its description, holds its lock
   expect(fake.workflows.locks.get(id)?.holder).toBe(fake.me.user_id);
 });
 
-test("From a template lists only workflow templates and goes to the chosen one's form with the name filled in", async () => {
+test("From a template asks no name: it lists only workflow templates and goes to the chosen one's form", async () => {
   const fake = new FakeApi();
   const { dialog, user } = await open(fake, { initialWay: "template" });
-  await user.type(nameBox(dialog), "Morning issue");
+  // The template's form asks the name, once.
+  expect(within(dialog).queryByRole("textbox", { name: /^Name/ })).toBeNull();
   const templates = within(dialog).getByRole("group", { name: "Template" });
   await user.click(within(dialog).getByRole("button", { name: "Continue to the template" }));
   expect(templates).toHaveAccessibleDescription("Choose a template.");
   await user.click(await within(templates).findByRole("radio", { name: "Newsletter" }));
   // An agent template belongs to New agent.
   expect(within(templates).queryByRole("radio", { name: "Answers from my documents" })).toBeNull();
-  expect(within(dialog).getByText(/Its form opens next, with the name filled in/)).toBeVisible();
+  expect(within(dialog).getByText(/Its form opens next and asks for the name/)).toBeVisible();
   await user.click(within(dialog).getByRole("button", { name: "Continue to the template" }));
   expect(window.location.pathname).toBe("/templates/newsletter");
-  expect(new URLSearchParams(window.location.search).get("name")).toBe("Morning issue");
+  expect(window.location.search).toBe("");
   expect(fake.requestsTo("/v1/starters/newsletter/use", "POST")).toEqual([]);
 });
 
@@ -144,11 +145,9 @@ test("a workflow template that asks only for its name still lands on its form: n
   const [newsletter] = fake.starters.items;
   fake.starters.items = [{ ...newsletter, slug: "digest", fields: newsletter.fields.filter((f) => f.name === "name") }];
   const { dialog, user } = await open(fake, { initialWay: "template" });
-  await user.type(nameBox(dialog), "Digest");
   await user.click(await within(dialog).findByRole("radio", { name: "Newsletter" }));
   await user.click(within(dialog).getByRole("button", { name: "Continue to the template" }));
   expect(window.location.pathname).toBe("/templates/digest");
-  expect(new URLSearchParams(window.location.search).get("name")).toBe("Digest");
   expect(fake.requestsTo("/v1/starters/digest/use", "POST")).toEqual([]);
   expect(fake.workflows.rows).toHaveLength(0);
 });

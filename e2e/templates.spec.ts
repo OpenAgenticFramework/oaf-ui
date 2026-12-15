@@ -59,18 +59,18 @@ test("a workflow template opens its own form, and Cancel goes back to the list",
   await expect(card(page, "Newsletter")).toBeVisible();
 });
 
-test("New workflow's From a template lands on the template's form with the name, and makes nothing yet", async ({ page }) => {
+test("New workflow's From a template asks no name and lands on the template's form, which asks it once", async ({ page }) => {
   await visit(page, "/workflows", "&theme=light");
   await main(page).getByRole("button", { name: "New workflow" }).click();
   const dialog = newWorkflowDialog(page);
   await dialog.getByRole("radio", { name: "From a template" }).check();
-  await dialog.getByRole("textbox", { name: /^Name/ }).fill("Weekly digest");
+  await expect(dialog.getByRole("textbox", { name: /^Name/ })).toHaveCount(0);
   await dialog.getByRole("group", { name: "Template" }).getByRole("radio", { name: "Lead finder" }).check();
   await dialog.getByRole("button", { name: "Continue to the template" }).click();
-  await expect(page).toHaveURL(/\/templates\/lead-finder\?name=Weekly%20digest$/);
+  await expect(page).toHaveURL(/\/templates\/lead-finder$/);
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1, name: "Lead finder" })).toBeVisible();
-  await expect(main(page).getByRole("textbox", { name: /^Name/ })).toHaveValue("Weekly digest");
+  await expect(main(page).getByRole("textbox", { name: /^Name/ })).toHaveValue("Lead finder");
 });
 
 for (const theme of ["light", "dark"] as const) {
