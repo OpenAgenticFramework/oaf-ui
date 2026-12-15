@@ -40,7 +40,7 @@ const PAGES = [
   { path: "/connections", seed: "", ready: "role=heading[name='No AI providers yet']", max: 1040 },
   { path: "/connections", seed: "&providers", ready: "role=list[name='AI providers']", max: 1040 },
   { path: "/templates", seed: "", ready: "role=heading[name='Newsletter']", max: 1040 },
-  { path: "/templates/newsletter", seed: "", ready: "role=textbox[name='RSS feeds']", max: 640 },
+  { path: "/templates/newsletter", seed: "", ready: "role=textbox[name=/^RSS feeds/]", max: 640 },
   { path: "/buyers", seed: "&publisher=1", ready: "role=heading[name='No buyers yet']", max: 760 },
   // Settings' frame is the list width, its side list beside the section (oaf-ui#135); a form section keeps
   // to 760 inside it (settings.spec.ts).

@@ -19,7 +19,8 @@
  * - **Blank**: `createAgent` with the name; the service gives a new draft the workspace's default model
  *   (`new_agent_model`, else the assistant's). A description is written as its purpose, with the ETag
  *   the create answered (the creator holds the draft's edit lock). Lands on the agent page, on Edit.
- * - **From a template**: the templates, inline. One that makes an agent and asks only for its name is
+ * - **From a template**: the agent templates, inline (a workflow template belongs to New workflow, as
+ *   in mockup `new-agent.html`). One that asks only for its name is
  *   made here (`useStarter`) and lands on that agent; any other opens its form at `/templates/<slug>`
  *   with the name filled in.
  * - **Copy an agent**: any agent this person can read, drafts included (`copyAgent` copies the draft's
@@ -74,12 +75,14 @@ export interface NewAgentDialogProps {
   initialWay?: StartWay;
   /** Opened from Home's suggestion: starting the assistant clears it, as the builder's chat does. */
   fromSuggestion?: boolean;
+  /** The template checked at first (its slug), with `initialWay="template"`: Templates' "Use" on an agent template. */
+  initialTemplate?: string;
 }
 
 /** Where the new draft opens: its page, on Edit. */
 const agentPage = (id: string) => `/agents/${encodeURIComponent(id)}?tab=edit`;
 
-export default function NewAgentDialog({ onClose, initialName = "", initialDescription = "", initialWay, fromSuggestion = false }: NewAgentDialogProps) {
+export default function NewAgentDialog({ onClose, initialName = "", initialDescription = "", initialWay, fromSuggestion = false, initialTemplate }: NewAgentDialogProps) {
   const t = useT();
   const { i18n } = useTranslation();
   const client = useApi();
@@ -132,7 +135,11 @@ export default function NewAgentDialog({ onClose, initialName = "", initialDescr
   // The model defaults arrive after the first render: a choice the person did not make follows them.
   const [touched, setTouched] = useState(false);
   const way: StartWay = !touched && why[picked] !== null ? firstWay : picked;
-  const [starter, setStarter] = useState<Starter | null>(null);
+  // Opened on one template: it is checked once the list is read, until the person chooses another.
+  const offered = useQuery({ ...startersQuery(client), enabled: initialTemplate !== undefined });
+  const preset = initialTemplate === undefined ? undefined : offered.data?.find((s) => s.slug === initialTemplate);
+  const [chosenStarter, setStarter] = useState<Starter | null>(null);
+  const starter = chosenStarter ?? preset ?? null;
   const [source, setSource] = useState<{ id: string; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
@@ -413,16 +420,24 @@ function TemplateChoice({
   const t = useT();
   const { i18n } = useTranslation();
   const starters = useQuery(startersQuery(useApi()));
+  // Only the templates that make an agent: a workflow template belongs to New workflow.
+  const agents = starters.data?.filter((s) => s.kind === "agent");
   const ids = useId();
+  // A template checked when the modal opened (Templates' "Use") is scrolled into the list's view.
+  const list = useRef<HTMLDivElement>(null);
+  const shown = starters.data !== undefined;
+  useEffect(() => {
+    if (shown) list.current?.querySelector("input:checked")?.closest("label")?.scrollIntoView?.({ block: "nearest" });
+  }, [shown, chosen?.slug]);
   return (
     <fieldset ref={fieldsetRef} className="grid gap-2" aria-describedby={missing ? `${ids}-err` : undefined}>
       <legend className="mb-1.5 text-sm font-medium text-fg">{t("agents.new_agent.templates")}</legend>
       {starters.isError && <ApiErrorMessage error={asErrorBody(starters.error)} />}
       {starters.isPending && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
-      {starters.data?.length === 0 && <p className="text-sm text-fg-muted">{t("agents.new_agent.no_templates")}</p>}
-      {starters.data && starters.data.length > 0 && (
-        <div className="grid max-h-56 gap-2 overflow-y-auto sm:grid-cols-2">
-          {starters.data.map((s) => (
+      {agents?.length === 0 && <p className="text-sm text-fg-muted">{t("agents.new_agent.no_templates")}</p>}
+      {agents && agents.length > 0 && (
+        <div ref={list} className="grid max-h-56 gap-2 overflow-y-auto sm:grid-cols-2">
+          {agents.map((s) => (
             <ChoiceCard
               key={s.slug}
               name={`${ids}-template`}

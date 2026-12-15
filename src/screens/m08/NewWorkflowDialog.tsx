@@ -17,9 +17,9 @@
  *   reach is used again on retry, so a second try leaves no empty one behind.
  * - **Blank**: `createWorkflow` with the name and the short description; the creator holds the new
  *   draft's edit lock. Lands on the workflow page, on Edit.
- * - **From a template**: the workflow templates, inline. One that asks only for its name is made here
- *   (`useStarter`) and lands on that workflow; any other opens its form at `/templates/<slug>` with the
- *   name filled in.
+ * - **From a template**: the workflow templates, inline, and no name here. The chosen one opens its own
+ *   form at `/templates/<slug>` (oaf-ui#136, the user's decision), the same page as Templates' "Use",
+ *   which asks the name once, with its other fields: a workflow is made from a template in one place.
  *
  * An option this role may not use is disabled with its reason; the service decides either way. Errors
  * show inline; a missing name, sentence or template is a field error, and focus goes to it.
@@ -43,7 +43,7 @@ import { navigate } from "../../shell/router";
 import { MODEL_DEFAULTS_KEY } from "../m04/modelOptions";
 import { ASSISTANT_CONVERSE, BUILD_WORKFLOW_PATH, rememberUnstored } from "../m15/assistant";
 import { BuildWithoutAskingStart, switchOnBeforeFirstMessage } from "../m15/buildWithoutAsking";
-import { firstDraft, isComplete, local, startersQuery, TEMPLATES_PATH, useMayUse, valuesOf, type Starter } from "../starters/starters";
+import { local, startersQuery, TEMPLATES_PATH, useMayUse, type Starter } from "../starters/starters";
 
 addCatalogue(words);
 
@@ -65,7 +65,6 @@ const workflowPage = (id: string) => `/workflows/${encodeURIComponent(id)}?tab=e
 
 export default function NewWorkflowDialog({ onClose, initialWay }: NewWorkflowDialogProps) {
   const t = useT();
-  const { i18n } = useTranslation();
   const client = useApi();
   const queryClient = useQueryClient();
   const actions = useMyActions();
@@ -131,7 +130,6 @@ export default function NewWorkflowDialog({ onClose, initialWay }: NewWorkflowDi
 
   const trimmed = name.trim();
   const assistant = way === "assistant";
-  const formFirst = way === "template" && starter !== null && !makesHere(starter, trimmed, i18n.language);
 
   const close = () => {
     if (!busy) onClose();
@@ -163,18 +161,8 @@ export default function NewWorkflowDialog({ onClose, initialWay }: NewWorkflowDi
     return workflowPage(data.id);
   };
 
-  const fromTemplate = async (chosen: Starter) => {
-    if (!makesHere(chosen, trimmed, i18n.language)) return `${TEMPLATES_PATH}/${encodeURIComponent(chosen.slug)}?name=${encodeURIComponent(trimmed)}`;
-    const draft = { ...firstDraft(chosen, i18n.language), name: trimmed };
-    const { data, error: refused } = await client.POST("/v1/starters/{slug}/use", {
-      params: { path: { slug: chosen.slug } },
-      body: { values: valuesOf(chosen, draft) },
-      headers: { "Accept-Language": i18n.language },
-    });
-    if (!data) throw refused;
-    void queryClient.invalidateQueries({ queryKey: ["agents"] });
-    return data.workflow_id ? workflowPage(data.workflow_id) : `/agents/${encodeURIComponent(data.agent_ids[0])}`;
-  };
+  /** Nothing is made here: the template's own form makes it. */
+  const templateForm = (chosen: Starter) => `${TEMPLATES_PATH}/${encodeURIComponent(chosen.slug)}`;
 
   const submit = async () => {
     if (busy) return;
@@ -183,7 +171,7 @@ export default function NewWorkflowDialog({ onClose, initialWay }: NewWorkflowDi
       sentenceRef.current?.focus();
       return;
     }
-    if (!assistant && trimmed === "") {
+    if (way === "blank" && trimmed === "") {
       setMissing("name");
       nameRef.current?.focus();
       return;
@@ -197,8 +185,8 @@ export default function NewWorkflowDialog({ onClose, initialWay }: NewWorkflowDi
     setBusy(true);
     setError(null);
     try {
-      const next = assistant ? await startAssistant() : way === "blank" ? await createBlank() : await fromTemplate(starter!);
-      void queryClient.invalidateQueries({ queryKey: ["workflows"] });
+      const next = assistant ? await startAssistant() : way === "blank" ? await createBlank() : templateForm(starter!);
+      if (way !== "template") void queryClient.invalidateQueries({ queryKey: ["workflows"] });
       done.current = true;
       onClose();
       navigate(next);
@@ -216,9 +204,7 @@ export default function NewWorkflowDialog({ onClose, initialWay }: NewWorkflowDi
           ? "workflows.new_workflow.submit_assistant"
           : way === "blank"
             ? "workflows.new_workflow.submit_blank"
-            : formFirst
-              ? "workflows.new_workflow.submit_template_form"
-              : "workflows.new_workflow.submit_template",
+            : "workflows.new_workflow.submit_template_form",
       );
   const SubmitIcon = assistant ? Bot : way === "blank" ? FilePlus2 : LayoutTemplate;
   const nearLimit = name.length >= COUNT_FROM;
@@ -294,30 +280,32 @@ export default function NewWorkflowDialog({ onClose, initialWay }: NewWorkflowDi
           )}
         </Field>
       )}
-      <Field
-        label={t("workflows.new_workflow.name")}
-        mark={t(assistant ? "workflows.new_workflow.optional" : "workflows.new_workflow.required")}
-        error={missing === "name" ? t("workflows.new_workflow.name_missing") : undefined}
-        description={nameHint}
-      >
-        {(p) => (
-          <Input
-            {...p}
-            ref={nameRef}
-            required={!assistant}
-            aria-required={!assistant}
-            autoFocus={!assistant}
-            autoComplete="off"
-            maxLength={NAME_MAX}
-            placeholder={t("workflows.new_workflow.name_placeholder")}
-            value={name}
-            onChange={(e) => {
-              setName(e.target.value);
-              if (missing === "name" && e.target.value.trim() !== "") setMissing(null);
-            }}
-          />
-        )}
-      </Field>
+      {way !== "template" && (
+        <Field
+          label={t("workflows.new_workflow.name")}
+          mark={t(assistant ? "workflows.new_workflow.optional" : "workflows.new_workflow.required")}
+          error={missing === "name" ? t("workflows.new_workflow.name_missing") : undefined}
+          description={nameHint}
+        >
+          {(p) => (
+            <Input
+              {...p}
+              ref={nameRef}
+              required={!assistant}
+              aria-required={!assistant}
+              autoFocus={!assistant}
+              autoComplete="off"
+              maxLength={NAME_MAX}
+              placeholder={t("workflows.new_workflow.name_placeholder")}
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (missing === "name" && e.target.value.trim() !== "") setMissing(null);
+              }}
+            />
+          )}
+        </Field>
+      )}
       {way === "blank" && (
         <Field
           label={t("workflows.new_workflow.description")}
@@ -333,7 +321,6 @@ export default function NewWorkflowDialog({ onClose, initialWay }: NewWorkflowDi
           chosen={starter}
           disabled={busy}
           missing={missing === "template"}
-          formFirst={formFirst}
           onChoose={(s) => {
             setStarter(s);
             setMissing(null);
@@ -350,26 +337,17 @@ export default function NewWorkflowDialog({ onClose, initialWay }: NewWorkflowDi
   );
 }
 
-/** A workflow template is made here when it needs nothing but the name. */
-function makesHere(starter: Starter, name: string, language: string): boolean {
-  return isComplete(starter, { ...firstDraft(starter, language), name });
-}
-
-
-
 function TemplateChoice({
   fieldsetRef,
   chosen,
   disabled,
   missing,
-  formFirst,
   onChoose,
 }: {
   fieldsetRef: Ref<HTMLFieldSetElement>;
   chosen: Starter | null;
   disabled: boolean;
   missing: boolean;
-  formFirst: boolean;
   onChoose(starter: Starter): void;
 }) {
   const t = useT();
@@ -404,7 +382,7 @@ function TemplateChoice({
           {t("workflows.new_workflow.template_missing")}
         </p>
       )}
-      {formFirst && <p className="text-sm text-fg-muted">{t("workflows.new_workflow.template_form")}</p>}
+      {chosen && <p className="text-sm text-fg-muted">{t("workflows.new_workflow.template_form")}</p>}
     </fieldset>
   );
 }
