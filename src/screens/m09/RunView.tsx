@@ -385,7 +385,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
         <RunDetails run={run} events={events} />
         {run.definition.kind === "agent" && <UsageTotals runId={runId} events={events} over={isRunOver(run)} pollMs={pollMs} />}
         <RunArtifacts runId={runId} over={isRunOver(run)} status={run.status} pollMs={pollMs} sectionId={`${detailsId}-files`} />
-        <Disclosure bare technical data-testid="run-timeline" summary={t("run_page.details.timeline")}>
+        <Disclosure bare technical data-testid="run-timeline" summary={<span className="text-ui">{t("run_page.details.timeline")}</span>}>
           {timeline}
         </Disclosure>
       </Disclosure>
