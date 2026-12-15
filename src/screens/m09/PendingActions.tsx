@@ -251,10 +251,12 @@ export default function PendingActions() {
   const open = usePendingList("open", undefined);
   const items = list.data?.items;
   const openCount = open.data?.items.length;
+  // Nothing waits at all: the page is its empty state, as drawn, with no count, intro or filter.
+  const nothingWaits = status === "open" && openCount === 0 && !pager.hasPrevious;
   const countText =
-    openCount === undefined ? undefined : open.data?.next_cursor ? t("runs.pending.waiting_count_more", { count: openCount }) : t("runs.pending.waiting_count", { count: openCount });
+    openCount === undefined || openCount === 0 ? undefined : open.data?.next_cursor ? t("runs.pending.waiting_count_more", { count: openCount }) : t("runs.pending.waiting_count", { count: openCount });
   const openLabel =
-    openCount === undefined ? t("runs.pending.status.open") : t(open.data?.next_cursor ? "runs.pending.link_count_more" : "runs.pending.link_count", { count: openCount });
+    openCount === undefined || openCount === 0 ? t("runs.pending.status.open") : t(open.data?.next_cursor ? "runs.pending.link_count_more" : "runs.pending.link_count", { count: openCount });
 
   return (
     <Page width="content" className="gap-6">
@@ -270,18 +272,20 @@ export default function PendingActions() {
         <h2 id="pending-list-title" className="sr-only text-fg">
           {t("runs.pending.requests")}
         </h2>
-        <p className="text-sm text-fg-muted">{t("runs.pending.intro")}</p>
-        <Segmented
-          label={t("runs.pending.filter")}
-          className="w-fit"
-          value={status}
-          onValueChange={setStatus}
-          options={[
-            { value: "open", label: openLabel },
-            { value: ALL, label: t("runs.pending.filter_all") },
-          ]}
-          data-testid="pending-filter"
-        />
+        {!nothingWaits && <p className="text-sm text-fg-muted">{t("runs.pending.intro")}</p>}
+        {!nothingWaits && (
+          <Segmented
+            label={t("runs.pending.filter")}
+            className="w-fit"
+            value={status}
+            onValueChange={setStatus}
+            options={[
+              { value: "open", label: openLabel },
+              { value: ALL, label: t("runs.pending.filter_all") },
+            ]}
+            data-testid="pending-filter"
+          />
+        )}
         {list.isError && <ApiErrorBanner error={asErrorBody(list.error)} onRetry={() => void list.refetch()} />}
         {items && items.length === 0 && !pager.hasPrevious ? (
           <section className="flex w-full flex-col items-center gap-3 rounded-lg border border-dashed border-border-strong bg-surface p-8 text-center" aria-labelledby="pending-empty-title">

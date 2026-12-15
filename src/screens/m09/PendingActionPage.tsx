@@ -69,7 +69,6 @@ function Request({ action, back }: { action: PendingAction; back: ReactNode }) {
   const t = useT();
   const me = useMe();
   const subjectOf = useActionSubject();
-  const nameOf = usePersonName();
   const queryClient = useQueryClient();
   const run = useHeldRun(action.run_id);
   const what = useWhatRan(run.data);
@@ -88,13 +87,21 @@ function Request({ action, back }: { action: PendingAction; back: ReactNode }) {
   };
   const { decide, busy, error } = useAnswer(action, (next) => answered(next, next.status === "approved" ? "approved" : "rejected"));
 
+  // Below 600 px the two answers sit under the title and its meta, each half the width (the mockup's
+  // phone layout); from 600 px they sit at the header's end.
   const actions = answerable && (
-    <div className="flex flex-wrap gap-2" role="group" aria-label={t("runs.pending.answered")}>
-      <Button variant="secondary" onClick={() => void decide("reject", comment)} disabled={busy !== null} aria-busy={busy === "reject" || undefined}>
+    <div className="flex w-full gap-2 tablet:w-auto" role="group" aria-label={t("runs.pending.answered")}>
+      <Button
+        className="flex-1 tablet:flex-none"
+        variant="secondary"
+        onClick={() => void decide("reject", comment)}
+        disabled={busy !== null}
+        aria-busy={busy === "reject" || undefined}
+      >
         <X aria-hidden />
         {t("runs.pending.reject")}
       </Button>
-      <Button onClick={() => void decide("approve", comment)} disabled={busy !== null} aria-busy={busy === "approve" || undefined}>
+      <Button className="flex-1 tablet:flex-none" onClick={() => void decide("approve", comment)} disabled={busy !== null} aria-busy={busy === "approve" || undefined}>
         <Check aria-hidden />
         {t("runs.pending.approve")}
       </Button>
@@ -105,55 +112,71 @@ function Request({ action, back }: { action: PendingAction; back: ReactNode }) {
     <Page width="content" className="gap-6">
       <div className="grid gap-2">
         {back}
-        <PageHeader title={subjectOf(action)} action={actions || undefined}>
-          <PendingStatusBadge status={action.status} />
-        </PageHeader>
-        <p className="text-sm text-fg-muted" data-testid="pending-meta">
-          {t(`runs.pending.kind.${action.kind}`)}
-          {what && (
-            <>
-              {" · "}
-              {what.href ? (
-                <Link href={what.href} className="text-fg-muted underline underline-offset-4 hover:text-fg" data-testid="pending-what">
-                  {what.name}
-                </Link>
-              ) : (
-                <span data-testid="pending-what">{what.name}</span>
-              )}
-            </>
-          )}
-          {" · "}
-          <span data-testid="pending-creator">{t("runs.pending.asked_by", { who: askedByText(action, me, t, nameOf) })}</span>
-        </p>
+        <div className="flex flex-wrap items-start gap-3">
+          <div className="grid min-w-0 flex-[1_1_20rem] gap-1">
+            <PageHeader title={subjectOf(action)}>
+              <PendingStatusBadge status={action.status} />
+            </PageHeader>
+            <PendingMeta action={action} what={what} />
+          </div>
+          {actions}
+        </div>
       </div>
 
       {own && open && <OwnBanner />}
       {error && <ApiErrorMessage error={error} />}
-      {open ? (
-        action.deadline && <DeadlineLine action={action} />
-      ) : (
-        <AnsweredLine action={action} done={done} />
-      )}
+      {open ? action.deadline && <DeadlineLine action={action} /> : <AnsweredLine action={action} done={done} />}
       {answerable && <CommentDisclosure value={comment} onChange={setComment} disabled={busy !== null} />}
 
-      <section className="grid gap-3" aria-labelledby="pending-asked-title">
-        <h2 id="pending-asked-title" className="text-lg font-semibold text-fg">
-          {t("runs.pending.description")}
-        </h2>
-        {action.description && <p className="text-sm whitespace-pre-wrap text-fg">{action.description}</p>}
-        {action.change_diff && <ChangeDiff diff={action.change_diff} level={3} />}
-        {open && action.kind === "form" && !connection && (
-          <FormAnswer action={action} disabled={own} onAnswered={(next) => answered(next, "submitted")} />
-        )}
-        {open && connection && (
-          <Suspense>
-            <InlineConnectionSetup action={action} />
-          </Suspense>
-        )}
-      </section>
+      {/* Left out when the request says nothing more than its title and has nothing to fill in. */}
+      {(action.description || action.change_diff || (open && (action.kind === "form" || connection))) && (
+        <section className="grid gap-3" aria-labelledby="pending-asked-title">
+          <h2 id="pending-asked-title" className="text-lg font-semibold text-fg">
+            {t("runs.pending.description")}
+          </h2>
+          {action.description && <p className="text-sm whitespace-pre-wrap text-fg">{action.description}</p>}
+          {action.change_diff && <ChangeDiff diff={action.change_diff} level={3} />}
+          {open && action.kind === "form" && !connection && <FormAnswer action={action} disabled={own} onAnswered={(next) => answered(next, "submitted")} />}
+          {open && connection && (
+            <Suspense>
+              <InlineConnectionSetup action={action} />
+            </Suspense>
+          )}
+        </section>
+      )}
 
       {action.run_id && <HeldRun runId={action.run_id} open={open} name={what?.name} />}
     </Page>
+  );
+}
+
+/** "Workflow approval · Weekly newsletter · Asked by its run": the kind, what waits on it, who asked. */
+function PendingMeta({ action, what }: { action: PendingAction; what: { name: string; href: string | null } | null }) {
+  const t = useT();
+  const me = useMe();
+  const nameOf = usePersonName();
+  return (
+    <p className="text-sm text-fg-muted" data-testid="pending-meta">
+      {t(`runs.pending.kind.${action.kind}`)}
+      {what && (
+        <>
+          {" · "}
+          {what.href ? (
+            <Link href={what.href} className="text-fg-muted underline underline-offset-4 hover:text-fg" data-testid="pending-what">
+              {what.name}
+            </Link>
+          ) : (
+            <span data-testid="pending-what">{what.name}</span>
+          )}
+        </>
+      )}
+      {" · "}
+      <span data-testid="pending-creator">
+        {t("runs.pending.asked_by", {
+          who: askedByText(action, me, t, nameOf),
+        })}
+      </span>
+    </p>
   );
 }
 
@@ -161,11 +184,18 @@ function Request({ action, back }: { action: PendingAction; back: ReactNode }) {
 function DeadlineLine({ action }: { action: PendingAction }) {
   const t = useT();
   const { i18n } = useTranslation();
-  const when = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(new Date(action.deadline!));
+  const when = new Intl.DateTimeFormat(i18n.language, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(action.deadline!));
   return (
     <p className="flex items-start gap-2 text-sm text-fg" data-testid="pending-deadline">
       <Clock aria-hidden className="mt-0.5 size-4 shrink-0 text-fg-muted" />
-      <span>{t(`runs.pending.deadline_line.${action.deadline_outcome ?? "none"}`, { when })}</span>
+      <span>
+        {t(`runs.pending.deadline_line.${action.deadline_outcome ?? "none"}`, {
+          when,
+        })}
+      </span>
     </p>
   );
 }
@@ -178,7 +208,12 @@ function AnsweredLine({ action, done }: { action: PendingAction; done: Done | nu
   const { i18n } = useTranslation();
   const line = answeredLine(action, me, t, nameOf);
   const { icon: Icon } = ANSWERED_BADGE[action.status as Exclude<PendingAction["status"], "open">];
-  const at = action.answered_at && new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(new Date(action.answered_at));
+  const at =
+    action.answered_at &&
+    new Intl.DateTimeFormat(i18n.language, {
+      dateStyle: "medium",
+      timeStyle: "short",
+    }).format(new Date(action.answered_at));
   return (
     <div className="grid gap-1.5" data-testid="pending-answer">
       <div className="flex items-start gap-2 text-sm text-fg">
