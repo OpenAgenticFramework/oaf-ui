@@ -54,8 +54,8 @@ test("runs_list_names_the_agent_and_filters", async ({ page }) => {
   await visit(page, "/runs", "&theme=light");
   const table = page.getByRole("table", { name: "Runs" });
   await expect(table.getByTestId("run-agent")).toHaveText(["Support bot"]);
-  await page.getByRole("combobox", { name: "Status" }).click();
-  await page.getByRole("option", { name: "Failed", exact: true }).click();
+  await page.getByRole("button", { name: "Status: Any status" }).click();
+  await page.getByRole("menuitemradio", { name: "Failed", exact: true }).click();
   await expect(page.getByRole("heading", { name: "No runs match" })).toBeVisible();
 });
 
