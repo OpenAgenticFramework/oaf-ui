@@ -70,6 +70,13 @@ export interface ConnectionsHost {
   userId(): string;
   /** The agent or workflow, or `null` when the viewer may not read it (or there is none). */
   target(kind: "agent" | "workflow", id: string): FakeTarget | null;
+  /**
+   * Every agent and workflow of the workspace, oldest first, whether the viewer may read it or not
+   * (`target` says that), for `getConnection`'s `used_by` (oaf-ui#138).
+   */
+  targetIds(kind: "agent" | "workflow"): string[];
+  /** The connections an agent's or workflow's draft names, whoever may read it. */
+  namedBy(kind: "agent" | "workflow", id: string): string[];
   may(action: string): boolean;
   isAdmin(): boolean;
   isOperator(): boolean;
@@ -376,7 +383,7 @@ export class FakeConnections {
   private routeConnection(req: ConnectionsRequest, id: string, sub: string): Response | null {
     const row = this.readable().find((c) => c.id === id);
     if (!row) return this.host.error(404, "connection.not_found");
-    if (sub === "" && req.method === "GET") return this.host.json(this.view(row));
+    if (sub === "" && req.method === "GET") return this.host.json({ ...this.view(row), used_by: this.usedBy(row.id) });
     if (!this.host.may("connection.manage")) return this.host.error(403, "auth.forbidden");
     if (sub === "" && req.method === "PATCH") return this.update(row, req.body as Schemas["UpdateConnectionRequest"]);
     if (sub === "" && req.method === "DELETE") {
@@ -490,6 +497,25 @@ export class FakeConnections {
     if (at < 0) this.plantAssignment(id, { target_kind: kind, target_id: decoded });
     const found = (this.assignments.get(id) ?? []).find((a) => a.target_kind === kind && a.target_id === decoded)!;
     return this.host.json({ ...found });
+  }
+
+  /**
+   * `getConnection`'s `used_by` (oaf-ui#138): the agents and workflows whose draft names the
+   * connection, oldest first. The ones the viewer may not read are only counted in `hidden`, with no
+   * id and no name. Every other answer carries `used_by: null`, as the service's does.
+   */
+  private usedBy(connectionId: string): Schemas["ConnectionUsage"] {
+    const usage: Schemas["ConnectionUsage"] = { agents: [], workflows: [], hidden: 0 };
+    for (const kind of ["agent", "workflow"] as const) {
+      for (const id of this.host.targetIds(kind)) {
+        const named = this.host.namedBy(kind, id);
+        if (!named.includes(connectionId)) continue;
+        const target = this.host.target(kind, id);
+        if (target) usage[kind === "agent" ? "agents" : "workflows"].push({ id, name: target.name });
+        else usage.hidden += 1;
+      }
+    }
+    return usage;
   }
 
   private targetConnections(query: URLSearchParams | undefined): Response {

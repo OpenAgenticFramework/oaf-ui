@@ -928,6 +928,12 @@ export class FakeApi {
    */
   agentMigrationRefusal: { status: number; code: string; details?: Record<string, unknown> } | null = null;
   agentMigrationTests: MigrationTests | null = null;
+  /**
+   * The candidates `migrateAgentGeneration` froze, by agent then source version (oaf-ui#138): the
+   * snapshot its tests run on, the tests it froze with, and when. `listAgentVersions` reads each
+   * one's status from the outcomes recorded on that snapshot.
+   */
+  readonly agentMigrationCandidates = new Map<string, Map<number, { snapshot_id: string; tests: string[]; created_at: string }>>();
   lastAgentMigration: { agentId: string; version: number; made: number; reason: string | null } | null = null;
   /** What pins one of an agent's versions (`agent.referenced`'s `details.referrers`). */
   readonly agentReferrers = new Map<string, { kind: string; id: string; version: number }[]>();
@@ -1923,6 +1929,8 @@ export class FakeApi {
   readonly connections: FakeConnections = new FakeConnections({
     userId: () => this.me.user_id,
     target: (kind, id) => this.assignmentTarget(kind, id),
+    targetIds: (kind) => (kind === "agent" ? this.agents.map((a) => a.id) : this.workflows.rows.map((w) => w.id)),
+    namedBy: (kind, id) => this.namedConnections(kind, id),
     may: (action) => ROLE_ACTIONS[this.me.role].includes(action),
     isAdmin: () => this.me.role === "admin" || this.me.role === "owner",
     isOperator: () => this.me.is_operator,
@@ -1944,17 +1952,18 @@ export class FakeApi {
     const access = this.targetAccess.get(`${kind}:${id}`);
     if (access === "hidden") return null;
     const editable = access !== "read" && this.may(`${kind}.edit`);
-    if (kind === "agent") {
-      const agent = this.agents.find((a) => a.id === id);
-      return agent ? { name: agent.name, editable, named: [...(agent.connections ?? [])] } : null;
-    }
+    const name = kind === "agent" ? this.agents.find((a) => a.id === id)?.name : this.workflows.rows.find((w) => w.id === id)?.name;
+    return name === undefined ? null : { name, editable, named: this.namedConnections(kind, id) };
+  }
+
+  /** The connections an agent (its `connections`) or a workflow (its nodes' `connection_id`) names. */
+  private namedConnections(kind: "agent" | "workflow", id: string): string[] {
+    if (kind === "agent") return [...(this.agents.find((a) => a.id === id)?.connections ?? [])];
     const flow = this.workflows.rows.find((w) => w.id === id);
-    if (!flow) return null;
-    const named = (flow.graph.nodes ?? []).flatMap((n) => {
+    return (flow?.graph.nodes ?? []).flatMap((n) => {
       const c = (n.settings as Record<string, unknown> | undefined)?.connection_id;
       return typeof c === "string" && c !== "" ? [c] : [];
     });
-    return { name: flow.name, editable, named };
   }
 
   private async route(req: RecordedRequest, signal: AbortSignal): Promise<Response> {
@@ -3157,9 +3166,16 @@ export class FakeApi {
       return null;
     }
     if (sub === "versions" && req.method === "GET") {
-      const rows = [...(this.agentVersions.get(id) ?? [])]
-        .reverse()
-        .map((v) => ({ version: v.version, created_at: v.created_at, created_by: v.created_by }));
+      // Each row carries its release generation and its newest migration candidate (oaf-ui#138).
+      const rows = [...(this.agentVersions.get(id) ?? [])].reverse().map(
+        (v): Schemas["AgentVersionSummary"] => ({
+          version: v.version,
+          created_at: v.created_at,
+          created_by: v.created_by,
+          release_generation: v.definition.release_generation ?? null,
+          migration_candidate: this.migrationCandidateView(id, v.version),
+        }),
+      );
       return pageOf(rows, req, "vcur");
     }
     if (sub === "version" && req.method === "GET") {
@@ -3229,6 +3245,12 @@ export class FakeApi {
     const refusal = this.agentMigrationRefusal;
     if (refusal) return errorResponse(refusal.status, refusal.code, {}, refusal.details ?? {});
     const tests = migrationTestsRefusal(this.agentMigrationTests, reason);
+    if (tests?.tests_started === true) {
+      // The call that starts the tests freezes the candidate they run on.
+      const frozen = this.agentMigrationCandidates.get(id) ?? new Map();
+      frozen.set(version, { snapshot_id: tests.snapshot_id as string, tests: [...this.agentMigrationTests!.tests], created_at: this.clock() });
+      this.agentMigrationCandidates.set(id, frozen);
+    }
     if (tests) return errorResponse(409, "agent.tests_failed", {}, tests);
     const number = (this.agentVersions.get(id)?.at(-1)?.version ?? 0) + 1;
     const made = { ...structuredClone(source), version: number, created_at: this.clock(), created_by: this.me.user_id };
@@ -3241,6 +3263,55 @@ export class FakeApi {
     this.bumpRevision(agent);
     this.lastAgentMigration = { agentId: id, version, made: number, reason };
     return json(made, 201, { etag: this.agentRevisions.get(id)! });
+  }
+
+  /**
+   * `MigrationCandidate` for one version, as the service reads it: over the agent's current tests,
+   * each one's latest outcome on the candidate's snapshot. A test written after the candidate was
+   * frozen makes it `outdated`; else any still running makes it `pending`, any failed `failed`, and
+   * all passed `passed`. Once the planted tests are done, a test with no recorded outcome counts as
+   * the service answered it (failing or not).
+   */
+  private migrationCandidateView(agentId: string, version: number): Schemas["MigrationCandidate"] | null {
+    const candidate = this.agentMigrationCandidates.get(agentId)?.get(version);
+    if (!candidate) return null;
+    const done = this.agentMigrationTests?.state === "done";
+    const failing = new Set(this.agentMigrationTests?.failing ?? []);
+    let passed = 0;
+    let failed = 0;
+    let pending = 0;
+    let outdated = false;
+    for (const test of this.agentTests.get(agentId) ?? []) {
+      if (!candidate.tests.includes(test.id)) {
+        outdated = true;
+        continue;
+      }
+      const latest = this.agentTestResults.filter((r) => r.test_id === test.id && this.resultSnapshot(r) === candidate.snapshot_id).at(-1);
+      const state = latest ? latest.status : done ? (failing.has(test.id) ? "failed" : "passed") : "pending";
+      if (state === "passed") passed += 1;
+      else if (state === "failed") failed += 1;
+      else pending += 1;
+    }
+    const status = outdated ? "outdated" : pending > 0 ? "pending" : failed > 0 ? "failed" : "passed";
+    return {
+      snapshot_id: candidate.snapshot_id,
+      target_generation: FAKE_CURRENT_GENERATION,
+      status,
+      tests_passed: passed,
+      tests_failed: failed,
+      tests_pending: pending,
+      created_at: candidate.created_at,
+    };
+  }
+
+  /**
+   * The test snapshot an outcome ran on (oaf-ui#138): the one it was recorded with, else the one its
+   * run executed (`definition.test_snapshot_id`), which is the column the service keeps.
+   */
+  private resultSnapshot(result: FakeAgentTestResult): string | null {
+    if (result.snapshot_id) return result.snapshot_id;
+    const run = result.run_id ? this.runs.get(result.run_id) : undefined;
+    return run?.run.definition.test_snapshot_id ?? null;
   }
 
   private freezeVersion(agent: FakeAgent): Schemas["AgentVersion"] {
@@ -4067,7 +4138,14 @@ export class FakeApi {
     if (sub === "" && req.method === "GET") return pageOf(tests, req, "atcur");
     if (sub === "results" && req.method === "GET") {
       this.settleResults(agent.id);
-      return pageOf([...this.agentTestResults].filter((r) => r.agent_id === agent.id).reverse(), req, "arcur");
+      // Each outcome names the snapshot it ran on, and `snapshot_id` keeps one snapshot's (oaf-ui#138).
+      const only = req.query.get("snapshot_id");
+      const rows = [...this.agentTestResults]
+        .filter((r) => r.agent_id === agent.id)
+        .map((r) => ({ ...r, snapshot_id: this.resultSnapshot(r) }))
+        .filter((r) => only === null || r.snapshot_id === only)
+        .reverse();
+      return pageOf(rows, req, "arcur");
     }
     if ((sub === "test-runs" || sub === "run") && !role.includes("agent.test")) return errorResponse(403, "auth.forbidden");
     if (sub === "test-runs" && req.method === "POST") {
@@ -4078,6 +4156,7 @@ export class FakeApi {
     if (sub === "run" && req.method === "POST") {
       const ids = (req.body as { test_ids?: string[] | null } | undefined)?.test_ids ?? tests.map((t) => t.id);
       const runs = [];
+      const snapshotId = `snap_${this.agentTestResultSeq + 1}`;
       for (const testId of ids) {
         const test = tests.find((t) => t.id === testId);
         if (!test) return errorResponse(404, "agent_test.not_found");
@@ -4086,13 +4165,13 @@ export class FakeApi {
         const result: FakeAgentTestResult = {
           id: `atr_${this.agentTestResultSeq}`, agent_id: agent.id, test_id: test.id, run_id: state.run.id,
           draft_revision: this.agentRevisionNumbers.get(agent.id) ?? null, version: null, status: "pending", details: [],
-          created_at: this.clock(), completed_at: null,
+          created_at: this.clock(), completed_at: null, snapshot_id: snapshotId,
         };
         this.agentTestResults.push(result);
         this.pendingResults.set(result.id, this.testResultReads);
         runs.push({ test_id: test.id, run_id: state.run.id });
       }
-      return json({ agent_id: agent.id, snapshot_id: `snap_${this.agentTestResultSeq}`, draft_revision: this.agentRevisionNumbers.get(agent.id) ?? 0, runs });
+      return json({ agent_id: agent.id, snapshot_id: snapshotId, draft_revision: this.agentRevisionNumbers.get(agent.id) ?? 0, runs });
     }
     // The rest write tests (`agent.edit`): a draft whose live lock the caller holds, and each write
     // moves the revision.
