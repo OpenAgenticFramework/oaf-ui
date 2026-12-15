@@ -80,7 +80,7 @@ export default function ConnectionPage({ connectionId }: { connectionId: string 
   );
   if (connectionId === null || loaded.isError) {
     return (
-      <Page>
+      <Page width="content">
         {back}
         <PageHeader title={t("connection_page.not_found_title")} />
         {loaded.isError ? <ApiErrorMessage error={asErrorBody(loaded.error)} /> : <p className="text-sm text-fg-muted">{t("connection_page.not_found_body")}</p>}
@@ -89,7 +89,7 @@ export default function ConnectionPage({ connectionId }: { connectionId: string 
   }
   if (!loaded.data) {
     return (
-      <Page>
+      <Page width="content">
         {back}
         <p role="status" className="text-sm text-fg-muted">
           {t("shell.loading")}
@@ -182,7 +182,7 @@ function Loaded({ connection, back, onGone }: { connection: Connection; back: Re
   const kindLabel = t(`connections.kind.${connection.kind}`, { defaultValue: connection.kind });
   const renewLabel = t(oauth ? "connections.detail.reconnect" : "connections.detail.replace_key");
   return (
-    <Page className="gap-6">
+    <Page width="content" className="gap-6">
       {back}
       <div className="grid gap-2">
         <PageHeader

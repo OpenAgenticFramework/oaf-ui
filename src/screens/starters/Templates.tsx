@@ -32,7 +32,7 @@ function TemplateList() {
   const starters = useQuery(startersQuery(useApi()));
   const mayUse = useMayUse();
   return (
-    <Page>
+    <Page width="list">
       <PageHeader title={t("nav.templates")} />
       {starters.isError && <ApiErrorMessage error={asErrorBody(starters.error)} />}
       {starters.data?.length === 0 && (

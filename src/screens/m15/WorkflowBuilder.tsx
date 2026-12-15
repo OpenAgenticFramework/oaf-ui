@@ -103,7 +103,7 @@ export function WorkflowBuildStart() {
   };
 
   return (
-    <Page>
+    <Page width="form">
       <PageHeader title={t("assistant.workflow_builder.start_title")} />
       <BuilderModelLine />
       <p className="text-sm text-fg-muted">{t("assistant.workflow_builder.start_body")}</p>
@@ -145,7 +145,7 @@ export default function WorkflowBuilder({ conversationId, pollMs, pendingPollMs,
     },
   });
   return (
-    <Page>
+    <Page width="split">
       <Link href="/workflows" className="inline-flex w-fit items-center gap-1.5 text-sm text-accent underline-offset-4 hover:underline">
         <ArrowLeft aria-hidden className="size-4" />
         {t("workflows.editor.back")}

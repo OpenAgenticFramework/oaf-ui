@@ -181,7 +181,7 @@ function MattermostForm({ stored }: { stored: MattermostAdapter }) {
 export function TelegramUnavailable() {
   const t = useT();
   return (
-    <Page className="gap-6">
+    <Page width="form" className="gap-6">
       <PageHeader title={t("chat_adapters.telegram.page_title")} />
       <p className="text-sm text-fg">{t("chat_adapters.telegram.unavailable")}</p>
     </Page>

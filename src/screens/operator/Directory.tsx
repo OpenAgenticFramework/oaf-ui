@@ -53,7 +53,7 @@ export default function Directory({ view }: { view: DirectoryView }) {
   const search = useSettled(typed);
   const searchId = useId();
   return (
-    <Page className="gap-6">
+    <Page width="list" className="gap-6">
       <PageHeader title={t(`directory.${view}.title`)} />
       <p className="text-sm text-fg-muted">{t(`directory.${view}.intro`)}</p>
       <div className="relative max-w-sm">

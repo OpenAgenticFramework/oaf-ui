@@ -34,7 +34,7 @@ export default function TrustPolicy() {
   // The heading first, outside the read: an operator read may first ask for a recent second factor,
   // and the page is still this page while that question is open.
   return (
-    <Page>
+    <Page width="list">
       <PageHeader title={t("operator.trust.title")} />
       <p className="text-sm text-fg-muted">{t("operator.trust.body")}</p>
       <ReadErrorBoundary>

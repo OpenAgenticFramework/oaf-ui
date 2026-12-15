@@ -462,7 +462,7 @@ export default function AgentProfile({
   );
   if (loaded.isError) {
     return (
-      <Page>
+      <Page width="content">
         {back}
         <ApiErrorMessage error={asErrorBody(loaded.error)} />
       </Page>
@@ -858,7 +858,7 @@ export default function AgentProfile({
 
   // The builder's split view (oaf-ui#20) keeps the profile as a page of tabs beside the assistant.
   return (
-    <Page>
+    <Page width="split">
       <PageHeader title={agent.name}>
         {unpublished ? (
           <span data-testid="unpublished-changes">

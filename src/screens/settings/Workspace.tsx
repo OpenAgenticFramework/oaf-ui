@@ -100,7 +100,7 @@ export function Deleted({ tenant }: { tenant: CurrentTenant }) {
   const purgeAfter = tenant.purge_after;
   const date = purgeAfter ? new Intl.DateTimeFormat(i18n.language, { dateStyle: "long" }).format(new Date(purgeAfter)) : "";
   return (
-    <Page className="max-w-content">
+    <Page width="content">
       <PageHeader title={t("settings.workspace.deleted_title")} />
       <section className="grid gap-3 rounded-lg border border-danger bg-surface p-4">
         <p className="text-sm text-fg">{t("settings.workspace.deleted_body", { date })}</p>

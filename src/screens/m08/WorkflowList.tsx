@@ -100,7 +100,7 @@ export default function WorkflowList() {
 
   if (items && items.length === 0 && q === "" && !pager.hasPrevious) {
     return (
-      <Page>
+      <Page width="list">
         {header}
         <EmptyState titleKey="pages.workflows.title" bodyKey="pages.workflows.body" offerAssistant helpHref={helpUrl("workflows")} />
       </Page>
@@ -108,7 +108,7 @@ export default function WorkflowList() {
   }
 
   return (
-    <Page>
+    <Page width="list">
       {header}
       <Input
         type="search"

@@ -126,7 +126,7 @@ export default function PendingActions() {
   const items = list.data?.items;
 
   return (
-    <Page>
+    <Page width="list">
       <PageHeader title={t("runs.pending.title")} />
       <p className="text-sm text-fg-muted">{t("runs.pending.intro")}</p>
       <div className="flex flex-wrap items-center gap-2">
@@ -210,7 +210,7 @@ export function PendingActionPage({ actionId }: { actionId: string }) {
   if (query.isPending) return <p className="text-sm text-fg-muted">{t("shell.loading")}</p>;
   if (query.isError)
     return (
-      <Page>
+      <Page width="content">
         {back}
         <ApiErrorMessage error={asErrorBody(query.error)} />
       </Page>
@@ -218,7 +218,7 @@ export function PendingActionPage({ actionId }: { actionId: string }) {
 
   const action = query.data;
   return (
-    <Page className="gap-6">
+    <Page width="content" className="gap-6">
       {back}
       <PageHeader title={subjectOf(action)}>
         <PendingStatusBadge status={action.status} />

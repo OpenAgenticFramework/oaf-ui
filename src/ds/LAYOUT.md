@@ -14,6 +14,29 @@ Motion) and decisions 15, 17, 18 and 19 of the proposal (`docs/design/ux-redesig
 | `NavDrawer` | The main navigation: docked from 1024 px on ordinary pages, overlay (modal) below that and in every immersive view, opened by the Menu ribbon | Page actions; anything but navigation |
 | `BottomSheet` | A phone (< 600 px) container that folds to a peek of its head. `RightPanel` already uses it | Desktop layouts; a modal task (use `Dialog`) |
 
+## Page widths (ordinary pages)
+
+Every ordinary page is a `Page` (`src/ds/patterns/Page.tsx`) and **picks a width, never writes one** (decision 25,
+the mockups' CONTRIBUTING-SCREENS §1). All share the left edge; only the right edge moves.
+
+| `width` | Max | For |
+|---|---|---|
+| `form` | 640 (`max-w-form`) | One-screen forms and step flows: account, password, a policy, sign-up, import/export |
+| `content` | 760 (`max-w-content`, the default) | Reading and detail pages, the conversation, a run, settings sections that are forms |
+| `list` | 1040 (`max-w-list`) | Collection pages whose list or table is the main component: agents, workflows, runs, Needs you, connections, people |
+| `split` | 1280 (`max-w-split`) | An editor beside a panel or the assistant (the builders' split views) |
+
+```tsx
+<Page width="list">
+  <PageHeader title={t("runs.title")} />
+  <RunsTable />
+</Page>
+```
+
+Don't put `max-w-*` on a `Page` (pass `width`), and don't use `Page` for a canvas page (agent, workflow): those are
+full bleed (`data-canvas-page`) with the right panel. A page with sections of different kinds (Settings) picks per
+section.
+
 Every container is **controlled or uncontrolled**: pass `open` + `onOpenChange` (or `value`, `wide`, `expanded` with
 their `on…Change`) to own the state, or `defaultOpen` etc. to let the component keep it. **No text inside**: every
 label is a prop (`labels`, `label`, `title`, tab labels), translated by the caller with `useT()`.

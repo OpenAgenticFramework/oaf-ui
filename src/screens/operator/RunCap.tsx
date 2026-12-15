@@ -48,7 +48,7 @@ export default function RunCap() {
   const [notice, setNotice] = useState<{ section: "default" | "workspace"; text: string } | null>(null);
 
   return (
-    <Page className="gap-6">
+    <Page width="form" className="gap-6">
       <PageHeader title={t("operator.run_cap.title")} />
       <p className="text-sm text-fg-muted">{t("operator.run_cap.intro")}</p>
       <p className="text-sm text-fg-muted">{t("operator.run_cap.not_readable")}</p>

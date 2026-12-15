@@ -35,7 +35,7 @@ export function UseStarter({ slug }: { slug: string }) {
   const starter = starters.data?.find((s) => s.slug === slug);
   const mayUse = useMayUse();
   return (
-    <Page>
+    <Page width="form">
       <PageHeader title={starter ? local(starter.title, i18n.language) : t("nav.templates")} />
       <Link href={TEMPLATES_PATH} className={`w-fit text-sm ${LINK}`}>
         {t("starters.all")}

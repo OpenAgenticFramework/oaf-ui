@@ -26,7 +26,7 @@ export default function Home() {
   const t = useT();
   const mayRead = useMyActions().has(ASSISTANT_READ);
   return (
-    <Page>
+    <Page width="content">
       <PageHeader title={t("nav.home")} />
       {mayRead && <ActWithoutAskingBanner />}
       {mayRead ? (

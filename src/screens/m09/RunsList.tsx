@@ -327,7 +327,7 @@ function NeedsYouLink() {
 export default function RunsList() {
   const t = useT();
   return (
-    <Page>
+    <Page width="list">
       <PageHeader
         title={t("runs.list.title")}
         action={<NeedsYouLink />}

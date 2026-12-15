@@ -67,7 +67,7 @@ export default function Telemetry() {
     },
   });
   return (
-    <Page className="gap-6">
+    <Page width="form" className="gap-6">
       <PageHeader title={t("operator.telemetry.title")} />
       {query.isPending ? (
         <p className="text-sm text-fg-muted">{t("shell.loading")}</p>
