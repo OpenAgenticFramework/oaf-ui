@@ -18,6 +18,7 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 import { axe, inTheme, settled } from "./helpers";
+import { openRunDetails, openSteps, openTimeline } from "./run-page-helpers";
 
 const HARNESS = "/ds-gallery.html";
 const ANSWER = "Lima is the capital of Peru.";
@@ -72,7 +73,8 @@ test("ask_agent_and_see_answer_live", async ({ page }) => {
   await turn.getByRole("link", { name: "Open the run" }).click();
 
   // The run page, reached without leaving the document.
-  await expect(page.getByRole("heading", { name: /^Run run_/ })).toBeVisible();
+  // Headed by what was asked, never by the run's id (oaf-ui#116).
+  await expect(page.getByRole("heading", { level: 1, name: `Run: “${QUESTION}”` })).toBeVisible();
   // That the answer appears *before* the run ends is not asserted here: whichever of the two arrives
   // first, this assertion passes, so it would hold with the event-based answer removed entirely. The
   // claim is measured where it can be held still, in `RunPage.test.tsx` against a run that stops at
@@ -84,12 +86,14 @@ test("ask_agent_and_see_answer_live", async ({ page }) => {
   // Reached without a reload: the watcher started on the agent's page is still there.
   expect(await runStates(page)).toEqual(["queued/Queued", "running/Working", "succeeded/Done"]);
 
-  // And the timeline kept each step rather than only the last.
-  const timeline = page.getByRole("list", { name: "What happened" });
+  // The Steps list tells it in a person's words; the full timeline, folded, kept each event.
+  await expect(page.getByTestId("run-step")).toHaveText([/Preparing/, /Answered/]);
+  const timeline = await openTimeline(page);
   await expect(timeline.getByRole("listitem")).toHaveCount(7);
   await expect(timeline).toContainText("Queued");
-  await expect(timeline).toContainText("Running in a sealed box");
+  await expect(timeline).toContainText("Running");
   await expect(timeline).toContainText("Finished");
+  await expect(page.locator("#main")).not.toContainText(/sealed box|engine/i);
 });
 
 test("run_failure_shows_reason", async ({ page }) => {
@@ -104,7 +108,10 @@ test("run_failure_shows_reason", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText("The provider could not be reached.");
   await expect(page.getByRole("alert")).toContainText("egress allowlist");
   await expect(page.getByRole("region", { name: "Answer" })).toHaveCount(0);
-  await expect(page.getByRole("list", { name: "What happened" })).toContainText("The engine stopped");
+  // The step it stopped at, and the primary action: try again with the same input.
+  await expect(page.getByTestId("run-step").last()).toContainText("stopped here");
+  await expect(page.getByRole("button", { name: "Try again with the same input" })).toBeVisible();
+  await expect(await openTimeline(page)).toContainText("Stopped working");
 });
 
 test("run_shows_tool_rows_and_pr_link", async ({ page }) => {
@@ -113,7 +120,7 @@ test("run_shows_tool_rows_and_pr_link", async ({ page }) => {
   await visit(page, "/runs/run_1", "&run_tools&planted_run&theme=light");
   await expect(page.getByTestId("run-status")).toHaveAttribute("data-run-status", "succeeded", { timeout: 60_000 });
 
-  const timeline = page.getByRole("list", { name: "What happened" });
+  const timeline = await openTimeline(page);
   const toolRows = timeline.getByRole("listitem").filter({ has: page.getByTestId("tool-name") });
   await expect(toolRows).toHaveCount(4);
   await expect(toolRows.getByTestId("tool-name")).toHaveText(["files.list", "files.read", "files.write", "git.open_pull_request"]);
@@ -147,11 +154,14 @@ test("past_run_opens_read_only", async ({ page }) => {
   // While it runs it can be cancelled; once it has ended the same view has nothing to press.
   await expect(page.getByTestId("run-status")).toHaveAttribute("data-run-status", "succeeded", { timeout: 60_000 });
   await expect(page.getByTestId("run-cancel")).toHaveCount(0);
+  await openRunDetails(page);
   const details = page.getByRole("region", { name: "About this run" });
   // The agent by name, linked to its page (OpenAgenticFramework#643).
   await expect(details.getByTestId("run-definition")).toHaveText("Agent Trial agent, version 1");
   await expect(details.getByTestId("run-definition").getByRole("link")).toHaveAttribute("href", "/agents/agt_1");
-  await expect(details.getByTestId("run-attempt")).toHaveText("1");
+  // A first attempt is not said (oaf-ui#116); the id is, to quote.
+  await expect(details.getByTestId("run-attempt")).toHaveCount(0);
+  await expect(details.getByTestId("run-id")).toHaveText("run_1");
   await expect(details.getByTestId("run-duration")).toBeVisible();
 });
 
@@ -165,7 +175,7 @@ test("cancel_a_run_from_the_keyboard", async ({ page }) => {
   await dialog.getByRole("button", { name: "Cancel run" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("run-status")).toHaveAttribute("data-run-status", "cancelled");
-  await expect(page.getByRole("list", { name: "What happened" })).toContainText("Cancelled");
+  await expect(page.getByTestId("run-step").last()).toContainText("Cancelled");
   await expect(page.getByTestId("run-cancel")).toHaveCount(0);
 });
 
@@ -182,6 +192,7 @@ test("download_artifact_from_run_view", async ({ page, browserName }) => {
     });
   });
   await visit(page, "/runs/run_1", "&planted_run&run_files&theme=light");
+  await openRunDetails(page);
   const files = page.getByRole("region", { name: "Files" });
   await expect(files.getByText("report.md")).toBeVisible();
   await expect(files.getByText("Still uploading")).toBeVisible();
@@ -197,7 +208,8 @@ test("download_artifact_from_run_view", async ({ page, browserName }) => {
   await expect.poll(() => fetched.length).toBe(1);
   expect(fetched[0]).toMatch(/^http:\/\/api\.test\/v1\/files\/fil_1\/content\?link=/);
   // Still on the run page.
-  await expect(page.getByRole("heading", { name: "Run run_1" })).toBeVisible();
+  await expect(page).toHaveURL(/\/runs\/run_1$/);
+  await expect(page.getByTestId("run-heading")).toBeVisible();
 });
 
 test("test_every_screen_passes_axe (a run)", async ({ page }) => {
@@ -211,6 +223,9 @@ test("test_every_screen_passes_axe (a run)", async ({ page }) => {
       await expect(page.getByTestId("run-status")).toBeVisible();
       await expect(page.getByTestId("run-status")).toHaveAttribute("data-run-status", outcome === "&run_fails" ? "failed" : "succeeded", { timeout: 60_000 });
       await inTheme(page, theme);
+      // Scanned with everything unfolded: Details, the full timeline and each step's calls.
+      await openTimeline(page);
+      await openSteps(page);
       await settled(page);
       expect(await axe(page), `${theme} /runs/run_1${outcome}`).toEqual([]);
     }
@@ -228,6 +243,7 @@ test("test_every_screen_passes_axe (a run)", async ({ page }) => {
 
     // A run with files, one downloadable and one still uploading.
     await visit(page, "/runs/run_1", `&planted_run&run_files&theme=${theme}`);
+    await openRunDetails(page);
     await expect(page.getByRole("region", { name: "Files" }).getByText("report.md")).toBeVisible();
     await inTheme(page, theme);
     await settled(page);

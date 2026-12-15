@@ -53,7 +53,8 @@
         "run": "Run",
         "id": "ID",
         "timeline": "Full timeline"
-      }
+      },
+      "unread": "Run {id}"
     }
   },
   "es": {
@@ -110,7 +111,8 @@
         "run": "Ejecución",
         "id": "ID",
         "timeline": "Línea de tiempo completa"
-      }
+      },
+      "unread": "Ejecución {id}"
     }
   }
 }

@@ -105,6 +105,21 @@ export function useStarterLabel(run: Run): string {
 }
 
 /**
+ * M09: a summary-only run stores no input, output, item data or error data, and the page says so where
+ * the answer would be (oaf-ui#116): an empty answer would otherwise read as a run that produced nothing.
+ */
+export function DataNotKept({ run }: { run: Run }) {
+  const t = useT();
+  if (!run.summary_only) return null;
+  return (
+    <p role="note" data-testid="run-data-not-kept" className="flex items-start gap-2 rounded-md border border-border bg-surface-muted p-3 text-sm text-fg">
+      <EyeOff aria-hidden className="mt-0.5 size-4 shrink-0" />
+      {t("runs.details.data_not_kept")}
+    </p>
+  );
+}
+
+/**
  * The run's own facts, in the run page's Details (oaf-ui#116): what it ran, who started it, the attempt
  * only when it is a second one or later (a first attempt is every run's), when it started and ended, how
  * long it took, whether it was a test, and its id, the reference to quote.
@@ -130,15 +145,6 @@ export function RunDetails({ run, events }: { run: Run; events: readonly RunEven
   return (
     <section aria-label={t("runs.details.title")} className="grid gap-3">
       <h3 className="text-sm font-semibold text-fg">{t("runs.details.title")}</h3>
-
-      {/* M09: a summary-only run stores no input, output, item data or error data, and the view says
-          so — an empty answer panel would otherwise read as a run that produced nothing. */}
-      {run.summary_only && (
-        <p role="note" data-testid="run-data-not-kept" className="flex items-start gap-2 rounded-md border border-border bg-surface-muted p-3 text-sm text-fg">
-          <EyeOff aria-hidden className="mt-0.5 size-4 shrink-0" />
-          {t("runs.details.data_not_kept")}
-        </p>
-      )}
 
       <dl className={DETAILS_CLASS}>
         <Row label={t("runs.details.definition")} testId="run-definition">

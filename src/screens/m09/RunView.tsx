@@ -57,7 +57,7 @@ import { Markdown } from "./Markdown";
 import { RunNeedsYou } from "./PendingActionInline";
 import { RawTimeline } from "./RawTimeline";
 import { RunArtifacts } from "./RunArtifacts";
-import { formatDuration, RunDetails, useStarterLabel, useWorkflowName } from "./RunDetails";
+import { DataNotKept, formatDuration, RunDetails, useStarterLabel, useWorkflowName } from "./RunDetails";
 import { failureOf, RunStatusBadge } from "./runStatus";
 import { relativeTime, runSourceOf } from "./runTitle";
 import { UsageTotals } from "./UsageTotals";
@@ -362,7 +362,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
   const tryAgain = useTryAgain(run);
   const name = useRanName(run);
   const heading = useHeading(run, name);
-  usePageTitle(heading);
+  usePageTitle(heading ?? (error ? t("run_page.unread", { id: runId }) : undefined));
   const workflow = run?.definition.kind === "workflow";
 
   const details = (timeline: ReactNode) =>
@@ -393,7 +393,8 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
             <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
               <h1 className="min-w-0 text-2xl font-semibold wrap-anywhere text-fg" data-testid="run-heading">
                 <span className="sr-only">{t("run_page.heading_prefix")}</span>
-                {heading ?? t("run_page.loading")}
+                {/* A run that cannot be read is named by the only thing known about it, its id. */}
+                {heading ?? (error ? t("run_page.unread", { id: runId }) : t("run_page.loading"))}
               </h1>
               {run && (
                 <span data-testid="run-status" data-run-status={run.status} data-conversation={idleConversation ? "idle" : undefined} className="flex items-center gap-2">
@@ -439,6 +440,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
       )}
       {run && <WaitingOn run={run} openAction={openAction} seen={actionEvents} />}
 
+      {run && <DataNotKept run={run} />}
       <AnswerSection run={run} events={events} stopped={stopped} />
 
       {run && !workflow && <AgentTrace run={run} events={events} pollMs={pollMs} conversationIdle={idleConversation} />}

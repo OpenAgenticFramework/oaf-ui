@@ -59,16 +59,16 @@ test("explain_on_a_failed_run_opens_beside_the_run_not_in_a_modal", async ({ pag
 
   // The run stays in view beside it: the page ends at the panel's edge.
   const panelBox = (await panel.boundingBox())!;
-  const timeline = page.getByRole("heading", { name: "What happened" });
-  await expect(timeline).toBeVisible();
+  const steps = page.getByRole("heading", { name: "Steps", exact: true });
+  await expect(steps).toBeVisible();
   // The page's content box (its padding makes room for the panel) ends before the panel starts.
   const contentEnd = await page.locator("[data-page]").evaluate((el) => {
     const box = el.getBoundingClientRect();
     return box.right - parseFloat(getComputedStyle(el).paddingInlineEnd);
   });
   expect(contentEnd).toBeLessThanOrEqual(panelBox.x);
-  const timelineBox = (await page.getByRole("heading", { name: "What happened" }).locator("..").boundingBox())!;
-  expect(timelineBox.x + timelineBox.width).toBeLessThanOrEqual(panelBox.x);
+  const stepsBox = (await page.getByTestId("run-steps").boundingBox())!;
+  expect(stepsBox.x + stepsBox.width).toBeLessThanOrEqual(panelBox.x);
   expect(Math.round(panelBox.height)).toBe(900);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
