@@ -88,6 +88,9 @@ test("test_every_component_keyboard_walk", async ({ page }) => {
   await expect(page.getByText("Popover content.")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByText("Popover content.")).toBeHidden();
+  // Focus goes back to the trigger a moment after the content hides: wait for it, or it lands after the
+  // next step's focus and closes that step's tooltip.
+  await expect(popButton).toBeFocused();
 
   // Tooltip shows on keyboard focus.
   await page.getByRole("button", { name: "Hover me" }).focus();
