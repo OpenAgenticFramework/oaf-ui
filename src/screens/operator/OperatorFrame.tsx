@@ -61,7 +61,11 @@ export function OperatorFrame({ current, action, children }: { current: Operator
   const width = OPERATOR_SECTIONS.find((s) => s.id === current)?.width ?? "content";
   return (
     <Page width={width} className="gap-6">
-      <PageHeader title={t("operator.frame.title")} action={action} />
+      {/* As tall as a button whether or not this section has one (Health's Refresh), so the links do
+          not move up and down from one section to the next. */}
+      <div className="grid min-h-control-md content-center">
+        <PageHeader title={t("operator.frame.title")} action={action} />
+      </div>
       <nav aria-label={t("operator.frame.sections")}>
         <ul className="flex flex-wrap gap-1 border-b border-border">
           {OPERATOR_SECTIONS.map((s) => (

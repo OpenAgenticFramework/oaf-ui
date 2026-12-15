@@ -53,12 +53,16 @@ test("the menu holds one Server entry, on screen at 1440 by 900, and it opens He
 test("each section link opens its section at its own address, under the one Server title", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await visitOperator(page, "/operator/health");
+  const tops = new Set<number>();
   for (const [name, path] of SECTIONS) {
     await sections(page).getByRole("link", { name }).click();
     await expect(page).toHaveURL(new RegExp(`${path}$`));
     await expect(sections(page).getByRole("link", { name })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Server");
+    tops.add(Math.round((await sections(page).boundingBox())?.y ?? -1));
   }
+  // The links stay put from one section to the next, Health's Refresh button or not.
+  expect([...tops]).toHaveLength(1);
 });
 
 test("at 390 every section shows all nine links and nothing wider than the screen", async ({ page }) => {
