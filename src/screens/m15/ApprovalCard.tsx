@@ -47,6 +47,9 @@ import { ChangeDiff, fieldLabel } from "./ChangeDiff";
 import { useCardTitle, useTargetName } from "./cardTitle";
 import { readChangeRisk, withoutDigest, type ChangeRisk } from "./changeRisk";
 import { isOwnAction, PENDING_KEY, type PendingAction } from "../m09/PendingActions";
+import { RunStatusBadge } from "../m09/runStatus";
+import { relativeTime } from "../m09/runTitle";
+import type { RunStatus } from "../../api/runs";
 import { addCatalogue } from "../../i18n/lazy";
 import builderWords from "../../i18n/lazy/builderWords.json";
 
@@ -99,7 +102,11 @@ export function ApprovalCard({
   // With a gate, the assistant's "Latest test run: …, succeeded" line is what it read when it asked,
   // not what the platform decides publish on: shown beside "No passing test", it read as if it were
   // enough (#779). The platform's own text stays behind details.
-  const description = gate ? withoutTestLine(withoutDigest(action.description ?? "")) : withoutDigest(action.description ?? "");
+  const plain = withoutDigest(action.description ?? "");
+  // Without a gate the line is the card's own news, in words (oaf-ui#141, A7): its status, how long ago
+  // it ended and a link to the run, never the raw id and ISO date (those stay behind details).
+  const latestTest = gate ? null : readLatestTest(plain);
+  const description = gate || latestTest ? withoutTestLine(plain) : plain;
   return (
     <section aria-labelledby={titleId} data-testid="approval-card" data-action={action.id} tabIndex={-1} className="grid gap-2 rounded-md border-2 border-status-waiting_for_person bg-surface p-3">
       {risk ? (
@@ -114,6 +121,7 @@ export function ApprovalCard({
         {t("assistant.workflow_builder.waiting_for_you")}
       </p>
       {!risk && description && <p className="text-sm text-fg">{description}</p>}
+      {!risk && latestTest && <LatestTest test={latestTest} />}
       {!risk && description !== (action.description ?? "").trim() && (
         <Disclosure technical bare summary={t("builder_words.details")} className="text-xs">
           <pre className="m-0 rounded-md border border-border bg-inset px-inset-md py-inset-sm font-mono text-caption whitespace-pre-wrap break-all">{action.description}</pre>
@@ -266,6 +274,45 @@ function useAnswer(action: PendingAction, onAnswered: () => void) {
     }
   };
   return { comment, setComment, busy, error, send };
+}
+
+interface LatestTestLine {
+  runId: string;
+  status: RunStatus;
+  endedAt: string;
+}
+
+const RUN_STATUSES: readonly RunStatus[] = ["queued", "starting", "running", "waiting", "succeeded", "failed", "cancelled", "timed_out"];
+const TEST_LINE = /^Latest test run: (run_[0-9A-Za-z]+), ([a-z_]+), ended (\S+?)\.?$/m;
+
+/** The assistant's "Latest test run: <run id>, <status>, ended <ISO time>." line, if `text` has one in that form. */
+export function readLatestTest(text: string): LatestTestLine | null {
+  const match = TEST_LINE.exec(text);
+  if (!match) return null;
+  const [, runId, status, endedAt] = match;
+  if (!RUN_STATUSES.includes(status as RunStatus) || Number.isNaN(Date.parse(endedAt))) return null;
+  return { runId, status: status as RunStatus, endedAt };
+}
+
+/** "Latest test run, ended 5 min ago: Done · Open the test run", the full date in the time's title. */
+function LatestTest({ test }: { test: LatestTestLine }) {
+  const t = useT();
+  const { i18n } = useTranslation();
+  const when = relativeTime(test.endedAt, i18n.language);
+  const full = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(new Date(test.endedAt));
+  return (
+    <p data-testid="approval-latest-test" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-fg">
+      <span>
+        <time dateTime={test.endedAt} title={full}>
+          {t("builder_words.latest_test", { when })}
+        </time>
+      </span>
+      <RunStatusBadge status={test.status} />
+      <Link href={`/runs/${encodeURIComponent(test.runId)}`} className="font-medium text-accent underline underline-offset-4">
+        {t("builder_words.latest_test_open")}
+      </Link>
+    </p>
+  );
 }
 
 /** `text` without the assistant's "Latest test run:" lines (#779), its blank lines closed up. */
