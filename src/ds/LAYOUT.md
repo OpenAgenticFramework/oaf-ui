@@ -64,15 +64,23 @@ gallery ("Section links").
 </Page>
 ```
 
-Props: `label` (the `nav`'s name) · `links` (`{ id, href, label }`) · `current` (the open section's `id`) · any `nav`
-prop (`className`, `data-testid`). Links, not tab buttons: history, a new tab, a bookmark and a reload land on the same
+Props: `label` (the `nav`'s name) · `links` (`{ id, href, label }`) · `current` (the open section's `id`) ·
+`overflow` (`wrap`, the default, or `scroll`) · `layout` (`row`, the default, or `side`) · any `nav` prop (`className`,
+`data-testid`). Links, not tab buttons: history, a new tab, a bookmark and a reload land on the same
 section, and `aria-current="page"` marks the open one (fg text and a 2 px accent bar on the bottom rule). They
-**wrap instead of scrolling**, so at 390 px none is cut off or hidden in any language; every row has its own rule
+**wrap instead of scrolling** by default, so at 390 px none is cut off or hidden in any language; every row has its own rule
 under it (each item draws it, the last stretches to the row's end), so a wrapped row's accent bar sits on a line.
 **They may be more than five**: the mockups' five-tab limit (COMPONENTS.md, "Tabs") is for in-page tabs; a page's
 sections (Settings' eight, Server's nine) may exceed it. A section a person may not use
 is left out, never disabled. Each link is a `control-md` target. Not for in-page views without an address (Radix
 `Tabs`, the right panel's tabs) nor for a choice among two or three (`Segmented`).
+
+**`overflow="scroll"`** keeps them on one row that scrolls sideways (the rule under the whole row; the open link is
+scrolled into view when the section opens, and Tab scrolls each link into view). **`layout="side"`** makes them a
+list of sections beside the page from 960 px (`desktop`): one link per line on a rule at the start edge, the open one
+with the accent bar on it, sticky while the section scrolls; below 960 px it is the row `overflow` names. Put the
+list and the section in `SECTION_LINKS_SIDE_FRAME` (one column, then a 12rem column beside the section). Settings
+uses both (oaf-ui#135): eight sections are a side list on a desktop and one scrolling row on a tablet or a phone.
 
 ## Tables on phones
 

@@ -276,16 +276,6 @@
         "no_recipient": "Not sent: nobody has those roles"
       }
     },
-    "runs": {
-      "retention": "Keep ended runs for (days)",
-      "retention_help": "From 1 to 365 days. After that, a run and its files are deleted, unless a file is pinned.",
-      "save": "Save",
-      "saved": "Saved. Ended runs are kept for {days} days.",
-      "confirm_title": "Keep runs for less time?",
-      "confirm_body": "Ended runs older than {days} days will be deleted with their files. Deleted runs cannot be brought back.",
-      "confirm": "Keep for {days} days",
-      "keep": "Go back"
-    },
     "usage": {
       "intro": "What this workspace's AI calls used, as the platform recorded them. Spend is an estimate from the provider prices the platform knows, in US dollars.",
       "table_title": "Tokens and spend",
@@ -353,34 +343,6 @@
       "remove_day": "Remove the daily limit",
       "removed_month": "The monthly limit was removed.",
       "removed_day": "The daily limit was removed."
-    },
-    "models": {
-      "title": "Models",
-      "intro": "The models this workspace uses unless an agent sets its own. An agent that already has a model keeps it.",
-      "assistant": "The assistant's model",
-      "assistant_help": "The model the assistant builds with. Building workflows needs a larger model; pick one marked Recommended for building. Only models that can use tools are listed.",
-      "new_agent": "The model for new agents",
-      "new_agent_help": "The model a new agent starts with. A smaller, cheaper model is usually enough. With no default, new agents use the assistant's model. Each agent can change it under AI & Tools.",
-      "no_default": "No default",
-      "fallback": "Fallback order",
-      "fallback_help": "If a model can't answer, these are tried in this order.",
-      "fallback_none": "No fallback models.",
-      "fallback_add_label": "Add a fallback model",
-      "fallback_add": "Add",
-      "up": "Up",
-      "down": "Down",
-      "remove_short": "Remove",
-      "move_up": "Move {model} up",
-      "move_down": "Move {model} down",
-      "remove": "Remove {model} from the fallback order",
-      "embedding": "The embedding model",
-      "embedding_help": "The model that indexes knowledge for search.",
-      "choose": "Choose a model",
-      "not_set": "Not set",
-      "option": "{model} ({provider})",
-      "save": "Save models",
-      "saved": "Saved.",
-      "ask_admin": "Only an admin or the owner can change these."
     },
     "people": {
       "title": "People",

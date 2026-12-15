@@ -34,9 +34,10 @@ async function choose(page: Page, label: string, option: string) {
   await page.getByRole("option", { name: option, exact: true }).click();
 }
 
-async function save(page: Page) {
-  await models(page).getByRole("button", { name: "Save models" }).click();
-  await expect(models(page).getByRole("status")).toHaveText("Saved.");
+/** Each field saves as it is chosen (oaf-ui#135): the section's status says so, and there is no Save button. */
+async function saved(page: Page) {
+  await expect(models(page).getByRole("status")).toHaveText("Saved");
+  await expect(models(page).getByRole("button", { name: /save/i })).toHaveCount(0);
 }
 
 /**
@@ -62,7 +63,7 @@ test("an owner changes the assistant's model, and the next assistant run uses it
   await models(page).getByRole("combobox", { name: "The assistant's model" }).click();
   await expect(page.getByRole("option")).toHaveText([MODEL(1), MODEL(2)]);
   await page.getByRole("option", { name: MODEL(2) }).click();
-  await save(page);
+  await saved(page);
 
   await build(page);
   await expect.poll(() => runModel(page)).toEqual(ref(2));
@@ -82,8 +83,8 @@ test("Home names the assistant's model, and Change model leads to Settings, Mode
 
 test("an owner changes the new-agent model, and an agent the assistant creates carries it", async ({ page }) => {
   await visit(page);
-  await choose(page, "The model for new agents", MODEL(3));
-  await save(page);
+  await choose(page, "New agents use", MODEL(3));
+  await saved(page);
 
   await build(page);
   // The fake names the agent after the first message, which the New agent modal writes from the name and the description.
@@ -104,10 +105,13 @@ test("a member without provider.manage sees the values and no controls", async (
 
 test("the agent's own model on AI & Tools is unchanged by any of this", async ({ page }) => {
   await visit(page);
-  await choose(page, "The assistant's model", MODEL(1));
-  await choose(page, "The model for new agents", MODEL(3));
-  await models(page).getByRole("button", { name: `Remove ${MODEL(2)} from the fallback order` }).click();
-  await save(page);
+  await choose(page, "The assistant's model", MODEL(2));
+  await saved(page);
+  await choose(page, "New agents use", MODEL(3));
+  await saved(page);
+  await models(page).getByRole("button", { name: `Remove ${MODEL(2)} from the fallbacks` }).click();
+  await expect(models(page).getByText("No fallbacks yet.")).toBeVisible();
+  await saved(page);
   expect(await agentModel(page, "Pinned bot")).toEqual(ref(2));
 
   // And the agent's own page still shows its own model on AI & Tools.

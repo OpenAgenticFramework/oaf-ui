@@ -42,7 +42,9 @@ const PAGES = [
   { path: "/templates", seed: "", ready: "role=heading[name='Newsletter']", max: 1040 },
   { path: "/templates/newsletter", seed: "", ready: "role=textbox[name='RSS feeds']", max: 640 },
   { path: "/buyers", seed: "&publisher=1", ready: "role=heading[name='No buyers yet']", max: 760 },
-  { path: "/settings", seed: "", ready: "text=ten_1", max: 760 },
+  // Settings' frame is the list width, its side list beside the section (oaf-ui#135); a form section keeps
+  // to 760 inside it (settings.spec.ts).
+  { path: "/settings", seed: "", ready: "text=Standard", max: 1040 },
   { path: "/settings/usage", seed: "&usage&spend_limit=passed", ready: "role=table[name='Usage by provider']", max: 1040 },
   { path: "/account", seed: "", ready: "role=textbox[name='Your name']", max: 640 },
 ] as { path: string; seed: string; ready: string; max?: number }[];

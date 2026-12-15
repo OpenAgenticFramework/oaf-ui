@@ -14,6 +14,9 @@
       },
       "runs_section": {
         "title": "How long runs are kept"
+      },
+      "workspace": {
+        "details": "Details"
       }
     }
   },
@@ -32,6 +35,9 @@
       },
       "runs_section": {
         "title": "Cuánto tiempo se guardan las ejecuciones"
+      },
+      "workspace": {
+        "details": "Detalles"
       }
     }
   }

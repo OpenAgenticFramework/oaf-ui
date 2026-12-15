@@ -6,15 +6,24 @@
  * run is kept (Gaps G12: 30 by default, 1 to 365). A section of the settings page (`Settings.tsx`,
  * oaf-ui#109), no longer a page of its own reached from a card.
  *
+ * **Saved when the field is left** (oaf-ui#135, mockup `settings.html?state=runs`, decision 3): Tab away or
+ * press Enter and the days go; there is no Save button. One status at the head of the section says
+ * Saving… or Saved. What is not a number of days is said under the field and not sent; a refusal is
+ * said there too, the typed value kept so it can be fixed, and the last saved value still applies.
+ *
  * **The range is the service's to refuse.** `run_settings.retention_out_of_range` is a 400 from
  * `oaf-orchestrator`, and the published document deliberately declares no bound, so this screen
  * sends what was typed and shows the refusal by its key. What it refuses itself is only what cannot
  * be a number of days at all (empty, a fraction, a word): there is nothing to send.
  *
  * **Shortening it is confirmed.** Fewer days means ended runs past the new limit are deleted with
- * their files, which nothing brings back; a longer retention is saved straight away.
+ * their files, which nothing brings back; a longer retention is saved straight away. Going back from
+ * the question puts the saved value back in the field.
+ *
+ * Its words load with it (`lazy/settingsRuns.json`).
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, CircleAlert, LoaderCircle } from "lucide-react";
 import { useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
@@ -24,6 +33,10 @@ import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import words from "../../i18n/lazy/settingsRuns.json";
+
+addCatalogue(words);
 
 export const RUN_SETTINGS_KEY = ["settings", "runs"] as const;
 
@@ -32,6 +45,8 @@ export function wholeNumber(text: string): number | null {
   const trimmed = text.trim();
   return /^\d{1,6}$/.test(trimmed) ? Number(trimmed) : null;
 }
+
+type SaveState = "idle" | "saving" | "saved" | "failed";
 
 export default function RunSettings() {
   const t = useT();
@@ -44,91 +59,149 @@ export default function RunSettings() {
       return data;
     },
   });
+  const [save, setSave] = useState<SaveState>("idle");
 
   return (
-    <section className="grid gap-4 rounded-lg border border-border bg-surface p-4" aria-labelledby="settings-runs-title">
-      <h2 id="settings-runs-title" className="text-base font-semibold text-fg">
-        {t("settings.runs_section.title")}
-      </h2>
+    <section className="grid gap-4" aria-labelledby="settings-runs-title">
+      <div className="flex min-h-control-md flex-wrap items-center gap-3">
+        <h2 id="settings-runs-title" className="mr-auto text-base font-semibold text-fg">
+          {t("settings.runs_section.title")}
+        </h2>
+        <SaveStatus save={save} days={query.data?.retention_days} />
+      </div>
       {query.isPending && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
       {query.isError && <ApiErrorBanner error={asErrorBody(query.error)} onRetry={() => void query.refetch()} />}
-      {query.data && <RetentionForm current={query.data.retention_days} />}
+      {query.data && <RetentionForm current={query.data.retention_days} onSave={setSave} />}
     </section>
   );
 }
 
-function RetentionForm({ current }: { current: number }) {
+/** The section's one status: mounted always, only its words change. */
+function SaveStatus({ save, days }: { save: SaveState; days: number | undefined }) {
+  const t = useT();
+  return (
+    <p role="status" data-state={save} className={save === "failed" ? "inline-flex items-center gap-1.5 text-sm text-danger" : "inline-flex items-center gap-1.5 text-sm text-fg-muted"}>
+      {save === "saving" && (
+        <>
+          <LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />
+          {t("settings.runs.saving")}
+        </>
+      )}
+      {save === "saved" && days !== undefined && (
+        <>
+          <Check aria-hidden className="size-4 text-success" />
+          {t("settings.runs.saved", { days })}
+        </>
+      )}
+      {save === "failed" && (
+        <>
+          <CircleAlert aria-hidden className="size-4" />
+          {t("settings.runs.failed")}
+        </>
+      )}
+    </p>
+  );
+}
+
+function RetentionForm({ current, onSave }: { current: number; onSave(state: SaveState): void }) {
   const t = useT();
   const client = useApi();
   const queryClient = useQueryClient();
   const [typed, setTyped] = useState(String(current));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
-  const [saved, setSaved] = useState<number | null>(null);
+  const [notNumber, setNotNumber] = useState(false);
   const [confirming, setConfirming] = useState<number | null>(null);
   const days = wholeNumber(typed);
 
   const save = async (value: number) => {
     setBusy(true);
     setError(null);
-    setSaved(null);
+    onSave("saving");
     try {
       const { data, error: refused } = await client.PUT("/v1/settings/runs", { body: { retention_days: value } });
       if (!data) throw refused;
       queryClient.setQueryData(RUN_SETTINGS_KEY, data);
       setTyped(String(data.retention_days));
-      setSaved(data.retention_days);
+      onSave("saved");
       setConfirming(null);
     } catch (thrown) {
       setError(asErrorBody(thrown));
+      onSave("failed");
     } finally {
       setBusy(false);
     }
   };
+
+  /** Leaving the field (or Enter): what was typed goes, when it is a change and a number of days. */
+  const commit = () => {
+    if (busy || confirming !== null) return;
+    if (days === null) {
+      setNotNumber(true);
+      return;
+    }
+    setNotNumber(false);
+    if (days === current) return;
+    // Only a shorter retention deletes anything, so only that one asks first.
+    if (days < current) setConfirming(days);
+    else void save(days);
+  };
+
 
   return (
     <>
       <Form
         onSubmit={(e) => {
           e.preventDefault();
-          if (days === null || busy) return;
-          // Only a shorter retention deletes anything, so only that one asks first.
-          if (days < current) setConfirming(days);
-          else void save(days);
+          commit();
         }}
       >
-        <Field label={t("settings.runs.retention")} description={t("settings.runs.retention_help")}>
+        <Field label={t("settings.runs.retention")} description={t("settings.runs.retention_help")} error={notNumber ? t("settings.runs.not_number", { days: current }) : undefined}>
           {(p) => (
             <Input
               {...p}
               className="w-32"
               inputMode="numeric"
               value={typed}
+              readOnly={busy}
               onChange={(e) => {
                 setTyped(e.target.value);
-                setSaved(null);
+                setNotNumber(false);
               }}
+              onBlur={commit}
             />
           )}
         </Field>
-        {!confirming && error && <ApiErrorMessage error={error} />}
-        {saved !== null && (
-          <p role="status" className="text-sm text-fg">
-            {t("settings.runs.saved", { days: saved })}
-          </p>
+        {/* A refusal in place, under the field, the typed value kept so it can be fixed. */}
+        {confirming === null && error && (
+          <ApiErrorMessage error={error}>
+            <p className="text-fg">{t("settings.runs.not_saved", { days: current })}</p>
+          </ApiErrorMessage>
         )}
-        <Button type="submit" className="w-fit" disabled={busy || days === null}>
-          {t("settings.runs.save")}
-        </Button>
       </Form>
       {confirming !== null && (
-        <Dialog open onOpenChange={(isOpen) => !isOpen && !busy && setConfirming(null)}>
+        <Dialog
+          open
+          onOpenChange={(isOpen) => {
+            if (isOpen || busy) return;
+            // Not shortened: the field shows what is saved again.
+            setConfirming(null);
+            setTyped(String(current));
+          }}
+        >
           <DialogContent>
             <DialogTitle>{t("settings.runs.confirm_title")}</DialogTitle>
             <DialogDescription>{t("settings.runs.confirm_body", { days: confirming })}</DialogDescription>
             {error && <ApiErrorMessage error={error} />}
             <DialogFooter>
-              <Button variant="secondary" onClick={() => setConfirming(null)} disabled={busy}>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setConfirming(null);
+                  setTyped(String(current));
+                }}
+                disabled={busy}
+              >
                 {t("settings.runs.keep")}
               </Button>
               <Button variant="danger" onClick={() => void save(confirming)} disabled={busy}>

@@ -22,6 +22,7 @@
  * Undoing a deletion is not offered here: `restoreCurrentTenant` needs the restore session an owner
  * signs in through, which is the sign-in screen's path and not this one's.
  */
+import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -29,34 +30,63 @@ import { TENANT_KEY, useApi, useCurrentTenant, type CurrentTenant } from "../../
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { Button } from "../../ds/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../../ds/components/dialog";
-import { Field, Form, Label } from "../../ds/components/form";
+import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
+import { Banner } from "../../ds/patterns/Banner";
+import { DETAILS_CLASS, DETAILS_ROW_CLASS } from "../../ds/patterns/Details";
+import { Disclosure } from "../../ds/patterns/Disclosure";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 
 /** M02's grace, named so the screen and the confirmation cannot drift apart. */
 const GRACE_DAYS = 30;
 
-/** Settings → General: what this workspace is. */
+/**
+ * Settings → General: what this workspace is (mockup `settings.html`): name, state and kind as a list,
+ * the raw workspace id under Details (open at the technical level), never among the plain facts.
+ */
 export function About() {
   const t = useT();
   const tenant = useCurrentTenant();
   return (
-    <section className="grid gap-4 rounded-lg border border-border bg-surface p-4" aria-labelledby="workspace-about">
-      <h2 id="workspace-about" className="text-base font-semibold text-fg">
+    <section className="grid gap-4" aria-labelledby="workspace-about">
+      <h2 id="workspace-about" className="flex min-h-control-md items-center text-base font-semibold text-fg">
         {t("settings.workspace.about")}
       </h2>
-      <ReadOnly label={t("settings.workspace.name")} value={tenant.name} description={t("settings.workspace.name_fixed")} />
-      <ReadOnly label={t("settings.workspace.id")} value={tenant.id} mono />
-      <div className="grid gap-1.5">
-        <Label>{t("settings.workspace.state")}</Label>
-        <Badge tone={tenant.state === "active" ? "ok" : "neutral"}>{t(`settings.workspace.state_${tenant.state}`)}</Badge>
-        {tenant.state === "suspended" && <p className="text-sm text-fg-muted">{t("settings.workspace.suspended_body")}</p>}
-      </div>
-      <ReadOnly label={t("settings.workspace.kind")} value={t(`settings.workspace.kind_${tenant.kind}`)} />
+      <dl className={DETAILS_CLASS}>
+        <div className={DETAILS_ROW_CLASS}>
+          <dt className="text-fg-muted">{t("settings.workspace.name")}</dt>
+          <dd className="text-fg">
+            <span>{tenant.name}</span>
+            <span aria-hidden className="text-fg-muted">
+              {" · "}
+            </span>
+            <span className="text-fg-muted">{t("settings.workspace.name_fixed")}</span>
+          </dd>
+        </div>
+        <div className={DETAILS_ROW_CLASS}>
+          <dt className="text-fg-muted">{t("settings.workspace.state")}</dt>
+          <dd className="grid justify-items-start gap-1">
+            <Badge tone={tenant.state === "active" ? "ok" : "neutral"}>{t(`settings.workspace.state_${tenant.state}`)}</Badge>
+            {tenant.state === "suspended" && <span className="text-fg-muted">{t("settings.workspace.suspended_body")}</span>}
+          </dd>
+        </div>
+        <div className={DETAILS_ROW_CLASS}>
+          <dt className="text-fg-muted">{t("settings.workspace.kind")}</dt>
+          <dd className="text-fg">{t(`settings.workspace.kind_${tenant.kind}`)}</dd>
+        </div>
+      </dl>
       {tenant.is_publisher && <p className="text-sm text-fg-muted">{t("settings.workspace.publisher")}</p>}
+      <Disclosure technical summary={t("settings.workspace.details")} className="text-sm">
+        <dl className={DETAILS_CLASS}>
+          <div className={DETAILS_ROW_CLASS}>
+            <dt className="text-fg-muted">{t("settings.workspace.id")}</dt>
+            <dd className="font-mono break-all text-fg">{tenant.id}</dd>
+          </div>
+        </dl>
+      </Disclosure>
     </section>
   );
 }
@@ -70,27 +100,21 @@ export function DangerZone() {
   const tenant = useCurrentTenant();
   const [confirming, setConfirming] = useState(false);
   return (
-    <section className="grid gap-3 rounded-lg border border-danger bg-surface p-4" aria-labelledby="workspace-danger">
-      <h2 id="workspace-danger" className="text-base font-semibold text-danger">
+    <section className="grid gap-4" aria-labelledby="workspace-danger">
+      <h2 id="workspace-danger" className="flex min-h-control-md items-center text-base font-semibold text-fg">
         {t("settings.workspace.danger_title")}
       </h2>
-      <p className="text-sm text-fg-muted">{t("settings.workspace.danger_body", { days: GRACE_DAYS })}</p>
-      <p className="text-sm text-fg">{t("settings.workspace.danger_permanent")}</p>
+      <p className="text-sm text-fg">{t("settings.workspace.danger_body", { days: GRACE_DAYS })}</p>
+      {/* The part nobody expects, before the button is reached. */}
+      <Banner tone="warning">
+        <p>{t("settings.workspace.danger_permanent")}</p>
+      </Banner>
       <Button variant="danger" className="w-fit" onClick={() => setConfirming(true)}>
+        <Trash2 aria-hidden />
         {t("settings.workspace.delete")}
       </Button>
       {confirming && <ConfirmDeletion tenant={tenant} onClose={() => setConfirming(false)} />}
     </section>
-  );
-}
-
-function ReadOnly({ label, value, description, mono }: { label: string; value: string; description?: string; mono?: boolean }) {
-  return (
-    <div className="grid gap-1.5">
-      <Label>{label}</Label>
-      <p className={mono ? "font-mono text-sm break-all text-fg" : "text-sm text-fg"}>{value}</p>
-      {description && <p className="text-sm text-fg-muted">{description}</p>}
-    </div>
   );
 }
 

@@ -86,8 +86,8 @@ test("the workspace's model settings list models by name", async () => {
   const assistant = await within(section).findByRole("combobox", { name: "The assistant's model" });
   expect(await options(user, assistant)).toEqual(expected);
   expect(await headings(user, assistant)).toEqual(["Recommended for building", `${name} · Other`]);
-  expect(await options(user, within(section).getByRole("combobox", { name: "The model for new agents" }))).toEqual(["No default", ...expected]);
-  expect(await headings(user, within(section).getByRole("combobox", { name: "The model for new agents" }))).toEqual([`${name} · anthropic`, `${name} · Other`]);
+  expect(await options(user, within(section).getByRole("combobox", { name: "New agents use" }))).toEqual(["No default", ...expected]);
+  expect(await headings(user, within(section).getByRole("combobox", { name: "New agents use" }))).toEqual([`${name} · anthropic`, `${name} · Other`]);
 });
 
 test("an agent's AI & Tools tab lists providers and models by name", async () => {
