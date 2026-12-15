@@ -60,7 +60,10 @@ for (const theme of ["light", "dark"] as const) {
     // A choice opens its modal over the page; closing it gives focus back to the "+".
     await page.keyboard.press("Enter");
     await expect(menu.getByRole("menuitem", { name: "New agent" })).toBeFocused();
+    // The menu has just opened: let it finish before the keys move inside it, so ArrowDown is not lost.
+    await settled(page);
     await page.keyboard.press("ArrowDown");
+    await expect(menu.getByRole("menuitem", { name: "New workflow" })).toBeFocused();
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: "New workflow" });
     await expect(dialog).toBeVisible();
