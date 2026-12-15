@@ -78,7 +78,7 @@ test("an admin turns it on, builds and publishes an agent and a workflow with no
   await go(page, "/workflows/build");
   await main(page).getByLabel("Describe the workflow in one sentence").fill("Answer open support tickets that arrive on a webhook.");
   await main(page).getByRole("button", { name: "Start building" }).click();
-  await expect(main(page).getByTestId("split-panes")).toBeVisible();
+  await expect(page.getByTestId("builder-canvas")).toBeVisible();
   await expect.poll(async () => (await ops(page, "__oafAssistantCalls")).filter((o) => o === "publishWorkflow").length).toBe(1);
   await expect(cards(page)).toHaveCount(0);
   await expect(main(page).getByTestId("yolo-banner")).toBeVisible();

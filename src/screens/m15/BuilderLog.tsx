@@ -234,16 +234,12 @@ export function BuilderLog({
                     raw={calls.length > 1 ? calls : calls[0]}
                   />
                   {node && showOnCanvas && (
-                    <Button
-                      variant="link"
-                      size="sm"
-                      data-testid="builder-show-on-canvas"
-                      className="h-auto px-0"
-                      aria-label={t("builder_words.show_on_canvas_step", { step: node })}
-                      onClick={() => showOnCanvas.onShow(node)}
-                    >
-                      {t("builder_words.show_on_canvas")}
-                    </Button>
+                    <div className="mt-1">
+                      <Button variant="ghost" size="sm" data-testid="builder-show-on-canvas" className="min-h-target" onClick={() => showOnCanvas.onShow(node)}>
+                        {t("builder_words.show_on_canvas")}
+                        <span className="sr-only">: {node}</span>
+                      </Button>
+                    </div>
                   )}
                 </li>
               );

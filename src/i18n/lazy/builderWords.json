@@ -33,8 +33,7 @@
       "effects": "What it would be able to do outside the draft",
       "why_and_comment": "Why it asks, and add a comment",
       "why_it_asks": "Publishing always waits for you: it changes what others use and turns on its triggers. Changes to the draft and its tests never ask: they save on their own and can be undone in Steps.",
-      "show_on_canvas": "Show on canvas",
-      "show_on_canvas_step": "Show {step} on the canvas"
+      "show_on_canvas": "Show on canvas"
     }
   },
   "es": {
@@ -71,8 +70,7 @@
       "effects": "Lo que podría hacer fuera del borrador",
       "why_and_comment": "Por qué pregunta, y añadir un comentario",
       "why_it_asks": "Publicar siempre te espera: cambia lo que usan los demás y activa sus disparadores. Los cambios del borrador y sus pruebas nunca preguntan: se guardan solos y se pueden deshacer en Pasos.",
-      "show_on_canvas": "Mostrar en el lienzo",
-      "show_on_canvas_step": "Mostrar {step} en el lienzo"
+      "show_on_canvas": "Mostrar en el lienzo"
     }
   }
 }

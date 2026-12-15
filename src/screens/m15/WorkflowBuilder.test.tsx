@@ -434,7 +434,7 @@ test("Steps: what the assistant did, each step it changed shown on the canvas fr
   const steps = await screen.findByTestId("builder-steps");
   await waitFor(() => expect(document.activeElement).toBe(within(steps).getByRole("heading", { name: "What the assistant did" })));
   // Adding the step and connecting to it both name it.
-  const show = await within(steps).findAllByRole("button", { name: "Show reply on the canvas" });
+  const show = await within(steps).findAllByRole("button", { name: /^Show on canvas ?: reply$/ });
   expect(show.length).toBeGreaterThan(0);
   await user.click(show[0]);
   await waitFor(() => expect(document.querySelector('.react-flow__node[data-id="reply"]')).toHaveClass("selected"));

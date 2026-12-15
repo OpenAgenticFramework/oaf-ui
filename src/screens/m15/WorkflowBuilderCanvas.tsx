@@ -13,7 +13,7 @@
  *   marked New" can be checked on the canvas. Connections always show which way items go (`FlowEdge`).
  *   **Add step** and each open output's "+" add a step by hand, as on the workflow page (decision 22).
  * - **The panel's head is the page header**: the name ("New workflow" until the assistant makes one), Draft or
- *   Published vN, Unpublished, "Needs you" while a request waits, ⋯ (Open the workflow page); its second row is
+ *   Published vN, Unpublished, "Needs you" while a request waits, ⋯ (Edit by hand: the workflow page's Edit tab); its second row is
  *   the save state and **Publish**, which asks the assistant, so publishing waits for its card. While a card is
  *   up, Approve is the one primary and Publish steps aside. Somebody else's lock is the second row's LockLine.
  * - **Assistant**: the model line and the act-without-asking banner at its head, the last step (it opens
@@ -33,7 +33,7 @@
  * Which workflow: the conversation's target (`change_workflow`), else the one its `createWorkflow` made.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Bot, CheckCircle2, Ellipsis, ExternalLink, FilePen, Hand, History, List, LoaderCircle, Pencil, PencilLine, Plus, Rocket, Workflow as WorkflowIcon } from "lucide-react";
+import { ArrowLeft, Bot, CheckCircle2, Ellipsis, FilePen, Hand, History, List, LoaderCircle, Pencil, PencilLine, Plus, Rocket, Workflow as WorkflowIcon } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { asErrorBody } from "../../api/errors";
 import { hasUnpublishedChanges } from "../../api/liveVersion";
@@ -111,7 +111,7 @@ type TabId = "assistant" | "edit" | "steps" | "history";
  */
 const GATE_POLL_MS = 3_000;
 
-/** The workflow page, on one of its tabs: where "Open the workflow page" goes. */
+/** The workflow page, on one of its tabs: where ⋯ "Edit by hand" goes. */
 const workflowPagePath = (id: string, tab: "edit" | "run") => `/workflows/${encodeURIComponent(id)}?tab=${tab}`;
 
 export interface WorkflowBuilderProps {
@@ -557,8 +557,8 @@ function BuilderCanvas({
       </MenuTrigger>
       <MenuContent align="end">
         <MenuItem onSelect={() => navigate(workflowPagePath(workflow.id, "edit"))}>
-          <ExternalLink aria-hidden />
-          {t("workflow_builder_canvas.open_page")}
+          <Pencil aria-hidden />
+          {t("builder_canvas.edit_by_hand")}
         </MenuItem>
       </MenuContent>
     </Menu>
