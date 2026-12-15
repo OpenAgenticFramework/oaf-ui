@@ -68,3 +68,15 @@ test("runs_list_on_a_phone_folds_the_filters_into_one_menu_and_never_scrolls_sid
   await settled(page);
   expect(await axe(page), "390 /runs").toEqual([]);
 });
+
+test("runs_list_leaves_out_runs_the_person_cannot_open", async ({ page }) => {
+  // oaf-ui#142 (A8): another member's run of an agent this person may not read is not listed (no
+  // "Agent run" row to open into a refusal). That no agent is read by id is the unit test's
+  // (RunsList.test.tsx): the fake answers inside the page.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${HARNESS}?screens&providers&chat_agent&unreadable_run&theme=light&at=${encodeURIComponent("/runs")}`);
+  const table = page.getByRole("table", { name: "Runs" });
+  await expect(table).toBeVisible();
+  await expect(table.getByTestId("run-agent")).toHaveText(["Support bot"]);
+  await expect(table.getByText("Agent run")).toHaveCount(0);
+});

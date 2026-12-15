@@ -40,13 +40,13 @@ import { addCatalogue } from "../../i18n/lazy";
 import runsListWords from "../../i18n/lazy/runsList.json";
 import { helpUrl } from "../../shell/help";
 import { Link } from "../../shell/router";
-import { useAgent } from "../m06/agents";
 import { ConversationAwareBadge, isConversationRun, useOpenAction } from "./conversationRun";
 import { PENDING_KEY, PENDING_PAGE } from "./PendingActionShared";
 import { RunsPagerControls, useRunsPager } from "./RunsPager";
 import { ICON_OF } from "./runStatus";
 import { durationWords, runSeconds, startedWords } from "./runsListFormat";
 import { RunTitle } from "./runTitle";
+import { mayOpen, readableName, useReadable } from "./readable";
 import { usePrimeWorkflowNames, WhatRanPicker, type WhatRan } from "./WhatRanPicker";
 
 addCatalogue(runsListWords);
@@ -77,10 +77,13 @@ export type TimeWindow = keyof typeof TIME_WINDOWS;
 type TimeFilter = { window: TimeWindow; since: string | undefined };
 const ANY_TIME: TimeFilter = { window: "any", since: undefined };
 
-/** The agent a run ran, by name once `getAgent` has answered, by id until then or if it cannot. */
+/**
+ * The agent a run ran, by name from the agents the person may read (`readable.ts`), by id while that
+ * is not known or when it is not among them: never a read of the agent by id, which could be refused.
+ */
 export function AgentName({ agentId }: { agentId: string }) {
-  const agent = useAgent(agentId);
-  return <span data-testid="run-agent">{agent.data?.name ?? agentId}</span>;
+  const name = readableName(useReadable(), { kind: "agent", id: agentId });
+  return <span data-testid="run-agent">{name ?? agentId}</span>;
 }
 
 /**
@@ -129,7 +132,11 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
       return data;
     },
   });
-  const items = runs.data?.items;
+  // Only the runs the person may open (oaf-ui#142): a run of an agent or a workflow they cannot read is
+  // left out, decided from the lists of what they may read, never by reading each one.
+  const readable = useReadable();
+  const known = readable !== undefined;
+  const items = known ? runs.data?.items.filter((run) => mayOpen(readable, run.definition)) : undefined;
   const filters = { what: agentId === undefined ? what : null, status, time };
   const active = (filters.what ? 1 : 0) + (status !== ALL ? 1 : 0) + (time.window !== "any" ? 1 : 0);
   const clear = () => {
@@ -139,7 +146,9 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
   };
   const pickTime = (window: TimeWindow) => setTime({ window, since: window === "any" ? undefined : new Date(Date.now() - TIME_WINDOWS[window]).toISOString() });
 
-  if (emptyState && items && items.length === 0 && active === 0 && !pager.hasPrevious) return <>{emptyState}</>;
+  // A page whose every run was left out, with more after it: neither "no runs" nor "no match".
+  const pageHidden = items !== undefined && items.length === 0 && (runs.data?.items.length ?? 0) > 0 && Boolean(runs.data?.next_cursor);
+  if (emptyState && items && items.length === 0 && active === 0 && !pager.hasPrevious && !pageHidden) return <>{emptyState}</>;
 
   const controls = {
     what: agentId === undefined ? what : undefined,
@@ -171,8 +180,12 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
         )}
       </div>
       {runs.isError && <ApiErrorBanner error={asErrorBody(runs.error)} onRetry={() => void runs.refetch()} />}
-      {runs.isPending && <RunsSkeleton />}
-      {items && items.length === 0 ? (
+      {(runs.isPending || (!known && !runs.isError)) && <RunsSkeleton />}
+      {pageHidden ? (
+        <p className="text-sm text-fg-muted" data-testid="runs-page-hidden">
+          {t("runs.list_v1.page_none_yours")}
+        </p>
+      ) : items && items.length === 0 ? (
         <NoMatch what={filters.what} onClear={clear} />
       ) : (
         items && <RunRows items={items} language={i18n.language} boxed={agentId === undefined} />

@@ -377,6 +377,17 @@ test("test_run_page_links_to_its_agent_by_name", async () => {
   window.history.pushState(null, "", "/");
 });
 
+test("run_page_of_an_agent_the_person_cannot_read_neither_reads_nor_links_it", async () => {
+  // oaf-ui#142 (A8): no `getAgent` that would be refused, and no link into a page that would refuse.
+  const fake = new FakeApi();
+  const runId = fake.plantRun({ agentId: "agt_somebody_elses" });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
+  await waitFor(() => expect(within(screen.getByTestId("run-meta")).getByText("Agent run")).toBeVisible());
+  expect(screen.queryByTestId("run-agent-link")).toBeNull();
+  expect(fake.requestsTo("/v1/agents/agt_somebody_elses", "GET")).toHaveLength(0);
+});
+
 test("test_ask_another_question_carries_the_runs_thread", async () => {
   const fake = new FakeApi();
   const agent = fake.publishAgent({ name: "Support bot", memory: true });

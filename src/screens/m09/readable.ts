@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * **What the person may open** (oaf-ui#142, A8; a product decision: a person sees only the runs they
+ * can open, and no screen asks for what it will be refused).
+ *
+ * `listAgents` and `listWorkflows` already answer with only the agents and workflows the caller may
+ * read: below admin, what they made or what is shared with them (oaf-api `list_agents`, the same
+ * per-row decision `getAgent` makes). Every page of both is read once and cached, and that is the
+ * answer for every run on screen: a run of an agent or a workflow that is not among them is left
+ * out of the runs list, and nothing reads that agent or workflow by id, so no `403` is ever asked
+ * for. The name comes from the same lists.
+ *
+ * `listRuns` itself says nothing about it (`RunSummary` carries no name and no access), which is
+ * why the lists are read: the API need is written in oaf-ui#142's report.
+ *
+ * Until both lists are in, the answer is `undefined`, and a screen waits rather than showing rows it
+ * may then take away. If either cannot be read, it is `null`: nothing is hidden on a guess, and
+ * nothing is read by id either.
+ */
+import { useQuery } from "@tanstack/react-query";
+import type { ApiClient } from "../../api/client";
+import { useApi } from "../../api/react";
+
+/** `listAgents` and `listWorkflows` allow 1..200 a page. */
+export const READABLE_PAGE = 200;
+/** Pages read of each at most: far past any workspace this list is shown for. */
+export const READABLE_PAGES = 25;
+
+export const READABLE_KEY = ["readable-definitions"] as const;
+
+export interface Readable {
+  agents: ReadonlyMap<string, string>;
+  workflows: ReadonlyMap<string, string>;
+}
+
+type Named = { id: string; name: string };
+
+async function readAll(client: ApiClient, path: "/v1/agents" | "/v1/workflows"): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  let cursor: string | undefined;
+  for (let page = 0; page < READABLE_PAGES; page += 1) {
+    const query = { limit: READABLE_PAGE, cursor };
+    const { data, error } = path === "/v1/agents" ? await client.GET(path, { params: { query } }) : await client.GET(path, { params: { query } });
+    if (!data) throw error;
+    for (const item of data.items as Named[]) out.set(item.id, item.name);
+    // A page may come back short or empty and still go on: the service filters each page after
+    // paging, so only the cursor says whether there is more.
+    if (!data.next_cursor) return out;
+    cursor = data.next_cursor;
+  }
+  return out;
+}
+
+/** The agents and workflows the person may open, by id with their names; see the module's notes. */
+export function useReadable(): Readable | null | undefined {
+  const client = useApi();
+  const query = useQuery({
+    queryKey: READABLE_KEY,
+    staleTime: 60_000,
+    retry: false,
+    // Every row asks; a refusal is the answer for all of them, not a reason for each to ask again.
+    retryOnMount: false,
+    queryFn: async (): Promise<Readable> => {
+      const [agents, workflows] = await Promise.all([readAll(client, "/v1/agents"), readAll(client, "/v1/workflows")]);
+      return { agents, workflows };
+    },
+  });
+  if (query.isError) return null;
+  return query.data;
+}
+
+/**
+ * Whether a run of `definition` may be opened: `true` for an agent or workflow among the readable
+ * ones, and for every other kind (the assistant's runs, which the service lists only to whoever may
+ * see them); `false` for an agent or workflow that is not; `undefined` while the lists are not known.
+ */
+export function mayOpen(readable: Readable | null | undefined, definition: { kind: string; id: string }): boolean | undefined {
+  if (readable === undefined) return undefined;
+  if (readable === null) return true;
+  if (definition.kind === "agent") return readable.agents.has(definition.id);
+  if (definition.kind === "workflow") return readable.workflows.has(definition.id);
+  return true;
+}
+
+/** The name of an agent or workflow the person may read, from the lists; `undefined` otherwise. */
+export function readableName(readable: Readable | null | undefined, definition: { kind: string; id: string }): string | undefined {
+  if (!readable) return undefined;
+  if (definition.kind === "agent") return readable.agents.get(definition.id);
+  if (definition.kind === "workflow") return readable.workflows.get(definition.id);
+  return undefined;
+}

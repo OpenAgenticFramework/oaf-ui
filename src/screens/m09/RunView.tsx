@@ -50,7 +50,6 @@ import { addCatalogue } from "../../i18n/lazy";
 import runPageWords from "../../i18n/lazy/runPage.json";
 import { lazyRoute } from "../../lazyRoute";
 import { Link, navigate } from "../../shell/router";
-import { useAgent } from "../m06/agents";
 import { RUN_INPUT_FIELD } from "../m06/runInput";
 import { ExplainButton, ExplainSidePanel, useExplainSession } from "../m15/ExplainPanel";
 import { AgentTrace } from "./AgentTrace";
@@ -62,7 +61,8 @@ import { pullRequestOf } from "./events";
 import { RunNeedsYou } from "./PendingActionInline";
 import { RawTimeline } from "./RawTimeline";
 import { RunAnswerFiles, RunArtifacts } from "./RunArtifacts";
-import { DataNotKept, RunDetails, useStarterLabel, useWorkflowName } from "./RunDetails";
+import { DataNotKept, RunDetails, useStarterLabel } from "./RunDetails";
+import { mayOpen, readableName, useReadable } from "./readable";
 import { failureOf, RunStatusBadge } from "./runStatus";
 import { relativeTime, runSourceOf } from "./runTitle";
 import { shortDuration } from "./runSteps";
@@ -146,15 +146,17 @@ function useTryAgain(run: Run | undefined) {
   return { busy, error, start };
 }
 
-/** What ran, by name: the agent's or workflow's, or the neutral words for its kind. */
+/**
+ * What ran, by name: the agent's or workflow's from the lists of what the person may read (`readable.ts`,
+ * oaf-ui#142; never a read by id that could be refused), or the neutral words for its kind.
+ */
 function useRanName(run: Run | undefined): string | undefined {
   const t = useT();
+  const listed = readableName(useReadable(), run?.definition ?? { kind: "", id: "" });
   const kind = run?.definition.kind;
-  const agent = useAgent(kind === "agent" ? run!.definition.id : null).data?.name;
-  const workflow = useWorkflowName(kind === "workflow" ? run!.definition.id : null);
   if (!run || !kind) return undefined;
-  if (kind === "agent") return agent ?? t("runs.list.untitled.agent");
-  if (kind === "workflow") return workflow ?? t("runs.list.untitled.workflow");
+  if (kind === "agent") return listed ?? t("runs.list.untitled.agent");
+  if (kind === "workflow") return listed ?? t("runs.list.untitled.workflow");
   return t(`runs.details.kind.${kind}`);
 }
 
@@ -172,7 +174,9 @@ function RunMeta({ run, name }: { run: Run; name: string | undefined }) {
   const { i18n } = useTranslation();
   const starter = useStarterLabel(run);
   const { kind, id, version } = run.definition;
-  const href = kind === "agent" ? `/agents/${encodeURIComponent(id)}` : kind === "workflow" ? `/workflows/${encodeURIComponent(id)}` : null;
+  // A link only to what the person may open: an agent they cannot read would answer its page with a refusal.
+  const open = mayOpen(useReadable(), run.definition) === true;
+  const href = !open ? null : kind === "agent" ? `/agents/${encodeURIComponent(id)}` : kind === "workflow" ? `/workflows/${encodeURIComponent(id)}` : null;
   const full = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "medium" });
   const items: ReactNode[] = [];
   items.push(

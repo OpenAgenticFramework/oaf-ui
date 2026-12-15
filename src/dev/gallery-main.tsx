@@ -136,6 +136,11 @@ if (params.has("chat_agent")) {
   fake.plantRun({ agentId: agent.id });
   fake.threadAnswer = (question, history) => `Re: ${question} (${history.length} earlier turns)`;
 }
+// `?unreadable_run` (oaf-ui#142, A8): a run of somebody else's agent, which this person's `listAgents`
+// does not answer and whose `getAgent` is refused, as a Builder sees another member's runs.
+if (params.has("unreadable_run")) {
+  fake.plantRun({ agentId: "agt_somebody_elses" });
+}
 // `?chat_tools` (OpenAgenticFramework#608, with `?chat_agent`): a question naming an org makes the
 // run read four web pages before it answers, and the answer is JSON, as the tester's star checker did.
 if (params.has("chat_tools")) {
