@@ -13,6 +13,7 @@
  */
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { builderChat, builderPanel, startAgentBuild, visitNewAgent } from "./builder-helpers";
+import { startWorkflowBuild } from "./newWorkflow";
 
 const HARNESS = "/ds-gallery.html";
 const WIDTHS = [1920, 1366, 1024] as const;
@@ -75,8 +76,7 @@ async function panesFor(page: Page, width: number) {
 
 async function startBuild(page: Page, kind: "workflow") {
   await page.goto(`${HARNESS}?screens&assistant=ready&onboarded&${kind}_builder&theme=light&at=${encodeURIComponent("/workflows/build")}`);
-  await main(page).getByLabel("Describe the workflow in one sentence").fill(WORKFLOW);
-  await main(page).getByRole("button", { name: "Start building" }).click();
+  await startWorkflowBuild(page, WORKFLOW);
   await expect(main(page).getByTestId("split-panes")).toBeVisible();
   // The build's first request is on screen: the moment a card is easiest to miss.
   await expect(pane(page, "main").getByTestId("approval-card")).toHaveCount(1, { timeout: 15_000 });

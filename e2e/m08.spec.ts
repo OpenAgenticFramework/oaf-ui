@@ -39,7 +39,8 @@ async function visit(page: Page, at: string, query = "", theme: "light" | "dark"
 
 async function openWorkflow(page: Page, name: string, query = "", theme: "light" | "dark" = "light") {
   await visit(page, "/workflows", query, theme);
-  await page.locator("#main").getByRole("link", { name }).click();
+  // Exact: a row's Last run link is named "…: Runs of <name>" (oaf-ui#121).
+  await page.locator("#main").getByRole("link", { name, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible({ timeout: FIRST_PAINT_MS });
 }
 
@@ -203,32 +204,85 @@ test("test_every_screen_passes_axe[m08]", async ({ page }) => {
   expect(await axe(page), "empty").toEqual([]);
 });
 
-// ---- OpenAgenticFramework#606: the workflows list offers the assistant's builder ----------------
+// ---- oaf-ui#121 (decision 27): one way in, Export and Import in ⋯, the last run ------------------
 
-test("from the workflows list, Build with the assistant opens the builder with an empty request box", async ({ page }) => {
+test("the workflows list keeps New workflow as its one button; Export and Import are in ⋯", async ({ page }) => {
   await visit(page, "/workflows", "&assistant=ready&onboarded&workflow_builder");
   const main = page.locator("#main");
-  await main.getByRole("link", { name: "Build with the assistant" }).click();
-  await expect.poll(() => new URL(page.url()).pathname).toBe("/workflows/build");
-  await expect(main.getByLabel("Describe the workflow in one sentence")).toBeVisible({ timeout: FIRST_PAINT_MS });
-  await expect(main.getByLabel("Describe the workflow in one sentence")).toHaveValue("");
+  await expect(main.getByRole("table", { name: "Workflows" })).toBeVisible({ timeout: FIRST_PAINT_MS });
+  await expect(main.getByRole("link", { name: "Build with the assistant" })).toHaveCount(0);
+  await expect(main.getByRole("link", { name: "Export" })).toHaveCount(0);
+  await main.getByRole("button", { name: "More actions" }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Export", "Import"]);
+  await page.getByRole("menuitem", { name: "Export" }).click();
+  await expect(page).toHaveURL(/\/workflows\/export$/);
+  await expect(page.getByRole("heading", { name: "Export agents and workflows" })).toBeVisible();
 });
 
-test("the empty workflows list offers both choices, and a role offers only what it may use", async ({ page }) => {
+test("New workflow opens the modal over the list; /workflows/new and /workflows/build open it too", async ({ page }) => {
+  await visit(page, "/workflows", "&assistant=ready&onboarded&workflow_builder");
+  const main = page.locator("#main");
+  await main.getByRole("button", { name: "New workflow" }).click();
+  const dialog = page.getByRole("dialog", { name: "New workflow" });
+  await expect(dialog).toBeVisible({ timeout: FIRST_PAINT_MS });
+  await expect(dialog.getByRole("radio", { name: "With the assistant" })).toBeChecked();
+  await expect(dialog.getByLabel(/^Describe the workflow in one sentence/)).toHaveValue("");
+  await settled(page);
+  expect(await axe(page), "the modal").toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(main.getByRole("button", { name: "New workflow" })).toBeFocused();
+
+  for (const at of ["/workflows/new", "/workflows/build"]) {
+    // Not `visit`: with the modal open, the navigation is out of the accessibility tree.
+    await page.goto(`/ds-gallery.html?screens&workflows&assistant=ready&onboarded&workflow_builder&theme=light&at=${encodeURIComponent(at)}`);
+    await expect(page.getByRole("dialog", { name: "New workflow" })).toBeVisible({ timeout: FIRST_PAINT_MS });
+    // Over the list, which the address now names.
+    await expect.poll(() => new URL(page.url()).pathname, at).toBe("/workflows");
+    // The list is behind the modal, out of the accessibility tree: found by its markup.
+    await expect(page.locator("#main h1")).toHaveText("Workflows");
+  }
+});
+
+test("Blank in New workflow creates the draft and opens it on Edit", async ({ page }) => {
+  await visit(page, "/workflows");
+  await page.locator("#main").getByRole("button", { name: "New workflow" }).click();
+  const dialog = page.getByRole("dialog", { name: "New workflow" });
+  await dialog.getByRole("radio", { name: "Blank" }).check();
+  await dialog.getByLabel(/^Name/).fill("Lead router");
+  await dialog.getByRole("button", { name: "Create draft" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Lead router" })).toBeVisible({ timeout: FIRST_PAINT_MS });
+  await expect(page).toHaveURL(/\/workflows\/wf_[^?]+\?tab=edit$/);
+});
+
+test("each row shows its last run and links to the workflow's Runs tab", async ({ page }) => {
+  await visit(page, "/workflows", "&mapping");
+  const table = page.locator("#main").getByRole("table", { name: "Workflows" });
+  await expect(table.getByRole("columnheader", { name: "Last run" })).toBeVisible({ timeout: FIRST_PAINT_MS });
+  const row = table.getByRole("row").filter({ has: page.getByRole("link", { name: "Lead routing", exact: true }) });
+  await expect(row.getByText("Done")).toBeVisible();
+  await row.getByRole("link", { name: /Runs of Lead routing$/ }).click();
+  await expect(page).toHaveURL(/\/workflows\/wf_[^?]+\?tab=runs$/);
+  await expect(page.getByTestId("workflow-runs")).toBeVisible({ timeout: FIRST_PAINT_MS });
+});
+
+test("the empty workflows list offers New workflow, and its Ask the assistant opens it on the assistant", async ({ page }) => {
   // No `?workflows`: nothing is planted, so the list is empty.
   await page.goto(`/ds-gallery.html?screens&assistant=ready&onboarded&theme=light&at=${encodeURIComponent("/workflows")}`);
   const main = page.locator("#main");
   await expect(main.getByRole("heading", { name: "No workflows yet" })).toBeVisible({ timeout: FIRST_PAINT_MS });
-  await expect(main.getByRole("link", { name: "Build with the assistant" })).toHaveCount(1);
+  await expect(main.getByRole("link", { name: "Build with the assistant" })).toHaveCount(0);
   await expect(main.getByRole("button", { name: "New workflow" })).toBeVisible();
   await settled(page);
   expect(await axe(page, "#main")).toEqual([]);
+  await main.getByRole("button", { name: "Ask the assistant" }).click();
+  await expect(page.getByRole("dialog", { name: "New workflow" }).getByRole("radio", { name: "With the assistant" })).toBeChecked();
 
-  // A viewer has no workflow.edit: neither way to build, only the general offer.
+  // A viewer has no workflow.edit: no way to build, only the general offer.
   await page.goto(`/ds-gallery.html?screens&assistant=ready&onboarded&role=viewer&theme=light&at=${encodeURIComponent("/workflows")}`);
   await expect(main.getByRole("heading", { name: "No workflows yet" })).toBeVisible({ timeout: FIRST_PAINT_MS });
-  await expect(main.getByRole("link", { name: "Build with the assistant" })).toHaveCount(0);
   await expect(main.getByRole("button", { name: "New workflow" })).toHaveCount(0);
+  await expect(main.getByRole("button", { name: "More actions" })).toHaveCount(0);
   await expect(main.getByRole("button", { name: "Ask the assistant" })).toBeVisible();
 });
 

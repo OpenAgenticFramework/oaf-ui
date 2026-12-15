@@ -2406,12 +2406,7 @@
       "updated": "Último cambio",
       "published": "Publicado",
       "draft": "Borrador",
-      "build_with_assistant": "Crear con el asistente",
       "new": "Nuevo flujo de trabajo",
-      "new_title": "Nuevo flujo de trabajo",
-      "new_body": "Ponle un nombre. Sus pasos los agregas en el editor.",
-      "new_name": "Nombre",
-      "create": "Crear",
       "no_match_title": "Ningún flujo de trabajo coincide",
       "no_match_body": "Prueba con otro nombre o borra la búsqueda."
     },

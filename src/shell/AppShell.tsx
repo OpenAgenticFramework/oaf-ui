@@ -9,7 +9,7 @@
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { Building2, LogOut, Menu as MenuIcon, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, ShieldCheck, UserRound } from "lucide-react";
-import { Suspense, useCallback, useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { Suspense, useCallback, type ComponentType, useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../api/errors";
 import { ME_KEY, useApi, useMemberships, useMyActions, useSession, useSessionHolder, type Me } from "../api/react";
@@ -252,8 +252,14 @@ function DrawerBody({ rail, onNavigate, onLanguage }: { rail: boolean; onNavigat
     <div className="flex min-h-full flex-col gap-4">
       <WorkspaceSwitcher rail={rail} />
       {/* The one way to create an agent from anywhere (proposal 3.1): the New agent modal (slice C4a),
-          with the assistant, blank, from a template or as a copy. */}
-      {actions.has(AGENT_EDIT) && <NewAgentEntry rail={rail} className={itemClass(false)} />}
+          with the assistant, blank, from a template or as a copy. Under it, only where New agent is,
+          New workflow (decision 27, oaf-ui#121): the same kind of modal for a workflow. */}
+      {actions.has(AGENT_EDIT) && (
+        <div className="grid gap-1">
+          <NewEntry rail={rail} className={itemClass(false)} label={t("agents.list.new")} Modal={NewAgentDialog} />
+          {actions.has(WORKFLOW_EDIT) && <NewEntry rail={rail} className={itemClass(false)} label={t("workflows.list.new")} Modal={NewWorkflowDialog} />}
+        </div>
+      )}
       {/* Each group under its heading; on the rail the heading is kept for screen readers and a rule shows
           where one group ends. A lone group needs no heading. */}
       <nav aria-label={t("nav.label")} className="grid gap-4">
@@ -285,10 +291,9 @@ function DrawerBody({ rail, onNavigate, onLanguage }: { rail: boolean; onNavigat
   );
 }
 
-function NewAgentEntry({ rail, className }: { rail: boolean; className: string }) {
-  const t = useT();
+/** A New … entry: a button that opens its create modal over the current page. */
+function NewEntry({ rail, className, label, Modal }: { rail: boolean; className: string; label: string; Modal: ComponentType<{ onClose(): void }> }) {
   const [open, setOpen] = useState(false);
-  const label = t("agents.list.new");
   return (
     <>
       <button type="button" aria-haspopup="dialog" data-rail-item="" className={className} onClick={() => setOpen(true)}>
@@ -297,7 +302,7 @@ function NewAgentEntry({ rail, className }: { rail: boolean; className: string }
       </button>
       {open && (
         <Suspense fallback={null}>
-          <NewAgentDialog onClose={() => setOpen(false)} />
+          <Modal onClose={() => setOpen(false)} />
         </Suspense>
       )}
     </>
@@ -306,6 +311,10 @@ function NewAgentEntry({ rail, className }: { rail: boolean; className: string }
 
 // The New agent modal has its own chunk and words, loaded when first opened (the list and Home load it too).
 const NewAgentDialog = lazyRoute(() => import("../screens/m06/NewAgentDialog"));
+// So has New workflow (the workflows list loads it too).
+const NewWorkflowDialog = lazyRoute(() => import("../screens/m08/NewWorkflowDialog"));
+/** M08's edit action; named here so the shell does not load the workflow screens' module for it. */
+const WORKFLOW_EDIT = "workflow.edit";
 // Creating a workspace is rare, so its dialog and words load when first asked for.
 const CreateWorkspaceDialog = lazyRoute(() => import("./CreateWorkspaceDialog"));
 /** The switcher's last entry, which opens the dialog rather than naming a membership. */

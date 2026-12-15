@@ -33,7 +33,8 @@ const planted = (page: Page) => page.evaluate(() => (window as unknown as { __oa
 async function openWorkflow(page: Page, name: string) {
   await page.goto(`/ds-gallery.html?screens&mapping&theme=light&at=${encodeURIComponent("/workflows")}`);
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible({ timeout: FIRST_PAINT_MS });
-  await page.locator("#main").getByRole("link", { name }).click();
+  // Exact: a row's Last run link is named "…: Runs of <name>" (oaf-ui#121).
+  await page.locator("#main").getByRole("link", { name, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible({ timeout: FIRST_PAINT_MS });
 }
 
