@@ -222,7 +222,7 @@ function BlockView({ block, id, from }: { block: Block; id: string; from: number
     case "table":
       return (
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-start text-ui tabular-nums">
+          <table className="w-full border-collapse text-start text-ui tabular-nums wrap-break-word">
             <thead>
               <tr>
                 {block.head.map((cell, n) => (
