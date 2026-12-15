@@ -171,7 +171,8 @@ export function WorkflowSettingsPanel({ workflow, editable, sync, autosave = fal
         {t("workflows.settings.title")}
       </h2>
       {!editable && <p className="text-sm text-fg-muted">{t("workflows.settings.read_only")}</p>}
-      <div className="grid gap-4 lg:grid-cols-2">
+      {/* In the workflow page's panel (autosave) one column: two would not fit its width. */}
+      <div className={autosave ? "grid gap-4" : "grid gap-4 lg:grid-cols-2"}>
         <Field label={t("workflows.settings.allowed_hosts")} description={t("workflows.settings.allowed_hosts_hint")} error={problemText(problemOf("allowed_hosts"))}>
           {(p) => (
             <Textarea {...p} rows={4} className="font-mono" value={draft.allowed_hosts} readOnly={locked} onChange={(e) => set({ allowed_hosts: e.target.value })} onBlur={() => commit()} />
