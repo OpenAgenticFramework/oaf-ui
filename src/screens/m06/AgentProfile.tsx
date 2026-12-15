@@ -858,7 +858,7 @@ export default function AgentProfile({
 
   // The builder's split view (oaf-ui#20) keeps the profile as a page of tabs beside the assistant.
   return (
-    <Page width="split">
+    <Page width="full">
       <PageHeader title={agent.name}>
         {unpublished ? (
           <Badge tone="ok" icon={FilePen} data-testid="unpublished-changes">

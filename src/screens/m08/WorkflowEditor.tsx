@@ -117,7 +117,7 @@ export default function WorkflowEditor({
 
   if (loaded.isError || kinds.isError) {
     return (
-      <Page width="split">
+      <Page width="full">
         <ApiErrorMessage error={asErrorBody(loaded.error ?? kinds.error)} />
       </Page>
     );
@@ -132,7 +132,7 @@ export default function WorkflowEditor({
   const offerEdit = canEdit && lock.state.kind === "read_only" && lock.state.free === true;
 
   return (
-    <Page width="split">
+    <Page width="full">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="min-w-0 text-lg font-semibold wrap-anywhere text-fg">{workflow.name}</h2>
         {unpublished ? (
