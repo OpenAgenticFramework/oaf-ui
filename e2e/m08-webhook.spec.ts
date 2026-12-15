@@ -94,6 +94,60 @@ test("a published webhook step gives its address and a signing secret, and a cal
   expect(run.input.payload).toEqual({ message: "hello from outside" });
 });
 
+/** Publishes "Lead routing" (its webhook step only) and opens Edit › Triggers. */
+async function publishAndOpenTriggers(page: Page) {
+  await openWorkflow(page, "Lead routing");
+  await makePublishable(page);
+  await page.getByTestId("publish-with-tests").getByRole("button", { name: "Publish" }).click();
+  await page.getByTestId("publish-with-tests").getByLabel("Why publish with failing tests?").fill("Triggers in one place");
+  await page.getByTestId("publish-with-tests").getByRole("button", { name: "Publish anyway" }).click();
+  await expect(page.getByTestId("workflow-status")).toHaveText("Published v1");
+  // Leaving Edit and coming back opens its root, which lists the workflow's parts.
+  await page.getByRole("tab", { name: "Run", exact: true }).click();
+  await page.getByRole("tab", { name: "Edit", exact: true }).click();
+  await page.getByTestId("edit-root").getByRole("button", { name: /^Triggers/ }).click();
+  return page.getByTestId("workflow-triggers");
+}
+
+test("Edit › Triggers is the one place to switch triggers: the webhook row links to its how-to, ⋯ pauses them all, and the step says so on the canvas (oaf-ui#125)", async ({ page }) => {
+  const triggers = await publishAndOpenTriggers(page);
+  const row = triggers.getByTestId("workflow-trigger-intake");
+  await expect(row).toContainText("Running");
+  // No second Stop all here: one line points to ⋯, and the address is not repeated.
+  await expect(triggers.getByRole("button", { name: /Stop all|Start all/ })).toHaveCount(0);
+  await expect(triggers.getByTestId("triggers-pause-hint")).toContainText("Pause triggers");
+  await expect(triggers.getByTestId("webhook-url")).toHaveCount(0);
+
+  await row.getByRole("button", { name: /^How to call it from outside\s*: step intake$/ }).click();
+  const hook = page.getByTestId("workflow-webhook");
+  await expect(hook.getByRole("heading", { name: "Call this workflow from outside" })).toBeFocused();
+  await expect(hook.getByTestId("webhook-url")).toBeVisible();
+
+  // Every trigger at once: Pause triggers in ⋯, which keeps it published.
+  await page.getByTestId("workflow-menu").click();
+  await expect(page.getByRole("menuitem", { name: /Pause triggers/ })).toContainText("Stays published");
+  await page.getByRole("menuitem", { name: /Pause triggers/ }).click();
+  await expect(page.getByTestId("paused-badge")).toHaveText("Paused");
+  await expect(page.getByTestId("workflow-status")).toHaveText("Published v1");
+  // The step on the canvas carries the flag (the list view is off on the canvas).
+  await page.getByRole("switch", { name: "View as list" }).uncheck();
+  const flag = page.locator('.react-flow__node[data-id="intake"] [data-testid="trigger-flag"]');
+  await expect(flag).toHaveAttribute("data-state", "paused");
+  await expect(flag).toContainText("Paused");
+
+  await page.getByTestId("workflow-menu").click();
+  await page.getByRole("menuitem", { name: /Start triggers/ }).click();
+  await expect(page.getByTestId("paused-badge")).toHaveCount(0);
+  await expect(flag).toHaveCount(0);
+});
+
+test("test_every_screen_passes_axe (Edit › Triggers)", async ({ page }) => {
+  const triggers = await publishAndOpenTriggers(page);
+  await expect(triggers.getByTestId("workflow-trigger-intake")).toContainText("Running");
+  await settled(page);
+  expect(await axe(page)).toEqual([]);
+});
+
 test("test_every_screen_passes_axe (the published webhook step)", async ({ page }) => {
   await openWorkflow(page, "Lead routing");
   await makePublishable(page);

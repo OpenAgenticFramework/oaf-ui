@@ -148,11 +148,12 @@ export function WorkflowTriggers({
                       type="button"
                       className="inline-flex w-fit items-center gap-1 text-accent underline underline-offset-2 hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                       onClick={() => onOpenStep(item.id, "webhook")}
-                      aria-label={t("workflows.triggers.how_to_call_label", { node: item.id })}
                       data-testid="trigger-how-to-call"
                     >
                       <Webhook aria-hidden className="size-3.5" />
+                      {/* The visible words start the name (axe label-content-name-mismatch); the step ends it. */}
                       {t("workflows.triggers.how_to_call")}
+                      <span className="sr-only">{t("workflows.triggers.how_to_call_step", { node: item.id })}</span>
                     </button>
                   )}
                 </span>

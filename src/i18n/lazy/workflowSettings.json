@@ -29,8 +29,8 @@
         "turns_on": "Turns on when you publish",
         "open_step": "Open step {node}",
         "how_to_call": "How to call it from outside",
-        "how_to_call_label": "How to call {node} from outside",
-        "all_at_once": "To stop every trigger at once, use Pause triggers in More actions (⋯): the workflow stays published and you can still run it here. Unpublish takes it away from everyone."
+        "all_at_once": "To stop every trigger at once, use Pause triggers in More actions: the workflow stays published and you can still run it here. Unpublish takes it away from everyone.",
+        "how_to_call_step": ": step {node}"
       }
     }
   },
@@ -64,8 +64,8 @@
         "turns_on": "Se enciende al publicar",
         "open_step": "Abrir el paso {node}",
         "how_to_call": "Cómo llamarlo desde fuera",
-        "how_to_call_label": "Cómo llamar a {node} desde fuera",
-        "all_at_once": "Para detener todos los activadores a la vez, usa Pausar activadores en Más acciones (⋯): el flujo sigue publicado y aún puedes ejecutarlo aquí. Despublicar lo retira para todos."
+        "all_at_once": "Para detener todos los activadores a la vez, usa Pausar activadores en Más acciones: el flujo sigue publicado y aún puedes ejecutarlo aquí. Despublicar lo retira para todos.",
+        "how_to_call_step": ": paso {node}"
       }
     }
   }

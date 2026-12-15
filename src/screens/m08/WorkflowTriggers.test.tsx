@@ -111,7 +111,7 @@ test("every trigger at once is not here: one line points to Pause triggers in â‹
   await waitFor(() => expect(within(section).getAllByText("Running")).toHaveLength(2));
   expect(within(section).queryByRole("button", { name: /Stop all|Start all/ })).toBeNull();
   expect(within(section).getByTestId("triggers-intro")).toHaveTextContent("On and off apply now to Published v1.");
-  expect(within(section).getByTestId("triggers-pause-hint")).toHaveTextContent(/Pause triggers in More actions .*stays published.*Unpublish takes it away from everyone/);
+  expect(within(section).getByTestId("triggers-pause-hint")).toHaveTextContent(/Pause triggers in More actions: the workflow stays published.*Unpublish takes it away from everyone/);
 });
 
 test("a row's name opens its step in Edit", async () => {
@@ -142,7 +142,7 @@ test("a webhook row links to the step's how-to instead of repeating the address 
   const row = await within(section).findByTestId("workflow-trigger-intake");
   await waitFor(() => expect(row).toHaveTextContent("Running"));
   expect(within(section).queryByTestId("webhook-url")).toBeNull();
-  await user.click(within(row).getByRole("button", { name: "How to call intake from outside" }));
+  await user.click(within(row).getByRole("button", { name: "How to call it from outside: step intake" }));
   const hook = await screen.findByTestId("workflow-webhook");
   const heading = within(hook).getByRole("heading", { name: "Call this workflow from outside" });
   await waitFor(() => expect(heading).toHaveFocus());
