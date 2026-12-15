@@ -2,44 +2,54 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * **The runs list** (`/runs`, S37, narrowing oaf-ui#9): status, agent and start time, newest first,
- * with a status filter and a page at a time. The same table is the agent page's Runs tab, there
- * narrowed to one agent with `listRuns?agent_id=` (narrowing oaf-ui#17).
+ * **The runs list** (`/runs`, S37, narrowing oaf-ui#9; laid out as mockup V1, `runs.html`, oaf-ui#131):
+ * every agent and workflow run of the workspace, newest first, a page at a time. The same table is the
+ * agent page's Runs tab, there narrowed to one agent with `listRuns?agent_id=` (narrowing oaf-ui#17).
  *
- * Each row is headed by the run's **title** ("Triage bot · Chat · 5 min ago", `runTitle.tsx`): the
- * agent's name read **once per distinct id** and cached (`useAgent`), a workflow's name from what the
- * page has already read, how it started and when. The run id is the row's second line, never its
- * headline; a name that cannot be read says "Agent run" or "Workflow run" instead.
+ * **A row** is headed by the run's title ("Triage bot · Chat · 5 min ago", `runTitle.tsx`, option 1):
+ * what ran, how it started and when, from what the row already has; the agent's name read **once per
+ * distinct id** and cached, a workflow's from the read the page already makes. The run id is the second
+ * line, plain text to copy. Then when it started ("Today 10:41 AM"), how long it took (hidden below
+ * 960 px) and its status. Below 600 px of its own box each row is a card (`Table stack`).
  *
- * A time filter narrows it to runs started within the last hour, day, week or month
- * (`started_after`), fixed at the moment it is chosen so a page and the next one ask the same
- * question. The agent and workflow filters (`agent_id`, `workflow_id`; oaf-ui#108) each pick one
- * definition, searched on the server; a run is one or the other, so choosing one clears the other.
+ * **Filters**: What ran (one picker for agents and workflows, `WhatRanPicker.tsx`), Status and Started.
+ * On a phone the three fold into one Filters menu. A workflow narrows to `workflow_id`: the workflow's
+ * own runs, not the agent runs its steps made (the mockups' open question 1, answered "only its own").
+ * Started is fixed at the moment it is chosen (`started_after`), so a page and the next ask the same
+ * question. Filters that leave nothing say so, with Clear filters.
  *
- * The header links to **Needs you** (`/runs/pending`, decision 9) with how many requests are waiting
- * there: one page of open ones is counted, and a fuller page reads "25+".
+ * The header links to **Needs you** (`/runs/pending`, decision 9) with how many requests wait there:
+ * one page of open ones is counted, and a fuller page reads "25+".
  */
-import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Bot, ChevronDown, Hand, ListFilter, Search, X } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
-import { useApi } from "../../api/react";
-import { RUN_STATUSES, isRunOver, type RunStatus, type RunSummary } from "../../api/runs";
+import { TENANT_KEY, useApi, type CurrentTenant } from "../../api/react";
+import { isRunOver, type RunStatus, type RunSummary } from "../../api/runs";
 import { Button } from "../../ds/components/button";
-import { Input } from "../../ds/components/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
+import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "../../ds/components/menu";
+import { Popover, PopoverContent, PopoverTrigger } from "../../ds/components/popover";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
 import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import runsListWords from "../../i18n/lazy/runsList.json";
 import { helpUrl } from "../../shell/help";
 import { Link } from "../../shell/router";
 import { useAgent } from "../m06/agents";
-import { PagerControls, usePager } from "../shared/Pager";
 import { ConversationAwareBadge, isConversationRun, useOpenAction } from "./conversationRun";
-import { RunTitle } from "./runTitle";
 import { PENDING_KEY, PENDING_PAGE } from "./PendingActions";
+import { RunsPagerControls, useRunsPager } from "./RunsPager";
+import { ICON_OF } from "./runStatus";
+import { durationWords, runSeconds, startedWords } from "./runsListFormat";
+import { RunTitle } from "./runTitle";
+import { usePrimeWorkflowNames, WhatRanPicker, type WhatRan } from "./WhatRanPicker";
+
+addCatalogue(runsListWords);
 
 /** A screenful; `listRuns` allows 1..200. */
 export const RUNS_PAGE = 25;
@@ -50,12 +60,22 @@ export const RUNS_PAGE = 25;
  */
 export const RUNS_REFRESH_MS = 5000;
 
-/** The filter's "every status" choice. Radix's select has no empty value, so it is a word of its own. */
+/** The status filter's "any status" choice. */
 const ALL = "all";
+
+/**
+ * The status filter's choices, in the mockup's order: what needs someone first, then what is going,
+ * then how runs ended. `starting` is left out: it lasts a moment and reads as Queued (the badge's
+ * own rule, `runStatus.tsx`).
+ */
+export const STATUS_CHOICES: readonly RunStatus[] = ["waiting", "running", "queued", "succeeded", "failed", "timed_out", "cancelled"];
 
 /** The time filter's choices, and how far back each reaches. `any` sends no bound. */
 export const TIME_WINDOWS = { any: 0, hour: 3600_000, day: 86_400_000, week: 7 * 86_400_000, month: 30 * 86_400_000 } as const;
 export type TimeWindow = keyof typeof TIME_WINDOWS;
+
+type TimeFilter = { window: TimeWindow; since: string | undefined };
+const ANY_TIME: TimeFilter = { window: "any", since: undefined };
 
 /** The agent a run ran, by name once `getAgent` has answered, by id until then or if it cannot. */
 export function AgentName({ agentId }: { agentId: string }) {
@@ -74,21 +94,20 @@ function RowStatus({ run }: { run: RunSummary }) {
 }
 
 /**
- * A page of runs, with the status filter and the pager. `agentId` narrows it to one agent's runs.
+ * A page of runs, with its filters and the pager. `agentId` narrows it to one agent's runs (the agent
+ * page's tab), where What ran is left out: the tab is one agent already. `emptyState` is shown when
+ * there is no run at all, filters aside.
  */
 export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: { agentId?: string; emptyState?: ReactNode; refreshMs?: number }) {
   const t = useT();
   const { i18n } = useTranslation();
   const client = useApi();
   const [status, setStatus] = useState<RunStatus | typeof ALL>(ALL);
-  // The agent filter, on the workspace's runs list only: the agent page's tab is one agent already.
-  const [agentFilter, setAgentFilter] = useState<string>(ALL);
-  const [workflowFilter, setWorkflowFilter] = useState<string>(ALL);
-  const narrowTo = agentId ?? (agentFilter === ALL ? undefined : agentFilter);
-  const narrowToWorkflow = agentId === undefined && workflowFilter !== ALL ? workflowFilter : undefined;
-  // The window and the instant it starts from, set together when it is chosen.
-  const [time, setTime] = useState<{ window: TimeWindow; since: string | undefined }>({ window: "any", since: undefined });
-  const pager = usePager(`${narrowTo ?? ""}|${narrowToWorkflow ?? ""}|${status}|${time.window}|${time.since ?? ""}`);
+  const [what, setWhat] = useState<WhatRan | null>(null);
+  const [time, setTime] = useState<TimeFilter>(ANY_TIME);
+  const narrowTo = agentId ?? (what?.kind === "agent" ? what.id : undefined);
+  const narrowToWorkflow = agentId === undefined && what?.kind === "workflow" ? what.id : undefined;
+  const pager = useRunsPager(`${narrowTo ?? ""}|${narrowToWorkflow ?? ""}|${status}|${time.window}|${time.since ?? ""}`);
   const runs = useQuery({
     queryKey: ["runs", { agentId: narrowTo ?? null, workflowId: narrowToWorkflow ?? null, status, since: time.since ?? null, cursor: pager.cursor }],
     placeholderData: keepPreviousData,
@@ -110,198 +129,267 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
       return data;
     },
   });
-  const dateTime = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "medium" });
   const items = runs.data?.items;
+  const filters = { what: agentId === undefined ? what : null, status, time };
+  const active = (filters.what ? 1 : 0) + (status !== ALL ? 1 : 0) + (time.window !== "any" ? 1 : 0);
+  const clear = () => {
+    setWhat(null);
+    setStatus(ALL);
+    setTime(ANY_TIME);
+  };
+  const pickTime = (window: TimeWindow) => setTime({ window, since: window === "any" ? undefined : new Date(Date.now() - TIME_WINDOWS[window]).toISOString() });
 
-  if (emptyState && items && items.length === 0 && status === ALL && agentFilter === ALL && workflowFilter === ALL && time.window === "any" && !pager.hasPrevious) return <>{emptyState}</>;
+  if (emptyState && items && items.length === 0 && active === 0 && !pager.hasPrevious) return <>{emptyState}</>;
+
+  const controls = {
+    what: agentId === undefined ? what : undefined,
+    onWhat: setWhat,
+    status,
+    onStatus: setStatus,
+    time: time.window,
+    onTime: pickTime,
+  };
 
   return (
-    <div className="grid gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <span id={`runs-filter-${agentId ?? "all"}`} className="text-sm text-fg-muted">
-          {t("runs.list.filter")}
-        </span>
-        <Select value={status} onValueChange={(v) => setStatus(v as RunStatus | typeof ALL)}>
-          <SelectTrigger aria-labelledby={`runs-filter-${agentId ?? "all"}`} className="w-48">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>{t("runs.list.all")}</SelectItem>
-            {RUN_STATUSES.map((s) => (
-              <SelectItem key={s} value={s}>
-                {t(`runs.status.${s}`)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <span id={`runs-time-${agentId ?? "all"}`} className="text-sm text-fg-muted">
-          {t("runs.list.time_filter")}
-        </span>
-        <Select
-          value={time.window}
-          onValueChange={(v) => {
-            const window = v as TimeWindow;
-            setTime({ window, since: window === "any" ? undefined : new Date(Date.now() - TIME_WINDOWS[window]).toISOString() });
-          }}
-        >
-          <SelectTrigger aria-labelledby={`runs-time-${agentId ?? "all"}`} className="w-48">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {(Object.keys(TIME_WINDOWS) as TimeWindow[]).map((w) => (
-              <SelectItem key={w} value={w}>
-                {t(`runs.list.time.${w}`)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {agentId === undefined && (
-          <>
-            <DefinitionFilter
-              kind="agent"
-              value={agentFilter}
-              onChange={(id) => {
-                setAgentFilter(id);
-                if (id !== ALL) setWorkflowFilter(ALL);
-              }}
-            />
-            <DefinitionFilter
-              kind="workflow"
-              value={workflowFilter}
-              onChange={(id) => {
-                setWorkflowFilter(id);
-                if (id !== ALL) setAgentFilter(ALL);
-              }}
-            />
-          </>
+    <section className="grid gap-stack-sm" aria-labelledby={`runs-list-title-${agentId ?? "all"}`}>
+      <h2 id={`runs-list-title-${agentId ?? "all"}`} className="sr-only">
+        {t("runs.list_v1.list_title")}
+      </h2>
+      {/* Wide: What ran · Status · Started, side by side. */}
+      <div role="group" aria-label={t("runs.list_v1.filters")} className="flex flex-wrap items-center gap-inline-sm max-tablet:hidden">
+        <FilterControls {...controls} onClearWhat={() => setWhat(null)} />
+      </div>
+      {/* A phone: the three in one Filters menu. */}
+      <div className="flex flex-wrap items-center gap-inline-sm tablet:hidden">
+        <PhoneFilters {...controls} active={active} />
+        {filters.what && <p className="min-w-0 truncate text-caption text-fg-muted">{filters.what.name}</p>}
+        {active > 0 && (
+          <Button variant="ghost" size="sm" className="ms-auto" onClick={clear}>
+            {t("runs.list_v1.clear")}
+            <span className="sr-only"> {t("runs.list_v1.filters_menu").toLowerCase()}</span>
+          </Button>
         )}
       </div>
       {runs.isError && <ApiErrorBanner error={asErrorBody(runs.error)} onRetry={() => void runs.refetch()} />}
+      {runs.isPending && <RunsSkeleton />}
       {items && items.length === 0 ? (
-        <div className="grid gap-1 rounded-lg border border-dashed border-border-strong bg-surface p-6 text-center">
-          <h2 className="text-base font-semibold text-fg">{t("runs.list.no_match_title")}</h2>
-          <p className="text-sm text-fg-muted">{t("runs.list.no_match_body")}</p>
-        </div>
+        <NoMatch what={filters.what} onClear={clear} />
       ) : (
-        items && (
-          <Table stack aria-label={t("runs.list.title")}>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("runs.list.run")}</TableHead>
-                <TableHead>{t("runs.list.status")}</TableHead>
-                <TableHead>{t("runs.list.started")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map((run) => (
-                <TableRow key={run.id} data-run-id={run.id}>
-                  <TableCell slot="title">
-                    <div className="grid gap-0.5">
-                      {/* The row's way in is a real link, so it opens from the keyboard and in a new tab. Its
-                          words are the run's title; the id is the line below, plain text to copy. */}
-                      <Link href={`/runs/${encodeURIComponent(run.id)}`} className="w-fit font-medium text-accent underline-offset-4 hover:underline">
-                        <RunTitle run={run} />
-                      </Link>
-                      <span data-testid="run-id" className="w-fit select-all font-mono text-xs text-fg-muted">
-                        {run.id}
-                      </span>
-                    </div>
-                  </TableCell>
-                  <TableCell slot="status">
-                    <RowStatus run={run} />
-                  </TableCell>
-                  <TableCell label={t("runs.list.started")}>
-                    {run.started_at ? (
-                      <time dateTime={run.started_at} className="text-fg-muted">
-                        {dateTime.format(new Date(run.started_at))}
-                      </time>
-                    ) : (
-                      <span className="text-fg-muted">{t("runs.list.not_started")}</span>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )
+        items && <RunRows items={items} language={i18n.language} />
       )}
-      <PagerControls pager={pager} nextCursor={runs.data?.next_cursor} busy={runs.isFetching} />
+      <RunsPagerControls pager={pager} pageSize={RUNS_PAGE} shown={items?.length ?? 0} nextCursor={runs.data?.next_cursor} busy={runs.isFetching} />
+    </section>
+  );
+}
+
+function RunRows({ items, language }: { items: RunSummary[]; language: string }) {
+  const t = useT();
+  const now = new Date();
+  return (
+    <Table stack aria-label={t("runs.list.title")}>
+      <TableHeader>
+        <TableRow>
+          <TableHead>{t("runs.list.run")}</TableHead>
+          <TableHead>{t("runs.list.started")}</TableHead>
+          <TableHead className="text-end max-desktop:!hidden">{t("runs.list_v1.duration")}</TableHead>
+          <TableHead className="text-end">{t("runs.list.status")}</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {items.map((run) => {
+          const seconds = runSeconds(run);
+          return (
+            <TableRow key={run.id} data-run-id={run.id}>
+              <TableCell slot="title">
+                <div className="grid">
+                  {/* The row's way in is a real link, so it opens from the keyboard and in a new tab. Its
+                      words are the run's title; the id is the line below, plain text to copy. */}
+                  <Link href={`/runs/${encodeURIComponent(run.id)}`} className="w-fit font-medium text-accent underline-offset-4 hover:underline">
+                    <RunTitle run={run} />
+                  </Link>
+                  <span data-testid="run-id" className="w-fit select-all font-mono text-caption text-fg-muted">
+                    {run.id}
+                  </span>
+                </div>
+              </TableCell>
+              <TableCell label={t("runs.list.started")} className="whitespace-nowrap">
+                {run.started_at ? (
+                  <time dateTime={run.started_at} className="text-fg-muted">
+                    {startedWords(run.started_at, language, t, now)}
+                  </time>
+                ) : (
+                  <span className="text-fg-muted">{t("runs.list.not_started")}</span>
+                )}
+              </TableCell>
+              <TableCell label={t("runs.list_v1.duration")} className="whitespace-nowrap text-end tabular-nums text-fg-muted max-desktop:!hidden" data-testid="run-duration">
+                {seconds === null ? (
+                  <>
+                    <span aria-hidden="true">—</span>
+                    <span className="sr-only">{t("runs.list_v1.duration_running")}</span>
+                  </>
+                ) : (
+                  durationWords(seconds, t)
+                )}
+              </TableCell>
+              <TableCell slot="status" className="text-end">
+                <RowStatus run={run} />
+              </TableCell>
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
+  );
+}
+
+/** The first load, shaped like the list (mockup V1 "loading"). */
+function RunsSkeleton() {
+  const t = useT();
+  const widths = ["w-1/2", "w-1/3", "w-2/3", "w-1/2"];
+  return (
+    <div aria-busy="true" aria-label={t("runs.list_v1.loading")} role="status" data-testid="runs-loading">
+      <ul aria-hidden="true" className="grid">
+        {widths.map((w, i) => (
+          <li key={i} className="grid gap-2 border-b border-border py-inset-sm">
+            <span className={`block h-4 rounded-sm bg-surface-muted motion-safe:animate-pulse ${w}`} />
+            <span className="block h-3 w-1/3 rounded-sm bg-surface-muted motion-safe:animate-pulse" />
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
 
-/** One page of the agent or workflow picker (`listAgents` and `listWorkflows` allow 1..200). */
-export const AGENT_PICK_PAGE = 25;
-
-const PICKER = {
-  agent: { path: "/v1/agents", key: "agents", label: "runs.list.agent_filter", all: "runs.list.all_agents", search: "runs.list.agent_search", more: "runs.list.more_agents" },
-  workflow: { path: "/v1/workflows", key: "workflows", label: "runs.list.workflow_filter", all: "runs.list.all_workflows", search: "runs.list.workflow_search", more: "runs.list.more_workflows" },
-} as const;
-
-/**
- * The agents (or workflows) a run can be narrowed to: **searched on the server** (`q=`) and paged with
- * its cursor ("More agents"), so one past the first page is as reachable as the first one. The chosen
- * one stays selectable while the search changes, so narrowing the list never drops it.
- */
-function DefinitionFilter({ kind, value, onChange }: { kind: keyof typeof PICKER; value: string; onChange(id: string): void }) {
+/** Filters that leave nothing: what happened, and one way out (mockup V1 "no-match"). */
+function NoMatch({ what, onClear }: { what: WhatRan | null; onClear(): void }) {
   const t = useT();
-  const client = useApi();
-  const words = PICKER[kind];
-  const [search, setSearch] = useState("");
-  const q = search.trim();
-  const [chosen, setChosen] = useState<{ id: string; name: string } | null>(null);
-  const found = useInfiniteQuery({
-    queryKey: [words.key, { picker: true, q }],
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (last: { next_cursor?: string | null }) => last.next_cursor ?? undefined,
-    queryFn: async ({ pageParam }) => {
-      const query = { limit: AGENT_PICK_PAGE, cursor: pageParam, q: q === "" ? undefined : q };
-      const { data, error } = kind === "agent" ? await client.GET("/v1/agents", { params: { query } }) : await client.GET("/v1/workflows", { params: { query } });
-      if (!data) throw error;
-      return data as { items: { id: string; name: string }[]; next_cursor?: string | null };
-    },
-  });
-  const listed = found.data?.pages.flatMap((page) => page.items) ?? [];
-  const options = chosen && !listed.some((a) => a.id === chosen.id) ? [chosen, ...listed] : listed;
-  const labelId = `runs-${kind}-filter`;
+  return (
+    <div className="flex flex-col items-center gap-stack-sm rounded-lg border border-dashed border-border-strong bg-surface p-inset-lg text-center" data-testid="runs-no-match">
+      <Search aria-hidden className="size-icon-md text-fg-muted" />
+      <h2 className="text-title font-semibold text-fg">{t("runs.list.no_match_title")}</h2>
+      <p className="max-w-prose text-sm text-fg-muted">{what ? t("runs.list_v1.no_match_body_one", { name: what.name }) : t("runs.list.no_match_body")}</p>
+      <Button variant="secondary" onClick={onClear}>
+        {t("runs.list_v1.clear_filters")}
+      </Button>
+    </div>
+  );
+}
+
+type Controls = {
+  /** `undefined` leaves What ran out (the agent page's tab). */
+  what: WhatRan | null | undefined;
+  onWhat(next: WhatRan | null): void;
+  status: RunStatus | typeof ALL;
+  onStatus(next: RunStatus | typeof ALL): void;
+  time: TimeWindow;
+  onTime(next: TimeWindow): void;
+};
+
+function FilterControls({ what, onWhat, status, onStatus, time, onTime, onClearWhat }: Controls & { onClearWhat(): void }) {
+  const t = useT();
   return (
     <>
-      <Input type="search" className="w-48" aria-label={t(words.search)} placeholder={t(words.search)} value={search} onChange={(e) => setSearch(e.target.value)} />
-      <span id={labelId} className="text-sm text-fg-muted">
-        {t(words.label)}
-      </span>
-      <Select
-        value={value}
-        onValueChange={(id) => {
-          const picked = options.find((a) => a.id === id);
-          setChosen(picked ? { id: picked.id, name: picked.name } : null);
-          onChange(id);
-        }}
-      >
-        <SelectTrigger aria-labelledby={labelId} className="w-48">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL}>{t(words.all)}</SelectItem>
-          {options.map((item) => (
-            <SelectItem key={item.id} value={item.id}>
-              {item.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      {found.hasNextPage && (
-        <Button variant="ghost" size="sm" disabled={found.isFetchingNextPage} onClick={() => void found.fetchNextPage()}>
-          {t(words.more)}
+      {what !== undefined && <WhatRanPicker value={what} onChange={onWhat} />}
+      {what && (
+        <Button variant="ghost" size="icon" aria-label={t("runs.list_v1.clear_one", { name: what.name })} onClick={onClearWhat}>
+          <X aria-hidden />
         </Button>
       )}
+      <StatusMenu value={status} onChange={onStatus} />
+      <TimeMenu value={time} onChange={onTime} />
     </>
   );
 }
 
+function StatusMenu({ value, onChange, className }: { value: RunStatus | typeof ALL; onChange(next: RunStatus | typeof ALL): void; className?: string }) {
+  const t = useT();
+  const shown = value === ALL ? t("runs.list_v1.status_any") : t(`runs.status.${value}`);
+  return (
+    <Menu>
+      <MenuTrigger asChild>
+        <Button variant="ghost" className={className} data-testid="status-filter" aria-label={t("runs.list_v1.status_label", { value: shown })}>
+          {shown}
+          <ChevronDown aria-hidden />
+        </Button>
+      </MenuTrigger>
+      <MenuContent align="start" aria-label={t("runs.list_v1.status_menu")}>
+        <MenuRadioGroup value={value} onValueChange={(v) => onChange(v as RunStatus | typeof ALL)}>
+          <MenuRadioItem value={ALL}>{t("runs.list_v1.status_any")}</MenuRadioItem>
+          <MenuSeparator />
+          {STATUS_CHOICES.map((s) => {
+            const Icon = ICON_OF[s];
+            return (
+              <MenuRadioItem key={s} value={s}>
+                <Icon aria-hidden />
+                {t(`runs.status.${s}`)}
+              </MenuRadioItem>
+            );
+          })}
+        </MenuRadioGroup>
+      </MenuContent>
+    </Menu>
+  );
+}
+
+function TimeMenu({ value, onChange, className }: { value: TimeWindow; onChange(next: TimeWindow): void; className?: string }) {
+  const t = useT();
+  return (
+    <Menu>
+      <MenuTrigger asChild>
+        <Button variant="ghost" className={className} data-testid="time-filter" aria-label={t("runs.list_v1.started_label", { value: t(`runs.list.time.${value}`) })}>
+          {t(`runs.list.time.${value}`)}
+          <ChevronDown aria-hidden />
+        </Button>
+      </MenuTrigger>
+      <MenuContent align="start" aria-label={t("runs.list_v1.started_menu")}>
+        <MenuRadioGroup value={value} onValueChange={(v) => onChange(v as TimeWindow)}>
+          {(Object.keys(TIME_WINDOWS) as TimeWindow[]).map((w) => (
+            <MenuRadioItem key={w} value={w}>
+              {t(`runs.list.time.${w}`)}
+            </MenuRadioItem>
+          ))}
+        </MenuRadioGroup>
+      </MenuContent>
+    </Menu>
+  );
+}
+
 /**
- * "Needs you" with how many requests wait on somebody: one page of open ones counted, "25+" past it.
- * Just the words while the count is not known (or cannot be read).
+ * A phone's one Filters button (mockup V1 at 390 px): its menu holds What ran, Status and Started, one
+ * line each with its name, each opening its own choices. "Filters (2)" says how many are on.
+ */
+function PhoneFilters({ what, onWhat, status, onStatus, time, onTime, active }: Controls & { active: number }) {
+  const t = useT();
+  const id = useId();
+  const row = (key: string, label: string, control: ReactNode) => (
+    <div className="grid gap-1">
+      <span id={`${id}-${key}`} className="text-caption text-fg-muted">
+        {label}
+      </span>
+      {control}
+    </div>
+  );
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="secondary" data-testid="phone-filters">
+          <ListFilter aria-hidden />
+          {active > 0 ? t("runs.list_v1.filters_menu_count", { count: active }) : t("runs.list_v1.filters_menu")}
+          <ChevronDown aria-hidden />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" aria-label={t("runs.list_v1.filters")} className="grid w-72 max-w-[calc(100vw-2rem)] gap-stack-sm">
+        {what !== undefined && row("what", t("runs.list_v1.what_ran"), <WhatRanPicker value={what} onChange={onWhat} className="w-full justify-start" />)}
+        {row("status", t("runs.list.status"), <StatusMenu value={status} onChange={onStatus} className="w-full justify-start" />)}
+        {row("time", t("runs.list.time_filter"), <TimeMenu value={time} onChange={onTime} className="w-full justify-start" />)}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/**
+ * "Needs you (2)" with how many requests wait on somebody: one page of open ones counted, "25+" past
+ * it. Just the words while the count is not known (or cannot be read).
  */
 function NeedsYouLink() {
   const t = useT();
@@ -318,23 +406,55 @@ function NeedsYouLink() {
   const more = Boolean(open.data?.next_cursor);
   const text = count === 0 ? t("runs.pending.link") : t(more ? "runs.pending.link_count_more" : "runs.pending.link_count", { count });
   return (
-    <Link href="/runs/pending" data-testid="needs-you-link" data-count={count} className="text-sm text-accent underline-offset-4 hover:underline">
-      {text}
-    </Link>
+    <Button asChild variant="secondary">
+      <Link href="/runs/pending" data-testid="needs-you-link" data-count={count}>
+        <Hand aria-hidden />
+        {text}
+      </Link>
+    </Button>
   );
+}
+
+/** The workspace's name, if the shell has read it already: no read of its own. */
+function useWorkspaceName(): string | undefined {
+  const tenant = useQuery<CurrentTenant>({ queryKey: TENANT_KEY, enabled: false });
+  return tenant.data?.name;
 }
 
 export default function RunsList() {
   const t = useT();
+  const workspace = useWorkspaceName();
+  // The workflows' first page, read with the page so a workflow run's title can name it.
+  usePrimeWorkflowNames();
   return (
     <Page width="list">
-      <PageHeader
-        title={t("runs.list.title")}
-        action={<NeedsYouLink />}
-      />
+      <div className="grid gap-1">
+        <PageHeader title={t("runs.list.title")} action={<NeedsYouLink />} />
+        <p className="flex flex-wrap gap-x-inline-md text-sm text-fg-muted">
+          <span>{workspace ? t("runs.list_v1.meta_all_in", { name: workspace }) : t("runs.list_v1.meta_all")}</span>
+          <span>{t("runs.list_v1.meta_newest")}</span>
+        </p>
+      </div>
       {/* No runs at all is a workspace that has not run anything: the area's teaching empty state,
-          as before this screen existed. A filter that matches nothing says so instead. */}
-      <RunsTable emptyState={<EmptyState titleKey="pages.runs.title" bodyKey="pages.runs.body" offerAssistant helpHref={helpUrl("runs")} />} />
+          with the one thing that fills it. A filter that matches nothing says so instead. */}
+      <RunsTable
+        emptyState={
+          <EmptyState
+            titleKey="pages.runs.title"
+            bodyKey="runs.list_v1.empty_body"
+            action={
+              <Button asChild>
+                <Link href="/agents">
+                  <Bot aria-hidden />
+                  {t("runs.list_v1.go_to_agents")}
+                </Link>
+              </Button>
+            }
+            offerAssistant
+            helpHref={helpUrl("runs")}
+          />
+        }
+      />
     </Page>
   );
 }

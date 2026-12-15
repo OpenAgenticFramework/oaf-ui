@@ -8,6 +8,7 @@ import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import { plantE1Run } from "../../api/fake.workflowRuns";
 import RunsList, { RUNS_PAGE, RunsTable } from "./RunsList";
+import { WHAT_RAN_PAGE } from "./WhatRanPicker";
 
 /** A runs row's way in, by the run it opens: its words are the run's title, not its id. */
 function runLinkIn(container: HTMLElement, runId: string): HTMLElement | null {
@@ -18,9 +19,15 @@ function rows() {
   return within(screen.getByRole("table", { name: "Runs" })).getAllByRole("row").slice(1);
 }
 
-/** Picks `option` from a Radix select, which is a listbox of options rather than a `<select>`. */
+/** Picks `option` from the Status or Started menu, by the filter's name ("Status", "Started"). */
 async function choose(user: ReturnType<typeof userEvent.setup>, name: string, option: string) {
-  await user.click(screen.getByRole("combobox", { name }));
+  await user.click(screen.getByRole("button", { name: new RegExp(`^${name}: `) }));
+  await user.click(await screen.findByRole("menuitemradio", { name: option }));
+}
+
+/** Picks an agent or a workflow (or "All agents and workflows") from What ran. */
+async function pickWhatRan(user: ReturnType<typeof userEvent.setup>, option: string) {
+  await user.click(screen.getByRole("button", { name: /^What ran: / }));
   await user.click(await screen.findByRole("option", { name: option }));
 }
 
@@ -82,12 +89,14 @@ test("test_runs_list_pages_with_the_service_cursor", async () => {
   const user = userEvent.setup();
   await waitFor(() => expect(rows()).toHaveLength(RUNS_PAGE));
 
-  await user.click(screen.getByRole("button", { name: "Next page" }));
+  expect(screen.getByTestId("runs-pager")).toHaveTextContent(`1–${RUNS_PAGE}, newest first`);
+  await user.click(screen.getByRole("button", { name: "Older" }));
   await waitFor(() => expect(rows()).toHaveLength(3));
   // The oldest three, newest first.
   expect(rows().map((r) => r.getAttribute("data-run-id"))).toEqual([ids[2], ids[1], ids[0]]);
   expect(fake.requestsTo("/v1/runs", "GET").at(-1)!.query.get("cursor")).toBe(`rcur_${RUNS_PAGE}`);
-  await user.click(screen.getByRole("button", { name: "Previous page" }));
+  expect(screen.getByTestId("runs-pager")).toHaveTextContent(`${RUNS_PAGE + 1}–${RUNS_PAGE + 3}, newest first`);
+  await user.click(screen.getByRole("button", { name: "Newer" }));
   await waitFor(() => expect(rows()).toHaveLength(RUNS_PAGE));
 });
 
@@ -98,6 +107,8 @@ test("test_runs_list_empty_state_teaches", async () => {
   // The page keeps its own title above the empty state.
   expect(screen.getByRole("heading", { level: 1, name: "Runs" })).toBeVisible();
   expect(screen.getByRole("link", { name: "Read more" })).toHaveAttribute("href", expect.stringMatching(/\/help\/runs\.md$/));
+  // The one thing that fills it.
+  expect(screen.getByRole("link", { name: "Go to Agents" })).toHaveAttribute("href", "/agents");
 });
 
 test("filter_runs_by_time_through_the_service", async () => {
@@ -165,17 +176,22 @@ test("filter_runs_by_workflow_through_the_service_and_one_of_agent_or_workflow_a
   const user = userEvent.setup();
   await waitFor(() => expect(rows()).toHaveLength(2));
 
-  await choose(user, "Workflow", "Support intake");
+  await pickWhatRan(user, "Support intake");
   await waitFor(() => expect(rows()).toHaveLength(1));
   expect(runLinkIn(rows()[0], runId)).toBeVisible();
   expect(fake.requestsTo("/v1/runs", "GET").at(-1)!.query.get("workflow_id")).toBe(workflowId);
   expect(fake.requestsTo("/v1/runs", "GET").at(-1)!.query.get("agent_id")).toBeNull();
+  expect(screen.getByRole("button", { name: /^What ran: / })).toHaveTextContent("Support intake");
 
-  // A run is one or the other: choosing an agent lets go of the workflow.
-  await choose(user, "Agent", "Support bot");
+  // A run is one or the other: one picker, so choosing an agent lets go of the workflow.
+  await pickWhatRan(user, "Support bot");
   await waitFor(() => expect(fake.requestsTo("/v1/runs", "GET").at(-1)!.query.get("agent_id")).toBe(agent.id));
   expect(fake.requestsTo("/v1/runs", "GET").at(-1)!.query.get("workflow_id")).toBeNull();
-  expect(screen.getByRole("combobox", { name: "Workflow" })).toHaveTextContent("All workflows");
+
+  // Its × lets go of it.
+  await user.click(screen.getByRole("button", { name: "Clear the filter Support bot" }));
+  await waitFor(() => expect(rows()).toHaveLength(2));
+  expect(screen.getByRole("button", { name: /^What ran: / })).toHaveTextContent("All agents and workflows");
 });
 
 test("the_header_links_to_needs_you_with_how_many_wait", async () => {
@@ -229,4 +245,101 @@ test("a_name_that_cannot_be_read_says_agent_run_or_workflow_run_never_the_id", a
   await waitFor(() => expect(within(row(runId)).getByTestId("run-agent")).toHaveTextContent("Agent run"));
   expect(within(row(flowRun)).getByTestId("run-workflow")).toHaveTextContent("Workflow run");
   expect(within(row(runId)).getByTestId("run-title")).not.toHaveTextContent(runId);
+});
+
+test("runs_list_filters_by_agent", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot" });
+  const other = fake.publishAgent({ name: "Other bot" });
+  fake.plantRun({ agentId: agent.id });
+  fake.plantRun({ agentId: other.id });
+  await renderSignedIn(fake, () => <RunsList />);
+  const table = await screen.findByRole("table", { name: "Runs" });
+  await waitFor(() => expect(within(table).getAllByTestId("run-agent")).toHaveLength(2));
+  const user = userEvent.setup();
+  await pickWhatRan(user, "Other bot");
+  await waitFor(() => expect(within(screen.getByRole("table", { name: "Runs" })).getAllByTestId("run-agent").map((c) => c.textContent)).toEqual(["Other bot"]));
+  expect(fake.requests.filter((r) => r.path === "/v1/runs").at(-1)!.query.get("agent_id")).toBe(other.id);
+});
+
+test("what_ran_searches_on_the_service_pages_past_the_first_page_and_groups_agents_and_workflows", async () => {
+  const fake = new FakeApi();
+  for (let i = 1; i <= WHAT_RAN_PAGE + 3; i++) fake.publishAgent({ name: `Agent ${String(i).padStart(2, "0")}` });
+  const far = fake.publishAgent({ name: "Zeta reporter" });
+  fake.plantRun({ agentId: far.id });
+  plantE1Run(fake);
+  await renderSignedIn(fake, () => <RunsList />);
+  await screen.findByRole("table", { name: "Runs" });
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: /^What ran: / }));
+  const list = await screen.findByRole("listbox", { name: "What ran" });
+  // Agents and workflows in one list, each under its own name.
+  await waitFor(() => expect(within(list).getByRole("group", { name: "Workflows" })).toHaveTextContent("Support intake"));
+  expect(within(list).getByRole("group", { name: "Agents" })).toBeVisible();
+  // Paging: the first page does not reach every agent, and Show more reads the next.
+  await user.click(screen.getByRole("button", { name: "Show more" }));
+  await waitFor(() => expect(fake.requests.filter((r) => r.path === "/v1/agents" && r.query.get("cursor") !== null).length).toBeGreaterThan(0));
+  // Searching asks the service, so an agent on no loaded page is found; Enter picks the active one.
+  await user.type(screen.getByRole("combobox", { name: "Find an agent or a workflow" }), "Zeta");
+  await waitFor(() => expect(fake.requests.filter((r) => r.path === "/v1/agents").at(-1)!.query.get("q")).toBe("Zeta"));
+  expect(fake.requests.filter((r) => r.path === "/v1/workflows").at(-1)!.query.get("q")).toBe("Zeta");
+  await within(screen.getByRole("listbox", { name: "What ran" })).findByRole("option", { name: "Zeta reporter" });
+  await user.keyboard("{ArrowDown}{Enter}");
+  await waitFor(() => expect(fake.requests.filter((r) => r.path === "/v1/runs").at(-1)!.query.get("agent_id")).toBe(far.id));
+  expect(screen.getByRole("button", { name: /^What ran: / })).toHaveTextContent("Zeta reporter");
+});
+
+test("a_row_says_how_long_an_ended_run_took_and_a_dash_while_it_goes_on", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot" });
+  const going = fake.plantRun({ agentId: agent.id });
+  const ended = fake.plantRun({ agentId: agent.id });
+  const state = fake.runs.get(ended)!;
+  state.position = state.script.length;
+  await renderSignedIn(fake, () => <RunsTable agentId={agent.id} refreshMs={60_000} />);
+  await waitFor(() => expect(rows()).toHaveLength(2));
+  const row = (id: string) => rows().find((r) => r.getAttribute("data-run-id") === id)!;
+  await waitFor(() => expect(within(row(ended)).getByTestId("run-duration")).toHaveTextContent(/^\d+ (s|min|h)\b/));
+  expect(within(row(going)).getByTestId("run-duration")).toHaveTextContent("—Not ended yet");
+});
+
+test("filters_that_leave_nothing_offer_clear_filters_which_brings_every_run_back", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot" });
+  fake.plantRun({ agentId: agent.id });
+  await renderSignedIn(fake, () => <RunsList />);
+  const user = userEvent.setup();
+  await waitFor(() => expect(rows()).toHaveLength(1));
+  await pickWhatRan(user, "Support bot");
+  await choose(user, "Status", "Timed out");
+  const empty = await screen.findByTestId("runs-no-match");
+  expect(within(empty).getByRole("heading", { name: "No runs match" })).toBeVisible();
+  expect(empty).toHaveTextContent("Support bot has no run that matches.");
+  // The phone's Filters button counts what is on.
+  expect(screen.getByTestId("phone-filters")).toHaveTextContent("Filters (2)");
+  await user.click(within(empty).getByRole("button", { name: "Clear filters" }));
+  await waitFor(() => expect(rows()).toHaveLength(1));
+  const last = fake.requestsTo("/v1/runs", "GET").at(-1)!.query;
+  expect([last.get("agent_id"), last.get("status")]).toEqual([null, null]);
+  expect(screen.getByTestId("phone-filters")).toHaveTextContent(/^Filters$/);
+});
+
+test("the_first_load_is_shaped_like_the_list", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot" });
+  fake.plantRun({ agentId: agent.id });
+  // The first read of the list is held until the skeleton has been seen.
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  fake.on("GET", "/v1/runs", async (req) => {
+    await held;
+    return fake.answerUnheld(req);
+  });
+  await renderSignedIn(fake, () => <RunsList />);
+  const loading = await screen.findByTestId("runs-loading");
+  expect(loading).toHaveAttribute("aria-busy", "true");
+  expect(loading).toHaveAccessibleName("Loading runs");
+  release();
+  await waitFor(() => expect(rows()).toHaveLength(1));
+  expect(screen.queryByTestId("runs-loading")).toBeNull();
 });

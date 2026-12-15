@@ -35,7 +35,7 @@ export const STATE_OF: Record<RunStatus, RunNodeState> = {
  * Each run status's own icon (proposal v1 section 2): the badge keeps M16's six colours, and the icon
  * and the word say which of the eight it is, so no two statuses that share a colour look alike.
  */
-const ICON_OF: Record<RunStatus, LucideIcon> = {
+export const ICON_OF: Record<RunStatus, LucideIcon> = {
   queued: Clock,
   starting: LoaderCircle,
   running: LoaderCircle,

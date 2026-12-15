@@ -16,7 +16,6 @@ import { AgentTrace } from "./AgentTrace";
 import PendingActions from "./PendingActions";
 import RunPage from "./RunPage";
 import { openRunDetails, openSteps } from "./runPage.testing";
-import RunsList, { AGENT_PICK_PAGE } from "./RunsList";
 import { UsageTotals } from "./UsageTotals";
 
 const POLL = 5;
@@ -183,22 +182,6 @@ test("usage_shows_this_run_and_the_tree_total", async () => {
   expect(screen.getByText("This run and its 3 runs in total")).toBeVisible();
 });
 
-test("runs_list_filters_by_agent", async () => {
-  const fake = new FakeApi();
-  const agent = seed(fake);
-  const other = fake.publishAgent({ name: "Other bot" });
-  fake.plantRun({ agentId: agent.id });
-  fake.plantRun({ agentId: other.id });
-  await renderSignedIn(fake, () => <RunsList />);
-  const table = await screen.findByRole("table", { name: "Runs" });
-  await waitFor(() => expect(within(table).getAllByTestId("run-agent")).toHaveLength(2));
-  const user = userEvent.setup();
-  await user.click(screen.getByRole("combobox", { name: "Agent" }));
-  await user.click(await screen.findByRole("option", { name: "Other bot" }));
-  await waitFor(() => expect(within(screen.getByRole("table", { name: "Runs" })).getAllByTestId("run-agent").map((c) => c.textContent)).toEqual(["Other bot"]));
-  expect(fake.requests.filter((r) => r.path === "/v1/runs").at(-1)!.query.get("agent_id")).toBe(other.id);
-});
-
 test("a_child_the_reader_may_not_open_is_a_neutral_step", async () => {
   const fake = new FakeApi();
   const agent = seed(fake);
@@ -249,23 +232,3 @@ test("the_tree_total_keeps_refreshing_while_a_child_runs", async () => {
   expect(reads()).toBe(settledAt);
 });
 
-test("the_agent_filter_searches_and_pages_past_the_first_page", async () => {
-  const fake = new FakeApi();
-  seed(fake);
-  for (let i = 1; i <= AGENT_PICK_PAGE + 3; i++) fake.publishAgent({ name: `Agent ${String(i).padStart(2, "0")}` });
-  const far = fake.publishAgent({ name: "Zeta reporter" });
-  fake.plantRun({ agentId: far.id });
-  await renderSignedIn(fake, () => <RunsList />);
-  await screen.findByRole("table", { name: "Runs" });
-  const user = userEvent.setup();
-  // Paging: the first page does not reach every agent, and "More agents" loads the next.
-  await waitFor(() => expect(screen.getByRole("button", { name: "More agents" })).toBeVisible());
-  await user.click(screen.getByRole("button", { name: "More agents" }));
-  await waitFor(() => expect(fake.requests.filter((r) => r.path === "/v1/agents" && r.query.get("cursor") !== null).length).toBeGreaterThan(0));
-  // Searching asks the service, so an agent on no loaded page is found.
-  await user.type(screen.getByRole("searchbox", { name: "Find an agent" }), "Zeta");
-  await waitFor(() => expect(fake.requests.filter((r) => r.path === "/v1/agents").at(-1)!.query.get("q")).toBe("Zeta"));
-  await user.click(screen.getByRole("combobox", { name: "Agent" }));
-  await user.click(await screen.findByRole("option", { name: "Zeta reporter" }));
-  await waitFor(() => expect(fake.requests.filter((r) => r.path === "/v1/runs").at(-1)!.query.get("agent_id")).toBe(far.id));
-});
