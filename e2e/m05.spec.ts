@@ -191,10 +191,10 @@ test("enters_box_switch_hidden_for_builder", async ({ page }) => {
 
   await visit(page, "/connections/services", "&role=admin&theme=light");
   await page.getByRole("link", { name: "Settings for Office mail" }).click();
-  const toggle = page.getByRole("switch", { name: "Hand this connection's password to the box" });
+  const toggle = page.getByRole("switch", { name: "Give this connection's password to the agent's code" });
   await expect(toggle).toBeVisible();
   await toggle.check();
-  await expect(page.getByText("Office mail now enters the box.")).toBeVisible();
+  await expect(page.getByText("Office mail's password is now given to the agent's code.")).toBeVisible();
 });
 
 test("ConnectionSetup is usable from the keyboard alone", async ({ page }) => {
@@ -304,7 +304,7 @@ for (const theme of ["light", "dark"] as const) {
 
     await page.getByRole("link", { name: "Settings for Office mail" }).click();
     await expect(page.getByRole("switch")).toBeVisible();
-    await scan("connection page, enters the box");
+    await scan("connection page, password given to the agent's code");
     await page.getByRole("link", { name: "All connections" }).click();
 
     for (const [link, ready] of [

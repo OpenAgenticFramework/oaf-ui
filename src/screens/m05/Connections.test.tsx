@@ -202,7 +202,7 @@ test("enters_box_switch_hidden_for_builder", async () => {
   const page = await openSettings(userEvent.setup(), "Office mail");
   await page.findByRole("heading", { name: "Where its key may be sent" });
   expect(page.queryByRole("switch")).toBeNull();
-  expect(page.queryByText(/Enters the box/)).toBeNull();
+  expect(page.queryByText(/Give the password to the agent's code/)).toBeNull();
 });
 
 test("an admin turns enters-the-box on beside the warning, and only for a kind that can", async () => {
@@ -211,7 +211,7 @@ test("an admin turns enters-the-box on beside the warning, and only for a kind t
   await renderConnections(fake);
   const user = userEvent.setup();
   let page = await openSettings(user, "Office mail");
-  const toggle = await page.findByRole("switch", { name: "Hand this connection's password to the box" });
+  const toggle = await page.findByRole("switch", { name: "Give this connection's password to the agent's code" });
   expect(toggle).toHaveAccessibleDescription(/can read it until the run ends/);
   await user.click(toggle);
   await waitFor(() => expect(fake.connections.connections.find((c) => c.name === "Office mail")!.enters_box).toBe(true));
