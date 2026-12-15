@@ -10,6 +10,7 @@
  */
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { AXE_SWEEP_BUDGET_MS, axe, inTheme, settled } from "./helpers";
+import { startWorkflowBuild } from "./newWorkflow";
 
 const HARNESS = "/ds-gallery.html";
 const SENTENCE = "Answer open support tickets that arrive on a webhook.";
@@ -32,8 +33,7 @@ const shownPaths = (lines: Locator) => lines.evaluateAll((els) => els.flatMap((e
 
 /** Describes the workflow in one sentence and waits for the split view and the assistant's request. */
 async function build(page: Page) {
-  await main(page).getByLabel("Describe the workflow in one sentence").fill(SENTENCE);
-  await main(page).getByRole("button", { name: "Start building" }).click();
+  await startWorkflowBuild(page, SENTENCE);
   await expect(main(page).getByTestId("split-panes")).toBeVisible();
   await expect(pane(page, "main").getByTestId("approval-card")).toBeVisible();
 }
@@ -100,8 +100,7 @@ test("a long multi-tool turn: the first message shows at once, and the reply lan
   // longer than the reads the log's movement alone gave the chat on 36bd96f.
   const TURN_MS = 15_000;
   await visit(page, `theme=light&turn_ms=${TURN_MS}`);
-  await main(page).getByLabel("Describe the workflow in one sentence").fill(SENTENCE);
-  await main(page).getByRole("button", { name: "Start building" }).click();
+  await startWorkflowBuild(page, SENTENCE);
   await expect(main(page).getByTestId("split-panes")).toBeVisible();
   const chat = pane(page, "chat");
   const startedAt = Date.now();
@@ -129,8 +128,7 @@ test("the start page's sentence is the first message at once, above every step, 
   // person's message, which is listed with the reply when the turn ends.
   const TURN_MS = 12_000;
   await visit(page, `theme=light&turn_ms=${TURN_MS}&calls_first`, "/workflows/build");
-  await main(page).getByLabel("Describe the workflow in one sentence").fill(SENTENCE);
-  await main(page).getByRole("button", { name: "Start building" }).click();
+  await startWorkflowBuild(page, SENTENCE);
   await expect(main(page).getByTestId("split-panes")).toBeVisible();
   const chat = pane(page, "chat");
   const messages = chat.locator("ol > li");
@@ -236,8 +234,7 @@ for (const [theme, width] of [
   test(`while a request waits, the chat says so and goes to its card (${theme}, ${width})`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await visit(page, `theme=${theme}`);
-    await main(page).getByLabel("Describe the workflow in one sentence").fill(SENTENCE);
-    await main(page).getByRole("button", { name: "Start building" }).click();
+    await startWorkflowBuild(page, SENTENCE);
     const waiting = pane(page, "chat").getByTestId("waiting-for-you");
     await expect(waiting).toContainText(/Waiting for you:\s*Test /);
     await expect(pane(page, "chat").getByText("The assistant is working…")).toHaveCount(0);

@@ -13,6 +13,7 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 import { axe, settled } from "./helpers";
+import { startWorkflowBuild } from "./newWorkflow";
 import { startAgentBuild } from "./builder-helpers";
 
 const HARNESS = "/ds-gallery.html";
@@ -76,8 +77,7 @@ test("an admin turns it on, builds and publishes an agent and a workflow with no
 
   // The workflow builder: the same.
   await go(page, "/workflows/build");
-  await main(page).getByLabel("Describe the workflow in one sentence").fill("Answer open support tickets that arrive on a webhook.");
-  await main(page).getByRole("button", { name: "Start building" }).click();
+  await startWorkflowBuild(page, "Answer open support tickets that arrive on a webhook.");
   await expect(main(page).getByTestId("split-panes")).toBeVisible();
   await expect.poll(async () => (await ops(page, "__oafAssistantCalls")).filter((o) => o === "publishWorkflow").length).toBe(1);
   await expect(cards(page)).toHaveCount(0);
@@ -92,8 +92,7 @@ test("an admin turns it on, builds and publishes an agent and a workflow with no
   await go(page, "/");
   await expect(main(page).getByTestId("yolo-banner")).toHaveCount(0);
   await go(page, "/workflows/build");
-  await main(page).getByLabel("Describe the workflow in one sentence").fill("Sort incoming orders by size.");
-  await main(page).getByRole("button", { name: "Start building" }).click();
+  await startWorkflowBuild(page, "Sort incoming orders by size.");
   await expect(cards(page)).toHaveCount(1);
   await expect(cards(page)).toContainText("Test");
   expect((await ops(page, "__oafAssistantCalls")).filter((o) => o === "publishWorkflow")).toHaveLength(1);
@@ -106,8 +105,9 @@ test("in Spanish: the confirmation, the banner and the line beside the switch", 
   const banner = main(page).getByTestId("yolo-banner");
   await expect(banner.locator("p").first()).toHaveText(ES.banner);
   await expect(banner.getByTestId("yolo-turn-off")).toHaveText("Desactivar");
+  // `/workflows/build` opens New workflow (oaf-ui#121): the switch sits under the sentence there.
   await go(page, "/workflows/build");
-  await expect(main(page).getByTestId("build-switch-workspace-on")).toHaveText(ES.switchNote);
+  await expect(page.getByRole("dialog", { name: "Nuevo flujo de trabajo" }).getByTestId("build-switch-workspace-on")).toHaveText(ES.switchNote);
 });
 
 test("a builder sees the banner, is told to ask an admin, and has no toggle", async ({ page }) => {
@@ -150,8 +150,7 @@ test("the banner says until when, and 24 hours after it was turned on it is gone
   await go(page, "/");
   await expect(main(page).getByTestId("yolo-banner")).toHaveCount(0);
   await go(page, "/workflows/build");
-  await main(page).getByLabel("Describe the workflow in one sentence").fill("Sort incoming orders by size.");
-  await main(page).getByRole("button", { name: "Start building" }).click();
+  await startWorkflowBuild(page, "Sort incoming orders by size.");
   await expect(cards(page)).toHaveCount(1);
   await expect(cards(page)).toContainText("Test");
 });
