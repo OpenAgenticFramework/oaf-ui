@@ -7,7 +7,7 @@ import "../index.css";
 import { Providers, Routes, ShellRoutes } from "../App";
 import { usePath } from "../shell/router";
 import { FAKE_APPROVAL_LINK, FAKE_SETUP_TOKEN, errorResponse, FakeApi, type FakeRunnerProblemCode } from "../api/fake";
-import { SessionHolder, VERIFIER_KEY } from "../api/session";
+import { SESSION_HINT_KEY, SessionHolder, VERIFIER_KEY } from "../api/session";
 import { AppShell } from "../shell/AppShell";
 import { CanvasDemo } from "./CanvasDemo";
 import { CanvasPerf } from "./CanvasPerf";
@@ -52,6 +52,8 @@ if (role === "owner" || role === "admin" || role === "builder" || role === "oper
 // `?act_without_asking` (OpenAgenticFramework#572) opens with the workspace's *Act without asking*
 // already on, turned on by an admin who is not this person: what a member who may not change it sees.
 if (params.has("act_without_asking")) fake.assistantSettings = { act_without_asking: true, changed_by: "usr_admin", changed_at: "2026-11-27T09:00:00.000Z" };
+// `window.__oafRefreshCalls()`: how many refreshes this load asked the fake for (oaf-ui#143, A15).
+(window as unknown as { __oafRefreshCalls(): number }).__oafRefreshCalls = () => fake.refreshCalls;
 // `window.__oafAdvanceClock(ms)` moves the fake's clock on (amended 2026-12-02): what the
 // workspace looks like once *Act without asking*'s 24 hours are over.
 (window as unknown as { __oafAdvanceClock(ms: number): void }).__oafAdvanceClock = (ms) => fake.advanceClock(ms);
@@ -1017,6 +1019,11 @@ const session = new SessionHolder({ baseUrl: fake.baseUrl, fetch: fake.fetch, ch
 const root = createRoot(document.getElementById("root")!);
 
 async function start(): Promise<void> {
+  // Each load is a new fake, and a signed-in one stands for a browser holding a refresh cookie,
+  // which in a real browser only a sign-in that left the session hint can have set. localStorage
+  // outlives the load, so without this a signed-out page visited earlier in the same test would
+  // keep this one from resuming (oaf-ui#143, A15).
+  if (fake.refreshCookie) localStorage.setItem(SESSION_HINT_KEY, "1");
   // Before the root draws, because the root spends the code in its boot: a code registered one
   // render later would already have been refused.
   const verifier = params.has("returned") ? sessionStorage.getItem(VERIFIER_KEY) : null;

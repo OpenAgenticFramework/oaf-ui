@@ -66,6 +66,26 @@ test("sign_in_from_a_deep_link_lands_on_the_page_asked_for", async ({ page }) =>
   expect(new URL(page.url()).pathname).toBe("/agents");
 });
 
+test("a_public_page_does_not_ask_for_a_refresh_once_the_browser_knows_it_is_signed_out", async ({ page }) => {
+  // oaf-ui#143 (A15): the refresh cookie is HttpOnly, so the browser keeps its own hint. A browser
+  // with none asks once; from then on a signed-out page asks nothing, and logs no 401.
+  const refreshes = () => page.evaluate(() => (window as unknown as { __oafRefreshCalls(): number }).__oafRefreshCalls());
+  await visit(page, "at=/sign-in");
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  expect(await refreshes()).toBe(1);
+
+  await visit(page, "at=/sign-in");
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  expect(await refreshes()).toBe(0);
+
+  // Signing in leaves the hint, so the next start resumes as before.
+  await page.getByLabel("Email").fill(EMAIL);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("oaf.session_hint"))).toBe("1");
+});
+
 test("sign_in_with_a_wrong_password_says_so_and_stays_on_the_form", async ({ page }) => {
   await visit(page, "at=/sign-in");
   await page.getByLabel("Email").fill(EMAIL);

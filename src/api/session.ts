@@ -13,6 +13,13 @@ import type { paths } from "./paths";
 import { sha256Hex } from "./sha256";
 
 export const VERIFIER_KEY = "oaf.login_verifier";
+/**
+ * Whether this browser last held a session (oaf-ui#143, A15): `"1"` once a token is adopted, `"0"`
+ * once the session ends or a refresh is refused. Not a credential and nothing a credential can be
+ * made from: the refresh cookie is HttpOnly, so this is the only hint a script can read that there
+ * is one to resume. Kept in `localStorage` so every tab of this browser shares it.
+ */
+export const SESSION_HINT_KEY = "oaf.session_hint";
 export const REFRESH_LOCK = "oaf-refresh";
 export const SESSION_CHANNEL = "oaf-session";
 export const ENROLMENT_LOCK = "oaf-enrolment";
@@ -69,6 +76,8 @@ export interface SessionOptions {
   /** Defaults to `new BroadcastChannel("oaf-session")`; `null` keeps the tab to itself. */
   channel?: ChannelLike | null;
   storage?: Storage;
+  /** Where the session hint is kept (`SESSION_HINT_KEY`); defaults to `localStorage`. */
+  hintStorage?: Storage | null;
 }
 
 export interface LocationLike {
@@ -160,6 +169,7 @@ export class SessionHolder {
   readonly #locks: LockManagerLike | null;
   readonly #channel: ChannelLike | null;
   readonly #storage: Storage;
+  readonly #hints: Storage | null;
   readonly #authPrefix: string;
   /** Client for refresh, step-up and login: no refresh or step-up retry, since they are the recovery. */
   readonly #auth;
@@ -172,6 +182,7 @@ export class SessionHolder {
     this.#locks = opts.locks === undefined ? defaultLocks() : opts.locks;
     this.#channel = opts.channel === undefined ? defaultChannel() : opts.channel;
     this.#storage = opts.storage ?? sessionStorage;
+    this.#hints = opts.hintStorage === undefined ? (typeof localStorage === "undefined" ? null : localStorage) : opts.hintStorage;
     this.#authPrefix = `${new URL(this.baseUrl).pathname.replace(/\/+$/, "")}/v1/auth/`;
     this.#channel?.addEventListener("message", this.#onMessage);
     this.#auth = createClient<paths>({ baseUrl: this.baseUrl, fetch: (req: Request) => this.#send(req) });
@@ -397,6 +408,7 @@ export class SessionHolder {
 
   #setToken(token: string, broadcast: boolean): void {
     this.#token = token;
+    this.#setHint(true);
     if (broadcast) this.#channel?.postMessage({ type: "token", token } satisfies ChannelMessage);
     this.#emit({ type: "token" });
   }
@@ -409,6 +421,7 @@ export class SessionHolder {
     this.#enrolmentRequired = false;
     this.#enrolment = null;
     this.#standing += 1;
+    this.#setHint(false);
     if (broadcast) this.#channel?.postMessage({ type: "signed_out" } satisfies ChannelMessage);
     this.#setState("signed_out", notice);
   }
@@ -441,9 +454,34 @@ export class SessionHolder {
 
   // ---- refresh -----------------------------------------------------------------------------------
 
-  /** On start: pick up the session from the refresh cookie. A missing cookie is a quiet sign-out. */
+  /**
+   * On start: pick up the session from the refresh cookie. A missing cookie is a quiet sign-out.
+   *
+   * **Not asked at all when this browser's last word was a sign-out** (`SESSION_HINT_KEY` is `"0"`,
+   * oaf-ui#143): the answer is known to be a 401, which the browser logs on every public page. With
+   * no hint (a browser that has never been asked, or one from before the hint existed) it is asked
+   * once, and the answer becomes the hint, so nobody loses a session they had.
+   */
   async resume(): Promise<boolean> {
+    if (this.#hint() === "0") return false;
     return this.refresh(null, { quiet: true });
+  }
+
+  #hint(): string | null {
+    try {
+      return this.#hints?.getItem(SESSION_HINT_KEY) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Storage can be refused (a locked-down browser): the hint is then only missing, never an error. */
+  #setHint(held: boolean): void {
+    try {
+      this.#hints?.setItem(SESSION_HINT_KEY, held ? "1" : "0");
+    } catch {
+      // Without it every start asks once, as before the hint.
+    }
   }
 
   /**
