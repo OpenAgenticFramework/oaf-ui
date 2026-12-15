@@ -33,6 +33,11 @@ the mockups' CONTRIBUTING-SCREENS §1). All share the left edge; only the right 
 </Page>
 ```
 
+**The shell's gutter.** The shell pads `#main` (the work area every ordinary page sits in) with the `gutter` token on
+both sides (32 px; 16 on phones and touch), `stack-lg` (24) on top and `stack-2xl` (48) at the bottom, as the
+mockups' `.oaf-page`. A page adds no padding of its own around itself; the canvas pages (`data-canvas-page`, immersive)
+take none and stay edge to edge.
+
 Don't put `max-w-*` on a `Page` (pass `width`), and don't use `Page` for a canvas page (agent, workflow): those are
 full bleed (`data-canvas-page`) with the right panel. A page with sections of different kinds (Settings) picks per
 section.
