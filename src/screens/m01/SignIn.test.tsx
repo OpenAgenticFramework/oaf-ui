@@ -8,6 +8,7 @@ import { FAKE_PASSWORD, FAKE_STEP_UP_CODE, FakeApi } from "../../api/fake";
 import { VERIFIER_KEY } from "../../api/session";
 import { leaveOrigin } from "../../shell/router";
 import { renderScreen } from "../harness";
+import { RETURN_KEY } from "./returnTo";
 import SignIn from "./SignIn";
 
 /**
@@ -22,6 +23,7 @@ vi.mock("../../shell/router", async (importOriginal) => ({
 
 afterEach(() => {
   vi.mocked(leaveOrigin).mockClear();
+  window.history.replaceState(null, "", "/");
 });
 
 async function signIn(fake: FakeApi, password = FAKE_PASSWORD) {
@@ -39,6 +41,36 @@ test("signs in with a password and leaves the holder holding the session", async
 
   await waitFor(() => expect(session.state).toBe("signed_in"));
   expect(session.token).toBe(fake.lastToken);
+});
+
+test("signed in from a deep link, the person stays on the page they asked for (oaf-ui#143)", async () => {
+  window.history.replaceState(null, "", "/agents?new=1");
+  const fake = new FakeApi({ signedIn: false });
+  const { session } = await signIn(fake);
+
+  await waitFor(() => expect(session.state).toBe("signed_in"));
+  expect(window.location.pathname + window.location.search).toBe("/agents?new=1");
+});
+
+test("signed in on the sign-in form itself, the person goes home", async () => {
+  window.history.replaceState(null, "", "/sign-in");
+  const fake = new FakeApi({ signedIn: false });
+  const { session } = await signIn(fake);
+
+  await waitFor(() => expect(session.state).toBe("signed_in"));
+  await waitFor(() => expect(window.location.pathname).toBe("/"));
+});
+
+test("a provider sign-in started on a deep link keeps it for the way back", async () => {
+  window.history.replaceState(null, "", "/runs");
+  const fake = new FakeApi({ signedIn: false });
+  fake.signInOptions = { methods: ["password", "google"], sign_up: "open" };
+  renderScreen(fake, () => <SignIn />);
+
+  await userEvent.setup().click(await screen.findByRole("button", { name: "Continue with Google" }));
+
+  await waitFor(() => expect(vi.mocked(leaveOrigin)).toHaveBeenCalled());
+  expect(sessionStorage.getItem(RETURN_KEY)).toBe("/runs");
 });
 
 test("the password is in the login body and in nothing else, and in no input afterwards", async () => {

@@ -54,6 +54,18 @@ test("sign_in_with_password_and_land_on_home", async ({ page }) => {
   expect(stored).not.toContain(PASSWORD);
 });
 
+test("sign_in_from_a_deep_link_lands_on_the_page_asked_for", async ({ page }) => {
+  // oaf-ui#143 (A13): signed out at /agents, the form is drawn in place, and signing in stays there.
+  await visit(page, "at=/agents");
+  await page.getByLabel("Email").fill(EMAIL);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Agents" })).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe("/agents");
+});
+
 test("sign_in_with_a_wrong_password_says_so_and_stays_on_the_form", async ({ page }) => {
   await visit(page, "at=/sign-in");
   await page.getByLabel("Email").fill(EMAIL);
