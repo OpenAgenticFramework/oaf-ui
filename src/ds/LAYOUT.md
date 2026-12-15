@@ -233,7 +233,17 @@ an icon and a word. Any other prop goes to the chip (`data-testid`, `title`, `ar
 - `selected`: the step drawn as selected, the one open in the panel. A new value replaces the selection (the person's
   clicks still select in between); `null` clears it; left out, the canvas keeps its own.
 
-Don't find steps in the canvas's DOM (`.react-flow__node[data-id]`) to open them: use these.
+- `ref` (`CanvasHandle`): `focusNode(id)` focuses a drawn step (React Flow pans to it) and returns its element, `null`
+  when it is not drawn (list view, a removed step). It is what a panel's `returnFocus` calls to give focus back to the
+  step that opened it:
+
+```tsx
+const canvas = useRef<CanvasHandle>(null);
+<Canvas ref={canvas} … />
+<RightPanel returnFocus={() => (lastStep.current ? canvas.current?.focusNode(lastStep.current) ?? null : null)} … />
+```
+
+Don't find steps in the canvas's DOM (`.react-flow__node[data-id]`) to open or focus them: use these.
 
 ### Diagram edges: the flow is always shown
 

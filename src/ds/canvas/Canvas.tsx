@@ -27,7 +27,7 @@ import {
   type XYPosition,
 } from "@xyflow/react";
 import { TriangleAlert } from "lucide-react";
-import { createContext, createElement, memo, useCallback, useContext, useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { createContext, createElement, memo, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { useT, type Translate } from "../../i18n";
 import { cn } from "../cn";
 import { StatusBadge } from "../patterns/StatusBadge";
@@ -348,7 +348,7 @@ function edgeIndex(id: string): number {
   return Number(id.slice(0, id.indexOf(":")));
 }
 
-export function Canvas(props: CanvasProps) {
+export function Canvas({ ref, ...props }: CanvasProps) {
   const { graph, mode, onChange, onOpen, label, nodeComponent, edgeComponent } = props;
   const t = useT();
   const editing = mode === "edit";
@@ -461,9 +461,21 @@ export function Canvas(props: CanvasProps) {
     [onEdgeClick],
   );
   const ariaLabels = useMemo(() => flowLabels(t), [t]);
+  const rootRef = useRef<HTMLElement>(null);
+  useImperativeHandle(
+    ref,
+    () => ({
+      focusNode(id: string) {
+        const el = rootRef.current?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"]`) ?? null;
+        el?.focus();
+        return el;
+      },
+    }),
+    [],
+  );
 
   return (
-    <section aria-label={label} className="oaf-canvas h-full min-h-96 w-full overflow-hidden rounded-lg border border-border bg-canvas" data-mode={mode}>
+    <section ref={rootRef} aria-label={label} className="oaf-canvas h-full min-h-96 w-full overflow-hidden rounded-lg border border-border bg-canvas" data-mode={mode}>
       <AppearContext.Provider value={props.appear ?? false}>
         <ContentContext.Provider value={nodeComponent}>
           <ReactFlow<FlowNode>

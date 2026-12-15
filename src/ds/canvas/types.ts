@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-import type { ComponentType } from "react";
+import type { ComponentType, Ref } from "react";
 import type { EdgeTypes } from "@xyflow/react";
 import type { RunNodeState } from "../patterns/StatusBadge";
 import type { CanvasTarget, GraphProblem, WorkflowGraph, WorkflowNode } from "./graph";
@@ -22,6 +22,18 @@ export interface CanvasNodeContentProps {
   problems: readonly GraphProblem[];
   state: RunNodeState | undefined;
   mode: CanvasMode;
+}
+
+/**
+ * What a host can ask of a drawn `Canvas` through its `ref` (no DOM lookups in screens): focus a step,
+ * e.g. to give focus back to the step that opened the right panel when the panel closes.
+ */
+export interface CanvasHandle {
+  /**
+   * Focuses the step `id` (React Flow pans to it) and returns its element, so it can be a panel's
+   * `returnFocus`; `null` when no such step is drawn.
+   */
+  focusNode(id: string): HTMLElement | null;
 }
 
 /** M16: the props `Canvas` and `CanvasOutline` share, so one host can show either or both. */
@@ -65,6 +77,8 @@ export interface CanvasProps {
    * (the builder's split view, OpenAgenticFramework#654); a wider graph is panned instead.
    */
   readableZoom?: boolean;
+  /** `Canvas` only: the handle to focus a step (`CanvasHandle`). */
+  ref?: Ref<CanvasHandle>;
   /** Caller components for the inside of nodes and for edges. */
   nodeComponent?: ComponentType<CanvasNodeContentProps>;
   edgeComponent?: EdgeTypes[string];
