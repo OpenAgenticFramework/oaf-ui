@@ -39,7 +39,8 @@ async function visit(page: Page, at: string, query = "", theme: "light" | "dark"
 
 async function openWorkflow(page: Page, name: string, query = "", theme: "light" | "dark" = "light") {
   await visit(page, "/workflows", query, theme);
-  await page.locator("#main").getByRole("link", { name }).click();
+  // Exact: a row's Last run link is named "…: Runs of <name>" (oaf-ui#121).
+  await page.locator("#main").getByRole("link", { name, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible({ timeout: FIRST_PAINT_MS });
 }
 
