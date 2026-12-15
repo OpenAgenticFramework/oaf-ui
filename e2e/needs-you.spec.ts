@@ -74,8 +74,9 @@ test("runs_header_counts_what_needs_you_and_filters_by_workflow", async ({ page 
   // `pact_tool`, `pact_other`, `pact_mine` and the workflow run's approval wait on somebody.
   const link = page.getByRole("link", { name: /^Needs you \(\d+\)$/ });
   await expect(link).toBeVisible();
-  await page.getByRole("combobox", { name: "Workflow" }).click();
-  await page.getByRole("option", { name: "Support intake" }).click();
+  // One What ran picker for agents and workflows (oaf-ui#131): a workflow narrows to its own runs.
+  await page.locator("#main").getByRole("button", { name: /^What ran: / }).click();
+  await page.getByRole("listbox", { name: "What ran" }).getByRole("option", { name: "Support intake" }).click();
   const rows = page.getByRole("table", { name: "Runs" }).getByRole("row");
   await expect(rows).toHaveCount(5); // the header and the four runs of Support intake
   // Each row is titled by its workflow's name, with the run id as the line under it.
