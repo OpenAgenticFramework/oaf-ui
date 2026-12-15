@@ -8,7 +8,7 @@
  * dialog: the tests' progress, one line per test with its state and run, the missing pieces, and the
  * reason to go ahead over failing tests. Hidden from a role without the publish action.
  */
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { FAKE_CURRENT_GENERATION, FakeApi } from "../../api/fake";
@@ -149,9 +149,14 @@ test("the_tests_progress_in_versions_line_by_line_and_failing_tests_are_overridd
   await user.click(button);
   expect(screen.queryByRole("dialog")).toBeNull();
 
-  // Asked again by itself while they run: pending, nothing made.
-  await waitFor(() => expect(calls().length).toBeGreaterThanOrEqual(2));
+  // Followed by itself while they run, on the candidate's read-only status (oaf-ui#138): the versions
+  // are read again, the move is not asked again, and nothing is made.
+  const versionReads = () => fake.requestsTo(`/v1/agents/${agent.id}/versions`, "GET").length;
+  const before = versionReads();
+  await waitFor(() => expect(versionReads()).toBeGreaterThanOrEqual(before + 2));
+  expect(calls()).toHaveLength(1);
   expect(fake.agentVersions.get(agent.id)).toHaveLength(1);
+  expect(within(await row(1)).getByTestId("migration-candidate")).toHaveTextContent("Tests on the current release: 0 of 2 done");
 
   // They finish and one fails: Failed and Passed, and the reason is asked in line.
   tests.state = "done";
@@ -182,15 +187,14 @@ test("an_agent_tests_line_links_to_its_run_once_the_run_on_the_candidate_is_know
   const { agent, panel } = publishedAgent(fake);
   const greets = fake.plantAgentTest(agent.id, { name: "Greets the customer", input: { message: "hi" }, assertions: assertion });
   fake.agentMigrationTests = { tests: [greets], failing: [greets], state: "not_run" };
-  // A result of a draft run of the same test, newer, must not be read as the candidate's.
+  // A result of a draft run of the same test, newer, must not be read as the candidate's: each result
+  // names the snapshot it ran on (oaf-ui#138).
   const candidateRun = fake.plantRun({ agentId: agent.id });
-  fake.runs.get(candidateRun)!.run.definition.test_snapshot_id = "tsnap_migration";
   const draftRun = fake.plantRun({ agentId: agent.id });
-  fake.runs.get(draftRun)!.run.definition.test_snapshot_id = "tsnap_draft";
-  const result = (id: string, runId: string, status: "pending" | "passed" | "failed") => ({
-    id, agent_id: agent.id, test_id: greets, run_id: runId, draft_revision: 1, version: null, status, details: [], created_at: new Date().toISOString(), completed_at: null,
+  const result = (id: string, runId: string, snapshot: string, status: "pending" | "passed" | "failed") => ({
+    id, agent_id: agent.id, test_id: greets, run_id: runId, draft_revision: 1, version: null, status, details: [], created_at: new Date().toISOString(), completed_at: null, snapshot_id: snapshot,
   });
-  fake.agentTestResults.push(result("atr_c", candidateRun, "pending"), result("atr_d", draftRun, "passed"));
+  fake.agentTestResults.push(result("atr_c", candidateRun, "tsnap_migration", "pending"), result("atr_d", draftRun, "tsnap_draft", "passed"));
   await renderSignedIn(fake, panel);
   await confirmMove(user);
 
@@ -199,6 +203,35 @@ test("an_agent_tests_line_links_to_its_run_once_the_run_on_the_candidate_is_know
   expect(link).toHaveAttribute("href", `/runs/${candidateRun}`);
   // The fake settles the candidate's outcome on its first read: the line says it, not the draft's.
   expect(line).toHaveTextContent("Passed");
+  // The results are asked for the candidate's snapshot alone, and no run is read to guess it.
+  const reads = fake.requestsTo(`/v1/agents/${agent.id}/tests/results`, "GET");
+  expect(reads.length).toBeGreaterThan(0);
+  expect(reads.every((r) => r.query.get("snapshot_id") === "tsnap_migration")).toBe(true);
+  expect(fake.requests.filter((r) => r.method === "GET" && r.path.startsWith("/v1/runs/"))).toEqual([]);
+});
+
+test("a_version_says_where_its_candidates_tests_stand_as_the_service_reads_them_even_with_no_move_followed", async () => {
+  const fake = new FakeApi();
+  const { agent, panel } = publishedAgent(fake);
+  const greets = fake.plantAgentTest(agent.id, { name: "Greets the customer", input: { message: "hi" }, assertions: assertion });
+  const routes = fake.plantAgentTest(agent.id, { name: "Routes billing questions", input: { message: "bill" }, assertions: assertion });
+  // A move confirmed before a reload: its candidate is frozen and its tests are done, one failed.
+  fake.agentMigrationCandidates.set(agent.id, new Map([[1, { snapshot_id: "tsnap_migration", tests: [greets, routes], created_at: new Date().toISOString() }]]));
+  fake.agentMigrationTests = { tests: [greets, routes], failing: [greets], state: "done" };
+  await renderSignedIn(fake, panel);
+  const candidate = await within(await row(1)).findByTestId("migration-candidate");
+  expect(candidate).toHaveAttribute("data-status", "failed");
+  expect(candidate).toHaveTextContent("1 test failed on the current release");
+  expect(candidate).toHaveAttribute("title", `Release ${FAKE_CURRENT_GENERATION.replace(/^sha256:/, "").slice(0, 12)}`);
+  // Read only: nothing was asked to move.
+  expect(fake.requestsTo(`/v1/agents/${agent.id}/versions/1/migrate`, "POST")).toEqual([]);
+  expect(screen.queryByTestId("migration-progress")).toBeNull();
+
+  // A test written since makes it out of date.
+  fake.plantAgentTest(agent.id, { name: "New one", input: { message: "x" }, assertions: assertion });
+  cleanup();
+  await renderSignedIn(fake, panel);
+  expect(await within(await row(1)).findByTestId("migration-candidate")).toHaveAttribute("data-status", "outdated");
 });
 
 test("stop_waiting_ends_the_follow_and_no_more_calls_are_made", async () => {

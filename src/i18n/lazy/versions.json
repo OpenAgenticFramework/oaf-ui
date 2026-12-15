@@ -19,7 +19,13 @@
       "reconnect_triggers_hint": "Points the triggers at version {version}, the live one, again. The draft and runs in progress don't change.",
       "reconnected_triggers": "The triggers point at the live version again.",
       "move_to_current": "Move to the current release",
-      "generation": "Release generation"
+      "generation": "Release generation",
+      "candidate_pending": "Tests on the current release: {done} of {total} done",
+      "candidate_passed": "Tests passed on the current release",
+      "candidate_failed_one": "{count} test failed on the current release",
+      "candidate_failed_other": "{count} tests failed on the current release",
+      "candidate_outdated": "Tests on the current release are out of date: a test was added since",
+      "candidate_target": "Release {generation}"
     }
   },
   "es": {
@@ -42,7 +48,13 @@
       "reconnect_triggers_hint": "Vuelve a apuntar los activadores a la versión {version}, la activa. El borrador y las ejecuciones en curso no cambian.",
       "reconnected_triggers": "Los activadores vuelven a apuntar a la versión activa.",
       "move_to_current": "Pasar a la versión actual",
-      "generation": "Generación de la versión"
+      "generation": "Generación de la versión",
+      "candidate_pending": "Pruebas en la versión actual: {done} de {total} terminadas",
+      "candidate_passed": "Las pruebas pasaron en la versión actual",
+      "candidate_failed_one": "{count} prueba falló en la versión actual",
+      "candidate_failed_other": "{count} pruebas fallaron en la versión actual",
+      "candidate_outdated": "Las pruebas en la versión actual están desactualizadas: se agregó una prueba después",
+      "candidate_target": "Versión de la plataforma {generation}"
     }
   }
 }

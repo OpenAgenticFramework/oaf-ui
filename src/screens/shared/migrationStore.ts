@@ -13,6 +13,12 @@
  * for the move, so the call that finds them all passed makes the version. When some fail, nothing is
  * made and the person may go ahead with a reason, asked in Versions.
  *
+ * **A target that can read its candidate's status** (an agent: `listAgentVersions`' `migration_candidate`,
+ * oaf-ui#138) is not asked to move again while its tests run: the read-only status is polled instead,
+ * and the move is called again only once it is no longer `pending` (passed, failed or outdated), which
+ * makes the version, says which failed, or freezes a new candidate. A target without one (a workflow)
+ * is called again each time, as before.
+ *
  * The state lives for the page session: leaving the page pauses the calls, coming back resumes them.
  * After a reload the person confirms again, and the service finds the same candidate and its tests.
  */
@@ -47,9 +53,16 @@ export const ACTIVE_PHASES: ReadonlySet<MigrationPhase> = new Set(["checking", "
 /** How long between two calls while the tests run. A setting so a test can shorten it. */
 export const migrationTiming = { pollMs: 5_000 };
 
+/** Where a candidate's tests stand, as the service reads it (`MigrationCandidate.status`). */
+export type CandidateStatus = "pending" | "passed" | "failed" | "outdated";
+
+/** Reads the candidate's status for the version being moved; `null` when there is none to read. */
+export type CandidateStatusReader = () => Promise<CandidateStatus | null>;
+
 interface Entry {
   state: MigrationState;
   call(reason: string | null): Promise<MigrateOutcome>;
+  status?: CandidateStatusReader;
   onMade?(): void;
   busy: boolean;
   timer: ReturnType<typeof setTimeout> | null;
@@ -76,8 +89,26 @@ function schedule(key: string, entry: Entry) {
   if (entry.timer !== null || entry.state.phase !== "testing" || (listeners.get(key)?.size ?? 0) === 0) return;
   entry.timer = setTimeout(() => {
     entry.timer = null;
-    if (entries.get(key) === entry && entry.state.phase === "testing") void call(key, entry, null);
+    if (entries.get(key) === entry && entry.state.phase === "testing") void (entry.status ? poll(key, entry) : call(key, entry, null));
   }, migrationTiming.pollMs);
+}
+
+/**
+ * One read of the candidate's status while its tests run: still `pending` is one more read (the lines
+ * read their outcomes again) and the next poll; anything else, or a read that failed, asks the move
+ * again, which answers with what the service decides.
+ */
+async function poll(key: string, entry: Entry) {
+  if (entry.busy || !entry.status) return;
+  entry.busy = true;
+  const status = await entry.status().catch((): CandidateStatus | null => null);
+  entry.busy = false;
+  if (entries.get(key) !== entry || entry.state.phase !== "testing") return;
+  if (status === "pending") {
+    set(key, entry, { reads: entry.state.reads + 1 });
+    return schedule(key, entry);
+  }
+  void call(key, entry, null);
 }
 
 async function call(key: string, entry: Entry, reason: string | null) {
@@ -110,12 +141,16 @@ async function call(key: string, entry: Entry, reason: string | null) {
   set(key, entry, reason !== null ? { phase: "failed", error: refused, reads } : { phase: "error", error: refused, reads });
 }
 
-/** Starts the move the person confirmed: `call` makes it (`reason` only to go over failing tests). */
-export function startMigration(key: string, version: number, migrate: Entry["call"], onMade?: () => void) {
+/**
+ * Starts the move the person confirmed: `call` makes it (`reason` only to go over failing tests).
+ * `status`, when the target has one, reads its candidate's status while the tests run.
+ */
+export function startMigration(key: string, version: number, migrate: Entry["call"], onMade?: () => void, status?: CandidateStatusReader) {
   dismissMigration(key);
   const entry: Entry = {
     state: { version, phase: "checking", failing: [], snapshotId: null, made: null, missing: null, error: null, reads: 0 },
     call: migrate,
+    status,
     onMade,
     busy: false,
     timer: null,

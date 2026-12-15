@@ -21,7 +21,7 @@ import words from "../../i18n/lazy/versions.json";
 import { lazyRoute } from "../../lazyRoute";
 import type { MigrateOutcome } from "./migrationOutcome";
 import { migrationNoteId } from "./MigrationProgress";
-import { ACTIVE_PHASES, startMigration, useMigration } from "./migrationStore";
+import { ACTIVE_PHASES, startMigration, useMigration, type CandidateStatusReader } from "./migrationStore";
 
 addCatalogue(words);
 
@@ -42,12 +42,15 @@ export function MigrateVersionAction({
   version,
   migrate,
   testNames,
+  status,
   onMade,
 }: {
   target: string;
   version: number;
   migrate(reason: string | null): Promise<MigrateOutcome>;
   testNames?(): Promise<ReadonlyMap<string, string>>;
+  /** Reads this version's candidate status while its tests run (an agent's, oaf-ui#138). */
+  status?: CandidateStatusReader;
   /** After the new version is made: read the versions and the target again. */
   onMade?(): void;
 }) {
@@ -73,7 +76,7 @@ export function MigrateVersionAction({
           <MigrateGenerationDialog
             version={version}
             testNames={testNames}
-            onConfirm={() => startMigration(target, version, migrate, onMade)}
+            onConfirm={() => startMigration(target, version, migrate, onMade, status)}
             onClose={() => setOpen(false)}
           />
         </Suspense>

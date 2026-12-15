@@ -14,9 +14,10 @@
  * - **Made**, **missing pieces** or another **refusal**: said here, until the person closes it.
  *
  * One polite live region, mounted empty, says each change of phase. The lines' outcomes come from
- * `results(snapshotId)` when the caller can read them (each answer re-reads them); without a result a
- * test's state is the service's own answer: no passing outcome yet means Working while the tests run
- * and Failed once they are done.
+ * `results(snapshotId)` when the caller can read them (each answer re-reads them): the outcomes the
+ * service recorded on the candidate's snapshot (`snapshot_id`, oaf-ui#138). Without a result a test's
+ * state is the service's own answer: no passing outcome yet means Working while the tests run and
+ * Failed once they are done.
  */
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpCircle, CheckCircle2, LoaderCircle, XCircle } from "lucide-react";
