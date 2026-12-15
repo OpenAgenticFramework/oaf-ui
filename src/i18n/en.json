@@ -276,16 +276,6 @@
         "no_recipient": "Not sent: nobody has those roles"
       }
     },
-    "runs": {
-      "retention": "Keep ended runs for (days)",
-      "retention_help": "From 1 to 365 days. After that, a run and its files are deleted, unless a file is pinned.",
-      "save": "Save",
-      "saved": "Saved. Ended runs are kept for {days} days.",
-      "confirm_title": "Keep runs for less time?",
-      "confirm_body": "Ended runs older than {days} days will be deleted with their files. Deleted runs cannot be brought back.",
-      "confirm": "Keep for {days} days",
-      "keep": "Go back"
-    },
     "usage": {
       "intro": "What this workspace's AI calls used, as the platform recorded them. Spend is an estimate from the provider prices the platform knows, in US dollars.",
       "table_title": "Tokens and spend",

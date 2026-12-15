@@ -276,16 +276,6 @@
         "no_recipient": "No enviado: nadie tiene esos roles"
       }
     },
-    "runs": {
-      "retention": "Guardar ejecuciones terminadas durante (días)",
-      "retention_help": "De 1 a 365 días. Después, se eliminan la ejecución y sus archivos, salvo los archivos fijados.",
-      "save": "Guardar",
-      "saved": "Guardado. Las ejecuciones terminadas se guardan durante {days} días.",
-      "confirm_title": "¿Guardar las ejecuciones menos tiempo?",
-      "confirm_body": "Las ejecuciones terminadas con más de {days} días se eliminarán junto con sus archivos. Una ejecución eliminada no se puede recuperar.",
-      "confirm": "Guardar durante {days} días",
-      "keep": "Volver"
-    },
     "usage": {
       "intro": "Lo que usaron las llamadas de IA de este espacio de trabajo, tal como las registró la plataforma. El gasto es una estimación según los precios de proveedor que conoce la plataforma, en dólares estadounidenses.",
       "table_title": "Tokens y gasto",

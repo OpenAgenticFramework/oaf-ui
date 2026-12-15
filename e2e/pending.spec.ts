@@ -81,7 +81,8 @@ test("retention_out_of_range_shows_message", async ({ page }) => {
   const field = page.getByLabel("Keep ended runs for (days)");
   await expect(field).toHaveValue("30");
   await field.fill("400");
-  await page.getByRole("button", { name: "Save" }).click();
+  // Saved on leaving the field (oaf-ui#135): Enter leaves it.
+  await field.press("Enter");
   await expect(page.getByRole("alert")).toContainText("Retention must be within the range this installation allows.");
 });
 
