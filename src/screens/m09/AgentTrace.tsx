@@ -166,7 +166,7 @@ function MilestoneRow({ step, pollMs, toolName, conversationIdle }: { step: Mile
   const folded = step.steps.filter((s) => s.kind === "llm" || s.kind === "tool");
   const inline = step.steps.filter((s) => s.kind !== "llm" && s.kind !== "tool");
   return (
-    <div data-testid="run-step" data-kind={step.kind} data-state={step.state} className="grid gap-stack-xs">
+    <div data-testid="run-step" data-kind={step.kind} data-state={step.state} className="grid min-w-0 gap-stack-xs wrap-anywhere">
       {folded.length > 0 ? (
         <details className="group/step grid gap-stack-xs">
           {/* As tall as a target (24 px) without moving the line off its icon: padding the margin takes back. */}

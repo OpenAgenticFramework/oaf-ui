@@ -592,6 +592,7 @@
     "stream_interrupted": "Live updates were interrupted. Reconnecting…",
     "unknown_error_key": "Something went wrong. Reference: {request_id}",
     "unknown_error_no_reference": "Something went wrong, and there is no reference for it.",
+    "unknown_error_title": "Something went wrong.",
     "cookie_unavailable": "You will need to sign in again after reloading this page."
   },
   "errors": {

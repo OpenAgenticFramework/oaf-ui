@@ -96,7 +96,7 @@ test("test_run_failure_shows_reason", async () => {
   expect(screen.queryByRole("region", { name: "Answer" })).toBeNull();
 });
 
-test("a failure reason with no translation falls back to the unknown-key text, with the run named", async () => {
+test("a failure reason with no translation says so in words, the run named in the technical layer (oaf-ui#140)", async () => {
   const fake = new FakeApi();
   const runId = fake.plantRun({ outcome: "failed" });
   // The service may name a reason this build has never heard of; it must still be reportable.
@@ -104,7 +104,9 @@ test("a failure reason with no translation falls back to the unknown-key text, w
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
 
   const alert = await screen.findByRole("alert");
-  expect(within(alert).getByText(`Something went wrong. Reference: ${runId}`)).toBeVisible();
+  // The title says what went wrong in words; the reference (the run) is in the technical layer and the report.
+  expect(alert.querySelector("p.font-semibold")?.textContent).toBe("Something went wrong.");
+  expect(within(alert).getByTestId("banner-technical")).toHaveTextContent(new RegExp(`reference\\s+${runId}`));
 });
 
 test("a run that is not there is reported by its code, and nothing keeps polling", async () => {

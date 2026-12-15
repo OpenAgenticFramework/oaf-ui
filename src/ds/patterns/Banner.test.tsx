@@ -71,3 +71,32 @@ test("test_api_error_banner_shows_the_message_the_next_step_and_the_reference_as
   expect(details).toHaveTextContent(/code\s+auth\.forbidden/);
   expect(details).toHaveTextContent(/reference\s+req_42/);
 });
+
+// oaf-ui#140: a run id is one long word; it ran past the banner's right edge, in the title.
+const LONG_REFERENCE = `run_${"01a27b880c457a408c988246caa36843".repeat(3)}`;
+
+test("test_api_error_banner_keeps_an_unknown_errors_reference_out_of_the_title_and_in_the_technical_layer", async () => {
+  const user = userEvent.setup();
+  render(wrap(<ApiErrorBanner error={{ error: { code: "run.something_new", message: "x", message_key: "errors.run.something_new", details: {}, request_id: LONG_REFERENCE } }} />));
+  const banner = screen.getByRole("alert");
+  expect(banner.querySelector("p.font-semibold")?.textContent).toBe("Something went wrong.");
+  expect(banner.querySelector("p.font-semibold")?.textContent).not.toContain(LONG_REFERENCE);
+  await user.click(screen.getByText("Show technical details"));
+  expect(screen.getByTestId("banner-technical")).toHaveTextContent(new RegExp(`reference\\s+${LONG_REFERENCE}`));
+});
+
+test("test_banner_wraps_long_unbroken_words_in_its_title_body_and_technical_layer", () => {
+  render(
+    wrap(
+      <Banner tone="danger" urgent title={`Failed at ${LONG_REFERENCE}`} technical={<p>{LONG_REFERENCE}</p>}>
+        <p>{LONG_REFERENCE}</p>
+      </Banner>,
+    ),
+  );
+  const banner = screen.getByRole("alert");
+  // jsdom lays nothing out: the wrap is the content column's class (overflow-wrap: anywhere, min-width: 0), which
+  // title, body and technical layer inherit; e2e/banner-overflow.spec.ts measures it in a browser.
+  const column = banner.querySelector("p.font-semibold")!.parentElement!;
+  expect(column).toHaveClass("min-w-0", "wrap-anywhere");
+  expect(column).toContainElement(screen.getByTestId("banner-technical"));
+});

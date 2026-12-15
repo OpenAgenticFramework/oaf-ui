@@ -9,7 +9,7 @@
  * 1. **Header.** The h1 is what ran: the input's text when the run was given one ("“give me today’s
  *    news”"), else the runs list's title ("Triage bot · Chat", `runTitle.tsx`). The status sits beside it.
  *    One meta line: the agent or workflow (the one link to it) · its version · who started it · when ·
- *    how long it took. Never "Run run_…": the id is in Details.
+ *    how long it took (the ds `MetaLine`: a wrapped line never starts with a "·"). Never "Run run_…": the id is in Details.
  * 2. **Actions in the header**: Continue in conversation (the primary once it is done), Try again with
  *    the same input (the primary once it failed, timed out or was cancelled), Cancel while it is active.
  * 3. **A failure once**, as the two-layer error (`ApiErrorBanner`, proposal §4.6, oaf-ui#129): the message
@@ -42,6 +42,7 @@ import { Disclosure } from "../../ds/patterns/Disclosure";
 import { Markdown } from "../../ds/patterns/Markdown";
 import { useCopy } from "../../ds/patterns/copy";
 import { Page, usePageTitle } from "../../ds/patterns/Page";
+import { MetaLine } from "../../ds/patterns/MetaLine";
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { StructuredValue } from "../../ds/patterns/StructuredValue";
 import { useT } from "../../i18n";
@@ -166,7 +167,7 @@ function useHeading(run: Run | undefined, name: string | undefined): string | un
   return t("run_page.untitled", { name, source: t(`runs.list.source.${runSourceOf({ ...run, trigger_id: run.trigger?.id ?? null })}`) });
 }
 
-function MetaLine({ run, name }: { run: Run; name: string | undefined }) {
+function RunMeta({ run, name }: { run: Run; name: string | undefined }) {
   const t = useT();
   const { i18n } = useTranslation();
   const starter = useStarterLabel(run);
@@ -204,14 +205,11 @@ function MetaLine({ run, name }: { run: Run; name: string | undefined }) {
       </span>,
     );
   return (
-    <p aria-label={t("run_page.meta.label")} data-testid="run-meta" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-fg-muted">
+    <MetaLine aria-label={t("run_page.meta.label")} data-testid="run-meta" className="text-sm text-fg-muted">
       {items.map((item, n) => (
-        <span key={n} className="inline-flex items-center gap-2">
-          {n > 0 && <span aria-hidden>·</span>}
-          {item}
-        </span>
+        <span key={n}>{item}</span>
       ))}
-    </p>
+    </MetaLine>
   );
 }
 
@@ -417,7 +415,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
                 </span>
               )}
             </div>
-            {run && <MetaLine run={run} name={name} />}
+            {run && <RunMeta run={run} name={name} />}
           </div>
           {run && (
             <div className="flex flex-wrap items-center gap-2" data-testid="run-actions">

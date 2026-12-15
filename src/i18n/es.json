@@ -592,6 +592,7 @@
     "stream_interrupted": "Las actualizaciones en vivo se interrumpieron. Reconectando…",
     "unknown_error_key": "Algo salió mal. Referencia: {request_id}",
     "unknown_error_no_reference": "Algo salió mal y no hay referencia para este error.",
+    "unknown_error_title": "Algo salió mal.",
     "cookie_unavailable": "Tendrás que volver a iniciar sesión después de recargar esta página."
   },
   "errors": {
