@@ -1635,9 +1635,7 @@
       "own_title": "You cannot answer a request you made",
       "own_body": "Somebody else in this workspace has to. They see it in their Needs you; you can send them this page.",
       "copy_link": "Copy link",
-      "link_copied": "Link copied",
-      "kind_label": "Kind",
-      "deadline_then": "then {outcome}"
+      "link_copied": "Link copied"
     },
     "trace": {
       "title": "Steps",

@@ -1635,9 +1635,7 @@
       "own_title": "No puedes responder una solicitud que hiciste",
       "own_body": "Tiene que hacerlo otra persona de este espacio de trabajo. La ve en su Te necesita; puedes enviarle esta página.",
       "copy_link": "Copiar enlace",
-      "link_copied": "Enlace copiado",
-      "kind_label": "Tipo",
-      "deadline_then": "luego {outcome}"
+      "link_copied": "Enlace copiado"
     },
     "trace": {
       "title": "Pasos",

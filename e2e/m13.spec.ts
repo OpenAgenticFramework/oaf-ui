@@ -56,6 +56,8 @@ test("test_link_page_approves_once_and_shows_used_on_second_open", async ({ page
   await openLink(page, "pact_link");
   await expect(page.getByRole("heading", { name: "Pay supplier invoice 4471", level: 1 })).toBeVisible();
   await expect(page.getByText("The invoice workflow wants to pay 1,250.00 USD to Acme Supplies.")).toBeVisible();
+  // The comment is folded under "Add a comment", as on the request's own page (oaf-ui#137).
+  await page.getByText("Add a comment").click();
   await page.getByLabel("Comment (optional)").fill("Checked against the PO.");
   await page.getByRole("button", { name: "Approve" }).click();
   await expect(page.getByTestId("approval-done")).toHaveText("Approved. You can close this page.");
@@ -123,7 +125,7 @@ test("link_page_says_expired_and_not_for_you_plainly", async ({ page }) => {
 test("link_page_shows_the_platform_rendered_diff", async ({ page }) => {
   await openLink(page, "pact_change");
   await expect(page.getByRole("heading", { name: "Change Report bot's schedule", level: 1 })).toBeVisible();
-  await expect(page.getByTestId("approval-diff")).toHaveText("- schedule: daily 09:00\n+ schedule: mondays 09:00");
+  await expect(page.getByTestId("pending-diff")).toHaveText("- schedule: daily 09:00\n+ schedule: mondays 09:00");
 });
 
 test("test_form_answer_validates_before_submit", async ({ page }) => {
