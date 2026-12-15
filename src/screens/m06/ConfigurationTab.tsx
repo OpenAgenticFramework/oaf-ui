@@ -169,8 +169,8 @@ export function ConfigurationTab({ agent, version, values, setValues, editable, 
           declares `git`, so this is unconditional here. */}
       <EngineGitSetting
         agent={agent}
-        engineId={agent.engine?.engine_id ?? null}
-        engineVersion={agent.engine?.version ?? null}
+        engineId={values.engine?.engine_id ?? null}
+        engineVersion={values.engine?.version ?? null}
         values={values}
         setValues={setValues}
         editable={editable}
