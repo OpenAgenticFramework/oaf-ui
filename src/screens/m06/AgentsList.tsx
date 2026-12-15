@@ -140,7 +140,7 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
   // so, with the search still there to change.
   if (items && items.length === 0 && q === "" && !mine && !pager.hasPrevious) {
     return (
-      <Page className="max-w-list">
+      <Page width="list">
         {header}
         {/* "Ask the assistant" opens the create modal on the assistant, for whoever may create one. */}
         <EmptyState
@@ -159,7 +159,7 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
     creator === undefined ? undefined : creator === me.user_id ? t("agents.list.author_you") : (names.data?.get(creator) ?? t("agents.profile.a_member"));
 
   return (
-    <Page className="max-w-list">
+    <Page width="list">
       {header}
       <div className="flex flex-wrap items-center gap-3">
         <Input

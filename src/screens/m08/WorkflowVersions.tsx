@@ -114,7 +114,7 @@ export function WorkflowVersions({ workflow, list = false }: { workflow: Pick<Wo
         </ul>
       )}
       {items && items.length > 0 && !phone && (
-        <Table aria-label={t("versions.title")}>
+        <Table stack aria-label={t("versions.title")}>
           <TableHeader>
             <TableRow>
               <TableHead>{t("versions.version")}</TableHead>
@@ -128,17 +128,17 @@ export function WorkflowVersions({ workflow, list = false }: { workflow: Pick<Wo
           <TableBody>
             {items.map((row) => (
               <TableRow key={row.version}>
-                <TableCell>
+                <TableCell slot="title">
                   <span className="inline-flex flex-wrap items-center gap-2">
                     {t("versions.version_n", { version: row.version })}
                     {row.version === live && <LiveBadge />}
                   </span>
                 </TableCell>
-                <TableCell>{by(row)}</TableCell>
-                <TableCell>
+                <TableCell label={t("versions.published_by")}>{by(row)}</TableCell>
+                <TableCell label={t("versions.published_at")}>
                   <time dateTime={row.published_at}>{date.format(new Date(row.published_at))}</time>
                 </TableCell>
-                <TableCell>{actionsOf(row.version)}</TableCell>
+                <TableCell slot="actions">{actionsOf(row.version)}</TableCell>
               </TableRow>
             ))}
           </TableBody>

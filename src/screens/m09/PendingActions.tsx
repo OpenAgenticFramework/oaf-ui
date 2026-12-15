@@ -126,7 +126,7 @@ export default function PendingActions() {
   const items = list.data?.items;
 
   return (
-    <Page>
+    <Page width="list">
       <PageHeader title={t("runs.pending.title")} />
       <p className="text-sm text-fg-muted">{t("runs.pending.intro")}</p>
       <div className="flex flex-wrap items-center gap-2">
@@ -155,7 +155,7 @@ export default function PendingActions() {
         </div>
       ) : (
         items && (
-          <Table aria-label={t("runs.pending.title")}>
+          <Table stack aria-label={t("runs.pending.title")}>
             <TableHeader>
               <TableRow>
                 <TableHead>{t("runs.pending.subject")}</TableHead>
@@ -169,20 +169,20 @@ export default function PendingActions() {
             <TableBody>
               {items.map((action) => (
                 <TableRow key={action.id} data-pending-id={action.id}>
-                  <TableCell>
+                  <TableCell slot="title">
                     <Link href={`/runs/pending/${encodeURIComponent(action.id)}`} className="text-accent underline-offset-4 hover:underline">
                       {subjectOf(action)}
                     </Link>
                   </TableCell>
-                  <TableCell>{t(`runs.pending.kind.${action.kind}`)}</TableCell>
-                  <TableCell>
+                  <TableCell label={t("runs.pending.kind_label")}>{t(`runs.pending.kind.${action.kind}`)}</TableCell>
+                  <TableCell label={t("runs.pending.run")}>
                     <RunLink runId={action.run_id} />
                   </TableCell>
-                  <TableCell>
+                  <TableCell label={t("runs.pending.deadline")}>
                     <Deadline action={action} />
                   </TableCell>
-                  <TableCell>{creatorText(action, me, t, nameOf)}</TableCell>
-                  <TableCell>
+                  <TableCell label={t("runs.pending.creator")}>{creatorText(action, me, t, nameOf)}</TableCell>
+                  <TableCell slot="status">
                     <PendingStatusBadge status={action.status} />
                   </TableCell>
                 </TableRow>
@@ -210,7 +210,7 @@ export function PendingActionPage({ actionId }: { actionId: string }) {
   if (query.isPending) return <p className="text-sm text-fg-muted">{t("shell.loading")}</p>;
   if (query.isError)
     return (
-      <Page>
+      <Page width="content">
         {back}
         <ApiErrorMessage error={asErrorBody(query.error)} />
       </Page>
@@ -218,7 +218,7 @@ export function PendingActionPage({ actionId }: { actionId: string }) {
 
   const action = query.data;
   return (
-    <Page className="gap-6">
+    <Page width="content" className="gap-6">
       {back}
       <PageHeader title={subjectOf(action)}>
         <PendingStatusBadge status={action.status} />

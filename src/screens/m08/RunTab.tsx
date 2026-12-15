@@ -31,6 +31,7 @@ import { isRunOver, topLevelRun, type Run, type RunEvent } from "../../api/runs"
 import { Button } from "../../ds/components/button";
 import { Field, Form } from "../../ds/components/form";
 import { Textarea } from "../../ds/components/input";
+import { Segmented } from "../../ds/components/segmented";
 import { NodeKindIcon } from "../../ds/canvas/nodeIcon";
 import type { WorkflowGraph, WorkflowNode } from "../../ds/canvas/graph";
 import { indexKinds, kindOf, type NodeKind } from "../../ds/canvas/nodeKinds";
@@ -314,18 +315,14 @@ export function RunTab(props: RunTabProps) {
       <div className="oaf-wf-run__head">
         {props.top}
         {targets.length > 1 && target && (
-          <div role="radiogroup" aria-label={t("workflowCanvas.run.target_group")} className="oaf-wf-segmented" data-testid="run-target">
-            {targets.map((x) => {
-              const Icon = x === "published" ? CircleCheck : FilePen;
-              return (
-                <label key={x} className="oaf-wf-segmented__item" data-checked={target === x ? "" : undefined}>
-                  <input type="radio" className="oaf-wf-segmented__input" name={`${id}-target`} value={x} checked={target === x} onChange={() => setChoice(x)} />
-                  <Icon aria-hidden className="size-4" />
-                  {targetLabel(x)}
-                </label>
-              );
-            })}
-          </div>
+          <Segmented
+            label={t("workflowCanvas.run.target_group")}
+            data-testid="run-target"
+            name={`${id}-target`}
+            value={target}
+            onValueChange={setChoice}
+            options={targets.map((x) => ({ value: x, label: targetLabel(x), icon: x === "published" ? CircleCheck : FilePen }))}
+          />
         )}
         {target && (
           <p className="text-xs text-fg-muted">

@@ -48,6 +48,7 @@ import { RUN_POLL_MS } from "../../api/poll";
 import { useApi } from "../../api/react";
 import { topLevelRun, type Run, type RunEvent, type RunStatus } from "../../api/runs";
 import { Button } from "../../ds/components/button";
+import { Segmented } from "../../ds/components/segmented";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
@@ -207,19 +208,15 @@ export function ChatPanel({
           {tools}
         </div>
         {several && (
-          <div role="radiogroup" aria-label={t("agent_page.chat.target_group")} className="oaf-segmented" data-testid="chat-target">
-            {targets.map((x) => {
-              // What each target is (the live version, the draft), as the status badges draw them.
-              const Icon = x === "published" ? CircleCheck : FilePen;
-              return (
-                <label key={x} className="oaf-segmented__item" data-checked={target === x ? "" : undefined}>
-                  <input type="radio" className="oaf-segmented__input" name={`${id}-target`} value={x} checked={target === x} onChange={() => pick(x)} />
-                  <Icon aria-hidden className="size-4" />
-                  {x === "published" ? publishedLabel : t("agent_page.chat.target_draft")}
-                </label>
-              );
-            })}
-          </div>
+          <Segmented
+            label={t("agent_page.chat.target_group")}
+            data-testid="chat-target"
+            name={`${id}-target`}
+            value={target}
+            onValueChange={pick}
+            // What each target is (the live version, the draft), as the status badges draw them.
+            options={targets.map((x) => (x === "published" ? { value: x, label: publishedLabel, icon: CircleCheck } : { value: x, label: t("agent_page.chat.target_draft"), icon: FilePen }))}
+          />
         )}
         {several && suggestDraft && target === "published" && (
           <p className="flex flex-wrap items-center gap-2 text-sm text-fg-muted" data-testid="suggest-draft">

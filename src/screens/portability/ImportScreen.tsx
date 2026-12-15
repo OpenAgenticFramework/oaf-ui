@@ -141,7 +141,7 @@ export default function ImportScreen({ area }: { area: Area }) {
 
   if (made)
     return (
-      <Page>
+      <Page width="form">
         <PageHeader title={t("portability.import_title")} />
         <Made made={made} onAgain={startAgain} />
       </Page>
@@ -150,7 +150,7 @@ export default function ImportScreen({ area }: { area: Area }) {
   const missing = preview?.missing ?? [];
   const blocked = missing.length > 0;
   return (
-    <Page>
+    <Page width="form">
       <PageHeader title={t("portability.import_title")} />
       <Link href={listPath(area)} className={`w-fit text-sm ${LINK}`}>
         {t(area === "agents" ? "portability.agents" : "portability.workflows")}

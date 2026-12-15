@@ -29,7 +29,7 @@ export default function Extensions() {
       {packages.length === 0 ? (
         <EmptyState titleKey="connections.extensions.empty_title" bodyKey="connections.extensions.empty_body" />
       ) : (
-        <Table>
+        <Table stack>
           <TableCaption>{t("connections.extensions.caption")}</TableCaption>
           <TableHeader>
             <TableRow>
@@ -43,22 +43,22 @@ export default function Extensions() {
           <TableBody>
             {packages.map((p) => (
               <TableRow key={p.id}>
-                <TableCell className="font-medium">{p.package}</TableCell>
-                <TableCell className="font-mono text-xs">{p.version}</TableCell>
-                <TableCell>
+                <TableCell slot="title" className="font-medium">{p.package}</TableCell>
+                <TableCell label={t("connections.extensions.version")} className="font-mono text-xs">{p.version}</TableCell>
+                <TableCell label={t("connections.extensions.signer")}>
                   <span className="grid">
                     <span>{p.signer.publisher}</span>
                     <span className="font-mono text-xs break-all text-fg-muted">{p.signer.key_id}</span>
                   </span>
                 </TableCell>
-                <TableCell>
+                <TableCell label={t("connections.extensions.tools")}>
                   {p.tools.length === 0 ? (
                     <span className="text-fg-muted">{t("connections.extensions.no_tools")}</span>
                   ) : (
                     <span className="font-mono text-xs break-all">{p.tools.join(", ")}</span>
                   )}
                 </TableCell>
-                <TableCell>
+                <TableCell label={t("connections.extensions.installed")}>
                   <When at={p.installed_at} />
                 </TableCell>
               </TableRow>

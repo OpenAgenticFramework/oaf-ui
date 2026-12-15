@@ -82,7 +82,7 @@ export default function PlatformHealth() {
   const t = useT();
   const query = usePlatformHealth();
   return (
-    <Page className="max-w-content gap-6">
+    <Page width="content" className="gap-6">
       <PageHeader
         title={t("operator.health.title")}
         action={

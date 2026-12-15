@@ -22,7 +22,7 @@ export default function MyRole() {
   const workspace = useMemberships().find((m) => m.membership_id === me.membership_id)?.workspace_name;
   const role = t(`settings.people.role_${me.role}`);
   return (
-    <Page>
+    <Page width="content">
       <PageHeader title={t("roles.mine_title")} />
       <section className="grid gap-4 rounded-lg border border-border bg-surface p-4" aria-labelledby="my-role">
         <h2 id="my-role" className="text-base font-semibold">

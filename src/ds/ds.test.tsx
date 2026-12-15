@@ -15,7 +15,7 @@ import { Gallery } from "../dev/Gallery";
 import { createI18n } from "../i18n";
 import { AppShell } from "../shell/AppShell";
 import { contrastRatio, parseTokens, RUN_NODE_STATES } from "./contrast";
-import { ApiErrorMessage, Badge, EmptyState, StatusBadge } from "./patterns";
+import { ApiErrorMessage, Badge, EmptyState, Page, StatusBadge } from "./patterns";
 
 async function renderShell(fake = new FakeApi(), children: React.ReactNode = <Gallery />) {
   const session = new SessionHolder({ baseUrl: fake.baseUrl, fetch: fake.fetch, channel: null });
@@ -160,6 +160,22 @@ describe("design system", () => {
     for (const badge of [screen.getByText("Active"), screen.getByText("Running").closest("[data-state]")!]) {
       expect(badge).toHaveClass("w-fit", "justify-self-start");
     }
+  });
+
+  test("a page picks one of the four widths and keeps the shared left edge (decision 25)", () => {
+    render(
+      <>
+        <Page width="form">form</Page>
+        <Page width="list">list</Page>
+        <Page>default</Page>
+      </>,
+    );
+    expect(screen.getByText("form")).toHaveClass("max-w-form", "w-full");
+    expect(screen.getByText("form")).toHaveAttribute("data-width", "form");
+    expect(screen.getByText("list")).toHaveClass("max-w-list");
+    // The mockups' default column is content; no page centres itself (the left edge never moves).
+    expect(screen.getByText("default")).toHaveClass("max-w-content");
+    expect(screen.getByText("default")).not.toHaveClass("mx-auto");
   });
 
   test("test_empty_state_offers_assistant", async () => {

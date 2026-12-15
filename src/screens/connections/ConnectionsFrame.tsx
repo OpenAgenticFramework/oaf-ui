@@ -41,7 +41,7 @@ export function ConnectionsFrame({ current, children }: { current: ConnectionsSe
   const actions = useMyActions();
   const sections = CONNECTION_SECTIONS.filter((s) => !s.needs || actions.has(s.needs));
   return (
-    <Page>
+    <Page width="list">
       <PageHeader title={t("connections.title")} />
       <nav aria-label={t("connections.sections")}>
         <ul className="flex flex-wrap gap-1 border-b border-border">

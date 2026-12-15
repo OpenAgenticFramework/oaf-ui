@@ -6,13 +6,19 @@ import { useT } from "../../i18n";
 import { cn } from "../cn";
 
 /**
- * M16: the frame every signed-in page sits in, so every page has the same width and nothing on it
- * can push the layout wider than the screen.
+ * M16: the frame every signed-in page sits in, so nothing on a page can push the layout wider than
+ * the screen and every page shares one left edge.
  *
- * **One width for every page: the whole work area.** Pages used to pick their own (`max-w-md` up to
- * full width), so the left edge stayed put while the right edge jumped between screens. Then every
- * page was held to `max-w-4xl`, which left most of a wide screen empty. Now every page fills the
- * area beside the navigation, and cards inside a page fill it.
+ * **Pick a width, never write one** (decision 25, CONTRIBUTING-SCREENS §1, `src/ds/LAYOUT.md`). The
+ * right edge follows what the page is, the left edge never moves:
+ *
+ * - `form` (640): a one-screen form or step flow (account, a policy, sign-up, a new thing).
+ * - `content` (760): reading and detail pages, the conversation, settings sections that are forms.
+ * - `list` (1040): a collection page whose list or table is the main component (agents, runs).
+ * - `full`: the whole work area, only for a view whose diagram sits beside the assistant (the builders'
+ *   split views), which decision 25 leaves as it was, like the canvas pages.
+ *
+ * Canvas pages (the agent and workflow pages) do not use `Page`: they are full bleed.
  *
  * **One column that is allowed to be narrower than its content.** A grid's implicit column grows to
  * the widest thing in it; a run id in a heading is one unbreakable word wider than a phone, and it
@@ -21,9 +27,22 @@ import { cn } from "../cn";
  */
 export const PAGE_CLASS = "grid w-full grid-cols-1 gap-4";
 
-export function Page({ children, className }: { children: ReactNode; className?: string }) {
+export type PageWidth = "form" | "content" | "list" | "full";
+
+export const PAGE_WIDTH: Record<PageWidth, string> = {
+  form: "max-w-form",
+  content: "max-w-content",
+  list: "max-w-list",
+  full: "max-w-none",
+};
+
+/**
+ * `width` defaults to `content`, the mockups' default column; every page names its own all the same,
+ * so the choice is visible where the page is written.
+ */
+export function Page({ width = "content", children, className }: { width?: PageWidth; children: ReactNode; className?: string }) {
   return (
-    <div data-page="" className={cn(PAGE_CLASS, className)}>
+    <div data-page="" data-width={width} className={cn(PAGE_CLASS, PAGE_WIDTH[width], className)}>
       {children}
     </div>
   );

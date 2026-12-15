@@ -53,7 +53,7 @@ export default function Directory({ view }: { view: DirectoryView }) {
   const search = useSettled(typed);
   const searchId = useId();
   return (
-    <Page className="gap-6">
+    <Page width="list" className="gap-6">
       <PageHeader title={t(`directory.${view}.title`)} />
       <p className="text-sm text-fg-muted">{t(`directory.${view}.intro`)}</p>
       <div className="relative max-w-sm">
@@ -116,7 +116,7 @@ function WorkspaceList({ search }: { search: string }) {
   if (rows.length === 0) return <p className="text-sm text-fg-muted">{t(search ? "directory.no_match" : "directory.workspaces.empty")}</p>;
   return (
     <>
-      <Table>
+      <Table stack>
         <TableHeader>
           <TableRow>
             <TableHead>{t("directory.workspaces.name")}</TableHead>
@@ -129,12 +129,12 @@ function WorkspaceList({ search }: { search: string }) {
         <TableBody>
           {rows.map((w) => (
             <TableRow key={w.id}>
-              <TableCell className="font-medium">{w.name}</TableCell>
-              <TableCell>
+              <TableCell slot="title" className="font-medium">{w.name}</TableCell>
+              <TableCell slot="status">
                 <State state={w.state} />
               </TableCell>
-              <TableCell>{w.member_count}</TableCell>
-              <TableCell>
+              <TableCell label={t("directory.workspaces.members")}>{w.member_count}</TableCell>
+              <TableCell label={t("directory.workspaces.owners")}>
                 {w.owners.length === 0 ? (
                   <span className="text-fg-muted">{t("directory.workspaces.no_owner")}</span>
                 ) : (
@@ -147,7 +147,7 @@ function WorkspaceList({ search }: { search: string }) {
                   </ul>
                 )}
               </TableCell>
-              <TableCell className="whitespace-nowrap">{date(w.created_at)}</TableCell>
+              <TableCell label={t("directory.workspaces.created")} className="whitespace-nowrap">{date(w.created_at)}</TableCell>
             </TableRow>
           ))}
         </TableBody>
@@ -172,7 +172,7 @@ function UserList({ search }: { search: string }) {
   if (rows.length === 0) return <p className="text-sm text-fg-muted">{t(search ? "directory.no_match" : "directory.users.empty")}</p>;
   return (
     <>
-      <Table>
+      <Table stack>
         <TableHeader>
           <TableRow>
             <TableHead>{t("directory.users.name")}</TableHead>
@@ -185,15 +185,15 @@ function UserList({ search }: { search: string }) {
         <TableBody>
           {rows.map((u) => (
             <TableRow key={u.id}>
-              <TableCell>
+              <TableCell slot="title">
                 <div className="font-medium">{u.name}</div>
                 <div className="text-fg-muted">{u.email}</div>
               </TableCell>
-              <TableCell>
+              <TableCell slot="status">
                 <State state={u.state} />
               </TableCell>
-              <TableCell>{t(u.two_factor_enrolled ? "directory.users.two_factor_on" : "directory.users.two_factor_off")}</TableCell>
-              <TableCell>
+              <TableCell label={t("directory.users.two_factor")}>{t(u.two_factor_enrolled ? "directory.users.two_factor_on" : "directory.users.two_factor_off")}</TableCell>
+              <TableCell label={t("directory.users.workspaces")}>
                 {u.workspaces.length === 0 ? (
                   <span className="text-fg-muted">{t("directory.users.no_workspace")}</span>
                 ) : (
@@ -207,7 +207,7 @@ function UserList({ search }: { search: string }) {
                   </ul>
                 )}
               </TableCell>
-              <TableCell className="whitespace-nowrap">{u.last_sign_in_at ? date(u.last_sign_in_at) : <span className="text-fg-muted">{t("directory.users.never")}</span>}</TableCell>
+              <TableCell label={t("directory.users.last_sign_in")} className="whitespace-nowrap">{u.last_sign_in_at ? date(u.last_sign_in_at) : <span className="text-fg-muted">{t("directory.users.never")}</span>}</TableCell>
             </TableRow>
           ))}
         </TableBody>

@@ -240,7 +240,7 @@ function UsageTable({ group, from }: { group: Group; from: string | undefined })
       {rows.length === 0 ? (
         <p className="text-sm text-fg-muted">{t("settings.usage.empty")}</p>
       ) : (
-        <Table data-testid={`usage-table-${group}`}>
+        <Table stack data-testid={`usage-table-${group}`}>
           <TableCaption>{t(`settings.usage.caption.${group}`)}</TableCaption>
           <TableHeader>
             <TableRow>
@@ -255,14 +255,14 @@ function UsageTable({ group, from }: { group: Group; from: string | undefined })
           <TableBody>
             {rows.map((row) => (
               <TableRow key={row.key ?? ""} data-usage-key={row.key ?? ""}>
-                <TableCell className="font-medium">
+                <TableCell slot="title" className="font-medium">
                   <GroupName group={group} usageKey={row.key} />
                 </TableCell>
-                <TableCell className="text-right tabular-nums">{numbers.format(row.calls)}</TableCell>
-                <TableCell className="text-right tabular-nums">{numbers.format(row.input_tokens)}</TableCell>
-                <TableCell className="text-right tabular-nums">{numbers.format(row.output_tokens)}</TableCell>
-                <TableCell className="text-right tabular-nums">{numbers.format(row.cached_tokens)}</TableCell>
-                <TableCell className="text-right tabular-nums">
+                <TableCell label={t("settings.usage.column.calls")} className="text-right tabular-nums">{numbers.format(row.calls)}</TableCell>
+                <TableCell label={t("settings.usage.column.input_tokens")} className="text-right tabular-nums">{numbers.format(row.input_tokens)}</TableCell>
+                <TableCell label={t("settings.usage.column.output_tokens")} className="text-right tabular-nums">{numbers.format(row.output_tokens)}</TableCell>
+                <TableCell label={t("settings.usage.column.cached_tokens")} className="text-right tabular-nums">{numbers.format(row.cached_tokens)}</TableCell>
+                <TableCell label={t("settings.usage.column.estimated_spend")} className="text-right tabular-nums">
                   {formatUsd(row.estimated_spend, i18n.language)}
                   {row.unknown_usage_calls > 0 && (
                     <span className="block text-xs text-fg-muted">{t("settings.usage.unpriced", { count: row.unknown_usage_calls })}</span>
@@ -273,12 +273,12 @@ function UsageTable({ group, from }: { group: Group; from: string | undefined })
           </TableBody>
           <TableFooter>
             <TableRow data-usage-total="">
-              <TableCell>{t("settings.usage.total")}</TableCell>
-              <TableCell className="text-right tabular-nums">{numbers.format(totals.calls)}</TableCell>
-              <TableCell className="text-right tabular-nums">{numbers.format(totals.input_tokens)}</TableCell>
-              <TableCell className="text-right tabular-nums">{numbers.format(totals.output_tokens)}</TableCell>
-              <TableCell className="text-right tabular-nums">{numbers.format(totals.cached_tokens)}</TableCell>
-              <TableCell className="text-right tabular-nums">{formatUsd(totals.estimated_spend, i18n.language)}</TableCell>
+              <TableCell slot="title">{t("settings.usage.total")}</TableCell>
+              <TableCell label={t("settings.usage.column.calls")} className="text-right tabular-nums">{numbers.format(totals.calls)}</TableCell>
+              <TableCell label={t("settings.usage.column.input_tokens")} className="text-right tabular-nums">{numbers.format(totals.input_tokens)}</TableCell>
+              <TableCell label={t("settings.usage.column.output_tokens")} className="text-right tabular-nums">{numbers.format(totals.output_tokens)}</TableCell>
+              <TableCell label={t("settings.usage.column.cached_tokens")} className="text-right tabular-nums">{numbers.format(totals.cached_tokens)}</TableCell>
+              <TableCell label={t("settings.usage.column.estimated_spend")} className="text-right tabular-nums">{formatUsd(totals.estimated_spend, i18n.language)}</TableCell>
             </TableRow>
           </TableFooter>
         </Table>

@@ -59,7 +59,7 @@ export default function SignUpPolicy() {
     refetchOnWindowFocus: false,
   });
   return (
-    <Page className="gap-6">
+    <Page width="form" className="gap-6">
       <PageHeader title={t("operator.sign_up.title")} />
       <p className="text-sm text-fg-muted">{t("operator.sign_up.intro")}</p>
       {policy.isError && <ApiErrorMessage error={asErrorBody(policy.error)} />}

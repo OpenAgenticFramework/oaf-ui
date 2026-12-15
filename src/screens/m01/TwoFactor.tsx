@@ -55,7 +55,7 @@ export default function TwoFactor() {
   const me = useMe();
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   return (
-    <Page>
+    <Page width="form">
       <PageHeader title={t("two_factor.title")} />
       <Badge tone={me.two_factor_enrolled ? "ok" : "neutral"}>{me.two_factor_enrolled ? t("two_factor.on") : t("two_factor.off")}</Badge>
       {outcome !== null && (

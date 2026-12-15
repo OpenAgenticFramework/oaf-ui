@@ -126,7 +126,7 @@ function Services() {
       {connections.length === 0 ? (
         <EmptyState titleKey="connections.services.empty_title" bodyKey="connections.services.empty_body" offerAssistant />
       ) : (
-        <Table>
+        <Table stack>
           <TableCaption>{t("connections.services.caption")}</TableCaption>
           <TableHeader>
             <TableRow>
@@ -142,9 +142,9 @@ function Services() {
               const manage = mayManage(c);
               return (
                 <TableRow key={c.id}>
-                  <TableCell className="min-w-32 font-medium wrap-anywhere">{c.name}</TableCell>
-                  <TableCell>{t(`connections.kind.${c.kind}`, { defaultValue: c.kind })}</TableCell>
-                  <TableCell>
+                  <TableCell slot="title" className="min-w-32 font-medium wrap-anywhere">{c.name}</TableCell>
+                  <TableCell label={t("connections.services.column_kind")}>{t(`connections.kind.${c.kind}`, { defaultValue: c.kind })}</TableCell>
+                  <TableCell slot="status">
                     <span className="flex flex-wrap gap-1.5">
                       <ConnectionStatus status={c.status} />
                       {manage && waitsForRequests(c) && (
@@ -154,10 +154,10 @@ function Services() {
                       )}
                     </span>
                   </TableCell>
-                  <TableCell>
+                  <TableCell label={t("connections.services.column_tested")}>
                     <When at={c.last_tested_at} />
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell slot="actions" className="text-right">
                     <div className="flex flex-wrap justify-end gap-2">
                       {manage && c.status === "needs_attention" && (
                         // The name is the row's own first cell: in the button it ran out of its box when it was long.

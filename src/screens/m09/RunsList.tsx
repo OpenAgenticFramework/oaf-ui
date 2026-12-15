@@ -184,7 +184,7 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
         </div>
       ) : (
         items && (
-          <Table aria-label={t("runs.list.title")}>
+          <Table stack aria-label={t("runs.list.title")}>
             <TableHeader>
               <TableRow>
                 <TableHead>{t("runs.list.run")}</TableHead>
@@ -195,7 +195,7 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
             <TableBody>
               {items.map((run) => (
                 <TableRow key={run.id} data-run-id={run.id}>
-                  <TableCell>
+                  <TableCell slot="title">
                     <div className="grid gap-0.5">
                       {/* The row's way in is a real link, so it opens from the keyboard and in a new tab. Its
                           words are the run's title; the id is the line below, plain text to copy. */}
@@ -207,10 +207,10 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
                       </span>
                     </div>
                   </TableCell>
-                  <TableCell>
+                  <TableCell slot="status">
                     <RowStatus run={run} />
                   </TableCell>
-                  <TableCell>
+                  <TableCell label={t("runs.list.started")}>
                     {run.started_at ? (
                       <time dateTime={run.started_at} className="text-fg-muted">
                         {dateTime.format(new Date(run.started_at))}
@@ -327,7 +327,7 @@ function NeedsYouLink() {
 export default function RunsList() {
   const t = useT();
   return (
-    <Page>
+    <Page width="list">
       <PageHeader
         title={t("runs.list.title")}
         action={<NeedsYouLink />}

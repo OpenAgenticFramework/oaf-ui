@@ -111,7 +111,7 @@ export default function VersionsPanel({
       {versions.isError && <ApiErrorMessage error={asErrorBody(versions.error)} />}
       {items && items.length === 0 && <p className="text-sm text-fg-muted">{t("agents.profile.no_versions")}</p>}
       {items && items.length > 0 && (
-        <Table aria-label={t("agents.profile.versions")}>
+        <Table stack aria-label={t("agents.profile.versions")}>
           <TableHeader>
             <TableRow>
               <TableHead>{t("agents.profile.version")}</TableHead>
@@ -125,17 +125,17 @@ export default function VersionsPanel({
           <TableBody>
             {items.map((row) => (
               <TableRow key={row.version}>
-                <TableCell>
+                <TableCell slot="title">
                   <span className="inline-flex flex-wrap items-center gap-2">
                     {t("agents.profile.version_n", { version: row.version })}
                     {row.version === live && <LiveBadge />}
                   </span>
                 </TableCell>
-                <TableCell>{memberNames?.get(row.created_by) ?? t("agents.profile.a_member")}</TableCell>
-                <TableCell>
+                <TableCell label={t("agents.profile.published_by")}>{memberNames?.get(row.created_by) ?? t("agents.profile.a_member")}</TableCell>
+                <TableCell label={t("agents.profile.published_at")}>
                   <time dateTime={row.created_at}>{date.format(new Date(row.created_at))}</time>
                 </TableCell>
-                <TableCell>
+                <TableCell slot="actions">
                   <div className="flex flex-wrap items-start gap-2">
                     <Button
                       size="sm"

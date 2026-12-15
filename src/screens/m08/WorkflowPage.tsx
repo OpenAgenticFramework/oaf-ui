@@ -22,12 +22,11 @@
  * - **Below 600 px** the panel is the bottom sheet starting as its peek, and the steps show as a list first.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, FilePen, Lock, Pause, PencilLine, TriangleAlert } from "lucide-react";
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { CheckCircle2, FilePen, Pause, PencilLine, TriangleAlert } from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { hasUnpublishedChanges } from "../../api/liveVersion";
 import { useApi, useMe, useMyActions } from "../../api/react";
-import { Button } from "../../ds/components/button";
 import { MOBILE_QUERY } from "../../ds/components/layoutShared";
 import type { RibbonFlag } from "../../ds/components/ribbon";
 import { Canvas, CanvasOutline, addNode, connect, kindOf, indexKinds, portsOf, problemsFor, undisplay, useWorkflowDraft, type NodeKindIndex, type WorkflowDraftState } from "../../ds/canvas";
@@ -35,6 +34,7 @@ import type { CanvasTarget, GraphProblem, WorkflowGraph } from "../../ds/canvas/
 import type { NodeKind } from "../../ds/canvas/nodeKinds";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
+import { LockLine } from "../../ds/patterns/LockLine";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/workflowCanvas.json";
@@ -118,17 +118,6 @@ function DraftSession({
     onDraft({ status, graph, kinds, problems, error, change, flush, adopt, sync });
   }, [status, graph, kinds, problems, error, change, flush, adopt, sync, onDraft]);
   useEffect(() => () => onDraft(null), [onDraft]);
-  return null;
-}
-
-/** The step (or connection) a click on the canvas lands on, read from React Flow's own elements. */
-function targetAt(element: Element | null): CanvasTarget | null {
-  if (!element || element.closest("button, a, input, select, textarea, .react-flow__handle, .react-flow__controls")) return null;
-  const node = element.closest<HTMLElement>(".react-flow__node");
-  if (node?.dataset.id) return { type: "node", id: node.dataset.id };
-  const edge = element.closest<SVGElement>(".react-flow__edge");
-  const id = edge?.getAttribute("data-id");
-  if (id && id.includes(":")) return { type: "edge", index: Number(id.slice(0, id.indexOf(":"))) };
   return null;
 }
 
@@ -261,16 +250,6 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     setOpen(true);
   };
 
-  // One click opens a step (as the agent page does); a drag that ends on the step does not.
-  const down = useRef<{ x: number; y: number } | null>(null);
-  const onStageClick = (e: MouseEvent) => {
-    const from = down.current;
-    down.current = null;
-    if (!editable || !from || Math.hypot(e.clientX - from.x, e.clientY - from.y) > 4) return;
-    const target = targetAt(e.target as Element);
-    if (target) openTarget(target);
-  };
-
   /**
    * Adds a step and opens it in Edit (decision 22): after `from` (the "+" on an output), else after the
    * selected step, else at the end; joined to that step's output when the kinds allow it.
@@ -335,24 +314,25 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
   // ---- the head -------------------------------------------------------------------------------------------
   const badges = (
     <>
-      <span className="contents" data-testid="workflow-status">
-        {published ? (
-          <Badge tone="ok" icon={CheckCircle2}>
-            {t("workflowCanvas.badge_published", { version: workflow.published_version ?? "" })}
-          </Badge>
-        ) : (
-          <Badge icon={FilePen}>{t("workflowCanvas.badge_draft")}</Badge>
-        )}
-      </span>
-      {unpublished && (
-        <span data-testid="unpublished-changes">
-          <Badge icon={PencilLine}>{t("workflowCanvas.badge_unpublished")}</Badge>
-        </span>
+      {published ? (
+        <Badge tone="ok" icon={CheckCircle2} data-testid="workflow-status">
+          {t("workflowCanvas.badge_published", { version: workflow.published_version ?? "" })}
+        </Badge>
+      ) : (
+        <Badge icon={FilePen} data-testid="workflow-status">
+          {t("workflowCanvas.badge_draft")}
+        </Badge>
       )}
+      {unpublished && (
+        <Badge icon={PencilLine} data-testid="unpublished-changes">
+          {t("workflowCanvas.badge_unpublished")}
+        </Badge>
+      )}
+      {/* Warning, as the ribbon's Paused flag: its triggers start nothing until started again. */}
       {paused && (
-        <span data-testid="paused-badge">
-          <Badge icon={Pause}>{t("workflowCanvas.badge_paused")}</Badge>
-        </span>
+        <Badge tone="warning" icon={Pause} data-testid="paused-badge">
+          {t("workflowCanvas.badge_paused")}
+        </Badge>
       )}
     </>
   );
@@ -372,17 +352,11 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     );
   } else if (heldByOther && (canEdit || holder)) {
     below = (
-      <>
-        <p role="status" className="inline-flex items-center gap-1.5 text-sm text-fg-muted" data-testid="workflow-lock">
-          <Lock aria-hidden className="size-4 shrink-0" />
-          {t("workflowCanvas.lock_holder", { name: holderName ?? t("workflows.editor.another_member") })}
-        </p>
-        {actions.has(WORKFLOW_LOCK_TAKEOVER) && (
-          <Button size="sm" variant="secondary" className="ms-auto" onClick={() => void lock.takeOver()}>
-            {t("workflowCanvas.take_over")}
-          </Button>
-        )}
-      </>
+      <LockLine
+        data-testid="workflow-lock"
+        message={t("workflowCanvas.lock_holder", { name: holderName ?? t("workflows.editor.another_member") })}
+        takeOver={actions.has(WORKFLOW_LOCK_TAKEOVER) ? { label: t("workflowCanvas.take_over"), onClick: () => void lock.takeOver() } : undefined}
+      />
     );
   }
 
@@ -476,6 +450,8 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
   );
 
   // ---- the stage ------------------------------------------------------------------------------------------
+  // The step open in the panel: Edit's step, or Run's read-only details of one.
+  const openStep = tab === "edit" && editView.kind === "node" ? editView.id : tab === "run" ? details : null;
   const shared = {
     graph,
     kinds: kindList,
@@ -493,15 +469,16 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
       <CanvasOutline {...shared} />
     </div>
   ) : (
-    <div
-      className="oaf-wf-page__canvas"
-      onPointerDown={(e) => {
-        down.current = { x: e.clientX, y: e.clientY };
-      }}
-      onClick={onStageClick}
-    >
+    <div className="oaf-wf-page__canvas">
       <AddAfterContext.Provider value={{ editable, graph, kinds: kindList, onAddAfter: add }}>
-        <Canvas {...shared} />
+        {/* One click opens a step (as the agent page does; the canvas sends no click after a drag), and the
+            step open in the panel stays selected. A connection opens on one click while editing. */}
+        <Canvas
+          {...shared}
+          onNodeClick={(id) => openTarget({ type: "node", id })}
+          onEdgeClick={editable ? (index) => openTarget({ type: "edge", index }) : undefined}
+          selected={open ? openStep : null}
+        />
       </AddAfterContext.Provider>
       {graph.nodes.length === 0 && <EmptyCanvas kinds={kindList} onAdd={editable ? add : undefined} />}
     </div>

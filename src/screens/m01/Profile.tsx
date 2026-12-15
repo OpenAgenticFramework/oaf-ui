@@ -82,7 +82,7 @@ export default function Profile() {
   };
 
   return (
-    <Page className="max-w-form">
+    <Page width="form">
       <PageHeader title={t("auth.account.title")} />
       {error && <ApiErrorMessage error={error} />}
       <Form

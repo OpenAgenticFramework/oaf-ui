@@ -114,7 +114,7 @@ export default function AgentBuilder({ conversationId, pollMs, pendingPollMs }: 
   });
   if (conversation.isError)
     return (
-      <Page>
+      <Page width="content">
         <Link href="/agents" className="inline-flex w-fit items-center gap-1.5 text-sm text-accent underline-offset-4 hover:underline">
           <ArrowLeft aria-hidden className="size-4" />
           {t("agents.page.back")}

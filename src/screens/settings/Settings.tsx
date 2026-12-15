@@ -144,7 +144,7 @@ const LIST_WIDTH: ReadonlySet<SettingsSection> = new Set(["usage", "alerts"]);
 export function SettingsFrame({ current, offered, children }: { current: SettingsSection; offered: ReadonlySet<SettingsSection>; children: ReactNode }) {
   const t = useT();
   return (
-    <Page className={cn("gap-6", LIST_WIDTH.has(current) ? "max-w-list" : "max-w-content")}>
+    <Page width={LIST_WIDTH.has(current) ? "list" : "content"} className="gap-6">
       <PageHeader title={t("settings.workspace.title")} />
       <nav aria-label={t("settings.sections")}>
         <ul className="flex flex-wrap gap-1 border-b border-border">

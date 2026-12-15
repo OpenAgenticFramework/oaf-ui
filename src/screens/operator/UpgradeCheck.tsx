@@ -97,7 +97,7 @@ export function problemText(problem: UpgradeCheckProblem, t: Translate, i18n: I1
 export default function Maintenance() {
   const t = useT();
   return (
-    <Page className="max-w-content gap-6">
+    <Page width="content" className="gap-6">
       <PageHeader title={t("operator.maintenance.title")} />
       <UpgradeCheck />
       <section className="grid gap-1 rounded-lg border border-border bg-surface p-4" aria-labelledby="maintenance-isolation">

@@ -87,7 +87,7 @@ export default function EmailDelivery() {
     refetchOnWindowFocus: false,
   });
   return (
-    <Page className="gap-6">
+    <Page width="form" className="gap-6">
       <PageHeader title={t("email_delivery.title")} />
       <p className="text-sm text-fg-muted">{t("email_delivery.intro")}</p>
       {query.isPending ? (

@@ -1,0 +1,46 @@
+/*
+ * Segmented (segmented.tsx; COMPONENTS.md "Segmented view switch", "Chat target"). Tokens only (TOKENS.md rule 2).
+ * The radio is the control (keyboard, screen reader); the label is what is seen.
+ */
+.oaf-segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--oaf-space-inline-xs);
+  padding: var(--oaf-space-inline-xs);
+  border: var(--oaf-border-width) solid var(--oaf-color-border);
+  border-radius: var(--oaf-radius-md);
+  background: var(--oaf-color-bg-inset);
+  width: fit-content;
+  max-width: 100%;
+}
+.oaf-segmented__item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--oaf-space-inline-sm);
+  min-height: var(--oaf-size-control-sm);
+  min-width: 0;
+  padding-inline: var(--oaf-space-inline-md);
+  border-radius: var(--oaf-radius-sm);
+  font-size: var(--oaf-text-ui-size);
+  line-height: var(--oaf-text-ui-line);
+  color: var(--oaf-color-fg-muted);
+  cursor: pointer;
+}
+.oaf-segmented__item:hover { background: var(--oaf-color-bg-hover); color: var(--oaf-color-fg); }
+.oaf-segmented__item[data-checked] {
+  background: var(--oaf-color-bg-surface);
+  color: var(--oaf-color-fg);
+  font-weight: var(--oaf-font-weight-semibold);
+  box-shadow: inset 0 0 0 var(--oaf-border-width) var(--oaf-color-border-strong);
+}
+.oaf-segmented__item[data-checked] svg { color: var(--oaf-color-accent); }
+.oaf-segmented__input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.oaf-segmented__item:has(.oaf-segmented__input:focus-visible) {
+  outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus);
+  outline-offset: var(--oaf-focus-ring-offset);
+}
+@media (max-width: 599px) {
+  .oaf-segmented { display: flex; width: 100%; }
+  .oaf-segmented__item { flex: 1; justify-content: center; }
+}

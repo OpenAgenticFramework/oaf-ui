@@ -13,6 +13,7 @@ export * from "./navDrawer";
 export * from "./popover";
 export * from "./ribbon";
 export * from "./rightPanel";
+export * from "./segmented";
 export * from "./select";
 export * from "./sheet";
 export * from "./table";

@@ -70,7 +70,7 @@ export default function OAuthApps() {
       {apps.length === 0 ? (
         <EmptyState titleKey="connections.oauth_apps.empty_title" bodyKey="connections.oauth_apps.empty_body" />
       ) : (
-        <Table>
+        <Table stack>
           <TableCaption>{t("connections.oauth_apps.caption")}</TableCaption>
           <TableHeader>
             <TableRow>
@@ -83,12 +83,12 @@ export default function OAuthApps() {
           <TableBody>
             {apps.map((app) => (
               <TableRow key={app.id}>
-                <TableCell className="font-medium">{t(`connections.oauth_apps.provider_${app.provider}`, { defaultValue: app.provider })}</TableCell>
-                <TableCell className="font-mono text-xs break-all">{app.client_id}</TableCell>
-                <TableCell>
+                <TableCell slot="title" className="font-medium">{t(`connections.oauth_apps.provider_${app.provider}`, { defaultValue: app.provider })}</TableCell>
+                <TableCell label={t("connections.oauth_apps.client_id")} className="font-mono text-xs break-all">{app.client_id}</TableCell>
+                <TableCell label={t("connections.oauth_apps.added")}>
                   <When at={app.created_at} />
                 </TableCell>
-                <TableCell className="text-right">
+                <TableCell slot="actions" className="text-right">
                   <Button size="sm" variant="ghost" onClick={() => void remove(app)}>
                     <Trash2 aria-hidden />
                     {t("connections.oauth_apps.remove", { provider: t(`connections.oauth_apps.provider_${app.provider}`, { defaultValue: app.provider }) })}

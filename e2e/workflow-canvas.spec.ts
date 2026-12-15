@@ -33,6 +33,8 @@ test("Add step is a popover with a search and groups; the step is drawn, joined 
   // Select the first step (one click opens it), so the new one follows it.
   await nodes(page).first().click();
   await expect(page.getByTestId("edit-step")).toBeVisible();
+  // The step open in the panel is the canvas's selected step (Canvas `selected`, not a DOM lookup).
+  await expect(nodes(page).first()).toHaveClass(/\bselected\b/);
   await page.getByTestId("add-step").click();
   const list = page.getByTestId("add-step-list");
   await expect(list).toBeVisible();
@@ -47,6 +49,9 @@ test("Add step is a popover with a search and groups; the step is drawn, joined 
   await expect(page.getByTestId("save-status")).toHaveAttribute("data-status", "saved", { timeout: 10_000 });
   // Joined when the selected step had a free output.
   expect(await edges(page).count()).toBeGreaterThanOrEqual(edgesBefore);
+  // The new step is the one open, and the one selected.
+  await expect(page.locator(".react-flow__node.selected")).toHaveCount(1);
+  await expect(page.locator(".react-flow__node.selected")).not.toHaveAttribute("data-id", (await nodes(page).first().getAttribute("data-id"))!);
 });
 
 test("the + on a step's open output offers no triggers and joins the new step to that output", async ({ page }) => {

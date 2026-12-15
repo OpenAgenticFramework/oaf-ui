@@ -38,6 +38,21 @@ export interface CanvasProps {
   states?: Readonly<Record<string, RunNodeState>>;
   /** Open a node's or an edge's panel (M08's settings and mapping panels). */
   onOpen?: (target: CanvasTarget) => void;
+  /**
+   * One click on a step, in every mode, so a page opens a step on one click (decision 14) without
+   * reading the canvas's DOM. Not called for a drag, nor for a click on a control inside the step (its
+   * "+", a link). Given, it replaces the read-only one-click `onOpen`; a double click still calls `onOpen`.
+   * `Canvas` only.
+   */
+  onNodeClick?: (id: string) => void;
+  /** One click on a connection, in every mode (as `onNodeClick`; the index is the graph's). `Canvas` only. */
+  onEdgeClick?: (index: number) => void;
+  /**
+   * The step drawn as selected: the one open in the panel. A new value replaces the selection; the
+   * person's own clicks still select in between. `null` clears it; left out, selection is the canvas's
+   * own. `Canvas` only.
+   */
+  selected?: string | null;
   /** The accessible name of the canvas or outline, e.g. the workflow's name. */
   label: string;
   /**
