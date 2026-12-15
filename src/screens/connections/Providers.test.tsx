@@ -292,3 +292,38 @@ test("a role whose grant does not manage providers sees the list and no way to c
   expect(screen.queryByRole("button", { name: "Add a provider" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Actions for OpenAI" })).toBeNull();
 });
+
+test("each row says how many models its provider offers, counted across pages and read once per provider (oaf-ui#138)", async () => {
+  const fake = new FakeApi();
+  fake.modelsFound = 214;
+  fake.addProvider({ kind: "openai", name: "Main provider", status: "ok" });
+  fake.addProvider({ kind: "ollama", name: "Local models", base_url: "http://localhost:11434" }, null);
+  await renderSignedIn(fake, () => <Providers />);
+  await screen.findByRole("heading", { name: "AI providers" });
+  await waitFor(() => expect(within(rowOf(/Main provider/)).getByText(/214 models/)).toBeVisible());
+  expect(within(rowOf(/Local models/)).getByText(/214 models/)).toBeVisible();
+  // 214 at 200 a page: two reads per provider, and none more.
+  const reads = fake.requests.filter((r) => r.method === "GET" && /^\/v1\/providers\/[^/]+\/models$/.test(r.path));
+  expect(reads).toHaveLength(4);
+  expect(reads.every((r) => r.query.get("limit") === "200")).toBe(true);
+});
+
+test("a provider whose key was refused shows no model count", async () => {
+  const fake = new FakeApi();
+  fake.addProvider({ kind: "openai", name: "Main provider", status: "failing", last_test_error: "provider.key_rejected" });
+  await renderSignedIn(fake, () => <Providers />);
+  await screen.findByRole("heading", { name: "AI providers" });
+  expect(screen.queryByTestId("provider-model-count")).toBeNull();
+  expect(fake.requests.some((r) => /\/models$/.test(r.path))).toBe(false);
+});
+
+test.each([
+  [["gpt-x"], "· 1 model"],
+  [[], "· no models yet"],
+])("a provider that offers %j says so in words: %s", async (names, said) => {
+  const fake = new FakeApi();
+  fake.modelNames = names;
+  fake.addProvider({ kind: "openai", name: "Main provider", status: "ok" });
+  await renderSignedIn(fake, () => <Providers />);
+  await waitFor(() => expect(within(rowOf(/Main provider/)).getByTestId("provider-model-count")).toHaveTextContent(said));
+});

@@ -416,7 +416,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Agent Test Results */
+        /**
+         * List Agent Test Results
+         * @description The agent's test outcomes, newest first; ``snapshot_id`` keeps one test snapshot's
+         *     (a ``runAgentTests`` answer's, or a migration candidate's: oaf-ui#138).
+         */
         get: operations["listAgentTestResults"];
         put?: never;
         post?: never;
@@ -1544,7 +1548,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Connection */
+        /**
+         * Get Connection
+         * @description The connection, and what uses it (``used_by``: oaf-ui#138).
+         */
         get: operations["getConnection"];
         put?: never;
         post?: never;
@@ -5571,6 +5578,8 @@ export interface components {
             id: string;
             /** Run Id */
             run_id: string | null;
+            /** Snapshot Id */
+            snapshot_id?: string | null;
             /**
              * Status
              * @enum {string}
@@ -5693,7 +5702,8 @@ export interface components {
         };
         /**
          * AgentVersionSummary
-         * @description One row of ``listAgentVersions``: which version, by whom, when.
+         * @description One row of ``listAgentVersions``: which version, by whom, when; its release generation and
+         *     its newest migration candidate (oaf-ui#138).
          */
         AgentVersionSummary: {
             /**
@@ -5703,6 +5713,9 @@ export interface components {
             created_at: string;
             /** Created By */
             created_by: string;
+            migration_candidate?: components["schemas"]["MigrationCandidate"] | null;
+            /** Release Generation */
+            release_generation?: string | null;
             /** Version */
             version: number;
         };
@@ -6939,6 +6952,7 @@ export interface components {
              * @enum {string}
              */
             status: "ok" | "needs_attention" | "untested";
+            used_by?: components["schemas"]["ConnectionUsage"] | null;
         };
         /**
          * ConnectionAssignment
@@ -7102,6 +7116,31 @@ export interface components {
              * @description null when the key was checked and accepted; `key_not_checked` when the service answered the test request without the key too, so the key was not checked.
              */
             reason_code: string | null;
+        };
+        /**
+         * ConnectionUsage
+         * @description What uses a connection (oaf-ui#138): the agents and workflows whose draft or live version
+         *     names it, as ``listTargetConnections`` reads a target, oldest first. Only the ones the caller
+         *     may read are listed; the others in the caller's workspace are only counted in ``hidden``, with
+         *     no id and no name, so removing it can say "and N more you cannot see".
+         */
+        ConnectionUsage: {
+            /** Agents */
+            agents: components["schemas"]["ConnectionUser"][];
+            /** Hidden */
+            hidden: number;
+            /** Workflows */
+            workflows: components["schemas"]["ConnectionUser"][];
+        };
+        /**
+         * ConnectionUser
+         * @description One agent or workflow that uses a connection (oaf-ui#138).
+         */
+        ConnectionUser: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
         };
         /**
          * ConnectorWatcher
@@ -9102,6 +9141,40 @@ export interface components {
             override_failing_tests?: components["schemas"]["OverrideFailingTests"] | null;
             /** Target Generation */
             target_generation?: string | null;
+        };
+        /**
+         * MigrationCandidate
+         * @description The newest candidate ``migrateAgentGeneration`` froze from a version, and where its tests
+         *     stand (oaf-ui#138, for oaf-ui#126's Versions tab). Read only: reading it starts nothing.
+         *
+         *     ``status`` is ``outdated`` when one of the agent's current tests has no outcome on the
+         *     candidate (written after it was frozen: the next ``migrateAgentGeneration`` freezes again and
+         *     runs them all), else ``pending`` while any test still runs, else ``failed`` when any failed,
+         *     else ``passed``. The counts are of the agent's current tests; the per-test outcomes are
+         *     ``listAgentTestResults``'s rows with this ``snapshot_id``. A candidate the catalogue has moved
+         *     on from (the next call would freeze a different definition) is not detected here.
+         */
+        MigrationCandidate: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Snapshot Id */
+            snapshot_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "passed" | "failed" | "outdated";
+            /** Target Generation */
+            target_generation: string;
+            /** Tests Failed */
+            tests_failed: number;
+            /** Tests Passed */
+            tests_passed: number;
+            /** Tests Pending */
+            tests_pending: number;
         };
         /**
          * MissingDependency
@@ -14545,6 +14618,7 @@ export interface operations {
     listAgentTestResults: {
         parameters: {
             query?: {
+                snapshot_id?: string | null;
                 /** @description Page size, 1-200. */
                 limit?: number;
                 /** @description Opaque cursor from `next_cursor`. */

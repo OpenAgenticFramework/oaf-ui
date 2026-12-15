@@ -6,7 +6,20 @@
       "not_found_title": "Connection not found",
       "not_found_body": "This address names no connection. It may have been removed, or the link may be cut short.",
       "renew_title": "{action}: {name}",
-      "remove_section": "Remove"
+      "remove_section": "Remove",
+      "used_by_title": "What uses it",
+      "used_by_agents": "Agents",
+      "used_by_workflows": "Workflows",
+      "used_by_agent": "agent",
+      "used_by_workflow": "workflow",
+      "used_by_hidden_one": "+{count} you cannot see",
+      "used_by_hidden_other": "+{count} you cannot see",
+      "used_by_none": "No agent or workflow uses it yet.",
+      "used_by_unknown": "What uses it could not be read just now.",
+      "used_by_checking": "Checking what uses it…",
+      "remove_unused": "No agent or workflow uses it.",
+      "remove_impact_one": "This one uses it, and stops working until it gets another connection:",
+      "remove_impact_other": "These {count} use it, and stop working until they get another connection:"
     }
   },
   "es": {
@@ -16,7 +29,20 @@
       "not_found_title": "No se encontró la conexión",
       "not_found_body": "Esta dirección no corresponde a ninguna conexión. Puede que se haya quitado o que el enlace esté incompleto.",
       "renew_title": "{action}: {name}",
-      "remove_section": "Quitar"
+      "remove_section": "Quitar",
+      "used_by_title": "Qué la usa",
+      "used_by_agents": "Agentes",
+      "used_by_workflows": "Flujos de trabajo",
+      "used_by_agent": "agente",
+      "used_by_workflow": "flujo de trabajo",
+      "used_by_hidden_one": "+{count} que no puedes ver",
+      "used_by_hidden_other": "+{count} que no puedes ver",
+      "used_by_none": "Ningún agente ni flujo de trabajo la usa todavía.",
+      "used_by_unknown": "No se pudo leer ahora qué la usa.",
+      "used_by_checking": "Revisando qué la usa…",
+      "remove_unused": "Ningún agente ni flujo de trabajo la usa.",
+      "remove_impact_one": "Esto la usa, y deja de funcionar hasta tener otra conexión:",
+      "remove_impact_other": "Estos {count} la usan, y dejan de funcionar hasta tener otra conexión:"
     }
   }
 }
