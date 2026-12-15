@@ -615,9 +615,11 @@ describe("a connection's own page (oaf-ui#103)", () => {
     expect(window.location.pathname).toBe("/connections/services");
     await waitFor(() => expect(queryRow(/Billing API/)).toBeNull());
     expect(fake.connections.connections.some((c) => c.name === "Billing API")).toBe(false);
-    // The removed connection was not asked for again on the way out.
-    const id = fake.requests.find((r) => r.method === "DELETE")!.path;
-    expect(fake.requests.filter((r) => r.method === "GET" && r.path === id)).toHaveLength(1);
+    // The removed connection was not asked for again on the way out (the confirm reads what uses it
+    // as it opens, before the removal, never after it).
+    const removal = fake.requests.findIndex((r) => r.method === "DELETE");
+    const id = fake.requests[removal].path;
+    expect(fake.requests.slice(removal + 1).filter((r) => r.method === "GET" && r.path === id)).toEqual([]);
   });
 
   test("a refused removal is said in the confirmation, which stays open", async () => {

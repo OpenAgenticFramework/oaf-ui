@@ -20,6 +20,9 @@
  *   delivery where the secret is inside the run's reach.
  * - **Who may use this** (OpenAgenticFramework#671 slice 1c) is shown to everyone who may see the
  *   connection; Add and Remove to who may assign it (`ConnectionUsers`).
+ * - **What uses it** (oaf-ui#138) is shown to everyone who may see the connection: the agents and
+ *   workflows `used_by` names, each a link, and how many more the person cannot see. Removing asks
+ *   with that impact, read again as the confirm opens (`ConnectionUsedBy`).
  * - No secret is on this page. `getConnection` carries none; the key is only ever typed, in
  *   `ConnectionSetup`.
  */
@@ -44,6 +47,7 @@ import { ConnectionStatus, ENTERS_BOX, When, useMayManage } from "./parts";
 import { ConnectionError, KEY_NOT_CHECKED } from "./ConnectionError";
 import { ConnectionLimits } from "./ConnectionLimits";
 import { ConnectionUsers } from "./ConnectionUsers";
+import { UsedByImpact, UsedByList } from "./ConnectionUsedBy";
 import { cannotBeTested, hasNoRoute, takesLimits, type ConnectionLimit } from "./requestRules";
 import { CONNECTIONS_KEY, useConnectionKinds, type Connection } from "./data";
 
@@ -177,6 +181,25 @@ function Loaded({ connection, back, onGone }: { connection: Connection; back: Re
       await queryClient.invalidateQueries({ queryKey: CONNECTIONS_KEY, exact: true });
     }, "remove");
 
+  /**
+   * Removing asks with its impact (oaf-ui#138, mockup V4): what uses the connection is read again as
+   * the confirm opens, so it names what uses it now and not when the page was opened. Its own read,
+   * not the page's: a refusal here must not replace the page with an error.
+   */
+  const [impact, setImpact] = useState<{ usage: Connection["used_by"]; checking: boolean }>({ usage: null, checking: false });
+  const askRemove = () => {
+    setRemoving(true);
+    setImpact({ usage: connection.used_by, checking: true });
+    void client.GET("/v1/connections/{connection_id}", { params: { path: { connection_id: connectionId } } }).then(
+      ({ data }) => {
+        // A read that failed is said as such in the confirm ("could not be read"), never as unused.
+        setImpact({ usage: data ? data.used_by : null, checking: false });
+        if (data) queryClient.setQueryData(key, data);
+      },
+      () => setImpact({ usage: null, checking: false }),
+    );
+  };
+
   const oauth = kind?.auth_method === "oauth";
   const manage = mayManage(connection);
   const kindLabel = t(`connections.kind.${connection.kind}`, { defaultValue: connection.kind });
@@ -238,6 +261,10 @@ function Loaded({ connection, back, onGone }: { connection: Connection; back: Re
       </section>
 
       <div className="grid items-start gap-6 xl:grid-cols-2">
+        {/* What uses it (oaf-ui#138): everyone who may read the connection sees it, as Remove asks with it. */}
+        <Block id="connection-used-by" title={t("connection_page.used_by_title")}>
+          <UsedByList usage={connection.used_by} />
+        </Block>
         {manage && <SecretHosts hosts={connection.secret_hosts} busy={busy} onSave={async (hosts) => (await patch({ secret_hosts: hosts }, "connections.detail.hosts_saved"))?.secret_hosts ?? null} />}
         <ConnectionUsers connection={connection} headingLevel={2} className={SECTION_CLASS} />
         {manage && takesLimits(connection.kind) && connection.limits && (
@@ -283,7 +310,7 @@ function Loaded({ connection, back, onGone }: { connection: Connection; back: Re
           <Block id="connection-remove" title={t("connection_page.remove_section")}>
             <p className="text-sm text-fg-muted">{t("connections.detail.remove_body")}</p>
             <div>
-              <Button variant="danger" onClick={() => setRemoving(true)}>
+              <Button variant="danger" onClick={askRemove}>
                 <Trash2 aria-hidden />
                 {t("connections.detail.remove")}
               </Button>
@@ -316,6 +343,7 @@ function Loaded({ connection, back, onGone }: { connection: Connection; back: Re
           <DialogContent>
             <DialogTitle>{t("connections.detail.remove_title", { name: connection.name })}</DialogTitle>
             <DialogDescription>{t("connections.detail.remove_body")}</DialogDescription>
+            <UsedByImpact usage={impact.usage} loading={impact.checking} />
             {saidAt === "remove" && error && <ConnectionError error={error} />}
             <div className="flex flex-wrap justify-end gap-2">
               <Button variant="secondary" onClick={() => setRemoving(false)}>

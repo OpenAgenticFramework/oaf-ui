@@ -42,7 +42,10 @@
         "extension_meta": "Version {version} · signed by {publisher}",
         "tools_count_one": "{count} tool",
         "tools_count_other": "{count} tools",
-        "tools_of": "Tools from {name}"
+        "tools_of": "Tools from {name}",
+        "models_zero": "no models yet",
+        "models_one": "{count} model",
+        "models_other": "{count} models"
       }
     }
   },
@@ -89,7 +92,10 @@
         "extension_meta": "Versión {version} · firmada por {publisher}",
         "tools_count_one": "{count} herramienta",
         "tools_count_other": "{count} herramientas",
-        "tools_of": "Herramientas de {name}"
+        "tools_of": "Herramientas de {name}",
+        "models_zero": "aún sin modelos",
+        "models_one": "{count} modelo",
+        "models_other": "{count} modelos"
       }
     }
   }

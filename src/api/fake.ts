@@ -2931,7 +2931,9 @@ export class FakeApi {
           ? { model_name, provider_id: id, capabilities: { tools: true, embeddings: false, images: false, long_context: false, structured_output_native: false, reasoning_modes: [...modes] } }
           : { model_name, provider_id: id };
       });
-      return json({ items, next_cursor: null });
+      // Paged as the service pages it (1-200 a page, `next_cursor` until the last), so a reader that
+      // counts them has to follow the cursor (oaf-ui#138).
+      return pageOf(items, req, "pmcur");
     }
     if (one && req.method === "PATCH") {
       const changes = req.body as Partial<Pick<FakeProvider, "name" | "base_url" | "region">>;

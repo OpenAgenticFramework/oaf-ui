@@ -14,9 +14,10 @@
  * team can allow more than the role does, and the server decides every call either way — so every
  * refusal is still shown by its `message_key`.
  */
-import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, CircleDashed, CircleCheck, KeyRound, Lock, MoreHorizontal, Pencil, Plus, TestTube, Trash2, TriangleAlert } from "lucide-react";
 import { useState } from "react";
+import { walkPages } from "../../api/paging";
 import { useApi, useMyActions } from "../../api/react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { Button } from "../../ds/components/button";
@@ -29,12 +30,17 @@ import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { ConnectionList, ConnectionRow, RowWhen, StateReason, hostOf } from "./ConnectionList";
 import { ConnectionsFrame } from "./ConnectionsFrame";
+import { modelsKey } from "../m06/catalogue";
 import { PROVIDERS_KEY, ProviderForm, type Provider, type SaveNotice } from "./ProviderForm";
 
 const MANAGE = "provider.manage";
 /** `listProviders` allows 100 a page; the cap bounds the walk rather than trusting the cursor. */
 const PAGE = 100;
 const MAX_PAGES = 10;
+/** `listProviderModels` allows 200 a page: the count is read in as few calls as the API allows. */
+const MODELS_PAGE = 200;
+/** A provider's catalogue changes when it is tested or its key replaced; otherwise it is kept. */
+const MODELS_STALE_MS = 5 * 60_000;
 
 /**
  * Adding a provider is a short form, so a sheet (decision 20; mockup V4): the dialog's width for a
@@ -85,6 +91,8 @@ export default function Providers() {
   };
 
   const finish = (saved: SaveNotice) => {
+    // A new key or address may change what the provider offers: its model count is read again.
+    void queryClient.invalidateQueries({ queryKey: ["provider-models"] });
     setOpen(null);
     setError(null);
     setNotice(saved);
@@ -99,6 +107,7 @@ export default function Providers() {
       });
       if (!data) throw refused;
       await queryClient.invalidateQueries({ queryKey: PROVIDERS_KEY });
+      void queryClient.invalidateQueries({ queryKey: modelsKey(provider.id) });
       setNotice(
         data.ok
           ? { key: "connections.providers.tested_ok", vars: { name: provider.name, count: data.models_found } }
@@ -140,7 +149,12 @@ export default function Providers() {
             <ConnectionRow
               key={provider.id}
               title={provider.name}
-              meta={describe(provider)}
+              meta={
+                <>
+                  {describe(provider)}
+                  <ModelCount provider={provider} />
+                </>
+              }
               state={
                 <>
                   <KeyState provider={provider} />
@@ -219,6 +233,35 @@ export default function Providers() {
       )}
     </ConnectionsFrame>
   );
+}
+
+/**
+ * " · 14 models" (mockup V4, oaf-ui#138): how many models the provider offers, counted from
+ * `listProviderModels` at 200 a page until `next_cursor` is null. The read is the one Settings › Models
+ * and the agent's model picker keep under the same key (`modelsKey`), so it is made once per provider
+ * and shared; nothing is shown while it loads or when it is refused. A refused key offers no models, and
+ * its row already says so, so no count is shown for it.
+ */
+function ModelCount({ provider }: { provider: Provider }) {
+  const t = useT();
+  const client = useApi();
+  const failing = provider.has_key && provider.status === "failing";
+  const models = useQuery({
+    queryKey: modelsKey(provider.id),
+    enabled: !failing,
+    staleTime: MODELS_STALE_MS,
+    retry: false,
+    queryFn: () =>
+      walkPages(async (cursor) => {
+        const { data, error } = await client.GET("/v1/providers/{provider_id}/models", {
+          params: { path: { provider_id: provider.id }, query: { limit: MODELS_PAGE, cursor } },
+        });
+        if (!data) throw error;
+        return data;
+      }),
+  });
+  if (failing || !models.data) return null;
+  return <span data-testid="provider-model-count">{` · ${t("connections.list.models", { count: models.data.length })}`}</span>;
 }
 
 /** Icon plus label: what is known about this provider's key, never colour alone. */
