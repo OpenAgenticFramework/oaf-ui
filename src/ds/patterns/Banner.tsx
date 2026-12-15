@@ -46,6 +46,9 @@ export type BannerProps = Omit<ComponentProps<"div">, "title" | "role"> & {
  * step as the body and its actions; the operator's detail folded under "Show technical details", open
  * by default at the technical level (`useTechnicalLevel`).
  *
+ * Long unbroken words (an id, a reference, a URL, a tool's name) wrap anywhere inside the banner, in
+ * the title, the body and the technical layer alike, so nothing runs past its edge (oaf-ui#140).
+ *
  * Tone, icon and a title, never colour alone. One banner per surface at a time. Any other prop
  * (`data-testid`, `id`, `aria-*`) goes to the banner itself.
  */
@@ -62,7 +65,7 @@ export function Banner({ tone = "info", title, children, actions, technical, urg
       className={cn("flex items-start gap-inline-sm border p-inset-md text-ui text-fg", page ? "border-x-0" : "rounded-lg", box, className)}
     >
       <Icon aria-hidden className={cn("mt-0.5 size-icon-sm shrink-0", iconColour)} />
-      <div className="flex min-w-0 flex-1 flex-col gap-stack-xs">
+      <div className="flex min-w-0 flex-1 flex-col gap-stack-xs wrap-anywhere">
         {title && <p className="font-semibold">{title}</p>}
         {children && <div className="grid gap-stack-xs">{children}</div>}
         {actions && <div className="mt-stack-xs flex flex-wrap gap-inline-sm">{actions}</div>}

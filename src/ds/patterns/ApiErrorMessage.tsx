@@ -38,8 +38,12 @@ function SecretLink({ secret }: { secret: Secret }) {
   );
 }
 
-/** The person's words for an API error, by its `message_key` (shared by the message and the banner). */
-function useApiErrorText(error: ApiErrorBody): { text: string; known: boolean; secret: Secret | null; requestId: string } {
+/**
+ * The person's words for an API error, by its `message_key` (shared by the message and the banner).
+ * `inTitle`: for the banner's title, which says what went wrong in words only; the reference of an
+ * unknown error is in the banner's technical layer and its report, not in the title (oaf-ui#140).
+ */
+function useApiErrorText(error: ApiErrorBody, inTitle = false): { text: string; known: boolean; secret: Secret | null; requestId: string } {
   const t = useT();
   const { i18n } = useTranslation();
   const { message_key: key, request_id: requestId } = error.error;
@@ -50,9 +54,11 @@ function useApiErrorText(error: ApiErrorBody): { text: string; known: boolean; s
     ? t(`errors.connection.not_assigned_${secret.kind}`, { name: secret.name })
     : known
       ? t(key)
-      : requestId
-        ? t("ui.unknown_error_key", { request_id: requestId })
-        : t("ui.unknown_error_no_reference");
+      : inTitle
+        ? t("ui.unknown_error_title")
+        : requestId
+          ? t("ui.unknown_error_key", { request_id: requestId })
+          : t("ui.unknown_error_no_reference");
   return { text, known, secret, requestId };
 }
 
@@ -76,7 +82,7 @@ export function ApiErrorMessage({ error, children }: { error: ApiErrorBody; chil
   return (
     <div role="alert" className="flex items-start gap-2 rounded-md border border-danger bg-surface px-3 py-2 text-sm text-danger">
       <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-      <div className="grid gap-1">
+      <div className="grid min-w-0 flex-1 gap-1 wrap-anywhere">
         <p>{text}</p>
         {secret && <SecretLink secret={secret} />}
         {known && requestId && (
@@ -97,7 +103,8 @@ export function ApiErrorMessage({ error, children }: { error: ApiErrorBody; chil
 /**
  * M16: **a page-level failure as the two-layer error** (proposal §4.6; `Banner`, mockup `run.html?state=failed`):
  * the page could not do what it is for (load what it shows, start what it runs). The message by its
- * `message_key`, once, as the title; the next step as the body (`nextStep`, else "try again, then tell
+ * `message_key`, once, as the title (an unknown key says "Something went wrong.", its reference in the
+ * technical layer); the next step as the body (`nextStep`, else "try again, then tell
  * whoever runs OAF"); the caller's `actions` (Try again) and Copy report; and the operator's layer (the
  * code and the reference) under "Show technical details", open at the technical level. `onRetry` (a
  * query's `refetch`) puts Try again first.
@@ -127,7 +134,7 @@ export function ApiErrorBanner({
   "data-testid"?: string;
 }) {
   const t = useT();
-  const { text, secret, requestId } = useApiErrorText(error);
+  const { text, secret, requestId } = useApiErrorText(error, true);
   const [copied, copy] = useCopy();
   const { code } = error.error;
   const lines: [string, string][] = [[t("ds.banner.code"), code]];
