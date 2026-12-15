@@ -118,3 +118,23 @@ test("a tool-using answer reads as the question, one 'Read 4 web pages' line, an
   await settled(page);
   expect(await axe(page, "#main")).toEqual([]);
 });
+
+test("chat_answer_reads_as_markdown_oaf_ui_128", async ({ page }) => {
+  test.setTimeout(90_000);
+  // `?run_markdown`: the thread runs answer with the sample markdown (every piece the renderer knows).
+  await visit(page, "/agents", "&run_markdown&theme=light");
+  await page.locator("#main").getByRole("link", { name: "Support bot" }).click();
+  await expect(page.getByRole("heading", { name: "Support bot" })).toBeVisible();
+  await page.getByLabel("Your message").fill("What happened in tech today?");
+  await page.getByRole("button", { name: "Send" }).click();
+  const answer = page.getByRole("list", { name: "Conversation history" }).locator('li[data-role="assistant"]').getByTestId("chat-answer-markdown");
+  await expect(answer).toHaveAttribute("data-markdown", "ready", { timeout: 30_000 });
+  await expect(answer.getByRole("heading", { level: 3, name: "Tech · Saturday, December 12" })).toBeVisible();
+  await expect(answer.getByRole("table")).toBeVisible();
+  await expect(answer.getByRole("link", { name: "Source" })).toHaveAttribute("rel", "noopener noreferrer");
+  // Raw HTML stays its characters, and a javascript: link is only its words.
+  await expect(answer.getByText(/<b>not bold<\/b>/)).toBeVisible();
+  await expect(answer.getByRole("link", { name: "javascript: link" })).toHaveCount(0);
+  await settled(page);
+  expect(await axe(page)).toEqual([]);
+});

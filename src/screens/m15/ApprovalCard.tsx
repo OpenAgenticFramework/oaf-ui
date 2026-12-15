@@ -24,10 +24,11 @@
  * asking the assistant to test is the way out that does not override the check
  * (OpenAgenticFramework#779).
  *
- * **Answered in one step** (`oneStep`, the workflow builder, oaf-ui#120, decision 8): publishing asks once,
+ * **Answered in one step** (`oneStep`, both builders, oaf-ui#120 and #128, decision 8): publishing asks once,
  * on this card. Approve and Reject answer at once, with no second confirm dialog; the optional comment and
  * why it asks are folded inside the card. The card lists the **external effects** it would let loose, one
- * per line (`effects`, "Will be able to send messages through Acme mail"). The agent builder keeps the dialog.
+ * per line (`effects`, "Will be able to send messages through Acme mail"). The agent builder answers the same
+ * way (oaf-ui#128); without `oneStep` the answer still goes through M09's answer dialog, which no builder uses now.
  */
 import { Check, Hourglass, RefreshCw, Rocket, TriangleAlert, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -38,6 +39,7 @@ import { Button } from "../../ds/components/button";
 import { Field } from "../../ds/components/form";
 import { Textarea } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Disclosure } from "../../ds/patterns/Disclosure";
 import { Link } from "../../shell/router";
 import { useT } from "../../i18n";
 import { useTranslation } from "react-i18next";
@@ -117,20 +119,16 @@ export function ApprovalCard({
       </p>
       {!risk && description && <p className="text-sm text-fg">{description}</p>}
       {!risk && description !== (action.description ?? "").trim() && (
-        <details className="text-xs text-fg-muted">
-          <summary className="cursor-pointer">{t("builder_words.details")}</summary>
-          <p className="mt-1 whitespace-pre-wrap break-all">{action.description}</p>
-        </details>
+        <Disclosure technical bare summary={t("builder_words.details")} className="text-xs">
+          <pre className="m-0 rounded-md border border-border bg-inset px-inset-md py-inset-sm font-mono text-caption whitespace-pre-wrap break-all">{action.description}</pre>
+        </Disclosure>
       )}
       {action.change_diff &&
         (oneStep ? (
           // Above the box the card stays short (the mockup's approval dock): the change is one click away.
-          <details className="text-sm" data-testid="approval-change">
-            <summary className="cursor-pointer text-xs font-semibold text-fg">{t("runs.pending.change")}</summary>
-            <div className="mt-2">
-              <ChangeDiff diff={action.change_diff} label={t("runs.pending.change")} />
-            </div>
-          </details>
+          <Disclosure bare summary={t("runs.pending.change")} data-testid="approval-change" className="text-sm">
+            <ChangeDiff diff={action.change_diff} label={t("runs.pending.change")} />
+          </Disclosure>
         ) : (
           <>
             <h4 className="text-xs font-semibold text-fg">{t("runs.pending.change")}</h4>
@@ -207,13 +205,10 @@ export function ApprovalCard({
         </div>
       )}
       {oneStep && (
-        <details className="text-sm text-fg-muted" data-testid="approval-why">
-          <summary className="cursor-pointer">{t("builder_words.why_and_comment")}</summary>
-          <div className="mt-2 grid gap-2">
-            <p>{t("builder_words.why_it_asks")}</p>
-            <Field label={t("runs.pending.comment_label")}>{(p) => <Textarea {...p} rows={2} maxLength={2_000} value={answer.comment} onChange={(e) => answer.setComment(e.target.value)} />}</Field>
-          </div>
-        </details>
+        <Disclosure bare summary={t("builder_words.why_and_comment")} data-testid="approval-why" className="text-sm">
+          <p className="text-fg-muted">{t("builder_words.why_it_asks")}</p>
+          <Field label={t("runs.pending.comment_label")}>{(p) => <Textarea {...p} rows={2} maxLength={2_000} value={answer.comment} onChange={(e) => answer.setComment(e.target.value)} />}</Field>
+        </Disclosure>
       )}
       {answer.error && <ApiErrorMessage error={answer.error} />}
       <div className={stickyActions ? "sticky -bottom-3 -mx-3 -mb-3 flex flex-wrap gap-2 rounded-b-md border-t border-border bg-surface p-3" : "flex flex-wrap gap-2"}>
@@ -324,10 +319,9 @@ function RiskWords({ risk, titleId, platformText }: { risk: ChangeRisk; titleId:
         {t("builder_words.change_title", { name })}
       </h3>
       <p className="text-sm text-fg">{t("builder_words.change_body", { fields })}</p>
-      <details className="text-xs text-fg-muted">
-        <summary className="cursor-pointer">{t("builder_words.details")}</summary>
-        <p className="mt-1 whitespace-pre-wrap">{platformText}</p>
-      </details>
+      <Disclosure technical bare summary={t("builder_words.details")} className="text-xs">
+        <pre className="m-0 rounded-md border border-border bg-inset px-inset-md py-inset-sm font-mono text-caption whitespace-pre-wrap">{platformText}</pre>
+      </Disclosure>
     </>
   );
 }
