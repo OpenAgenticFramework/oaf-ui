@@ -179,6 +179,9 @@ test("from 960 px the sections are a list beside the section; a form keeps to 76
     return section;
   };
   expect(Math.round((await beside()).width)).toBeLessThanOrEqual(760);
+  // The open one has the accent bar on the list's rule: as tall as the link, less its inset.
+  const bar = await sectionLink(page, "Runs").evaluate((a) => parseFloat(getComputedStyle(a, "::after").height));
+  expect(bar).toBeGreaterThan(16);
   // Between 960 and 1023 the drawer is not docked; the list is beside the section all the same.
   await page.setViewportSize({ width: 960, height: 800 });
   await beside();

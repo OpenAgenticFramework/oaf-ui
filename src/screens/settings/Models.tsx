@@ -109,7 +109,7 @@ export function ModelDefaults({ mayManage }: { mayManage: boolean }) {
       )}
       <p className="text-xs text-fg-muted">
         {t("settings.models.source_lead")}{" "}
-        <Link href={PROVIDERS_PATH} className="text-accent underline-offset-4 hover:underline">
+        <Link href={PROVIDERS_PATH} className="text-accent underline underline-offset-4">
           {t("settings.models.source_link")}
         </Link>
         {t("settings.models.source_end")}
@@ -306,9 +306,9 @@ function ModelsForm({ defaults, any, save, onSave }: { defaults: Defaults; any: 
           {fallback.length === 0 ? (
             <p className="text-sm text-fg-muted">{t("settings.models.fallback_none")}</p>
           ) : (
-            <ol className="grid divide-y divide-border border-y border-border" aria-label={t("settings.models.fallback_list")}>
+            <ol className="grid divide-y divide-border rounded-lg border border-border bg-surface" aria-label={t("settings.models.fallback_list")}>
               {fallback.map((m, i) => (
-                <li key={encode(m)} className="flex min-h-control-md items-center gap-1 py-1 text-sm text-fg">
+                <li key={encode(m)} className="flex min-h-control-md items-center gap-1 py-1.5 ps-inset-md pe-inline-xs text-sm text-fg">
                   <span className="min-w-0 flex-1 break-words">
                     {i + 1}. {label(m)}
                   </span>
@@ -423,7 +423,7 @@ function ModelSelect(props: {
         if (v !== value) props.onChange(v === NO_DEFAULT ? null : decode(v));
       }}
     >
-      <SelectTrigger id={props.control.id} aria-describedby={props.control["aria-describedby"]} className="w-full sm:w-96">
+      <SelectTrigger id={props.control.id} aria-describedby={props.control["aria-describedby"]} className="w-full">
         <SelectValue placeholder={props.placeholder} />
       </SelectTrigger>
       <ModelListContent

@@ -103,7 +103,7 @@ export function SectionLinks<Id extends string>({
                   "after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-transparent after:transition-colors after:duration-normal",
                   // The side list: a whole-width line per link, the bar on the start rule.
                   side &&
-                    "desktop:flex desktop:w-full desktop:rounded-none desktop:rounded-e-sm desktop:px-inline-md desktop:whitespace-normal desktop:after:inset-x-auto desktop:after:inset-y-1 desktop:after:-start-px desktop:after:bottom-auto desktop:after:h-auto desktop:after:w-0.5 desktop:hover:bg-surface-muted",
+                    "desktop:flex desktop:w-full desktop:rounded-none desktop:rounded-e-sm desktop:px-inline-md desktop:whitespace-normal desktop:after:inset-x-auto desktop:after:inset-y-1 desktop:after:-start-px desktop:after:h-auto desktop:after:w-0.5 desktop:hover:bg-surface-muted",
                   open && "text-fg after:bg-accent",
                 )}
               >
