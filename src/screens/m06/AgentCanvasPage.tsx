@@ -126,7 +126,9 @@ export function AgentCanvasPage(props: CanvasPageProps) {
   const phone = typeof window !== "undefined" && window.matchMedia(MOBILE_QUERY).matches;
   const allowed: PanelTabId[] = canEdit ? ["chat", "edit", "runs", "versions"] : ["chat", "runs"];
   const [tab, setTabState] = useState<PanelTabId>(() => (allowed.includes(props.initialTab) ? props.initialTab : "chat"));
-  const [open, setOpen] = useState(() => !phone);
+  // A phone starts with the sheet as its peek, unless the address names a tab (`?tab=chat`): that asks
+  // for the tab itself, so the sheet opens on it (oaf-ui#141, A4).
+  const [open, setOpen] = useState(() => !phone || tabFromUrl(window.location.search) !== null);
   const [wide, setWide] = useState(false);
   const [section, setSection] = useState<string>(sections[0]?.id ?? "configuration");
   const [selected, setSelected] = useState<string | null>(null);
