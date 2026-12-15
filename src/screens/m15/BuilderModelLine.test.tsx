@@ -81,9 +81,8 @@ test("Settings → Models changes the assistant's model to an Ollama model liste
   await user.type(within(list).getByRole("textbox", { name: "Search models" }), "llama3.1");
   await user.click(within(list).getByRole("option", { name: "llama3.1-8b-ctx32k:latest (Ollama)" }));
 
-  // A small model is offered with the warning, not hidden, and can still be saved.
+  // A small model is offered with the warning, not hidden, and is saved as it is chosen.
   expect(screen.getByRole("note")).toHaveTextContent(/may be too small/);
-  await user.click(screen.getByRole("button", { name: "Save models" }));
   await waitFor(() => expect(fake.modelDefaults.assistant_model).toEqual({ provider_id: ollama.id, model_name: "llama3.1-8b-ctx32k:latest" }));
 }, 30_000);
 

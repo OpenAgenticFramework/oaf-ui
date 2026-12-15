@@ -1,0 +1,66 @@
+{
+  "en": {
+    "settings": {
+      "models": {
+        "title": "Models",
+        "assistant": "The assistant's model",
+        "assistant_help": "The assistant builds agents and workflows with it. It must be able to use tools, so only those are listed. Building workflows needs a larger model: pick one marked Recommended for building.",
+        "new_agent": "New agents use",
+        "new_agent_help": "{workspace}'s default. Each agent can change it on its diagram. With no default, new agents use the assistant's model.",
+        "no_default": "No default",
+        "fallback": "If the default cannot be reached, try",
+        "fallback_list": "Fallback order",
+        "fallback_none": "No fallbacks yet.",
+        "fallback_add": "Add a fallback",
+        "fallback_add_label": "Add a fallback",
+        "move_up": "Move {model} up",
+        "remove": "Remove {model} from the fallbacks",
+        "embedding": "Model for knowledge",
+        "embedding_help": "Turns files into something agents can search.",
+        "choose": "Choose a model",
+        "not_set": "Not set",
+        "option": "{model} ({provider})",
+        "saving": "Saving…",
+        "saved": "Saved",
+        "failed": "Couldn't save",
+        "not_saved": "Not saved: the last saved value still applies.",
+        "source_lead": "Models come from",
+        "source_link": "Connections › AI providers",
+        "source_end": ".",
+        "ask_admin": "Only an admin or the owner can change these."
+      }
+    }
+  },
+  "es": {
+    "settings": {
+      "models": {
+        "title": "Modelos",
+        "assistant": "El modelo del asistente",
+        "assistant_help": "El asistente construye agentes y flujos con él. Debe poder usar herramientas, así que solo se muestran esos. Construir flujos necesita un modelo más grande: elige uno marcado como Recomendado para construir.",
+        "new_agent": "Los agentes nuevos usan",
+        "new_agent_help": "El predeterminado de {workspace}. Cada agente puede cambiarlo en su diagrama. Sin predeterminado, los agentes nuevos usan el modelo del asistente.",
+        "no_default": "Sin modelo predeterminado",
+        "fallback": "Si no se puede usar el predeterminado, probar",
+        "fallback_list": "Orden de respaldo",
+        "fallback_none": "Aún no hay respaldos.",
+        "fallback_add": "Agregar un respaldo",
+        "fallback_add_label": "Agregar un respaldo",
+        "move_up": "Subir {model}",
+        "remove": "Quitar {model} de los respaldos",
+        "embedding": "Modelo para el conocimiento",
+        "embedding_help": "Convierte archivos en algo que los agentes pueden buscar.",
+        "choose": "Elige un modelo",
+        "not_set": "Sin definir",
+        "option": "{model} ({provider})",
+        "saving": "Guardando…",
+        "saved": "Guardado",
+        "failed": "No se pudo guardar",
+        "not_saved": "No se guardó: sigue valiendo el último valor guardado.",
+        "source_lead": "Los modelos vienen de",
+        "source_link": "Conexiones › Proveedores de IA",
+        "source_end": ".",
+        "ask_admin": "Solo un administrador o el propietario puede cambiarlos."
+      }
+    }
+  }
+}

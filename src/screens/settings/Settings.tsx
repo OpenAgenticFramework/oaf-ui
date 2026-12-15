@@ -37,7 +37,7 @@ import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import settingsWords from "../../i18n/lazy/settingsFrame.json";
 import { lazyRoute } from "../../lazyRoute";
-import { ModelDefaults } from "../m04/ModelDefaults";
+import { ModelDefaults } from "./Models";
 import ChatAdapterSettings, { NOTIFICATION_SETTINGS_MANAGE } from "../m13/ChatAdapterSettings";
 import Usage, { USAGE_READ } from "../m13/Usage";
 import { PROVIDER_MANAGE } from "../m15/assistant";
