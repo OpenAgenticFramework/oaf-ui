@@ -74,7 +74,8 @@ test("an approval reads as a line saying what was approved, not a 'You' message 
   const { fake, user, chat } = await built();
   const card = await screen.findByTestId("approval-card");
   await user.click(within(card).getByRole("button", { name: "Approve" }));
-  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Approve" }));
+  // Answered on the card, in one step (decision 8, oaf-ui#128): no confirm dialog.
+  expect(screen.queryByRole("dialog")).toBeNull();
 
   const line = await within(chat).findByTestId("assistant-approval", {}, { timeout: 5_000 });
   await waitFor(() => expect(line).toHaveTextContent(/^You approved: Test /));
@@ -169,7 +170,8 @@ test("no tool id appears anywhere in the builder", async () => {
   const { user } = await built();
   const card = await screen.findByTestId("approval-card");
   await user.click(within(card).getByRole("button", { name: "Approve" }));
-  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Approve" }));
+  // Answered on the card, in one step (decision 8, oaf-ui#128): no confirm dialog.
+  expect(screen.queryByRole("dialog")).toBeNull();
   await screen.findByText(/^The test passed\./, {}, { timeout: 5_000 });
 
   // Every detail of the Steps tab opened too: the calls behind each log line name their operation, not the tool.

@@ -24,10 +24,11 @@
  * asking the assistant to test is the way out that does not override the check
  * (OpenAgenticFramework#779).
  *
- * **Answered in one step** (`oneStep`, the workflow builder, oaf-ui#120, decision 8): publishing asks once,
+ * **Answered in one step** (`oneStep`, both builders, oaf-ui#120 and #128, decision 8): publishing asks once,
  * on this card. Approve and Reject answer at once, with no second confirm dialog; the optional comment and
  * why it asks are folded inside the card. The card lists the **external effects** it would let loose, one
- * per line (`effects`, "Will be able to send messages through Acme mail"). The agent builder keeps the dialog.
+ * per line (`effects`, "Will be able to send messages through Acme mail"). The agent builder answers the same
+ * way (oaf-ui#128); without `oneStep` the answer still goes through M09's answer dialog, which no builder uses now.
  */
 import { Check, Hourglass, RefreshCw, Rocket, TriangleAlert, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";

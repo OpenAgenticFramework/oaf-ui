@@ -51,11 +51,13 @@ test("agent builder: held during a turn, the card usable while it waits, free on
 
   // The card works: approving the test, then publish, ends the requests.
   await user.click(within(card).getByRole("button", { name: "Approve" }));
-  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Approve" }));
+  // Answered on the card, in one step (decision 8, oaf-ui#128): no confirm dialog.
+  expect(screen.queryByRole("dialog")).toBeNull();
   const publish = await screen.findByTestId("approval-card");
   await waitFor(() => expect(publish).toHaveTextContent("Publish"));
   await user.click(within(publish).getByRole("button", { name: "Approve" }));
-  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Approve" }));
+  // Answered on the card, in one step (decision 8, oaf-ui#128): no confirm dialog.
+  expect(screen.queryByRole("dialog")).toBeNull();
 
   // No request and no turn owed: free again, without a reload, and published with nothing new to publish.
   await agentHeld("no");

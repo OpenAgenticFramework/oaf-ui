@@ -32,19 +32,21 @@ const steps = (page: Page) => panel(page).getByRole("tabpanel", { name: "Steps" 
  */
 const shownPaths = (lines: Locator) => lines.evaluateAll((els) => els.flatMap((el) => ((el as HTMLElement).dataset.paths ?? "").split(" ").filter(Boolean)));
 
+/** Says yes to a request: the card's Approve, in one step (decision 8, oaf-ui#128); no confirm dialog. */
 async function approve(page: Page, on: Locator) {
+  const id = await on.getAttribute("data-action");
   await on.getByRole("button", { name: "Approve" }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Approve" }).click();
-  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // That card goes; the next request (publish, after the test) may take its place.
+  await expect(page.locator(`[data-action="${id}"]`)).toHaveCount(0);
 }
 
-/** Says no to a request: the card's Reject, then the dialog's. */
+/** Says no to a request: the card's Reject, the same way. */
 async function reject(page: Page, on: Locator) {
+  const id = await on.getAttribute("data-action");
   await on.getByRole("button", { name: "Reject" }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Reject" }).click();
-  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(`[data-action="${id}"]`)).toHaveCount(0);
 }
 
 /**
@@ -204,7 +206,7 @@ test("the chat stays usable after the build: make it more formal", async ({ page
     .toBe("Write formally.");
 });
 
-test("an Approve held across a read of the open requests is one press, and one answer (oaf-ui#121)", async ({ page }) => {
+test("an Approve held across a read of the open requests is one press, and one answer, on the card (oaf-ui#121, #128)", async ({ page }) => {
   await visit(page);
   await build(page, PLAIN);
   const first = card(page).first();
@@ -219,26 +221,22 @@ test("an Approve held across a read of the open requests is one press, and one a
   await page.mouse.down();
   await expect.poll(async () => (await pendingRequests()).reads, { timeout: 10_000 }).toBeGreaterThan(before);
   await page.mouse.up();
-  // One press opens the answer dialog. No answer is sent until the dialog's own Approve.
-  const dialog = page.getByRole("dialog", { name: "Approve this?" });
-  await expect(dialog).toBeVisible();
-  expect((await pendingRequests()).answers).toEqual([]);
-
-  // With the dialog open the card behind it is hidden from the accessibility tree.
-  await expect(page.getByRole("button", { name: "Approve", exact: true })).toHaveCount(1);
-  await dialog.getByRole("button", { name: "Approve", exact: true }).click();
-  await expect(dialog).toHaveCount(0);
+  // One press answers on the card (decision 8): no confirm dialog, and the card goes.
   await expect(panel(page).locator(`[data-action="${action}"]`)).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   expect((await pendingRequests()).answers).toEqual([`/v1/pending-actions/${action}/approve`]);
 });
 
 test("keyboard walk: the card's Approve, the tabs by their shortcuts, and the panel closed and reopened", async ({ page }) => {
   await visit(page);
   await build(page, PLAIN);
-  await card(page).getByRole("button", { name: "Approve" }).focus();
+  const approveButton = card(page).getByRole("button", { name: "Approve" });
+  await approveButton.focus();
+  await expect(approveButton).toBeFocused();
+  // The folded comment opens from the keyboard, on the card: nothing here is a dialog (decision 8).
+  await card(page).getByText("Why it asks, and add a comment").focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await page.keyboard.press("Escape");
+  await expect(card(page).getByLabel("Comment (optional)")).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   // Alt+Shift+E and Alt+Shift+A move between the tabs, from anywhere but a text field.

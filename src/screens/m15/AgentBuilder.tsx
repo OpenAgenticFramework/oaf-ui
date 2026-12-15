@@ -13,6 +13,11 @@
  *   never publishes from here: it asks the assistant (a message sent through the chat), whose request comes
  *   back as an **approval card**, so publishing always waits for an approval (decision 8). While a card is
  *   up, and once the agent is published with nothing new, Publish steps aside: Approve is the one primary.
+ * - **Approvals answer in one step, on the card** (decision 8, oaf-ui#128, as the workflow builder): draft
+ *   changes and tests are the platform's to wave through (approval rules, act without asking); a request
+ *   that does come is answered once with Approve or Reject on its card (`oneStep`), the comment folded in it,
+ *   and no second confirm dialog. A publish card lists what the agent would do outside the draft, one line
+ *   per acting tool (`agentEffects`).
  * - **Tabs Assistant · Edit · Steps · History** (Alt+Shift+A / E / S / H; decisions 15 and 20: nothing here is a
  *   modal). Assistant: the last step done (its line opens **Steps**), the conversation (`AssistantChat`),
  *   the requests as cards **inline in it** (pinned above the box on a phone, where the panel is a bottom
@@ -69,6 +74,7 @@ import { AGENT_DELETE, AGENT_EDIT, profileKey } from "../m06/profile";
 import { connectionKindOf } from "../m09/connectionForm";
 import { PENDING_KEY, type PendingAction } from "../m09/PendingActions";
 import { AssistantChat } from "./AssistantChat";
+import { agentEffects } from "./agentEffects";
 import { ApprovalCard } from "./ApprovalCard";
 import { BuilderHistory } from "./BuilderHistory";
 import { BUILDER_LOG_TITLE_ID, BuilderLog, logLinesOf, type Change } from "./BuilderLog";
@@ -202,6 +208,11 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
     await queryClient.invalidateQueries({ queryKey: turnsKey(conversation.id) });
   };
   const answered = () => void queryClient.invalidateQueries({ queryKey: PENDING_KEY });
+  // What a publish would let loose outside the draft, read from its tools (the card lists it, one per line).
+  const effectsOf = (action: PendingAction) =>
+    built && action.confirms?.operation_id === "publishAgent"
+      ? agentEffects(built.tools, new Map((tools.data ?? []).map((x) => [x.tool_id, { name: x.name, effect: x.effect }])), t)
+      : undefined;
   const noModelWarning = (action: PendingAction) => (cardLacksModel(built, action) ? t("agents.profile.no_model_warning") : undefined);
 
   const open = pending.data ?? [];
@@ -296,7 +307,19 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
   const cards = connection ? (
     <InlineConnectionSetup key={connection.id} action={connection} onAnswered={answered} />
   ) : (
-    requests.map((action) => <ApprovalCard key={action.id} action={action} stale={isStale(action)} warning={noModelWarning(action)} onAskAgain={askAgain} onAnswered={answered} stickyActions={phone} />)
+    requests.map((action) => (
+      <ApprovalCard
+        key={action.id}
+        action={action}
+        stale={isStale(action)}
+        warning={noModelWarning(action)}
+        onAskAgain={askAgain}
+        onAnswered={answered}
+        stickyActions={phone}
+        effects={effectsOf(action)}
+        oneStep
+      />
+    ))
   );
   const requestList = waiting && (
     <div data-testid="builder-requests" className="grid gap-3">
