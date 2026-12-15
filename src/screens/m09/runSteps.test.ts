@@ -89,3 +89,23 @@ test("durations are said short: tenths under ten seconds, then seconds, minutes,
   expect(shortDuration(2 * 3600_000, "en")).toBe("2 hr");
   expect(shortDuration(-5, "en")).toBe("0 sec");
 });
+
+test("preparing starts when the run started, so it is never longer than the run (oaf-ui#142, A9)", () => {
+  seq = 0;
+  // Queued 2 s before it started: the queue is not part of Preparing, nor of the header's total.
+  const events = [ev("run.run.queued", {}, 0), ev("run.run.started", {}, 2), ev("run.llm_call.started", {}, 4), ev("run.llm_call.completed", {}, 6), ev("run.output.produced", { answer: "hi" }, 7), ev("run.run.succeeded", {}, 8)];
+  const r = { ...run("succeeded", "2026-12-12T10:00:08.000Z"), started_at: "2026-12-12T10:00:02.000Z" } as Run;
+  const [preparing] = milestonesOf(r, events);
+  // From the start (2 s) to the model call's trace row (6 s), not from the queue (0 s).
+  expect(milestoneDuration(preparing)).toBe(4000);
+  const total = Date.parse(r.ended_at!) - Date.parse(r.started_at!);
+  const sum = milestonesOf(r, events).reduce((all, m) => all + (milestoneDuration(m) ?? 0), 0);
+  expect(sum).toBeLessThanOrEqual(total);
+});
+
+test("an answer in while the status still says running ends the steps at Answered (oaf-ui#142, A9)", () => {
+  seq = 0;
+  // The answer's event came before its model call's end and before the run's status caught up.
+  const events = [ev("run.run.queued", {}, 0), ev("run.run.started", {}, 1), ev("run.llm_call.started", {}, 2), ev("run.output.produced", { answer: "hi" }, 5)];
+  expect(shape(run("running"), events)).toEqual(["preparing/done", "thinking/done", "answered/done"]);
+});
