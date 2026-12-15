@@ -10,7 +10,7 @@
  * - **The canvas fills the view** (the workflow page's stage, `m08/workflowPage.css`) and grows while the
  *   assistant works: its new steps are laid out (`Placement`) and animate in. **Each step not in the live
  *   version says "New"** (a build's every step, until it is published), so the publish card's "the steps
- *   marked New" can be checked on the canvas. Connections always show which way items go (`FlowEdge`).
+ *   marked New" can be checked on the canvas. Connections show which way items go through the ds Canvas (always: arrowhead and flow).
  *   **Add step** and each open output's "+" add a step by hand, as on the workflow page (decision 22).
  * - **The panel's head is the page header**: the name ("New workflow" until the assistant makes one), Draft or
  *   Published vN, Unpublished, "Needs you" while a request waits, ⋯ (Edit by hand: the workflow page's Edit tab); its second row is
@@ -84,13 +84,11 @@ import { LastStep } from "./builderPanelParts";
 import { BuildWithoutAskingSwitch } from "./buildWithoutAsking";
 import { BusyPanel, useBusyState } from "./BusyPanel";
 import { externalEffects } from "./externalEffects";
-import { FlowEdge, FlowMarkers } from "./FlowEdge";
 import InlineConnectionSetup from "./InlineConnectionSetup";
 import { modelFailureOf } from "./modelFailure";
 import { Placement } from "./placement";
 import { useRunPendingActions } from "./runPendingActions";
 import { WaitingForYou } from "./WaitingForYou";
-import "./workflowBuilder.css";
 
 // The builders' words, the panel's, the workflow page's (its Edit tab and canvas) and this page's: all load
 // with the builder, not with the first page.
@@ -689,13 +687,11 @@ function BuilderCanvas({
       </div>
     ) : (
       <div className="oaf-wf-page__canvas">
-        <FlowMarkers />
         <NewStepsContext.Provider value={newSteps}>
           <AddAfterContext.Provider value={{ editable, graph, kinds: kindList, onAddAfter: add }}>
             <Canvas
               {...shared}
               appear
-              edgeComponent={FlowEdge}
               onNodeClick={(id) => openTarget({ type: "node", id })}
               onEdgeClick={editable ? (index) => openTarget({ type: "edge", index }) : undefined}
               selected={panelOpen || shown ? openStep : null}

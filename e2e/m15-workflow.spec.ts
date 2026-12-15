@@ -231,19 +231,19 @@ test("the assistant's steps are laid out, not stacked; steps animate in and conn
   const animation = (selector: string) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).animationName);
   // Polled: a browser can answer "" for an element read before its styles are computed.
   await expect.poll(() => animation('[data-node="intake"]')).toBe("oaf-canvas-appear");
-  // Every connection: an arrowhead at its target, and dashes travelling from source to target.
+  // Every connection: the ds Canvas's arrowhead at its target, and its dashes travelling from source to target.
   const edges = canvas(page).locator(".react-flow__edge");
   await expect(edges).toHaveCount(2);
-  await expect(edges.first().locator(".react-flow__edge-path")).toHaveAttribute("marker-end", /url\(#oaf-wfb-flow-head\)/);
-  await expect.poll(() => animation(".oaf-wfb-flow")).toBe("oaf-wfb-flow");
+  await expect(edges.first().locator(".react-flow__edge-path")).toHaveAttribute("marker-end", /url\(#.+\)/);
+  await expect.poll(() => animation(".react-flow__edge-path")).toBe("oaf-canvas-edge-flow");
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await visit(page);
   await build(page);
   await expect.poll(() => animation('[data-node="intake"]')).toBe("none");
-  // No motion: the direction is still said, by the arrowhead.
-  await expect(canvas(page).locator(".oaf-wfb-flow").first()).toBeHidden();
-  await expect(canvas(page).locator(".react-flow__edge-path").first()).toHaveAttribute("marker-end", /url\(#oaf-wfb-flow-head\)/);
+  // No motion: the dashes stop, and the direction is still said, by the arrowhead.
+  await expect.poll(() => animation(".react-flow__edge-path")).toBe("none");
+  await expect(canvas(page).locator(".react-flow__edge-path").first()).toHaveAttribute("marker-end", /url\(#.+\)/);
 });
 
 for (const [theme, width] of [
