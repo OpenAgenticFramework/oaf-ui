@@ -3,6 +3,7 @@
 
 /** What the Templates screens share: the shapes, the read, and the form's values. */
 import { queryOptions } from "@tanstack/react-query";
+import { Bot, Workflow, type LucideIcon } from "lucide-react";
 import type { ApiErrorBody } from "../../api/errors";
 import type { useApi } from "../../api/react";
 import type { components } from "../../api/schema";
@@ -22,6 +23,9 @@ export type UsedStarter = Schemas["UsedStarter"];
 export type Draft = Record<string, string | boolean>;
 
 export const TEMPLATES_PATH = "/templates";
+
+/** What a template makes, drawn as the drawer draws Agents and Workflows. */
+export const KIND_ICON: Record<Starter["kind"], LucideIcon> = { agent: Bot, workflow: Workflow };
 
 export function startersQuery(client: ReturnType<typeof useApi>) {
   return queryOptions({

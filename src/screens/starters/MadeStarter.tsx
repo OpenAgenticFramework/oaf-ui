@@ -2,39 +2,51 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * What a template made, and the one step that is left (oaf-ui#89). A workflow cannot run until
- * its agent is published, so one button does that and opens the workflow. An agent the person had
- * already is used again by the service, and is named as such here.
+ * What a template made, and the one step that is left (oaf-ui#89; mockup `templates.html?state=made`,
+ * oaf-ui#136): a line that it is ready, "What was made" as a list (the workflow, then its agents, each
+ * with its state), and the way in. Open is the primary. A workflow cannot run until its agent is
+ * published, so a second button does that and opens the workflow. An agent the person had already is
+ * used again by the service, and is named as such here.
+ *
+ * Focus moves to the ready line when it appears: the form it replaces had it.
  */
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { CircleCheck, CircleDashed } from "lucide-react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Badge } from "../../ds/patterns/Badge";
 import { useT } from "../../i18n";
 import { Link, navigate } from "../../shell/router";
 import { AGENT_PUBLISH } from "../m06/VersionsPanel";
-import { local, type Starter, type UsedStarter } from "./starters";
+import { KIND_ICON, local, type Starter, type UsedStarter } from "./starters";
 
-const LINK = "text-accent underline underline-offset-4";
+const TITLE = "font-medium text-fg underline-offset-4 hover:underline";
 
-export function MadeStarter({ made, starter }: { made: UsedStarter; starter: Starter }) {
+export function MadeStarter({ made, starter, name }: { made: UsedStarter; starter: Starter; name: string }) {
   const t = useT();
   const { i18n } = useTranslation();
   const client = useApi();
   const queryClient = useQueryClient();
+  const heading = useId();
+  const ready = useRef<HTMLParagraphElement>(null);
   const mayPublish = useMyActions().has(AGENT_PUBLISH);
   const [published, setPublished] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
+  useEffect(() => ready.current?.focus(), []);
   const agents = made.agents.map((agent) => (published.includes(agent.id) ? { ...agent, state: "published" as const } : agent));
   const drafts = agents.filter((agent) => agent.state === "draft");
-  const next = made.workflow_id ? `/workflows/${encodeURIComponent(made.workflow_id)}` : `/agents/${encodeURIComponent(made.agent_ids[0])}`;
-  const toWorkflow = made.workflow_id !== null;
+  const workflowPath = made.workflow_id ? `/workflows/${encodeURIComponent(made.workflow_id)}` : null;
+  const next = workflowPath ?? `/agents/${encodeURIComponent(made.agent_ids[0])}`;
+  const toWorkflow = workflowPath !== null;
   // A template that asks for something first, such as files, is published from the agent's page.
   const publishHere = drafts.length > 0 && mayPublish && !starter.before_publish;
+  // What the line names: the workflow (always a new draft), else the one agent it made.
+  const lead = toWorkflow ? { name, draft: true } : { name: agents[0]?.name ?? name, draft: agents[0]?.state !== "published" };
 
   const publish = async (id: string) => {
     const at = { params: { path: { agent_id: id } } };
@@ -68,24 +80,31 @@ export function MadeStarter({ made, starter }: { made: UsedStarter; starter: Sta
     }
   };
 
+  const WorkflowIcon = KIND_ICON.workflow;
+  const AgentIcon = KIND_ICON.agent;
   return (
-    <section role="status" className="grid max-w-2xl gap-3 rounded-lg border border-border bg-surface p-4">
-      <h2 className="text-base font-semibold text-fg">{t("starters.made_title")}</h2>
-      {agents.length > 0 && (
-        <ul className="grid gap-2 text-sm">
+    <section aria-labelledby={heading} className="mt-2 grid gap-4">
+      <p ref={ready} tabIndex={-1} role="status" className="flex items-center gap-2 text-sm text-fg outline-none">
+        <CircleCheck aria-hidden className="size-4 shrink-0 text-success" />
+        {t(lead.draft ? "starters.ready_draft" : "starters.ready", { name: lead.name })}
+      </p>
+      <h2 id={heading} className="text-lg font-semibold text-fg">
+        {t("starters.made_title")}
+      </h2>
+      {(toWorkflow || agents.length > 0) && (
+        <ul aria-labelledby={heading} className="grid divide-y divide-border rounded-lg border border-border bg-surface">
+          {workflowPath && (
+            <MadeRow href={workflowPath} name={name} meta={t("starters.kind_workflow")} icon={<WorkflowIcon aria-hidden className="size-4 shrink-0 text-fg-muted" />} published={false} />
+          )}
           {agents.map((agent) => (
-            <li key={agent.id} className="grid gap-0.5">
-              <span>
-                {t("starters.agent")}{" "}
-                <Link href={`/agents/${encodeURIComponent(agent.id)}`} className={LINK}>
-                  {agent.name}
-                </Link>
-              </span>
-              <span className="text-fg-muted">
-                {agent.reused && `${t("starters.reused")} `}
-                {t(agent.state === "published" ? "starters.is_published" : "starters.not_published")}
-              </span>
-            </li>
+            <MadeRow
+              key={agent.id}
+              href={`/agents/${encodeURIComponent(agent.id)}`}
+              name={agent.name}
+              meta={agent.reused ? `${t("starters.kind_agent")} · ${t("starters.reused")}` : t("starters.kind_agent")}
+              icon={<AgentIcon aria-hidden className="size-4 shrink-0 text-fg-muted" />}
+              published={agent.state === "published"}
+            />
           ))}
         </ul>
       )}
@@ -94,16 +113,41 @@ export function MadeStarter({ made, starter }: { made: UsedStarter; starter: Sta
         {t(drafts.length > 0 && toWorkflow ? (mayPublish ? "starters.publish_first" : "starters.cannot_publish") : toWorkflow ? "starters.test_next" : "starters.agent_next")}
       </p>
       {error && <ApiErrorMessage error={error} />}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button disabled={busy} onClick={() => navigate(next)}>
+          {toWorkflow ? <WorkflowIcon aria-hidden /> : <AgentIcon aria-hidden />}
+          {t(toWorkflow ? "starters.open_workflow" : "starters.open_agent")}
+        </Button>
         {publishHere && (
-          <Button className="w-fit" disabled={busy} onClick={() => void publishAndOpen()}>
+          <Button variant="secondary" disabled={busy} onClick={() => void publishAndOpen()}>
             {t(toWorkflow ? "starters.publish_and_open" : "starters.publish_agent")}
           </Button>
         )}
-        <Button variant={publishHere ? "secondary" : "primary"} className="w-fit" disabled={busy} onClick={() => navigate(next)}>
-          {t(toWorkflow ? "starters.open_workflow" : "starters.open_agent")}
-        </Button>
       </div>
     </section>
+  );
+}
+
+function MadeRow({ href, name, meta, icon, published }: { href: string; name: string; meta: string; icon: ReactNode; published: boolean }) {
+  const t = useT();
+  return (
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+      <div className="grid min-w-0 flex-1 basis-48 gap-0.5">
+        <span className="flex min-w-0 items-center gap-2">
+          {icon}
+          <Link href={href} className={`${TITLE} wrap-anywhere`}>
+            {name}
+          </Link>
+        </span>
+        <span className="text-sm text-fg-muted">{meta}</span>
+      </div>
+      {published ? (
+        <Badge tone="ok" icon={CircleCheck}>
+          {t("starters.state_published")}
+        </Badge>
+      ) : (
+        <Badge icon={CircleDashed}>{t("starters.state_draft")}</Badge>
+      )}
+    </li>
   );
 }
