@@ -40,7 +40,8 @@
       "announce_testing": "Version {version}: the tests are running on the current release.",
       "announce_failed": "Version {version}: some tests failed on the current release. Nothing was made.",
       "announce_missing": "Version {version}: nothing was made, something it uses is missing in the current release.",
-      "announce_error": "Version {version} could not be moved."
+      "announce_error": "Version {version} could not be moved.",
+      "made_title": "Version {version} moved to the current release"
     },
     "errors": {
       "agent": {
@@ -92,7 +93,8 @@
       "announce_testing": "Versión {version}: las pruebas se están ejecutando en la versión actual.",
       "announce_failed": "Versión {version}: algunas pruebas fallaron en la versión actual. No se creó nada.",
       "announce_missing": "Versión {version}: no se creó nada, falta algo que usa en la versión actual.",
-      "announce_error": "No se pudo pasar la versión {version}."
+      "announce_error": "No se pudo pasar la versión {version}.",
+      "made_title": "La versión {version} pasó a la versión actual de la plataforma"
     },
     "errors": {
       "agent": {

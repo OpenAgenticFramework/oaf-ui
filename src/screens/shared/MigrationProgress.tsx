@@ -132,10 +132,14 @@ function Progress({
   };
 
   const failedTitle = phase === "failed" || phase === "overriding";
-  const title = failedTitle ? t("migrate_generation.tests_title") : t("migrate_generation.progress_title", { version });
+  const title = failedTitle
+    ? t("migrate_generation.tests_title")
+    : phase === "made"
+      ? t("migrate_generation.made_title", { version })
+      : t("migrate_generation.progress_title", { version });
 
   return (
-    <section aria-labelledby={`${id}-title`} className="grid gap-3 rounded-lg border border-border bg-surface p-4 text-sm" data-testid="migration-progress" data-phase={phase}>
+    <section aria-labelledby={`${id}-title`} className="grid gap-3 border-b border-border pb-4 text-sm" data-testid="migration-progress" data-phase={phase}>
       <h3 id={`${id}-title`} className="text-base font-semibold">
         {title}
       </h3>
@@ -151,18 +155,20 @@ function Progress({
             const name = names.data?.get(testId) ?? testId;
             const line = lineOf(testId);
             return (
-              <li key={testId} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 first:pt-0 last:pb-0" data-testid="migration-test">
-                <span className="min-w-0 flex-1 break-words font-medium">{name}</span>
+              <li key={testId} className="flex items-start gap-3 py-2 first:pt-0 last:pb-0" data-testid="migration-test">
+                <div className="grid min-w-0 flex-1 gap-0.5">
+                  <span className="break-words font-medium">{name}</span>
+                  {line.runId && (
+                    <Link
+                      href={`/runs/${encodeURIComponent(line.runId)}`}
+                      aria-label={`${t("migrate_generation.view_run")}: ${name}`}
+                      className="inline-flex min-h-target w-fit items-center text-xs text-accent underline-offset-4 hover:underline"
+                    >
+                      {t("migrate_generation.view_run")}
+                    </Link>
+                  )}
+                </div>
                 <TestState state={line.state} />
-                {line.runId && (
-                  <Link
-                    href={`/runs/${encodeURIComponent(line.runId)}`}
-                    aria-label={`${t("migrate_generation.view_run")}: ${name}`}
-                    className="text-accent underline-offset-4 hover:underline"
-                  >
-                    {t("migrate_generation.view_run")}
-                  </Link>
-                )}
               </li>
             );
           })}
