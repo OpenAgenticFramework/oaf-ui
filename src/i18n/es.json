@@ -1040,6 +1040,23 @@
       "no_match": "Ningún modelo coincide",
       "recommended": "Recomendado para construir",
       "other": "Otros"
+    },
+    "banner": {
+      "technical_details": "Detalles técnicos",
+      "show_technical_details": "Mostrar detalles técnicos",
+      "next_step": "Vuelve a intentarlo. Si sigue fallando, avisa a quien administra OAF y pásale el informe.",
+      "copy_report": "Copiar informe",
+      "copied": "Copiado",
+      "code": "código",
+      "reference": "referencia",
+      "page": "página",
+      "at": "hora"
+    },
+    "activity": {
+      "done": "Hecho",
+      "current": "Ahora",
+      "pending": "Todavía no",
+      "failed": "Falló"
     }
   },
   "setup": {

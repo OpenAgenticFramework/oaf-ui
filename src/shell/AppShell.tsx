@@ -172,7 +172,7 @@ function ShellFrame({ children }: { children: ReactNode }) {
           <DrawerBody rail={asRail} onNavigate={() => setOpen(false)} onLanguage={setLanguage} />
         </NavDrawer>
       </div>
-      <main id="main" tabIndex={-1} className="oaf-shell-main min-w-0 flex-1 p-4 md:p-6">
+      <main id="main" tabIndex={-1} className="oaf-shell-main min-w-0 flex-1 px-gutter pt-stack-lg pb-stack-2xl">
         {/* A page whose code is still loading keeps the shell on screen: only the page area waits
             (OpenAgenticFramework#654), where before the whole frame was replaced by "Loading…". */}
         <Suspense fallback={<p className="text-fg-muted">{t("shell.loading")}</p>}>{children}</Suspense>

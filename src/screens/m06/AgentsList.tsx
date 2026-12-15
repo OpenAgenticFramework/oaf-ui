@@ -31,7 +31,7 @@ import { asErrorBody } from "../../api/errors";
 import { useApi, useMe, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { Input } from "../../ds/components/input";
-import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { Page, PageHeader } from "../../ds/patterns/Page";
@@ -60,7 +60,13 @@ export const AGENTS_PAGE = 25;
 export function AgentStateBadge({ state, version, unpublished = false }: { state: AgentSummary["state"]; version?: number | null; unpublished?: boolean }) {
   const t = useT();
   if (state !== "published") return <Badge icon={FilePen}>{t("agents.list.draft")}</Badge>;
-  if (unpublished) return <Badge icon={PencilLine}>{t("agents.list.unpublished")}</Badge>;
+  // Warning, as the ribbon's Unpublished flag: one tone for unpublished changes everywhere.
+  if (unpublished)
+    return (
+      <Badge tone="warning" icon={PencilLine}>
+        {t("agents.list.unpublished")}
+      </Badge>
+    );
   return (
     <Badge tone="ok" icon={CheckCircle2}>
       {version ? t("agents.list.published_version", { version }) : t("agents.list.published")}
@@ -172,7 +178,7 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
         />
         <AuthorFilter value={filter} onChange={setFilter} />
       </div>
-      {agents.isError && <ApiErrorMessage error={asErrorBody(agents.error)} />}
+      {agents.isError && <ApiErrorBanner error={asErrorBody(agents.error)} onRetry={() => void agents.refetch()} />}
       {items && items.length === 0 ? (
         mine && q === "" ? (
           <NoMatch title={t("agents.list.no_mine_title")} body={t("agents.list.no_mine_body")} />

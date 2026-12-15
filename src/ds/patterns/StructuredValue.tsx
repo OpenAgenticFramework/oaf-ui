@@ -12,6 +12,7 @@
  */
 import { useT } from "../../i18n";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/table";
+import { Disclosure } from "./Disclosure";
 
 export const MAX_COLUMNS = 12;
 export const MAX_DEPTH = 3;
@@ -88,10 +89,12 @@ export function StructuredValue({ value, label }: { value: unknown; label: strin
   return (
     <div data-testid="structured-value" className="grid gap-3 text-sm">
       <Value value={value as Json} depth={1} label={label} />
-      <details>
-        <summary className="cursor-pointer text-fg-muted">{t("ds.structured.json")}</summary>
-        <pre tabIndex={0} aria-label={t("ds.structured.json")} className="mt-2 overflow-x-auto rounded-md bg-surface-muted p-3 font-mono text-xs">{JSON.stringify(value, null, 2)}</pre>
-      </details>
+      {/* The raw value is technical detail: folded, open by default at the technical level. */}
+      <Disclosure bare technical summary={t("ds.structured.json")}>
+        <pre tabIndex={0} aria-label={t("ds.structured.json")} className="m-0 overflow-x-auto rounded-md border border-border bg-inset px-inset-md py-inset-sm font-mono text-caption">
+          {JSON.stringify(value, null, 2)}
+        </pre>
+      </Disclosure>
     </div>
   );
 }

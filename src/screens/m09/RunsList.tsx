@@ -29,7 +29,7 @@ import { Button } from "../../ds/components/button";
 import { Input } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
-import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
@@ -176,7 +176,7 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
           </>
         )}
       </div>
-      {runs.isError && <ApiErrorMessage error={asErrorBody(runs.error)} />}
+      {runs.isError && <ApiErrorBanner error={asErrorBody(runs.error)} onRetry={() => void runs.refetch()} />}
       {items && items.length === 0 ? (
         <div className="grid gap-1 rounded-lg border border-dashed border-border-strong bg-surface p-6 text-center">
           <h2 className="text-base font-semibold text-fg">{t("runs.list.no_match_title")}</h2>

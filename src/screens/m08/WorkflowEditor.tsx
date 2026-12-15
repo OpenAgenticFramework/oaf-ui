@@ -32,7 +32,7 @@ import { Button } from "../../ds/components/button";
 import { Canvas, OutlineDisclosure, addNode, kindOf, indexKinds, problemsFor, undisplay, useWorkflowDraft } from "../../ds/canvas";
 import type { CanvasTarget, GraphProblem, WorkflowGraph, WorkflowNode } from "../../ds/canvas/graph";
 import type { NodeKind } from "../../ds/canvas/nodeKinds";
-import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { EditLockBanner } from "../../ds/patterns/EditLockBanner";
 import { Page } from "../../ds/patterns/Page";
@@ -118,7 +118,13 @@ export default function WorkflowEditor({
   if (loaded.isError || kinds.isError) {
     return (
       <Page width="full">
-        <ApiErrorMessage error={asErrorBody(loaded.error ?? kinds.error)} />
+        <ApiErrorBanner
+          error={asErrorBody(loaded.error ?? kinds.error)}
+          onRetry={() => {
+            if (loaded.isError) void loaded.refetch();
+            if (kinds.isError) void kinds.refetch();
+          }}
+        />
       </Page>
     );
   }

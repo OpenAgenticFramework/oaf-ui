@@ -15,6 +15,7 @@ import {
   Background,
   Controls,
   Handle,
+  MarkerType,
   Position,
   ReactFlow,
   type Connection,
@@ -26,7 +27,7 @@ import {
   type XYPosition,
 } from "@xyflow/react";
 import { TriangleAlert } from "lucide-react";
-import { createContext, createElement, memo, useCallback, useContext, useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { createContext, createElement, memo, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { useT, type Translate } from "../../i18n";
 import { cn } from "../cn";
 import { StatusBadge } from "../patterns/StatusBadge";
@@ -106,7 +107,7 @@ function PortHandles({ ports, type }: { ports: string[]; type: "target" | "sourc
             {labelled && (
               <span
                 aria-hidden
-                className={cn("pointer-events-none absolute -translate-y-1/2 text-[11px] leading-none text-fg-muted", type === "target" ? "left-2" : "right-2")}
+                className={cn("pointer-events-none absolute -translate-y-1/2 text-caption leading-none text-fg-muted", type === "target" ? "left-2" : "right-2")}
                 style={{ top }}
               >
                 {name}
@@ -276,18 +277,41 @@ function toFlowEdges(graph: WorkflowGraph, t: Translate, edgeType: string | unde
   }));
 }
 
+type EdgeLook = "idle" | "passed" | "running";
+
+/** The arrowhead at each edge's target, in its line's colour: the direction, still, under reduced motion too. */
+const ARROW: Record<EdgeLook, { type: MarkerType; color: string; width: number; height: number }> = {
+  idle: { type: MarkerType.ArrowClosed, color: "var(--oaf-diagram-link-color)", width: 20, height: 20 },
+  passed: { type: MarkerType.ArrowClosed, color: "var(--oaf-diagram-edge-color-passed)", width: 20, height: 20 },
+  running: { type: MarkerType.ArrowClosed, color: "var(--oaf-diagram-edge-color-active)", width: 20, height: 20 },
+};
+
 /**
- * In run mode, an edge items have passed along lights in the done colour (its source finished and
- * its target started), and one feeding a running node is drawn moving (OpenAgenticFramework#652;
- * the motion stops under `prefers-reduced-motion`, `canvas.css`). Colour is never the only sign:
- * each node's badge says its state in words.
+ * Every edge always carries the calm flow, from its source to its target (the diagram rule: the
+ * direction of the data is always shown; `canvas.css`, `oaf-edge-flow`), and an arrowhead at its
+ * target, which is what shows the direction under `prefers-reduced-motion`. In run mode an edge items
+ * have passed along turns the done colour (its source finished and its target started), and one
+ * feeding a working step turns the accent, heavier, with a faster flow (OpenAgenticFramework#652).
+ * Colour is never the only sign: each node's badge says its state in words.
  */
-function edgeRunState(states: Readonly<Record<string, RunNodeState>> | undefined, source: string, target: string): { className?: string; animated?: boolean } {
-  if (!states) return {};
+function edgeLook(states: Readonly<Record<string, RunNodeState>> | undefined, source: string, target: string): EdgeLook {
+  if (!states) return "idle";
   const from = states[source];
   const to = states[target];
-  if (from !== "done" || to === undefined || to === "waiting" || to === "skipped") return {};
-  return { className: "oaf-edge-passed", animated: to === "running" || to === "waiting_for_person" };
+  if (from !== "done" || to === undefined || to === "waiting" || to === "skipped") return "idle";
+  return to === "running" || to === "waiting_for_person" ? "running" : "passed";
+}
+
+const EDGE_CLASS: Record<EdgeLook, string> = {
+  idle: "oaf-edge-flow",
+  passed: "oaf-edge-flow oaf-edge-passed",
+  running: "oaf-edge-flow oaf-edge-running",
+};
+
+/** The class and arrowhead an edge is drawn with (exported for its unit test). */
+export function edgeFlow(states: Readonly<Record<string, RunNodeState>> | undefined, source: string, target: string) {
+  const look = edgeLook(states, source, target);
+  return { className: EDGE_CLASS[look], markerEnd: ARROW[look] };
 }
 
 /** `prev` with the selection changes in `changes` applied; the same set when none applies. */
@@ -324,7 +348,7 @@ function edgeIndex(id: string): number {
   return Number(id.slice(0, id.indexOf(":")));
 }
 
-export function Canvas(props: CanvasProps) {
+export function Canvas({ ref, ...props }: CanvasProps) {
   const { graph, mode, onChange, onOpen, label, nodeComponent, edgeComponent } = props;
   const t = useT();
   const editing = mode === "edit";
@@ -355,7 +379,7 @@ export function Canvas(props: CanvasProps) {
   );
 
   const edges = useMemo(
-    () => toFlowEdges(graph, t, edgeComponent ? "caller" : undefined).map((e) => ({ ...e, selected: selectedEdges.has(e.id), ...edgeRunState(states, e.source, e.target) })),
+    () => toFlowEdges(graph, t, edgeComponent ? "caller" : undefined).map((e) => ({ ...e, selected: selectedEdges.has(e.id), ...edgeFlow(states, e.source, e.target) })),
     [graph, t, edgeComponent, selectedEdges, states],
   );
   const edgeTypes = useMemo(() => (edgeComponent ? { caller: edgeComponent } : undefined), [edgeComponent]);
@@ -437,9 +461,21 @@ export function Canvas(props: CanvasProps) {
     [onEdgeClick],
   );
   const ariaLabels = useMemo(() => flowLabels(t), [t]);
+  const rootRef = useRef<HTMLElement>(null);
+  useImperativeHandle(
+    ref,
+    () => ({
+      focusNode(id: string) {
+        const el = rootRef.current?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"]`) ?? null;
+        el?.focus();
+        return el;
+      },
+    }),
+    [],
+  );
 
   return (
-    <section aria-label={label} className="oaf-canvas h-full min-h-96 w-full overflow-hidden rounded-lg border border-border bg-canvas" data-mode={mode}>
+    <section ref={rootRef} aria-label={label} className="oaf-canvas h-full min-h-96 w-full overflow-hidden rounded-lg border border-border bg-canvas" data-mode={mode}>
       <AppearContext.Provider value={props.appear ?? false}>
         <ContentContext.Provider value={nodeComponent}>
           <ReactFlow<FlowNode>

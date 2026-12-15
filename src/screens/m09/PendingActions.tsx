@@ -39,7 +39,7 @@ import { Field } from "../../ds/components/form";
 import { Textarea } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
-import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge, type BadgeTone } from "../../ds/patterns/Badge";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
@@ -147,7 +147,7 @@ export default function PendingActions() {
           </SelectContent>
         </Select>
       </div>
-      {list.isError && <ApiErrorMessage error={asErrorBody(list.error)} />}
+      {list.isError && <ApiErrorBanner error={asErrorBody(list.error)} onRetry={() => void list.refetch()} />}
       {items && items.length === 0 && !pager.hasPrevious ? (
         <div className="grid gap-1 rounded-lg border border-dashed border-border-strong bg-surface p-6 text-center">
           <h2 className="text-base font-semibold text-fg">{status === "open" ? t("runs.pending.empty_open_title") : t("runs.pending.empty_title")}</h2>
@@ -212,7 +212,7 @@ export function PendingActionPage({ actionId }: { actionId: string }) {
     return (
       <Page width="content">
         {back}
-        <ApiErrorMessage error={asErrorBody(query.error)} />
+        <ApiErrorBanner error={asErrorBody(query.error)} onRetry={() => void query.refetch()} />
       </Page>
     );
 

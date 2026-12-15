@@ -243,6 +243,11 @@
   --oaf-diagram-edge-dash: 4px;
   --oaf-diagram-edge-dash-gap: 8px;
   --oaf-diagram-edge-flow-duration: 900ms;
+  /* The calm flow every edge always shows, source to target (dashes with short gaps travelling along the
+     line); a run's edge into a working step uses the faster flow-duration above. */
+  --oaf-diagram-edge-flow-calm-dash: var(--oaf-ref-space-3);
+  --oaf-diagram-edge-flow-calm-gap: var(--oaf-ref-space-1);
+  --oaf-diagram-edge-flow-calm-duration: 1600ms;
   --oaf-diagram-edge-draw-duration: var(--oaf-motion-duration-slow);
   --oaf-diagram-edge-draw-stagger: var(--oaf-motion-duration-slow);
   --oaf-diagram-handle-size: 12px;
@@ -414,5 +419,6 @@
     --oaf-motion-duration-slow: 0ms;
     --oaf-motion-duration-exit: 0ms;
     --oaf-diagram-edge-flow-duration: 0ms;
+    --oaf-diagram-edge-flow-calm-duration: 0ms;
   }
 }

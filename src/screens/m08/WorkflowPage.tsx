@@ -29,10 +29,11 @@ import { hasUnpublishedChanges } from "../../api/liveVersion";
 import { useApi, useMe, useMyActions } from "../../api/react";
 import { MOBILE_QUERY } from "../../ds/components/layoutShared";
 import type { RibbonFlag } from "../../ds/components/ribbon";
-import { Canvas, CanvasOutline, addNode, connect, kindOf, indexKinds, portsOf, problemsFor, undisplay, useWorkflowDraft, type NodeKindIndex, type WorkflowDraftState } from "../../ds/canvas";
+import { Canvas, CanvasOutline, addNode, connect, kindOf, indexKinds, portsOf, problemsFor, undisplay, useWorkflowDraft, type CanvasHandle, type NodeKindIndex, type WorkflowDraftState } from "../../ds/canvas";
 import type { CanvasTarget, GraphProblem, WorkflowGraph } from "../../ds/canvas/graph";
 import type { NodeKind } from "../../ds/canvas/nodeKinds";
-import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Page } from "../../ds/patterns/Page";
 import { Badge } from "../../ds/patterns/Badge";
 import { LockLine } from "../../ds/patterns/LockLine";
 import { useT } from "../../i18n";
@@ -155,6 +156,8 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
   const [refusal, setRefusal] = useState<string | null>(null);
   const [menuError, setMenuError] = useState<ApiErrorBody | null>(null);
   const lastNode = useRef<string | null>(null);
+  // Focus goes back to the step that opened the panel through the canvas, not the page's DOM.
+  const canvasRef = useRef<CanvasHandle>(null);
   // The latest run started from Run, drawn on the canvas while Run is the tab (decision 21).
   const [trace, setTrace] = useState<RunTrace | null>(null);
   const [addTestFrom, setAddTestFrom] = useState<{ runId: string; at: number } | undefined>(undefined);
@@ -296,9 +299,15 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
 
   if (loaded.isError || kinds.isError) {
     return (
-      <div className="p-6">
-        <ApiErrorMessage error={asErrorBody(loaded.error ?? kinds.error)} />
-      </div>
+      <Page width="content">
+        <ApiErrorBanner
+          error={asErrorBody(loaded.error ?? kinds.error)}
+          onRetry={() => {
+            if (loaded.isError) void loaded.refetch();
+            if (kinds.isError) void kinds.refetch();
+          }}
+        />
+      </Page>
     );
   }
   if (!workflow || !kinds.data || !graph) return <p className="p-6 text-fg-muted">{t("shell.loading")}</p>;
@@ -324,7 +333,8 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
         </Badge>
       )}
       {unpublished && (
-        <Badge icon={PencilLine} data-testid="unpublished-changes">
+        // Warning, as the ribbon's Unpublished flag (and Paused): one tone for unpublished changes everywhere.
+        <Badge tone="warning" icon={PencilLine} data-testid="unpublished-changes">
           {t("workflowCanvas.badge_unpublished")}
         </Badge>
       )}
@@ -478,6 +488,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
           onNodeClick={(id) => openTarget({ type: "node", id })}
           onEdgeClick={editable ? (index) => openTarget({ type: "edge", index }) : undefined}
           selected={open ? openStep : null}
+          ref={canvasRef}
         />
       </AddAfterContext.Provider>
       {graph.nodes.length === 0 && <EmptyCanvas kinds={kindList} onAdd={editable ? add : undefined} />}
@@ -530,10 +541,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
         }
         stage={stage}
         tools={tools}
-        returnFocus={() => {
-          const id = lastNode.current;
-          return id ? document.querySelector<HTMLElement>(`[data-testid="workflow-page"] .react-flow__node[data-id="${CSS.escape(id)}"]`) : null;
-        }}
+        returnFocus={() => (lastNode.current ? (canvasRef.current?.focusNode(lastNode.current) ?? null) : null)}
       />
     </>
   );

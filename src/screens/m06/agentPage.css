@@ -72,6 +72,17 @@
   stroke-width: var(--oaf-diagram-link-width);
   transition: stroke var(--oaf-motion-duration-fast) var(--oaf-motion-ease-out), opacity var(--oaf-motion-duration-fast) var(--oaf-motion-ease-out);
 }
+/* The diagram rule (as the workflow canvas, src/ds/canvas/canvas.css): every line always shows a calm flow from
+   its source to its target, the way the data goes, and an arrowhead at its target; under reduced motion the line
+   is solid and still and the arrowhead alone shows the direction (below). */
+@keyframes oaf-ad-edge-calm {
+  from { stroke-dashoffset: calc(var(--oaf-diagram-edge-flow-calm-dash) + var(--oaf-diagram-edge-flow-calm-gap)); }
+  to { stroke-dashoffset: 0; }
+}
+.oaf-ad__line {
+  stroke-dasharray: var(--oaf-diagram-edge-flow-calm-dash) var(--oaf-diagram-edge-flow-calm-gap);
+  animation: oaf-ad-edge-calm var(--oaf-diagram-edge-flow-calm-duration) linear infinite;
+}
 .oaf-ad__line[data-active] { stroke: var(--oaf-diagram-edge-color-active); stroke-width: var(--oaf-diagram-edge-width-active); }
 .oaf-ad__line[data-dim] { stroke: var(--oaf-diagram-edge-color-dim); }
 .oaf-ad__head-mark { fill: var(--oaf-diagram-link-color); }
@@ -263,17 +274,18 @@
 
 @media (prefers-reduced-motion: reduce) {
   .oaf-ad__line, .oaf-ad__node { transition: none; }
+  .oaf-ad__line { stroke-dasharray: none; animation: none; }
 }
 
 /*
  * A draft run in Chat on the diagram (slice C3c; PATTERNS.md "A run moves along the diagram"): the edges it took
- * stay highlighted and still; the edge it is on now is a thin highlighted line with dashes travelling along it
- * (the data's direction); the edge into a failed node is red and still. The node it works in has an accent ring
- * outside its border (the selected mark stays its own), a failed one a danger ring. Reduced motion: no flow, the
- * live edge is a static 2 px stroke.
+ * stay highlighted, with the calm flow every line has; the edge it is on now is a solid highlighted line with
+ * faster dashes travelling along it (the data's direction); the edge into a failed node is red and heavier. The
+ * node it works in has an accent ring outside its border (the selected mark stays its own), a failed one a danger
+ * ring. Reduced motion: no flow anywhere, the live edge is a static 2 px stroke.
  */
 .oaf-ad__line[data-run="run"] { stroke: var(--oaf-diagram-edge-color-active); stroke-width: var(--oaf-diagram-edge-width-active); }
-.oaf-ad__line[data-run="live"] { stroke: var(--oaf-diagram-edge-color-active); }
+.oaf-ad__line[data-run="live"] { stroke: var(--oaf-diagram-edge-color-active); stroke-dasharray: none; animation: none; }
 .oaf-ad__line[data-run="failed"] { stroke: var(--oaf-diagram-edge-color-failed); stroke-width: var(--oaf-diagram-edge-width-active); }
 .oaf-ad__head-mark--failed { fill: var(--oaf-diagram-edge-color-failed); }
 @keyframes oaf-ad-edge-flow {

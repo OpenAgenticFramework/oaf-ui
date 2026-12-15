@@ -22,7 +22,7 @@ import { Button } from "../../ds/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../../ds/components/dialog";
 import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
-import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
 
 export const RUN_SETTINGS_KEY = ["settings", "runs"] as const;
@@ -51,7 +51,7 @@ export default function RunSettings() {
         {t("settings.runs_section.title")}
       </h2>
       {query.isPending && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
-      {query.isError && <ApiErrorMessage error={asErrorBody(query.error)} />}
+      {query.isError && <ApiErrorBanner error={asErrorBody(query.error)} onRetry={() => void query.refetch()} />}
       {query.data && <RetentionForm current={query.data.retention_days} />}
     </section>
   );

@@ -35,7 +35,7 @@ import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
-import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { useT } from "../../i18n";
 import { PagerControls, usePager } from "../shared/Pager";
@@ -119,7 +119,7 @@ function Rules({ mayManage }: { mayManage: boolean }) {
       {error && <ApiErrorMessage error={error} />}
       {stale && (
         <>
-          <ApiErrorMessage error={asErrorBody(rulesQuery.error)} />
+          <ApiErrorBanner error={asErrorBody(rulesQuery.error)} onRetry={() => void rulesQuery.refetch()} />
           <p id="alert-rules-stale" className="text-sm text-fg-muted">
             {t("settings.alerts.stale")}
           </p>

@@ -33,6 +33,11 @@ the mockups' CONTRIBUTING-SCREENS §1). All share the left edge; only the right 
 </Page>
 ```
 
+**The shell's gutter.** The shell pads `#main` (the work area every ordinary page sits in) with the `gutter` token on
+both sides (32 px; 16 on phones and touch), `stack-lg` (24) on top and `stack-2xl` (48) at the bottom, as the
+mockups' `.oaf-page`. A page adds no padding of its own around itself; the canvas pages (`data-canvas-page`, immersive)
+take none and stay edge to edge.
+
 Don't put `max-w-*` on a `Page` (pass `width`), and don't use `Page` for a canvas page (agent, workflow): those are
 full bleed (`data-canvas-page`) with the right panel. A page with sections of different kinds (Settings) picks per
 section.
@@ -216,6 +221,10 @@ with the rest of the row. On an ordinary page use the taller `EditLockBanner`.
 an icon and a word. Any other prop goes to the chip (`data-testid`, `title`, `aria-*`): no wrapping `span`.
 `StatusBadge` stays the one for run and node states.
 
+**Unpublished changes are always `warning`** with the `PencilLine` icon ("Unpublished", "Unpublished changes"), the
+tone and icon of the ribbon's Unpublished flag: on the agents list, the agent page and the workflow page. Draft is
+`neutral` (`FilePen`); Published vN is `ok`.
+
 ### Canvas: one click and the selected step
 
 ```tsx
@@ -233,7 +242,119 @@ an icon and a word. Any other prop goes to the chip (`data-testid`, `title`, `ar
 - `selected`: the step drawn as selected, the one open in the panel. A new value replaces the selection (the person's
   clicks still select in between); `null` clears it; left out, the canvas keeps its own.
 
-Don't find steps in the canvas's DOM (`.react-flow__node[data-id]`) to open them: use these.
+- `ref` (`CanvasHandle`): `focusNode(id)` focuses a drawn step (React Flow pans to it) and returns its element, `null`
+  when it is not drawn (list view, a removed step). It is what a panel's `returnFocus` calls to give focus back to the
+  step that opened it:
+
+```tsx
+const canvas = useRef<CanvasHandle>(null);
+<Canvas ref={canvas} … />
+<RightPanel returnFocus={() => (lastStep.current ? canvas.current?.focusNode(lastStep.current) ?? null : null)} … />
+```
+
+Don't find steps in the canvas's DOM (`.react-flow__node[data-id]`) to open or focus them: use these.
+
+### Diagram edges: the flow is always shown
+
+The rule for **every** diagram (the workflow canvas in each mode: the workflow page, the builder, a run; and the
+agent diagram, `src/screens/m06/AgentDiagram.tsx`): each edge always shows the direction the data goes, from its
+source to its target, not only during a run.
+
+- **The flow.** Dashes with short gaps travel along the line towards the target: `--oaf-diagram-edge-flow-calm-dash`
+  (12) / `-gap` (4), one cycle every `--oaf-diagram-edge-flow-calm-duration` (1600 ms), linear, looping. It is calm on
+  purpose: it reads as direction, not as activity. `Canvas` gives every edge the class `oaf-edge-flow` (`canvas.css`);
+  the agent diagram does it on `.oaf-ad__line` (`agentPage.css`).
+- **An arrowhead** at the target of every edge (`MarkerType.ArrowClosed` in the line's colour on the canvas, the
+  `-head` markers on the agent diagram).
+- **A run on top of it** (canvas `mode="run"` with `states`): an edge items have passed along takes the done colour,
+  2.5 px (`oaf-edge-passed`); one feeding a working step (or one waiting for a person) takes the accent, 3 px, and the
+  faster `--oaf-diagram-edge-flow-duration` (900 ms) (`oaf-edge-running`); each with its own arrowhead colour. The
+  agent diagram keeps its run marks (taken, live with its own fast dashes on a solid line, failed in red). Colour is
+  never the only sign: the steps' badges say their state in words.
+- **Reduced motion** (`prefers-reduced-motion: reduce`): the lines are solid and still (no dashes, no animation) and
+  the arrowheads alone show the direction; the run colours and widths stay.
+
+A new diagram keeps this: draw each edge as one path from its source to its target, give it the calm dashes and
+animation from these tokens and an arrowhead, and stop both under reduced motion. Checked by
+`src/ds/canvas/edgeFlow.test.ts` and `e2e/diagram-flow.spec.ts`; shown in the gallery (`ds-gallery.html`, "Diagram
+edges", and `?canvas`, `?canvas=run`).
+
+## Feedback and detail patterns
+
+From `src/ds/patterns` (mockup `components.css`: `oaf-banner`, `oaf-disclosure`, `oaf-activity`; COMPONENTS.md). Shown
+in the gallery (`ds-gallery.html`, "Banner"; `&technical_level=technical` opens the technical layer).
+
+### Banner: the two-layer error
+
+A situation that affects the whole surface and may need a decision: a page that failed, offline, a conflict, a lock
+lost, no model available. Its failure form is **the two-layer error** of proposal §4.6: the message once, as the
+title; the next step as the body and its actions; the operator's detail folded under "Show technical details", open
+by default at the technical level ("Technical details").
+
+```tsx
+<Banner tone="danger" urgent title={t("errors.provider.unreachable")}
+  actions={<><Button size="sm" variant="secondary" onClick={retry}>{t("ds.retry")}</Button></>}
+  technical={<pre className="…bg-inset font-mono text-caption">{report}</pre>}>
+  <p>{t("run.failed.next_step")}</p>
+</Banner>
+
+// A page that could not load or do what it is for, from the API's error:
+<ApiErrorBanner error={error} actions={<Button size="sm" onClick={retry}>{t("ds.retry")}</Button>} />
+```
+
+`Banner` props: `tone` (`info`, the default · `success` · `warning` · `danger`) · `title` (bold, the message) ·
+`children` (the body: the next step) · `actions` (small buttons) · `technical?` (the operator's layer; leave it out for
+someone who has nothing to do with it) · `urgent` (`role="alert"` when work is blocked or lost; else `role="status"`)
+· `page` (full bleed under a page header) · `icon?` · any `div` prop. Icon and title per tone, never colour alone; one
+banner per surface at a time.
+
+`ApiErrorBanner` props: `error` (an `ApiErrorBody`) · `nextStep?` (else "Try again. If it keeps failing, tell whoever
+runs OAF and give them the report.") · `actions?` (yours first; Copy report is always last) · `technical?` (more of
+the operator's layer, after the code and the reference) · `children` (what you know beyond the code, in the body) ·
+`page?`. **Use it for a page-level failure** (the page could not load what it shows, or start what it runs); keep
+`ApiErrorMessage` for a refusal inside a form, a dialog or a row, where the person fixes it in place.
+`onRetry` (a query's `refetch`) puts Try again first. Used today by the pages whose main read failed: agents, an
+agent, a workflow and its editor, runs, Needs you (list and one action), a connection, templates, people, run
+settings, alert rules, spend limits, notification channels, the chat adapters, and the operator pages. The run page
+adopts it in a follow-up (oaf-ui#122). In the gallery, `?screens&down=/v1/agents&at=/agents` shows one (`?down=`
+fails every GET of a path until `window.__oafUp()`).
+
+### Disclosure
+
+A native `<details>` with a chevron that turns (mockup `oaf-disclosure`): "Technical details", "More options", a change
+log, a raw value. Closed by default; `technical` opens it by default at the technical level, also when the level
+arrives after it mounted; once the reader opens or closes it, their choice wins.
+
+```tsx
+<Disclosure technical summary={t("ds.banner.technical_details")}>
+  <pre className="m-0 rounded-md border border-border bg-inset px-inset-md py-inset-sm font-mono text-caption">{raw}</pre>
+</Disclosure>
+<Disclosure bare summary={t("builder.change_log")}>…</Disclosure>
+```
+
+Props: `summary` (the control's name) · `children` · `defaultOpen?` · `technical?` · `bare?` (no rule above: inside a
+banner, a card, a step; `oaf-disclosure--bare`) · `onOpenChange?` · any `details` prop. The summary is the button
+(`<summary>` brings its name, state and keyboard); the chevron is decoration and turns in `duration-fast`. Raw
+technical text goes in an inset mono block as above. `Banner`'s technical layer and `StructuredValue`'s JSON use it.
+Not for navigation, not for content most people need (that stays visible), not for a step's settings (the panel).
+
+### ActivityList
+
+A run's human milestones as one list (mockup `oaf-activity`): Starting · Thinking · Used *files.list* · Answered.
+
+```tsx
+<ActivityList aria-label={t("run.activity")} items={[
+  { id: "start", state: "done", label: t("run.starting"), time: "10:32", dateTime: run.started_at },
+  { id: "tool", state: "current", label: t("run.used_tool", { tool }) },
+  { id: "answer", state: "pending", label: t("run.answer") },
+]} />
+```
+
+Props: `items` (`{ id, state, label, time?, dateTime? }`; states `done` (success check) · `current` (accent spinner,
+`aria-current="step"`, still under reduced motion) · `pending` (subtle circle) · `failed` (danger)) · `inline` (one
+wrapping row, inside a run card) · any `ol` prop (give it an `aria-label`). Each item's state is also said in words to
+assistive technology. The caller picks the milestones: internal events ("sealed box", "engine") never appear. It is
+not a live region; the card or page holding it announces changes.
 
 ### Markdown
 

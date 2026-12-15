@@ -48,7 +48,7 @@ import { Field, Form, Label } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
-import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useCopy } from "../../ds/patterns/SecretOnce";
 import { useT } from "../../i18n";
@@ -274,7 +274,7 @@ function PendingInvites({ onTakenBack }: { onTakenBack(id: string): void }) {
       <h2 id="people-pending" className="text-base font-semibold">
         {t("settings.people.pending_title")}
       </h2>
-      {invites.isError && <ApiErrorMessage error={asErrorBody(invites.error)} />}
+      {invites.isError && <ApiErrorBanner error={asErrorBody(invites.error)} onRetry={() => void invites.refetch()} />}
       {error && <ApiErrorMessage error={error} />}
       {resent && <Made invitation={resent} />}
       {invites.isPending && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
@@ -422,7 +422,7 @@ function Members({ myRole, myMembership }: { myRole: Role; myMembership: string 
       <h2 id="people-members" className="text-base font-semibold">
         {t("password.reset.members_title")}
       </h2>
-      {members.isError && <ApiErrorMessage error={asErrorBody(members.error)} />}
+      {members.isError && <ApiErrorBanner error={asErrorBody(members.error)} onRetry={() => void members.refetch()} />}
       {error && <ApiErrorMessage error={error} />}
       {note && (
         <p role="status" className="text-sm text-fg">

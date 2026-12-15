@@ -33,7 +33,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../ds/
 import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { useToast } from "../../ds/components/toast";
-import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
@@ -83,7 +83,7 @@ export default function ConnectionPage({ connectionId }: { connectionId: string 
       <Page width="content">
         {back}
         <PageHeader title={t("connection_page.not_found_title")} />
-        {loaded.isError ? <ApiErrorMessage error={asErrorBody(loaded.error)} /> : <p className="text-sm text-fg-muted">{t("connection_page.not_found_body")}</p>}
+        {loaded.isError ? <ApiErrorBanner error={asErrorBody(loaded.error)} onRetry={() => void loaded.refetch()} /> : <p className="text-sm text-fg-muted">{t("connection_page.not_found_body")}</p>}
       </Page>
     );
   }

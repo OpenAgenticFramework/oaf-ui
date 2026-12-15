@@ -17,7 +17,7 @@ import { Button } from "../../ds/components/button";
 import { Field, Form, type FieldControlProps } from "../../ds/components/form";
 import { Input, Textarea } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
-import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
@@ -40,7 +40,7 @@ export function UseStarter({ slug }: { slug: string }) {
       <Link href={TEMPLATES_PATH} className={`w-fit text-sm ${LINK}`}>
         {t("starters.all")}
       </Link>
-      {starters.isError && <ApiErrorMessage error={asErrorBody(starters.error)} />}
+      {starters.isError && <ApiErrorBanner error={asErrorBody(starters.error)} onRetry={() => void starters.refetch()} />}
       {starters.data && !starter && <p className="text-sm text-fg-muted">{t("starters.not_found")}</p>}
       {starter && (mayUse ? <StarterForm key={starter.slug} starter={starter} /> : <p className="text-sm text-fg-muted">{t("starters.read_only")}</p>)}
     </Page>

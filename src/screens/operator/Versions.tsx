@@ -23,7 +23,7 @@ import { asErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
 import type { components } from "../../api/schema";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
-import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
@@ -148,7 +148,7 @@ export default function Versions() {
       {query.isPending ? (
         <p className="text-sm text-fg-muted">{t("shell.loading")}</p>
       ) : query.isError ? (
-        <ApiErrorMessage error={asErrorBody(query.error)} />
+        <ApiErrorBanner error={asErrorBody(query.error)} onRetry={() => void query.refetch()} />
       ) : (query.data.pieces ?? []).length === 0 ? (
         <p className="text-sm text-fg-muted">{t("operator.versions.no_release")}</p>
       ) : (

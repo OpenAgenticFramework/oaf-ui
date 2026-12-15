@@ -30,7 +30,7 @@ import { asErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
 import type { components } from "../../api/schema";
 import { Button } from "../../ds/components/button";
-import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT, type Translate } from "../../i18n";
 import { RunnerCheck } from "./RunnerCheck";
@@ -95,7 +95,7 @@ export default function PlatformHealth() {
       {query.isPending ? (
         <p className="text-sm text-fg-muted">{t("shell.loading")}</p>
       ) : query.isError ? (
-        <ApiErrorMessage error={asErrorBody(query.error)} />
+        <ApiErrorBanner error={asErrorBody(query.error)} onRetry={() => void query.refetch()} />
       ) : (
         <Report report={query.data} />
       )}

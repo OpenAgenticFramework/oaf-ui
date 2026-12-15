@@ -12,6 +12,7 @@ import { AppShell } from "../shell/AppShell";
 import { CanvasDemo } from "./CanvasDemo";
 import { CanvasPerf } from "./CanvasPerf";
 import { Gallery } from "./Gallery";
+import { TechnicalLevelProvider } from "../screens/m15/TechnicalLevelProvider";
 import { LayoutDemo } from "./LayoutDemo";
 import type { WorkflowGraph } from "../ds/canvas/graph";
 import { plantE1Run } from "../api/fake.workflowRuns";
@@ -553,6 +554,11 @@ if (params.has("model_defaults")) {
 };
 (window as unknown as { __oafAgentModel(name: string): unknown }).__oafAgentModel = (name) => fake.agents.find((a) => a.name === name)?.model ?? null;
 if (params.has("onboarded")) fake.onboardingProfile().completed = true;
+// `?down=<path>` (repeatable; oaf-ui#123): every GET of that path fails as an unreachable service
+// would (503 platform.unavailable), until `window.__oafUp()`, so a page's load failure can be seen.
+const downPaths = new Set(params.getAll("down"));
+for (const path of downPaths) fake.on("GET", path, (req) => (downPaths.size > 0 ? errorResponse(503, "platform.unavailable") : fake.answerUnheld(req)), Number.MAX_SAFE_INTEGER);
+(window as unknown as { __oafUp(): void }).__oafUp = () => downPaths.clear();
 const technicalLevel = params.get("technical_level");
 if (technicalLevel !== null) fake.onboardingProfile().technical_level = technicalLevel;
 if (params.has("assistant_chatty")) fake.assistantIgnoresQuestionLimit = true;
@@ -973,7 +979,13 @@ async function start(): Promise<void> {
   root.render(
     <StrictMode>
       <Providers session={session}>
-        <AppShell>{params.has("canvas_perf") ? <CanvasPerf /> : params.has("canvas") ? <CanvasDemo variant={params.get("canvas") ?? ""} /> : params.has("layout") ? <LayoutDemo variant={params.get("layout") ?? ""} /> : params.has("screens") ? <Screens /> : <Gallery />}</AppShell>
+        <AppShell>{params.has("canvas_perf") ? <CanvasPerf /> : params.has("canvas") ? <CanvasDemo variant={params.get("canvas") ?? ""} /> : params.has("layout") ? <LayoutDemo variant={params.get("layout") ?? ""} /> : params.has("screens") ? <Screens /> : (
+            // In the viewer's technical level, as every page is: `&technical_level=technical` opens the technical layers.
+            <TechnicalLevelProvider>
+              <Gallery />
+            </TechnicalLevelProvider>
+          )}
+        </AppShell>
       </Providers>
     </StrictMode>,
   );

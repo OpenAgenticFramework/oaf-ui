@@ -19,7 +19,7 @@ import { useApi } from "../../api/react";
 import type { components } from "../../api/schema";
 import { Button } from "../../ds/components/button";
 import { Field, Form, Label } from "../../ds/components/form";
-import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
@@ -62,7 +62,7 @@ export default function SignUpPolicy() {
     <Page width="form" className="gap-6">
       <PageHeader title={t("operator.sign_up.title")} />
       <p className="text-sm text-fg-muted">{t("operator.sign_up.intro")}</p>
-      {policy.isError && <ApiErrorMessage error={asErrorBody(policy.error)} />}
+      {policy.isError && <ApiErrorBanner error={asErrorBody(policy.error)} onRetry={() => void policy.refetch()} />}
       {!policy.isError && !(policy.data && policy.isFetchedAfterMount) && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
       {policy.data && policy.isFetchedAfterMount && !policy.isError && <PolicyForm initial={policy.data} />}
       <WorkspaceCreation />

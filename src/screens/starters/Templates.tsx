@@ -11,7 +11,7 @@ import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
 import { Button } from "../../ds/components/button";
-import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
@@ -34,7 +34,7 @@ function TemplateList() {
   return (
     <Page width="list">
       <PageHeader title={t("nav.templates")} />
-      {starters.isError && <ApiErrorMessage error={asErrorBody(starters.error)} />}
+      {starters.isError && <ApiErrorBanner error={asErrorBody(starters.error)} onRetry={() => void starters.refetch()} />}
       {starters.data?.length === 0 && (
         <EmptyState titleKey="pages.templates.title" bodyKey="pages.templates.body" offerAssistant helpHref={helpUrl("templates")} />
       )}

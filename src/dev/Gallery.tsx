@@ -6,9 +6,11 @@
  * FakeApi. The browser checks (e2e/ds.spec.ts) run axe, keyboard walks and viewports against it. It is
  * not part of the build (ds-gallery.html is not a build input), so its sample text is not translated.
  */
-import { CircleAlert, CircleCheck, CircleDashed, FilePen, Pause } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleDashed, FilePen, Pause, PencilLine } from "lucide-react";
 import { useState } from "react";
 import { uiError } from "../api/errors";
+import { Canvas, type WorkflowGraph } from "../ds/canvas";
+import { CATALOGUE_V1, sampleDraft } from "../ds/canvas/fixtures";
 import { RUN_NODE_STATES } from "../ds/contrast";
 import {
   Button,
@@ -49,9 +51,20 @@ import {
   Tooltip,
   useToast,
 } from "../ds/components";
-import { ApiErrorMessage, Badge, DetailOnDemand, EditLockBanner, EmptyState, LockLine, Markdown, StatusBadge } from "../ds/patterns";
+import { ActivityList, ApiErrorBanner, ApiErrorMessage, Badge, Banner, Disclosure, DetailOnDemand, EditLockBanner, EmptyState, LockLine, Markdown, StatusBadge } from "../ds/patterns";
 
 import { SAMPLE_ANSWER } from "./sampleAnswer";
+
+/** Three edges, one per look: passed (done colour), feeding a working step (accent, faster), not reached yet. */
+const FLOW_GRAPH: WorkflowGraph = (() => {
+  const g = sampleDraft();
+  const keep = new Set(["webhook", "triage", "urgent", "reply"]);
+  return {
+    nodes: g.nodes.filter((n) => keep.has(n.id)).map((n) => (n.id === "reply" ? { ...n, position: { x: 840, y: 0 } } : n)),
+    edges: g.edges.filter((e) => keep.has(e.from_node) && keep.has(e.to_node) && e.from_port !== "true"),
+  };
+})();
+const FLOW_STATES = { webhook: "done", triage: "done", urgent: "running" } as const;
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -99,7 +112,94 @@ export function Gallery() {
           <Badge tone="danger" icon={CircleAlert}>
             Key refused
           </Badge>
+          <Badge tone="warning" icon={PencilLine}>
+            Unpublished changes
+          </Badge>
         </div>
+      </Section>
+      <Section title="Diagram edges">
+        <p className="text-sm text-fg-muted">
+          Every edge always flows from its source to its target, with an arrowhead at the target. In a run: passed (done colour), feeding a working step
+          (accent, faster), not reached (calm). Reduced motion: still lines, the arrowheads keep the direction.
+        </p>
+        <div className="h-96" data-testid="diagram-edges">
+          <Canvas graph={FLOW_GRAPH} kinds={CATALOGUE_V1} mode="run" states={FLOW_STATES} label="Diagram edges sample" />
+        </div>
+      </Section>
+      <Section title="Banner">
+        <div className="grid gap-stack-md" data-testid="banners">
+          <Banner
+            tone="danger"
+            urgent
+            title="The model provider could not be reached."
+            actions={
+              <>
+                <Button size="sm" variant="secondary">
+                  Copy report
+                </Button>
+                <Button size="sm" variant="ghost">
+                  Explain
+                </Button>
+              </>
+            }
+            technical={
+              <>
+                <p>Check the egress list: providers on private or IPv6 addresses need an entry for the key test and the provider.</p>
+                <pre className="m-0 overflow-x-auto rounded-md border border-border bg-inset px-inset-md py-inset-sm font-mono text-caption">
+                  {"code     provider.unreachable\nrun      run_01HZX4\ncause    connect ECONNREFUSED fd00:12::7:443"}
+                </pre>
+              </>
+            }
+          >
+            <p>This is usually temporary: try again with the same input. If it keeps failing, tell whoever runs OAF and attach the report.</p>
+          </Banner>
+          <ApiErrorBanner
+            error={{ error: { code: "auth.forbidden", message: "x", message_key: "errors.auth.forbidden", details: {}, request_id: "req_1" } }}
+            actions={<Button size="sm">Try again</Button>}
+          />
+          <Banner tone="warning" urgent title="Someone else took over editing.">
+            <p>Your last change was not saved. Copy it before you reload.</p>
+          </Banner>
+          <Banner title="You are offline.">
+            <p>Changes are kept on this device and saved when you are back.</p>
+          </Banner>
+          <Banner tone="success" title="Published v4.">
+            <p>New conversations use it now.</p>
+          </Banner>
+        </div>
+      </Section>
+      <Section title="Disclosure">
+        <div className="grid" data-testid="disclosures">
+          <Disclosure summary="More options">
+            <p>Shown when opened. Closed by default.</p>
+          </Disclosure>
+          <Disclosure technical summary="Technical details">
+            <pre className="m-0 overflow-x-auto rounded-md border border-border bg-inset px-inset-md py-inset-sm font-mono text-caption">{"code  provider.unreachable\nrun   run_01HZX4"}</pre>
+          </Disclosure>
+          <Disclosure bare summary="Change log (bare: no rule above)">
+            <p>Added a tool. Changed the instructions.</p>
+          </Disclosure>
+        </div>
+      </Section>
+      <Section title="Activity list">
+        <ActivityList
+          aria-label="What the run did"
+          data-testid="activity"
+          items={[
+            { id: "start", state: "done", label: "Starting", time: "10:32:01", dateTime: "2026-12-12T10:32:01Z" },
+            { id: "think", state: "done", label: "Thinking", time: "1.2 s" },
+            { id: "tool", state: "current", label: "Using files.list" },
+            { id: "answer", state: "pending", label: "Answer" },
+          ]}
+        />
+        <ActivityList
+          inline
+          aria-label="What the failed run did"
+          items={[
+            { id: "start", state: "done", label: "Starting" },
+            { id: "think", state: "failed", label: "Could not reach the model" },
+          ]}
+        />
       </Section>
       <Section title="Segmented">
         <Segmented

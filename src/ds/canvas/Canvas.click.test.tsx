@@ -2,13 +2,14 @@
 // Copyright 2026 AInvirion - Xpertians
 
 import { act, fireEvent, render } from "@testing-library/react";
+import { createRef } from "react";
 import { I18nextProvider } from "react-i18next";
 import { describe, expect, test, vi } from "vitest";
 import { createI18n } from "../../i18n";
 import { Canvas, DefaultNodeContent } from "./Canvas";
 import { CATALOGUE_V1 } from "./fixtures";
 import type { WorkflowGraph } from "./graph";
-import type { CanvasNodeContentProps, CanvasProps } from "./types";
+import type { CanvasHandle, CanvasNodeContentProps, CanvasProps } from "./types";
 
 const GRAPH: WorkflowGraph = {
   nodes: ["a", "b"].map((id, i) => ({ id, kind: { slug: "data.set", version: 1 }, settings: {}, position: { x: i * 300, y: 0 }, mode: "per_item" as const })),
@@ -81,5 +82,20 @@ describe("Canvas one click and selection", () => {
     view.rerender(draw({ selected: null }));
     await act(async () => {});
     expect(view.container.querySelectorAll(".react-flow__node.selected")).toHaveLength(0);
+  });
+});
+
+describe("Canvas focusNode", () => {
+  test("focuses a drawn step through the ref and returns it; null for a step not drawn", async () => {
+    const ref = createRef<CanvasHandle>();
+    const view = render(draw({ ref }));
+    await act(async () => {});
+    let el: HTMLElement | null = null;
+    act(() => {
+      el = ref.current!.focusNode("b");
+    });
+    expect(el).toBe(node(view.container, "b"));
+    expect(document.activeElement).toBe(node(view.container, "b"));
+    expect(ref.current!.focusNode("nope")).toBeNull();
   });
 });
