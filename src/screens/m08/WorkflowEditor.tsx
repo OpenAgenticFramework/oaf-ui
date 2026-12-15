@@ -2,52 +2,32 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * **The workflow editor** (`/workflows/{id}`, Phase 4 Task 6, slice 1): one workflow on the canvas,
- * with its outline, the node palette and a panel for the opened step.
+ * **The workflow editor embedded in the builder's split view** (`m15/WorkflowBuilder`, oaf-ui#28): one workflow
+ * on the canvas with its outline, the node palette while editing, and a panel for the opened step or connection.
+ * The workflow's own page is `WorkflowPage` (oaf-ui#114); this is only the builder's view of the same draft.
  *
- * - **One lifecycle: draft → published → its next version** (OpenAgenticFramework#597). A draft is
- *   edited while this person holds its edit lock (`useWorkflowEditLock`); every change is shown at
- *   once and saved by `useWorkflowDraft` (coalesced, `If-Match`, problems kept, P4S-22) through
- *   `ApiDraftSource`. A published workflow opens viewed, and **Edit next version** takes the lock on
- *   the draft of its next version while the live version keeps serving; publishing it makes version
- *   N+1 live. "Published, with unpublished changes" says the draft differs from the live version.
- * - **The header's action row carries every action, in every state** (#597): Edit (when the draft
- *   is not being edited by this person), Change with the assistant, Unpublish (`stopWorkflow`),
- *   Copy and Delete. The lock's status box only informs. The versions, with the live one marked
- *   and roll back, are under the canvas (`WorkflowVersions`), and then what it remembers between
- *   its runs, when it keeps anything (`WorkflowMemory`).
- * - **Somebody else's lock** shows "<name> is editing" over a read-only canvas that follows their
- *   saves (a 2–3 s poll), with **Take over** for whoever `listRoles` gives `workflow.lock_takeover`.
- *   A save refused for the lock (`workflow.locked`, `workflow.lock_not_held`) drops to that view; a
- *   stale draft (`workflow.stale_draft`) offers to load the newest revision.
- * - **What this person's role allows** (`listRoles`) decides what is offered: editing at all, Copy
- *   (`workflow.edit`), Unpublish and roll back (`workflow.publish`), Delete (`workflow.delete`), Take
- *   over. The service decides every call.
+ * - **One lifecycle: draft → published → its next version** (OpenAgenticFramework#597). A draft is edited while
+ *   this person holds its edit lock (`useWorkflowEditLock`); every change is shown at once and saved by
+ *   `useWorkflowDraft` (coalesced, `If-Match`, problems kept, P4S-22) through `ApiDraftSource`. A published
+ *   workflow opens viewed, and **Edit next version** takes the lock on the draft of its next version.
+ * - **Somebody else's lock** shows "<name> is editing" over a read-only canvas that follows their saves, with
+ *   **Take over** for whoever `listRoles` gives `workflow.lock_takeover`. A save refused for the lock drops to
+ *   that view; a stale draft (`workflow.stale_draft`) offers to load the newest revision.
+ * - **A connection opens its mapping panel** (`EdgeMappingPanel`); an opened step shows its pinned samples
+ *   (`SamplesPanel`); the workflow's tests, with Test run and Publish, are under the canvas (`TestsPanel`).
  *
- * - **A connection opens its mapping panel** (`EdgeMappingPanel`, Task 6b); an opened step shows its
- *   pinned samples (`SamplesPanel`) under its panel; the workflow's tests, and Publish with the
- *   override reason failing tests ask for, are under the canvas (`TestsPanel`).
- * - **The workflow's own settings** — allowed hosts, the error workflow, a run's time limit,
- *   summary-only runs and the variables — are under the canvas too (`WorkflowSettingsPanel`,
- *   oaf-ui#59), saved on Save through the same `sync` as the other panels' writes.
- *
- * **Embedded** (`embedding`, the builder's split view, oaf-ui#28): the same editor without the page
- * around it (no back link, no page title, no versions; of the actions, Edit only). Somebody else's change to the draft
- * — the assistant's, made as this person — is read again when `reloadKey` moves, but only once
- * nothing on screen is unsaved, so a hand edit in flight is never thrown away; and the canvas draws
- * the graph through `display`, which is where the builder lays out the assistant's new nodes.
+ * Somebody else's change to the draft (the assistant's, made as this person) is read again when
+ * `embedding.reloadKey` moves, but only once nothing on screen is unsaved, so a hand edit in flight is never
+ * thrown away; and the canvas draws the graph through `embedding.display`, which is where the builder lays out
+ * the assistant's new nodes.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, FilePen, Pencil } from "lucide-react";
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
+import { FilePen, Pencil } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { asErrorBody } from "../../api/errors";
 import { hasUnpublishedChanges } from "../../api/liveVersion";
 import { useApi, useMe, useMyActions } from "../../api/react";
 import { workflowQuery, type Loaded } from "./workflowQuery";
-import { lazyRoute } from "../../lazyRoute";
-// Export this one workflow (oaf-ui#73): a link to the export screen, with the words it needs.
-const ExportOne = lazyRoute(() => import("../portability/ExportOne"));
 import { Button } from "../../ds/components/button";
 import { Canvas, OutlineDisclosure, addNode, kindOf, indexKinds, problemsFor, undisplay, useWorkflowDraft } from "../../ds/canvas";
 import type { CanvasTarget, GraphProblem, WorkflowGraph, WorkflowNode } from "../../ds/canvas/graph";
@@ -55,43 +35,21 @@ import type { NodeKind } from "../../ds/canvas/nodeKinds";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { EditLockBanner } from "../../ds/patterns/EditLockBanner";
-import { Page, PageHeader } from "../../ds/patterns/Page";
+import { Page } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
-import { Link } from "../../shell/router";
 import { useMemberNames } from "../m06/catalogue";
-import ChangeWithAssistantButton from "../m15/ChangeWithAssistant";
 import { LOCK_CODES, useWorkflowEditLock } from "./editLock";
 import { NodePalette } from "./NodePalette";
 import { NodePanel } from "./NodePanel";
-import { RunNow } from "./RunNow";
 import { SaveStatus } from "./SaveStatus";
 import { WorkflowWebhook } from "./WorkflowWebhook";
 import { EdgeMappingPanel } from "./EdgeMappingPanel";
 import type { DraftSync } from "./samples";
 import { SamplesPanel } from "./SamplesPanel";
-import { PublishWithTests, TestsPanel } from "./TestsPanel";
+import { TestsPanel } from "./TestsPanel";
 import { TargetConnections } from "../m05/TargetConnections";
-import { WorkflowTestRun } from "./WorkflowTestRun";
-import { Placement } from "../m15/placement";
-import { CopyWorkflow, DeleteWorkflow, StopWorkflow } from "./WorkflowActions";
-import { WorkflowMemory } from "./WorkflowMemory";
-import { WorkflowSettingsPanel } from "./WorkflowSettingsPanel";
-import { WorkflowTriggers } from "./WorkflowTriggers";
-import { WorkflowVersions } from "./WorkflowVersions";
-import { WorkflowRunsTab } from "./WorkflowRunsTab";
-import { EmptyCanvas } from "./EmptyCanvas";
 import { WorkflowStateBadge } from "./WorkflowList";
-import {
-  ApiDraftSource,
-  listAllNodeKinds,
-  NODE_KINDS_KEY,
-  WORKFLOW_DELETE,
-  WORKFLOW_EDIT,
-  WORKFLOW_LOCK_TAKEOVER,
-  WORKFLOW_PUBLISH,
-  workflowKey,
-  type Workflow,
-} from "./workflows";
+import { ApiDraftSource, listAllNodeKinds, NODE_KINDS_KEY, WORKFLOW_EDIT, WORKFLOW_LOCK_TAKEOVER, workflowKey, type Workflow } from "./workflows";
 
 /** What the builder's split view hands the editor it embeds. */
 export interface EditorEmbedding {
@@ -114,7 +72,7 @@ export default function WorkflowEditor({
   lockRenewMs?: number;
   lockPollMs?: number;
   saveDelayMs?: number;
-  embedding?: EditorEmbedding;
+  embedding: EditorEmbedding;
 }) {
   const t = useT();
   const client = useApi();
@@ -143,14 +101,11 @@ export default function WorkflowEditor({
   // read-only: the read-only canvas shows the last saved revision, not what they were looking at.
   const [unsaved, setUnsaved] = useState(false);
   const [discarded, setDiscarded] = useState(false);
-  // Where the draft's Test run and Publish are drawn: the start of the page's one action row, so the
-  // page has a single row of buttons rather than two (the draft editor owns their state).
-  const [draftActionsSlot, setDraftActionsSlot] = useState<HTMLElement | null>(null);
   const isEditing = lock.state.kind === "editing";
   // Read-only, the builder's reload is a fresh read of the workflow (editing, `DraftEditor` does it).
-  const reloadKey = embedding?.reloadKey;
+  const reloadKey = embedding.reloadKey;
   useEffect(() => {
-    if (reloadKey !== undefined) void queryClient.invalidateQueries({ queryKey: workflowKey(workflowId) });
+    void queryClient.invalidateQueries({ queryKey: workflowKey(workflowId) });
   }, [reloadKey, queryClient, workflowId]);
   const [wasEditing, setWasEditing] = useState(isEditing);
   if (wasEditing !== isEditing) {
@@ -160,16 +115,9 @@ export default function WorkflowEditor({
     if (!isEditing) setUnsaved(false);
   }
 
-  const back = (
-    <Link href="/workflows" className="inline-flex w-fit items-center gap-1.5 text-sm text-accent underline-offset-4 hover:underline">
-      <ArrowLeft aria-hidden className="size-4" />
-      {t("workflows.editor.back")}
-    </Link>
-  );
   if (loaded.isError || kinds.isError) {
     return (
       <Page>
-        {!embedding && back}
         <ApiErrorMessage error={asErrorBody(loaded.error ?? kinds.error)} />
       </Page>
     );
@@ -178,35 +126,25 @@ export default function WorkflowEditor({
 
   const published = workflow.state === "published";
   const editing = lock.state.kind === "editing";
-  const heldByOther = lock.state.kind === "read_only" && !lock.state.free;
   const holder = lock.state.kind === "read_only" ? lock.state.holder : null;
   const holderName = holder === null ? null : holder === me.user_id ? me.name : names.data?.get(holder);
   const unpublished = hasUnpublishedChanges(workflow);
   const offerEdit = canEdit && lock.state.kind === "read_only" && lock.state.free === true;
-  const stateBadge = unpublished ? (
-    <span data-testid="unpublished-changes">
-      <Badge tone="ok" icon={FilePen}>
-        {t("workflows.editor.unpublished_changes")}
-      </Badge>
-    </span>
-  ) : (
-    <WorkflowStateBadge state={workflow.state} />
-  );
-  const reread = () => queryClient.invalidateQueries({ queryKey: workflowKey(workflowId) });
 
   return (
     <Page>
-      {embedding ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="min-w-0 text-lg font-semibold wrap-anywhere text-fg">{workflow.name}</h2>
-          {stateBadge}
-        </div>
-      ) : (
-        <>
-          {back}
-          <PageHeader title={workflow.name}>{stateBadge}</PageHeader>
-        </>
-      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="min-w-0 text-lg font-semibold wrap-anywhere text-fg">{workflow.name}</h2>
+        {unpublished ? (
+          <span data-testid="unpublished-changes">
+            <Badge tone="ok" icon={FilePen}>
+              {t("workflows.editor.unpublished_changes")}
+            </Badge>
+          </span>
+        ) : (
+          <WorkflowStateBadge state={workflow.state} />
+        )}
+      </div>
 
       {lock.state.kind === "read_only" && (
         <div className="grid gap-2" data-testid="workflow-lock">
@@ -241,44 +179,20 @@ export default function WorkflowEditor({
         </p>
       )}
 
-      {(!embedding || offerEdit) && (
+      {offerEdit && (
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("workflows.editor.actions")}>
-          {offerEdit && (
-            <Button onClick={() => void lock.edit()}>
-              <Pencil aria-hidden />
-              {t(published ? "workflows.editor.edit_next_version" : "workflows.editor.edit")}
-            </Button>
-          )}
-          {!embedding && (
-            <>
-              {published && <RunNow workflow={workflow} />}
-              {/* One row, together, in the order a person reaches for them: the draft's Test run
-                  and Publish, then changing and copying it, then Delete last. */}
-              <span ref={setDraftActionsSlot} className="contents" />
-              <ChangeWithAssistantButton target={{ kind: "workflow", id: workflow.id }} size="md" />
-              {published && actions.has(WORKFLOW_PUBLISH) && <StopWorkflow workflow={workflow} onStopped={reread} />}
-              {/* Export (oaf-ui#73), gated like the workflows list's own: a file carries the
-                  variables and the tool arguments somebody typed, not only the graph. */}
-              {actions.has(WORKFLOW_EDIT) && (
-                <Suspense fallback={null}>
-                  <ExportOne kind="workflow" id={workflow.id} />
-                </Suspense>
-              )}
-              {canEdit && <CopyWorkflow workflow={workflow} />}
-              {actions.has(WORKFLOW_DELETE) && !heldByOther && <DeleteWorkflow workflow={workflow} />}
-            </>
-          )}
+          <Button onClick={() => void lock.edit()}>
+            <Pencil aria-hidden />
+            {t(published ? "workflows.editor.edit_next_version" : "workflows.editor.edit")}
+          </Button>
         </div>
       )}
-
-      {published && !editing && !embedding && <WorkflowTriggers workflow={workflow} graph={workflow.unpublished_changes === true ? null : (workflow.graph as unknown as WorkflowGraph)} />}
 
       {editing ? (
         <DraftEditor
           // A new edit session (opened, Edit, or taken over) reads the draft fresh.
           key={lock.session}
           workflow={workflow}
-          kinds={kinds.data}
           opened={opened}
           setOpened={setOpened}
           saveDelayMs={saveDelayMs}
@@ -287,7 +201,6 @@ export default function WorkflowEditor({
           onUnsaved={setUnsaved}
           canEdit={canEdit}
           embedding={embedding}
-          actionsSlot={draftActionsSlot}
         />
       ) : (
         <Workspace
@@ -303,9 +216,6 @@ export default function WorkflowEditor({
           embedding={embedding}
         />
       )}
-      {!embedding && <WorkflowRunsTab workflow={workflow} />}
-      {!embedding && <WorkflowVersions workflow={workflow} />}
-      {!embedding && <WorkflowMemory workflowId={workflow.id} />}
     </Page>
   );
 }
@@ -313,7 +223,6 @@ export default function WorkflowEditor({
 /** While this person holds the lock: the draft, saved as it changes. */
 function DraftEditor(props: {
   workflow: Workflow;
-  kinds: NodeKind[];
   opened: string | null;
   setOpened(id: string | null): void;
   saveDelayMs?: number;
@@ -322,16 +231,14 @@ function DraftEditor(props: {
   /** Whether the draft has changes the API has not accepted (anything but "saved"). */
   onUnsaved(dirty: boolean): void;
   canEdit: boolean;
-  embedding?: EditorEmbedding;
-  /** The page's action row, where Test run and Publish go; nothing is drawn until it exists. */
-  actionsSlot?: HTMLElement | null;
+  embedding: EditorEmbedding;
 }) {
   const t = useT();
   const client = useApi();
   const { onWorkflow, onLockLost, onUnsaved } = props;
   const [attempt, setAttempt] = useState(0);
   // The builder's reload, taken only while everything on screen is saved (see below).
-  const reloadKey = props.embedding?.reloadKey ?? 0;
+  const reloadKey = props.embedding.reloadKey;
   const [reloaded, setReloaded] = useState(reloadKey);
   const source = useMemo(
     () =>
@@ -390,20 +297,6 @@ function DraftEditor(props: {
 
   return (
     <>
-      {/* Test and Publish sit with the page's actions, not only under the canvas (#643): at the start
-          of the page's one action row. Drawn only once that row exists (one tick after mount), never
-          inline first: moving them from inline into the portal would remount them and drop an open
-          test-run form or publish prompt. */}
-      {!props.embedding &&
-        props.canEdit &&
-        props.actionsSlot &&
-        createPortal(
-          <div className="flex flex-wrap items-center gap-2" data-testid="workflow-draft-actions">
-            <WorkflowTestRun workflow={props.workflow} sync={sync} />
-            <PublishWithTests workflow={props.workflow} sync={sync} ready problems={draft.problems} className="" />
-          </div>,
-          props.actionsSlot,
-        )}
       <SaveStatus status={draft.status} error={draft.error} onReload={() => setAttempt((n) => n + 1)} />
       {refusal && (
         <p role="alert" className="text-sm text-danger">
@@ -453,18 +346,14 @@ function Workspace(props: {
   onAdd?(kind: NodeKind): void;
   opened: string | null;
   setOpened(id: string | null): void;
-  embedding?: EditorEmbedding;
+  embedding: EditorEmbedding;
 }) {
   const t = useT();
   const index = useMemo(() => indexKinds(props.kinds), [props.kinds]);
-  // What is drawn. An edit starts from it, and is handed on with the drawn-only positions taken
-  // back out: a save carries a position the API returned or one the person set, never a layout
-  // the canvas made up for a node nobody moved.
-  // On the page too (#646): steps the assistant added, written with no placement of their own, are
-  // laid out rather than drawn on top of each other. Display only, never saved (`Placement`).
-  const [placement] = useState(() => new Placement());
-  const pageDisplay = useMemo(() => (g: WorkflowGraph) => placement.draw(g), [placement]);
-  const display = props.embedding?.display ?? pageDisplay;
+  // What is drawn: the builder lays out the assistant's new nodes (`display`). An edit starts from it, and is
+  // handed on with the drawn-only positions taken back out: a save carries a position the API returned or one
+  // the person set, never a layout the canvas made up for a node nobody moved.
+  const { display } = props.embedding;
   const graph = useMemo(() => display(props.graph), [display, props.graph]);
   const { onChange: save } = props;
   const raw = props.graph;
@@ -500,20 +389,20 @@ function Workspace(props: {
     if (!onChange) return;
     onChange({ ...graph, nodes: graph.nodes.map((n) => (n.id === next.id ? next : n)) });
   };
+  const onAdd = props.editable ? props.onAdd : undefined;
   return (
-    // Embedded, the palette sits beside the canvas only where the builder's panel is wide enough for
-    // both (2xl); below that it goes above, and a read-only diagram has no empty column beside it,
-    // which had left the graph a thin strip at 1366px (OpenAgenticFramework#654).
-    <div className={props.embedding ? "grid gap-4 2xl:grid-cols-[12rem_minmax(0,1fr)]" : "grid gap-4 lg:grid-cols-[14rem_minmax(0,1fr)_22rem]"}>
-      {props.editable && props.onAdd ? <NodePalette kinds={props.kinds} onAdd={props.onAdd} /> : props.embedding ? null : <div className="hidden lg:block" />}
-      <div className={props.embedding && !(props.editable && props.onAdd) ? "grid min-w-0 content-start gap-4 2xl:col-span-2" : "grid min-w-0 content-start gap-4"}>
+    // The palette sits beside the canvas only where the builder's panel is wide enough for both (2xl); below
+    // that it goes above, and a read-only diagram has no empty column beside it, which had left the graph a
+    // thin strip at 1366px (OpenAgenticFramework#654).
+    <div className="grid gap-4 2xl:grid-cols-[12rem_minmax(0,1fr)]">
+      {onAdd && <NodePalette kinds={props.kinds} onAdd={onAdd} />}
+      <div className={onAdd ? "grid min-w-0 content-start gap-4" : "grid min-w-0 content-start gap-4 2xl:col-span-2"}>
         <div className="relative h-[520px] rounded-lg border border-border">
-          <Canvas {...shared} appear={props.embedding !== undefined} readableZoom={props.embedding !== undefined} />
-          {!props.embedding && graph.nodes.length === 0 && <EmptyCanvas kinds={props.kinds} onAdd={props.editable ? props.onAdd : undefined} />}
+          <Canvas {...shared} appear readableZoom />
         </div>
         <OutlineDisclosure {...shared} />
       </div>
-      <div className={props.embedding ? "grid min-w-0 content-start 2xl:col-span-2" : "contents"}>
+      <div className="grid min-w-0 content-start 2xl:col-span-2">
         {openEdge !== null ? (
           <EdgeMappingPanel
             key={`${openEdge}:${props.editable}`}
@@ -542,7 +431,7 @@ function Workspace(props: {
           <p className="text-sm text-fg-muted">{t("workflows.editor.open_hint")}</p>
         )}
       </div>
-      <div className={props.embedding ? "min-w-0 2xl:col-span-2" : "lg:col-span-3"}>
+      <div className="min-w-0 2xl:col-span-2">
         <TestsPanel
           workflow={props.workflow}
           graph={graph}
@@ -551,15 +440,8 @@ function Workspace(props: {
           canRun={props.canEdit}
           canWrite={props.editable && props.canEdit}
           canPublish={props.editable && props.canEdit}
-          actionsAbove={!props.embedding && props.editable && props.canEdit}
           problems={props.problems}
         />
-        {/* The workflow's own settings (oaf-ui#59): on the page, not in the builder's split view. */}
-        {!props.embedding && (
-          <div className="mt-4">
-            <WorkflowSettingsPanel workflow={props.workflow} editable={props.editable && props.canEdit} sync={sync} />
-          </div>
-        )}
         <div className="mt-4">
           {/* The service reads the SAVED draft, so the list is keyed on the saved graph: it is read
               again when a save changes what the steps name, never ahead of it. */}

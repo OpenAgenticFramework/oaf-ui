@@ -2,10 +2,10 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * The workflow page's quick wins (oaf-ui#107): Add a test inline (no dialog; focus to its heading,
- * Esc gives it back to "Add a test"; it can start from a run's input), the runs of this workflow,
- * Publish off with its reason while the graph has problems, the versions as stacked rows on a phone,
- * and "Add a trigger" on an empty canvas.
+ * The workflow page's quick wins (oaf-ui#107, on the canvas page since oaf-ui#114): Add a test inline in Edit's
+ * Tests (no dialog; focus to its heading, Esc gives it back to "Add a test"; it can start from a run's input), the
+ * runs of this workflow in the Runs tab, Publish off with its reason while the graph has problems, the versions as
+ * stacked rows on a phone, and "Add a trigger" on an empty canvas.
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -15,8 +15,9 @@ import { LEAD_ROUTING, plantIntakeRun, plantLeadRouting } from "../../api/fake.w
 import type { GraphProblem, WorkflowGraph } from "../../ds/canvas/graph";
 import { renderSignedIn } from "../harness";
 import { TestsPanel } from "./TestsPanel";
-import WorkflowEditor from "./WorkflowEditor";
+import WorkflowPage from "./WorkflowPage";
 import { WorkflowRunsTab } from "./WorkflowRunsTab";
+import { WorkflowVersions } from "./WorkflowVersions";
 import type { Workflow } from "./workflows";
 
 vi.setConfig({ testTimeout: 20_000 });
@@ -25,6 +26,7 @@ const FAST = { lockRenewMs: 60_000, lockPollMs: 60_000, saveDelayMs: 5 };
 const width = window.innerWidth;
 afterEach(() => {
   window.innerWidth = width;
+  window.history.pushState(null, "", "/");
 });
 
 function leads(fake: FakeApi, problems: GraphProblem[] = []) {
@@ -53,9 +55,10 @@ test("Cancel closes the inline form too, and a saved test is listed", async () =
   const user = userEvent.setup();
   const fake = new FakeApi();
   const { ids } = leads(fake);
-  // On the page: the draft is taken on open, which a test write needs.
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={ids.leads} {...FAST} />);
-  await screen.findByRole("navigation", { name: "Add a step" }, { timeout: 5_000 });
+  // On the page: the draft is taken on open, which a test write needs; the tests are a part of Edit.
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={ids.leads} {...FAST} />);
+  await screen.findByTestId("save-status", {}, { timeout: 5_000 });
+  await user.click(within(await screen.findByTestId("edit-root")).getByRole("button", { name: /^Tests/ }));
   await user.click(await screen.findByRole("button", { name: "Add a test" }));
   await user.click(within(await screen.findByRole("region", { name: "Add a test" })).getByRole("button", { name: "Cancel" }));
   await waitFor(() => expect(screen.getByRole("button", { name: "Add a test" })).toHaveFocus());
@@ -122,10 +125,12 @@ test("a workflow with no runs says how one starts", async () => {
   expect(await screen.findByTestId("workflow-runs-empty")).toHaveTextContent("No runs yet");
 });
 
-test("the workflow page carries its runs", async () => {
+test("the workflow page carries its runs in the Runs tab", async () => {
+  const user = userEvent.setup();
   const fake = new FakeApi();
   const { ids } = leads(fake);
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={ids.leads} {...FAST} />);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={ids.leads} {...FAST} />);
+  await user.click(await screen.findByRole("tab", { name: "Runs" }, { timeout: 5_000 }));
   const section = await screen.findByTestId("workflow-runs", {}, { timeout: 5_000 });
   expect(await within(section).findByRole("link", { name: ids.lastRun })).toBeVisible();
 });
@@ -134,7 +139,7 @@ test("an empty canvas offers Add a trigger, and choosing one adds it", async () 
   const user = userEvent.setup();
   const fake = new FakeApi();
   const wf = fake.workflows.draft("Blank", { nodes: [], edges: [] } as WorkflowGraph);
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
   // The draft is taken on open (the read-only prompt is drawn first, then the editable one): once it
   // is, the trigger kinds are offered.
   const add = await screen.findByRole("button", { name: "Manual start" }, { timeout: 5_000 });
@@ -150,7 +155,7 @@ test("on a phone the versions are stacked rows, not a table", async () => {
   fake.me.role = "owner";
   const wf = fake.workflows.draft("Order sync", LEAD_ROUTING);
   fake.workflows.publishAsSomebody(wf.id);
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
+  await renderSignedIn(fake, () => <WorkflowVersions workflow={fake.workflows.row(wf.id)!} />);
   const panel = await screen.findByTestId("workflow-versions", {}, { timeout: 5_000 });
   const list = await within(panel).findByRole("list", { name: "Versions" });
   expect(within(panel).queryByRole("table")).toBeNull();

@@ -2,8 +2,10 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * The workflow editor (oaf-ui#24) over `FakeApi`'s M08 operations, at fast lock, poll and save
- * intervals: the same code the screen runs at 30 s, 2.5 s and 500 ms.
+ * Editing a draft on the workflow page (oaf-ui#24, moved onto the canvas page in oaf-ui#114) over `FakeApi`'s M08
+ * operations, at fast lock, poll and save intervals (the same code the screen runs at 30 s, 2.5 s and 500 ms): the
+ * lock's life, steps added with Add step and their settings saved, a save refused for the lock or for a stale
+ * draft, losing the lock with or without unsaved changes, and a published workflow's webhook step.
  */
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -11,7 +13,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { FakeApi } from "../../api/fake";
 import type { WorkflowGraph } from "../../ds/canvas/graph";
 import { renderSignedIn } from "../harness";
-import WorkflowEditor from "./WorkflowEditor";
+import WorkflowPage from "./WorkflowPage";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 vi.setConfig({ testTimeout: 20_000 });
@@ -31,21 +33,34 @@ function seed(fake: FakeApi, role: FakeApi["me"]["role"] = "owner") {
   fake.members.push({ user_id: "usr_2", membership_id: "mem_9", name: "Bruno Díaz", email: "bruno@example.test", role: "builder", language: "es" });
 }
 
+type User = ReturnType<typeof userEvent.setup>;
 // The first render of the canvas under jsdom is slow; a second is the default wait, not the budget.
-const palette = () => screen.findByRole("navigation", { name: "Add a step" }, { timeout: 5_000 });
-/** Opens the list of steps, which starts closed, as a person does. */
-async function openSteps(user: ReturnType<typeof userEvent.setup>, name: string) {
-  await user.click(await screen.findByRole("button", { name: "Show steps as a list" }, { timeout: 5_000 }));
-  return screen.getByRole("region", { name: `Outline of ${name}` });
+const heading = (name: string) => screen.findByRole("heading", { level: 1, name }, { timeout: 5_000 });
+/** The draft is open for editing: its save state is in the panel's head. */
+const editing = () => waitFor(() => expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "saved"), { timeout: 5_000 });
+/** Opens Add step's list of kinds. */
+async function addList(user: User) {
+  await user.click(screen.getByTestId("add-step"));
+  return screen.findByTestId("add-step-list");
 }
+async function addStep(user: User, kind: string) {
+  await user.click(within(await addList(user)).getByRole("button", { name: `Add ${kind}` }));
+}
+/** Turns on "View as list", the canvas's keyboard and screen-reader twin. */
+async function asList(user: User, name: string) {
+  await user.click(screen.getByRole("switch", { name: "View as list" }));
+  return screen.findByRole("region", { name: `Outline of ${name}` });
+}
+/** The head's line for somebody else's lock, once their name is known. */
+const lockedBy = (name: string) => waitFor(() => expect(screen.getByTestId("workflow-lock")).toHaveTextContent(`${name} is editing`), { timeout: 5_000 });
 const lastSave = (fake: FakeApi, id: string) => fake.workflows.saves.get(id)?.at(-1);
 
 test("the lock is acquired on open, renewed, and released on close", async () => {
   const fake = new FakeApi();
   seed(fake);
   const wf = fake.workflows.draft("Intake", sample);
-  const { unmount } = await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
-  await palette();
+  const { unmount } = await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await editing();
   expect(fake.workflows.locks.get(wf.id)?.holder).toBe(fake.me.user_id);
   await waitFor(() => expect(fake.workflows.lockCalls.renew).toBeGreaterThanOrEqual(2));
   unmount();
@@ -53,14 +68,15 @@ test("the lock is acquired on open, renewed, and released on close", async () =>
   expect(fake.workflows.locks.has(wf.id)).toBe(false);
 });
 
-test("a step added from the palette and its settings reach updateWorkflowDraft", async () => {
+test("a step added with Add step and its settings reach updateWorkflowDraft", async () => {
   const user = userEvent.setup();
   const fake = new FakeApi();
   seed(fake);
   const wf = fake.workflows.draft("Intake", sample);
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
-  await user.click(within(await palette()).getByRole("button", { name: "Add Approval" }));
-  const panel = await screen.findByTestId("node-panel");
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await editing();
+  await addStep(user, "Approval");
+  const panel = within(await screen.findByTestId("edit-step")).getByTestId("node-panel");
   expect(within(panel).getByRole("heading", { name: "approval (Approval)" })).toBeVisible();
   await user.type(within(panel).getByLabelText("Subject"), "Ship it");
   await user.type(within(panel).getByLabelText("Retries", { exact: true }), "{backspace}3");
@@ -78,20 +94,21 @@ test("a step added from the palette and its settings reach updateWorkflowDraft",
   expect(tags).toEqual(tags.map((_, i) => `"${i + 1}"`));
 });
 
-test("a save refused for the lock turns the editor read-only, naming the holder", async () => {
+test("a save refused for the lock turns the page read-only, naming the holder", async () => {
   const user = userEvent.setup();
   const fake = new FakeApi();
   seed(fake, "builder");
   const wf = fake.workflows.draft("Intake", sample);
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} lockRenewMs={60_000} lockPollMs={25} saveDelayMs={5} />);
-  const add = within(await palette()).getByRole("button", { name: "Add Filter" });
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} lockRenewMs={60_000} lockPollMs={25} saveDelayMs={5} />);
+  await editing();
+  const add = within(await addList(user)).getByRole("button", { name: "Add Filter" });
   // Somebody else holds it now (an admin took over): the next save is refused.
   fake.workflows.plantLock(wf.id, "usr_2");
   await user.click(add);
-  expect(await screen.findByText(/Bruno Díaz is editing/)).toBeVisible();
-  expect(screen.queryByRole("navigation", { name: "Add a step" })).toBeNull();
+  await lockedBy("Bruno Díaz");
+  expect(screen.queryByTestId("add-step")).toBeNull();
   // A builder is not offered the takeover.
-  expect(screen.queryByRole("button", { name: "Take over editing" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Take over" })).toBeNull();
 });
 
 test("a stale draft offers the newest version, and saving goes on from it", async () => {
@@ -99,25 +116,27 @@ test("a stale draft offers the newest version, and saving goes on from it", asyn
   const fake = new FakeApi();
   seed(fake);
   const wf = fake.workflows.draft("Intake", sample);
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
-  const add = within(await palette()).getByRole("button", { name: "Add Filter" });
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await editing();
+  const add = within(await addList(user)).getByRole("button", { name: "Add Filter" });
   fake.workflows.saveAsHolder(wf.id, { ...sample, nodes: [...sample.nodes, { ...sample.nodes[1], id: "elsewhere" }] });
   await user.click(add);
   expect(await screen.findByText("The workflow changed since you opened it. Reload it.")).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Load the newest version" }));
-  await user.click(within(await palette()).getByRole("button", { name: "Add Sort" }));
+  await editing();
+  await addStep(user, "Sort");
   await waitFor(() => expect(lastSave(fake, wf.id)?.nodes.map((n) => n.id)).toEqual(["start", "notify", "elsewhere", "sort"]));
 });
 
-test("a viewer of a locked draft follows the holder's saves; an admin may take it over", async () => {
+test("a member looking at a locked draft follows the holder's saves, and takes the lock once it lapses", async () => {
   const user = userEvent.setup();
   const fake = new FakeApi();
   seed(fake);
   const wf = fake.workflows.draft("Intake", sample);
   fake.workflows.plantLock(wf.id, "usr_2");
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
-  expect(await screen.findByText(/Bruno Díaz is editing/)).toBeVisible();
-  const outline = await openSteps(user, "Intake");
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await lockedBy("Bruno Díaz");
+  const outline = await asList(user, "Intake");
   fake.workflows.saveAsHolder(wf.id, { ...sample, nodes: [...sample.nodes, { ...sample.nodes[1], id: "archive" }] });
   await waitFor(() => expect(within(outline).getByRole("heading", { name: /archive/ })).toBeVisible());
   // The poll sends back the ETag it was last given (revision and lock), and moves on with it.
@@ -125,46 +144,24 @@ test("a viewer of a locked draft follows the holder's saves; an admin may take i
   await waitFor(() => expect(fake.requestsTo(`/v1/workflows/${wf.id}`, "GET").at(-1)!.headers.get("if-none-match")).toBe(current));
   // A step opened while somebody else holds the lock cannot be changed.
   await user.click(within(outline).getByRole("button", { name: "Open step notify" }));
-  expect(within(screen.getByTestId("node-panel")).getByLabelText("Subject")).toHaveAttribute("readonly");
-  // Their lock lapsing (no save) is seen, and so is it being taken again.
+  expect(within(await screen.findByTestId("edit-step")).getByLabelText("Subject")).toHaveAttribute("readonly");
+  // Their lock lapsing (no save) is seen: with Edit open, the lock is taken silently (decision 23).
   fake.workflows.locks.delete(wf.id);
-  expect(await screen.findByText("Nobody is editing this workflow now. Choose Edit to make changes.")).toBeVisible();
-  fake.workflows.plantLock(wf.id, "usr_2");
-  expect(await screen.findByText(/Bruno Díaz is editing/)).toBeVisible();
-
-  await user.click(screen.getByRole("button", { name: "Take over editing" }));
-  await palette();
-  expect(fake.workflows.lockCalls.takeover).toBe(1);
-  expect(fake.workflows.locks.get(wf.id)?.holder).toBe(fake.me.user_id);
+  await waitFor(() => expect(fake.workflows.locks.get(wf.id)?.holder).toBe(fake.me.user_id));
+  await waitFor(() => expect(screen.queryByTestId("workflow-lock")).toBeNull());
+  expect(fake.workflows.lockCalls.takeover).toBe(0);
 });
 
 test("a viewer never asks for the lock and is offered no edit", async () => {
   const fake = new FakeApi();
   seed(fake, "viewer");
   const wf = fake.workflows.draft("Intake", sample);
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
-  expect(await screen.findByText("You can view this workflow but not change it.")).toBeVisible();
-  expect(screen.queryByRole("navigation", { name: "Add a step" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Copy" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await heading("Intake");
+  expect(screen.queryByTestId("add-step")).toBeNull();
+  expect(screen.queryByRole("tab", { name: "Edit" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
   await new Promise((r) => setTimeout(r, 80));
-  expect(fake.requestsTo(`/v1/workflows/${wf.id}/lock`)).toEqual([]);
-});
-
-test("a published workflow opens viewed and asks for no lock until Edit next version", async () => {
-  const user = userEvent.setup();
-  const fake = new FakeApi();
-  seed(fake);
-  const wf = fake.workflows.draft("Order sync", sample);
-  fake.workflows.publishAsSomebody(wf.id);
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
-  expect(await screen.findByText(/This workflow is published and its live version keeps serving/)).toBeVisible();
-  expect(screen.getByRole("button", { name: "Edit next version" })).toBeVisible();
-  await user.click(within(await openSteps(user, "Order sync")).getByRole("button", { name: "Open step notify" }));
-  const panel = screen.getByTestId("node-panel");
-  expect(within(panel).getByLabelText("Subject")).toHaveAttribute("readonly");
-  expect(within(panel).getByLabelText("If it fails")).toBeDisabled();
-  expect(screen.queryByRole("navigation", { name: "Add a step" })).toBeNull();
   expect(fake.requestsTo(`/v1/workflows/${wf.id}/lock`)).toEqual([]);
 });
 
@@ -173,9 +170,10 @@ test("JSON that does not pass the kind's settings schema stays in the panel, wit
   const fake = new FakeApi();
   seed(fake);
   const wf = fake.workflows.draft("Intake", sample);
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
-  await user.click(within(await palette()).getByRole("button", { name: "Add Approval" }));
-  const panel = await screen.findByTestId("node-panel");
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await editing();
+  await addStep(user, "Approval");
+  const panel = within(await screen.findByTestId("edit-step")).getByTestId("node-panel");
   await waitFor(() => expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "saved"));
   let savesBefore = fake.workflows.saves.get(wf.id)?.length ?? 0;
 
@@ -216,24 +214,25 @@ test("a lock lost with changes not yet saved says they were discarded", async ()
   const fake = new FakeApi();
   seed(fake, "builder");
   const wf = fake.workflows.draft("Intake", sample);
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} lockRenewMs={60_000} lockPollMs={25} saveDelayMs={5} />);
-  const add = within(await palette()).getByRole("button", { name: "Add Filter" });
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} lockRenewMs={60_000} lockPollMs={25} saveDelayMs={5} />);
+  await editing();
+  const add = within(await addList(user)).getByRole("button", { name: "Add Filter" });
   fake.workflows.plantLock(wf.id, "usr_2");
   await user.click(add);
-  expect(await screen.findByRole("alert")).toHaveTextContent("You no longer hold the lock on this workflow, so your unsaved changes were discarded.");
-  expect(await screen.findByText(/Bruno Díaz is editing/)).toBeVisible();
+  expect(await screen.findByText(/^You no longer hold the lock on this workflow, so your unsaved changes were discarded\./)).toHaveAttribute("role", "alert");
+  await lockedBy("Bruno Díaz");
   // The read-only canvas shows what was saved, not the discarded step.
-  expect(within(await openSteps(user, "Intake")).queryByRole("heading", { name: /filter/ })).toBeNull();
+  expect(within(await asList(user, "Intake")).queryByRole("heading", { name: /filter/ })).toBeNull();
 });
 
 test("a lock lost on renewal with everything saved says nothing was discarded", async () => {
   const fake = new FakeApi();
   seed(fake, "builder");
   const wf = fake.workflows.draft("Intake", sample);
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
-  await palette();
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await editing();
   fake.workflows.plantLock(wf.id, "usr_2");
-  expect(await screen.findByText(/Bruno Díaz is editing/)).toBeVisible();
+  await lockedBy("Bruno Díaz");
   expect(screen.queryByText(/your unsaved changes were discarded/)).toBeNull();
 });
 
@@ -243,8 +242,9 @@ test("a renewal answered after the lock was lost never reopens editing", async (
   seed(fake, "builder");
   const wf = fake.workflows.draft("Intake", sample);
   const lockPath = `/v1/workflows/${wf.id}/lock`;
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} lockRenewMs={30} lockPollMs={25} saveDelayMs={5} />);
-  const add = within(await palette()).getByRole("button", { name: "Add Filter" });
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} lockRenewMs={30} lockPollMs={25} saveDelayMs={5} />);
+  await editing();
+  const add = within(await addList(user)).getByRole("button", { name: "Add Filter" });
   // The next renewal is held in flight, and will be answered as a success.
   let release!: () => void;
   const held = new Promise<void>((r) => (release = r));
@@ -255,10 +255,10 @@ test("a renewal answered after the lock was lost never reopens editing", async (
     return fake.answerUnheld(req);
   });
   await waitFor(() => expect(sent).toBe(true));
-  // Meanwhile somebody else takes the lock, and a save is refused: the editor goes read-only.
+  // Meanwhile somebody else takes the lock, and a save is refused: the page goes read-only.
   fake.workflows.plantLock(wf.id, "usr_2");
   await user.click(add);
-  expect(await screen.findByText(/Bruno Díaz is editing/)).toBeVisible();
+  await lockedBy("Bruno Díaz");
   // The held renewal now succeeds (the lock is this person's again on the server): too late to count.
   fake.workflows.plantLock(wf.id, fake.me.user_id);
   const renewals = fake.requestsTo(lockPath, "PUT").length;
@@ -266,7 +266,7 @@ test("a renewal answered after the lock was lost never reopens editing", async (
   await waitFor(() => expect(fake.workflows.lockCalls.renew).toBeGreaterThanOrEqual(1));
   expect(fake.requestsTo(lockPath, "PUT").length).toBe(renewals);
   await new Promise((r) => setTimeout(r, 120));
-  expect(screen.queryByRole("navigation", { name: "Add a step" })).toBeNull();
+  expect(screen.queryByTestId("save-status")).toBeNull();
 });
 
 test("a published workflow's webhook step gives its address, says it has no secret, and makes one shown once (oaf-ui#129)", async () => {
@@ -282,10 +282,11 @@ test("a published workflow's webhook step gives its address, says it has no secr
   const wf = fake.workflows.draft("Inbound", hooked);
   fake.workflows.publishAsSomebody(wf.id);
   const user = userEvent.setup();
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
-  await user.click(within(await openSteps(user, "Inbound")).getByRole("button", { name: "Open step intake" }));
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await heading("Inbound");
+  await user.click(within(await asList(user, "Inbound")).getByRole("button", { name: "Open step intake" }));
 
-  const hook = await screen.findByTestId("workflow-webhook");
+  const hook = await within(await screen.findByTestId("edit-step")).findByTestId("workflow-webhook");
   const trigger = fake.triggers.find((tr) => tr.target.kind === "workflow" && tr.target.id === wf.id)!;
   expect(await within(hook).findByTestId("webhook-url")).toHaveTextContent(trigger.url!);
   expect(within(hook).getByTestId("webhook-credential")).toHaveTextContent("No signing secret yet: calls are refused until you create one.");
@@ -316,8 +317,9 @@ test("a secret made on one webhook step never shows on another (oaf-ui#129)", as
   });
   fake.workflows.publishAsSomebody(wf.id);
   const user = userEvent.setup();
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
-  const outline = await openSteps(user, "Two doors");
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await heading("Two doors");
+  const outline = await asList(user, "Two doors");
   await user.click(within(outline).getByRole("button", { name: "Open step front" }));
   const front = fake.triggers.find((tr) => tr.spec_view.source_node_id === "front")!;
   const back = fake.triggers.find((tr) => tr.spec_view.source_node_id === "back")!;
@@ -332,28 +334,31 @@ test("a secret made on one webhook step never shows on another (oaf-ui#129)", as
   expect(screen.getByTestId("webhook-curl").textContent).not.toContain(secret);
 });
 
-test("the steps list starts closed, viewing and editing, and a step's panel opens from the diagram and from the list (oaf-ui#169)", async () => {
+test("the list view starts off, viewing and editing, and a step opens from the diagram and from the list (oaf-ui#169)", async () => {
   const user = userEvent.setup();
   const fake = new FakeApi();
   seed(fake);
   const wf = fake.workflows.draft("Intake", sample);
   fake.workflows.publishAsSomebody(wf.id);
-  const { container } = await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
-  const show = () => screen.findByRole("button", { name: "Show steps as a list" }, { timeout: 5_000 });
-  expect(await show()).toHaveAttribute("aria-expanded", "false");
+  const { container } = await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await heading("Intake");
+  const toggle = () => screen.getByRole("switch", { name: "View as list" });
+  expect(toggle()).not.toBeChecked();
   expect(screen.queryByRole("region", { name: "Outline of Intake" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Open step start" })).toBeNull();
 
-  await user.click(screen.getByRole("button", { name: "Edit next version" }));
-  await palette();
-  expect(await show()).toHaveAttribute("aria-expanded", "false");
+  await user.click(screen.getByRole("tab", { name: "Edit" }));
+  await editing();
+  expect(toggle()).not.toBeChecked();
   expect(screen.queryByRole("region", { name: "Outline of Intake" })).toBeNull();
 
   await waitFor(() => expect(container.querySelector('.react-flow__node[data-id="start"]')).not.toBeNull());
-  // Editing, a double click: one click selects the step to move it.
-  fireEvent.doubleClick(container.querySelector('.react-flow__node[data-id="start"]')!);
-  expect(await within(await screen.findByTestId("node-panel")).findByRole("heading", { name: /^start / })).toBeVisible();
-  const list = await openSteps(user, "Intake");
+  // Editing, one click opens the step (a drag that ends on it does not).
+  const start = container.querySelector('.react-flow__node[data-id="start"]')!;
+  fireEvent.pointerDown(start);
+  fireEvent.click(start);
+  expect(await within(await screen.findByTestId("edit-step")).findByRole("heading", { name: /^start / })).toBeVisible();
+  const list = await asList(user, "Intake");
   await user.click(within(list).getByRole("button", { name: "Open step notify" }));
   expect(within(screen.getByTestId("node-panel")).getByRole("heading", { name: /^notify / })).toBeVisible();
 });

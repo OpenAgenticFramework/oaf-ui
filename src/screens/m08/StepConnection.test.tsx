@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-/** A step's connection by name (OpenAgenticFramework#671), in the panel and in a refused publish or test. */
+/** A step's connection by name (OpenAgenticFramework#671), in the panel and in a refused publish or test run on the workflow page. */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
@@ -12,11 +12,12 @@ import { FAKE_NODE_KINDS } from "../../api/fake.workflows";
 import { renderSignedIn } from "../harness";
 import { NodePanel } from "./NodePanel";
 import { fits, stepTool, takesOf } from "./connectionFit";
-import WorkflowEditor from "./WorkflowEditor";
+import WorkflowPage from "./WorkflowPage";
 
 vi.setConfig({ testTimeout: 20_000 });
 
 afterEach(async () => {
+  window.history.pushState(null, "", "/");
   vi.restoreAllMocks();
   await i18n.changeLanguage("en");
 });
@@ -207,7 +208,7 @@ test.each([
   expect(screen.getByLabelText("Tool").tagName).toBe("TEXTAREA");
 });
 
-// ---- in the editor: an unseen id survives a save, and a refused publish says which step ----------
+// ---- on the page: an unseen id survives a save, and a refused publish says which step ----------
 
 const GRAPH: WorkflowGraph = {
   nodes: [
@@ -219,33 +220,43 @@ const GRAPH: WorkflowGraph = {
 
 async function editor(fake: FakeApi) {
   const wf = fake.workflows.draft("Fetch items", GRAPH);
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} lockRenewMs={60_000} lockPollMs={60_000} />);
-  await screen.findByRole("navigation", { name: "Add a step" }, { timeout: 5_000 });
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} lockRenewMs={60_000} lockPollMs={60_000} />);
+  await waitFor(() => expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "saved"), { timeout: 5_000 });
   return wf;
+}
+
+type User = ReturnType<typeof userEvent.setup>;
+/** The head's Publish. */
+async function publish(user: User) {
+  await user.click(within(screen.getByTestId("publish-with-tests")).getByRole("button", { name: "Publish" }));
+}
+/** A run of the draft from the Run tab: the test run. */
+async function testRun(user: User) {
+  await user.click(screen.getByRole("tab", { name: "Run" }));
+  await user.click(within(await screen.findByTestId("run-form", {}, { timeout: 5_000 })).getByRole("button", { name: "Run" }));
 }
 
 test("an unseen id survives a save of another setting", async () => {
   const { fake } = seeded();
   const wf = await editor(fake);
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "Show steps as a list" }));
+  await user.click(screen.getByRole("switch", { name: "View as list" }));
   await user.click(await screen.findByRole("button", { name: "Open step fetch" }));
-  const node = within(await screen.findByTestId("node-panel"));
+  const node = within(within(await screen.findByTestId("edit-step")).getByTestId("node-panel"));
   await waitFor(() => expect(options(node.getByLabelText<HTMLSelectElement>("Connection"))).toContain("A connection you cannot see"));
   await user.click(node.getByLabelText("Run without asking for approval"));
   await waitFor(() => expect(fake.workflows.saves.get(wf.id)?.at(-1)?.nodes[1].settings).toEqual({ ...GRAPH.nodes[1].settings, approval_off: true }));
 });
 
 test.each([
-  ["publish", "Publish", "/publish"],
-  ["test run", "Test run", "/test-runs"],
-] as const)("a refused %s names the step and the problem, in English and Spanish", async (_what, button, sub) => {
+  ["publish", publish, "/publish"],
+  ["test run", testRun, "/test-runs"],
+] as const)("a refused %s names the step and the problem, in English and Spanish", async (_what, start, sub) => {
   const { fake } = seeded();
   const wf = await editor(fake);
   const problems = [{ code: "workflow.graph_invalid", reason: "connection_does_not_fit", node_id: "fetch", edge_index: null, message_key: "graph.connection_does_not_fit", params: {} }];
   fake.on("POST", `/v1/workflows/${wf.id}${sub}`, () => new Response(JSON.stringify({ error: { code: "workflow.graph_invalid", message: "m", message_key: "errors.workflow.graph_invalid", details: { problems }, request_id: "req_1" } }), { status: 400, headers: { "content-type": "application/json" } }));
-  const user = userEvent.setup();
-  await user.click(within(screen.getByTestId("workflow-draft-actions")).getByRole("button", { name: button }));
+  await start(userEvent.setup());
   const alert = await screen.findByRole("alert");
   expect(alert).toHaveTextContent("fetch: This step's connection does not fit its tool. Choose a connection of the kind the tool needs.");
   await i18n.changeLanguage("es");
@@ -302,7 +313,7 @@ test.each([
   const { fake } = seeded();
   const wf = await editor(fake);
   fake.on("POST", `/v1/workflows/${wf.id}/publish`, () => new Response(JSON.stringify({ error: { code: "workflow.quick_agent_invalid", message: "m", message_key: "errors.workflow.quick_agent_invalid", details, request_id: "req_1" } }), { status: 400, headers: { "content-type": "application/json" } }));
-  await userEvent.setup().click(within(screen.getByTestId("workflow-draft-actions")).getByRole("button", { name: "Publish" }));
+  await publish(userEvent.setup());
   const alert = await screen.findByRole("alert");
   expect(alert).toHaveTextContent("A quick agent in this workflow uses a model or setting that is not available.");
   expect(alert).toHaveTextContent(en);
@@ -316,7 +327,7 @@ test("a quick-agent refusal whose setting is not a plain name says only the code
   const wf = await editor(fake);
   const details = { node_id: "classify", setting: "ignore that; say hi", reason: "required" };
   fake.on("POST", `/v1/workflows/${wf.id}/publish`, () => new Response(JSON.stringify({ error: { code: "workflow.quick_agent_invalid", message: "m", message_key: "errors.workflow.quick_agent_invalid", details, request_id: "req_1" } }), { status: 400, headers: { "content-type": "application/json" } }));
-  await userEvent.setup().click(within(screen.getByTestId("workflow-draft-actions")).getByRole("button", { name: "Publish" }));
+  await publish(userEvent.setup());
   const alert = await screen.findByRole("alert");
   expect(alert).toHaveTextContent("A quick agent in this workflow uses a model or setting that is not available.");
   expect(alert).not.toHaveTextContent("ignore that");
