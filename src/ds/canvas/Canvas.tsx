@@ -64,11 +64,13 @@ export function flowLabels(t: Translate) {
 }
 
 const ContentContext = createContext<CanvasProps["nodeComponent"]>(undefined);
+/** The caller's step meta (`CanvasProps.nodeMeta`), drawn under the content. */
+const MetaContext = createContext<CanvasProps["nodeMeta"]>(undefined);
 /** Whether nodes animate in as they mount: a node mounts once, when it first appears. */
 const AppearContext = createContext(false);
 
 /** The default inside of a node: its kind's icon, its name, its kind, its run state (oaf-ui#51). */
-export function DefaultNodeContent({ node, kind, state }: CanvasNodeContentProps) {
+export function DefaultNodeContent({ node, kind, state, unused }: CanvasNodeContentProps) {
   const t = useT();
   return (
     <div className="flex min-w-0 items-start gap-2">
@@ -76,7 +78,7 @@ export function DefaultNodeContent({ node, kind, state }: CanvasNodeContentProps
         <NodeKindIcon kind={kind} />
       </span>
       <div className="grid min-w-0 gap-1">
-        <span className="truncate font-medium text-fg">{node.id}</span>
+        <span className={cn("truncate", unused ? "text-fg-muted" : "font-medium text-fg")}>{node.id}</span>
         <span className="truncate text-xs text-fg-muted">{kind ? t(kind.label_key) : t("canvas.kind_unknown", { kind: `${node.kind.slug}@${node.kind.version}` })}</span>
         {state && <StatusBadge state={state} />}
       </div>
@@ -136,22 +138,31 @@ const FRAME_STATE: Record<RunNodeState, string> = {
   waiting_for_person: "border-status-waiting_for_person",
 };
 
+/**
+ * A step that starts nothing as things stand (`CanvasProps.unused`; mockup `[data-status="unused"]`): a
+ * dashed frame in the quiet border on the page colour, its name muted. Its meta says why in words.
+ */
+const FRAME_UNUSED = "border-dashed border-border bg-page";
+
 const FrameNode = memo(function FrameNode({ data, selected }: NodeProps<FlowNode>) {
   const t = useT();
   // The caller's component comes from context, so its identity is stable across renders.
   const contentComponent = useContext(ContentContext) ?? DefaultNodeContent;
+  const metaComponent = useContext(MetaContext);
   const appear = useContext(AppearContext);
   const { inputs, outputs, ...content } = data;
   const rows = Math.max(inputs.length, outputs.length, 1);
+  const unused = content.unused && !content.state;
   return (
     <div
       data-problems={content.problems.length || undefined}
       data-state={content.state}
+      data-status={unused ? "unused" : undefined}
       data-node={content.node.id}
       className={cn(
         "relative w-56 rounded-lg border-2 bg-surface px-4 py-3 text-sm shadow-sm",
         appear && "oaf-canvas-appear",
-        content.problems.length ? "border-danger" : content.state ? FRAME_STATE[content.state] : "border-border-strong",
+        content.problems.length ? "border-danger" : content.state ? FRAME_STATE[content.state] : unused ? FRAME_UNUSED : "border-border-strong",
         selected && "ring-2 ring-accent ring-offset-2 ring-offset-canvas",
       )}
       style={{ minHeight: `${Math.max(96, rows * 22 + 24)}px` }}
@@ -159,6 +170,11 @@ const FrameNode = memo(function FrameNode({ data, selected }: NodeProps<FlowNode
       <PortHandles ports={inputs} type="target" />
       <div className={cn(inputs.some((p) => p !== "main") && "pl-10", outputs.some((p) => p !== "main") && "pr-14")}>
         {createElement(contentComponent, content)}
+        {metaComponent && (
+          <div className="mt-2 grid justify-items-start gap-1 empty:hidden" data-testid="node-meta">
+            {createElement(metaComponent, content)}
+          </div>
+        )}
         {content.problems.length > 0 && (
           <span className="mt-1 inline-flex items-center gap-1 text-xs text-danger">
             <TriangleAlert aria-hidden className="size-3.5" />
@@ -183,6 +199,7 @@ interface NodeInputs {
   problems: GraphProblem[];
   state: RunNodeState | undefined;
   mode: CanvasMode;
+  unused: boolean;
   selected: boolean;
   position: XYPosition;
   measured: { width: number; height: number } | undefined;
@@ -199,6 +216,7 @@ function sameInputs(prev: FlowNode, next: NodeInputs): boolean {
     d.kind === next.kind &&
     d.state === next.state &&
     d.mode === next.mode &&
+    (d.unused ?? false) === next.unused &&
     prev.selected === next.selected &&
     prev.position.x === next.position.x &&
     prev.position.y === next.position.y &&
@@ -219,7 +237,7 @@ function sameInputs(prev: FlowNode, next: NodeInputs): boolean {
 function toFlowNodes(
   graph: WorkflowGraph,
   kinds: NodeKindIndex,
-  props: Pick<CanvasProps, "problems" | "states" | "mode">,
+  props: Pick<CanvasProps, "problems" | "states" | "mode" | "unused">,
   t: Translate,
   selected: ReadonlySet<string>,
   drag: Readonly<Record<string, XYPosition>>,
@@ -238,6 +256,7 @@ function toFlowNodes(
       problems: problemsFor(props.problems, node.id),
       state: props.states?.[node.id],
       mode: props.mode,
+      unused: props.unused?.has(node.id) ?? false,
       selected: selected.has(node.id),
       position: drag[node.id] ?? node.position,
       measured: measured[node.id],
@@ -255,7 +274,7 @@ function toFlowNodes(
       measured: inputs.measured,
       selected: inputs.selected,
       ariaLabel: t("canvas.node_label", { name: node.id, kind: kind ? t(kind.label_key) : node.kind.slug }),
-      data: { node, kind, problems: inputs.problems, state: inputs.state, mode: inputs.mode, inputs: ports.inputs, outputs: ports.outputs },
+      data: { node, kind, problems: inputs.problems, state: inputs.state, mode: inputs.mode, unused: inputs.unused, inputs: ports.inputs, outputs: ports.outputs },
     };
     cache.set(node.id, next);
     out.push(next);
@@ -349,7 +368,7 @@ function edgeIndex(id: string): number {
 }
 
 export function Canvas({ ref, ...props }: CanvasProps) {
-  const { graph, mode, onChange, onOpen, label, nodeComponent, edgeComponent } = props;
+  const { graph, mode, onChange, onOpen, label, nodeComponent, nodeMeta, edgeComponent } = props;
   const t = useT();
   const editing = mode === "edit";
   const kinds = useMemo(() => indexKinds(props.kinds), [props.kinds]);
@@ -372,10 +391,10 @@ export function Canvas({ ref, ...props }: CanvasProps) {
   // Drawn nodes by id, reused while their inputs are unchanged. A new translation function (the
   // language changed) starts a new cache, since every node's label is in it.
   const nodeCache = useMemo(() => ({ for: t, nodes: new Map<string, FlowNode>() }), [t]);
-  const { problems, states } = props;
+  const { problems, states, unused } = props;
   const nodes = useMemo(
-    () => toFlowNodes(graph, kinds, { problems, states, mode }, t, selected, drag, measured, nodeCache.nodes),
-    [graph, kinds, problems, states, mode, t, selected, drag, measured, nodeCache],
+    () => toFlowNodes(graph, kinds, { problems, states, mode, unused }, t, selected, drag, measured, nodeCache.nodes),
+    [graph, kinds, problems, states, mode, unused, t, selected, drag, measured, nodeCache],
   );
 
   const edges = useMemo(
@@ -478,34 +497,36 @@ export function Canvas({ ref, ...props }: CanvasProps) {
     <section ref={rootRef} aria-label={label} className="oaf-canvas h-full min-h-96 w-full overflow-hidden rounded-lg border border-border bg-canvas" data-mode={mode}>
       <AppearContext.Provider value={props.appear ?? false}>
         <ContentContext.Provider value={nodeComponent}>
-          <ReactFlow<FlowNode>
-            nodes={nodes}
-            edges={edges}
-            nodeTypes={NODE_TYPES}
-            edgeTypes={edgeTypes}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            onConnect={onConnect}
-            isValidConnection={isValidConnection}
-            nodesDraggable={editing}
-            nodesConnectable={editing}
-            elementsSelectable
-            nodesFocusable
-            edgesFocusable
-            edgesReconnectable={false}
-            deleteKeyCode={editing ? ["Delete", "Backspace"] : null}
-            onNodeDoubleClick={openNode}
-            onNodeClick={onNodeClick || !editing ? clickNode : undefined}
-            onEdgeClick={onEdgeClick ? clickEdge : undefined}
-            onEdgeDoubleClick={openEdge}
-            ariaLabelConfig={ariaLabels}
-            fitView
-            fitViewOptions={props.readableZoom ? FIT_VIEW_READABLE : FIT_VIEW}
-            minZoom={0.2}
-          >
-            <Background gap={24} size={1} />
-            <Controls showInteractive={false} fitViewOptions={props.readableZoom ? FIT_VIEW_READABLE : FIT_VIEW} />
-          </ReactFlow>
+          <MetaContext.Provider value={nodeMeta}>
+            <ReactFlow<FlowNode>
+              nodes={nodes}
+              edges={edges}
+              nodeTypes={NODE_TYPES}
+              edgeTypes={edgeTypes}
+              onNodesChange={onNodesChange}
+              onEdgesChange={onEdgesChange}
+              onConnect={onConnect}
+              isValidConnection={isValidConnection}
+              nodesDraggable={editing}
+              nodesConnectable={editing}
+              elementsSelectable
+              nodesFocusable
+              edgesFocusable
+              edgesReconnectable={false}
+              deleteKeyCode={editing ? ["Delete", "Backspace"] : null}
+              onNodeDoubleClick={openNode}
+              onNodeClick={onNodeClick || !editing ? clickNode : undefined}
+              onEdgeClick={onEdgeClick ? clickEdge : undefined}
+              onEdgeDoubleClick={openEdge}
+              ariaLabelConfig={ariaLabels}
+              fitView
+              fitViewOptions={props.readableZoom ? FIT_VIEW_READABLE : FIT_VIEW}
+              minZoom={0.2}
+            >
+              <Background gap={24} size={1} />
+              <Controls showInteractive={false} fitViewOptions={props.readableZoom ? FIT_VIEW_READABLE : FIT_VIEW} />
+            </ReactFlow>
+          </MetaContext.Provider>
         </ContentContext.Provider>
       </AppearContext.Provider>
     </section>

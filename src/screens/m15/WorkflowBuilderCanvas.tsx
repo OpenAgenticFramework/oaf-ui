@@ -19,7 +19,7 @@
  * - **Assistant**: the model line and the act-without-asking banner at its head, the last step (it opens
  *   Steps), the conversation, and the requests **pinned above the box** (also on a phone).
  * - **Approvals** (decision 8): draft changes and tests are the platform's to wave through (approval rules,
- *   act without asking); a request that does come is a card answered **once, on the card** (`oneStep`), with
+ *   act without asking); a request that does come is a card answered **once, on the card**, with
  *   no second confirm dialog. A publish card lists the external effects it would let loose, one per line.
  * - **Edit** is the workflow page's own Edit tab (`m08/EditTab`): the workflow's parts, a step's settings, a
  *   connection's mapping. It is held (`BusyPanel`) while the assistant works on the draft or waits for an
@@ -61,7 +61,7 @@ import workflowCanvasWords from "../../i18n/lazy/workflowCanvas.json";
 import { Link, navigate } from "../../shell/router";
 import { connectionsQuery } from "../m05/data";
 import { useMemberNames, useTools } from "../m06/catalogue";
-import { AddAfterContext, AddStepMenu, StepWithAdd } from "../m08/AddStepMenu";
+import { AddAfterContext, AddStepMenu, StepMeta, StepWithAdd } from "../m08/AddStepMenu";
 import { EDIT_ROOT, EditTab, type EditView } from "../m08/EditTab";
 import { LOCK_CODES, useWorkflowEditLock } from "../m08/editLock";
 import type { DraftSync } from "../m08/samples";
@@ -154,19 +154,20 @@ export default function WorkflowBuilderPage(props: WorkflowBuilderProps) {
 /** The steps not in the live version: each says "New" on the canvas (the inside of a step reads it). */
 const NewStepsContext = createContext<ReadonlySet<string>>(new Set());
 
-/** A step on the builder's canvas: the workflow page's own (its "+"), and "New" when it is. */
-function BuilderStep(props: CanvasNodeContentProps) {
+/**
+ * A step's meta on the builder (`CanvasProps.nodeMeta`): the workflow page's own, and "New" when it is. The
+ * canvas draws it in the node and the outline on the side of the step's row (oaf-ui#134).
+ */
+function BuilderStepMeta(props: CanvasNodeContentProps) {
   const t = useT();
   const isNew = useContext(NewStepsContext).has(props.node.id);
   return (
     <>
-      <StepWithAdd {...props} />
+      <StepMeta {...props} />
       {isNew && (
-        <span className="mt-2 flex">
-          <Badge tone="ok" icon={Plus} data-testid="step-new" title={t("workflow_builder_canvas.step_new_long")}>
-            {t("workflow_builder_canvas.step_new")}
-          </Badge>
-        </span>
+        <Badge tone="ok" icon={Plus} data-testid="step-new" title={t("workflow_builder_canvas.step_new_long")}>
+          {t("workflow_builder_canvas.step_new")}
+        </Badge>
       )}
     </>
   );
@@ -484,7 +485,6 @@ function BuilderCanvas({
         onAnswered={answered}
         stickyActions
         effects={effectsOf(action)}
-        oneStep
       />
     ))
   );
@@ -679,26 +679,30 @@ function BuilderCanvas({
       problems,
       onOpen: openTarget,
       label: name,
-      nodeComponent: BuilderStep,
+      nodeComponent: StepWithAdd,
+      nodeMeta: BuilderStepMeta,
     };
-    stage = listView ? (
-      <div className="oaf-wf-page__list">
-        <CanvasOutline {...shared} />
-      </div>
-    ) : (
-      <div className="oaf-wf-page__canvas">
-        <NewStepsContext.Provider value={newSteps}>
-          <AddAfterContext.Provider value={{ editable, graph, kinds: kindList, onAddAfter: add }}>
-            <Canvas
-              {...shared}
-              appear
-              onNodeClick={(id) => openTarget({ type: "node", id })}
-              onEdgeClick={editable ? (index) => openTarget({ type: "edge", index }) : undefined}
-              selected={panelOpen || shown ? openStep : null}
-            />
-          </AddAfterContext.Provider>
-        </NewStepsContext.Provider>
-      </div>
+    // Around both views: the outline reads "New" from them too (oaf-ui#134).
+    stage = (
+      <NewStepsContext.Provider value={newSteps}>
+        <AddAfterContext.Provider value={{ editable, graph, kinds: kindList, onAddAfter: add }}>
+          {listView ? (
+            <div className="oaf-wf-page__list">
+              <CanvasOutline {...shared} />
+            </div>
+          ) : (
+            <div className="oaf-wf-page__canvas">
+              <Canvas
+                {...shared}
+                appear
+                onNodeClick={(id) => openTarget({ type: "node", id })}
+                onEdgeClick={editable ? (index) => openTarget({ type: "edge", index }) : undefined}
+                selected={panelOpen || shown ? openStep : null}
+              />
+            </div>
+          )}
+        </AddAfterContext.Provider>
+      </NewStepsContext.Provider>
     );
   }
   const tools = graph && kinds.data && (

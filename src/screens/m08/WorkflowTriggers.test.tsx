@@ -202,6 +202,10 @@ test("a trigger step that is off is flagged on the canvas: Stopped alone, Paused
   // A running trigger carries no flag, and neither does a step that is not a trigger.
   expect(canvasNode("feed_b")?.querySelector('[data-testid="trigger-flag"]')).toBeNull();
   expect(canvasNode("notify")?.querySelector('[data-testid="trigger-flag"]')).toBeNull();
+  // An off trigger starts nothing: its frame is the dashed "unused" one (mockup paused:unused, oaf-ui#134).
+  expect(canvasNode("feed_a")?.querySelector('[data-status="unused"]')).not.toBeNull();
+  expect(canvasNode("feed_b")?.querySelector('[data-status="unused"]')).toBeNull();
+  expect(canvasNode("notify")?.querySelector('[data-status="unused"]')).toBeNull();
   first.unmount();
 
   b.enabled = false;
@@ -210,6 +214,20 @@ test("a trigger step that is off is flagged on the canvas: Stopped alone, Paused
   expect(canvasNode("feed_a")).toHaveTextContent("Paused");
   expect(canvasNode("feed_a")).toHaveTextContent("Won’t start runs until triggers start again.");
   expect(await screen.findByTestId("paused-badge")).toHaveTextContent("Paused");
+
+  // The list says the same as the drawing (oaf-ui#134): each step's meta on the side of its row, an off
+  // trigger's title muted.
+  await userEvent.setup().click(screen.getByRole("switch", { name: "View as list" }));
+  const outlineRow = (id: string) => document.querySelector<HTMLElement>(`.oaf-wf-page__list li[data-node="${id}"]`)!;
+  await waitFor(() => expect(outlineRow("feed_a")).not.toBeNull());
+  for (const id of ["feed_a", "feed_b"]) {
+    const meta = within(outlineRow(id)).getByTestId("outline-meta");
+    expect(within(meta).getByTestId("trigger-flag")).toHaveAttribute("data-state", "paused");
+    expect(meta).toHaveTextContent("Won’t start runs until triggers start again.");
+    expect(outlineRow(id)).toHaveAttribute("data-status", "unused");
+  }
+  expect(within(outlineRow("notify")).queryByTestId("trigger-flag")).toBeNull();
+  expect(outlineRow("notify")).not.toHaveAttribute("data-status");
 });
 
 test("a trigger a person stopped still runs the published version once from the Run tab", async () => {

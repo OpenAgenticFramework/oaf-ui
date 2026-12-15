@@ -42,7 +42,7 @@ import words from "../../i18n/lazy/workflowCanvas.json";
 import { useMemberNames } from "../m06/catalogue";
 import { ASSISTANT_CONVERSE } from "../m15/assistant";
 import { Placement } from "../m15/placement";
-import { AddAfterContext, AddStepMenu, StepWithAdd } from "./AddStepMenu";
+import { AddAfterContext, AddStepMenu, StepMeta, StepWithAdd, offTriggers } from "./AddStepMenu";
 import { EDIT_ROOT, EditTab, type EditView } from "./EditTab";
 import { LOCK_CODES, useWorkflowEditLock } from "./editLock";
 import { EmptyCanvas } from "./EmptyCanvas";
@@ -463,6 +463,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
   // ---- the stage ------------------------------------------------------------------------------------------
   // The step open in the panel: Edit's step, or Run's read-only details of one.
   const openStep = tab === "edit" && editView.kind === "node" ? editView.id : tab === "run" ? details : null;
+  const triggerStates = published ? triggerStatesByNode(liveTriggers) : undefined;
   const shared = {
     graph,
     kinds: kindList,
@@ -474,26 +475,32 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     // Run's latest run marks its path on the canvas while Run is the tab.
     states: tab === "run" && trace ? traceStates(graph, trace) : undefined,
     nodeComponent: StepWithAdd,
+    // A trigger's Paused or Stopped, in the node and on its outline row alike; an off trigger starts nothing.
+    nodeMeta: StepMeta,
+    unused: offTriggers(triggerStates),
   };
-  const stage = listView ? (
-    <div className="oaf-wf-page__list">
-      <CanvasOutline {...shared} />
-    </div>
-  ) : (
-    <div className="oaf-wf-page__canvas">
-      <AddAfterContext.Provider value={{ editable, graph, kinds: kindList, onAddAfter: add, triggers: published ? triggerStatesByNode(liveTriggers) : undefined, paused }}>
-        {/* One click opens a step (as the agent page does; the canvas sends no click after a drag), and the
-            step open in the panel stays selected. A connection opens on one click while editing. */}
-        <Canvas
-          {...shared}
-          onNodeClick={(id) => openTarget({ type: "node", id })}
-          onEdgeClick={editable ? (index) => openTarget({ type: "edge", index }) : undefined}
-          selected={open ? openStep : null}
-          ref={canvasRef}
-        />
-      </AddAfterContext.Provider>
-      {graph.nodes.length === 0 && <EmptyCanvas kinds={kindList} onAdd={editable ? add : undefined} />}
-    </div>
+  // Around both views: the step's meta reads the triggers from it in the outline too (oaf-ui#134).
+  const stage = (
+    <AddAfterContext.Provider value={{ editable, graph, kinds: kindList, onAddAfter: add, triggers: triggerStates, paused }}>
+      {listView ? (
+        <div className="oaf-wf-page__list">
+          <CanvasOutline {...shared} />
+        </div>
+      ) : (
+        <div className="oaf-wf-page__canvas">
+          {/* One click opens a step (as the agent page does; the canvas sends no click after a drag), and the
+              step open in the panel stays selected. A connection opens on one click while editing. */}
+          <Canvas
+            {...shared}
+            onNodeClick={(id) => openTarget({ type: "node", id })}
+            onEdgeClick={editable ? (index) => openTarget({ type: "edge", index }) : undefined}
+            selected={open ? openStep : null}
+            ref={canvasRef}
+          />
+          {graph.nodes.length === 0 && <EmptyCanvas kinds={kindList} onAdd={editable ? add : undefined} />}
+        </div>
+      )}
+    </AddAfterContext.Provider>
   );
   const tools = (
     <>

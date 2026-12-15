@@ -15,13 +15,14 @@
  *   up, and once the agent is published with nothing new, Publish steps aside: Approve is the one primary.
  * - **Approvals answer in one step, on the card** (decision 8, oaf-ui#128, as the workflow builder): draft
  *   changes and tests are the platform's to wave through (approval rules, act without asking); a request
- *   that does come is answered once with Approve or Reject on its card (`oneStep`), the comment folded in it,
+ *   that does come is answered once with Approve or Reject on its card, the comment folded in it,
  *   and no second confirm dialog. A publish card lists what the agent would do outside the draft, one line
  *   per acting tool (`agentEffects`).
  * - **Tabs Assistant · Edit · Steps · History** (Alt+Shift+A / E / S / H; decisions 15 and 20: nothing here is a
  *   modal). Assistant: the last step done (its line opens **Steps**), the conversation (`AssistantChat`),
- *   the requests as cards **inline in it** (pinned above the box on a phone, where the panel is a bottom
- *   sheet whose peek says "Needs you"), and when the assistant is done, the **next steps**: Try it (the agent
+ *   the requests as cards **docked above the box** in every size (oaf-ui#134, as the workflow builder; the
+ *   mockup's approval dock), with a "Waiting for you" line in the conversation; on a phone the panel is a
+ *   bottom sheet whose peek says "Needs you". When the assistant is done, the **next steps**: Try it (the agent
  *   page's Chat, on the draft), Publish (through the card) and Keep building. No Run: a draft that was
  *   never published has nothing to run.
  * - **Steps** is the step history beside the diagram: `BuilderLog`, every step and the changes with their Undo
@@ -78,7 +79,7 @@ import { agentEffects } from "./agentEffects";
 import { ApprovalCard } from "./ApprovalCard";
 import { BuilderHistory } from "./BuilderHistory";
 import { BUILDER_LOG_TITLE_ID, BuilderLog, logLinesOf, type Change } from "./BuilderLog";
-import { LastStep, WaitingInline } from "./builderPanelParts";
+import { LastStep } from "./builderPanelParts";
 import { BuilderModelLine } from "./BuilderModelLine";
 import InlineConnectionSetup from "./InlineConnectionSetup";
 import { listAllChanges } from "./builderChanges";
@@ -315,14 +316,15 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
         warning={noModelWarning(action)}
         onAskAgain={askAgain}
         onAnswered={answered}
-        stickyActions={phone}
+        stickyActions
         effects={effectsOf(action)}
-        oneStep
       />
     ))
   );
-  const requestList = waiting && (
-    <div data-testid="builder-requests" className="grid gap-3">
+  // The requests sit above the box, in every size (proposal §3.5: "the approval over the composer"), as the
+  // workflow builder's: capped at 45 % of the view and scrolling inside, Approve and Reject at its foot.
+  const pinned = waiting && (
+    <div data-testid="builder-requests" className="grid max-h-[45dvh] gap-3 overflow-y-auto">
       {cards}
     </div>
   );
@@ -364,9 +366,9 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
           besideSend={<BuildWithoutAskingSwitch conversation={conversation} />}
           modelFailure={modelFailure}
           built={changes.data === undefined ? undefined : agentId === null ? null : { kind: "agent", id: agentId }}
-          // The cards, in the conversation; on a phone a line here, and the cards pinned above the box.
-          waitingForYou={waiting ? phone ? <WaitingForYou actions={connection ? [connection] : requests} /> : <WaitingInline>{requestList}</WaitingInline> : undefined}
-          pinned={phone && requestList ? <div data-testid="builder-pinned" className="grid max-h-[45dvh] gap-3 overflow-y-auto">{requestList}</div> : undefined}
+          // A line in the conversation, and the cards docked above the box.
+          waitingForYou={waiting ? <WaitingForYou actions={connection ? [connection] : requests} /> : undefined}
+          pinned={pinned || undefined}
           footer={done && <NextSteps agentId={built.id} published={published && !unpublished} onPublish={offerPublish ? publish : undefined} onKeepBuilding={keepBuilding} />}
         />
       </div>

@@ -71,6 +71,11 @@ test("a request the run makes shows without a reload, though no tool call comple
   fake.plantPendingAction({ run_id: conversation.run_id, created_by_run: conversation.run_id, subject: "Create the agent Invoice reader", tool_id: "agents.create" });
   const card = await screen.findByTestId("approval-card", {}, { timeout: 2_000 });
   expect(within(card).getByText("Create the agent Invoice reader")).toBeVisible();
+  // On a desktop too the card is docked above the box, out of the conversation's scroll, as the workflow
+  // builder's (oaf-ui#134); the conversation says what waits.
+  expect(within(screen.getByTestId("builder-requests")).getByTestId("approval-card")).toBe(card);
+  expect(within(screen.getByTestId("sticky-scroll")).queryByTestId("approval-card")).toBeNull();
+  expect(screen.getByTestId("waiting-for-you")).toBeInTheDocument();
 });
 
 test("an Approve pressed while the open requests are read again is one press, and one answer, on the card (oaf-ui#121, #128)", async () => {
