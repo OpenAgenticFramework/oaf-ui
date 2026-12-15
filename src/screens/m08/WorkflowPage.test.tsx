@@ -100,7 +100,7 @@ test("a published workflow opens on Run with no lock; opening Edit takes it sile
   fake.workflows.publishAsSomebody(wf.id);
   await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
   await heading("Order sync");
-  expect(screen.getByRole("tab", { name: "Run" })).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByRole("tab", { name: "Run", exact: true })).toHaveAttribute("aria-selected", "true");
   expect(screen.getByTestId("workflow-status")).toHaveTextContent("Published v1");
   expect(screen.queryByRole("button", { name: /Edit next version/ })).toBeNull();
   await new Promise((r) => setTimeout(r, 80));
@@ -152,4 +152,51 @@ test("⋯ carries the actions that are not the primary: Unpublish on a published
   const dialog = await screen.findByRole("dialog");
   await user.click(within(dialog).getByRole("button", { name: "Unpublish" }));
   await waitFor(() => expect(fake.requestsTo(`/v1/workflows/${wf.id}/stop`, "POST")).toHaveLength(1));
+});
+
+test("Add step searches the kinds by group, adds after the selected step joined to it, and opens it in Edit", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  seed(fake);
+  const wf = fake.workflows.draft("Intake", { nodes: [sample.nodes[0]], edges: [] });
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await heading("Intake");
+  await waitFor(() => expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "saved"));
+  // Select the trigger: open it from the list, then come back.
+  const outline = await asList(user, "Intake");
+  await user.click(within(outline).getByRole("button", { name: "Open step start" }));
+  await user.click(within(await screen.findByTestId("edit-step")).getByRole("button", { name: "Back to Edit" }));
+
+  await user.click(screen.getByTestId("add-step"));
+  const list = await screen.findByTestId("add-step-list");
+  await user.type(within(list).getByRole("searchbox", { name: "Search steps" }), "zzz-nothing");
+  expect(within(list).getByRole("status")).toHaveTextContent('No step matches "zzz-nothing".');
+  await user.clear(within(list).getByRole("searchbox", { name: "Search steps" }));
+  await user.type(within(list).getByRole("searchbox", { name: "Search steps" }), "message");
+  await user.click(within(list).getByRole("button", { name: /^Add .*message/i }));
+
+  // It opens in Edit, and the save joins it after the selected trigger.
+  expect(await screen.findByTestId("edit-step")).toBeVisible();
+  await waitFor(() => {
+    const saved = fake.workflows.saves.get(wf.id)?.at(-1);
+    expect(saved?.nodes).toHaveLength(2);
+    expect(saved?.edges).toEqual([{ from_node: "start", from_port: "main", to_node: saved?.nodes[1].id, to_port: "main" }]);
+  });
+});
+
+test("on a published workflow, Add step takes the next version's lock first and then adds", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  seed(fake);
+  const wf = fake.workflows.draft("Order sync", sample);
+  fake.workflows.publishAsSomebody(wf.id);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await heading("Order sync");
+  await user.click(await screen.findByRole("button", { name: "Add step" }));
+  const list = await screen.findByTestId("add-step-list");
+  await user.type(within(list).getByRole("searchbox", { name: "Search steps" }), "message");
+  await user.click(within(list).getByRole("button", { name: /^Add .*message/i }));
+  await waitFor(() => expect(fake.workflows.locks.get(wf.id)?.holder).toBe(fake.me.user_id));
+  expect(await screen.findByTestId("edit-step", {}, { timeout: 5_000 })).toBeVisible();
+  await waitFor(() => expect(fake.workflows.saves.get(wf.id)?.at(-1)?.nodes).toHaveLength(3));
 });

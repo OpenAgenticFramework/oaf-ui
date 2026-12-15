@@ -98,6 +98,15 @@
         "paused_title": "Triggers are paused",
         "paused_body": "Its triggers won't start runs until they start again. You can still run it here.",
         "start_triggers": "Start triggers"
+      },
+      "add": {
+        "button": "Add step",
+        "title": "Add a step",
+        "search": "Search steps",
+        "kinds": "Kinds of step",
+        "none": "No step matches \"{query}\".",
+        "after": "Add a step after {step} ({port})",
+        "taking": "Opening the draft to add the step…"
       }
     }
   },
@@ -200,6 +209,15 @@
         "paused_title": "Los activadores están en pausa",
         "paused_body": "Sus activadores no iniciarán ejecuciones hasta que vuelvan a iniciarse. Aun así puedes ejecutarlo aquí.",
         "start_triggers": "Iniciar activadores"
+      },
+      "add": {
+        "button": "Añadir paso",
+        "title": "Añadir un paso",
+        "search": "Buscar pasos",
+        "kinds": "Tipos de paso",
+        "none": "Ningún paso coincide con \"{query}\".",
+        "after": "Añadir un paso después de {step} ({port})",
+        "taking": "Abriendo el borrador para añadir el paso…"
       }
     }
   }

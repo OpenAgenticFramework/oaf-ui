@@ -30,7 +30,7 @@ import { useApi, useMe, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { MOBILE_QUERY } from "../../ds/components/layoutShared";
 import type { RibbonFlag } from "../../ds/components/ribbon";
-import { Canvas, CanvasOutline, addNode, kindOf, indexKinds, problemsFor, undisplay, useWorkflowDraft, type WorkflowDraftState } from "../../ds/canvas";
+import { Canvas, CanvasOutline, addNode, connect, kindOf, indexKinds, portsOf, problemsFor, undisplay, useWorkflowDraft, type NodeKindIndex, type WorkflowDraftState } from "../../ds/canvas";
 import type { CanvasTarget, GraphProblem, WorkflowGraph } from "../../ds/canvas/graph";
 import type { NodeKind } from "../../ds/canvas/nodeKinds";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
@@ -41,6 +41,7 @@ import words from "../../i18n/lazy/workflowCanvas.json";
 import { useMemberNames } from "../m06/catalogue";
 import { ASSISTANT_CONVERSE } from "../m15/assistant";
 import { Placement } from "../m15/placement";
+import { AddAfterContext, AddStepMenu, StepWithAdd } from "./AddStepMenu";
 import { EDIT_ROOT, EditTab, type EditView } from "./EditTab";
 import { LOCK_CODES, useWorkflowEditLock } from "./editLock";
 import { EmptyCanvas } from "./EmptyCanvas";
@@ -57,6 +58,18 @@ import { WorkflowVersions } from "./WorkflowVersions";
 import { ApiDraftSource, listAllNodeKinds, NODE_KINDS_KEY, WORKFLOW_DELETE, WORKFLOW_EDIT, WORKFLOW_LOCK_TAKEOVER, WORKFLOW_PUBLISH, workflowKey, type Workflow } from "./workflows";
 
 addCatalogue(words);
+
+/** How far right of the step it follows a new step goes (the canvas lays out the rest). */
+const STEP_GAP_X = 280;
+
+/** The step's first output nothing leaves from yet, to join a new step to (none when it has no free one). */
+function firstOpenOutput(graph: WorkflowGraph, kinds: NodeKindIndex, nodeId: string | null): { node: string; port: string } | null {
+  const node = nodeId ? graph.nodes.find((n) => n.id === nodeId) : undefined;
+  const kind = node ? kindOf(kinds, node) : undefined;
+  if (!node || !kind) return null;
+  const port = portsOf(kind, node).outputs.find((p) => !graph.edges.some((e) => e.from_node === node.id && e.from_port === p));
+  return port ? { node: node.id, port } : null;
+}
 
 /** The draft while this person holds the lock: what `useWorkflowDraft` gives, and the panels' `sync`. */
 export type LiveDraft = WorkflowDraftState & { sync: DraftSync };
@@ -234,6 +247,50 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     if (target) openTarget(target);
   };
 
+  /**
+   * Adds a step and opens it in Edit (decision 22): after `from` (the "+" on an output), else after the
+   * selected step, else at the end; joined to that step's output when the kinds allow it.
+   */
+  const add = (kind: NodeKind, from?: { node: string; port: string }) => {
+    if (!live?.graph) return;
+    const index = indexKinds(live.kinds.length ? live.kinds : (kinds.data ?? []));
+    const after = from ?? firstOpenOutput(live.graph, index, lastNode.current);
+    const prev = after ? live.graph.nodes.find((n) => n.id === after.node) : undefined;
+    const result = addNode(live.graph, kind, prev ? { position: { x: prev.position.x + STEP_GAP_X, y: prev.position.y } } : {});
+    if (!result.ok) {
+      setRefusal(t(`canvas.refused.${result.reason}`));
+      return;
+    }
+    setRefusal(null);
+    const added = result.graph.nodes[result.graph.nodes.length - 1];
+    let next = result.graph;
+    const input = kind.group === "trigger" ? undefined : portsOf(kind, added).inputs[0];
+    if (after && input) {
+      const joined = connect(next, index, { from_node: after.node, from_port: after.port, to_node: added.id, to_port: input });
+      if (joined.ok) next = joined.graph;
+    }
+    live.change(next);
+    openTarget({ type: "node", id: added.id });
+  };
+  // Add step while nobody holds the lock yet: open Edit (which takes it silently), and add once the draft is here.
+  const pendingAdd = useRef<NodeKind | null>(null);
+  const addOrTake = (kind: NodeKind) => {
+    if (live) add(kind);
+    else {
+      pendingAdd.current = kind;
+      setTab("edit");
+    }
+  };
+  const draftHere = live !== null;
+  useEffect(() => {
+    const kind = pendingAdd.current;
+    if (!draftHere || !kind) return;
+    pendingAdd.current = null;
+    add(kind);
+    // Only when the draft arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftHere]);
+
   if (loaded.isError || kinds.isError) {
     return (
       <div className="p-6">
@@ -250,19 +307,6 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
   const unpublished = hasUnpublishedChanges(workflow);
   const reread = () => queryClient.invalidateQueries({ queryKey: workflowKey(workflowId) });
   const sync: DraftSync = live?.sync ?? { flush: async () => workflow.revision, refresh: reread };
-
-  const add = (kind: NodeKind) => {
-    if (!live?.graph) return;
-    const result = addNode(live.graph, kind);
-    if (!result.ok) {
-      setRefusal(t(`canvas.refused.${result.reason}`));
-      return;
-    }
-    setRefusal(null);
-    const added = result.graph.nodes[result.graph.nodes.length - 1];
-    live.change(result.graph);
-    openTarget({ type: "node", id: added.id });
-  };
 
   // ---- the head -------------------------------------------------------------------------------------------
   const badges = (
@@ -410,6 +454,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     label: workflow.name,
     // Run's latest run marks its path on the canvas while Run is the tab.
     states: tab === "run" && trace ? traceStates(graph, trace) : undefined,
+    nodeComponent: StepWithAdd,
   };
   const stage = listView ? (
     <div className="oaf-wf-page__list">
@@ -423,15 +468,20 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
       }}
       onClick={onStageClick}
     >
-      <Canvas {...shared} />
+      <AddAfterContext.Provider value={{ editable, graph, kinds: kindList, onAddAfter: add }}>
+        <Canvas {...shared} />
+      </AddAfterContext.Provider>
       {graph.nodes.length === 0 && <EmptyCanvas kinds={kindList} onAdd={editable ? add : undefined} />}
     </div>
   );
   const tools = (
-    <label className="flex min-h-target cursor-pointer items-center gap-2 text-sm text-fg">
-      <input type="checkbox" role="switch" className="size-4 accent-accent" checked={listView} onChange={(e) => setListView(e.target.checked)} />
-      {t("workflowCanvas.view_as_list")}
-    </label>
+    <>
+      {canEdit && !heldByOther && <AddStepMenu kinds={kindList} onAdd={addOrTake} disabled={!editable && !freeToTake} />}
+      <label className="flex min-h-target cursor-pointer items-center gap-2 text-sm text-fg">
+        <input type="checkbox" role="switch" className="size-4 accent-accent" checked={listView} onChange={(e) => setListView(e.target.checked)} />
+        {t("workflowCanvas.view_as_list")}
+      </label>
+    </>
   );
 
   return (
