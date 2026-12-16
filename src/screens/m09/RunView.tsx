@@ -60,7 +60,7 @@ import { ranEmpty } from "./emptyOutput";
 import { pullRequestOf } from "./events";
 import { RunNeedsYou } from "./PendingActionInline";
 import { RawTimeline } from "./RawTimeline";
-import { RunAnswerFiles, RunArtifacts } from "./RunArtifacts";
+import { RunAnswerFiles, RunArtifacts, useKeptFileCount } from "./RunArtifacts";
 import { DataNotKept, RunDetails, useStarterLabel } from "./RunDetails";
 import { mayOpen, readableName, useReadable } from "./readable";
 import { failureOf } from "./runStatus";
@@ -308,10 +308,12 @@ function AnswerSection({ run, events, stopped, pollMs, onShowAllFiles }: { run: 
   const structured = answer === null && !empty ? structuredOf(run, events) : undefined;
   const pullRequest = pullRequestOf(run, events);
   const files = (level: 2 | 3) => run && <RunAnswerFiles runId={run.id} over={isRunOver(run)} status={run.status} pollMs={pollMs} level={level} onShowAll={onShowAllFiles} />;
+  // A run that kept files made something: "ended without an answer" would say otherwise (oaf-ui#142, A10).
+  const keptFiles = useKeptFileCount(run?.id ?? null, run !== undefined && isRunOver(run), pollMs);
   if (answer === null && pullRequest === null && structured === undefined) {
     return (
       <>
-        {!empty && stopped && run?.status === "succeeded" && <p className="text-sm text-fg-muted">{t("runs.run.no_answer")}</p>}
+        {!empty && stopped && run?.status === "succeeded" && keptFiles === 0 && <p className="text-sm text-fg-muted">{t("runs.run.no_answer")}</p>}
         {files(2)}
       </>
     );

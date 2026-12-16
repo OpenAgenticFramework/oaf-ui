@@ -284,3 +284,28 @@ test("a failed listRunSteps shows an error with a retry, not an empty list", { t
   await waitFor(() => expect(within(panel).queryByTestId("node-steps-error")).toBeNull(), WAIT);
   expect(within(panel).getAllByText("Output").length).toBeGreaterThan(0);
 });
+
+test("a run of a template whose steps overlap is laid out, one step beside the next (oaf-ui#142, A10)", async () => {
+  // "Website to CSV" saves its five steps 220 px apart, narrower than a 224 px step.
+  const nodes = ["start", "pages", "read", "table", "save"].map((id, i) => ({ id, kind: { slug: "code.run", version: 1 }, settings: {}, position: { x: i * 220, y: 0 }, mode: "all_items" }));
+  const edges = nodes.slice(1).map((n, i) => ({ from_node: nodes[i].id, from_port: "main", to_node: n.id, to_port: "main" }));
+  const { runGraphOf } = await import("./WorkflowRunView");
+  const { overlappingNodes } = await import("../m15/placement");
+  const drawn = runGraphOf({ nodes, edges } as never);
+  expect(overlappingNodes(drawn).size).toBe(0);
+  const xs = drawn.nodes.map((n) => n.position.x);
+  expect([...xs].sort((a, b) => a - b)).toEqual(xs);
+});
+
+test("a workflow run that kept a file and gave no answer does not say it ended without one (oaf-ui#142, A10)", { timeout: 30_000 }, async () => {
+  const fake = new FakeApi();
+  const { runId } = plantE1Run(fake, { advance: true });
+  // Its output is items, not an answer; what it made is the file.
+  const state = fake.runs.get(runId)!;
+  for (const entry of state.script) for (const e of entry.events) if (e.type === "run.output.produced") e.payload = { items: [{ rows: 3 }] };
+  (state.run as { output: unknown }).output = { items: [{ rows: 3 }] };
+  fake.plantRunFile(runId, { name: "table.csv", size: 200 });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={5} />);
+  await waitFor(() => expect(screen.getByTestId("run-answer-files")).toHaveTextContent("table.csv"));
+  expect(screen.queryByText("This run ended without an answer.")).toBeNull();
+});

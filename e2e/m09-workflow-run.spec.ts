@@ -165,3 +165,20 @@ test("a workflow run waiting for its agent step reads Working, not Needs you (oa
   await expect(row.locator("[data-waiting-on]")).toHaveAttribute("data-waiting-on", "step");
   await expect(row).toContainText("Working");
 });
+
+test("the run's drawing has the page's width until a step is open, and its steps stay readable (oaf-ui#142, A10)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { past } = await ids(page);
+  await openRun(page, past);
+  const canvas = page.getByTestId("run-canvas");
+  const main = await page.locator("#main").boundingBox();
+  const box = await canvas.boundingBox();
+  // No empty 22rem column beside it: the drawing takes (nearly) the work area's width.
+  expect(box!.width).toBeGreaterThan(main!.width * 0.8);
+  // Fitted no smaller than 0.6: a 224 px step is at least ~134 px wide on screen.
+  const step = await frame(page, "triage").boundingBox();
+  expect(step!.width).toBeGreaterThanOrEqual(130);
+  // Opening a step brings its panel beside the drawing.
+  await frame(page, "triage").click();
+  await expect(panel(page, "triage")).toBeVisible();
+});
