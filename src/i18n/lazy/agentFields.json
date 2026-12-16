@@ -58,6 +58,9 @@
         "engine_choice": "Engine that runs it",
         "engine_name_minimal": "Standard",
         "engine_name_opencode": "Coding (opencode)",
+        "engine_name_qwen_code": "Coding (Qwen Code)",
+        "engine_name_claude_code": "Coding (Claude Code)",
+        "engine_provider_mismatch_anthropic": "This engine can't use your current model's provider. Pick a model from Anthropic.",
         "engine_provider_mismatch": "This engine can't use your current model's provider. Pick a model from OpenAI, OpenRouter or another provider that uses the OpenAI format."
       }
     }
@@ -121,6 +124,9 @@
         "engine_choice": "Motor que lo ejecuta",
         "engine_name_minimal": "Estándar",
         "engine_name_opencode": "Programación (opencode)",
+        "engine_name_qwen_code": "Programación (Qwen Code)",
+        "engine_name_claude_code": "Programación (Claude Code)",
+        "engine_provider_mismatch_anthropic": "Este motor no puede usar el proveedor de tu modelo actual. Elige un modelo de Anthropic.",
         "engine_provider_mismatch": "Este motor no puede usar el proveedor de tu modelo actual. Elige un modelo de OpenAI, OpenRouter u otro proveedor que use el formato de OpenAI."
       }
     }
