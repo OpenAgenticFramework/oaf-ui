@@ -40,7 +40,10 @@ test("each address opens its own section, at the width its main component asks f
     const { unmount } = await renderSignedIn(fake, () => <OperatorConsole path={section.path} />);
     const nav = await screen.findByRole("navigation", { name: "Server sections" });
     expect(within(nav).getByRole("link", { current: "page" })).toHaveAttribute("href", section.path);
-    widths[section.id] = document.querySelector("[data-page]")?.getAttribute("data-width") ?? "";
+    // The frame is the list width on every section, so the title and the links stay put; the section
+    // inside it keeps to its own width.
+    expect(document.querySelector("[data-page]")).toHaveAttribute("data-width", "list");
+    widths[section.id] = document.querySelector("[data-section]")?.getAttribute("data-width") ?? "";
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     unmount();
   }
