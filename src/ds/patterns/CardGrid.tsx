@@ -40,6 +40,7 @@ export interface CardFact {
  *
  * The title is a heading (`level`, 2 by default) so a screen reader can move card to card by heading. A
  * long name wraps on up to two lines and is cut after that; the full name is the link's name all the same.
+ * No `title` attribute: it would be read again as the link's description.
  */
 export function LinkCard({
   href,
@@ -69,7 +70,6 @@ export function LinkCard({
         <Heading className="min-w-0 font-sans text-ui font-medium text-fg">
           <Link
             href={href}
-            title={title}
             className="line-clamp-2 wrap-anywhere text-accent underline-offset-4 after:absolute after:inset-0 after:rounded-lg hover:underline focus-visible:outline-none"
           >
             {title}
