@@ -16,10 +16,13 @@
  * No workflows at all gets the teaching empty state: its "Ask the assistant" opens the modal on the
  * assistant, for whoever may create one (amendment A5a, `e2e/empty-states.spec.ts`).
  *
- * **Last run** is each row's newest run (`listRuns?workflow_id=&limit=1`), its status in the run's own
- * words and when it started, linking to the workflow's Runs tab. `listWorkflows` does not carry it, so
- * each row reads it once and the read is kept (`LAST_RUN_STALE_MS`): one small cached read a row, never
- * more. A refused or failed read shows nothing in the cell rather than an error per row.
+ * Each workflow is a card in a grid that grows with the screen (`CardGrid`, `Page width="grid"`), one
+ * link to the workflow.
+ *
+ * **Last run** is each card's newest run (`listRuns?workflow_id=&limit=1`), its status in the run's own
+ * words and when it started, as text (the card's one link is the workflow). `listWorkflows` does not
+ * carry it, so each card reads it once and the read is kept (`LAST_RUN_STALE_MS`): one small cached read
+ * a card, never more. A refused or failed read shows nothing rather than an error per card.
  */
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { CheckCircle2, FilePen, Plus } from "lucide-react";
@@ -29,16 +32,16 @@ import { asErrorBody } from "../../api/errors";
 import { useApi, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { Input } from "../../ds/components/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
+import { CardGrid, CardGridEmpty, CardGridLoading, LinkCard } from "../../ds/patterns/CardGrid";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/workflowList.json";
 import { helpUrl } from "../../shell/help";
-import { Link, redirect } from "../../shell/router";
+import { redirect } from "../../shell/router";
 import { lazyRoute } from "../../lazyRoute";
 import { RunStatusCell } from "../m09/conversationRun";
 import { PagerControls, usePager } from "../shared/Pager";
@@ -123,23 +126,25 @@ export default function WorkflowList({ openNew = false }: { openNew?: boolean })
 
   if (items && items.length === 0 && q === "" && !pager.hasPrevious) {
     return (
-      <Page width="list">
+      <Page width="grid">
         {header}
         {/* "Ask the assistant" opens the create modal on the assistant, for whoever may create one. */}
-        <EmptyState
-          titleKey="pages.workflows.title"
-          bodyKey="pages.workflows.body"
-          offerAssistant
-          onAskAssistant={mayCreate ? () => setCreating({ way: "assistant" }) : undefined}
-          helpHref={helpUrl("workflows")}
-        />
+        <CardGridEmpty>
+          <EmptyState
+            titleKey="pages.workflows.title"
+            bodyKey="pages.workflows.body"
+            offerAssistant
+            onAskAssistant={mayCreate ? () => setCreating({ way: "assistant" }) : undefined}
+            helpHref={helpUrl("workflows")}
+          />
+        </CardGridEmpty>
         {dialog}
       </Page>
     );
   }
 
   return (
-    <Page width="list">
+    <Page width="grid">
       {header}
       <Input
         type="search"
@@ -151,46 +156,34 @@ export default function WorkflowList({ openNew = false }: { openNew?: boolean })
       />
       {workflows.isError && <ApiErrorMessage error={asErrorBody(workflows.error)} />}
       {items && items.length === 0 ? (
-        <div className="grid gap-1 rounded-lg border border-dashed border-border-strong bg-surface p-6 text-center">
-          <h2 className="text-base font-semibold text-fg">{t("workflows.list.no_match_title")}</h2>
-          <p className="text-sm text-fg-muted">{t("workflows.list.no_match_body")}</p>
-        </div>
+        <CardGridEmpty>
+          <div className="grid gap-1 rounded-lg border border-dashed border-border-strong bg-surface p-6 text-center">
+            <h2 className="text-base font-semibold text-fg">{t("workflows.list.no_match_title")}</h2>
+            <p className="text-sm text-fg-muted">{t("workflows.list.no_match_body")}</p>
+          </div>
+        </CardGridEmpty>
       ) : (
         items && (
-          <Table stack aria-label={t("workflows.list.title")}>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("workflows.list.name")}</TableHead>
-                <TableHead>{t("workflows.list.state")}</TableHead>
-                <TableHead>{t("workflows.list_more.last_run")}</TableHead>
-                <TableHead>{t("workflows.list.updated")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map((workflow) => (
-                <TableRow key={workflow.id}>
-                  <TableCell slot="title">
-                    <Link href={`/workflows/${encodeURIComponent(workflow.id)}`} className="font-medium text-accent underline-offset-4 hover:underline">
-                      {workflow.name}
-                    </Link>
-                  </TableCell>
-                  <TableCell slot="status">
-                    <WorkflowStateBadge state={workflow.state} />
-                  </TableCell>
-                  <TableCell label={t("workflows.list_more.last_run")}>
-                    <LastRun workflow={workflow} date={date} />
-                  </TableCell>
-                  <TableCell label={t("workflows.list.updated")}>
-                    <time dateTime={workflow.updated_at} className="text-fg-muted">
-                      {date.format(new Date(workflow.updated_at))}
-                    </time>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <CardGrid label={t("workflows.list.title")}>
+            {items.map((workflow) => (
+              <LinkCard
+                key={workflow.id}
+                href={`/workflows/${encodeURIComponent(workflow.id)}`}
+                title={workflow.name}
+                status={<WorkflowStateBadge state={workflow.state} />}
+                facts={[
+                  { label: t("workflows.list_more.last_run"), value: <LastRun workflow={workflow} date={date} /> },
+                  {
+                    label: t("workflows.list.updated"),
+                    value: <time dateTime={workflow.updated_at}>{date.format(new Date(workflow.updated_at))}</time>,
+                  },
+                ]}
+              />
+            ))}
+          </CardGrid>
         )
       )}
+      {!items && workflows.isPending && <CardGridLoading label={t("shell.loading")} />}
       <PagerControls pager={pager} nextCursor={workflows.data?.next_cursor} busy={workflows.isFetching} />
       {dialog}
     </Page>
@@ -201,8 +194,9 @@ export default function WorkflowList({ openNew = false }: { openNew?: boolean })
 export const lastRunKey = (workflowId: string) => ["runs", { workflowId, last: true }] as const;
 
 /**
- * One row's last run: its status and when it started, linking to the workflow's Runs tab. The link's
- * name says whose runs it opens, so every row's is unique.
+ * One card's last run: its status and when it started. Plain text, not a link: the card is one link to
+ * the workflow (`LinkCard`), and a second target inside it would sit under that link. The workflow's
+ * page has its runs.
  */
 function LastRun({ workflow, date }: { workflow: Pick<WorkflowSummary, "id" | "name">; date: Intl.DateTimeFormat }) {
   const t = useT();
@@ -224,13 +218,9 @@ function LastRun({ workflow, date }: { workflow: Pick<WorkflowSummary, "id" | "n
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
       <RunStatusCell run={run} />
-      <Link
-        href={`/workflows/${encodeURIComponent(workflow.id)}?tab=runs`}
-        className="text-fg-muted underline-offset-4 hover:text-fg hover:underline"
-      >
+      <span className="text-fg-muted">
         {run.started_at ? <time dateTime={run.started_at}>{date.format(new Date(run.started_at))}</time> : t("runs.list.not_started")}
-        <span className="sr-only">: {t("workflows.list_more.runs_of", { name: workflow.name })}</span>
-      </Link>
+      </span>
     </span>
   );
 }

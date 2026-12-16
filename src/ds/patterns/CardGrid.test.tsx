@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { readFileSync } from "node:fs";
+import { describe, expect, test } from "vitest";
+import { CardGrid, CardGridEmpty, CardGridLoading, LinkCard } from "./CardGrid";
+import { Page, PAGE_WIDTH } from "./Page";
+
+function Grid() {
+  return (
+    <CardGrid label="Agents">
+      <LinkCard href="/agents/a1" title="Support bot" status={<span>Published v1</span>} facts={[{ label: "Author", value: "You" }, { label: "Updated", value: "Dec 11" }]} />
+      <LinkCard href="/agents/a2" title="Invoice reader" facts={[{ label: "Updated", value: "Dec 12" }]} />
+    </CardGrid>
+  );
+}
+
+describe("CardGrid", () => {
+  test("a named list, one listitem per card; each card is one link named by the item alone", () => {
+    render(<Grid />);
+    const list = screen.getByRole("list", { name: "Agents" });
+    expect(list).toHaveClass("oaf-card-grid");
+    const cards = within(list).getAllByRole("listitem");
+    expect(cards).toHaveLength(2);
+    // One target per card, named by the name only: not the status or the facts.
+    expect(within(cards[0]).getAllByRole("link")).toHaveLength(1);
+    expect(within(cards[0]).getByRole("link", { name: "Support bot" })).toHaveAttribute("href", "/agents/a1");
+    // The title is a heading, so a screen reader can go card to card.
+    expect(within(cards[0]).getByRole("heading", { level: 2, name: "Support bot" })).toBeVisible();
+    // The facts keep their names (a card has no column header), as a description list.
+    expect(within(cards[0]).getByText("Author").tagName).toBe("DT");
+    expect(within(cards[0]).getByText("You").tagName).toBe("DD");
+    expect(within(cards[0]).getByText("Published v1")).toBeVisible();
+  });
+
+  test("the whole card follows the link: the link's box is stretched over it, and the card shows its focus", async () => {
+    render(<Grid />);
+    const card = screen.getAllByRole("listitem")[0];
+    expect(card).toHaveClass("relative", "has-[a:focus-visible]:focus-ring");
+    const link = within(card).getByRole("link");
+    expect(link).toHaveClass("after:absolute", "after:inset-0");
+    // Tab stops once per card, on its link.
+    const user = userEvent.setup();
+    await user.tab();
+    expect(link).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("link", { name: "Invoice reader" })).toHaveFocus();
+  });
+
+  test("columns are as many as fit at the least card width; a box narrower than a card is one column", () => {
+    // jsdom lays nothing out; e2e/card-grid.spec.ts measures the columns at 390, 1440, 1920 and 2560.
+    const css = readFileSync("src/ds/patterns/cardGrid.css", "utf8");
+    expect(css).toMatch(/grid-template-columns: repeat\(auto-fill, minmax\(min\(var\(--oaf-container-card\), 100%\), 1fr\)\);/);
+    expect(readFileSync("src/ds/tokens.css", "utf8")).toMatch(/--oaf-container-card: 320px;/);
+  });
+
+  test("a card grid page has no width cap", () => {
+    expect(PAGE_WIDTH.grid).toBe("max-w-none");
+    render(
+      <Page width="grid">
+        <Grid />
+      </Page>,
+    );
+    expect(document.querySelector("[data-page]")).toHaveAttribute("data-width", "grid");
+  });
+
+  test("loading: one status with its words, the placeholder cards out of the accessibility tree", () => {
+    render(<CardGridLoading label="Loading…" count={3} />);
+    const status = screen.getByRole("status", { name: "Loading…" });
+    expect(status.querySelector("ul")).toHaveAttribute("aria-hidden", "true");
+    expect(status.querySelectorAll("li")).toHaveLength(3);
+    expect(screen.queryByRole("list")).toBeNull();
+  });
+
+  test("an empty or no-match message keeps to reading width, centred in the uncapped page", () => {
+    render(
+      <Page width="grid">
+        <CardGridEmpty>
+          <h2>No agents yet</h2>
+        </CardGridEmpty>
+      </Page>,
+    );
+    const box = screen.getByRole("heading", { name: "No agents yet" }).parentElement!;
+    expect(box).toHaveAttribute("data-card-grid-empty");
+    expect(box).toHaveClass("max-w-content", "justify-self-center", "w-full");
+  });
+});

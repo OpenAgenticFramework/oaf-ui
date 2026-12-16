@@ -23,7 +23,8 @@ the mockups' CONTRIBUTING-SCREENS §1). All share the left edge; only the right 
 |---|---|---|
 | `form` | 640 (`max-w-form`) | One-screen forms and step flows: account, password, a policy, sign-up, import/export |
 | `content` | 760 (`max-w-content`, the default) | Reading and detail pages, the conversation, a run, settings sections that are forms, Needs you (its inbox and one request, as its mockup draws them) |
-| `list` | 1040 (`max-w-list`) | Collection pages whose list or table is the main component: agents, workflows, runs, connections, people |
+| `list` | 1040 (`max-w-list`) | Collection pages whose table or list of rows is the main component: runs, connections, people |
+| `grid` | none (the work area) | Collection pages drawn as a `CardGrid` (agents, workflows, templates): more columns on a wider screen, never empty space |
 | `full` | the work area | Only a diagram beside the assistant (the builders' split views): decision 25 leaves those as they were, like the canvas pages |
 
 ```tsx
@@ -45,6 +46,53 @@ section.
 **`PageHeader` is as tall as a control** (`min-h-control-md`: 36, 44 on phones and touch) whether or not it has an
 `action`, so what comes after it sits at the same height on every section of a frame. Don't wrap it to reserve
 that height.
+
+## A collection as cards: CardGrid
+
+A collection page whose items are things a person opens (a name, a status, a few facts) is a grid of cards
+that uses the whole work area: `Page width="grid"` (no cap) and `CardGrid` (`src/ds/patterns/CardGrid.tsx`).
+Agents, workflows and templates use it.
+
+```tsx
+<Page width="grid">
+  <PageHeader title={t("agents.list.title")} action={actions} />
+  {/* search, filters */}
+  {items ? (
+    <CardGrid label={t("agents.list.title")}>
+      {items.map((agent) => (
+        <LinkCard
+          key={agent.id}
+          href={`/agents/${encodeURIComponent(agent.id)}`}
+          title={agent.name}
+          status={<AgentStateBadge state={agent.state} />}
+          facts={[{ label: t("agents.list.author"), value: author }, { label: t("agents.list.updated"), value: <time>…</time> }]}
+        />
+      ))}
+    </CardGrid>
+  ) : (
+    query.isPending && <CardGridLoading label={t("shell.loading")} />
+  )}
+</Page>
+```
+
+- **Columns by `auto-fill`** at the least card width, `--oaf-container-card` (320 px; `cardGrid.css`): no
+  breakpoint, three columns at 1440 px, four at 1920, six at 2560 with the drawer docked, two on a tablet, one on a
+  phone (a box narrower than one card is one column as wide as the box). Cards in a row are as tall as the tallest.
+- **`LinkCard` is one link.** The title's link is stretched over the card (`after:inset-0`): a click anywhere opens
+  the item, Tab stops once per card, a screen reader reads the link by the item's name and then the status and the
+  facts. The card draws the link's focus ring around itself and darkens its border on hover. The title is an `h2`
+  (`level={3}` under a section heading) and wraps on up to two lines. **Nothing else interactive inside**: a second
+  link or a button would sit under the stretched link. A card that needs its own button (a template's Use) keeps
+  its own markup inside `CardGrid`'s `li`, as Templates does.
+- **Facts are named** (`dt`/`dd`, labels muted): a card has no column header. Leave a fact out when there is nothing
+  to say, rather than an empty line.
+- **Loading:** `CardGridLoading` draws quiet blocks (out of the accessibility tree) under one `status` with its
+  words, only before the first page arrives; paging keeps the page on screen (`keepPreviousData`).
+- **Empty:** the page's `EmptyState` or no-match message inside `CardGridEmpty`: reading width (`max-w-content`, 760)
+  and centred, since the page has no cap. The grid is not drawn empty.
+
+Not for a matrix compared across columns, rows with inline actions (connections, people), or a time-ordered log
+(runs): those stay a `Table stack` in a `list` page.
 
 ## A page's sections: SectionLinks
 

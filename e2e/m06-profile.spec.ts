@@ -49,7 +49,8 @@ test("test_edit_lock_viewer_polls_with_if_none_match_and_updates", async ({ page
   // The agents list reads each agent once for its author (slice C2); those reads are the list's, not the page's.
   await visit(page, "/agents", "&theme=light");
   const row = page.getByRole("list", { name: "Agents" }).getByRole("listitem").filter({ hasText: "Invoice reader" });
-  await expect(row).toContainText("Author: You");
+  // The card names its author fact ("Author", then who): the author is known once it reads "You".
+  await expect(row.getByText("You", { exact: true })).toBeVisible();
   const skip = (await reads()).sent.length;
   await row.getByRole("link", { name: "Invoice reader" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Invoice reader" })).toBeVisible();

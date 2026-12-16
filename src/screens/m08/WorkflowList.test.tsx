@@ -31,7 +31,7 @@ test("the header keeps New workflow as its one button; Export and Import are in 
   const fake = new FakeApi();
   fake.workflows.draft("Support intake");
   await renderSignedIn(fake, () => <WorkflowList />);
-  await screen.findByRole("table", { name: "Workflows" }, { timeout: 5_000 });
+  await screen.findByRole("list", { name: "Workflows" }, { timeout: 5_000 });
   expect(screen.queryByRole("link", { name: "Export" })).toBeNull();
   expect(screen.queryByRole("link", { name: "Import" })).toBeNull();
   await user.click(await screen.findByRole("button", { name: "More actions" }));
@@ -77,30 +77,32 @@ test("lists workflows with their state, and the search is the service's", async 
   const published = fake.workflows.draft("Order sync");
   fake.workflows.publishAsSomebody(published.id);
   await renderSignedIn(fake, () => <WorkflowList />);
-  const table = await screen.findByRole("table", { name: "Workflows" }, { timeout: 5_000 });
-  expect(within(table).getByRole("link", { name: "Order sync" })).toHaveAttribute("href", `/workflows/${published.id}`);
-  expect(within(table).getByText("Published")).toBeVisible();
-  expect(within(table).getByText("Draft")).toBeVisible();
+  const list = await screen.findByRole("list", { name: "Workflows" }, { timeout: 5_000 });
+  expect(within(list).getByRole("link", { name: "Order sync" })).toHaveAttribute("href", `/workflows/${published.id}`);
+  expect(within(list).getByText("Published")).toBeVisible();
+  expect(within(list).getByText("Draft")).toBeVisible();
   await user.type(screen.getByRole("searchbox", { name: "Search workflows" }), "order");
   await waitFor(() => expect(fake.requestsTo("/v1/workflows", "GET").at(-1)!.query.get("q")).toBe("order"));
-  await waitFor(() => expect(within(screen.getByRole("table", { name: "Workflows" })).queryByRole("link", { name: "Support intake" })).toBeNull());
+  await waitFor(() => expect(within(screen.getByRole("list", { name: "Workflows" })).queryByRole("link", { name: "Support intake" })).toBeNull());
 });
 
-test("each row shows its last run, read once with a page of one, linking to the workflow's Runs tab", async () => {
+test("each card is one link to its workflow and shows its last run, read once with a page of one", async () => {
   const fake = new FakeApi();
   const ran = fake.workflows.draft("Order sync");
   const intake = fake.workflows.draft("Support intake");
   fake.plantWorkflowRun({ workflowId: ran.id, version: null, script: [{ status: "failed", events: [{ type: "run.run.failed", payload: {} }] }], advance: true });
   await renderSignedIn(fake, () => <WorkflowList />);
-  const table = await screen.findByRole("table", { name: "Workflows" }, { timeout: 5_000 });
-  expect(within(table).getByRole("columnheader", { name: "Last run" })).toBeInTheDocument();
-  const link = await within(table).findByRole("link", { name: /Runs of Order sync$/ });
-  expect(link).toHaveAttribute("href", `/workflows/${ran.id}?tab=runs`);
-  const row = link.closest("tr")!;
-  expect(within(row).getByText("Failed")).toBeVisible();
-  const other = within(table).getByRole("link", { name: "Support intake" }).closest("tr")!;
-  expect(await within(other).findByText("No runs yet")).toBeVisible();
-  // One read a row, a page of one, filtered by the workflow: never the whole run list.
+  const list = await screen.findByRole("list", { name: "Workflows" }, { timeout: 5_000 });
+  const card = (name: string) => within(list).getAllByRole("listitem").find((item) => within(item).queryByRole("link", { name }))!;
+  const sync = card("Order sync");
+  expect(within(sync).getByText("Last run")).toBeVisible();
+  expect(await within(sync).findByText("Failed")).toBeVisible();
+  // The workflow's link is the card's only target: the last run is text, not a second link.
+  expect(within(sync).getAllByRole("link")).toHaveLength(1);
+  expect(within(sync).getByRole("link")).toHaveAttribute("href", `/workflows/${ran.id}`);
+  expect(within(sync).getByRole("heading", { level: 2, name: "Order sync" })).toBeVisible();
+  expect(await within(card("Support intake")).findByText("No runs yet")).toBeVisible();
+  // One read a card, a page of one, filtered by the workflow: never the whole run list.
   const reads = fake.requestsTo("/v1/runs", "GET");
   expect(reads).toHaveLength(2);
   expect(reads.map((r) => r.query.get("limit"))).toEqual(["1", "1"]);
@@ -112,7 +114,7 @@ test("a role without workflow.edit is not offered New workflow", async () => {
   fake.me.role = "viewer";
   fake.workflows.draft("Support intake");
   await renderSignedIn(fake, () => <WorkflowList />);
-  await screen.findByRole("table", { name: "Workflows" }, { timeout: 5_000 });
+  await screen.findByRole("list", { name: "Workflows" }, { timeout: 5_000 });
   expect(screen.queryByRole("button", { name: "New workflow" })).toBeNull();
   expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
 });

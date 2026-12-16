@@ -145,6 +145,7 @@
   --container-content: var(--oaf-layout-content);
   --container-list: var(--oaf-layout-list);
   --container-split: var(--oaf-layout-split);
+  --container-card: var(--oaf-container-card);
   --container-sidebar: var(--oaf-shell-drawer-width);
   --container-rail: var(--oaf-shell-rail-width);
   --container-panel: var(--oaf-canvas-drawer-width);

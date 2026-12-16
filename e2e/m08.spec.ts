@@ -39,7 +39,7 @@ async function visit(page: Page, at: string, query = "", theme: "light" | "dark"
 
 async function openWorkflow(page: Page, name: string, query = "", theme: "light" | "dark" = "light") {
   await visit(page, "/workflows", query, theme);
-  // Exact: a row's Last run link is named "…: Runs of <name>" (oaf-ui#121).
+  // Exact: the workflow's own name, not another workflow's name that contains it.
   await page.locator("#main").getByRole("link", { name, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible({ timeout: FIRST_PAINT_MS });
 }
@@ -174,7 +174,7 @@ test("test_every_screen_passes_axe[m08]", async ({ page }) => {
   test.setTimeout(AXE_SWEEP_BUDGET_MS);
   for (const theme of ["light", "dark"] as const) {
     await visit(page, "/workflows", "", theme);
-    await expect(page.getByRole("table", { name: "Workflows" })).toBeVisible();
+    await expect(page.getByRole("list", { name: "Workflows" })).toBeVisible();
     await inTheme(page, theme);
     await settled(page);
     expect(await axe(page), `list ${theme}`).toEqual([]);
@@ -209,7 +209,7 @@ test("test_every_screen_passes_axe[m08]", async ({ page }) => {
 test("the workflows list keeps New workflow as its one button; Export and Import are in ⋯", async ({ page }) => {
   await visit(page, "/workflows", "&assistant=ready&onboarded&workflow_builder");
   const main = page.locator("#main");
-  await expect(main.getByRole("table", { name: "Workflows" })).toBeVisible({ timeout: FIRST_PAINT_MS });
+  await expect(main.getByRole("list", { name: "Workflows" })).toBeVisible({ timeout: FIRST_PAINT_MS });
   await expect(main.getByRole("link", { name: "Build with the assistant" })).toHaveCount(0);
   await expect(main.getByRole("link", { name: "Export" })).toHaveCount(0);
   await main.getByRole("button", { name: "More actions" }).click();
@@ -255,15 +255,20 @@ test("Blank in New workflow creates the draft and opens it on Edit", async ({ pa
   await expect(page).toHaveURL(/\/workflows\/wf_[^?]+\?tab=edit$/);
 });
 
-test("each row shows its last run and links to the workflow's Runs tab", async ({ page }) => {
+test("each card shows its last run, and a click anywhere on the card opens the workflow", async ({ page }) => {
   await visit(page, "/workflows", "&mapping");
-  const table = page.locator("#main").getByRole("table", { name: "Workflows" });
-  await expect(table.getByRole("columnheader", { name: "Last run" })).toBeVisible({ timeout: FIRST_PAINT_MS });
-  const row = table.getByRole("row").filter({ has: page.getByRole("link", { name: "Lead routing", exact: true }) });
-  await expect(row.getByText("Done")).toBeVisible();
-  await row.getByRole("link", { name: /Runs of Lead routing$/ }).click();
-  await expect(page).toHaveURL(/\/workflows\/wf_[^?]+\?tab=runs$/);
-  await expect(page.getByTestId("workflow-runs")).toBeVisible({ timeout: FIRST_PAINT_MS });
+  const list = page.locator("#main").getByRole("list", { name: "Workflows" });
+  await expect(list).toBeVisible({ timeout: FIRST_PAINT_MS });
+  const card = list.getByRole("listitem").filter({ has: page.getByRole("link", { name: "Lead routing", exact: true }) });
+  await expect(card.getByText("Last run")).toBeVisible();
+  await expect(card.getByText("Done")).toBeVisible();
+  // One target: the workflow's link, stretched over the card. Its last run is text.
+  await expect(card.getByRole("link")).toHaveCount(1);
+  // A click on the card's bottom corner, on its facts and away from the name, follows the link.
+  const box = (await card.boundingBox())!;
+  await card.click({ position: { x: 8, y: box.height - 8 } });
+  await expect(page).toHaveURL(/\/workflows\/wf_/);
+  await expect(page.getByRole("heading", { level: 1, name: "Lead routing" })).toBeVisible({ timeout: FIRST_PAINT_MS });
 });
 
 test("the empty workflows list offers New workflow, and its Ask the assistant opens it on the assistant", async ({ page }) => {

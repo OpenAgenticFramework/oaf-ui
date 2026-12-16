@@ -22,7 +22,7 @@ async function openWorkflow(page: Page, gallery: string, name: string, theme: "l
   await page.goto(`/ds-gallery.html?screens&${gallery}&theme=${theme}&at=${encodeURIComponent("/workflows")}`);
   // The list's own heading: on a phone the nav is behind the menu button.
   await expect(page.getByRole("heading", { level: 1, name: "Workflows" })).toBeVisible({ timeout: FIRST_PAINT_MS });
-  // Exact: a row's Last run link is named "…: Runs of <name>" (oaf-ui#121).
+  // Exact: the workflow's own name, not another workflow's name that contains it.
   await page.locator("#main").getByRole("link", { name, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible({ timeout: FIRST_PAINT_MS });
 }

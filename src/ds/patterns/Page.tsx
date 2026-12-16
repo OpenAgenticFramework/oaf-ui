@@ -14,7 +14,9 @@ import { cn } from "../cn";
  *
  * - `form` (640): a one-screen form or step flow (account, a policy, sign-up, a new thing).
  * - `content` (760): reading and detail pages, the conversation, settings sections that are forms.
- * - `list` (1040): a collection page whose list or table is the main component (agents, runs).
+ * - `list` (1040): a collection page whose table or list is the main component (runs, people).
+ * - `grid`: no cap, the whole work area, for a collection page drawn as a `CardGrid` (agents,
+ *   workflows): its columns grow with the screen, so a wide screen shows more cards, not empty space.
  * - `full`: the whole work area, only for a view whose diagram sits beside the assistant (the builders'
  *   split views), which decision 25 leaves as it was, like the canvas pages.
  *
@@ -27,12 +29,13 @@ import { cn } from "../cn";
  */
 export const PAGE_CLASS = "grid w-full grid-cols-1 gap-4";
 
-export type PageWidth = "form" | "content" | "list" | "full";
+export type PageWidth = "form" | "content" | "list" | "grid" | "full";
 
 export const PAGE_WIDTH: Record<PageWidth, string> = {
   form: "max-w-form",
   content: "max-w-content",
   list: "max-w-list",
+  grid: "max-w-none",
   full: "max-w-none",
 };
 
