@@ -20,7 +20,7 @@
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { Rocket } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
 import { Button } from "../../ds/components/button";
@@ -69,6 +69,9 @@ export default function DraftActions({
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const [failing, setFailing] = useState<string[] | null>(null);
   const [asking, setAsking] = useState(false);
+  // The dialog is not a Radix trigger's: Cancel and Escape put focus back on the button that opened it, or
+  // keyboard-only people land on the top of the page (AGT-3).
+  const publishButton = useRef<HTMLButtonElement>(null);
   // The revision a failing-tests refusal was about: a reason given in the dialog publishes that
   // revision or nothing (a draft changed meanwhile is refused as stale, never published unseen).
   const [refusedAt, setRefusedAt] = useState<string | null>(null);
@@ -133,7 +136,7 @@ export default function DraftActions({
   return (
     <>
       {canPublish && (
-        <Button size="sm" variant={primary || !holding ? "primary" : "secondary"} onClick={ask} disabled={busy || dirty} aria-haspopup="dialog">
+        <Button ref={publishButton} size="sm" variant={primary || !holding ? "primary" : "secondary"} onClick={ask} disabled={busy || dirty} aria-haspopup="dialog">
           <Rocket aria-hidden />
           {t("agents.profile.publish")}
         </Button>
@@ -150,6 +153,8 @@ export default function DraftActions({
             setAsking(false);
             setFailing(null);
             setError(null);
+            // After Radix's own restore, which has no trigger to go back to.
+            setTimeout(() => publishButton.current?.focus(), 0);
           }}
         />
       )}

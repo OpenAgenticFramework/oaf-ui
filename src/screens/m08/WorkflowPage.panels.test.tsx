@@ -188,3 +188,22 @@ test("the workflow's secrets list follows what the saved draft names, after the 
   const again = await screen.findByRole("region", { name: "Secrets and connections it may use" });
   expect(await within(again).findByText("This workflow uses no secret or connection that you can see.")).toBeVisible();
 });
+
+test("when Run tests has reported, the workflow is read again, so the publish gate follows the test just run (test pass, WF-2)", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const ids = plantLeadRouting(fake);
+  fake.workflows.lastTests.set(ids.leads, { run_id: "run_failed1", outcome: "failed", finished_at: new Date().toISOString() });
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={ids.leads} lockRenewMs={60_000} lockPollMs={60_000} saveDelayMs={5} />);
+  await editing();
+  expect(await screen.findByTestId("publish-test-gate")).toHaveTextContent("Last test failed.");
+  await openPart(user, "Tests");
+  const reads = () => fake.requestsTo(`/v1/workflows/${ids.leads}`, "GET").length;
+  await user.click(await screen.findByRole("button", { name: "Run tests" }));
+  await waitFor(() => expect(screen.getByTestId("workflow-test-result")).toHaveTextContent("Passed"), { timeout: 8_000 });
+  const before = reads();
+  // The service records the new test a moment later: the gate follows without a reload.
+  fake.workflows.lastTests.set(ids.leads, { run_id: "run_passed2", outcome: "passed", finished_at: new Date().toISOString() });
+  await waitFor(() => expect(reads()).toBeGreaterThan(before), { timeout: 8_000 });
+  await waitFor(() => expect(screen.queryByTestId("publish-test-gate")).toBeNull(), { timeout: 8_000 });
+});

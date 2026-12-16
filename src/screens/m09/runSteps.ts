@@ -52,6 +52,20 @@ function openModelCall(events: readonly RunEvent[]): number {
 }
 
 /**
+ * When the model call that `completed` (an index into `events`) began: its own `run.llm_call.started`,
+ * the last one before it with no completion in between. A step that began when its call ended would
+ * hand the call's whole wait to the step before it ("Preparing 8 s" over a 8.4 s run whose model call
+ * took 2.3 s, "Used node_kinds.list 2.8 min" over a model call; oaf-ui test pass, AGT-1).
+ */
+function callStartedAt(events: readonly RunEvent[], completed: number): string | null {
+  for (let i = completed - 1; i >= 0; i -= 1) {
+    if (events[i].type === "run.llm_call.completed") return null;
+    if (events[i].type === "run.llm_call.started") return events[i].time;
+  }
+  return null;
+}
+
+/**
  * The answer is in while the run's own status has not caught up yet (oaf-ui#142 and #144, A9): it has
  * answered and is finishing, for about a second, and nothing before the answer is still going.
  */
@@ -81,7 +95,7 @@ export function milestonesOf(run: Run | undefined, events: readonly RunEvent[]):
       if (previous.kind === "thinking") {
         previous.count += 1;
         previous.steps.push(step);
-      } else out.push(milestone("thinking", step.id, time, { steps: [step] }));
+      } else out.push(milestone("thinking", step.id, (where ? callStartedAt(events, where.index) : null) ?? time, { steps: [step] }));
       continue;
     }
     if (step.kind === "tool") {
@@ -122,6 +136,9 @@ export function milestonesOf(run: Run | undefined, events: readonly RunEvent[]):
     const last = out.at(-1)!;
     if (last.state === "done") last.state = "current";
   }
+  // A run that is over is not on any step: a cancelled one leaves its last step as it was, with no
+  // spinner (AGT-2: "Thinking" kept turning on a Cancelled run).
+  if (over) for (const step of out) if (step.state === "current") step.state = "done";
   if (run.status === "failed" || run.status === "timed_out") out.at(-1)!.state = "failed";
   // Preparing is done as soon as anything follows it, or the run is over.
   if (out.length > 1 && out[0].state === "current") out[0].state = "done";
