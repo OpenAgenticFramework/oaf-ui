@@ -221,6 +221,59 @@ describe("session holder", () => {
     expect(fake.requestsTo("/v1/auth/refresh")).toHaveLength(1);
   });
 
+  // A 5xx while the server is being deployed says nothing about the session: it must not write the
+  // sign-out hint, or every reload after it would show sign-in over a refresh cookie that still works.
+  test("a 503 on the refresh at start keeps the hint, and the next start asks again and signs in", async () => {
+    const fake = new FakeApi();
+    expect(await newSession(fake).resume()).toBe(true);
+    expect(localStorage.getItem(SESSION_HINT_KEY)).toBe("1");
+
+    fake.failNext("POST", "/v1/auth/refresh", 503, "platform.unavailable");
+    const during = newSession(fake);
+    const notices: string[] = [];
+    during.subscribe((e) => e.notice && notices.push(e.notice));
+    expect(await during.resume()).toBe(false);
+    expect(during.state).toBe("signed_out");
+    expect(notices).toEqual([]);
+    expect(localStorage.getItem(SESSION_HINT_KEY)).toBe("1");
+
+    const after = newSession(fake);
+    expect(await after.resume()).toBe(true);
+    expect(after.state).toBe("signed_in");
+    expect(fake.requestsTo("/v1/auth/refresh")).toHaveLength(3);
+  });
+
+  test("a browser with no hint that meets a 503 stays without one, so it asks again", async () => {
+    const fake = new FakeApi();
+    fake.failNext("POST", "/v1/auth/refresh", 502, "platform.unavailable");
+    expect(await newSession(fake).resume()).toBe(false);
+    expect(localStorage.getItem(SESSION_HINT_KEY)).toBeNull();
+    expect(await newSession(fake).resume()).toBe(true);
+  });
+
+  test("a 503 on the refresh behind an expired token keeps the session, reports unreachable, and recovers", async () => {
+    const fake = new FakeApi();
+    const session = await signIn(fake);
+    const notices: string[] = [];
+    session.subscribe((e) => e.notice && notices.push(e.notice));
+    const client = createApiClient(fake.baseUrl, session);
+    fake.expireToken();
+    fake.failNext("POST", "/v1/auth/refresh", 503, "platform.unavailable");
+    await expect(client.GET("/v1/me")).rejects.toMatchObject({ name: "NetworkUnreachableError" });
+    expect(session.state).toBe("signed_in");
+    expect(notices).toEqual([]);
+    expect(localStorage.getItem(SESSION_HINT_KEY)).toBe("1");
+
+    const { response } = await client.GET("/v1/me");
+    expect(response.ok).toBe(true);
+  });
+
+  test("a 401 on the refresh still ends the session and writes the hint", async () => {
+    const fake = new FakeApi({ signedIn: false });
+    expect(await newSession(fake).resume()).toBe(false);
+    expect(localStorage.getItem(SESSION_HINT_KEY)).toBe("0");
+  });
+
   test("a browser with no hint asks once, so a session from before the hint is not lost", async () => {
     const fake = new FakeApi();
     expect(localStorage.getItem(SESSION_HINT_KEY)).toBeNull();

@@ -10,7 +10,8 @@
  *   (anything pending is saved first). A workflow never published has only Draft; whoever may not edit it, only
  *   the published version. The form's frame and its "To: …" say which.
  * - **One form**, the trigger's: on the published version, **Start as** picks which trigger starts it (the
- *   entry one first, `entryTrigger`); a start that takes input (manual, api, called by a workflow) asks its
+ *   entry one first, `entryTrigger`; of the starts that take input only the entry, because `startRun`
+ *   names no node); a start that takes input (manual, api, called by a workflow) asks its
  *   `input_schema`'s fields and runs with `startRun`; a schedule or a feed fires its trigger once with what it
  *   gives by itself (`testTrigger` with no body); a webhook sends the JSON written here. On the draft the service
  *   starts it as its entry trigger (`startWorkflowTestRun`), with the fields given, or a sample of its own.
@@ -209,8 +210,13 @@ export function RunTab(props: RunTabProps) {
   const triggersOf = (g: WorkflowGraph | null) => (g?.nodes ?? []).filter((n) => n.kind.slug.startsWith("trigger."));
   const entry = startGraph ? entryTrigger(startGraph) : undefined;
   const [startAs, setStartAs] = useState<string | null>(null);
+  // What the published version can start as: its entry trigger, and the ones that start through their own
+  // trigger (a schedule, a feed, a webhook). A manual, API or workflow trigger that is not the entry is not
+  // offered: `startRun` (POST /v1/runs) names no node, so it always runs the entry with the input it is
+  // given, and that input would be written for another trigger's schema.
+  const startChoices = target === "published" ? triggersOf(liveGraph).filter((n) => startMode(n) !== "form" || n.id === entry?.id) : [];
   // The draft always starts as its entry trigger (the service picks it); the published one as chosen.
-  const node: WorkflowNode | undefined = target === "published" ? (triggersOf(startGraph).find((n) => n.id === startAs) ?? entry) : entry;
+  const node: WorkflowNode | undefined = target === "published" ? (startChoices.find((n) => n.id === startAs) ?? entry) : entry;
   const mode: StartMode | null = node ? startMode(node) : null;
   const viaTrigger = target === "published" && (mode === "fire" || mode === "payload");
   const triggers = useQuery({ ...workflowTriggersQuery(client, workflow.id), enabled: live && viaTrigger && actions.has("trigger.read") });
@@ -349,7 +355,6 @@ export function RunTab(props: RunTabProps) {
   const date = new Intl.DateTimeFormat(i18n.language, { timeStyle: "short" });
   const targetLabel = (x: RunTarget) => (x === "published" ? t("workflowCanvas.run.target_published", { version: workflow.published_version ?? "" }) : t("workflowCanvas.run.target_draft"));
   const failedReason = error?.error.code === "workflow.trigger_sample_failed" ? error.error.details?.reason : undefined;
-  const startChoices = target === "published" ? triggersOf(liveGraph) : [];
   const kindName = (n: WorkflowNode) => {
     const kind = kindOf(index, n);
     return kind ? t(kind.label_key) : n.kind.slug;

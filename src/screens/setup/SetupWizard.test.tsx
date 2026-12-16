@@ -54,6 +54,11 @@ test("a wizard opened without the setup link says so instead of showing a form",
 
   expect(await screen.findByRole("heading", { name: "Open the setup link" })).toBeVisible();
   expect(screen.getByText("oaf-admin setup-link")).toBeVisible();
+  // A long command scrolls sideways in a narrow pane: a keyboard reaches it, and it has a name.
+  const command = screen.getByRole("group", { name: en.setup.link_missing.command_label });
+  expect(command.tagName).toBe("PRE");
+  expect(command).toHaveAttribute("tabindex", "0");
+  expect(command).toHaveTextContent("oaf-admin setup-link");
   expect(screen.queryByLabelText("Your name")).toBeNull();
 });
 

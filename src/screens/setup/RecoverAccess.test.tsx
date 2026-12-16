@@ -95,6 +95,10 @@ test("the email field says whose email to use, and a wrong one says the link is 
 
   expect(await screen.findByRole("alert")).toHaveTextContent(en.setup.recovery.wrong_email);
   expect(screen.getByText("oaf-admin setup-link")).toBeVisible();
+  // A long command scrolls sideways in a narrow pane: a keyboard reaches it, and it has a name.
+  const command = screen.getByRole("group", { name: en.setup.link_missing.command_label });
+  expect(command.tagName).toBe("PRE");
+  expect(command).toHaveAttribute("tabindex", "0");
   expect(screen.queryByLabelText("New password")).toBeNull();
 });
 
