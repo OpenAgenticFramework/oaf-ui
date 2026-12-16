@@ -334,7 +334,8 @@ describe("session holder", () => {
     let refused = 0;
     let deliverLate!: () => void;
     const late = new Promise<void>((resolve) => (deliverLate = resolve));
-    const fetch = async (req: Request) => {
+    const fetch: typeof globalThis.fetch = async (input, init) => {
+      const req = new Request(input, init);
       const path = new URL(req.url).pathname;
       if (req.method === "GET" && path === "/v1/tenant" && !steppedUp) {
         refused += 1;
