@@ -51,6 +51,8 @@ test("publish on the agent page opens one step with the changes since the live v
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(fake.requestsTo(`/v1/agents/${agent.id}/publish`, "POST")).toHaveLength(0);
   expect(agent.current_version).toBe(1);
+  // Focus goes back to the Publish that opened the step, not to the top of the page (test pass, AGT-3).
+  await waitFor(() => expect(screen.getByRole("button", { name: "Publish" })).toHaveFocus());
 
   // Confirmed once: one publish, no second dialog.
   await user.click(screen.getByRole("button", { name: "Publish" }));
