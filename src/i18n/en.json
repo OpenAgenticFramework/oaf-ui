@@ -1697,7 +1697,10 @@
     "failure": {
       "at_step": "It failed at step {name}.",
       "step_failed": "A step of this run failed.",
-      "fix_then_again": "Change what it says, then run it again."
+      "fix_then_again": "Change what it says, then run it again.",
+      "reason": {
+        "agent_not_pinned": "This step's agent is not published. Publish it, then run again."
+      }
     }
   },
   "operator": {

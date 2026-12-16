@@ -1697,7 +1697,10 @@
     "failure": {
       "at_step": "Falló en el paso {name}.",
       "step_failed": "Falló un paso de esta ejecución.",
-      "fix_then_again": "Cambia lo que indica y vuelve a ejecutarla."
+      "fix_then_again": "Cambia lo que indica y vuelve a ejecutarla.",
+      "reason": {
+        "agent_not_pinned": "El agente de este paso no está publicado. Publícalo y vuelve a ejecutar."
+      }
     }
   },
   "operator": {

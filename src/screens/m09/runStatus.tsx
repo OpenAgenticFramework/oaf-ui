@@ -79,13 +79,45 @@ export function failureOf(run: Run, events: readonly { type: string; payload?: u
   if (run.status === "failed" && GENERIC_REASONS.has(code) && failureCause(events as RunEvent[])?.text) {
     return { error: { code: STEP_FAILED, message: code, message_key: "runs.failure.step_failed", details: failedDetails(events), request_id: run.id } };
   }
-  return { error: { code, message: code, message_key: `errors.${code}`, details: failedDetails(events), request_id: run.id } };
+  return { error: { code, message: code, message_key: reasonKey(code), details: failedDetails(events), request_id: run.id } };
+}
+
+/**
+ * The catalogue key for a failure code. An API error code names its module (`run.not_found`, under
+ * `errors.*`); a run's `status_reason` is the orchestrator's bare word (`agent_not_pinned`,
+ * `box_exited`), whose words, where the UI has them, are the run page's own (`runs.failure.reason.*`;
+ * oaf-ui#144, A3). A code with no words reads "Something went wrong." as before.
+ */
+export function reasonKey(code: string): string {
+  return code.includes(".") ? `errors.${code}` : `runs.failure.reason.${code}`;
 }
 
 /** The failure code `failureOf` gives a run whose failed step said why: its words are the cause's. */
 export const STEP_FAILED = "run.step_failed";
 /** `status_reason`s that say how a run ended, not why. */
 const GENERIC_REASONS = new Set(["step_failed", "run.failed"]);
+
+/**
+ * The run's own words for a failure, when they say what to do: the banner's next step in place of "Try
+ * again. If it keeps failing, tell whoever runs OAF" (oaf-ui#144, A3).
+ *
+ * - `step`: `failureOf` read a generic reason through the failed step (`STEP_FAILED`); its title is "A
+ *   step of this run failed." and the words follow it.
+ * - `reason`: the run's `status_reason` is the failed step's own error code (`agent_not_pinned`: the
+ *   step's agent has no published version). The code names the cause in the title (`errors.<code>`);
+ *   the step's words say what to change, so nobody is sent to whoever runs OAF over it.
+ *
+ * `null` for any other failure (a box that stopped, a limit): its words, if any, stay the cause under
+ * the generic next step.
+ */
+export function ownWordsOf(failure: ApiErrorBody | null, events: readonly RunEvent[]): { text: string; from: "step" | "reason" } | null {
+  if (!failure) return null;
+  const cause = failureCause(events);
+  if (!cause?.text) return null;
+  if (failure.error.code === STEP_FAILED) return { text: cause.text, from: "step" };
+  if (cause.code !== null && cause.code === failure.error.code) return { text: cause.text, from: "reason" };
+  return null;
+}
 
 /**
  * The `details` the run's `run.run.failed` event carries, written only when there are any: a run
