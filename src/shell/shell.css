@@ -14,6 +14,14 @@
   padding-inline-start: var(--oaf-shell-offset);
   min-height: var(--oaf-size-control-md);
 }
+/* On a phone the header's action has a row of its own (page.css): it gives back that room and starts at the page's edge. */
+@media (max-width: 599px) {
+  .oaf-shell:is([data-shell="overlay"], [data-shell="immersive"]) .oaf-shell-main > [data-page]:first-child > [data-page-header]:first-child > :nth-child(2),
+  .oaf-shell:is([data-shell="overlay"], [data-shell="immersive"]) .oaf-shell-main > [data-page]:first-child > :first-child [data-page-header] > :nth-child(2) {
+    flex: 0 0 calc(100% + var(--oaf-shell-offset));
+    margin-inline-start: calc(-1 * var(--oaf-shell-offset));
+  }
+}
 .oaf-shell:is([data-shell="overlay"], [data-shell="immersive"]) .oaf-shell-main:not(:has(> [data-page]:first-child)) {
   padding-block-start: calc(var(--oaf-shell-ribbon-top) + var(--oaf-size-control-md) + var(--oaf-space-stack-md));
 }

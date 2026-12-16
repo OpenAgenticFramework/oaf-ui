@@ -80,6 +80,25 @@ test("a long run id wraps inside its heading on a phone", async ({ page }) => {
   expect(menu.x + menu.width).toBeLessThanOrEqual(box.x);
 });
 
+test("on a phone a page header's actions take their own row, from the page's left edge", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await visit(page, "/agents");
+  const m = await page.locator("#main > [data-page]").evaluate((pg) => {
+    const header = pg.querySelector("[data-page-header]")!;
+    const box = (el: Element) => el.getBoundingClientRect();
+    const actions = header.children[1];
+    const buttons = [...actions.querySelectorAll("a, button")].map(box);
+    return { page: box(pg), title: box(header.querySelector("h1")!), actions: box(actions), buttons };
+  });
+  expect(m.buttons.length).toBeGreaterThan(0);
+  // Below the title, not beside it, at the page's edge (not after the menu button's room), within the page.
+  expect(m.actions.top).toBeGreaterThanOrEqual(m.title.bottom);
+  expect(Math.round(m.actions.left)).toBe(Math.round(m.page.left));
+  expect(m.actions.right).toBeLessThanOrEqual(m.page.right + 1);
+  // Agents' actions fit on one row there.
+  for (const b of m.buttons) expect(Math.round(b.top)).toBe(Math.round(m.buttons[0].top));
+});
+
 test("a list table is a column of cards on a phone: every cell on screen, the status beside the title", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   for (const [path, seed, table] of [

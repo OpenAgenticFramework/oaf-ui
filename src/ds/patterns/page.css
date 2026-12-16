@@ -19,3 +19,12 @@
 [data-page][data-width="form"] { --oaf-page-max: var(--oaf-layout-form); }
 [data-page][data-width="list"] { --oaf-page-max: var(--oaf-layout-list); }
 [data-page]:is([data-width="grid"], [data-width="full"]) { max-width: none; }
+
+/*
+ * A page's header (`PageHeader`): on a phone its action (the element after the title's group) takes a row of its
+ * own under the title instead of wrapping beside it, as the mockups' `.oaf-page-header__actions`.
+ */
+@media (max-width: 599px) {
+  [data-page-header] > :nth-child(2) { flex-basis: 100%; }
+}
+
