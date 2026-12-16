@@ -15,7 +15,7 @@ import { useTranslation } from "react-i18next";
 import { isRunOver, type Run, type RunEvent } from "../../api/runs";
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { useT } from "../../i18n";
-import { closedToolStarts, eventDetail, eventKey, quotableCode, toolRowOf } from "./events";
+import { closedToolStarts, detailText, eventDetail, eventKey, quotableCode, toolRowOf } from "./events";
 
 export function RawTimeline({ run, events, error }: { run: Run | undefined; events: readonly RunEvent[]; error: boolean }) {
   const t = useT();
@@ -68,7 +68,7 @@ export function RawTimeline({ run, events, error }: { run: Run | undefined; even
                   ))}
               </>
             )}
-            {detail && <span className="text-sm text-fg-muted">{detail.kind === "code" && i18n.exists(`errors.${detail.value}`) ? t(`errors.${detail.value}`) : detail.value}</span>}
+            {detail && <span className="text-sm text-fg-muted">{detailText(detail, t, (key) => i18n.exists(key))}</span>}
           </li>
         );
       })}

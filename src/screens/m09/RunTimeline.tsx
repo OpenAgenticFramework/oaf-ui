@@ -12,7 +12,7 @@ import { useTranslation } from "react-i18next";
 import type { RunEvent } from "../../api/runs";
 import { Button } from "../../ds/components/button";
 import { useT } from "../../i18n";
-import { eventDetail, eventKey } from "./events";
+import { detailText, eventDetail, eventKey } from "./events";
 import type { WorkflowRunModel } from "./workflowRun";
 
 function nodeOf(event: RunEvent, model: WorkflowRunModel): string | null {
@@ -50,7 +50,7 @@ export function RunTimeline({ events, model, onOpenNode }: { events: readonly Ru
                 {/* A log line, or the reason a box stopped, as it came; a code through the catalogue. */}
                 {detail && (
                   <span data-testid="timeline-detail" className="text-sm break-all whitespace-pre-wrap text-fg-muted">
-                    {detail.kind === "code" && i18n.exists(`errors.${detail.value}`) ? t(`errors.${detail.value}`) : detail.value}
+                    {detailText(detail, t, (key) => i18n.exists(key))}
                   </span>
                 )}
               </li>

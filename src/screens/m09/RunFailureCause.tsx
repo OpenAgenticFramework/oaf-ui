@@ -16,7 +16,7 @@ import { useTranslation } from "react-i18next";
 import type { RunEvent } from "../../api/runs";
 import { useT } from "../../i18n";
 import { failureCause } from "./failureCause";
-import { reasonKey } from "./runStatus";
+import { reasonKey } from "./events";
 
 export default function RunFailureCause({ events, part, titleCode }: { events: readonly RunEvent[]; part: "words" | "where"; /** The banner's own code: its words are the title already. */ titleCode?: string }) {
   const t = useT();

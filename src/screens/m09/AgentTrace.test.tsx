@@ -260,3 +260,37 @@ test("a tool call the run ended under reads Stopped, not Running (oaf-ui#144, N2
   // The step it stopped at still says so; the run's failure is the banner's to tell.
   expect(within(list).getAllByTestId("run-step").at(-1)).toHaveAttribute("data-state", "failed");
 });
+
+test("a run whose box stopped counts its usage from its model calls and words its timeline (oaf-ui#144, N3)", async () => {
+  const fake = new FakeApi();
+  const agent = seed(fake);
+  // The real run: two model calls with their usage, no `run.engine.finished`, the box stopped with exit 70.
+  const runId = fake.plantTraceRun({
+    agentId: agent.id,
+    status: "failed",
+    steps: [
+      { type: "run.run.generation_assigned", payload: { reason: "created", source: "frozen", release_generation: "sha256:6182" } },
+      { type: "run.llm_call.completed", payload: { provider: "prv_1", requested_model: "model-1", usage: { input_tokens: 1002, output_tokens: 78 } } },
+      { type: "run.llm_call.completed", payload: { provider: "prv_1", requested_model: "model-1", usage: { input_tokens: 26809, cached_tokens: 768, output_tokens: 8601 } } },
+      { type: "run.box.exited", payload: { reason: "exit_70" } },
+    ],
+  });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await openRunDetails();
+  expect(await screen.findByTestId("run-usage-own")).toHaveTextContent("27811 tokens in, 8679 out, counted from its model calls");
+  const timeline = screen.getByRole("list", { name: "Full timeline" });
+  expect(timeline).toHaveTextContent("The platform release for this run was set");
+  expect(timeline).not.toHaveTextContent("run.run.generation_assigned");
+  expect(timeline).toHaveTextContent("The run's workspace stopped");
+  expect(timeline).toHaveTextContent("exit code 70");
+  expect(timeline).not.toHaveTextContent("exit_70");
+});
+
+test("an ended run that reported no usage says so, not 'yet' (oaf-ui#144, N3)", async () => {
+  const fake = new FakeApi();
+  const agent = seed(fake);
+  const runId = fake.plantTraceRun({ agentId: agent.id, status: "failed", steps: [{ type: "run.box.exited", payload: { reason: "exit_70" } }] });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await openRunDetails();
+  expect(await screen.findByTestId("run-usage-own")).toHaveTextContent(/^Not reported$/);
+});

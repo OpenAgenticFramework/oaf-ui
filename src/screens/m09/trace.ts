@@ -212,6 +212,27 @@ export function runTokensOf(events: readonly RunEvent[]): Tokens | null {
   return finished ? tokensOf(payloadOf(finished).usage) : null;
 }
 
+/**
+ * This run's token usage and where it was read: the engine's own total (`run.engine.finished`), else
+ * the sum of its model calls' (`run.llm_call.completed`'s `usage`) when the engine never finished, as
+ * when its box stopped (oaf-ui#144, N3: "Not reported yet" under steps that showed their tokens).
+ * `null` when neither said anything.
+ */
+export function usageOf(events: readonly RunEvent[]): { tokens: Tokens; from: "engine" | "calls" } | null {
+  const engine = runTokensOf(events);
+  if (engine !== null) return { tokens: engine, from: "engine" };
+  const sum = { input: 0, output: 0, cached: 0 };
+  let counted = 0;
+  for (const event of events) {
+    if (event.type !== "run.llm_call.completed") continue;
+    const tokens = tokensOf(payloadOf(event).usage);
+    if (tokens === null || tokens === "unknown") continue;
+    addTokens(sum, tokens);
+    counted += 1;
+  }
+  return counted > 0 ? { tokens: sum, from: "calls" } : null;
+}
+
 /** The engine and the model it started with (`run.engine.started`). */
 export function engineOf(events: readonly RunEvent[]): { engine: string | null; version: string | null; model: string | null } | null {
   const started = events.find((e) => e.type === "run.engine.started");

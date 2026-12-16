@@ -1410,7 +1410,9 @@
       "box_lost": "The run's workspace was lost",
       "llm_call_started": "A model call started",
       "step_waiting": "Waiting for another run",
-      "box_exited": "The run's workspace stopped"
+      "box_exited": "The run's workspace stopped",
+      "run_generation_assigned": "The platform release for this run was set",
+      "exit_code": "exit code {code}"
     },
     "list": {
       "title": "Runs",
@@ -1620,7 +1622,9 @@
       "child_hidden": "A step you can't open",
       "usage_still_running": "({count} still running, updating)",
       "tool_stopped": "Stopped",
-      "tool_stopped_note": "The run ended before this call finished."
+      "tool_stopped_note": "The run ended before this call finished.",
+      "tokens_from_calls": "{input} tokens in, {output} out, counted from its model calls",
+      "usage_none": "Not reported"
     },
     "workflow": {
       "title": "Steps",

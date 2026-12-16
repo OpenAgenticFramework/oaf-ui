@@ -8,6 +8,7 @@
 import { CheckCircle2, Clock, Hand, LoaderCircle, OctagonX, TimerOff, XCircle, type LucideIcon } from "lucide-react";
 import type { ApiErrorBody } from "../../api/errors";
 import type { Run, RunEvent, RunStatus } from "../../api/runs";
+import { reasonKey } from "./events";
 import { failureCause } from "./failureCause";
 import { StatusBadge, type RunNodeState } from "../../ds/patterns/StatusBadge";
 import { useT } from "../../i18n";
@@ -80,16 +81,6 @@ export function failureOf(run: Run, events: readonly { type: string; payload?: u
     return { error: { code: STEP_FAILED, message: code, message_key: "runs.failure.step_failed", details: failedDetails(events), request_id: run.id } };
   }
   return { error: { code, message: code, message_key: reasonKey(code), details: failedDetails(events), request_id: run.id } };
-}
-
-/**
- * The catalogue key for a failure code. An API error code names its module (`run.not_found`, under
- * `errors.*`); a run's `status_reason` is the orchestrator's bare word (`agent_not_pinned`,
- * `box_exited`), whose words, where the UI has them, are the run page's own (`runs.failure.reason.*`;
- * oaf-ui#144, A3). A code with no words reads "Something went wrong." as before.
- */
-export function reasonKey(code: string): string {
-  return code.includes(".") ? `errors.${code}` : `runs.failure.reason.${code}`;
 }
 
 /** The failure code `failureOf` gives a run whose failed step said why: its words are the cause's. */
