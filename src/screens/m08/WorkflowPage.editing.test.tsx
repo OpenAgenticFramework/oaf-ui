@@ -362,3 +362,27 @@ test("the list view starts off, viewing and editing, and a step opens from the d
   await user.click(within(list).getByRole("button", { name: "Open step notify" }));
   expect(within(screen.getByTestId("node-panel")).getByRole("heading", { name: /^notify / })).toBeVisible();
 });
+
+test("Enter on a focused step or connection of the diagram opens it, and focus goes into the panel (test pass, WF-3)", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  seed(fake);
+  const wf = fake.workflows.draft("Intake", sample);
+  fake.workflows.publishAsSomebody(wf.id);
+  const { container } = await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await heading("Intake");
+  await user.click(screen.getByRole("tab", { name: "Edit" }));
+  await editing();
+  await waitFor(() => expect(container.querySelector('.react-flow__node[data-id="start"]')).not.toBeNull());
+  const start = container.querySelector<HTMLElement>('.react-flow__node[data-id="start"]')!;
+  start.focus();
+  await user.keyboard("{Enter}");
+  const panel = await screen.findByTestId("edit-step");
+  expect(await within(panel).findByRole("heading", { name: /^start / })).toBeVisible();
+  await waitFor(() => expect(panel.contains(document.activeElement)).toBe(true));
+  // A connection opens the same way, and Space is as good as Enter.
+  const edge = container.querySelector<HTMLElement>("g.react-flow__edge")!;
+  edge.focus();
+  await user.keyboard(" ");
+  expect(await screen.findByTestId("mapping-panel")).toBeVisible();
+});

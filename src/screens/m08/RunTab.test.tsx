@@ -296,3 +296,28 @@ test("while a new test of the draft runs from Run, the head says Testing, not La
   await waitFor(() => expect(screen.getByTestId("publish-test-gate")).toHaveTextContent("Testing the draft…"), { timeout: 5_000 });
   expect(screen.getByTestId("publish-test-gate")).not.toHaveTextContent("Last test failed.");
 });
+
+test("when a test of the draft ends before the service has recorded it, the head reads again until it has, not Last test failed about the one before (test pass, WF-1)", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const wf = draft(fake, "trigger.manual", TOPIC);
+  fake.workflows.lastTests.set(wf.id, { run_id: "run_failed1", outcome: "failed", finished_at: new Date().toISOString() });
+  fake.holdRuns = true;
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await editing();
+  await screen.findByTestId("publish-test-gate", {}, { timeout: 5_000 });
+  await toRun(user);
+  const f = await form();
+  await user.type(within(f).getByLabelText(/Topic/), "Spanish");
+  await user.click(within(f).getByRole("button", { name: "Run" }));
+  await screen.findByTestId("live-run");
+  // The run ends and the workflow is read: the service has not recorded the new test yet, so it still says "failed".
+  const reads = () => fake.requestsTo(`/v1/workflows/${wf.id}`, "GET").length;
+  const before = reads();
+  fake.holdRuns = false;
+  await waitFor(() => expect(reads()).toBeGreaterThan(before), { timeout: 5_000 });
+  expect(screen.getByTestId("publish-test-gate")).toHaveTextContent("Last test failed.");
+  // Recorded a moment later: the head reads again and drops the gate, with no reload.
+  fake.workflows.lastTests.set(wf.id, { run_id: "run_passed2", outcome: "passed", finished_at: new Date().toISOString() });
+  await waitFor(() => expect(screen.queryByTestId("publish-test-gate")).toBeNull(), { timeout: 8_000 });
+});

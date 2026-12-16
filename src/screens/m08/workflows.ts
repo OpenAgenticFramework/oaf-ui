@@ -47,6 +47,8 @@ export function testGateOf(workflow: Workflow): { reason: "last_test_failed" | "
   if (last === null) return { reason: "no_passing_test" };
   return last.outcome === "passed" ? null : { reason: "last_test_failed", runId: last.run_id };
 }
+/** Waits, from the end of a test run, before the workflow is read again for the test the service recorded. */
+export const TEST_REREAD_MS = [500, 1500, 3500, 7500];
 export type WorkflowSummary = components["schemas"]["WorkflowSummary"];
 export type WorkflowVersionSummary = components["schemas"]["WorkflowVersionSummary"];
 type ApiGraph = components["schemas"]["WorkflowGraph"];
