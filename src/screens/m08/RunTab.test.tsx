@@ -229,3 +229,28 @@ test("the canvas marks a run's path: done steps, the one it is on, and what it n
   const over = traceStates(graph, { run: { status: "failed" } as never, events });
   expect(over).toEqual({ start: "done", notify: "skipped" });
 });
+
+test("a reload keeps the runs started here, without their input in storage (oaf-ui#142, A12)", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const wf = published(fake, "trigger.manual", TOPIC);
+  const first = await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  const f = await form();
+  await user.type(within(f).getByLabelText(/Topic/), "Spanish");
+  await user.click(within(f).getByRole("button", { name: "Run" }));
+  const card = await screen.findByTestId("live-run");
+  const runId = card.getAttribute("data-run-id")!;
+  // What is kept finds the run again; what it was given is the run's to say, not the tab's storage.
+  const stored = Object.keys(sessionStorage).map((k) => sessionStorage.getItem(k) ?? "").find((v) => v.includes(runId))!;
+  expect(stored).toBeTruthy();
+  expect(stored).not.toContain("Spanish");
+
+  // The reload: the page mounts again in the same tab.
+  first.unmount();
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  const again = await screen.findByTestId("live-run", {}, { timeout: 5_000 });
+  expect(again).toHaveAttribute("data-run-id", runId);
+  expect(screen.queryByText(/No runs from here yet/)).toBeNull();
+  // Its input comes back from the run itself.
+  expect(await screen.findAllByText("topic: Spanish", {}, { timeout: 5_000 })).not.toHaveLength(0);
+});
