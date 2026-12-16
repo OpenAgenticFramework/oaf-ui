@@ -77,16 +77,18 @@ export default function ConnectionPage({ connectionId }: { connectionId: string 
   });
 
   const back = (
-    <Link href={SERVICES_PATH} className="inline-flex w-fit items-center gap-1.5 text-sm text-accent underline-offset-4 hover:underline">
-      <ArrowLeft aria-hidden className="size-4" />
+    <Link href={SERVICES_PATH} className="inline-flex w-fit items-center gap-inline-xs text-sm text-fg-muted underline-offset-4 hover:text-fg hover:underline">
+      <ArrowLeft aria-hidden className="size-icon-sm" />
       {t("connection_page.back")}
     </Link>
   );
   if (connectionId === null || loaded.isError) {
     return (
       <Page width="content">
-        {back}
-        <PageHeader title={t("connection_page.not_found_title")} />
+        <div className="grid gap-stack-xs">
+          {back}
+          <PageHeader title={t("connection_page.not_found_title")} />
+        </div>
         {loaded.isError ? <ApiErrorBanner error={asErrorBody(loaded.error)} onRetry={() => void loaded.refetch()} /> : <p className="text-sm text-fg-muted">{t("connection_page.not_found_body")}</p>}
       </Page>
     );
@@ -206,8 +208,10 @@ function Loaded({ connection, back, onGone }: { connection: Connection; back: Re
   const renewLabel = t(oauth ? "connections.detail.reconnect" : "connections.detail.replace_key");
   return (
     <Page width="content" className="gap-6">
-      {back}
-      <div className="grid gap-2">
+      {/* The page's head is one group: the way back, the name and its kind (the meta line, as on the
+          connections list), so the shell keeps it beside its menu button on a phone. */}
+      <div className="grid gap-stack-xs">
+        {back}
         <PageHeader
           title={connection.name}
           action={
