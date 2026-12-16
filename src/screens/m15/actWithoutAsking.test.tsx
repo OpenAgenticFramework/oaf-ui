@@ -27,11 +27,13 @@ function fakeWith(on: boolean, role: FakeApi["me"]["role"] = "owner"): FakeApi {
 
 test("the banner is not shown while the setting is off", async () => {
   const fake = fakeWith(false);
-  await renderSignedIn(fake, () => <ActWithoutAskingBanner />);
+  const off = await renderSignedIn(fake, () => <ActWithoutAskingBanner />);
   // The read must have answered, or "not shown" would only mean "not loaded yet".
   await waitFor(() => expect(fake.requestsTo("/v1/assistant/settings", "GET").length).toBeGreaterThan(0));
   await waitFor(() => expect(screen.queryByTestId("yolo-banner")).toBeNull());
-  // Positive control: the same render with the setting on does show it.
+  // Positive control: the same render with the setting on does show it. The first render goes first: left
+  // mounted, it shares the cache and shows the banner too, and the control would find two.
+  off.unmount();
   fake.assistantSettings = { act_without_asking: true, changed_by: "usr_admin", changed_at: "2026-11-27T09:00:00.000Z" };
   await renderSignedIn(fake, () => <ActWithoutAskingBanner />);
   expect(await screen.findByTestId("yolo-banner")).toBeVisible();

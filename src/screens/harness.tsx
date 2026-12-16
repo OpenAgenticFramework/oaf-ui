@@ -9,6 +9,7 @@ import { Providers } from "../App";
 import { FakeApi } from "../api/fake";
 import { createQueryClient } from "../api/react";
 import { SessionHolder } from "../api/session";
+import { settleLazyLoads, takePending, turn } from "../testing/lazyLoads";
 
 /** The query client the providers for `fake` were given, so a test can act as the shell does. */
 const clients = new WeakMap<FakeApi, QueryClient>();
@@ -61,6 +62,32 @@ function Mounted({ fake, session, children }: { fake: FakeApi; session: SessionH
   );
 }
 
+/** Rounds of the wait below before it gives up on a screen that never goes quiet (one that polls). */
+const SETTLE_ROUNDS = 20;
+
+/** Whether a read that is not a poll is in flight: a poll is always about to start again, so it is never "done". */
+function reading(client: QueryClient): boolean {
+  return client.getQueryCache().findAll({ fetchStatus: "fetching" }).some((q) => !q.observers.some((o) => o.options.refetchInterval));
+}
+
+/**
+ * Waits until the screen has what its first reads ask for: no lazy module is loading and no read is
+ * in flight, for two turns in a row. Modules the screen asks for only once a read has answered (its
+ * tabs, say) are the reason: they start after the first wait would have begun.
+ *
+ * Under a loaded runner a screen's cold start takes more than the second a `waitFor` gives, so the
+ * first assertion failed on a screen that was only slow. Waiting here moves that cost out of the
+ * assertions and counts it in work done rather than time. A screen that polls is never idle for long,
+ * so the wait is bounded by rounds, and then hands over as it would have before.
+ */
+export async function settleScreen(client: QueryClient): Promise<void> {
+  for (let round = 0, quiet = 0; round < SETTLE_ROUNDS && quiet < 2; round++) {
+    await settleLazyLoads();
+    await turn();
+    quiet = takePending().length === 0 && !reading(client) ? quiet + 1 : 0;
+  }
+}
+
 /** The same, with the session resumed from the refresh cookie first (a signed-in screen). */
 export async function renderSignedIn(fake: FakeApi, ui: (session: SessionHolder) => ReactNode) {
   const session = newSession(fake);
@@ -72,5 +99,6 @@ export async function renderSignedIn(fake: FakeApi, ui: (session: SessionHolder)
       </Mounted>
     </StrictMode>,
   );
+  await settleScreen(queryClientOf(fake));
   return { session, ...result };
 }
