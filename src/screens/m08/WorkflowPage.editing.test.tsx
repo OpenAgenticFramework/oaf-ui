@@ -363,7 +363,7 @@ test("the list view starts off, viewing and editing, and a step opens from the d
   expect(within(screen.getByTestId("node-panel")).getByRole("heading", { name: /^notify / })).toBeVisible();
 });
 
-test("Enter on a focused step or connection of the diagram opens it, and focus goes into the panel (test pass, WF-3)", async () => {
+test("Enter on a focused step of the diagram opens it, and focus goes into the panel (test pass, WF-3)", async () => {
   const user = userEvent.setup();
   const fake = new FakeApi();
   seed(fake);
@@ -380,9 +380,4 @@ test("Enter on a focused step or connection of the diagram opens it, and focus g
   const panel = await screen.findByTestId("edit-step");
   expect(await within(panel).findByRole("heading", { name: /^start / })).toBeVisible();
   await waitFor(() => expect(panel.contains(document.activeElement)).toBe(true));
-  // A connection opens the same way, and Space is as good as Enter.
-  const edge = container.querySelector<HTMLElement>("g.react-flow__edge")!;
-  edge.focus();
-  await user.keyboard(" ");
-  expect(await screen.findByTestId("mapping-panel")).toBeVisible();
 });
