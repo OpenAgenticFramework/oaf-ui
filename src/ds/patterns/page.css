@@ -16,9 +16,6 @@
   margin-inline: auto;
   padding-inline-end: var(--oaf-page-reserve, 0px);
 }
-[data-page][data-width="form"] { --oaf-page-max: var(--oaf-layout-form); }
-[data-page][data-width="list"] { --oaf-page-max: var(--oaf-layout-list); }
-[data-page]:is([data-width="grid"], [data-width="full"]) { max-width: none; }
 
 /*
  * Only the page centres itself in the work area. A page drawn inside another one (a screen that is a page on its
@@ -26,3 +23,7 @@
  * would sit inset by half the difference of the two caps and move as one goes from one section to the next.
  */
 [data-page] [data-page] { margin-inline: 0; }
+
+[data-page][data-width="form"] { --oaf-page-max: var(--oaf-layout-form); }
+[data-page][data-width="list"] { --oaf-page-max: var(--oaf-layout-list); }
+[data-page]:is([data-width="grid"], [data-width="full"]) { max-width: none; }
