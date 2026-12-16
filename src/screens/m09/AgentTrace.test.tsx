@@ -232,3 +232,31 @@ test("the_tree_total_keeps_refreshing_while_a_child_runs", async () => {
   expect(reads()).toBe(settledAt);
 });
 
+
+test("a tool call the run ended under reads Stopped, not Running (oaf-ui#144, N2)", async () => {
+  const fake = new FakeApi();
+  const agent = seed(fake);
+  // The real run of the second login pass: the box stopped (exit 70) while its second fetch was out.
+  const runId = fake.plantTraceRun({
+    agentId: agent.id,
+    status: "failed",
+    steps: [
+      { type: "run.tool_call.started", payload: { tool_id: "web.fetch", schema_version: 1, input: { url: "https://example.test/a" } } },
+      { type: "run.tool_call.completed", payload: { tool_id: "web.fetch", schema_version: 1, output: { text: "a" } } },
+      { type: "run.llm_call.completed", payload: { provider: "prv_1", requested_model: "model-1", usage: { input_tokens: 10, output_tokens: 2 } } },
+      { type: "run.tool_call.started", payload: { tool_id: "web.fetch", schema_version: 1, input: { url: "https://example.test/b" } } },
+      { type: "run.box.exited", payload: { reason: "exit_70" } },
+    ],
+  });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  const list = await openSteps();
+  const tools = await within(list).findAllByTestId("trace-tool");
+  expect(tools).toHaveLength(2);
+  expect(within(tools[0]).getByText("Done")).toBeVisible();
+  const last = tools[1];
+  expect(within(last).queryByText("Running")).toBeNull();
+  expect(within(last).getByText("Stopped")).toBeVisible();
+  expect(within(last).getByTestId("trace-tool-stopped")).toHaveTextContent("The run ended before this call finished.");
+  // The step it stopped at still says so; the run's failure is the banner's to tell.
+  expect(within(list).getAllByTestId("run-step").at(-1)).toHaveAttribute("data-state", "failed");
+});

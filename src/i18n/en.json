@@ -1618,7 +1618,9 @@
         "run_input": "This run's input came from outside."
       },
       "child_hidden": "A step you can't open",
-      "usage_still_running": "({count} still running, updating)"
+      "usage_still_running": "({count} still running, updating)",
+      "tool_stopped": "Stopped",
+      "tool_stopped_note": "The run ended before this call finished."
     },
     "workflow": {
       "title": "Steps",

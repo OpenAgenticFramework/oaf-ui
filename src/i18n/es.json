@@ -1618,7 +1618,9 @@
         "run_input": "La entrada de esta ejecución vino de afuera."
       },
       "child_hidden": "Un paso que no puedes abrir",
-      "usage_still_running": "({count} aún en curso, actualizándose)"
+      "usage_still_running": "({count} aún en curso, actualizándose)",
+      "tool_stopped": "Detenida",
+      "tool_stopped_note": "La ejecución terminó antes de que esta llamada acabara."
     },
     "workflow": {
       "title": "Pasos",

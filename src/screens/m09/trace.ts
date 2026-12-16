@@ -65,7 +65,12 @@ export interface ToolCall {
   kind: "tool";
   id: string;
   toolId: string;
-  state: "running" | "done" | "failed";
+  /**
+   * `stopped`: the call never completed because the run ended under it (its box stopped, it was
+   * cancelled or timed out). It is not "Running" on a run that is over (oaf-ui#144, N2), and not
+   * "Failed" either: the tool did not say it failed.
+   */
+  state: "running" | "done" | "failed" | "stopped";
   /** The call's input and output (*data* fields: absent on a summary-only run). */
   input: unknown;
   output: unknown;
@@ -102,6 +107,9 @@ export interface UntrustedMark {
 }
 
 export type TraceStep = LlmCall | ToolCall | ChildCall | Approval | UntrustedMark;
+
+/** The events after which nothing in the run is still going: its box stopped or the run ended. */
+const ENDED = new Set(["run.box.exited", "run.box.lost", "run.run.succeeded", "run.run.failed", "run.run.cancelled", "run.run.timed_out"]);
 
 const ANSWERED = { "run.pending_action.approved": "approved", "run.pending_action.rejected": "rejected", "run.pending_action.expired": "expired", "run.pending_action.cancelled": "cancelled" } as const;
 
@@ -193,6 +201,7 @@ export function traceOf(events: readonly RunEvent[]): TraceStep[] {
         steps.push({ kind: "untrusted", id: event.id, source: str(p.source) });
         break;
     }
+    if (ENDED.has(event.type)) for (const s of steps) if (s.kind === "tool" && s.state === "running") s.state = "stopped";
   }
   return steps;
 }
