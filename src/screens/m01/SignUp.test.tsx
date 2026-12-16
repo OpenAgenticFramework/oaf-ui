@@ -3,11 +3,16 @@
 
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, test } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderScreen } from "../harness";
 import SignUp from "./SignUp";
+import { forgetSignUp, lastSignUp } from "./signUpOutcome";
 import VerifyEmail from "./VerifyEmail";
+
+afterEach(() => {
+  forgetSignUp();
+});
 
 const GOOD_PASSWORD = "a long enough password";
 
@@ -69,6 +74,24 @@ test("an install with no email delivery says what to do instead", async () => {
   // "Check your email" would be a lie on this install: no email was sent and none will be.
   expect(await screen.findByText("Ask your administrator to confirm your account")).toBeVisible();
   expect(screen.queryByText("Check your email")).toBeNull();
+  // Kept for the sign-in that follows, so its refusal does not claim a link was sent.
+  expect(lastSignUp()).toEqual({ email: "new@example.test", verification: "not_configured", invited: false });
+});
+
+test("an invited sign-up on a server with no email says to confirm with the invite code (oaf-ui#143)", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  fake.verificationDelivery = "not_configured";
+  fake.signInOptions = { methods: ["password"], sign_up: "invite_only" };
+  fake.issueInvitation("inv_code");
+  window.history.replaceState(null, "", "/sign-up#invitation_token=inv_code");
+  await fill(fake);
+
+  expect(await screen.findByRole("heading", { name: "Confirm your account with your invite code" })).toBeVisible();
+  expect(
+    screen.getByText("This server does not send email. Sign in with new@example.test and your password, then enter the invite code the person who invited you gave you."),
+  ).toBeVisible();
+  expect(screen.queryByText("Ask your administrator to confirm your account")).toBeNull();
+  expect(lastSignUp()).toMatchObject({ verification: "not_configured", invited: true });
 });
 
 test("an address that already has an account is told so by the API's own message", async () => {
@@ -108,6 +131,35 @@ test("an invitation link signs up with its token, which never reaches the addres
   // Read from the fragment and cleared: a credential in a link must not stay in history or referrer.
   expect(window.location.hash).toBe("");
   expect(window.location.search).toBe("");
+});
+
+test("an invitation link that names its address starts the form with it (oaf-ui#143)", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  fake.signInOptions = { methods: ["password"], sign_up: "invite_only" };
+  fake.issueInvitation("inv_named", "invited@example.test");
+  window.history.replaceState(null, "", "/auth/invitation#token=inv_named&email=invited%40example.test");
+  renderScreen(fake, () => <SignUp tokenName="token" />);
+
+  expect(await screen.findByLabelText("Email")).toHaveValue("invited@example.test");
+  // Neither the token nor the address is left in the address bar.
+  expect(window.location.hash).toBe("");
+
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText("Your name"), "Invitada");
+  await user.type(screen.getByLabelText("Password"), GOOD_PASSWORD);
+  await user.click(screen.getByLabelText("Confirm password"));
+  await user.paste(GOOD_PASSWORD);
+  await user.click(screen.getByRole("button", { name: "Create account" }));
+  await waitFor(() => expect(fake.signUps).toHaveLength(1));
+  expect(fake.signUps[0]).toMatchObject({ email: "invited@example.test", invitation_token: "inv_named" });
+});
+
+test("an address in a link with no invitation is not taken", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  window.history.replaceState(null, "", "/sign-up#email=someone%40example.test");
+  renderScreen(fake, () => <SignUp />);
+
+  expect(await screen.findByLabelText("Email")).toHaveValue("");
 });
 
 test("an invitation is spent once: the same link cannot sign up a second person", async () => {

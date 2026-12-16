@@ -19,6 +19,8 @@
       "code_body": "If the person who invited you gave you a code, enter it to confirm your email.",
       "code_label": "Invite code",
       "code_submit": "Confirm and sign in",
+      "not_confirmed": "Your email address is not confirmed yet. If you got an email to confirm it, open its link. If you were given an invite code, enter it below.",
+      "not_confirmed_no_email": "Your email address is not confirmed yet, and this server does not send email. Enter the invite code you were given below, or ask your administrator to confirm your account.",
       "invite_only": "Sign-up is by invitation only. Ask an admin for an invite."
     },
     "second_factor": {
@@ -43,6 +45,8 @@
       "sent_body": "We sent a link to {email}. Open it to confirm your address.",
       "not_configured_title": "Ask your administrator to confirm your account",
       "not_configured_body": "This server does not send email, so nobody can email you a link. Your administrator can confirm {email} for you.",
+      "invited_code_title": "Confirm your account with your invite code",
+      "invited_code_body": "This server does not send email. Sign in with {email} and your password, then enter the invite code the person who invited you gave you.",
       "have_account": "Already have an account?",
       "sign_in": "Sign in",
       "have_account_invited": "Already have an account? Sign in, then open the invite link again.",

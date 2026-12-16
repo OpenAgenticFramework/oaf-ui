@@ -21,8 +21,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { LANGUAGES, useT, type Language } from "../../i18n";
 import { asErrorBody, SignedOutFrame, SignInLink, useLinkToken } from "./signed-out";
+import { rememberSignUp } from "./signUpOutcome";
 
-type Sent = { verification: "sent" | "not_configured"; email: string };
+type Sent = { verification: "sent" | "not_configured"; email: string; invited: boolean };
 
 /**
  * `tokenName` is where the invitation sits in the link: `invitation_token` on `/sign-up`, and `token`
@@ -33,8 +34,12 @@ export default function SignUp({ tokenName = "invitation_token" }: { tokenName?:
   const { i18n } = useTranslation();
   const client = useApi();
   const invitation = useLinkToken(tokenName);
+  // The address the invitation was sent to, when the link names it beside the token
+  // (`#token=…&email=…`, oaf-ui#143 A6). Only a starting value: the service checks the address
+  // against the invitation, and refuses any other.
+  const invitedEmail = useLinkToken("email");
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() => (invitation ? (invitedEmail ?? "") : ""));
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [language, setLanguage] = useState<Language>(i18n.language === "es" ? "es" : "en");
@@ -50,7 +55,10 @@ export default function SignUp({ tokenName = "invitation_token" }: { tokenName?:
         body: { name, email, password, language, invitation_token: invitation },
       });
       if (!data) throw refused;
-      setSent({ verification: data.verification, email });
+      const outcome = { verification: data.verification, email, invited: invitation !== null };
+      // For the sign-in that follows: what to say when it is refused for an unconfirmed address.
+      rememberSignUp(outcome);
+      setSent(outcome);
     } catch (thrown) {
       setError(asErrorBody(thrown));
     } finally {
@@ -63,7 +71,10 @@ export default function SignUp({ tokenName = "invitation_token" }: { tokenName?:
   };
 
   if (sent) {
-    const key = sent.verification === "sent" ? "sent" : "not_configured";
+    // With no email, an invited account confirms with the invite code its inviter was given (the
+    // server makes one for every invitation it cannot email), so that is the way to say; an account
+    // that came without one has only the administrator (oaf-ui#143, A5).
+    const key = sent.verification === "sent" ? "sent" : sent.invited ? "invited_code" : "not_configured";
     return (
       <SignedOutFrame title={t(`auth.sign_up.${key}_title`)}>
         <p className="text-sm text-fg-muted">{t(`auth.sign_up.${key}_body`, { email: sent.email })}</p>

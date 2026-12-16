@@ -4,14 +4,20 @@
 /**
  * Theme and motion (ADR 0007 points 3–4). Light, dark or follow the system, applied as the `dark` class
  * on the root element. The choice is stored per user through `updateCurrentUser` (the shell binds it
- * with `useStoredTheme`). Dark is the default (UX redesign v1.5): before sign-in, and whenever nothing
- * else was chosen. index.html starts with the class so the first paint is already dark.
+ * with `useStoredTheme`). Dark is the default (UX redesign v1.5): it is the theme before sign-in, and
+ * index.html starts with the class so the first paint is already dark.
+ *
+ * **Signed in, the account's stored value is the choice, and the UI never rewrites it** (oaf-ui#143,
+ * A16). oaf-api creates every account with `theme = "system"`, and nothing in `/v1/me` tells that
+ * starting value apart from a "Follow the system" somebody chose, so a new account follows the system
+ * once signed in. Overwriting it here would overwrite real choices too; a new account starting dark
+ * is the API's half (its column default, or a value meaning "not chosen").
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 export type ThemeChoice = "light" | "dark" | "system";
 
-/** The theme of a person who has not chosen one. */
+/** The theme before sign-in (a signed-in account has its own stored value; see above). */
 export const DEFAULT_THEME: ThemeChoice = "dark";
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";

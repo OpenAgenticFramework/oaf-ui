@@ -19,6 +19,7 @@ import HealthPage from "./screens/health/HealthPage";
 import Home from "./screens/home/Home";
 import Profile from "./screens/m01/Profile";
 import ResetPassword from "./screens/m01/ResetPassword";
+import { forgetReturnPath, returnPath } from "./screens/m01/returnTo";
 import SecondFactor from "./screens/m01/SecondFactor";
 import SignIn from "./screens/m01/SignIn";
 import SignUp from "./screens/m01/SignUp";
@@ -202,13 +203,18 @@ function SignedOutRoutes({ path, notice }: { path: string; notice?: ApiErrorBody
 function CallbackRoute({ login, signedIn }: { login: FragmentLogin; signedIn: boolean }) {
   const t = useT();
   const challenge = login.outcome === "second_factor" && !signedIn;
+  // Read once on the first render, and forgotten in the effect: StrictMode runs effects twice.
+  const [back] = useState(returnPath);
   useEffect(() => {
     // Replaced rather than pushed: nothing should bring the person back to a callback whose
     // one-time code has been spent. The reason a refused one did not work travels in `notice`,
     // which is why it survives the move to a path that never saw the code.
-    if (!challenge) redirect(signedIn ? "/" : "/sign-in");
-  }, [challenge, signedIn]);
-  if (challenge) return <SecondFactor onSignedIn={() => redirect("/")} onStartAgain={() => redirect("/sign-in")} />;
+    // Signed in, the page the person asked for before leaving for the provider (oaf-ui#143).
+    if (challenge) return;
+    if (signedIn) forgetReturnPath();
+    redirect(signedIn ? back : "/sign-in");
+  }, [challenge, signedIn, back]);
+  if (challenge) return <SecondFactor onSignedIn={() => redirect(back)} onStartAgain={() => redirect("/sign-in")} />;
   return <p className="p-8 text-fg-muted">{t("shell.loading")}</p>;
 }
 
