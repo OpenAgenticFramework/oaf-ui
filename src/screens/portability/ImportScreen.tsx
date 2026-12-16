@@ -28,7 +28,7 @@
  * when the file has them — an agent that may reach nothing says nothing.
  */
 import { useQuery } from "@tanstack/react-query";
-import { FileUp, TriangleAlert, Upload } from "lucide-react";
+import { ArrowLeft, FileUp, TriangleAlert, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
@@ -151,11 +151,16 @@ export default function ImportScreen({ area }: { area: Area }) {
   const blocked = missing.length > 0;
   return (
     <Page width="form">
-      <PageHeader title={t("portability.import_title")} />
-      <Link href={listPath(area)} className={`w-fit text-sm ${LINK}`}>
-        {t(area === "agents" ? "portability.agents" : "portability.workflows")}
-      </Link>
-      <p className="text-sm text-fg-muted">{t("portability.import_intro")}</p>
+      {/* The page's head is one group, as on the run page: the way back above the title, then what the
+          page does, so the shell keeps it beside its menu button on a phone. */}
+      <div className="grid gap-stack-xs">
+        <Link href={listPath(area)} className="inline-flex w-fit items-center gap-inline-xs text-sm text-fg-muted underline-offset-4 hover:text-fg hover:underline">
+          <ArrowLeft aria-hidden className="size-icon-sm" />
+          {t(area === "agents" ? "portability.agents" : "portability.workflows")}
+        </Link>
+        <PageHeader title={t("portability.import_title")} />
+        <p className="text-sm text-fg-muted">{t("portability.import_intro")}</p>
+      </div>
 
       <Form
         onSubmit={(e) => {
