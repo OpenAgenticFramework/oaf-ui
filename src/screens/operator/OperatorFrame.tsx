@@ -62,7 +62,7 @@ export function OperatorFrame({ current, action, children }: { current: Operator
   const t = useT();
   const width = OPERATOR_SECTIONS.find((s) => s.id === current)?.width ?? "content";
   return (
-    <Page width="list" className="gap-6">
+    <Page width="list">
       {/* `PageHeader` is as tall as a button whether or not this section has one (Health's Refresh), so
           the links do not move up and down from one section to the next. */}
       <PageHeader title={t("operator.frame.title")} action={action} />

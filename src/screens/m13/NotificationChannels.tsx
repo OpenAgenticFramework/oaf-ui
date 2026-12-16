@@ -64,7 +64,7 @@ export default function NotificationChannels() {
   const rows = query.data?.pages.flatMap((page) => page.items);
 
   return (
-    <Page width="form" className="gap-6">
+    <Page width="form">
       <Link href="/account" className="text-sm text-accent underline-offset-4 hover:underline">
         {t("notifications.back")}
       </Link>

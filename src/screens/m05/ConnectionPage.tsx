@@ -205,7 +205,7 @@ function Loaded({ connection, back, onGone }: { connection: Connection; back: Re
   const kindLabel = t(`connections.kind.${connection.kind}`, { defaultValue: connection.kind });
   const renewLabel = t(oauth ? "connections.detail.reconnect" : "connections.detail.replace_key");
   return (
-    <Page width="content" className="gap-6">
+    <Page width="content">
       {back}
       <div className="grid gap-2">
         <PageHeader

@@ -83,7 +83,7 @@ export function MadeStarter({ made, starter, name }: { made: UsedStarter; starte
   const WorkflowIcon = KIND_ICON.workflow;
   const AgentIcon = KIND_ICON.agent;
   return (
-    <section aria-labelledby={heading} className="mt-2 grid gap-4">
+    <section aria-labelledby={heading} className="grid gap-4">
       <p ref={ready} tabIndex={-1} role="status" className="flex items-center gap-2 text-sm text-fg outline-none">
         <CircleCheck aria-hidden className="size-4 shrink-0 text-success" />
         {t(lead.draft ? "starters.ready_draft" : "starters.ready", { name: lead.name })}

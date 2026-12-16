@@ -146,45 +146,48 @@ export default function WorkflowList({ openNew = false }: { openNew?: boolean })
   return (
     <Page width="grid">
       {header}
-      <Input
-        type="search"
-        aria-label={t("workflows.list.search")}
-        placeholder={t("workflows.list.search")}
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        className="max-w-sm"
-      />
-      {workflows.isError && <ApiErrorMessage error={asErrorBody(workflows.error)} />}
-      {items && items.length === 0 ? (
-        <CardGridEmpty>
-          <div className="grid gap-1 rounded-lg border border-dashed border-border-strong bg-surface p-6 text-center">
-            <h2 className="text-base font-semibold text-fg">{t("workflows.list.no_match_title")}</h2>
-            <p className="text-sm text-fg-muted">{t("workflows.list.no_match_body")}</p>
-          </div>
-        </CardGridEmpty>
-      ) : (
-        items && (
-          <CardGrid label={t("workflows.list.title")}>
-            {items.map((workflow) => (
-              <LinkCard
-                key={workflow.id}
-                href={`/workflows/${encodeURIComponent(workflow.id)}`}
-                title={workflow.name}
-                status={<WorkflowStateBadge state={workflow.state} />}
-                facts={[
-                  { label: t("workflows.list_more.last_run"), value: <LastRun workflow={workflow} date={date} /> },
-                  {
-                    label: t("workflows.list.updated"),
-                    value: <time dateTime={workflow.updated_at}>{date.format(new Date(workflow.updated_at))}</time>,
-                  },
-                ]}
-              />
-            ))}
-          </CardGrid>
-        )
-      )}
-      {!items && workflows.isPending && <CardGridLoading label={t("shell.loading")} />}
-      <PagerControls pager={pager} nextCursor={workflows.data?.next_cursor} busy={workflows.isFetching} />
+      {/* The search belongs to the list it narrows: one section, stack-md apart. */}
+      <div className="grid gap-stack-md">
+        <Input
+          type="search"
+          aria-label={t("workflows.list.search")}
+          placeholder={t("workflows.list.search")}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="max-w-sm"
+        />
+        {workflows.isError && <ApiErrorMessage error={asErrorBody(workflows.error)} />}
+        {items && items.length === 0 ? (
+          <CardGridEmpty>
+            <div className="grid gap-1 rounded-lg border border-dashed border-border-strong bg-surface p-6 text-center">
+              <h2 className="text-base font-semibold text-fg">{t("workflows.list.no_match_title")}</h2>
+              <p className="text-sm text-fg-muted">{t("workflows.list.no_match_body")}</p>
+            </div>
+          </CardGridEmpty>
+        ) : (
+          items && (
+            <CardGrid label={t("workflows.list.title")}>
+              {items.map((workflow) => (
+                <LinkCard
+                  key={workflow.id}
+                  href={`/workflows/${encodeURIComponent(workflow.id)}`}
+                  title={workflow.name}
+                  status={<WorkflowStateBadge state={workflow.state} />}
+                  facts={[
+                    { label: t("workflows.list_more.last_run"), value: <LastRun workflow={workflow} date={date} /> },
+                    {
+                      label: t("workflows.list.updated"),
+                      value: <time dateTime={workflow.updated_at}>{date.format(new Date(workflow.updated_at))}</time>,
+                    },
+                  ]}
+                />
+              ))}
+            </CardGrid>
+          )
+        )}
+        {!items && workflows.isPending && <CardGridLoading label={t("shell.loading")} />}
+        <PagerControls pager={pager} nextCursor={workflows.data?.next_cursor} busy={workflows.isFetching} />
+      </div>
       {dialog}
     </Page>
   );

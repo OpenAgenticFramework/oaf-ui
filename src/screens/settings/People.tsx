@@ -88,7 +88,7 @@ export default function People({ focusInvite = false }: { focusInvite?: boolean 
   const [takenBack, setTakenBack] = useState<readonly string[]>([]);
   if (!mayInvite(me.role)) {
     return (
-      <Page width="list" className="gap-6">
+      <Page width="list">
         <PageHeader title={title} />
         <p className="text-sm text-fg-muted">{t("settings.people.admins_only")}</p>
         <RolesTable />
@@ -96,7 +96,7 @@ export default function People({ focusInvite = false }: { focusInvite?: boolean 
     );
   }
   return (
-    <Page width="list" className="gap-6">
+    <Page width="list">
       <PageHeader title={title} />
       <p className="text-sm text-fg-muted">{t("settings.people.intro")}</p>
       {/* Keyed on the membership, so a link made in one workspace is not left on screen in another. */}

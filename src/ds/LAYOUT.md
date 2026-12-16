@@ -63,6 +63,17 @@ canvas page (agent, workflow): those are
 full bleed (`data-canvas-page`) with the right panel. A page with sections of different kinds (Settings) picks per
 section.
 
+**A page's rhythm.** A `Page` spaces its children `stack-xl` (32) apart, `stack-lg` (24) below 600 px, as the
+mockups' `.oaf-page`; a page never sets its own gap (no `className="gap-*"` on a `Page`). So each child is one
+section, and what belongs together is grouped in one child with a smaller step:
+
+| Group | Inside it | Example |
+|---|---|---|
+| The page's head: back link, `PageHeader`, meta or intro line | `stack-xs` (4) | Run, template form, My notifications |
+| The head and its section links (tabs) | `stack-md` (16) | Connections |
+| A search or filter and the list it narrows | `stack-md` (16) | Agents, Workflows, Export |
+| A list of link cards | `stack-md` (16) | Your account |
+
 **`PageHeader` is as tall as a control** (`min-h-control-md`: 36, 44 on phones and touch) whether or not it has an
 `action`, so what comes after it sits at the same height on every section of a frame. Don't wrap it to reserve
 that height.

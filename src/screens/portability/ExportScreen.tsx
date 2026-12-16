@@ -141,7 +141,8 @@ export default function ExportScreen({ area, preselect }: { area: Area; preselec
       {reading && !agents.isError && !workflows.isError && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
       {!reading && empty && <p className="text-sm text-fg-muted">{t("portability.nothing_to_export")}</p>}
       {!reading && !empty && (
-        <>
+        // The filter, the lists, the count and the button are one form: stack-md apart, the page gap above.
+        <div className="grid gap-stack-md">
           <Input
             type="search"
             aria-label={t("portability.filter")}
@@ -158,7 +159,7 @@ export default function ExportScreen({ area, preselect }: { area: Area; preselec
           <Button className="w-fit" disabled={busy || total === 0} onClick={() => void asked()}>
             {t("portability.review")}
           </Button>
-        </>
+        </div>
       )}
     </Page>
   );

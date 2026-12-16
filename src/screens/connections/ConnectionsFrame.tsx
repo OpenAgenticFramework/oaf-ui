@@ -46,20 +46,26 @@ export function ConnectionsFrame({ current, children }: { current: ConnectionsSe
   const sections = CONNECTION_SECTIONS.filter((s) => !s.needs || actions.has(s.needs));
   return (
     <Page width="list">
-      <div className="grid gap-1">
-        <PageHeader title={t("connections.title")} />
-        {/* What the page is for, and the promise about keys every section keeps (mockup V4). */}
-        <p className="flex flex-col text-sm text-fg-muted tablet:flex-row tablet:flex-wrap tablet:gap-x-2">
-          <span>{t("connections.frame.meta_reach")}</span>
-          <span aria-hidden className="hidden tablet:inline">
-            ·
-          </span>
-          <span>{t("connections.frame.meta_vault")}</span>
-        </p>
+      {/* The section links are part of the page's head (the mockups' tabs under the title): stack-md under it, the page gap after them. */}
+      <div className="grid gap-stack-md">
+        <div className="grid gap-1">
+          <PageHeader title={t("connections.title")} />
+          {/* What the page is for, and the promise about keys every section keeps (mockup V4). */}
+          <p className="flex flex-col text-sm text-fg-muted tablet:flex-row tablet:flex-wrap tablet:gap-x-2">
+            <span>{t("connections.frame.meta_reach")}</span>
+            <span aria-hidden className="hidden tablet:inline">
+              ·
+            </span>
+            <span>{t("connections.frame.meta_vault")}</span>
+          </p>
+        </div>
+        {/* The links wrap on a phone rather than scroll, so none is hidden off screen (`SectionLinks`). */}
+        <SectionLinks label={t("connections.sections")} current={current} links={sections.map((s) => ({ id: s.id, href: s.path, label: t(`connections.section.${s.id}`) }))} />
       </div>
-      {/* The links wrap on a phone rather than scroll, so none is hidden off screen (`SectionLinks`). */}
-      <SectionLinks label={t("connections.sections")} current={current} links={sections.map((s) => ({ id: s.id, href: s.path, label: t(`connections.section.${s.id}`) }))} />
-      {children}
+      {/* The section's own heading, words and list: one block under the links, stack-md apart. */}
+      <div className="grid gap-stack-md">
+        {children}
+      </div>
     </Page>
   );
 }
