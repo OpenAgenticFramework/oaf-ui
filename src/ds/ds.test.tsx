@@ -4,7 +4,7 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { I18nextProvider } from "react-i18next";
 import { describe, expect, test, vi } from "vitest";
 import { Providers } from "../App";
@@ -183,6 +183,14 @@ describe("design system", () => {
     expect(css).toContain(`--oaf-page-max: var(${PAGE_WIDTH.content});`);
     // A page inside a page starts at its container's edge (review of #180, N1): only the outer one centres.
     expect(css).toMatch(/\[data-page\] \[data-page\] \{ margin-inline: 0; \}/);
+  });
+
+  test("a page's sections are stack-xl apart (stack-lg on a phone) and no screen sets its own gap (LAYOUT.md)", () => {
+    render(<Page>rhythm</Page>);
+    expect(screen.getByText("rhythm")).toHaveClass("gap-stack-lg", "tablet:gap-stack-xl");
+    const screens = (readdirSync("src/screens", { recursive: true }) as string[]).filter((f) => f.endsWith(".tsx") && !f.includes(".test."));
+    const offenders = screens.filter((f) => /<Page\b[^>]*className="[^"]*\bgap-/.test(readFileSync(`src/screens/${f}`, "utf8")));
+    expect(offenders).toEqual([]);
   });
 
   test("a list page grows to 1280 from 1920 px and keeps that cap (LAYOUT.md)", () => {

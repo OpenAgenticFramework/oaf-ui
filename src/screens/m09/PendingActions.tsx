@@ -224,7 +224,7 @@ export default function PendingActions() {
     openCount === undefined || openCount === 0 ? t("runs.pending.status.open") : t(open.data?.next_cursor ? "runs.pending.link_count_more" : "runs.pending.link_count", { count: openCount });
 
   return (
-    <Page width="content" className="gap-6">
+    <Page width="content">
       <div className="grid gap-1">
         <PageHeader title={t("runs.pending.title")} />
         {countText && (

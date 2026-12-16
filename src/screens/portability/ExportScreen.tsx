@@ -51,7 +51,6 @@ import {
   type Pickable,
 } from "./portability";
 
-const LINK = "text-accent underline underline-offset-4";
 const CARD = "grid gap-2 rounded-lg border border-border bg-surface p-4";
 /** What one read of each list reaches (`portability.ts`: ten pages of a hundred). */
 const LISTED_CAP = 1_000;
@@ -131,17 +130,23 @@ export default function ExportScreen({ area, preselect }: { area: Area; preselec
   const empty = (agents.data?.length ?? 0) === 0 && (workflows.data?.length ?? 0) === 0;
   return (
     <Page width="form">
-      <PageHeader title={t("portability.export_title")} />
-      <Link href={listPath(area)} className={`w-fit text-sm ${LINK}`}>
-        {t(area === "agents" ? "portability.agents" : "portability.workflows")}
-      </Link>
-      <p className="text-sm text-fg-muted">{t("portability.export_intro")}</p>
+      {/* The page's head is one group, as on the run page: the way back above the title, then what the
+          page does, so the shell keeps it beside its menu button on a phone. */}
+      <div className="grid gap-stack-xs">
+        <Link href={listPath(area)} className="inline-flex w-fit items-center gap-inline-xs text-sm text-fg-muted underline-offset-4 hover:text-fg hover:underline">
+          <ArrowLeft aria-hidden className="size-icon-sm" />
+          {t(area === "agents" ? "portability.agents" : "portability.workflows")}
+        </Link>
+        <PageHeader title={t("portability.export_title")} />
+        <p className="text-sm text-fg-muted">{t("portability.export_intro")}</p>
+      </div>
       {agents.isError && <Refusal error={asErrorBody(agents.error)} />}
       {workflows.isError && <Refusal error={asErrorBody(workflows.error)} />}
       {reading && !agents.isError && !workflows.isError && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
       {!reading && empty && <p className="text-sm text-fg-muted">{t("portability.nothing_to_export")}</p>}
       {!reading && !empty && (
-        <>
+        // The filter, the lists, the count and the button are one form: stack-md apart, the page gap above.
+        <div className="grid gap-stack-md">
           <Input
             type="search"
             aria-label={t("portability.filter")}
@@ -158,7 +163,7 @@ export default function ExportScreen({ area, preselect }: { area: Area; preselec
           <Button className="w-fit" disabled={busy || total === 0} onClick={() => void asked()}>
             {t("portability.review")}
           </Button>
-        </>
+        </div>
       )}
     </Page>
   );

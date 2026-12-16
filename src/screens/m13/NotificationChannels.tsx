@@ -16,7 +16,7 @@
  *   `notify.channel_kind_unavailable`, shown by its key like every refusal.
  */
 import { useInfiniteQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
-import { CircleCheck, Clock, Mail } from "lucide-react";
+import { ArrowLeft, CircleCheck, Clock, Mail } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useMe } from "../../api/react";
@@ -64,12 +64,17 @@ export default function NotificationChannels() {
   const rows = query.data?.pages.flatMap((page) => page.items);
 
   return (
-    <Page width="form" className="gap-6">
-      <Link href="/account" className="text-sm text-accent underline-offset-4 hover:underline">
-        {t("notifications.back")}
-      </Link>
-      <PageHeader title={t("notifications.title")} />
-      <p className="text-sm text-fg-muted">{t("notifications.intro")}</p>
+    <Page width="form">
+      {/* The page's head is one group, as on the run page: the way back, the title and what the page is for
+          read together, and the shell keeps the group beside its menu button on a phone. */}
+      <div className="grid gap-stack-xs">
+        <Link href="/account" className="inline-flex w-fit items-center gap-inline-xs text-sm text-fg-muted underline-offset-4 hover:text-fg hover:underline">
+          <ArrowLeft aria-hidden className="size-icon-sm" />
+          {t("notifications.back")}
+        </Link>
+        <PageHeader title={t("notifications.title")} />
+        <p className="text-sm text-fg-muted">{t("notifications.intro")}</p>
+      </div>
 
       <section className="grid gap-3 rounded-lg border border-border bg-surface p-4" aria-labelledby="channels-list">
         <h2 id="channels-list" className="text-base font-semibold text-fg">

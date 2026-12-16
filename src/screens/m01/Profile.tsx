@@ -112,38 +112,41 @@ export default function Profile() {
           {saved && <p className="text-sm text-fg-muted">{t("auth.account.saved")}</p>}
         </div>
       </Form>
-      <section className="grid gap-1 rounded-lg border border-border bg-surface p-4" aria-labelledby="account-role">
-        <h2 id="account-role" className="text-base font-semibold">
-          <Link href="/account/role" className="text-accent underline-offset-4 hover:underline">
-            {t("shell.your_role", { role: t(`settings.people.role_${me.role}`) })}
-          </Link>
-        </h2>
-        <p className="text-sm text-fg-muted">{t("shell.your_role_summary")}</p>
-      </section>
-      <section className="grid gap-1 rounded-lg border border-border bg-surface p-4" aria-labelledby="account-password">
-        <h2 id="account-password" className="text-base font-semibold">
-          <Link href="/account/password" className="text-accent underline-offset-4 hover:underline">
-            {t("auth.account.password_title")}
-          </Link>
-        </h2>
-        <p className="text-sm text-fg-muted">{t("auth.account.password_summary")}</p>
-      </section>
-      <section className="grid gap-1 rounded-lg border border-border bg-surface p-4" aria-labelledby="account-two-factor">
-        <h2 id="account-two-factor" className="text-base font-semibold">
-          <Link href="/account/two-factor" className="text-accent underline-offset-4 hover:underline">
-            {t("auth.account.two_factor_title")}
-          </Link>
-        </h2>
-        <p className="text-sm text-fg-muted">{t("auth.account.two_factor_summary")}</p>
-      </section>
-      <section className="grid gap-1 rounded-lg border border-border bg-surface p-4" aria-labelledby="account-notifications">
-        <h2 id="account-notifications" className="text-base font-semibold">
-          <Link href="/account/notifications" className="text-accent underline-offset-4 hover:underline">
-            {t("notifications.title")}
-          </Link>
-        </h2>
-        <p className="text-sm text-fg-muted">{t("notifications.summary")}</p>
-      </section>
+      {/* The places under the account: one list of links, stack-md apart, the page gap above it. */}
+      <div className="grid gap-stack-md">
+        <section className="grid gap-1 rounded-lg border border-border bg-surface p-4" aria-labelledby="account-role">
+          <h2 id="account-role" className="text-base font-semibold">
+            <Link href="/account/role" className="text-accent underline-offset-4 hover:underline">
+              {t("shell.your_role", { role: t(`settings.people.role_${me.role}`) })}
+            </Link>
+          </h2>
+          <p className="text-sm text-fg-muted">{t("shell.your_role_summary")}</p>
+        </section>
+        <section className="grid gap-1 rounded-lg border border-border bg-surface p-4" aria-labelledby="account-password">
+          <h2 id="account-password" className="text-base font-semibold">
+            <Link href="/account/password" className="text-accent underline-offset-4 hover:underline">
+              {t("auth.account.password_title")}
+            </Link>
+          </h2>
+          <p className="text-sm text-fg-muted">{t("auth.account.password_summary")}</p>
+        </section>
+        <section className="grid gap-1 rounded-lg border border-border bg-surface p-4" aria-labelledby="account-two-factor">
+          <h2 id="account-two-factor" className="text-base font-semibold">
+            <Link href="/account/two-factor" className="text-accent underline-offset-4 hover:underline">
+              {t("auth.account.two_factor_title")}
+            </Link>
+          </h2>
+          <p className="text-sm text-fg-muted">{t("auth.account.two_factor_summary")}</p>
+        </section>
+        <section className="grid gap-1 rounded-lg border border-border bg-surface p-4" aria-labelledby="account-notifications">
+          <h2 id="account-notifications" className="text-base font-semibold">
+            <Link href="/account/notifications" className="text-accent underline-offset-4 hover:underline">
+              {t("notifications.title")}
+            </Link>
+          </h2>
+          <p className="text-sm text-fg-muted">{t("notifications.summary")}</p>
+        </section>
+      </div>
     </Page>
   );
 }

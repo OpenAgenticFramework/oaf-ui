@@ -152,7 +152,7 @@ const LIST_WIDTH: ReadonlySet<SettingsSection> = new Set(["usage", "alerts"]);
 export function SettingsFrame({ current, offered, children }: { current: SettingsSection; offered: ReadonlySet<SettingsSection>; children: ReactNode }) {
   const t = useT();
   return (
-    <Page width="list" className="gap-6">
+    <Page width="list">
       <PageHeader title={t("settings.workspace.title")} />
       <div className={SECTION_LINKS_SIDE_FRAME}>
         <SectionLinks

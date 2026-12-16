@@ -170,56 +170,59 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
   return (
     <Page width="grid">
       {header}
-      <div className="flex flex-wrap items-center gap-3">
-        <Input
-          type="search"
-          aria-label={t("agents.list.search")}
-          placeholder={t("agents.list.search")}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="max-w-sm flex-1 basis-60"
-        />
-        <AuthorFilter value={filter} onChange={setFilter} />
-      </div>
-      {agents.isError && <ApiErrorBanner error={asErrorBody(agents.error)} onRetry={() => void agents.refetch()} />}
-      {items && items.length === 0 ? (
-        mine && q === "" ? (
-          <CardGridEmpty>
-            <NoMatch title={t("agents.list.no_mine_title")} body={t("agents.list.no_mine_body")} />
-          </CardGridEmpty>
+      {/* The search and filter belong to the list they narrow: one section, stack-md apart. */}
+      <div className="grid gap-stack-md">
+        <div className="flex flex-wrap items-center gap-3">
+          <Input
+            type="search"
+            aria-label={t("agents.list.search")}
+            placeholder={t("agents.list.search")}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="max-w-sm flex-1 basis-60"
+          />
+          <AuthorFilter value={filter} onChange={setFilter} />
+        </div>
+        {agents.isError && <ApiErrorBanner error={asErrorBody(agents.error)} onRetry={() => void agents.refetch()} />}
+        {items && items.length === 0 ? (
+          mine && q === "" ? (
+            <CardGridEmpty>
+              <NoMatch title={t("agents.list.no_mine_title")} body={t("agents.list.no_mine_body")} />
+            </CardGridEmpty>
+          ) : (
+            <CardGridEmpty>
+              <NoMatch title={t("agents.list.no_match_title")} body={t("agents.list.no_match_body")} />
+            </CardGridEmpty>
+          )
         ) : (
-          <CardGridEmpty>
-            <NoMatch title={t("agents.list.no_match_title")} body={t("agents.list.no_match_body")} />
-          </CardGridEmpty>
-        )
-      ) : (
-        items && (
-          <CardGrid label={t("agents.list.title")}>
-            {items.map((agent) => {
-              const by = author(listedCreator(agent));
-              const facts: CardFact[] = [
-                // A row without `created_by` (a service older than oaf-api#125) has no author line at all.
-                ...(by === undefined ? [] : [{ label: t("agents.list.author"), value: by }]),
-                {
-                  label: t("agents.list.updated"),
-                  value: <time dateTime={agent.updated_at}>{date.format(new Date(agent.updated_at))}</time>,
-                },
-              ];
-              return (
-                <LinkCard
-                  key={agent.id}
-                  href={`/agents/${encodeURIComponent(agent.id)}`}
-                  title={agent.name}
-                  status={<AgentStateBadge state={agent.state} version={agent.current_version} unpublished={agent.unpublished_changes === true} />}
-                  facts={facts}
-                />
-              );
-            })}
-          </CardGrid>
-        )
-      )}
-      {!items && agents.isPending && <CardGridLoading label={t("shell.loading")} />}
-      <PagerControls pager={pager} nextCursor={agents.data?.next_cursor} busy={agents.isFetching} />
+          items && (
+            <CardGrid label={t("agents.list.title")}>
+              {items.map((agent) => {
+                const by = author(listedCreator(agent));
+                const facts: CardFact[] = [
+                  // A row without `created_by` (a service older than oaf-api#125) has no author line at all.
+                  ...(by === undefined ? [] : [{ label: t("agents.list.author"), value: by }]),
+                  {
+                    label: t("agents.list.updated"),
+                    value: <time dateTime={agent.updated_at}>{date.format(new Date(agent.updated_at))}</time>,
+                  },
+                ];
+                return (
+                  <LinkCard
+                    key={agent.id}
+                    href={`/agents/${encodeURIComponent(agent.id)}`}
+                    title={agent.name}
+                    status={<AgentStateBadge state={agent.state} version={agent.current_version} unpublished={agent.unpublished_changes === true} />}
+                    facts={facts}
+                  />
+                );
+              })}
+            </CardGrid>
+          )
+        )}
+        {!items && agents.isPending && <CardGridLoading label={t("shell.loading")} />}
+        <PagerControls pager={pager} nextCursor={agents.data?.next_cursor} busy={agents.isFetching} />
+      </div>
       {dialog}
     </Page>
   );

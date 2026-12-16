@@ -66,7 +66,7 @@ export default function AcceptInvitation() {
   }, [client, queryClient, token]);
 
   return (
-    <Page width="form" className="gap-4">
+    <Page width="form">
       <PageHeader title={t("auth.invitation.title")} />
       {token === null && <p className="text-sm text-fg-muted">{t("auth.invitation.no_token")}</p>}
       {error && <ApiErrorMessage error={error} />}

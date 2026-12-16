@@ -57,9 +57,14 @@ export function ConnectionsFrame({ current, children }: { current: ConnectionsSe
           <span>{t("connections.frame.meta_vault")}</span>
         </p>
       </div>
-      {/* The links wrap on a phone rather than scroll, so none is hidden off screen (`SectionLinks`). */}
-      <SectionLinks label={t("connections.sections")} current={current} links={sections.map((s) => ({ id: s.id, href: s.path, label: t(`connections.section.${s.id}`) }))} />
-      {children}
+      {/* The section links and the section they open are one block, stack-md apart, the page gap above it
+          as on Settings. Not in the page's head: on a phone the head keeps room beside the menu button and
+          the links would wrap in what is left. */}
+      <div className="grid gap-stack-md">
+        {/* The links wrap on a phone rather than scroll, so none is hidden off screen (`SectionLinks`). */}
+        <SectionLinks label={t("connections.sections")} current={current} links={sections.map((s) => ({ id: s.id, href: s.path, label: t(`connections.section.${s.id}`) }))} />
+        {children}
+      </div>
     </Page>
   );
 }
