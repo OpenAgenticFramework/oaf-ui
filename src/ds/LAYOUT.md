@@ -88,7 +88,8 @@ Agents, workflows and templates use it.
   to say, rather than an empty line.
 - **Loading:** `CardGridLoading` draws quiet blocks (out of the accessibility tree) under one `status` with its
   words, only before the first page arrives; paging keeps the page on screen (`keepPreviousData`).
-- **Empty:** the page's `EmptyState` or no-match message, as before; the grid is not drawn empty.
+- **Empty:** the page's `EmptyState` or no-match message inside `CardGridEmpty`: reading width (`max-w-content`, 760)
+  and centred, since the page has no cap. The grid is not drawn empty.
 
 Not for a matrix compared across columns, rows with inline actions (connections, people), or a time-ordered log
 (runs): those stay a `Table stack` in a `list` page.

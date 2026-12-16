@@ -34,7 +34,7 @@ import { Button } from "../../ds/components/button";
 import { Input } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
-import { CardGrid, CardGridLoading, LinkCard } from "../../ds/patterns/CardGrid";
+import { CardGrid, CardGridEmpty, CardGridLoading, LinkCard } from "../../ds/patterns/CardGrid";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
@@ -129,13 +129,15 @@ export default function WorkflowList({ openNew = false }: { openNew?: boolean })
       <Page width="grid">
         {header}
         {/* "Ask the assistant" opens the create modal on the assistant, for whoever may create one. */}
-        <EmptyState
-          titleKey="pages.workflows.title"
-          bodyKey="pages.workflows.body"
-          offerAssistant
-          onAskAssistant={mayCreate ? () => setCreating({ way: "assistant" }) : undefined}
-          helpHref={helpUrl("workflows")}
-        />
+        <CardGridEmpty>
+          <EmptyState
+            titleKey="pages.workflows.title"
+            bodyKey="pages.workflows.body"
+            offerAssistant
+            onAskAssistant={mayCreate ? () => setCreating({ way: "assistant" }) : undefined}
+            helpHref={helpUrl("workflows")}
+          />
+        </CardGridEmpty>
         {dialog}
       </Page>
     );
@@ -154,10 +156,12 @@ export default function WorkflowList({ openNew = false }: { openNew?: boolean })
       />
       {workflows.isError && <ApiErrorMessage error={asErrorBody(workflows.error)} />}
       {items && items.length === 0 ? (
-        <div className="grid gap-1 rounded-lg border border-dashed border-border-strong bg-surface p-6 text-center">
-          <h2 className="text-base font-semibold text-fg">{t("workflows.list.no_match_title")}</h2>
-          <p className="text-sm text-fg-muted">{t("workflows.list.no_match_body")}</p>
-        </div>
+        <CardGridEmpty>
+          <div className="grid gap-1 rounded-lg border border-dashed border-border-strong bg-surface p-6 text-center">
+            <h2 className="text-base font-semibold text-fg">{t("workflows.list.no_match_title")}</h2>
+            <p className="text-sm text-fg-muted">{t("workflows.list.no_match_body")}</p>
+          </div>
+        </CardGridEmpty>
       ) : (
         items && (
           <CardGrid label={t("workflows.list.title")}>

@@ -33,7 +33,7 @@ import { Button } from "../../ds/components/button";
 import { Input } from "../../ds/components/input";
 import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
-import { CardGrid, CardGridLoading, LinkCard, type CardFact } from "../../ds/patterns/CardGrid";
+import { CardGrid, CardGridEmpty, CardGridLoading, LinkCard, type CardFact } from "../../ds/patterns/CardGrid";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { cn } from "../../ds/cn";
@@ -150,13 +150,15 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
       <Page width="grid">
         {header}
         {/* "Ask the assistant" opens the create modal on the assistant, for whoever may create one. */}
-        <EmptyState
-          titleKey="pages.agents.title"
-          bodyKey="pages.agents.body"
-          offerAssistant
-          onAskAssistant={mayCreate ? () => setCreating({ assistant: true }) : undefined}
-          helpHref={helpUrl("agents")}
-        />
+        <CardGridEmpty>
+          <EmptyState
+            titleKey="pages.agents.title"
+            bodyKey="pages.agents.body"
+            offerAssistant
+            onAskAssistant={mayCreate ? () => setCreating({ assistant: true }) : undefined}
+            helpHref={helpUrl("agents")}
+          />
+        </CardGridEmpty>
         {dialog}
       </Page>
     );
@@ -182,9 +184,13 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
       {agents.isError && <ApiErrorBanner error={asErrorBody(agents.error)} onRetry={() => void agents.refetch()} />}
       {items && items.length === 0 ? (
         mine && q === "" ? (
-          <NoMatch title={t("agents.list.no_mine_title")} body={t("agents.list.no_mine_body")} />
+          <CardGridEmpty>
+            <NoMatch title={t("agents.list.no_mine_title")} body={t("agents.list.no_mine_body")} />
+          </CardGridEmpty>
         ) : (
-          <NoMatch title={t("agents.list.no_match_title")} body={t("agents.list.no_match_body")} />
+          <CardGridEmpty>
+            <NoMatch title={t("agents.list.no_match_title")} body={t("agents.list.no_match_body")} />
+          </CardGridEmpty>
         )
       ) : (
         items && (

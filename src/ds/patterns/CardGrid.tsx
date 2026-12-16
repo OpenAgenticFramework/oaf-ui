@@ -92,6 +92,19 @@ export function LinkCard({
 }
 
 /**
+ * A card grid page's empty or no-match message, at reading width (`max-w-content`, 760) and centred in
+ * the work area: the page has no cap, and a message stretched over 2000 px reads badly. Wrap the
+ * page's `EmptyState` or "no match" box in it.
+ */
+export function CardGridEmpty({ children }: { children: ReactNode }) {
+  return (
+    <div data-card-grid-empty="" className="w-full max-w-content justify-self-center">
+      {children}
+    </div>
+  );
+}
+
+/**
  * The grid while its first page loads: `count` quiet blocks the size of a card, out of the accessibility
  * tree, under one `status` that says `label` ("Loading…"). Paging keeps the page on screen instead
  * (`keepPreviousData`), so this shows only before anything has arrived.

@@ -22,7 +22,7 @@ import { useApi } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { Segmented } from "../../ds/components/segmented";
 import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
-import { CardGrid } from "../../ds/patterns/CardGrid";
+import { CardGrid, CardGridEmpty } from "../../ds/patterns/CardGrid";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
@@ -64,7 +64,9 @@ function TemplateList() {
       </div>
       {starters.isError && <ApiErrorBanner error={asErrorBody(starters.error)} onRetry={() => void starters.refetch()} />}
       {starters.data?.length === 0 && (
-        <EmptyState titleKey="pages.templates.title" bodyKey="pages.templates.body" offerAssistant helpHref={helpUrl("templates")} />
+        <CardGridEmpty>
+          <EmptyState titleKey="pages.templates.title" bodyKey="pages.templates.body" offerAssistant helpHref={helpUrl("templates")} />
+        </CardGridEmpty>
       )}
       {shown && starters.data!.length > 0 && (
         <section className="grid gap-4" aria-labelledby={heading}>

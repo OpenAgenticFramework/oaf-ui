@@ -5,7 +5,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { CardGrid, CardGridLoading, LinkCard } from "./CardGrid";
+import { CardGrid, CardGridEmpty, CardGridLoading, LinkCard } from "./CardGrid";
 import { Page, PAGE_WIDTH } from "./Page";
 
 function Grid() {
@@ -72,5 +72,18 @@ describe("CardGrid", () => {
     expect(status.querySelector("ul")).toHaveAttribute("aria-hidden", "true");
     expect(status.querySelectorAll("li")).toHaveLength(3);
     expect(screen.queryByRole("list")).toBeNull();
+  });
+
+  test("an empty or no-match message keeps to reading width, centred in the uncapped page", () => {
+    render(
+      <Page width="grid">
+        <CardGridEmpty>
+          <h2>No agents yet</h2>
+        </CardGridEmpty>
+      </Page>,
+    );
+    const box = screen.getByRole("heading", { name: "No agents yet" }).parentElement!;
+    expect(box).toHaveAttribute("data-card-grid-empty");
+    expect(box).toHaveClass("max-w-content", "justify-self-center", "w-full");
   });
 });

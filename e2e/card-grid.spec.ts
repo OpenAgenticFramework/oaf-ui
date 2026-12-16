@@ -82,3 +82,19 @@ test("each card is one Tab stop, shows its focus around the card, and opens from
   await expect(page).toHaveURL(/\/agents\/agt_/);
   await expect(page.getByRole("heading", { level: 1 }).filter({ hasText: name })).toBeVisible({ timeout: 15_000 });
 });
+
+test("in a grid page, the empty state keeps to reading width (760), centred in the work area", async ({ page }) => {
+  await page.setViewportSize({ width: 2560, height: 1300 });
+  for (const [path, heading] of [["/agents", "No agents yet"], ["/workflows", "No workflows yet"]]) {
+    await page.goto(`/ds-gallery.html?screens&at=${encodeURIComponent(path)}&theme=light`);
+    const empty = page.locator("#main [data-card-grid-empty]");
+    await expect(empty.getByRole("heading", { name: heading })).toBeVisible({ timeout: 15_000 });
+    const box = (await empty.boundingBox())!;
+    const main = (await page.locator("#main > div").first().boundingBox())!;
+    expect(Math.round(box.width), path).toBe(760);
+    // Centred: as much room on each side.
+    const left = box.x - main.x;
+    const right = main.x + main.width - (box.x + box.width);
+    expect(Math.abs(left - right), path).toBeLessThanOrEqual(1);
+  }
+});
