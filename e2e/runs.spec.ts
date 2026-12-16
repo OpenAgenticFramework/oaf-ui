@@ -69,7 +69,8 @@ test("ask_agent_and_see_answer_live", async ({ page }) => {
   // The live card says each state as it comes, recorded by a watcher a reload would have erased.
   const turn = chat.getByTestId("chat-turn");
   await expect(turn.getByTestId("live-run").getByText("Done", { exact: true })).toBeVisible({ timeout: 60_000 });
-  expect(await runStates(page)).toEqual(["queued/Queued", "running/Working", "succeeded/Done"]);
+  // The answer arrives one read before the status does: in between the run is finishing (oaf-ui#144, A9).
+  expect(await runStates(page)).toEqual(["queued/Queued", "running/Working", "running/Finishing", "succeeded/Done"]);
   await turn.getByRole("link", { name: "Open the run" }).click();
 
   // The run page, reached without leaving the document.
@@ -84,7 +85,7 @@ test("ask_agent_and_see_answer_live", async ({ page }) => {
   await expect(page.getByTestId("run-status")).toHaveAttribute("data-run-status", "succeeded", { timeout: 60_000 });
 
   // Reached without a reload: the watcher started on the agent's page is still there.
-  expect(await runStates(page)).toEqual(["queued/Queued", "running/Working", "succeeded/Done"]);
+  expect(await runStates(page)).toEqual(["queued/Queued", "running/Working", "running/Finishing", "succeeded/Done"]);
 
   // The Steps list tells it in a person's words; the full timeline, folded, kept each event.
   await expect(page.getByTestId("run-step")).toHaveText([/Preparing/, /Answered/]);
