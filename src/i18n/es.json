@@ -1364,7 +1364,8 @@
       "pull_request": "Solicitud de cambios #{number}",
       "pull_request_unnumbered": "Abrir la solicitud de cambios",
       "pull_request_branch": "Rama {branch}",
-      "tool_failed": "La herramienta falló"
+      "tool_failed": "La herramienta falló",
+      "finishing": "Terminando"
     },
     "event": {
       "run_queued": "En cola",

@@ -1364,7 +1364,8 @@
       "pull_request": "Pull request #{number}",
       "pull_request_unnumbered": "Open the pull request",
       "pull_request_branch": "Branch {branch}",
-      "tool_failed": "The tool failed"
+      "tool_failed": "The tool failed",
+      "finishing": "Finishing"
     },
     "event": {
       "run_queued": "Queued",

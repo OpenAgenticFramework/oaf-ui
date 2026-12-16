@@ -65,7 +65,7 @@ import { DataNotKept, RunDetails, useStarterLabel } from "./RunDetails";
 import { mayOpen, readableName, useReadable } from "./readable";
 import { failureOf, ownWordsOf } from "./runStatus";
 import { relativeTime, runSourceOf } from "./runTitle";
-import { shortDuration } from "./runSteps";
+import { answeredBeforeOver, shortDuration } from "./runSteps";
 import { UsageTotals } from "./UsageTotals";
 
 addCatalogue(runPageWords);
@@ -416,7 +416,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
               </h1>
               {run && (
                 <span data-testid="run-status" data-run-status={run.status} data-conversation={idleConversation ? "idle" : undefined} data-waiting-on={waitOn === "step" ? "step" : undefined} className="flex items-center gap-2">
-                  <WaitAwareBadge status={run.status} waitOn={idleConversation ? "conversation" : waitOn} />
+                  <WaitAwareBadge status={run.status} waitOn={idleConversation ? "conversation" : waitOn} answered={answeredBeforeOver(run, events)} />
                   {empty && (
                     <span data-testid="run-empty-output">
                       <StatusBadge state="skipped" icon={CircleSlash} label={t("runs.run.empty_output")} />

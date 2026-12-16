@@ -50,7 +50,9 @@ test("test_ask_agent_and_see_answer_live", async () => {
   // The states arrived in the order a run passes through them, with no reload in between, each in
   // the run's own words (Queued, Working, Done): the sequence a person sees and the sequence the
   // service reported, together.
-  expect(watch.seen).toEqual(["queued/Queued", "running/Working", "succeeded/Done"]);
+  // The answer arrives one read before the status does: in between the run is finishing, not
+  // working (oaf-ui#144, A9).
+  expect(watch.seen).toEqual(["queued/Queued", "running/Working", "running/Finishing", "succeeded/Done"]);
 
   // The Steps list tells it as a person would: preparing, then the answer.
   expect(screen.getAllByTestId("run-step").map((r) => `${r.getAttribute("data-kind")}/${r.getAttribute("data-state")}`)).toEqual(["preparing/done", "answered/done"]);
@@ -570,4 +572,19 @@ test("while it runs, the only action is Cancel, and the step it is on is current
   expect(screen.queryByTestId("run-try-again")).toBeNull();
   expect(screen.queryByTestId("run-continue")).toBeNull();
   await waitFor(() => expect(screen.getAllByTestId("run-step").at(-1)).toHaveAttribute("data-state", "current"));
+});
+
+test("an answer in before the run's status caught up reads Finishing, not Working (oaf-ui#144, A9)", async () => {
+  const fake = new FakeApi();
+  fake.publishAgent({ name: "Trial agent" });
+  // The status is still `running`, the answer is already in (about 0.8 s in the second login pass).
+  const runId = fake.plantTraceRun({ status: "running", steps: [{ type: "run.output.produced", payload: { answer: "The pool reopens on Saturday." } }] });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await screen.findByText("The pool reopens on Saturday.");
+  const status = screen.getByTestId("run-status");
+  expect(status).toHaveAttribute("data-run-status", "running");
+  expect(status).toHaveTextContent("Finishing");
+  expect(status).not.toHaveTextContent("Working");
+  expect(status.querySelector("[data-answered]")).not.toBeNull();
+  expect(screen.getAllByTestId("run-step").at(-1)).toHaveAttribute("data-kind", "answered");
 });
