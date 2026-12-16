@@ -16,16 +16,35 @@ Motion) and decisions 15, 17, 18 and 19 of the proposal (`docs/design/ux-redesig
 
 ## Page widths (ordinary pages)
 
-Every ordinary page is a `Page` (`src/ds/patterns/Page.tsx`) and **picks a width, never writes one** (decision 25,
-the mockups' CONTRIBUTING-SCREENS §1). All share the left edge; only the right edge moves.
+Every ordinary page is a `Page` (`src/ds/patterns/Page.tsx`, `page.css`) and **picks a width, never writes one**
+(decision 25, the mockups' CONTRIBUTING-SCREENS §1). **The column is centred in the work area** (the space right of
+the drawer, less the shell's gutter): as wide as the work area up to its cap, with the same room on its left and its
+right beyond that, with the drawer docked full, as the rail, or closed (user request, 2026-12-16; it replaces
+decision 25's shared left edge). The cap follows what the page is:
 
-| `width` | Max | For |
+| `width` | Cap | For |
 |---|---|---|
-| `form` | 640 (`max-w-form`) | One-screen forms and step flows: account, password, a policy, sign-up, import/export |
-| `content` | 760 (`max-w-content`, the default) | Reading and detail pages, the conversation, a run, settings sections that are forms, Needs you (its inbox and one request, as its mockup draws them) |
-| `list` | 1040 (`max-w-list`) | Collection pages whose table or list of rows is the main component: runs, connections, people |
+| `form` | 640 (`--oaf-layout-form`) | One-screen forms and step flows: account, password, a policy, sign-up, import/export |
+| `content` | 760 (`--oaf-layout-content`, the default) | Reading and detail pages, the conversation, an agent run, settings sections that are forms, Home, Needs you (its inbox and one request, as its mockup draws them) |
+| `list` | 1040; **1280 from 1920 px** (`--oaf-layout-list`, `--oaf-layout-list-wide`) | Collection pages whose table or list of rows is the main component: runs, connections, people, settings' frame |
 | `grid` | none (the work area) | Collection pages drawn as a `CardGrid` (agents, workflows, templates): more columns on a wider screen, never empty space |
-| `full` | the work area | Only a diagram beside the assistant (the builders' split views): decision 25 leaves those as they were, like the canvas pages |
+| `full` | none (the work area) | A page whose main component is a diagram: a workflow run, the builders' split views; like the canvas pages |
+
+**Why 1280 from 1920 for a list.** A table with row actions reads worse the wider it gets: the actions drift away from
+the name they act on. Below 1920 px the work area beside the docked drawer is at most 1624 (1280 px screen: 984), so
+1040 already fills or nearly fills it. From 1920 px (work area 1624 docked, 1800 as the rail) the list takes the
+existing `container-xl` (1280) and stops there, leaving equal room on both sides; the breakpoint is the viewport's,
+since media queries cannot read the drawer's width. Content (760) and form (640) keep their reading caps at any width.
+
+Measured at 1920 / 2560 px, drawer docked (room left = room right): list 172 / 492, content 432 / 752, form 492 / 812;
+with the rail: list 260 / 580, content 520 / 840, form 580 / 900. Below the cap (1280 px docked, a list) the page fills
+the work area; on a phone (390) every page fills it, as before.
+
+**A panel beside a page** (the run page's Explain, `RightPanel` in a fixed host) sets `--oaf-page-reserve` to the
+panel's width on the `Page` (ExplainPanel.css). `page.css` adds it to the cap and pads the page's end by it, so the
+column keeps its width where it fits and is centred between the drawer and the panel's edge (at 1920 px an agent run
+keeps 760 with 244 px on each side). Opening the panel moves the column left by half the panel's width; it never
+shrinks it by the whole panel, and nothing passes under the panel. Below 960 px the panel lies over the page.
 
 ```tsx
 <Page width="list">
@@ -39,7 +58,8 @@ both sides (32 px; 16 on phones and touch), `stack-lg` (24) on top and `stack-2x
 mockups' `.oaf-page`. A page adds no padding of its own around itself; the canvas pages (`data-canvas-page`, immersive)
 take none and stay edge to edge.
 
-Don't put `max-w-*` on a `Page` (pass `width`), and don't use `Page` for a canvas page (agent, workflow): those are
+Don't put `max-w-*`, `w-*` or `mx-*` on a `Page` (pass `width`; centring is `page.css`'s), and don't use `Page` for a
+canvas page (agent, workflow): those are
 full bleed (`data-canvas-page`) with the right panel. A page with sections of different kinds (Settings) picks per
 section.
 

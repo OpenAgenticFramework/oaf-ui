@@ -21,7 +21,7 @@
  * (oaf-ui#135). **Widths follow the mockups' layouts** (CONTRIBUTING-SCREENS.md): the frame is the list
  * width (1040 px) so the side list and a section fit side by side; the forms keep to the content width
  * (760 px) and the two sections whose main component is a table (Usage, Alerts) take the rest of the
- * row. The left edge stays put either way.
+ * row. The frame is centred in the work area and stays put from one section to the next.
  *
  * **A deleted workspace shows that, on every section**: nothing in it can be changed any more, and
  * what happens next is the one thing to say.

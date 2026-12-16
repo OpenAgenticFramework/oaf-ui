@@ -155,10 +155,9 @@ export default function ImportScreen({ area }: { area: Area }) {
       <Link href={listPath(area)} className={`w-fit text-sm ${LINK}`}>
         {t(area === "agents" ? "portability.agents" : "portability.workflows")}
       </Link>
-      <p className="max-w-3xl text-sm text-fg-muted">{t("portability.import_intro")}</p>
+      <p className="text-sm text-fg-muted">{t("portability.import_intro")}</p>
 
       <Form
-        className="max-w-3xl"
         onSubmit={(e) => {
           e.preventDefault();
           if (!busy) void read();
@@ -177,7 +176,7 @@ export default function ImportScreen({ area }: { area: Area }) {
       {error && !preview && <Refusal error={error} />}
 
       {bundle && preview && (
-        <div className="grid max-w-3xl gap-4">
+        <div className="grid gap-4">
           <WillMake preview={preview} bundle={bundle} />
           {blocked && <Missing preview={preview} />}
           {!blocked && <Blanks preview={preview} answers={answers} onAnswers={setAnswers} />}
@@ -377,7 +376,7 @@ function ModelBlankField({ blank, value, onChange }: { blank: ModelBlank; value:
 function Made({ made, onAgain }: { made: ImportedDefinitions; onAgain(): void }) {
   const t = useT();
   return (
-    <section role="status" className="grid max-w-3xl gap-3 rounded-lg border border-border bg-surface p-4">
+    <section role="status" className="grid gap-3 rounded-lg border border-border bg-surface p-4">
       <h2 className="text-base font-semibold text-fg">{t("portability.done_title")}</h2>
       <p className="text-sm text-fg-muted">{t("portability.done_body")}</p>
       <ul className="grid list-disc gap-2 pl-5 text-sm">
