@@ -135,7 +135,7 @@ export default function ExportScreen({ area, preselect }: { area: Area; preselec
       <Link href={listPath(area)} className={`w-fit text-sm ${LINK}`}>
         {t(area === "agents" ? "portability.agents" : "portability.workflows")}
       </Link>
-      <p className="max-w-3xl text-sm text-fg-muted">{t("portability.export_intro")}</p>
+      <p className="text-sm text-fg-muted">{t("portability.export_intro")}</p>
       {agents.isError && <Refusal error={asErrorBody(agents.error)} />}
       {workflows.isError && <Refusal error={asErrorBody(workflows.error)} />}
       {reading && !agents.isError && !workflows.isError && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
@@ -257,7 +257,7 @@ function WhatGoesIn({ bundle, picked, onChange }: { bundle: DefinitionBundle; pi
     </li>
   );
   return (
-    <div className="grid max-w-3xl gap-4">
+    <div className="grid gap-4">
       <section className={CARD}>
         <h2 className="text-base font-semibold text-fg">{t("portability.in_file")}</h2>
         {(bundle.agents ?? []).length > 0 && (

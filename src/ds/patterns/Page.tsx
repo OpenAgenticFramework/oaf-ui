@@ -4,21 +4,23 @@
 import { useEffect, type ReactNode } from "react";
 import { useT } from "../../i18n";
 import { cn } from "../cn";
+import "./page.css";
 
 /**
  * M16: the frame every signed-in page sits in, so nothing on a page can push the layout wider than
- * the screen and every page shares one left edge.
+ * the screen and every page sits in the middle of the work area (the space right of the drawer).
  *
  * **Pick a width, never write one** (decision 25, CONTRIBUTING-SCREENS §1, `src/ds/LAYOUT.md`). The
- * right edge follows what the page is, the left edge never moves:
+ * column is centred in the work area (`page.css`); its cap follows what the page is:
  *
  * - `form` (640): a one-screen form or step flow (account, a policy, sign-up, a new thing).
  * - `content` (760): reading and detail pages, the conversation, settings sections that are forms.
- * - `list` (1040): a collection page whose table or list is the main component (runs, people).
+ * - `list` (1040, 1280 from 1920 px): a collection page whose table or list is the main component
+ *   (runs, people): it grows on a wide screen and keeps a reading cap.
  * - `grid`: no cap, the whole work area, for a collection page drawn as a `CardGrid` (agents,
  *   workflows): its columns grow with the screen, so a wide screen shows more cards, not empty space.
- * - `full`: the whole work area, only for a view whose diagram sits beside the assistant (the builders'
- *   split views), which decision 25 leaves as it was, like the canvas pages.
+ * - `full`: the whole work area, for a page whose main component is a diagram (a workflow run, the
+ *   builders' split views), like the canvas pages.
  *
  * Canvas pages (the agent and workflow pages) do not use `Page`: they are full bleed.
  *
@@ -27,16 +29,17 @@ import { cn } from "../cn";
  * made the whole page scroll sideways. `grid-cols-1` is `minmax(0, 1fr)`, so the column is the
  * page's width and long words wrap inside it instead.
  */
-export const PAGE_CLASS = "grid w-full grid-cols-1 gap-4";
+export const PAGE_CLASS = "grid grid-cols-1 gap-4";
 
 export type PageWidth = "form" | "content" | "list" | "grid" | "full";
 
+/** The cap of each width, the token `page.css` reads (`none`: the whole work area). */
 export const PAGE_WIDTH: Record<PageWidth, string> = {
-  form: "max-w-form",
-  content: "max-w-content",
-  list: "max-w-list",
-  grid: "max-w-none",
-  full: "max-w-none",
+  form: "--oaf-layout-form",
+  content: "--oaf-layout-content",
+  list: "--oaf-layout-list",
+  grid: "none",
+  full: "none",
 };
 
 /**
@@ -45,7 +48,7 @@ export const PAGE_WIDTH: Record<PageWidth, string> = {
  */
 export function Page({ width = "content", children, className }: { width?: PageWidth; children: ReactNode; className?: string }) {
   return (
-    <div data-page="" data-width={width} className={cn(PAGE_CLASS, PAGE_WIDTH[width], className)}>
+    <div data-page="" data-width={width} className={cn(PAGE_CLASS, className)}>
       {children}
     </div>
   );

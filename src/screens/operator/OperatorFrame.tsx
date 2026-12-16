@@ -14,15 +14,18 @@
  * `/operator/notifications` is not a section: it is reachable from nowhere today (it says Telegram is
  * not available yet, oaf-api#534), and a section link is a way in.
  *
- * **Widths follow the mockups' layouts** (decision 25, `src/ds/LAYOUT.md`): the sections that are
- * forms or reading pages sit at the content width (760 px), and the three whose main component is a
- * table (Trust, Workspaces, Users) at the list width (1040 px). The left edge stays put either way.
+ * **Widths follow the mockups' layouts** (decision 25, `src/ds/LAYOUT.md`): the frame is the list width
+ * (centred in the work area, like every page), the three sections whose main component is a table
+ * (Trust, Workspaces, Users) take all of it, and the forms and reading pages keep to the content width
+ * (760 px) inside it, as Settings' sections do. So the title and the links stay put from one section
+ * to the next.
  *
  * The links wrap rather than scroll on a phone, so at 390 px none of the nine is cut off.
  *
  * Loaded with the operator console's chunk, with its own words (`lazy/operatorFrame.json`).
  */
 import type { ReactNode } from "react";
+import { cn } from "../../ds/cn";
 import { Page, PageHeader, type PageWidth } from "../../ds/patterns/Page";
 import { SectionLinks } from "../../ds/patterns/SectionLinks";
 import { useT } from "../../i18n";
@@ -59,7 +62,7 @@ export function OperatorFrame({ current, action, children }: { current: Operator
   const t = useT();
   const width = OPERATOR_SECTIONS.find((s) => s.id === current)?.width ?? "content";
   return (
-    <Page width={width} className="gap-6">
+    <Page width="list" className="gap-6">
       {/* `PageHeader` is as tall as a button whether or not this section has one (Health's Refresh), so
           the links do not move up and down from one section to the next. */}
       <PageHeader title={t("operator.frame.title")} action={action} />
@@ -68,7 +71,9 @@ export function OperatorFrame({ current, action, children }: { current: Operator
         current={current}
         links={OPERATOR_SECTIONS.map((s) => ({ id: s.id, href: s.path, label: t(`operator.frame.section.${s.id}`) }))}
       />
-      {children}
+      <div data-section={current} data-width={width} className={cn("grid min-w-0 content-start gap-6", width === "content" && "max-w-content")}>
+        {children}
+      </div>
     </Page>
   );
 }
