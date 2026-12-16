@@ -23,6 +23,18 @@ async function openAgent(page: Page, name: string, query = "") {
 
 const panel = (page: Page) => page.getByRole("region", { name: "Agent panel" });
 
+/**
+ * The panel has closed: its state says so and, once it has slid out, it is hidden. Closed, the panel is
+ * `visibility: hidden` after its exit motion (140 ms), which takes the region out of the accessibility
+ * tree, so `panel()` finds nothing once the motion ends: an assertion that polls later than that (a
+ * loaded runner) can never pass. This finds the region hidden or not.
+ */
+async function expectClosed(page: Page) {
+  const region = page.getByRole("region", { name: "Agent panel", includeHidden: true });
+  await expect(region).toHaveAttribute("data-state", "closed");
+  await expect(region).toBeHidden();
+}
+
 for (const theme of ["light", "dark"] as const) {
   test(`agent_canvas_has_no_axe_violations_open_and_closed_${theme}`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -33,7 +45,7 @@ for (const theme of ["light", "dark"] as const) {
     expect(await axe(page)).toEqual([]);
 
     await panel(page).getByRole("button", { name: "Close panel" }).click();
-    await expect(panel(page)).toHaveAttribute("data-state", "closed");
+    await expectClosed(page);
     await settled(page);
     expect(await axe(page)).toEqual([]);
   });
@@ -116,7 +128,7 @@ for (const agent of ["Triage bot", "Open draft"]) {
         }
         if (mode === "closed") {
           await panel(page).getByRole("button", { name: "Close panel" }).click();
-          await expect(panel(page)).toHaveAttribute("data-state", "closed");
+          await expectClosed(page);
         }
         await settled(page);
         const g = await layout(page);
@@ -164,7 +176,7 @@ test("agent_canvas_node_opens_its_field_and_esc_goes_back_to_the_node", async ({
   await expect(page.getByLabel("Instructions")).toBeFocused();
   await expect(node).toHaveAttribute("aria-current", "true");
   await page.keyboard.press("Escape");
-  await expect(panel(page)).toHaveAttribute("data-state", "closed");
+  await expectClosed(page);
   await expect(node).toBeFocused();
   // The ribbon keeps the essentials and brings the panel back; Alt+Shift+R opens it on Runs.
   const ribbon = page.getByRole("button", { name: /^Edit \(Not published yet\)/ });

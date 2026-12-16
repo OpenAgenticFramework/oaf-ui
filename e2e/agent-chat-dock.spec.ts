@@ -28,10 +28,12 @@ async function send(page: Page, text: string, count: number) {
   const form = page.getByRole("form", { name: "Message Triage bot" });
   await form.getByLabel("Your message").fill(text);
   await form.getByRole("button", { name: "Send" }).click();
-  // The turn is in and the box is free again: the run is over.
+  // The turn is in and the box is free again.
   await expect(page.getByTestId("chat-turn")).toHaveCount(count);
   await expect(form.getByRole("button", { name: "Send" })).toBeDisabled();
   await expect(form.getByLabel("Your message")).toHaveValue("");
+  // And the run is over: its card stops being busy, so the answer has stopped growing.
+  await expect(page.getByTestId("chat-turn").last().getByTestId("live-run")).toHaveAttribute("aria-busy", "false");
 }
 
 /** The composer lies whole inside the viewport, and the document itself did not scroll. */
@@ -66,13 +68,18 @@ test("agent_chat_on_a_phone_opens_on_chat_from_its_address_and_keeps_the_box_in_
   await boxInView(page);
 });
 
-/** The latest answer ends inside the view, above the composer's dock (oaf-ui#145, N4). */
+/**
+ * The latest answer ends inside the view, above the composer's dock (oaf-ui#145, N4). The view follows the answer
+ * from a ResizeObserver, a frame after it grows, so the two boxes are read again until they agree.
+ */
 async function latestAnswerInView(page: Page) {
   const last = page.getByTestId("chat-turn").last();
-  const answer = (await last.boundingBox())!;
-  const dock = (await page.getByTestId("composer-dock").boundingBox())!;
-  expect(answer.y + answer.height).toBeLessThanOrEqual(dock.y + 1);
-  expect(answer.y + answer.height).toBeGreaterThan(0);
+  await expect(async () => {
+    const answer = (await last.boundingBox())!;
+    const dock = (await page.getByTestId("composer-dock").boundingBox())!;
+    expect(answer.y + answer.height).toBeLessThanOrEqual(dock.y + 1);
+    expect(answer.y + answer.height).toBeGreaterThan(0);
+  }).toPass({ timeout: 5_000 });
 }
 
 test("agent_chat_on_a_phone_follows_the_latest_answer_and_leaves_a_person_who_scrolled_up_where_they_are", async ({ page }) => {

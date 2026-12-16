@@ -326,6 +326,40 @@ describe("session holder", () => {
     expect(fake.requestsTo("/v1/tenant").length).toBe(2);
   });
 
+  test("a refusal that arrives after the step-up it was refused before is retried, not asked again", async () => {
+    // Two reads go out before the person has stepped up; both are refused. The second refusal reaches the
+    // page only after the step-up has finished (a slow answer), and must not open a second prompt.
+    const fake = new FakeApi();
+    let steppedUp = false;
+    let refused = 0;
+    let deliverLate!: () => void;
+    const late = new Promise<void>((resolve) => (deliverLate = resolve));
+    const fetch: typeof globalThis.fetch = async (input, init) => {
+      const req = new Request(input, init);
+      const path = new URL(req.url).pathname;
+      if (req.method === "GET" && path === "/v1/tenant" && !steppedUp) {
+        refused += 1;
+        const refusal = errorResponse(403, "auth.step_up_required");
+        if (refused === 2) await late;
+        return refusal;
+      }
+      const response = await fake.fetch(req);
+      if (path === "/v1/auth/step-up" && response.ok) steppedUp = true;
+      return response;
+    };
+    const session = await signIn(fake, newSession(fake, { fetch }));
+    const prompt = vi.fn(async () => FAKE_STEP_UP_CODE);
+    session.setStepUpPrompter(prompt);
+    const client = createApiClient(fake.baseUrl, session);
+    const first = client.GET("/v1/tenant");
+    const second = client.GET("/v1/tenant");
+    expect((await first).response.status).toBe(200);
+    deliverLate();
+    expect((await second).response.status).toBe(200);
+    expect(prompt).toHaveBeenCalledTimes(1);
+    expect(fake.requestsTo("/v1/auth/step-up")).toHaveLength(1);
+  });
+
   test("a cancelled step-up returns the original refusal", async () => {
     const fake = new FakeApi();
     const session = await signIn(fake);

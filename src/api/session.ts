@@ -161,6 +161,8 @@ export class SessionHolder {
   /** The `attempt_id` of a login the service stopped for a second factor; see `pendingSecondFactor`. */
   #attempt: string | null = null;
   #stepUp: Promise<boolean> | null = null;
+  /** How many step-ups have succeeded: a refusal for a call sent before the latest one is already answered. */
+  #stepUps = 0;
   #enrolmentRequired = false;
   /**
    * Moves on when an enrolment refusal stops being about this session: at a sign-out, a switch and an
@@ -375,6 +377,7 @@ export class SessionHolder {
     const standing = this.#standing;
     for (;;) {
       const used = this.#token;
+      const stepUpsAtSend = this.#stepUps;
       const response = await this.#send(request, used);
       if (response.ok || !this.#retryable(input.url)) return response;
       const code = await errorCodeOf(response);
@@ -387,7 +390,9 @@ export class SessionHolder {
         recovered = await this.refresh(used);
       } else if (code === STEP_UP_REQUIRED && !steppedUp) {
         steppedUp = true;
-        recovered = await this.#stepUpOnce();
+        // Sent before a step-up that has since succeeded (its refusal was slow to come back): retry, as the
+        // calls that waited on that step-up do, rather than ask the person for a second code.
+        recovered = this.#stepUps !== stepUpsAtSend || (await this.#stepUpOnce());
       }
       if (!recovered) return response;
       request = original.clone();
@@ -556,7 +561,10 @@ export class SessionHolder {
         const code = await this.#prompter({ retry });
         if (code === null) return false;
         const { response } = await this.#auth.POST("/v1/auth/step-up", { body: { code } });
-        if (response.ok) return true;
+        if (response.ok) {
+          this.#stepUps += 1;
+          return true;
+        }
         if ((await errorCodeOf(response)) !== "auth.second_factor_invalid") return false;
       }
     } finally {

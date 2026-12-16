@@ -10,11 +10,16 @@ import { expect, type Page } from "@playwright/test";
 
 export const newWorkflowDialog = (page: Page) => page.getByRole("dialog", { name: "New workflow" });
 
-/** Describes the workflow in the modal (open on the assistant, its default) and starts the build. */
-export async function startWorkflowBuild(page: Page, sentence: string): Promise<void> {
+/**
+ * Describes the workflow in the modal (open on the assistant, its default) and starts the build. Returns
+ * `Date.now()` read just before the click that sends the sentence, so never later than the send.
+ */
+export async function startWorkflowBuild(page: Page, sentence: string): Promise<number> {
   const dialog = newWorkflowDialog(page);
   await expect(dialog.getByRole("radio", { name: "With the assistant" })).toBeChecked({ timeout: 15_000 });
   await dialog.getByLabel(/^Describe the workflow in one sentence/).fill(sentence);
+  const sentAt = Date.now();
   await dialog.getByRole("button", { name: "Start with the assistant" }).click();
   await expect(dialog).toHaveCount(0);
+  return sentAt;
 }

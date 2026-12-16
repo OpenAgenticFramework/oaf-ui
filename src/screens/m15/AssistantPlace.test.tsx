@@ -774,9 +774,14 @@ test("a run that ends after the fifth answer finishes the wizard, never says it 
   expect(await screen.findByText("Saving your answers…")).toBeVisible();
   const [onboarding] = fake.assistantConversations.filter((c) => c.mode === "onboarding");
   // The run ends (a successful end closes the conversation too) before any profile save.
+  const reads = () => fake.requestsTo(`/v1/assistant/conversations/${onboarding.id}`, "GET").length;
+  const readsBefore = reads();
   fake.assistantRunFails(onboarding.id, "platform.unavailable");
+  // The page reads the conversation once more and learns the run ended. Waited for, not slept for: the count
+  // before the end already passed a "more than none" check, and a loaded machine's poll can come late.
+  await waitFor(() => expect(reads()).toBeGreaterThan(readsBefore), { timeout: 5_000 });
+  // Then, for a moment, it still never says it stopped (a check that nothing happens, so a fixed wait).
   await new Promise((r) => setTimeout(r, 300));
-  expect(fake.requestsTo(`/v1/assistant/conversations/${onboarding.id}`, "GET").length).toBeGreaterThan(0);
   expect(screen.queryByText("The assistant stopped before it could finish.")).toBeNull();
   expect(screen.queryByRole("button", { name: "Start again" })).toBeNull();
 });

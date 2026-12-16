@@ -6,7 +6,7 @@
  * build starts in the New agent modal, which `/agents/build` opens. The modal sends the name and the
  * description as the first message and goes to the builder's canvas.
  */
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 export const HARNESS = "/ds-gallery.html";
 
@@ -34,3 +34,28 @@ export const builderChat = (page: Page) => builderPanel(page).getByRole("region"
 /** Every API call the fake assistant's runs made. */
 export const assistantCalls = (page: Page) =>
   page.evaluate(() => (window as unknown as { __oafAgentAssistantCalls(): { tool: string; operation: string; path: string }[] }).__oafAgentAssistantCalls());
+
+/**
+ * Every call the log accounts for, in order: a line of consecutive repeated calls stands for each.
+ * Held to the **paths** the run called, because no event on its stream names the operation (oaf-ui#57).
+ */
+export const shownPaths = (lines: Locator) => lines.evaluateAll((els) => els.flatMap((el) => ((el as HTMLElement).dataset.paths ?? "").split(" ").filter(Boolean)));
+
+/**
+ * The Steps log is the run's calls, one to one, in order. Both are read in the same poll and compared
+ * there: the run may still be calling (an approved test run reads its status), so a log that caught up
+ * once can be a call behind by the next read.
+ */
+export async function expectLogMatchesCalls(lines: Locator, calls: () => Promise<{ path: string }[]>) {
+  const same = "every call, in order";
+  await expect
+    .poll(
+      async () => {
+        const shown = await shownPaths(lines);
+        const called = (await calls()).map((c) => c.path);
+        return shown.length > 0 && shown.join(" ") === called.join(" ") ? same : { shown, called };
+      },
+      { message: "the log shows every call the run made, in order" },
+    )
+    .toBe(same);
+}
