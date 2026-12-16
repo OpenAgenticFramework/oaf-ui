@@ -139,11 +139,13 @@ export default function WorkflowBuilderPage(props: WorkflowBuilderProps) {
   if (conversation.isError)
     return (
       <Page width="content">
-        <Link href="/workflows" className="inline-flex w-fit items-center gap-1.5 text-sm text-accent underline-offset-4 hover:underline">
-          <ArrowLeft aria-hidden className="size-4" />
-          {t("workflows.editor.back")}
-        </Link>
-        <PageHeader title={t("assistant.workflow_builder.title")} />
+        <div className="grid gap-stack-xs">
+          <Link href="/workflows" className="inline-flex w-fit items-center gap-inline-xs text-sm text-fg-muted underline-offset-4 hover:text-fg hover:underline">
+            <ArrowLeft aria-hidden className="size-icon-sm" />
+            {t("workflows.editor.back")}
+          </Link>
+          <PageHeader title={t("assistant.workflow_builder.title")} />
+        </div>
         <ApiErrorMessage error={asErrorBody(conversation.error)} />
       </Page>
     );
