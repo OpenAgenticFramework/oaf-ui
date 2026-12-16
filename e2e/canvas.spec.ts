@@ -130,7 +130,8 @@ test("test_build_workflow_by_keyboard_in_outline_view", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(status).toHaveText("Removed step if and its connections.");
   await expect(outline.getByRole("heading", { level: 3 }).first()).toBeVisible();
-  expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("H3");
+  // Focus moves in an effect after the step is removed: wait for it rather than read it once.
+  await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toBe("H3");
   g = await saved(page);
   expect(g.nodes.map((n) => n.id)).toEqual(["hook", "approval"]);
   expect(g.edges).toEqual([]);
