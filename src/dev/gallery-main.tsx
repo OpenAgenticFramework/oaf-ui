@@ -367,6 +367,18 @@ if (params.has("mapping")) {
     graph: fake.workflows.row(planted.leads)!.graph,
   });
 }
+// `?unpublished_agent` (oaf-ui#142, A3): the draft workflow "Website to CSV", whose `read` step calls the
+// agent "Page reader", never published.
+if (params.has("unpublished_agent")) {
+  const reader = fake.draftAgent("Page reader");
+  fake.workflows.draft("Website to CSV", {
+    nodes: [
+      { id: "start", kind: { slug: "trigger.manual", version: 1 }, settings: {}, position: { x: 0, y: 0 }, mode: "all_items" },
+      { id: "read", kind: { slug: "agent.published", version: 1 }, settings: { agent_id: reader.id }, position: { x: 300, y: 0 }, mode: "per_item" },
+    ],
+    edges: [{ from_node: "start", from_port: "main", to_node: "read", to_port: "main" }],
+  });
+}
 // ---- the agent run view (oaf-ui#16) -----------------------------------------------------------
 // `?agent_trace` plants an agent run whose model fell back to another model, with tool calls (one
 // of them outside content, one a text-only knowledge search), an awaited child run, and usage; a

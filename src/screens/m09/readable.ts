@@ -33,18 +33,23 @@ export const READABLE_KEY = ["readable-definitions"] as const;
 export interface Readable {
   agents: ReadonlyMap<string, string>;
   workflows: ReadonlyMap<string, string>;
+  /** The readable agents with no published version yet (`current_version` null): a workflow step cannot run them. */
+  unpublishedAgents: ReadonlySet<string>;
 }
 
-type Named = { id: string; name: string };
+type Named = { id: string; name: string; current_version?: number | null };
 
-async function readAll(client: ApiClient, path: "/v1/agents" | "/v1/workflows"): Promise<Map<string, string>> {
+async function readAll(client: ApiClient, path: "/v1/agents" | "/v1/workflows", unpublished?: Set<string>): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   let cursor: string | undefined;
   for (let page = 0; page < READABLE_PAGES; page += 1) {
     const query = { limit: READABLE_PAGE, cursor };
     const { data, error } = path === "/v1/agents" ? await client.GET(path, { params: { query } }) : await client.GET(path, { params: { query } });
     if (!data) throw error;
-    for (const item of data.items as Named[]) out.set(item.id, item.name);
+    for (const item of data.items as Named[]) {
+      out.set(item.id, item.name);
+      if (unpublished && item.current_version == null) unpublished.add(item.id);
+    }
     // A page may come back short or empty and still go on: the service filters each page after
     // paging, so only the cursor says whether there is more.
     if (!data.next_cursor) return out;
@@ -63,8 +68,9 @@ export function useReadable(): Readable | null | undefined {
     // Every row asks; a refusal is the answer for all of them, not a reason for each to ask again.
     retryOnMount: false,
     queryFn: async (): Promise<Readable> => {
-      const [agents, workflows] = await Promise.all([readAll(client, "/v1/agents"), readAll(client, "/v1/workflows")]);
-      return { agents, workflows };
+      const unpublishedAgents = new Set<string>();
+      const [agents, workflows] = await Promise.all([readAll(client, "/v1/agents", unpublishedAgents), readAll(client, "/v1/workflows")]);
+      return { agents, workflows, unpublishedAgents };
     },
   });
   if (query.isError) return null;

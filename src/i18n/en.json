@@ -1691,7 +1691,9 @@
       "open": "Open the conversation"
     },
     "failure": {
-      "at_step": "It failed at step {name}."
+      "at_step": "It failed at step {name}.",
+      "step_failed": "A step of this run failed.",
+      "fix_then_again": "Change what it says, then run it again."
     }
   },
   "operator": {

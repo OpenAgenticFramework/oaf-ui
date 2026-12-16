@@ -47,6 +47,7 @@ import { entryTrigger, parseObject, startMode, type StartMode } from "./runNowMo
 import type { DraftSync } from "./samples";
 import { SELECT_CLASS } from "./selectClass";
 import { workflowTriggersQuery } from "./WorkflowWebhook";
+import { UnpublishedAgents } from "./UnpublishedAgents";
 import { WorkflowRefusal } from "./WorkflowRefusal";
 import { WORKFLOW_EDIT, type Workflow } from "./workflows";
 
@@ -358,6 +359,8 @@ export function RunTab(props: RunTabProps) {
     <div className="oaf-wf-run" data-testid="workflow-run-tab">
       <div className="oaf-wf-run__head">
         {props.top}
+        {/* A step's agent never published: said before the run that would fail on it (oaf-ui#142, A3). */}
+        {target === "draft" && <UnpublishedAgents graph={graph} />}
         {targets.length > 1 && target && (
           <Segmented
             label={t("workflowCanvas.run.target_group")}

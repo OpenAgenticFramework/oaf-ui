@@ -39,7 +39,8 @@ import { Link } from "../../shell/router";
 import { answerOf, structuredOf } from "./answer";
 import { closedToolStarts, toolRowOf } from "./events";
 import { formatDuration } from "./RunDetails";
-import { failureOf } from "./runStatus";
+import { failureOf, STEP_FAILED } from "./runStatus";
+import { failureCause } from "./failureCause";
 import { addCatalogue } from "../../i18n/lazy";
 import liveRunWords from "../../i18n/lazy/liveRun.json";
 import { pendingEventsOf, useWaitOn, WaitAwareBadge, type WaitOn } from "./conversationRun";
@@ -276,6 +277,12 @@ export function LiveRunCard({
       {retrying && <p className="text-sm text-fg-muted">{t("runs.run.reconnecting")}</p>}
       {error && <ApiErrorMessage error={error} />}
       {failure && <ApiErrorMessage error={failure} />}
+      {/* A step that said why: the cause, right under "A step of this run failed." (oaf-ui#142, A3). */}
+      {failure?.error.code === STEP_FAILED && (
+        <p data-testid="run-failure-cause" className="text-sm text-fg wrap-anywhere whitespace-pre-wrap">
+          {failureCause(events)?.text}
+        </p>
+      )}
       {run && steps?.(run, events)}
       <NeedsYouInCard run={run} events={events} />
       {run && <RunAnswer run={run} events={events} />}

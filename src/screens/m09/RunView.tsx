@@ -63,7 +63,8 @@ import { RawTimeline } from "./RawTimeline";
 import { RunAnswerFiles, RunArtifacts, useKeptFileCount } from "./RunArtifacts";
 import { DataNotKept, RunDetails, useStarterLabel } from "./RunDetails";
 import { mayOpen, readableName, useReadable } from "./readable";
-import { failureOf } from "./runStatus";
+import { failureOf, STEP_FAILED } from "./runStatus";
+import { failureCause } from "./failureCause";
 import { relativeTime, runSourceOf } from "./runTitle";
 import { shortDuration } from "./runSteps";
 import { UsageTotals } from "./UsageTotals";
@@ -352,6 +353,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
   // polling rather than a copy of it, and neither can wait a second a tick.
   const { run, events, error, stopped, retrying } = useLiveRun(runId, { intervalMs: pollMs });
   const failure = run ? failureOf(run, events) : null;
+  const stepCause = failure?.error.code === STEP_FAILED ? (failureCause(events)?.text ?? null) : null;
   const empty = run !== undefined && stopped && ranEmpty(run);
   // A waiting run's open pending action, asked of the service whenever the status changes: it is what
   // tells a conversation between messages from a run waiting on a person (OpenAgenticFramework#594).
@@ -449,6 +451,9 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
         <ApiErrorBanner
           error={failure}
           data-testid="run-failure"
+          // A step that said why: its words are the next thing to read, and what to do is to change
+          // that, not to "tell whoever runs OAF" (oaf-ui#142, A3).
+          nextStep={stepCause ?? undefined}
           actions={run?.status === "failed" && <ExplainButton ref={explainButton} onOpen={explain.open} expanded={explain.openedAt !== null} controls={explain.id} />}
           technical={
             <Suspense fallback={null}>
@@ -456,9 +461,13 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
             </Suspense>
           }
         >
-          <Suspense fallback={null}>
-            <RunFailureCause events={events} part="words" />
-          </Suspense>
+          {stepCause !== null ? (
+            <p data-testid="run-failure-next">{t("runs.failure.fix_then_again")}</p>
+          ) : (
+            <Suspense fallback={null}>
+              <RunFailureCause events={events} part="words" />
+            </Suspense>
+          )}
         </ApiErrorBanner>
       )}
       {run && <WaitingOn run={run} openAction={openAction} seen={actionEvents} />}

@@ -1691,7 +1691,9 @@
       "open": "Abrir la conversación"
     },
     "failure": {
-      "at_step": "Falló en el paso {name}."
+      "at_step": "Falló en el paso {name}.",
+      "step_failed": "Falló un paso de esta ejecución.",
+      "fix_then_again": "Cambia lo que indica y vuelve a ejecutarla."
     }
   },
   "operator": {

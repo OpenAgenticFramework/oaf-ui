@@ -255,6 +255,29 @@ test("a reload keeps the runs started here, without their input in storage (oaf-
   expect(await screen.findAllByText("topic: Spanish", {}, { timeout: 5_000 })).not.toHaveLength(0);
 });
 
+test("a step's agent never published is said before the run, and Publish there fixes it (oaf-ui#142, A3)", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  fake.me.role = "owner";
+  const reader = fake.draftAgent("Page reader");
+  const graph: WorkflowGraph = {
+    nodes: [
+      { id: "start", kind: { slug: "trigger.manual", version: 1 }, settings: {}, position: { x: 0, y: 0 }, mode: "all_items" },
+      { id: "read", kind: { slug: "agent.published", version: 1 }, settings: { agent_id: reader.id }, position: { x: 280, y: 0 }, mode: "per_item" },
+    ],
+    edges: [{ from_node: "start", from_port: "main", to_node: "read", to_port: "main" }],
+  };
+  const wf = fake.workflows.draft("Website to CSV", graph);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await toRun(user);
+  const notice = await screen.findByTestId("run-agent-unpublished", {}, { timeout: 5_000 });
+  expect(notice).toHaveTextContent("“Page reader” is not published yet");
+  expect(notice).toHaveTextContent("A run stops at the step that uses it.");
+  await user.click(within(notice).getByRole("button", { name: "Publish the agent" }));
+  await waitFor(() => expect(screen.queryByTestId("run-agent-unpublished")).toBeNull(), { timeout: 5_000 });
+  expect(fake.requestsTo(`/v1/agents/${reader.id}/publish`, "POST")).toHaveLength(1);
+});
+
 test("while a new test of the draft runs from Run, the head says Testing, not Last test failed (oaf-ui#142, A11)", async () => {
   const user = userEvent.setup();
   const fake = new FakeApi();

@@ -105,3 +105,18 @@ for (const theme of ["light", "dark"] as const) {
     expect(await axe(page), `Run with a card, ${theme}`).toEqual([]);
   });
 }
+
+test("Run says a step's agent is not published before the run, and Publish there clears it (oaf-ui#142, A3)", async ({ page }) => {
+  await page.goto(`/ds-gallery.html?screens&unpublished_agent&theme=light&at=${encodeURIComponent("/workflows")}`);
+  await expect(page.getByRole("heading", { level: 1, name: "Workflows" })).toBeVisible({ timeout: FIRST_PAINT_MS });
+  await page.locator("#main").getByRole("link", { name: "Website to CSV", exact: true }).click();
+  await page.getByRole("tab", { name: "Run", exact: true }).click();
+  const notice = page.getByTestId("run-agent-unpublished");
+  await expect(notice).toContainText("“Page reader” is not published yet", { timeout: FIRST_PAINT_MS });
+  // Above the form, so it is read before Run.
+  const noticeBox = await notice.boundingBox();
+  const formBox = await page.getByTestId("run-form").boundingBox();
+  expect(noticeBox!.y).toBeLessThan(formBox!.y);
+  await notice.getByRole("button", { name: "Publish the agent" }).click();
+  await expect(notice).toHaveCount(0);
+});
