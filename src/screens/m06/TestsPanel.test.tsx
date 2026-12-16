@@ -15,7 +15,7 @@ import { assertionProblems, assertionsOf, draftOf } from "./AssertionEditor";
 import { failingTestsOf } from "./PublishDialog";
 import { TestsPanel } from "./AgentTestsPanel";
 import { TESTS_TAB } from "./TestsPanel";
-import { AUTOSAVE, openSection, fillIn } from "./agentPageTest";
+import { AUTOSAVE, openSection, fillIn, publishAndConfirm } from "./agentPageTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
@@ -140,8 +140,11 @@ test("publish_blocked_then_override_with_reason", async () => {
   const user = await openTests(fake, agent.id);
   await editing();
 
-  await user.click(screen.getByRole("button", { name: "Publish" }));
+  // Confirmed once; failing tests turn the same step into the reason it needs, never a second dialog.
+  const step = await publishAndConfirm(user);
   const dialog = await screen.findByRole("dialog", { name: "Publish with failing tests?" });
+  expect(dialog).toBe(step);
+  expect(screen.getAllByRole("dialog")).toHaveLength(1);
   expect(within(dialog).getByText("The agent's tests did not pass, so it was not published.")).toBeVisible();
   expect(within(dialog).getByRole("list", { name: "Failing tests" })).toHaveTextContent("Greets politely");
   expect(agent.state).toBe("draft");
@@ -167,7 +170,7 @@ test("publish_blocked_then_override_with_reason", async () => {
   expect(screen.getByLabelText("Instructions")).not.toHaveAttribute("readonly");
 }, 20_000);
 
-test("publish_with_passing_tests_needs_no_dialog_and_other_refusals_stay_inline", async () => {
+test("publish_with_passing_tests_asks_no_reason_and_other_refusals_stay_in_the_step", async () => {
   const fake = new FakeApi();
   const agent = fake.draftAgent("Triage bot");
   const testId = fake.plantAgentTest(agent.id, { name: "Greets", input: { message: "Hi" }, assertions: [{ type: "contains", path: "answer", text: "Hi", case_sensitive: false }] });
@@ -175,11 +178,11 @@ test("publish_with_passing_tests_needs_no_dialog_and_other_refusals_stay_inline"
   fake.publishRefusal = { status: 409, code: "agent.model_lacks_capability" };
   const user = await openTests(fake, agent.id);
   await editing();
-  await user.click(screen.getByRole("button", { name: "Publish" }));
-  expect(await screen.findByText("The chosen model cannot do what this agent asks of it.")).toBeVisible();
-  expect(screen.queryByRole("dialog")).toBeNull();
+  const step = await publishAndConfirm(user);
+  expect(await within(step).findByText("The chosen model cannot do what this agent asks of it.")).toBeVisible();
+  expect(within(step).queryByRole("button", { name: "Publish anyway" })).toBeNull();
   fake.publishRefusal = null;
-  await user.click(screen.getByRole("button", { name: "Publish" }));
+  await user.click(within(step).getByRole("button", { name: "Publish" }));
   await waitFor(() => expect(agent.state).toBe("published"));
   expect(screen.queryByRole("dialog")).toBeNull();
 });

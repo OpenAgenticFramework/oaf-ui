@@ -65,3 +65,35 @@ test("agent_chat_on_a_phone_opens_on_chat_from_its_address_and_keeps_the_box_in_
   for (let i = 1; i <= 3; i++) await send(page, `${LONG} (${i})`, i);
   await boxInView(page);
 });
+
+/** The latest answer ends inside the view, above the composer's dock (oaf-ui#145, N4). */
+async function latestAnswerInView(page: Page) {
+  const last = page.getByTestId("chat-turn").last();
+  const answer = (await last.boundingBox())!;
+  const dock = (await page.getByTestId("composer-dock").boundingBox())!;
+  expect(answer.y + answer.height).toBeLessThanOrEqual(dock.y + 1);
+  expect(answer.y + answer.height).toBeGreaterThan(0);
+}
+
+test("agent_chat_on_a_phone_follows_the_latest_answer_and_leaves_a_person_who_scrolled_up_where_they_are", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openAgent(page, "Triage bot", "?tab=chat");
+  for (let i = 1; i <= 3; i++) {
+    await send(page, `${LONG} (${i})`, i);
+    await latestAnswerInView(page);
+  }
+  // Scrolled up to read the first answer: the next answer does not pull the view down.
+  const view = page.getByRole("tabpanel", { name: "Chat" });
+  await view.evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  const form = page.getByRole("form", { name: "Message Triage bot" });
+  await form.getByLabel("Your message").fill("Facts: the printer is fixed.");
+  // Typed but not sent: still where they scrolled.
+  expect(await view.evaluate((el) => el.scrollTop)).toBe(0);
+  // Sent: they chose to see the reply, so the view goes to the end and follows it.
+  await form.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByTestId("chat-turn")).toHaveCount(4);
+  await expect(form.getByRole("button", { name: "Send" })).toBeDisabled();
+  await latestAnswerInView(page);
+});

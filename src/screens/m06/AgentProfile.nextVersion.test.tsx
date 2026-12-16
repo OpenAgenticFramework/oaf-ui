@@ -14,7 +14,7 @@ import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import ChangeWithAssistantButton from "../m15/ChangeWithAssistant";
 import AgentProfile from "./AgentProfile";
-import { AUTOSAVE, allSaved, menuActions, openSection, fillIn, savedChange } from "./agentPageTest";
+import { AUTOSAVE, allSaved, menuActions, openSection, fillIn, publishAndConfirm, savedChange } from "./agentPageTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 vi.setConfig({ testTimeout: 20_000 });
@@ -100,7 +100,7 @@ test("a_change_to_a_published_agent_takes_the_lock_saves_the_next_version_shows_
   expect(await screen.findByTestId("unpublished-changes")).toHaveTextContent("Unpublished changes");
   expect(agent.current_version).toBe(1);
 
-  await user.click(screen.getByRole("button", { name: "Publish" }));
+  await publishAndConfirm(user);
   await waitFor(() => expect(agent.current_version).toBe(2));
   expect(agent.state).toBe("published");
   // The publish ended the edit and brought the panel back to Chat; the lock is given back, and Edit is
@@ -224,7 +224,7 @@ test("a_draft_agent_page_is_tried_in_chat_and_publish_takes_the_lock_and_gives_i
   expect(await within(await screen.findByTestId("draft-turn")).findByTestId("live-run")).toBeVisible();
   expect(fake.requestsTo(`/v1/agents/${draft.id}/test-runs`, "POST")).toHaveLength(1);
   // Publish is the head's one primary, not in the action row; no test run is needed first.
-  await user.click(screen.getByRole("button", { name: "Publish" }));
+  await publishAndConfirm(user);
   await waitFor(() => expect(within(within(panel()).getByRole("banner")).getByText("Published v1")).toBeVisible());
   expect(fake.requestsTo(`/v1/agents/${draft.id}/lock`, "POST")).toHaveLength(1);
   expect(fake.requestsTo(`/v1/agents/${draft.id}/publish`, "POST")).toHaveLength(1);

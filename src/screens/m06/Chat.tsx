@@ -80,6 +80,7 @@ import { RunStatusBadge, failureOf } from "../m09/runStatus";
 import type { Agent } from "./agents";
 import type { RunTraceStore } from "./runTrace";
 import { Composer } from "./Composer";
+import { useFollowLatest } from "./followLatest";
 import { RUN_INPUT_FIELD } from "./runInput";
 import { TURNS_WAIT, holdsAnswerOf, useTurnsWait, writeHistory, type TurnsWait } from "./turnsWait";
 
@@ -440,6 +441,9 @@ export function Chat({
   const version = agent.current_version ?? null;
   const canAsk = version !== null && !readOnly && decided;
   const busy = sending || inFlight !== null;
+  // The conversation keeps its latest answer in view while the person is at its end (N4).
+  const conversationBox = useRef<HTMLDivElement>(null);
+  const { follow } = useFollowLatest(conversationBox);
 
   const choose = (next: Selection) => {
     // The picker is disabled while a turn is in flight, so this clears nothing today; if that ever
@@ -454,6 +458,8 @@ export function Chat({
 
   const send = async () => {
     if (!canAsk || busy || question.trim() === "") return;
+    // Sending is a choice to see the reply: the view goes to the end and follows it (N4).
+    follow();
     setSending(true);
     setOutgoing(question);
     setError(null);
@@ -598,7 +604,7 @@ export function Chat({
         </p>
       )}
 
-      <div className="rounded-lg border border-border bg-surface p-4">
+      <div ref={conversationBox} className="rounded-lg border border-border bg-surface p-4">
         {history.length === 0 && inFlight === null && outgoing === null ? (
           <p className="text-sm text-fg-muted">{t("agents.chat.empty")}</p>
         ) : (

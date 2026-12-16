@@ -1,0 +1,40 @@
+{
+  "en": {
+    "agents": {
+      "publish_step": {
+        "title": "Publish {name}",
+        "first": "This makes version 1. It starts answering conversations, its triggers and the API.",
+        "next": "This makes a new version. Published v{version} keeps serving until you confirm.",
+        "changes": "Changes since Published v{version}",
+        "changes_unnamed": "The draft differs from Published v{version} in settings not listed here.",
+        "changes_loading": "Reading the published version…",
+        "changes_unread": "The published version could not be read, so its changes are not listed. Publishing still makes the draft live.",
+        "tools": "Tools it may use",
+        "no_tools": "No tools.",
+        "acts": "Needs approval",
+        "acts_unattended": "Acts without asking",
+        "confirm": "Publish",
+        "moved": "The draft changed while this was open. Check what gets published, then confirm again."
+      }
+    }
+  },
+  "es": {
+    "agents": {
+      "publish_step": {
+        "title": "Publicar {name}",
+        "first": "Esto crea la versión 1. Empieza a responder conversaciones, sus disparadores y la API.",
+        "next": "Esto crea una versión nueva. Publicado v{version} sigue en servicio hasta que confirmes.",
+        "changes": "Cambios desde Publicado v{version}",
+        "changes_unnamed": "El borrador difiere de Publicado v{version} en ajustes que no aparecen aquí.",
+        "changes_loading": "Leyendo la versión publicada…",
+        "changes_unread": "No se pudo leer la versión publicada, así que sus cambios no aparecen. Publicar igual deja el borrador en servicio.",
+        "tools": "Herramientas que puede usar",
+        "no_tools": "Ninguna herramienta.",
+        "acts": "Pide aprobación",
+        "acts_unattended": "Actúa sin preguntar",
+        "confirm": "Publicar",
+        "moved": "El borrador cambió mientras esto estaba abierto. Revisa lo que se publica y confirma de nuevo."
+      }
+    }
+  }
+}

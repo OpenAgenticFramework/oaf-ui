@@ -63,6 +63,7 @@ import { useTestsChanged } from "./agentTests";
 import type { Agent } from "./agents";
 import { Chat, DRAFT_THREAD_PREFIX, type TurnsWait } from "./Chat";
 import { Composer } from "./Composer";
+import { useFollowLatest } from "./followLatest";
 import { DraftRunSteps } from "./DraftRunSteps";
 import { RUN_INPUT_FIELD } from "./runInput";
 import type { StartedRun } from "./RunAgent";
@@ -355,6 +356,9 @@ export function RunChat({
   const update = (key: string, change: Partial<DraftTurn>) => setTurns((all) => all.map((turn) => (turn.key === key ? { ...turn, ...change } : turn)));
   const settled = useCallback((key: string) => setTurns((all) => all.map((turn) => (turn.key === key ? { ...turn, over: true } : turn))), []);
   const composer = useRef<HTMLTextAreaElement>(null);
+  // The conversation keeps its latest answer in view while the person is at its end (N4).
+  const conversationBox = useRef<HTMLDivElement>(null);
+  const { follow } = useFollowLatest(conversationBox);
   // The latest turn is the one the diagram follows.
   const latest = useRef<string | null>(null);
   const progress = useCallback(
@@ -367,6 +371,8 @@ export function RunChat({
 
   const send = async (text: string = question) => {
     if (busy || text.trim() === "") return;
+    // Sending is a choice to see the reply: the view goes to the end and follows it (N4).
+    follow();
     const key = newId();
     latest.current = key;
     trace?.set(null);
@@ -447,7 +453,7 @@ export function RunChat({
         </Button>
       </div>
       {notice}
-      <div className="rounded-lg border border-border bg-surface p-4">
+      <div ref={conversationBox} className="rounded-lg border border-border bg-surface p-4">
         {turns.length === 0 ? (
           <p className="text-sm text-fg-muted">{draft ? t("agent_page.chat.draft_empty") : t("agent_page.chat.published_empty", { version })}</p>
         ) : (
