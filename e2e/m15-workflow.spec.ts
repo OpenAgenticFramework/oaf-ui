@@ -11,6 +11,7 @@
  */
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { AXE_SWEEP_BUDGET_MS, axe, inTheme, settled } from "./helpers";
+import { expectLogMatchesCalls } from "./builder-helpers";
 import { startWorkflowBuild } from "./newWorkflow";
 
 const SHOTS = process.env.SHOTS_DIR;
@@ -37,11 +38,6 @@ const tab = (page: Page, name: "Assistant" | "Edit" | "Steps" | "History") => pa
 const view = (page: Page, name: "Assistant" | "Edit" | "Steps" | "History") => panel(page).getByRole("tabpanel", { name });
 const canvas = (page: Page) => page.getByTestId("builder-canvas").locator(".oaf-canvas");
 const calls = (page: Page) => page.evaluate(() => (window as unknown as { __oafAssistantCalls(): { tool: string; operation: string; path: string }[] }).__oafAssistantCalls());
-/**
- * Every call the log accounts for, in order: a line of consecutive repeated calls stands for each.
- * Held to the **paths** the run called, because no event on its stream names the operation (oaf-ui#57).
- */
-const shownPaths = (lines: Locator) => lines.evaluateAll((els) => els.flatMap((el) => ((el as HTMLElement).dataset.paths ?? "").split(" ").filter(Boolean)));
 
 /** Describes the workflow in one sentence and waits for the builder's canvas and the assistant's request. */
 async function build(page: Page) {
@@ -102,16 +98,14 @@ test("test_every_log_line_maps_to_one_api_call[workflow]", async ({ page }) => {
   await expect(view(page, "Steps").getByRole("heading", { name: "What the assistant did" })).toBeFocused();
   const lines = view(page, "Steps").getByTestId("builder-log-line");
   // The log catches up with the run's stream; then it is the calls, one to one, in order.
-  await expect.poll(async () => (await shownPaths(lines)).length === (await calls(page)).length && (await lines.count()) > 0).toBe(true);
-  expect(await shownPaths(lines)).toEqual((await calls(page)).map((c) => c.path));
+  await expectLogMatchesCalls(lines, () => calls(page));
 
   // The same after the person's approval moves the run on: still every call accounted for, in order.
   await tab(page, "Assistant").click();
   await approve(page, panel(page).getByTestId("approval-card"));
   await expect.poll(async () => (await calls(page)).map((c) => c.operation)).toContain("startWorkflowTestRun");
   await tab(page, "Steps").click();
-  await expect.poll(async () => (await shownPaths(lines)).length === (await calls(page)).length).toBe(true);
-  expect(await shownPaths(lines)).toEqual((await calls(page)).map((c) => c.path));
+  await expectLogMatchesCalls(lines, () => calls(page));
 });
 
 test("a long multi-tool turn: the first message shows at once, and the reply lands on its own (oaf-ui#123)", async ({ page }) => {

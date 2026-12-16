@@ -13,7 +13,7 @@
  */
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { AXE_SWEEP_BUDGET_MS, axe, inTheme, settled } from "./helpers";
-import { assistantCalls as calls, builderChat, builderPanel, newAgentModal, startAgentBuild, visitNewAgent } from "./builder-helpers";
+import { assistantCalls as calls, builderChat, builderPanel, expectLogMatchesCalls, newAgentModal, startAgentBuild, visitNewAgent } from "./builder-helpers";
 
 const PLAIN = "Answer questions about our refund policy.";
 const INBOX = "Sort the support inbox by urgency.";
@@ -26,11 +26,6 @@ const chat = builderChat;
 const card = (page: Page) => panel(page).getByTestId("approval-card");
 /** The Steps tab: the step history, beside the diagram (it was a modal; oaf-ui#101). */
 const steps = (page: Page) => panel(page).getByRole("tabpanel", { name: "Steps" });
-/**
- * Every call the log accounts for, in order: a line of consecutive repeated calls stands for each.
- * Held to the **paths** the run called, because no event on its stream names the operation (oaf-ui#57).
- */
-const shownPaths = (lines: Locator) => lines.evaluateAll((els) => els.flatMap((el) => ((el as HTMLElement).dataset.paths ?? "").split(" ").filter(Boolean)));
 
 /** Says yes to a request: the card's Approve, in one step (decision 8, oaf-ui#128); no confirm dialog. */
 async function approve(page: Page, on: Locator) {
@@ -90,8 +85,7 @@ test("every_log_line_maps_to_one_api_call", async ({ page }) => {
   await expect(card(page)).toBeVisible();
   await openSteps(page);
   const lines = steps(page).getByTestId("builder-log-line");
-  await expect.poll(async () => (await shownPaths(lines)).length === (await calls(page)).length && (await lines.count()) > 0).toBe(true);
-  expect(await shownPaths(lines)).toEqual((await calls(page)).map((c) => c.path));
+  await expectLogMatchesCalls(lines, () => calls(page));
 });
 
 test("approval_card_shows_platform_diff_and_publishes_once", async ({ page }) => {
