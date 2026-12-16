@@ -14,6 +14,7 @@ export * from "./EmptyState";
 export * from "./ErrorBoundary";
 export * from "./StatusBadge";
 export * from "./Page";
+export * from "./CardGrid";
 export * from "./Details";
 export * from "./SplitPanes";
 export * from "./Markdown";

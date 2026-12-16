@@ -1,0 +1,11 @@
+/*
+ * CardGrid: a collection page's items as a grid of cards (CardGrid.tsx, LAYOUT.md "Card grid"). Tokens only
+ * (TOKENS.md rule 2). As many columns as fit at the least card width (`--oaf-container-card`, 320 px), each
+ * column a share of what is left, so the grid uses the whole work area at any screen width; a box narrower
+ * than one card (a phone) is one column as wide as the box (`min(..., 100%)`), never wider.
+ */
+.oaf-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--oaf-container-card), 100%), 1fr));
+  gap: var(--oaf-space-stack-md);
+}

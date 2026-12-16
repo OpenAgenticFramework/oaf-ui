@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+import type { ReactNode } from "react";
+import { Link } from "../../shell/router";
+import { cn } from "../cn";
+import "./cardGrid.css";
+
+/**
+ * **Card grid** (LAYOUT.md "Card grid"): a collection page's items as cards in as many columns as the work
+ * area holds (agents, workflows). For a list of things a person opens: a name, a status and a few facts. A
+ * matrix compared across columns, or rows with their own actions, stays a `Table`.
+ *
+ * Columns come from `auto-fill` at the least card width (`--oaf-container-card`, cardGrid.css), so the grid
+ * grows with the screen and needs no breakpoint: three columns at 1440 px, four at 1920, six at 2560, one on a
+ * phone. Put it in a `Page width="grid"`, which has no cap.
+ *
+ * A list (`ul`, named by `label`), one `listitem` per card, so a screen reader announces how many there are.
+ */
+export function CardGrid({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+  return (
+    <ul aria-label={label} className={cn("oaf-card-grid", className)}>
+      {children}
+    </ul>
+  );
+}
+
+/** One fact on a card: its name (shown, since a card has no column header) and its value. */
+export interface CardFact {
+  label: string;
+  value: ReactNode;
+}
+
+/**
+ * **One card, one link.** The whole card opens `href`, but the only focusable thing in it is the title's
+ * link: its box is stretched over the card (`after:inset-0`), so a click anywhere on the card follows it,
+ * Tab stops once per card, and a screen reader reads the link by the item's name alone, then the status and
+ * the facts as the card's text. The card shows the link's focus ring around itself. Put nothing else
+ * interactive inside (no second link, no button): it would sit under the stretched link.
+ *
+ * The title is a heading (`level`, 2 by default) so a screen reader can move card to card by heading. A
+ * long name wraps on up to two lines and is cut after that; the full name is the link's name all the same.
+ */
+export function LinkCard({
+  href,
+  title,
+  status,
+  facts = [],
+  level = 2,
+  className,
+}: {
+  href: string;
+  title: string;
+  status?: ReactNode;
+  facts?: readonly CardFact[];
+  level?: 2 | 3;
+  className?: string;
+}) {
+  const Heading = level === 2 ? "h2" : "h3";
+  return (
+    <li
+      className={cn(
+        "relative grid content-start gap-stack-sm rounded-lg border border-border bg-surface p-inset-md transition-colors duration-fast",
+        "hover:border-border-strong hover:bg-surface-hover has-[a:focus-visible]:focus-ring",
+        className,
+      )}
+    >
+      <div className="flex min-w-0 items-start justify-between gap-inline-md">
+        <Heading className="min-w-0 font-sans text-ui font-medium text-fg">
+          <Link
+            href={href}
+            title={title}
+            className="line-clamp-2 wrap-anywhere text-accent underline-offset-4 after:absolute after:inset-0 after:rounded-lg hover:underline focus-visible:outline-none"
+          >
+            {title}
+          </Link>
+        </Heading>
+        {status && <div className="flex shrink-0">{status}</div>}
+      </div>
+      {facts.length > 0 && (
+        <dl className="grid grid-cols-details gap-x-inline-md gap-y-stack-xs text-ui">
+          {facts.map((fact) => (
+            <div key={fact.label} className="contents">
+              <dt className="text-fg-muted">{fact.label}</dt>
+              <dd className="min-w-0 wrap-anywhere text-fg">{fact.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </li>
+  );
+}
+
+/**
+ * The grid while its first page loads: `count` quiet blocks the size of a card, out of the accessibility
+ * tree, under one `status` that says `label` ("Loading…"). Paging keeps the page on screen instead
+ * (`keepPreviousData`), so this shows only before anything has arrived.
+ */
+export function CardGridLoading({ label, count = 6 }: { label: string; count?: number }) {
+  return (
+    <div role="status" aria-label={label} data-testid="card-grid-loading">
+      <ul aria-hidden="true" className="oaf-card-grid">
+        {Array.from({ length: count }, (_, i) => (
+          <li key={i} className="h-24 rounded-lg border border-border bg-subtle motion-safe:animate-pulse" />
+        ))}
+      </ul>
+    </div>
+  );
+}

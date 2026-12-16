@@ -163,7 +163,7 @@ Legacy aliases (existing screens; new code uses the role): `text-xs` = caption, 
   `size-control-md`. Minimum target: `min-h-target min-w-target` (24, 44 on touch). Header: `h-header` (56).
 - Icons: `size-icon-sm` (16, in controls and text) and `size-icon-md` (20, standalone). One linear set (lucide).
 - Widths (`max-w-*`, `w-*`): `dialog` 440, `sheet` / `form` 640, `content` 760 (default page column), `list` 1040,
-  `split` 1280, `prose` 68ch, `toast` 380, `sidebar` 232 (nav drawer), `rail` 56, and the right panel: `panel` 440
+  `split` 1280, `card` 320 (the least a `CardGrid` card is wide), `prose` 68ch, `toast` 380, `sidebar` 232 (nav drawer), `rail` 56, and the right panel: `panel` 440
   (narrow), `panel-wide` 640, `panel-tight` 336 (960–1279 px). Tailwind's `max-w-sm` … `max-w-7xl` still exist for
   existing screens; new layouts use the names.
 - Ribbons and the right panel (read by `components/layout.css`, see [`LAYOUT.md`](./LAYOUT.md)):

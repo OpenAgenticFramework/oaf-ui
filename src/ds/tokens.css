@@ -190,6 +190,8 @@
   --oaf-container-conversation: 760px;
   --oaf-container-lg: 1040px;
   --oaf-container-xl: 1280px;
+  /* the least a card in a card grid is wide (CardGrid): columns are as many as fit at this width */
+  --oaf-container-card: 320px;
   --oaf-container-sidebar: 232px;
   --oaf-container-prose: 68ch;
   --oaf-layout-form: var(--oaf-container-md);
