@@ -15,7 +15,7 @@
 import { useEffect, useRef, useState } from "react";
 import { asErrorBody, NetworkUnreachableError, type ApiErrorBody } from "./errors";
 import { useApi } from "./react";
-import { eventCursor, isRunOver, type Run, type RunEvent } from "./runs";
+import { eventCursor, forwardRun, isRunOver, type Run, type RunEvent } from "./runs";
 import { RunEventReader, type RunEvent as StreamedEvent } from "./sse";
 
 export const EDIT_LOCK_POLL_MS = 2500;
@@ -429,7 +429,7 @@ export function usePolledRun(runId: string, opts: RunReadOptions = {}): PolledRu
           // ending the timeline has not reached.
           update((s) => ({ run: s.run, error: null, stopped: false, retrying: false }));
         } else {
-          update(() => ({ run, error: null, stopped: isRunOver(run), retrying: false }));
+          update((s) => ({ run: forwardRun(s.run, run), error: null, stopped: isRunOver(run), retrying: false }));
           if (isRunOver(run)) return;
         }
       } catch (thrown) {
@@ -514,7 +514,7 @@ export function usePolledRun(runId: string, opts: RunReadOptions = {}): PolledRu
           }
           return;
         }
-        update(() => ({ run, error: null }));
+        update((s) => ({ run: forwardRun(s.run, run), error: null }));
       } catch (thrown) {
         if (cancelled || reader === null) return;
         if (!worthRetrying(thrown)) {
