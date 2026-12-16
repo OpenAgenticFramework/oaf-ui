@@ -269,6 +269,19 @@ test("runs_list_shows_only_runs_the_person_may_open_and_reads_no_agent_by_id", a
   expect(fake.requests.filter((r) => r.method === "GET" && /^\/v1\/agents\/[^/]+$/.test(r.path))).toHaveLength(0);
 });
 
+test("another member's assistant run the service lists stays listed: the person may open it (oaf-ui#144, A8)", async () => {
+  // Second login pass, checked on the instance: the 18 assistant runs listed to a Builder, 15 of them
+  // another member's from before the account existed, each answered 200 to getRun and to its events.
+  // The service lists only what the person may read, so nothing here hides them on a guess.
+  const fake = new FakeApi();
+  const theirs = fake.plantAssistantRun({ userId: "usr_other" }).runId;
+  const mine = fake.plantAssistantRun().runId;
+  await renderSignedIn(fake, () => <RunsList />);
+  await waitFor(() => expect(rows()).toHaveLength(2));
+  expect(rows().map((r) => r.getAttribute("data-run-id")).sort()).toEqual([mine, theirs].sort());
+  expect(runLinkIn(screen.getByRole("table", { name: "Runs" }), theirs)).not.toBeNull();
+});
+
 test("runs_list_filters_by_agent", async () => {
   const fake = new FakeApi();
   const agent = fake.publishAgent({ name: "Support bot" });

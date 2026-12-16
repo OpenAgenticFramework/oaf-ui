@@ -154,13 +154,40 @@ const DETAIL_OF: Record<string, { field: string; kind: "code" | "text" }> = {
   "run.box.lost": { field: "reason", kind: "text" },
 };
 
-export function eventDetail(event: RunEvent): { value: string; kind: "code" | "text" } | null {
+/** How a box's runner says it stopped with an exit status: `exit_70` (also `exit 70`). */
+const EXIT_STATUS = /^exit[_ ](\d{1,3})$/;
+
+/**
+ * The detail beside an event's name. `exit`: a box that stopped with an exit status, which reads
+ * "exit code 70" rather than the runner's `exit_70` (oaf-ui#144, N3).
+ */
+export function eventDetail(event: RunEvent): { value: string; kind: "code" | "text" | "exit" } | null {
   const detail = DETAIL_OF[event.type];
   if (!detail) return null;
   const value = (event.payload as Record<string, unknown>)[detail.field];
   if (typeof value !== "string" || value === "") return null;
+  const exit = (event.type === "run.box.exited" || event.type === "run.box.lost") && EXIT_STATUS.exec(value);
+  if (exit) return { value: exit[1], kind: "exit" };
   return { value, kind: detail.kind };
 }
+
+/** An event's detail in words, the same in both timelines: a code through the catalogue when it has words, an exit status as one. */
+export function detailText(detail: NonNullable<ReturnType<typeof eventDetail>>, t: (key: string, vars?: Record<string, unknown>) => string, exists: (key: string) => boolean): string {
+  if (detail.kind === "exit") return t("runs.event.exit_code", { code: detail.value });
+  if (detail.kind === "code" && exists(reasonKey(detail.value))) return t(reasonKey(detail.value));
+  return detail.value;
+}
+
+/**
+ * The catalogue key for a failure code. An API error code names its module (`run.not_found`, under
+ * `errors.*`); a run's `status_reason` is the orchestrator's bare word (`agent_not_pinned`,
+ * `box_exited`), whose words, where the UI has them, are the run page's own (`runs.failure.reason.*`;
+ * oaf-ui#144, A3). A code with no words reads "Something went wrong." as before.
+ */
+export function reasonKey(code: string): string {
+  return code.includes(".") ? `errors.${code}` : `runs.failure.reason.${code}`;
+}
+
 
 /** The longest path a tool row shows; the box allows 4096, which no row needs. */
 export const MAX_PATH_SHOWN = 200;

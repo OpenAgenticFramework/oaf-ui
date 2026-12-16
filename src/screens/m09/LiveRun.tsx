@@ -40,6 +40,7 @@ import { answerOf, structuredOf } from "./answer";
 import { closedToolStarts, toolRowOf } from "./events";
 import { formatDuration } from "./RunDetails";
 import { failureOf, STEP_FAILED } from "./runStatus";
+import { answeredBeforeOver } from "./runSteps";
 import { failureCause } from "./failureCause";
 import { addCatalogue } from "../../i18n/lazy";
 import liveRunWords from "../../i18n/lazy/liveRun.json";
@@ -164,6 +165,9 @@ export function RunActivity({ run, events, waitOn }: { run: Run; events: readonl
   if (run.status === "waiting" && waitOn === "step") {
     // Waiting for one of its steps, not for a person (oaf-ui#142, A2).
     text = t("runs.live.supporting.waiting_step");
+  } else if (answeredBeforeOver(run, events)) {
+    // The answer is in and the badge says "Finishing": no "Thinking…" beside it (oaf-ui#144, A9).
+    return null;
   } else if (run.status === "running") {
     const now = currentActivity(events);
     text = now?.kind === "tool" ? t("runs.live.using_tool", { tool: now.tool }) : now?.kind === "thinking" ? t("runs.live.thinking") : t("runs.live.supporting.running");
@@ -266,7 +270,7 @@ export function LiveRunCard({
   return (
     <div data-testid="live-run" data-run-id={runId} aria-busy={!over} className="grid gap-2 rounded-lg border border-border bg-surface p-3">
       <div className="flex flex-wrap items-center gap-2">
-        {run ? <WaitAwareBadge status={run.status} waitOn={waitOn} /> : <StatusBadge state="running" icon={LoaderCircle} label={t("runs.live.starting")} />}
+        {run ? <WaitAwareBadge status={run.status} waitOn={waitOn} answered={answeredBeforeOver(run, events)} /> : <StatusBadge state="running" icon={LoaderCircle} label={t("runs.live.starting")} />}
         {run && <RunActivity run={run} events={events} waitOn={waitOn} />}
         {startedAt !== null && <span className="font-mono text-xs text-fg-muted tabular-nums">{t("runs.live.elapsed", { seconds })}</span>}
         {waitingSince !== null && <WaitingSince at={waitingSince} />}

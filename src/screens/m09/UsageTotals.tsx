@@ -5,7 +5,9 @@
  * **This run's usage, and the total of its run tree** (design 6.6; M09: a tree's total is the sum
  * over the run and its children, computed, never stored on a run).
  *
- * The numbers are the tokens the engines reported (`run.engine.finished`'s `usage`, M07 `Usage`). The
+ * The numbers are the tokens the engines reported (`run.engine.finished`'s `usage`, M07 `Usage`), or,
+ * for a run whose engine never finished (its box stopped), the sum of its model calls' own counts, said
+ * as such (`usageOf`, oaf-ui#144 N3); an ended run with neither says "Not reported", not "yet". The
  * usage of record is the provider broker's (ADR 0001 rule 7), which oaf-api does not serve per run yet
  * (M04 `get_run_spend` has no public route); the panel says the figures are the engines' own, and a
  * run whose engine did not know its tokens is counted and named rather than read as zero.
@@ -19,7 +21,7 @@ import { useId } from "react";
 import { useApi } from "../../api/react";
 import { isRunOver, type RunEvent, type RunSummary } from "../../api/runs";
 import { useT } from "../../i18n";
-import { addTokens, runTokensOf } from "./trace";
+import { addTokens, usageOf } from "./trace";
 
 /** The most runs a tree total reads. */
 export const MAX_TREE = 50;
@@ -56,7 +58,8 @@ export function UsageTotals({
   const t = useT();
   const id = useId();
   const client = useApi();
-  const own = runTokensOf(events);
+  const usage = usageOf(events);
+  const own = usage?.tokens ?? null;
   const tree = useQuery({
     queryKey: ["run-tree-usage", runId],
     retry: false,
@@ -91,7 +94,7 @@ export function UsageTotals({
         if (!isRunOver(child)) total.running += 1;
         const { data, error } = await client.GET("/v1/runs/{run_id}/events", { params: { path: { run_id: child.id } } });
         if (!data) throw error;
-        const tokens = runTokensOf(data.items);
+        const tokens = usageOf(data.items)?.tokens ?? null;
         if (tokens === null || tokens === "unknown") total.unknown += 1;
         else addTokens(total, tokens);
         queue.push(...(await children(child.id, maxTree - total.runs - queue.length)));
@@ -117,7 +120,11 @@ export function UsageTotals({
       <dl className="grid grid-cols-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-[max-content_1fr]">
         <dt className="text-fg-muted">{t("runs.trace.usage_this_run")}</dt>
         <dd data-testid="run-usage-own">
-          {own === null ? t("runs.trace.usage_not_yet") : own === "unknown" ? t("runs.trace.usage_unknown") : t("runs.trace.tokens", { input: own.input, output: own.output })}
+          {own === null
+            ? t(over ? "runs.trace.usage_none" : "runs.trace.usage_not_yet")
+            : own === "unknown"
+              ? t("runs.trace.usage_unknown")
+              : t(usage?.from === "calls" ? "runs.trace.tokens_from_calls" : "runs.trace.tokens", { input: own.input, output: own.output })}
         </dd>
         {tree.data && tree.data.runs > 0 && sum && (
           <>

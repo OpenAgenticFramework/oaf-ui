@@ -1364,7 +1364,8 @@
       "pull_request": "Solicitud de cambios #{number}",
       "pull_request_unnumbered": "Abrir la solicitud de cambios",
       "pull_request_branch": "Rama {branch}",
-      "tool_failed": "La herramienta falló"
+      "tool_failed": "La herramienta falló",
+      "finishing": "Terminando"
     },
     "event": {
       "run_queued": "En cola",
@@ -1410,7 +1411,9 @@
       "box_lost": "Se perdió el espacio de la ejecución",
       "llm_call_started": "Empezó una llamada al modelo",
       "step_waiting": "Esperando otra ejecución",
-      "box_exited": "El espacio de la ejecución se detuvo"
+      "box_exited": "El espacio de la ejecución se detuvo",
+      "run_generation_assigned": "Se fijó la versión de la plataforma para esta ejecución",
+      "exit_code": "código de salida {code}"
     },
     "list": {
       "title": "Ejecuciones",
@@ -1618,7 +1621,11 @@
         "run_input": "La entrada de esta ejecución vino de afuera."
       },
       "child_hidden": "Un paso que no puedes abrir",
-      "usage_still_running": "({count} aún en curso, actualizándose)"
+      "usage_still_running": "({count} aún en curso, actualizándose)",
+      "tool_stopped": "Detenida",
+      "tool_stopped_note": "La ejecución terminó antes de que esta llamada acabara.",
+      "tokens_from_calls": "{input} tokens de entrada, {output} de salida, contados de sus llamadas al modelo",
+      "usage_none": "No se informó"
     },
     "workflow": {
       "title": "Pasos",
@@ -1697,7 +1704,10 @@
     "failure": {
       "at_step": "Falló en el paso {name}.",
       "step_failed": "Falló un paso de esta ejecución.",
-      "fix_then_again": "Cambia lo que indica y vuelve a ejecutarla."
+      "fix_then_again": "Cambia lo que indica y vuelve a ejecutarla.",
+      "reason": {
+        "agent_not_pinned": "El agente de este paso no está publicado. Publícalo y vuelve a ejecutar."
+      }
     }
   },
   "operator": {

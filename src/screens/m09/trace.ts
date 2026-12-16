@@ -65,7 +65,12 @@ export interface ToolCall {
   kind: "tool";
   id: string;
   toolId: string;
-  state: "running" | "done" | "failed";
+  /**
+   * `stopped`: the call never completed because the run ended under it (its box stopped, it was
+   * cancelled or timed out). It is not "Running" on a run that is over (oaf-ui#144, N2), and not
+   * "Failed" either: the tool did not say it failed.
+   */
+  state: "running" | "done" | "failed" | "stopped";
   /** The call's input and output (*data* fields: absent on a summary-only run). */
   input: unknown;
   output: unknown;
@@ -102,6 +107,9 @@ export interface UntrustedMark {
 }
 
 export type TraceStep = LlmCall | ToolCall | ChildCall | Approval | UntrustedMark;
+
+/** The events after which nothing in the run is still going: its box stopped or the run ended. */
+const ENDED = new Set(["run.box.exited", "run.box.lost", "run.run.succeeded", "run.run.failed", "run.run.cancelled", "run.run.timed_out"]);
 
 const ANSWERED = { "run.pending_action.approved": "approved", "run.pending_action.rejected": "rejected", "run.pending_action.expired": "expired", "run.pending_action.cancelled": "cancelled" } as const;
 
@@ -193,6 +201,7 @@ export function traceOf(events: readonly RunEvent[]): TraceStep[] {
         steps.push({ kind: "untrusted", id: event.id, source: str(p.source) });
         break;
     }
+    if (ENDED.has(event.type)) for (const s of steps) if (s.kind === "tool" && s.state === "running") s.state = "stopped";
   }
   return steps;
 }
@@ -201,6 +210,27 @@ export function traceOf(events: readonly RunEvent[]): TraceStep[] {
 export function runTokensOf(events: readonly RunEvent[]): Tokens | null {
   const finished = [...events].reverse().find((e) => e.type === "run.engine.finished");
   return finished ? tokensOf(payloadOf(finished).usage) : null;
+}
+
+/**
+ * This run's token usage and where it was read: the engine's own total (`run.engine.finished`), else
+ * the sum of its model calls' (`run.llm_call.completed`'s `usage`) when the engine never finished, as
+ * when its box stopped (oaf-ui#144, N3: "Not reported yet" under steps that showed their tokens).
+ * `null` when neither said anything.
+ */
+export function usageOf(events: readonly RunEvent[]): { tokens: Tokens; from: "engine" | "calls" } | null {
+  const engine = runTokensOf(events);
+  if (engine !== null) return { tokens: engine, from: "engine" };
+  const sum = { input: 0, output: 0, cached: 0 };
+  let counted = 0;
+  for (const event of events) {
+    if (event.type !== "run.llm_call.completed") continue;
+    const tokens = tokensOf(payloadOf(event).usage);
+    if (tokens === null || tokens === "unknown") continue;
+    addTokens(sum, tokens);
+    counted += 1;
+  }
+  return counted > 0 ? { tokens: sum, from: "calls" } : null;
 }
 
 /** The engine and the model it started with (`run.engine.started`). */

@@ -1364,7 +1364,8 @@
       "pull_request": "Pull request #{number}",
       "pull_request_unnumbered": "Open the pull request",
       "pull_request_branch": "Branch {branch}",
-      "tool_failed": "The tool failed"
+      "tool_failed": "The tool failed",
+      "finishing": "Finishing"
     },
     "event": {
       "run_queued": "Queued",
@@ -1410,7 +1411,9 @@
       "box_lost": "The run's workspace was lost",
       "llm_call_started": "A model call started",
       "step_waiting": "Waiting for another run",
-      "box_exited": "The run's workspace stopped"
+      "box_exited": "The run's workspace stopped",
+      "run_generation_assigned": "The platform release for this run was set",
+      "exit_code": "exit code {code}"
     },
     "list": {
       "title": "Runs",
@@ -1618,7 +1621,11 @@
         "run_input": "This run's input came from outside."
       },
       "child_hidden": "A step you can't open",
-      "usage_still_running": "({count} still running, updating)"
+      "usage_still_running": "({count} still running, updating)",
+      "tool_stopped": "Stopped",
+      "tool_stopped_note": "The run ended before this call finished.",
+      "tokens_from_calls": "{input} tokens in, {output} out, counted from its model calls",
+      "usage_none": "Not reported"
     },
     "workflow": {
       "title": "Steps",
@@ -1697,7 +1704,10 @@
     "failure": {
       "at_step": "It failed at step {name}.",
       "step_failed": "A step of this run failed.",
-      "fix_then_again": "Change what it says, then run it again."
+      "fix_then_again": "Change what it says, then run it again.",
+      "reason": {
+        "agent_not_pinned": "This step's agent is not published. Publish it, then run again."
+      }
     }
   },
   "operator": {
