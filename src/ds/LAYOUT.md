@@ -46,6 +46,11 @@ column keeps its width where it fits and is centred between the drawer and the p
 keeps 760 with 244 px on each side). Opening the panel moves the column left by half the panel's width; it never
 shrinks it by the whole panel, and nothing passes under the panel. Below 960 px the panel lies over the page.
 
+**Only the outer page centres.** A `Page` drawn inside another `Page` keeps its cap but starts at its container's
+left edge, like the sections beside it (`[data-page] [data-page]` in `page.css`): centred, it would sit inset by half
+the difference of the two caps and move when one goes from one section to the next. Better still, a section inside a
+frame draws only its content, not a `Page` of its own.
+
 ```tsx
 <Page width="list">
   <PageHeader title={t("runs.title")} />
