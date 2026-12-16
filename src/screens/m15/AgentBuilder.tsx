@@ -79,7 +79,7 @@ import { agentEffects } from "./agentEffects";
 import { ApprovalCard } from "./ApprovalCard";
 import { BuilderHistory } from "./BuilderHistory";
 import { BUILDER_LOG_TITLE_ID, BuilderLog, logLinesOf, type Change } from "./BuilderLog";
-import { LastStep } from "./builderPanelParts";
+import { LastStep, RequestsDock } from "./builderPanelParts";
 import { BuilderModelLine } from "./BuilderModelLine";
 import InlineConnectionSetup from "./InlineConnectionSetup";
 import { listAllChanges } from "./builderChanges";
@@ -343,9 +343,7 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
   // The requests sit above the box, in every size (proposal §3.5: "the approval over the composer"), as the
   // workflow builder's: capped at 45 % of the view and scrolling inside, Approve and Reject at its foot.
   const pinned = waiting && (
-    <div data-testid="builder-requests" className="grid max-h-[45dvh] gap-3 overflow-y-auto">
-      {cards}
-    </div>
+    <RequestsDock ids={connection ? [connection.id] : requests.map((a) => a.id)}>{cards}</RequestsDock>
   );
 
   const name = built?.name ?? t("builder_canvas.new_agent");
