@@ -182,3 +182,15 @@ test("the run's drawing has the page's width until a step is open, and its steps
   await frame(page, "triage").click();
   await expect(panel(page, "triage")).toBeVisible();
 });
+
+test("a running step stays at full strength: only its ring pulses (oaf-ui#142, A11)", async ({ page }) => {
+  const { live } = await ids(page);
+  await openRun(page, live);
+  const running = page.getByTestId("run-canvas").locator('[data-node][data-state="running"]').first();
+  await expect(running).toBeVisible({ timeout: 15_000 });
+  await expect(running.getByTestId("running-halo")).toHaveCount(1);
+  for (let i = 0; i < 2; i += 1) {
+    expect(await running.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+    await page.waitForTimeout(250);
+  }
+});

@@ -254,3 +254,22 @@ test("a reload keeps the runs started here, without their input in storage (oaf-
   // Its input comes back from the run itself.
   expect(await screen.findAllByText("topic: Spanish", {}, { timeout: 5_000 })).not.toHaveLength(0);
 });
+
+test("while a new test of the draft runs from Run, the head says Testing, not Last test failed (oaf-ui#142, A11)", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const wf = draft(fake, "trigger.manual", TOPIC);
+  fake.workflows.lastTests.set(wf.id, { run_id: "run_failed1", outcome: "failed", finished_at: new Date().toISOString() });
+  fake.holdRuns = true;
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await editing();
+  const gate = await screen.findByTestId("publish-test-gate", {}, { timeout: 5_000 });
+  expect(gate).toHaveTextContent("Last test failed.");
+  await toRun(user);
+  const f = await form();
+  await user.type(within(f).getByLabelText(/Topic/), "Spanish");
+  await user.click(within(f).getByRole("button", { name: "Run" }));
+  await screen.findByTestId("live-run");
+  await waitFor(() => expect(screen.getByTestId("publish-test-gate")).toHaveTextContent("Testing the draft…"), { timeout: 5_000 });
+  expect(screen.getByTestId("publish-test-gate")).not.toHaveTextContent("Last test failed.");
+});
