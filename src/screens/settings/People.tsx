@@ -88,17 +88,21 @@ export default function People({ focusInvite = false }: { focusInvite?: boolean 
   const [takenBack, setTakenBack] = useState<readonly string[]>([]);
   if (!mayInvite(me.role)) {
     return (
-      <Page width="list" className="gap-6">
-        <PageHeader title={title} />
-        <p className="text-sm text-fg-muted">{t("settings.people.admins_only")}</p>
+      <Page width="list">
+        <div className="grid gap-stack-xs">
+          <PageHeader title={title} />
+          <p className="text-sm text-fg-muted">{t("settings.people.admins_only")}</p>
+        </div>
         <RolesTable />
       </Page>
     );
   }
   return (
-    <Page width="list" className="gap-6">
-      <PageHeader title={title} />
-      <p className="text-sm text-fg-muted">{t("settings.people.intro")}</p>
+    <Page width="list">
+      <div className="grid gap-stack-xs">
+        <PageHeader title={title} />
+        <p className="text-sm text-fg-muted">{t("settings.people.intro")}</p>
+      </div>
       {/* Keyed on the membership, so a link made in one workspace is not left on screen in another. */}
       <InviteForm key={me.membership_id} myRole={me.role as Role} takenBack={takenBack} focus={focusInvite} />
       <PendingInvites key={`pending-${me.membership_id}`} onTakenBack={(id) => setTakenBack((ids) => [...ids, id])} />

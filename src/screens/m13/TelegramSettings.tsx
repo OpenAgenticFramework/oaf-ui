@@ -35,7 +35,7 @@ export function TelegramSettings() {
     },
   });
   return (
-    <Page width="form" className="gap-6">
+    <Page width="form">
       <PageHeader title={t("chat_adapters.telegram.page_title")} />
       <p className="text-sm text-fg-muted">{t("chat_adapters.telegram.page_intro")}</p>
       {query.isPending ? (

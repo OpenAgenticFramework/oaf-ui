@@ -115,7 +115,7 @@ function Request({ action, back }: { action: PendingAction; back: ReactNode }) {
   );
 
   return (
-    <Page width="content" className="gap-6">
+    <Page width="content">
       <div className="grid gap-2">
         {back}
         <div className="flex flex-wrap items-start gap-3">
