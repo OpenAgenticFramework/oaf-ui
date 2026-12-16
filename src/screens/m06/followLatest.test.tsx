@@ -73,6 +73,9 @@ test("a conversation that grows while the person is at its end keeps its end in 
 
 test("a person who scrolled up to read stays where they are when the conversation grows, until they send", () => {
   const { view, send } = setup();
+  // At the end, then the person scrolls up to the first answer.
+  size(view, 1000, 400, 600);
+  view.dispatchEvent(new Event("scroll"));
   size(view, 1000, 400, 100);
   view.dispatchEvent(new Event("scroll"));
   size(view, 1600);
@@ -84,4 +87,20 @@ test("a person who scrolled up to read stays where they are when the conversatio
   size(view, 2200);
   act(() => grow?.());
   expect(view.scrollTop).toBe(2200);
+});
+
+test("its own scroll, heard after the conversation grew again, does not stop the following", () => {
+  const { view } = setup();
+  size(view, 1000);
+  act(() => grow?.());
+  expect(view.scrollTop).toBe(1000);
+  // jsdom does not clamp: as a browser would, the view sits at its last line, 600 of 1000.
+  size(view, 1000, 400, 600);
+  view.dispatchEvent(new Event("scroll"));
+  // The answer grows before the scroll event of the hook's next move is heard: not at the end, but not moved up.
+  size(view, 1300, 400, 600);
+  view.dispatchEvent(new Event("scroll"));
+  size(view, 1500);
+  act(() => grow?.());
+  expect(view.scrollTop).toBe(1500);
 });

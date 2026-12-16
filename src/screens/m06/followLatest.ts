@@ -7,8 +7,10 @@
  * run's steps, the answer) keeps its end in view above the composer's dock, **while the person was at
  * the end**. Someone who scrolled up to read an earlier answer stays where they are.
  *
- * - "At the end" is read on each scroll of the view, before it grows, within `SLACK` px (a fraction of a
- *   line, so a rounded `scrollTop` still counts). A view with nothing to scroll is at its end.
+ * - **Only the person turns following off**, by scrolling up: a scroll that lowers `scrollTop` while the view
+ *   is not at its end (within `SLACK` px). Reaching the end turns it on again. A scroll the hook made
+ *   itself arrives later, as an event, and the conversation may have grown meanwhile, so "not at the end"
+ *   alone would read it as the person leaving (seen at 390 in Playwright: the answer stayed below the dock).
  * - Sending is a choice to see the reply: `follow()` scrolls to the end and keeps following from there.
  * - Growth is seen by a `ResizeObserver` on the conversation; without one (old browsers, jsdom) the
  *   history keeps its place, as before.
@@ -39,8 +41,12 @@ export function useFollowLatest(conversation: RefObject<HTMLElement | null>): { 
     const view = viewOf(el);
     if (!el || !view) return;
     following.current = atEnd(view);
+    let lastTop = view.scrollTop;
     const onScroll = () => {
-      following.current = atEnd(view);
+      const top = view.scrollTop;
+      if (atEnd(view)) following.current = true;
+      else if (top < lastTop - 1) following.current = false;
+      lastTop = top;
     };
     view.addEventListener("scroll", onScroll, { passive: true });
     if (typeof ResizeObserver === "undefined") return () => view.removeEventListener("scroll", onScroll);
@@ -48,6 +54,8 @@ export function useFollowLatest(conversation: RefObject<HTMLElement | null>): { 
       if (following.current) toEnd(view);
     });
     grew.observe(el);
+    // What sits under the conversation (the turn's end, the composer) grows too.
+    if (el.parentElement) grew.observe(el.parentElement);
     return () => {
       view.removeEventListener("scroll", onScroll);
       grew.disconnect();
