@@ -112,7 +112,7 @@ export function EdgeMappingPanel({
 
   // ---- the source -------------------------------------------------------------------------------
   const nodeSamples = useMemo(() => (samples.data ?? []).filter((s) => s.node_id === fromNode), [samples.data, fromNode]);
-  const runItems = lastRun.data && dataKept(lastRun.data.run) ? nodeOutputItems(lastRun.data.steps, fromNode) : null;
+  const runItems = lastRun.data && dataKept(lastRun.data.run) ? nodeOutputItems(lastRun.data.steps, fromNode, edge?.from_port) : null;
   const runSource: MappingSource | null = lastRun.data && runItems ? { kind: "run", runId: lastRun.data.run.id, nodeId: fromNode } : null;
   const [chosen, setChosen] = useState<string | null>(null);
   const options: { key: string; source: MappingSource; label: string }[] = [
