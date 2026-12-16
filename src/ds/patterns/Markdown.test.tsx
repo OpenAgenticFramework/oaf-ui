@@ -43,6 +43,33 @@ test("a list item's indented lines and nested list stay in the item", () => {
   expect(list.items[0].map((b) => b.kind)).toEqual(["paragraph", "list"]);
 });
 
+test("every code block that can scroll sideways is focusable and named (axe scrollable-region-focusable)", async () => {
+  // jsdom has no layout: report every element as wider than its box, as a long line is on a runner whose
+  // fonts are wider than the author's. Only the ones that scroll (`overflow-x-auto`) may then be checked.
+  const scrollWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollWidth");
+  const clientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientWidth");
+  Object.defineProperty(HTMLElement.prototype, "scrollWidth", { configurable: true, get: () => 900 });
+  Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 300 });
+  try {
+    const long = "curl -X POST https://example.test/v1/runs -H 'Authorization: Bearer $KEY' -d '{\"input\": {\"message\": \"a long line\"}}'";
+    const { root } = await renderMarkdown(["```sh", long, "```", "", "Between.", "", "~~~", "second", "~~~"].join("\n"));
+    const scrollers = [...root.querySelectorAll("pre")].filter((pre) => pre.scrollWidth > pre.clientWidth && /overflow-(x-)?auto/.test(pre.className));
+    expect(scrollers).toHaveLength(2);
+    for (const pre of scrollers) {
+      expect(pre).toHaveAttribute("tabindex", "0");
+      expect(pre).toHaveAccessibleName("Code block");
+    }
+    // Reachable by role and name, and the text stays a text node.
+    expect(within(root).getAllByRole("group", { name: "Code block" })).toHaveLength(2);
+    expect(scrollers[0].querySelector("code")).toHaveTextContent(long);
+  } finally {
+    if (scrollWidth) Object.defineProperty(HTMLElement.prototype, "scrollWidth", scrollWidth);
+    else delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollWidth;
+    if (clientWidth) Object.defineProperty(HTMLElement.prototype, "clientWidth", clientWidth);
+    else delete (HTMLElement.prototype as unknown as Record<string, unknown>).clientWidth;
+  }
+});
+
 test("headings start at h3, under the page's own h1 and h2", async () => {
   await renderMarkdown("# One\n\n## Two\n\n###### Six");
   expect(screen.getByRole("heading", { level: 3, name: "One" })).toBeInTheDocument();
