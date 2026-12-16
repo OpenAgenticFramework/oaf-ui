@@ -44,6 +44,8 @@ const SCOPES: readonly NotesScope[] = ["agent", "thread"];
 const ENGINE_NAMES: Record<string, string> = {
   minimal: "agents.profile.engine_name_minimal",
   "engine_a.opencode": "agents.profile.engine_name_opencode",
+  "engine_a.qwen_code": "agents.profile.engine_name_qwen_code",
+  "engine_a.claude_code": "agents.profile.engine_name_claude_code",
 };
 
 export interface EngineSettingsProps extends ProfileTabProps {
@@ -140,7 +142,12 @@ export function EngineSettings({ agent, version, values, setValues, editable, te
       )}
       {!frozen && [providerProtocol, ...fallbackProtocols].some((protocol) => !providerFits(descriptor, protocol)) && (
         <p role="alert" className="text-sm text-danger">
-          {t("agents.profile.engine_provider_mismatch")}
+          {t(
+            // An engine that speaks only Anthropic's format (Claude Code) needs an Anthropic model.
+            descriptor && !providerFits(descriptor, "openai_chat") && providerFits(descriptor, "anthropic_messages")
+              ? "agents.profile.engine_provider_mismatch_anthropic"
+              : "agents.profile.engine_provider_mismatch",
+          )}
         </p>
       )}
       {technicalLevel === "technical" && hasSettings && (
