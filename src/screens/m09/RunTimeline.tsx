@@ -37,7 +37,7 @@ export function RunTimeline({ events, model, onOpenNode }: { events: readonly Ru
             const node = nodeOf(event, model);
             const detail = eventDetail(event);
             return (
-              <li key={event.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-border pb-1.5 last:border-0 last:pb-0">
+              <li key={event.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-border pb-1.5 wrap-anywhere last:border-0 last:pb-0">
                 <time dateTime={event.time} className="font-mono text-xs text-fg-muted">
                   {time.format(new Date(event.time))}
                 </time>

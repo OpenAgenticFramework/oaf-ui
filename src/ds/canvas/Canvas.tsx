@@ -129,9 +129,10 @@ function PortHandles({ ports, type }: { ports: string[]; type: "target" | "sourc
  */
 const FRAME_STATE: Record<RunNodeState, string> = {
   waiting: "border-status-waiting",
-  // A running node is also ringed and pulses (motion-safe only), so a live run reads at a glance
-  // which step is moving (OpenAgenticFramework#652).
-  running: "border-status-running ring-4 ring-status-running/30 motion-safe:animate-pulse",
+  // A running node is also ringed, and the ring pulses (motion-safe only, `RunningHalo`), so a live run
+  // reads at a glance which step is moving (OpenAgenticFramework#652). Only the ring: pulsing the whole
+  // node faded its words to half and it read as disabled (oaf-ui#142, A11).
+  running: "border-status-running",
   done: "border-status-done",
   failed: "border-status-failed",
   skipped: "border-status-skipped bg-status-skipped-bg",
@@ -167,6 +168,9 @@ const FrameNode = memo(function FrameNode({ data, selected }: NodeProps<FlowNode
       )}
       style={{ minHeight: `${Math.max(96, rows * 22 + 24)}px` }}
     >
+      {content.state === "running" && !content.problems.length && (
+        <span aria-hidden data-testid="running-halo" className="pointer-events-none absolute -inset-0.5 rounded-[inherit] ring-4 ring-status-running/30 motion-safe:animate-pulse" />
+      )}
       <PortHandles ports={inputs} type="target" />
       <div className={cn(inputs.some((p) => p !== "main") && "pl-10", outputs.some((p) => p !== "main") && "pr-14")}>
         {createElement(contentComponent, content)}

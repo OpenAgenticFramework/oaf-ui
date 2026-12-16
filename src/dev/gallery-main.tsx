@@ -7,7 +7,7 @@ import "../index.css";
 import { Providers, Routes, ShellRoutes } from "../App";
 import { usePath } from "../shell/router";
 import { FAKE_APPROVAL_LINK, FAKE_SETUP_TOKEN, errorResponse, FakeApi, type FakeRunnerProblemCode } from "../api/fake";
-import { SessionHolder, VERIFIER_KEY } from "../api/session";
+import { SESSION_HINT_KEY, SessionHolder, VERIFIER_KEY } from "../api/session";
 import { AppShell } from "../shell/AppShell";
 import { CanvasDemo } from "./CanvasDemo";
 import { CanvasPerf } from "./CanvasPerf";
@@ -15,7 +15,7 @@ import { Gallery } from "./Gallery";
 import { TechnicalLevelProvider } from "../screens/m15/TechnicalLevelProvider";
 import { LayoutDemo } from "./LayoutDemo";
 import type { WorkflowGraph } from "../ds/canvas/graph";
-import { plantE1Run } from "../api/fake.workflowRuns";
+import { e1Script, plantE1Run } from "../api/fake.workflowRuns";
 import { plantLeadRouting } from "../api/fake.workflowSamples";
 import { SAMPLE_ANSWER } from "./sampleAnswer";
 
@@ -52,6 +52,8 @@ if (role === "owner" || role === "admin" || role === "builder" || role === "oper
 // `?act_without_asking` (OpenAgenticFramework#572) opens with the workspace's *Act without asking*
 // already on, turned on by an admin who is not this person: what a member who may not change it sees.
 if (params.has("act_without_asking")) fake.assistantSettings = { act_without_asking: true, changed_by: "usr_admin", changed_at: "2026-11-27T09:00:00.000Z" };
+// `window.__oafRefreshCalls()`: how many refreshes this load asked the fake for (oaf-ui#143, A15).
+(window as unknown as { __oafRefreshCalls(): number }).__oafRefreshCalls = () => fake.refreshCalls;
 // `window.__oafAdvanceClock(ms)` moves the fake's clock on (amended 2026-12-02): what the
 // workspace looks like once *Act without asking*'s 24 hours are over.
 (window as unknown as { __oafAdvanceClock(ms: number): void }).__oafAdvanceClock = (ms) => fake.advanceClock(ms);
@@ -135,6 +137,11 @@ if (params.has("chat_agent")) {
   fake.draftAgent("Draft helper");
   fake.plantRun({ agentId: agent.id });
   fake.threadAnswer = (question, history) => `Re: ${question} (${history.length} earlier turns)`;
+}
+// `?unreadable_run` (oaf-ui#142, A8): a run of somebody else's agent, which this person's `listAgents`
+// does not answer and whose `getAgent` is refused, as a Builder sees another member's runs.
+if (params.has("unreadable_run")) {
+  fake.plantRun({ agentId: "agt_somebody_elses" });
 }
 // `?chat_tools` (OpenAgenticFramework#608, with `?chat_agent`): a question naming an org makes the
 // run read four web pages before it answers, and the answer is JSON, as the tester's star checker did.
@@ -328,7 +335,16 @@ if (params.has("workflow_run")) {
   const past = plantE1Run(fake, { advance: true, workflowId: live.workflowId });
   const summary = plantE1Run(fake, { advance: true, summaryOnly: true, workflowId: live.workflowId });
   const waiting = plantE1Run(fake, { until: "waiting", advance: true, workflowId: live.workflowId });
+  // `stepWait` (oaf-ui#142, A2): waiting while its agent step's run works (`wait_kind: "child"`), with
+  // nothing open for a person.
+  const stepWait = fake.plantWorkflowRun({
+    workflowId: live.workflowId,
+    version: 1,
+    script: [...e1Script("pact_none").slice(0, 4), { status: "waiting", events: [{ type: "run.run.waiting", payload: { wait_kind: "child" } }] }],
+    advance: true,
+  });
   (window as unknown as { __oafWorkflowRuns: Record<string, string> }).__oafWorkflowRuns = {
+    stepWait,
     live: live.runId,
     past: past.runId,
     summary: summary.runId,
@@ -351,6 +367,18 @@ if (params.has("mapping")) {
     tests: fake.workflowSamples.tests,
     override: fake.workflowSamples.lastOverride,
     graph: fake.workflows.row(planted.leads)!.graph,
+  });
+}
+// `?unpublished_agent` (oaf-ui#142, A3): the draft workflow "Website to CSV", whose `read` step calls the
+// agent "Page reader", never published.
+if (params.has("unpublished_agent")) {
+  const reader = fake.draftAgent("Page reader");
+  fake.workflows.draft("Website to CSV", {
+    nodes: [
+      { id: "start", kind: { slug: "trigger.manual", version: 1 }, settings: {}, position: { x: 0, y: 0 }, mode: "all_items" },
+      { id: "read", kind: { slug: "agent.published", version: 1 }, settings: { agent_id: reader.id }, position: { x: 300, y: 0 }, mode: "per_item" },
+    ],
+    edges: [{ from_node: "start", from_port: "main", to_node: "read", to_port: "main" }],
   });
 }
 // ---- the agent run view (oaf-ui#16) -----------------------------------------------------------
@@ -384,6 +412,32 @@ if (params.has("agent_trace")) {
   const limited = fake.plantTraceRun({ agentId: bot.id, status: "timed_out", limitHit: "max_steps", steps: [{ type: "run.limit.reached", payload: { limit: "max_steps" } }] });
   const waiting = fake.plantWaitingRun({ agentId: bot.id, action: { tool_id: "email.send", subject: "Approve email.send" } }).runId;
   (window as unknown as { __oafTraceRuns: Record<string, string> }).__oafTraceRuns = { parent, child, limited, waiting };
+}
+// ---- a failed run with long words (oaf-ui#140) --------------------------------------------------
+// `?run_overflow` plants a failed run whose id is a real one's length, whose failure code this build has no
+// words for (so its banner falls back to "Something went wrong." with the run as the reference), and whose
+// steps used a tool with a long id: the words that ran past the banner and the rows. Its id is on
+// `window.__oafOverflowRun`.
+if (params.has("run_overflow")) {
+  const longTool = "connector.acme_customer_relationship_management.records.search_by_external_reference";
+  const bot = fake.publishAgent({ name: "seo" });
+  const planted = fake.plantTraceRun({
+    agentId: bot.id,
+    status: "failed",
+    steps: [
+      { type: "run.tool_call.started", payload: { tool_id: longTool, schema_version: 1, input: { q: "x" }, untrusted: false, ledger_key: "k1" } },
+      { type: "run.tool_call.completed", payload: { tool_id: longTool, schema_version: 1, error: { code: "tool.something_new" }, untrusted: false, ledger_key: "k1" } },
+    ],
+  });
+  const state = fake.runs.get(planted)!;
+  // The reason is read from the script's last step (the run's `status_reason`) and from the events (the cause).
+  for (const event of [...state.script.flatMap((step) => step.events), ...state.events])
+    if (event.type === "run.run.failed") event.payload = { ...event.payload, reason: "run.something_new" };
+  const id = "run_01a27b880c457a408c988246caa36843";
+  fake.runs.delete(planted);
+  Object.assign(state.run, { id, root_run_id: id });
+  fake.runs.set(id, state);
+  (window as unknown as { __oafOverflowRun: string }).__oafOverflowRun = id;
 }
 // ---- the Triggers & API tab (oaf-ui#17) -------------------------------------------------------
 // `?entry_points` plants a published agent ("Intake bot") with a webhook and a schedule, a run of it
@@ -991,6 +1045,11 @@ const session = new SessionHolder({ baseUrl: fake.baseUrl, fetch: fake.fetch, ch
 const root = createRoot(document.getElementById("root")!);
 
 async function start(): Promise<void> {
+  // Each load is a new fake, and a signed-in one stands for a browser holding a refresh cookie,
+  // which in a real browser only a sign-in that left the session hint can have set. localStorage
+  // outlives the load, so without this a signed-out page visited earlier in the same test would
+  // keep this one from resuming (oaf-ui#143, A15).
+  if (fake.refreshCookie) localStorage.setItem(SESSION_HINT_KEY, "1");
   // Before the root draws, because the root spends the code in its boot: a code registered one
   // render later would already have been refused.
   const verifier = params.has("returned") ? sessionStorage.getItem(VERIFIER_KEY) : null;

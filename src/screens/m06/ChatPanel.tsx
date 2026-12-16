@@ -11,6 +11,9 @@
  *   agent** (`localStorage`), and each target keeps its own conversation (both stay mounted).
  * - **It never switches by itself.** Coming from Edit with changes that are not published, a line
  *   suggests the draft ("Send to Draft"); the person picks it.
+ * - **A publish under a draft conversation keeps it** (oaf-ui#141). A message to the draft pins the target
+ *   there, so when the agent turns published meanwhile (a publish approved in the builder lands minutes
+ *   later) the conversation stays in view, and a line says which version is live, with the way to it.
  * - **One message = one run** either way, with the live feedback of `LiveRun` (Starting…, its status and
  *   what it is doing, the answer). To the published version a message is a `startRun` in a remembered
  *   conversation (`Chat`). To the draft it is `startAgentTestRun` (`POST /v1/agents/{id}/test-runs`): a
@@ -162,7 +165,18 @@ export function ChatPanel({
   const pick = (next: ChatTarget) => {
     setChoice(next);
     remember(agent.id, next);
+    setPublishedUnder(null);
   };
+  // The version changing under a conversation with the draft (a publish approved in the builder lands
+  // while a draft run is going) never takes the person away from it: a message to the draft pins the
+  // target (`onSent`), and a line says what was published, with the way to talk to it.
+  const [publishedUnder, setPublishedUnder] = useState<number | null>(null);
+  const [seenVersion, setSeenVersion] = useState(version);
+  if (version !== seenVersion) {
+    setSeenVersion(version);
+    setPublishedUnder(version !== null && target === "draft" ? version : null);
+  }
+  const draftSent = useCallback(() => setChoice((now) => now ?? "draft"), []);
   // Explain in Chat's place (oaf-ui#102); back to Chat puts focus on Explain again.
   const explainSession = useExplainSession("agent", agent.id);
   const [explaining, setExplaining] = useState(false);
@@ -236,6 +250,7 @@ export function ChatPanel({
                 version={version}
                 remembers={false}
                 pollMs={pollMs}
+                trace={trace}
                 context={several ? t("agent_page.chat.to_published", { version }) : undefined}
               />
             ) : (
@@ -244,6 +259,7 @@ export function ChatPanel({
                 pollMs={pollMs}
                 openThreadId={openThreadId}
                 turnsWait={turnsWait}
+                trace={trace}
                 context={several ? t("agent_page.chat.to_published", { version: version ?? "" }) : undefined}
               />
             )}
@@ -252,6 +268,17 @@ export function ChatPanel({
         {canDraft && draftShown && (
           <div hidden={target !== "draft"} data-testid="chat-draft">
             {!several && <p className="mb-3 text-sm text-fg-muted">{t("agent_page.chat.draft_only")}</p>}
+            <div role="status" className="empty:hidden mb-3">
+              {publishedUnder !== null && (
+                <p className="flex flex-wrap items-center gap-2 text-sm text-fg-muted" data-testid="published-under">
+                  <CircleCheck aria-hidden className="size-4 shrink-0" />
+                  <span className="min-w-0 flex-1">{t("agent_page.chat.published_under", { version: publishedUnder })}</span>
+                  <Button size="sm" variant="ghost" onClick={() => pick("published")}>
+                    {t("agent_page.chat.published_under_pick", { version: publishedUnder })}
+                  </Button>
+                </p>
+              )}
+            </div>
             <RunChat
               agent={agent}
               version={null}
@@ -263,6 +290,7 @@ export function ChatPanel({
               request={request}
               trace={trace}
               saveTest={saveTest}
+              onSent={draftSent}
             />
           </div>
         )}
@@ -299,8 +327,11 @@ export function RunChat({
   request,
   trace,
   saveTest = null,
+  onSent,
 }: {
   agent: Agent;
+  /** A message was sent: the conversation now has something to keep. */
+  onSent?: () => void;
   request?: ChatRequest;
   trace?: RunTraceStore;
   saveTest?: SaveTest | null;
@@ -328,19 +359,20 @@ export function RunChat({
   const latest = useRef<string | null>(null);
   const progress = useCallback(
     (key: string, run: Run, events: readonly RunEvent[]) => {
-      if (draft && latest.current === key) trace?.set({ run, events });
+      if (latest.current === key) trace?.set({ run, events });
       setTurns((all) => (all.some((turn) => turn.key === key && turn.status !== run.status) ? all.map((turn) => (turn.key === key ? { ...turn, status: run.status } : turn)) : all));
     },
-    [draft, trace],
+    [trace],
   );
 
   const send = async (text: string = question) => {
     if (busy || text.trim() === "") return;
     const key = newId();
     latest.current = key;
-    if (draft) trace?.set(null);
+    trace?.set(null);
     setSending(true);
     setTurns((all) => [...all, { key, question: text, runId: null, error: null, over: false }]);
+    onSent?.();
     try {
       let runId: string;
       if (draft) {
@@ -398,7 +430,7 @@ export function RunChat({
 
   const restart = () => {
     latest.current = null;
-    if (draft) trace?.set(null);
+    trace?.set(null);
     setTurns([]);
     setThreadKey(`${DRAFT_THREAD_PREFIX}${newId()}`);
   };

@@ -309,6 +309,16 @@
 
 /* ---------- Chat (slice C3b): the composer (COMPONENTS.md "Chat target", Composer) */
 /* The target selector is the ds `Segmented` (src/ds/components/segmented.css). */
+/* The composer's dock: sticky at the bottom of the panel's scrolling view, over a fade of the panel's surface,
+   so the box stays in view and the conversation scrolls behind it (mockups' .oaf-composer-dock). */
+.oaf-composer-dock {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: var(--oaf-z-sticky);
+  padding-block: var(--oaf-space-stack-sm) var(--oaf-space-stack-md);
+  margin-block-end: calc(-1 * var(--oaf-space-stack-md));
+  background: linear-gradient(to bottom, transparent, var(--oaf-color-bg-surface) var(--oaf-space-stack-md));
+}
 .oaf-composer {
   display: grid;
   gap: var(--oaf-space-stack-xs);

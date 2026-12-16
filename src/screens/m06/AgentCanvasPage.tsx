@@ -20,8 +20,9 @@
  *   of Chat for a viewer. The node stays marked until the panel closes or shows another tab, and focus
  *   goes back to it on close.
  *
- * - **A draft run in Chat moves along the diagram** (slice C3c, `runTrace`): the diagram alone reads the
- *   latest draft run and marks its path; a request for a tab (Edit › Tests → Chat) also opens the panel.
+ * - **A run in Chat moves along the diagram** (slice C3c, `runTrace`): the diagram alone reads the latest
+ *   run of Chat (to the draft or to the published version, oaf-ui#141) and marks its path, live for a
+ *   moment at least; a request for a tab (Edit › Tests → Chat) also opens the panel.
  *
  * Everything the page does with the agent (the lock, the save, publish, run, chat, the actions) is the
  * profile's (`AgentProfile`), handed in as slots: this component only arranges it.
@@ -126,7 +127,9 @@ export function AgentCanvasPage(props: CanvasPageProps) {
   const phone = typeof window !== "undefined" && window.matchMedia(MOBILE_QUERY).matches;
   const allowed: PanelTabId[] = canEdit ? ["chat", "edit", "runs", "versions"] : ["chat", "runs"];
   const [tab, setTabState] = useState<PanelTabId>(() => (allowed.includes(props.initialTab) ? props.initialTab : "chat"));
-  const [open, setOpen] = useState(() => !phone);
+  // A phone starts with the sheet as its peek, unless the address names a tab (`?tab=chat`): that asks
+  // for the tab itself, so the sheet opens on it (oaf-ui#141, A4).
+  const [open, setOpen] = useState(() => !phone || tabFromUrl(window.location.search) !== null);
   const [wide, setWide] = useState(false);
   const [section, setSection] = useState<string>(sections[0]?.id ?? "configuration");
   const [selected, setSelected] = useState<string | null>(null);

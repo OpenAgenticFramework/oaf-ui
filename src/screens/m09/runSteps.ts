@@ -16,6 +16,7 @@
  *   known; a step still going has none.
  */
 import { isRunOver, type Run, type RunEvent } from "../../api/runs";
+import { answerOf } from "./answer";
 import { traceOf, type TraceStep } from "./trace";
 
 export type MilestoneKind = "preparing" | "thinking" | "tool" | "child" | "approval" | "untrusted" | "answered" | "finished" | "cancelled" | "waiting";
@@ -57,7 +58,10 @@ export function milestonesOf(run: Run | undefined, events: readonly RunEvent[]):
   events.forEach((event, index) => at.set(event.id, { time: event.time, index }));
   const out: Milestone[] = [];
   const first = events[0];
-  out.push(milestone("preparing", "preparing", first?.time ?? run.started_at ?? null));
+  // Preparing starts when the run did (`started_at`, where the header's total starts too), not at its
+  // first event: `run.run.queued` comes before it, and counting the queue made Preparing longer than
+  // the whole run (oaf-ui#142, A9: "Preparing 7.3 s" of a 6.7 s run).
+  out.push(milestone("preparing", "preparing", run.started_at ?? first?.time ?? null));
 
   let lastIndex = -1;
   for (const step of traceOf(events)) {
@@ -96,7 +100,12 @@ export function milestonesOf(run: Run | undefined, events: readonly RunEvent[]):
   const over = isRunOver(run);
   const outputAt = [...events].reverse().find((e) => e.type === "run.output.produced")?.time ?? null;
   if (run.status === "succeeded") out.push(milestone(outputAt !== null ? "answered" : "finished", "end", outputAt ?? run.ended_at));
-  else if (run.status === "cancelled") out.push(milestone("cancelled", "end", run.ended_at, { state: "failed" }));
+  else if (!over && run.status !== "waiting" && answerOf(undefined, events) !== null) {
+    // The answer is in while the run's own status has not caught up yet (oaf-ui#142, A9): it has
+    // answered, so nothing before the answer is still going.
+    for (const step of out) if (step.state === "current") step.state = "done";
+    out.push(milestone("answered", "end", outputAt));
+  } else if (run.status === "cancelled") out.push(milestone("cancelled", "end", run.ended_at, { state: "failed" }));
   else if (run.status === "waiting") {
     const previous = out.at(-1)!;
     const openApproval = previous.kind === "approval" && previous.steps.some((s) => s.kind === "approval" && s.status === "open");

@@ -86,7 +86,8 @@ test("a_draft_run_streams_its_steps_in_the_chat_turn_and_is_saved_as_a_test", as
   // The way to the whole trace.
   expect(within(turn).getByRole("link", { name: "Open the run" })).toHaveAttribute("href", `/runs/${runId}`);
   // The diagram keeps the path the run took: in by the conversation, out to the answer.
-  expect(document.querySelector('[data-run="run"]')).not.toBeNull();
+  // (after its moment live on the diagram, MIN_LIVE_MS).
+  await waitFor(() => expect(document.querySelector('[data-run="run"]')).not.toBeNull(), { timeout: 5000 });
 
   await user.click(within(turn).getByRole("button", { name: "Save as test" }));
   expect(await within(turn).findByText(/Saved as Test 1\./)).toBeVisible();

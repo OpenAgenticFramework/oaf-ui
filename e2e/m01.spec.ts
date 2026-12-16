@@ -54,6 +54,38 @@ test("sign_in_with_password_and_land_on_home", async ({ page }) => {
   expect(stored).not.toContain(PASSWORD);
 });
 
+test("sign_in_from_a_deep_link_lands_on_the_page_asked_for", async ({ page }) => {
+  // oaf-ui#143 (A13): signed out at /agents, the form is drawn in place, and signing in stays there.
+  await visit(page, "at=/agents");
+  await page.getByLabel("Email").fill(EMAIL);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Agents" })).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe("/agents");
+});
+
+test("a_public_page_does_not_ask_for_a_refresh_once_the_browser_knows_it_is_signed_out", async ({ page }) => {
+  // oaf-ui#143 (A15): the refresh cookie is HttpOnly, so the browser keeps its own hint. A browser
+  // with none asks once; from then on a signed-out page asks nothing, and logs no 401.
+  const refreshes = () => page.evaluate(() => (window as unknown as { __oafRefreshCalls(): number }).__oafRefreshCalls());
+  await visit(page, "at=/sign-in");
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  expect(await refreshes()).toBe(1);
+
+  await visit(page, "at=/sign-in");
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  expect(await refreshes()).toBe(0);
+
+  // Signing in leaves the hint, so the next start resumes as before.
+  await page.getByLabel("Email").fill(EMAIL);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("oaf.session_hint"))).toBe("1");
+});
+
 test("sign_in_with_a_wrong_password_says_so_and_stays_on_the_form", async ({ page }) => {
   await visit(page, "at=/sign-in");
   await page.getByLabel("Email").fill(EMAIL);
@@ -174,9 +206,29 @@ test("accept_invitation_from_copied_link_when_email_not_configured", async ({ pa
   await page.getByLabel("Confirm password").fill(LONG_PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
 
-  // On an install that sends no email, "check your email" would be a sentence nobody can act on.
-  await expect(page.getByText("Ask your administrator to confirm your account")).toBeVisible();
+  // On an install that sends no email, "check your email" would be a sentence nobody can act on:
+  // an invited account confirms with the invite code its inviter was given (oaf-ui#143, A5).
+  await expect(page.getByRole("heading", { name: "Confirm your account with your invite code" })).toBeVisible();
   await expect(page.getByText("Check your email")).toHaveCount(0);
+
+  // And signing in before that says the same, never "we sent you a link".
+  await page.getByRole("link", { name: "Sign in" }).click();
+  await expect(page.getByLabel("Email")).toHaveValue("invitada@example.test");
+  await page.getByLabel("Password").fill(LONG_PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("this server does not send email");
+  await expect(alert).not.toContainText("We sent you a link");
+  await expect(page.getByRole("textbox", { name: "Invite code" })).toBeVisible();
+});
+
+test("an_invitation_link_that_names_its_address_starts_the_form_with_it", async ({ page }) => {
+  // oaf-ui#143 (A6): `#token=…&email=…`, the shape asked of oaf-api's invitation link.
+  const at = encodeURIComponent("/auth/invitation#token=inv_e2e&email=invitada@example.test");
+  await visit(page, `signup=invite_only&invitation=inv_e2e&at=${at}`);
+  await expect(page.getByRole("heading", { name: "Accept your invitation" })).toBeVisible();
+  await expect(page.getByLabel("Email")).toHaveValue("invitada@example.test");
+  expect(new URL(page.url()).hash).toBe("");
 });
 
 test("reset_password_from_copied_link", async ({ page }) => {

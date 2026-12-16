@@ -96,7 +96,7 @@ test("test_run_failure_shows_reason", async () => {
   expect(screen.queryByRole("region", { name: "Answer" })).toBeNull();
 });
 
-test("a failure reason with no translation falls back to the unknown-key text, with the run named", async () => {
+test("a failure reason with no translation says so in words, the run named in the technical layer (oaf-ui#140)", async () => {
   const fake = new FakeApi();
   const runId = fake.plantRun({ outcome: "failed" });
   // The service may name a reason this build has never heard of; it must still be reportable.
@@ -104,7 +104,9 @@ test("a failure reason with no translation falls back to the unknown-key text, w
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
 
   const alert = await screen.findByRole("alert");
-  expect(within(alert).getByText(`Something went wrong. Reference: ${runId}`)).toBeVisible();
+  // The title says what went wrong in words; the reference (the run) is in the technical layer and the report.
+  expect(alert.querySelector("p.font-semibold")?.textContent).toBe("Something went wrong.");
+  expect(within(alert).getByTestId("banner-technical")).toHaveTextContent(new RegExp(`reference\\s+${runId}`));
 });
 
 test("a run that is not there is reported by its code, and nothing keeps polling", async () => {
@@ -373,6 +375,17 @@ test("test_run_page_links_to_its_agent_by_name", async () => {
   screen.getByRole("link", { name: "Continue in conversation" }).click();
   expect(window.location.pathname).toBe(`/agents/${agent.id}`);
   window.history.pushState(null, "", "/");
+});
+
+test("run_page_of_an_agent_the_person_cannot_read_neither_reads_nor_links_it", async () => {
+  // oaf-ui#142 (A8): no `getAgent` that would be refused, and no link into a page that would refuse.
+  const fake = new FakeApi();
+  const runId = fake.plantRun({ agentId: "agt_somebody_elses" });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
+  await waitFor(() => expect(within(screen.getByTestId("run-meta")).getByText("Agent run")).toBeVisible());
+  expect(screen.queryByTestId("run-agent-link")).toBeNull();
+  expect(fake.requestsTo("/v1/agents/agt_somebody_elses", "GET")).toHaveLength(0);
 });
 
 test("test_ask_another_question_carries_the_runs_thread", async () => {

@@ -25,7 +25,7 @@ export function ToolCallRow({ call, toolName }: { call: ToolCall; toolName: stri
   const hasData = call.input !== undefined || call.output !== undefined;
   const summary = (
     <div className="grid gap-1">
-      <p className="flex flex-wrap items-center gap-2 text-sm">
+      <p className="flex flex-wrap items-center gap-2 text-sm wrap-anywhere">
         <Wrench aria-hidden className="size-4 text-fg-muted" />
         <span className="font-medium">{toolName ?? call.toolId}</span>
         {toolName !== undefined && <code className="font-mono text-xs text-fg-muted">{call.toolId}</code>}

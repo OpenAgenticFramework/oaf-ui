@@ -242,7 +242,9 @@ export class FakeAgentAssistant {
       publish: {
         tool: "agents.request_publish",
         subject: `Publish ${row.name}`,
-        description: "The assistant wants to publish this agent as its first version.",
+        // The service's own words (oaf-api's publish request): the revision, then the latest test run
+        // as "<run id>, <status>, ended <ISO time>", which the card puts in words (oaf-ui#141).
+        description: `Publish this agent at revision ${row.revision}.\n\nLatest test run: run_test${build.agentId!.replace(/[^0-9A-Za-z]/g, "")}, succeeded, ended ${this.host.clock()}.`,
         diff: agentDiff(row),
         confirms: { operation_id: "publishAgent", target_kind: "agent", target_id: build.agentId!, revision: row.revision },
       },

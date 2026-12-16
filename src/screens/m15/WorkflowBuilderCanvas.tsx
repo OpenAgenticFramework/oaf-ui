@@ -80,7 +80,7 @@ import { BuilderHistory } from "./BuilderHistory";
 import { BUILDER_LOG_TITLE_ID, BuilderLog, logLinesOf, type LogLine } from "./BuilderLog";
 import { listAllChanges, workflowOf } from "./builderChanges";
 import { BuilderModelLine } from "./BuilderModelLine";
-import { LastStep } from "./builderPanelParts";
+import { LastStep, RequestsDock } from "./builderPanelParts";
 import { BuildWithoutAskingSwitch } from "./buildWithoutAsking";
 import { BusyPanel, useBusyState } from "./BusyPanel";
 import { externalEffects } from "./externalEffects";
@@ -490,9 +490,7 @@ function BuilderCanvas({
   );
   // The requests sit above the box, in every size (proposal §3.5: "the approval over the composer").
   const pinned = waiting && (
-    <div data-testid="builder-requests" className="grid max-h-[45dvh] gap-3 overflow-y-auto">
-      {cards}
-    </div>
+    <RequestsDock ids={connection ? [connection.id] : requests.map((a) => a.id)}>{cards}</RequestsDock>
   );
 
   // ---- the head -------------------------------------------------------------------------------------------

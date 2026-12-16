@@ -7,6 +7,7 @@
  * builder (oaf-ui#134), with `WaitingForYou` in the conversation.
  */
 import { CircleCheck, ChevronRight } from "lucide-react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { useT } from "../../i18n";
 import { groupLines, lineLabel, withoutCardlessAsks, type LogLine } from "./BuilderLog";
 
@@ -33,5 +34,24 @@ export function LastStep({ lines, approvalRules, onShow }: { lines: readonly Log
       <span className="sr-only">{t("builder_canvas.steps_show")}</span>
       <ChevronRight aria-hidden className="size-4 shrink-0 text-fg-muted" />
     </button>
+  );
+}
+
+/**
+ * The requests docked above the box (oaf-ui#134), capped at 45 % of the view and scrolling inside, each card's
+ * Approve and Reject sticky at its foot. A new request starts at its top: the dock does not keep where the
+ * previous card was scrolled, which left a summary of the new card half under the sticky actions (oaf-ui#141).
+ * The scroll padding keeps what takes focus clear of those actions and of the dock's top edge.
+ */
+export function RequestsDock({ ids, children }: { ids: readonly string[]; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const key = ids.join(" ");
+  useLayoutEffect(() => {
+    if (ref.current) ref.current.scrollTop = 0;
+  }, [key]);
+  return (
+    <div ref={ref} data-testid="builder-requests" className="grid max-h-[45dvh] scroll-pt-2 scroll-pb-20 gap-3 overflow-y-auto">
+      {children}
+    </div>
   );
 }

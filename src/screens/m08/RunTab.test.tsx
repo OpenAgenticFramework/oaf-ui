@@ -229,3 +229,70 @@ test("the canvas marks a run's path: done steps, the one it is on, and what it n
   const over = traceStates(graph, { run: { status: "failed" } as never, events });
   expect(over).toEqual({ start: "done", notify: "skipped" });
 });
+
+test("a reload keeps the runs started here, without their input in storage (oaf-ui#142, A12)", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const wf = published(fake, "trigger.manual", TOPIC);
+  const first = await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  const f = await form();
+  await user.type(within(f).getByLabelText(/Topic/), "Spanish");
+  await user.click(within(f).getByRole("button", { name: "Run" }));
+  const card = await screen.findByTestId("live-run");
+  const runId = card.getAttribute("data-run-id")!;
+  // What is kept finds the run again; what it was given is the run's to say, not the tab's storage.
+  const stored = Object.keys(sessionStorage).map((k) => sessionStorage.getItem(k) ?? "").find((v) => v.includes(runId))!;
+  expect(stored).toBeTruthy();
+  expect(stored).not.toContain("Spanish");
+
+  // The reload: the page mounts again in the same tab.
+  first.unmount();
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  const again = await screen.findByTestId("live-run", {}, { timeout: 5_000 });
+  expect(again).toHaveAttribute("data-run-id", runId);
+  expect(screen.queryByText(/No runs from here yet/)).toBeNull();
+  // Its input comes back from the run itself.
+  expect(await screen.findAllByText("topic: Spanish", {}, { timeout: 5_000 })).not.toHaveLength(0);
+});
+
+test("a step's agent never published is said before the run, and Publish there fixes it (oaf-ui#142, A3)", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  fake.me.role = "owner";
+  const reader = fake.draftAgent("Page reader");
+  const graph: WorkflowGraph = {
+    nodes: [
+      { id: "start", kind: { slug: "trigger.manual", version: 1 }, settings: {}, position: { x: 0, y: 0 }, mode: "all_items" },
+      { id: "read", kind: { slug: "agent.published", version: 1 }, settings: { agent_id: reader.id }, position: { x: 280, y: 0 }, mode: "per_item" },
+    ],
+    edges: [{ from_node: "start", from_port: "main", to_node: "read", to_port: "main" }],
+  };
+  const wf = fake.workflows.draft("Website to CSV", graph);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await toRun(user);
+  const notice = await screen.findByTestId("run-agent-unpublished", {}, { timeout: 5_000 });
+  expect(notice).toHaveTextContent("“Page reader” is not published yet");
+  expect(notice).toHaveTextContent("A run stops at the step that uses it.");
+  await user.click(within(notice).getByRole("button", { name: "Publish the agent" }));
+  await waitFor(() => expect(screen.queryByTestId("run-agent-unpublished")).toBeNull(), { timeout: 5_000 });
+  expect(fake.requestsTo(`/v1/agents/${reader.id}/publish`, "POST")).toHaveLength(1);
+});
+
+test("while a new test of the draft runs from Run, the head says Testing, not Last test failed (oaf-ui#142, A11)", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const wf = draft(fake, "trigger.manual", TOPIC);
+  fake.workflows.lastTests.set(wf.id, { run_id: "run_failed1", outcome: "failed", finished_at: new Date().toISOString() });
+  fake.holdRuns = true;
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await editing();
+  const gate = await screen.findByTestId("publish-test-gate", {}, { timeout: 5_000 });
+  expect(gate).toHaveTextContent("Last test failed.");
+  await toRun(user);
+  const f = await form();
+  await user.type(within(f).getByLabelText(/Topic/), "Spanish");
+  await user.click(within(f).getByRole("button", { name: "Run" }));
+  await screen.findByTestId("live-run");
+  await waitFor(() => expect(screen.getByTestId("publish-test-gate")).toHaveTextContent("Testing the draft…"), { timeout: 5_000 });
+  expect(screen.getByTestId("publish-test-gate")).not.toHaveTextContent("Last test failed.");
+});

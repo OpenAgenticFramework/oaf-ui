@@ -78,3 +78,23 @@ test("a step in `unused` is drawn in the dashed, muted frame with its meta under
   expect(frame("n0")).not.toHaveAttribute("data-status");
   expect(frame("n0")).not.toHaveClass("border-dashed");
 });
+
+test("a running step is never faded: only its ring pulses, its words stay at full strength (oaf-ui#142, A11)", async () => {
+  const i18n = createI18n("en");
+  const view = render(
+    <I18nextProvider i18n={i18n}>
+      <div style={{ width: 800, height: 600 }}>
+        <Canvas graph={GRAPH} kinds={CATALOGUE_V1} mode="run" states={{ ...allWaiting(), n1: "running" }} label="Flow" />
+      </div>
+    </I18nextProvider>,
+  );
+  await act(async () => {});
+  const frame = view.container.querySelector<HTMLElement>('[data-node="n1"]')!;
+  expect(frame).toHaveAttribute("data-state", "running");
+  // `animate-pulse` is an opacity animation: on the frame it faded the step's name and badge to half.
+  expect(frame.className).not.toMatch(/animate-pulse/);
+  const halo = frame.querySelector<HTMLElement>('[data-testid="running-halo"]')!;
+  expect(halo).toHaveAttribute("aria-hidden");
+  expect(halo.className).toMatch(/motion-safe:animate-pulse/);
+  expect(view.container.querySelector('[data-node="n0"] [data-testid="running-halo"]')).toBeNull();
+});
