@@ -109,10 +109,11 @@ test("copy an agent copies a draft too, under the name given", async ({ page }) 
   await expect(page.getByRole("heading", { level: 1, name: "Support bot, second copy" })).toBeVisible();
 });
 
-test("Home's Build this opens New agent with the suggestion as the name and description", async ({ page }) => {
+test("Home's Build this opens New agent with a short name from the suggestion and its description", async ({ page }) => {
   await visit(page, "/", "&assistant=ready&onboarded&suggestion=agent&agent_builder&theme=light");
   await page.locator("#main").getByRole("button", { name: "Build this" }).click();
-  await expect(nameBox(page)).toHaveValue("An agent that answers refund questions");
+  // A short name from the suggestion's sentence (oaf-ui#141, A14), not the sentence itself.
+  await expect(nameBox(page)).toHaveValue("Agent: refund questions");
   await expect(descriptionBox(page)).toHaveValue("Build an agent that answers questions about our refund policy.");
   await expect(modal(page).getByRole("radio", { name: "With the assistant" })).toBeChecked();
   // Cancel sends nothing and leaves the suggestion offered.
