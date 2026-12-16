@@ -923,6 +923,9 @@
     }
   },
   "ds": {
+    "markdown": {
+      "code": "Bloque de código"
+    },
     "empty": {
       "ask_assistant": "Preguntar al asistente",
       "read_more": "Leer más"
@@ -1102,7 +1105,8 @@
     "link_missing": {
       "title": "Abre el enlace de configuración",
       "body": "Esta página necesita el enlace de configuración de un solo uso que este servidor imprimió al iniciarse. Búscalo en el registro del servidor, o ejecuta este comando en el servidor para imprimir uno nuevo.",
-      "command": "oaf-admin setup-link"
+      "command": "oaf-admin setup-link",
+      "command_label": "Comando para ejecutar en el servidor"
     }
   },
   "agents": {

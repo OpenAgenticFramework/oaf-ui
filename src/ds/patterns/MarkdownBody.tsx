@@ -18,6 +18,7 @@
  * - Styles are the mockups' `.oaf-markdown` (COMPONENTS.md "Markdown"), from token utilities only.
  */
 import type { ReactNode } from "react";
+import { useT } from "../../i18n";
 import { MARKDOWN_ROOT, safeHttpUrl, type MarkdownProps } from "./markdownShared";
 
 type Block =
@@ -183,6 +184,20 @@ function Anchor({ href, children }: { href: string; children: ReactNode }) {
 /** The mockup's sizes: a source `#`/`##` at title size, `###`/`####` at body size, deeper at the UI size. */
 const HEADING_CLASS = ["", "text-title", "text-title", "text-body", "text-body", "text-ui", "text-ui"];
 
+/**
+ * A fenced code block. A long line scrolls it sideways, and whether it does depends on the reader's
+ * fonts and width, so every block is reachable by keyboard and named (`tabIndex` and `aria-label`,
+ * `scrollable-region-focusable`), not only the ones that overflow where it was written.
+ */
+function CodeBlock({ text }: { text: string }) {
+  const t = useT();
+  return (
+    <pre tabIndex={0} role="group" aria-label={t("ds.markdown.code")} className="overflow-x-auto rounded-md border border-border bg-inset p-inset-md font-mono text-ui">
+      <code>{text}</code>
+    </pre>
+  );
+}
+
 function BlockView({ block, id, from }: { block: Block; id: string; from: number }): ReactNode {
   switch (block.kind) {
     case "heading": {
@@ -194,11 +209,7 @@ function BlockView({ block, id, from }: { block: Block; id: string; from: number
     case "paragraph":
       return <p>{inline(block.text, id)}</p>;
     case "code":
-      return (
-        <pre className="overflow-x-auto rounded-md border border-border bg-inset p-inset-md font-mono text-ui">
-          <code>{block.text}</code>
-        </pre>
-      );
+      return <CodeBlock text={block.text} />;
     case "quote":
       return (
         <blockquote className="grid gap-stack-sm border-s-(length:--oaf-border-width-strong) border-border ps-inline-md text-fg-muted">

@@ -923,6 +923,9 @@
     }
   },
   "ds": {
+    "markdown": {
+      "code": "Code block"
+    },
     "empty": {
       "ask_assistant": "Ask the assistant",
       "read_more": "Read more"
@@ -1102,7 +1105,8 @@
     "link_missing": {
       "title": "Open the setup link",
       "body": "This page needs the one-time setup link this server printed when it started. Look for it in the server's log, or run this command on the server to print a new one.",
-      "command": "oaf-admin setup-link"
+      "command": "oaf-admin setup-link",
+      "command_label": "Command to run on the server"
     }
   },
   "agents": {
