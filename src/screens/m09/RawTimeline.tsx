@@ -68,7 +68,7 @@ export function RawTimeline({ run, events, error }: { run: Run | undefined; even
                   ))}
               </>
             )}
-            {detail && <span className="text-sm text-fg-muted">{detailText(detail, t, (key) => i18n.exists(key))}</span>}
+            {detail && <span className={`text-sm text-fg-muted ${detail.kind === "text" ? "" : "wrap-break-word"}`}>{detailText(detail, t, (key) => i18n.exists(key))}</span>}
           </li>
         );
       })}

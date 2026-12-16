@@ -49,7 +49,9 @@ export function RunTimeline({ events, model, onOpenNode }: { events: readonly Ru
                 )}
                 {/* A log line, or the reason a box stopped, as it came; a code through the catalogue. */}
                 {detail && (
-                  <span data-testid="timeline-detail" className="text-sm break-all whitespace-pre-wrap text-fg-muted">
+                  // A log line breaks anywhere (a path, a hash); a code in words breaks between words only
+                  // (oaf-ui#144: "run agai|n" at 390).
+                  <span data-testid="timeline-detail" className={`text-sm whitespace-pre-wrap text-fg-muted ${detail.kind === "text" ? "break-all" : "wrap-break-word"}`}>
                     {detailText(detail, t, (key) => i18n.exists(key))}
                   </span>
                 )}
