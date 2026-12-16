@@ -29,6 +29,10 @@ function withOpencode(fake: FakeApi) {
       optional_events: [], supported_settings: ["git", "memory.conversation"], supported_provider_protocols: ["openai_chat", "anthropic_messages", "gemini"] },
     { engine_id: "engine_a.opencode", version: "0.1.0", can_resume: false, needs_git_checkout: false, needs_workspace: true,
       optional_events: [], supported_settings: [], supported_provider_protocols: ["openai_chat"] },
+    { engine_id: "engine_a.qwen_code", version: "0.30.0", can_resume: false, needs_git_checkout: false, needs_workspace: true,
+      optional_events: [], supported_settings: [], supported_provider_protocols: ["openai_chat"] },
+    { engine_id: "engine_a.claude_code", version: "0.117.1", can_resume: false, needs_git_checkout: false, needs_workspace: true,
+      optional_events: [], supported_settings: [], supported_provider_protocols: ["anthropic_messages"] },
   );
 }
 
@@ -57,7 +61,7 @@ test("offers each engine the release lists, newest version only", async () => {
   await harness();
   await userEvent.click(await screen.findByLabelText("Engine that runs it"));
   const names = within(screen.getByRole("listbox")).getAllByRole("option").map((o) => o.textContent);
-  expect(names).toEqual(["Standard", "plain", "Coding (opencode)"]);
+  expect(names).toEqual(["Standard", "plain", "Coding (opencode)", "Coding (Qwen Code)", "Coding (Claude Code)"]);
 });
 
 test("the default stays minimal", async () => {
@@ -80,6 +84,12 @@ test("an Anthropic provider with opencode says what to do", async () => {
   expect((await screen.findByRole("alert")).textContent).toBe(words.en.agents.profile.engine_provider_mismatch);
   expect(words.es.agents.profile.engine_provider_mismatch).not.toBe(words.en.agents.profile.engine_provider_mismatch);
   expect(words.es.agents.profile.engine_provider_mismatch.length).toBeGreaterThan(20);
+});
+
+test("an OpenAI-format provider with Claude Code asks for an Anthropic model", async () => {
+  await harness("openai_chat", { ...agent, engine: { engine_id: "engine_a.claude_code", version: "0.117.1" } });
+  expect((await screen.findByRole("alert")).textContent).toBe(words.en.agents.profile.engine_provider_mismatch_anthropic);
+  expect(words.es.agents.profile.engine_provider_mismatch_anthropic).not.toBe(words.en.agents.profile.engine_provider_mismatch_anthropic);
 });
 
 test("a provider the engine speaks shows no warning", async () => {

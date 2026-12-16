@@ -46,7 +46,8 @@ test("test_exit_check_run_lights_up_and_each_node_opens", async ({ page }) => {
   // It moves on screen, one poll at a time, to the end: every node done but the branch not taken.
   await expect(frame(page, "intake")).toHaveAttribute("data-state", /running|done/, { timeout: 15_000 });
   await expect(frame(page, "notify")).toHaveAttribute("data-state", "done", { timeout: 30_000 });
-  expect(await frameStates(page)).toEqual({ intake: "done", triage: "done", urgent: "done", sign_off: "done", notify: "done", reply: "skipped" });
+  // Read as one, until the poll that ends the run has drawn every step.
+  await expect.poll(() => frameStates(page)).toEqual({ intake: "done", triage: "done", urgent: "done", sign_off: "done", notify: "done", reply: "skipped" });
   await expect(page.getByTestId("run-status")).toHaveAttribute("data-run-status", "succeeded");
 
   // Each node opens from the canvas itself, by a click on it.
@@ -129,7 +130,8 @@ test("running nodes do not animate under reduced motion", async ({ page }) => {
   await openRun(page, live);
   const icon = page.locator('[data-state="running"] svg[data-icon]').first();
   await expect(icon).toBeVisible({ timeout: 15_000 });
-  expect(await icon.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
+  // Web-first: a step is running only until the next poll, so a one-off read can wait on one that has finished.
+  await expect(icon).toHaveCSS("animation-name", "none");
 });
 
 for (const theme of ["light", "dark"] as const) {
@@ -215,8 +217,12 @@ test("a running step stays at full strength: only its ring pulses (oaf-ui#142, A
   const running = page.getByTestId("run-canvas").locator('[data-node][data-state="running"]').first();
   await expect(running).toBeVisible({ timeout: 15_000 });
   await expect(running.getByTestId("running-halo")).toHaveCount(1);
+  // Sampled over the pulse, as it is at each moment (a retrying assertion would pass on the pulse's full-strength
+  // frame). Every step running then is read, never one that has to be waited for: a step runs only until a poll.
+  const runningOpacities = () =>
+    page.getByTestId("run-canvas").locator('[data-node][data-state="running"]').evaluateAll((els) => els.map((el) => getComputedStyle(el).opacity));
   for (let i = 0; i < 2; i += 1) {
-    expect(await running.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+    expect((await runningOpacities()).filter((o) => o !== "1")).toEqual([]);
     await page.waitForTimeout(250);
   }
 });

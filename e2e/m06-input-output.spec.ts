@@ -9,7 +9,7 @@
  * defaulting to `SemClone`, and one ended run of it that answered with structured data.
  */
 import { expect, test, type Page } from "@playwright/test";
-import { axe, settled } from "./helpers";
+import { AXE_SWEEP_BUDGET_MS, axe, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
 
@@ -21,6 +21,9 @@ async function openAgent(page: Page, name: string) {
 }
 
 test("a_draft_saves_input_fields_with_a_default_and_a_two_field_structured_output", async ({ page }) => {
+  // A dozen edits that each save, then a full axe scan of the page: on a loaded CI host the edits alone took
+  // 23 s and the scan ran past the 30 s default (two tries on one PR run). The budget axe scans are given.
+  test.setTimeout(AXE_SWEEP_BUDGET_MS);
   await openAgent(page, "Star checker");
   // A draft opens on Edit: the first change takes the lock, and each pause saves.
 

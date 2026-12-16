@@ -28,9 +28,9 @@ import type { WorkflowGraph } from "../ds/canvas/graph";
 import { nodeOutputItems } from "../screens/m08/runItems";
 import type { FakeApi } from "./fake";
 import type { FakeWorkflows } from "./fake.workflows";
-import type { components as pending } from "./schema.pending";
+import type { components } from "./schema";
 
-type P = pending["schemas"];
+type P = components["schemas"];
 type Item = Record<string, unknown>;
 
 export interface SamplesHost {
@@ -250,7 +250,7 @@ export class FakeWorkflowSamples {
     if (extra) return h.error(422, "request.validation", { field: extra });
     if (typeof body.expression !== "string") return h.error(422, "request.validation", { field: "expression" });
     const text = body.expression;
-    const problems: P["ExpressionProblem"][] = [];
+    const problems: P["Problem"][] = [];
     const opens = (text.match(/\{\{/g) ?? []).length;
     const closes = (text.match(/\}\}/g) ?? []).length;
     if (opens !== closes) problems.push({ code: "expression.syntax", position: { start: text.lastIndexOf("{{"), end: text.length }, message_key: "expression.syntax", params: {} });
@@ -352,7 +352,7 @@ export class FakeWorkflowSamples {
       if (!this.holdsLock(workflowId)) return h.error(409, "workflow.lock_not_held");
       if (!sub && req.method === "POST") {
         if (typeof body.name !== "string" || body.name === "" || !Array.isArray(body.assertions) || typeof body.input !== "object") return h.error(422, "request.validation", { field: "name" });
-        const test = this.plantTest(workflowId, { name: body.name, input: body.input as Item, node_id: (body.node_id as string | null) ?? null, assertions: body.assertions as P["WorkflowAssertion"][] });
+        const test = this.plantTest(workflowId, { name: body.name, input: body.input as Item, node_id: (body.node_id as string | null) ?? null, assertions: body.assertions as P["WorkflowTest"]["assertions"] });
         row.revision += 1;
         return h.json(test, 201);
       }

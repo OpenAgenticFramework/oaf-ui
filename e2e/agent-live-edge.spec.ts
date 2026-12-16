@@ -30,12 +30,13 @@ test("agent_live_edge_shows_for_a_short_published_chat_run_in_the_flows_directio
   // Live: the edge into the agent carries the flow, its dash moving from source to target.
   const flow = page.getByTestId("edge-flow");
   await expect(flow).toHaveCount(1, { timeout: 5000 });
+  // Live for a short while only (`MIN_LIVE_MS`): web-first checks, each passing the moment it holds, never a
+  // read that waits for an element the run may already have taken away.
   await expect(page.locator('.oaf-ad__line[data-run="live"]')).toHaveCount(1);
-  const animation = await flow.evaluate((el) => getComputedStyle(el).animationName);
-  expect(animation).toContain("oaf-ad-edge-flow");
+  await expect(flow).toHaveCSS("animation-name", /oaf-ad-edge-flow/);
   // Then the path it took, nothing live.
   await expect(flow).toHaveCount(0, { timeout: 10_000 });
-  expect(await page.locator('.oaf-ad__line[data-run="run"]').count()).toBeGreaterThanOrEqual(2);
+  await expect.poll(() => page.locator('.oaf-ad__line[data-run="run"]').count()).toBeGreaterThanOrEqual(2);
 });
 
 test("agent_live_edge_under_reduced_motion_keeps_its_direction_without_motion", async ({ page }) => {
@@ -47,6 +48,6 @@ test("agent_live_edge_under_reduced_motion_keeps_its_direction_without_motion", 
   await expect(line).toHaveCount(1, { timeout: 5000 });
   // No motion: the moving overlay is not drawn and the line is still; the arrowhead says which way it goes.
   await expect(page.getByTestId("edge-flow")).toBeHidden();
-  expect(await line.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
-  expect(await line.getAttribute("marker-end")).toMatch(/^url\(#.+-head-active\)$/);
+  await expect(line).toHaveCSS("animation-name", "none");
+  await expect(line).toHaveAttribute("marker-end", /^url\(#.+-head-active\)$/);
 });
