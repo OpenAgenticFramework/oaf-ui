@@ -12,15 +12,16 @@
 .oaf-explain-host > * { pointer-events: auto; }
 
 /*
- * From 960 px the page beside it ends at the panel's edge (padding: the page is `w-full`) (its widths as LAYOUT.md gives them), so nothing on
- * the page passes under the panel; below that the panel lies over the page, as on the agent page. The page is
+ * From 960 px the page keeps the panel's width clear at its end (`--oaf-page-reserve`, read by the ds `page.css`),
+ * so nothing on the page passes under the panel and the page column stays centred in what the panel leaves; below
+ * that the panel lies over the page, as on the agent page. The page is
  * the host's parent, marked `oaf-explain-beside` (the host is fixed, so it takes no place in the page's grid).
  */
 @media (min-width: 960px) {
-  .oaf-explain-beside:has(> .oaf-explain-host .oaf-rpanel) { padding-inline-end: var(--oaf-canvas-drawer-width); }
-  .oaf-explain-beside:has(> .oaf-explain-host .oaf-rpanel[data-wide]) { padding-inline-end: var(--oaf-canvas-drawer-width-wide); }
+  .oaf-explain-beside:has(> .oaf-explain-host .oaf-rpanel) { --oaf-page-reserve: var(--oaf-canvas-drawer-width); }
+  .oaf-explain-beside:has(> .oaf-explain-host .oaf-rpanel[data-wide]) { --oaf-page-reserve: var(--oaf-canvas-drawer-width-wide); }
 }
 @media (min-width: 960px) and (max-width: 1279px) {
   .oaf-explain-beside:has(> .oaf-explain-host .oaf-rpanel),
-  .oaf-explain-beside:has(> .oaf-explain-host .oaf-rpanel[data-wide]) { padding-inline-end: var(--oaf-canvas-panel-width-tight); }
+  .oaf-explain-beside:has(> .oaf-explain-host .oaf-rpanel[data-wide]) { --oaf-page-reserve: var(--oaf-canvas-panel-width-tight); }
 }
