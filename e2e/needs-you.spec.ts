@@ -76,7 +76,8 @@ test("runs_header_counts_what_needs_you_and_filters_by_workflow", async ({ page 
   await page.locator("#main").getByRole("button", { name: /^What ran: / }).click();
   await page.getByRole("listbox", { name: "What ran" }).getByRole("option", { name: "Support intake" }).click();
   const rows = page.getByRole("table", { name: "Runs" }).getByRole("row");
-  await expect(rows).toHaveCount(5); // the header and the four runs of Support intake
+  // The header and the five runs of Support intake (the fifth waits on its agent step, oaf-ui#142).
+  await expect(rows).toHaveCount(6);
   // Each row is titled by its workflow's name, with the run id as the line under it.
   await expect(rows.nth(1).getByTestId("run-workflow")).toHaveText("Support intake");
   await expect(rows.nth(1).getByTestId("run-id")).toHaveText(/^run_/);
