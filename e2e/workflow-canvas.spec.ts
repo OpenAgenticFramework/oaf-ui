@@ -27,10 +27,32 @@ async function openWorkflow(page: Page, name: string, theme: "light" | "dark" = 
 const nodes = (page: Page) => page.locator(".react-flow__node");
 const edges = (page: Page) => page.locator(".react-flow__edge");
 
+/**
+ * How many steps and connections the canvas shows once it has drawn them: two reads in a row agree, with at
+ * least one connection. React Flow draws the connections a frame or more after the steps (it measures the steps
+ * first), so a count read the moment the page opens can be short, and a "one more" counted from it never comes.
+ */
+async function drawn(page: Page): Promise<{ nodes: number; edges: number }> {
+  let last = "";
+  let counts = { nodes: 0, edges: 0 };
+  await expect
+    .poll(
+      async () => {
+        counts = { nodes: await nodes(page).count(), edges: await edges(page).count() };
+        const now = JSON.stringify(counts);
+        const steady = now === last && counts.edges > 0;
+        last = now;
+        return steady;
+      },
+      { message: "the canvas has drawn its steps and connections", intervals: [100] },
+    )
+    .toBe(true);
+  return counts;
+}
+
 test("Add step is a popover with a search and groups; the step is drawn, joined after the selected one, and opened in Edit", async ({ page }) => {
   await openWorkflow(page, "Lead routing");
-  const before = await nodes(page).count();
-  const edgesBefore = await edges(page).count();
+  const { nodes: before, edges: edgesBefore } = await drawn(page);
   // Select the first step (one click opens it), so the new one follows it.
   await nodes(page).first().click();
   await expect(page.getByTestId("edit-step")).toBeVisible();
@@ -59,8 +81,7 @@ test("the + on a step's open output offers no triggers and joins the new step to
   await openWorkflow(page, "Lead routing");
   const plus = page.getByTestId("add-after").first();
   await expect(plus).toBeVisible();
-  const before = await nodes(page).count();
-  const edgesBefore = await edges(page).count();
+  const { nodes: before, edges: edgesBefore } = await drawn(page);
   await plus.click();
   const list = page.getByTestId("add-step-list");
   await expect(list).toBeVisible();
@@ -97,6 +118,8 @@ for (const theme of ["light", "dark"] as const) {
     await page.keyboard.press("Escape");
     await page.getByRole("tab", { name: "Run", exact: true }).click();
     const form = page.getByTestId("run-form");
+    // The form is drawn before its input is looked for, or a missing box would skip the fill.
+    await expect(form.getByTestId("run-to")).toHaveText("To: Draft");
     const box = form.getByRole("textbox").first();
     if (await box.count()) await box.fill('{"name": "Ada"}');
     await form.getByRole("button", { name: "Run", exact: true }).click();

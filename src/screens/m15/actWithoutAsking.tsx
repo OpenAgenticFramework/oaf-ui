@@ -24,7 +24,7 @@ import { useTranslation } from "react-i18next";
 import { ShieldAlert } from "lucide-react";
 import { useApi, useMyActions } from "../../api/react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
-import type { components } from "../../api/schema.pending";
+import type { components } from "../../api/schema";
 import { Button } from "../../ds/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../../ds/components/dialog";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
@@ -108,10 +108,10 @@ function Banner({ settings }: { settings: AssistantSettings }) {
   const t = useT();
   const { i18n } = useTranslation();
   const mayManage = useMyActions().has(ASSISTANT_SETTINGS_MANAGE);
-  const names = useMemberNames(settings.changed_by !== null);
+  const names = useMemberNames(settings.changed_by != null);
   const { set, busy, error } = useSetActWithoutAsking();
   // A role that may not list members still learns who: the id is the attribution the audit keeps.
-  const who = settings.changed_by === null ? "" : (names.data?.get(settings.changed_by) ?? settings.changed_by);
+  const who = settings.changed_by == null ? "" : (names.data?.get(settings.changed_by) ?? settings.changed_by);
   return (
     <div
       role="status"

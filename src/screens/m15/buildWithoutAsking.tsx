@@ -33,7 +33,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { ApiClient } from "../../api/client";
 import { useApi, useMe, useMyActions } from "../../api/react";
 import { asErrorBody } from "../../api/errors";
-import type { components } from "../../api/schema.pending";
+import type { components } from "../../api/schema";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
 import { conversationKey } from "./AssistantStopped";

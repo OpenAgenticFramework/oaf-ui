@@ -50,11 +50,10 @@ test("there is no top bar: the drawer is docked on an ordinary wide page and hol
   await shell(new FakeApi(), "/agents");
   expect(screen.queryByRole("banner")).toBeNull();
   const drawer = await screen.findByRole("complementary", { name: "Main navigation" });
-  // The brand, the workspace switcher, the main navigation, New agent and the account are all in it.
+  // The brand, the workspace switcher, the main navigation and the account are all in it.
   expect(within(drawer).getByRole("link", { name: "OpenAgenticFramework" })).toHaveAttribute("href", "/");
   expect(within(drawer).getByRole("combobox", { name: "Workspace" })).toBeVisible();
   expect(within(drawer).getByRole("navigation", { name: "Main" })).toBeVisible();
-  expect(within(drawer).getByRole("button", { name: "New agent" })).toBeVisible();
   expect(within(drawer).getByRole("button", { name: /your account$/ })).toBeVisible();
   // Docked: no menu button and no ribbon.
   expect(screen.queryByRole("button", { name: "Open menu" })).toBeNull();
@@ -91,15 +90,7 @@ test("the collapse toggle turns the drawer into the rail and the choice is kept"
   // On the rail every entry keeps its label as its accessible name.
   const nav = screen.getByRole("navigation", { name: "Main" });
   expect(within(nav).getByRole("link", { name: "Agents" })).toBeVisible();
-  // One "+" for New agent and New workflow on the rail (oaf-ui#128), not two identical ones.
-  expect(screen.getByRole("button", { name: "New agent or workflow" })).toBeVisible();
-  expect(screen.queryByRole("button", { name: "New agent" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "New workflow" })).toBeNull();
   await user.click(expand);
-  // The expanded drawer keeps its two rows.
-  expect(screen.getByRole("button", { name: "New agent" })).toBeVisible();
-  expect(screen.getByRole("button", { name: "New workflow" })).toBeVisible();
-  expect(screen.queryByRole("button", { name: "New agent or workflow" })).toBeNull();
   expect(window.localStorage.getItem("oaf.shell")).toBe("expanded");
 });
 
@@ -136,67 +127,34 @@ test("an immersive route has no docked drawer at any width, only the left Menu r
   expect(within(dialog).queryByRole("button", { name: "Collapse navigation" })).toBeNull();
 });
 
-test("the New agent entry in the drawer opens the create dialog over the current page", async () => {
-  await shell(new FakeApi(), "/runs");
-  const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "New agent" }));
-  expect(await screen.findByRole("dialog", { name: "New agent" })).toBeVisible();
-  expect(window.location.pathname).toBe("/runs");
-});
-
-test("under New agent, New workflow opens its own create dialog over the current page (oaf-ui#121)", async () => {
-  await shell(new FakeApi(), "/runs");
-  const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "New workflow" }));
-  expect(await screen.findByRole("dialog", { name: "New workflow" })).toBeVisible();
-  expect(window.location.pathname).toBe("/runs");
-});
-
-test("on the rail the one + opens a menu, by keyboard too, whose choice opens its dialog and gives focus back (oaf-ui#128)", async () => {
-  window.localStorage.setItem("oaf.shell", "rail");
-  await shell(new FakeApi(), "/runs");
-  const user = userEvent.setup();
-  const plus = screen.getByRole("button", { name: "New agent or workflow" });
-  expect(plus).toHaveAttribute("aria-haspopup", "menu");
-  expect(plus).toHaveAttribute("aria-expanded", "false");
-
-  // Enter opens the menu on its first item; the arrows move; Esc closes it and focus is back on the +.
-  plus.focus();
-  await user.keyboard("{Enter}");
-  const menu = await screen.findByRole("menu");
-  expect(plus).toHaveAttribute("aria-expanded", "true");
-  expect(plus).toHaveAttribute("aria-controls", menu.id);
-  expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["New agent", "New workflow"]);
-  await waitFor(() => expect(within(menu).getByRole("menuitem", { name: "New agent" })).toHaveFocus());
-  await user.keyboard("{ArrowDown}");
-  expect(within(menu).getByRole("menuitem", { name: "New workflow" })).toHaveFocus();
-  await user.keyboard("{Escape}");
-  await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
-  expect(plus).toHaveFocus();
-
-  // A choice opens its dialog over the page; closing it gives focus back to the +.
-  await user.keyboard("{Enter}");
-  await screen.findByRole("menu");
-  await user.keyboard("{ArrowDown}{Enter}");
-  const dialog = await screen.findByRole("dialog", { name: "New workflow" });
-  expect(dialog).toBeVisible();
-  expect(window.location.pathname).toBe("/runs");
-  await user.keyboard("{Escape}");
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  await waitFor(() => expect(plus).toHaveFocus());
-
-  await user.click(plus);
-  await user.click(await screen.findByRole("menuitem", { name: "New agent" }));
-  expect(await screen.findByRole("dialog", { name: "New agent" })).toBeVisible();
-});
-
-test("New agent is not offered in the drawer to a role that may not create one", async () => {
+test("the drawer offers no New agent or New workflow entry: the Agents and Workflows pages' own button creates them", async () => {
   const fake = new FakeApi();
-  fake.me.role = "viewer";
   await shell(fake, "/runs");
-  await screen.findByRole("navigation", { name: "Main" });
-  expect(screen.queryByRole("button", { name: "New agent" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "New workflow" })).toBeNull();
+  const nav = screen.getByRole("navigation", { name: "Main" });
+  // Expanded, as a docked drawer: the main navigation holds only links, and nothing else creates.
+  expect(within(nav).getByRole("link", { name: "Agents" })).toBeVisible();
+  expect(within(nav).getByRole("link", { name: "Workflows" })).toBeVisible();
+  const noCreateEntries = () => {
+    expect(screen.queryByRole("button", { name: /^New (agent|workflow)/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "New agent or workflow" })).toBeNull();
+  };
+  noCreateEntries();
+
+  // Collapsed to the rail: no "+" either.
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Collapse navigation" }));
+  await screen.findByRole("button", { name: "Expand navigation" });
+  noCreateEntries();
+});
+
+test("the phone drawer offers no New agent or New workflow entry either", async () => {
+  viewport(800);
+  await shell(new FakeApi(), "/agents");
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Open menu" }));
+  const dialog = await screen.findByRole("dialog", { name: "Main navigation" });
+  expect(within(dialog).getByRole("link", { name: "Agents" })).toBeVisible();
+  expect(within(dialog).queryByRole("button", { name: /^New / })).toBeNull();
 });
 
 test("immersive routes are the canvas pages and split views, not the pages beside them", () => {

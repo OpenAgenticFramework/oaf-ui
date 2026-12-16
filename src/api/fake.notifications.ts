@@ -20,12 +20,13 @@
  *   `notify.chat_settings_invalid` and changes nothing. A token in `rejectedTokens` is one the
  *   service's check against Mattermost or Telegram refuses (same code, nothing stored).
  */
-import type { components } from "./schema.pending";
+import type { components } from "./schema";
+import type { components as pending } from "./schema.pending";
 
 type Schemas = components["schemas"];
 export type FakeNotificationChannel = Schemas["NotificationChannel"];
 export type FakeMattermostAdapter = Schemas["MattermostAdapter"];
-export type FakeTelegramAdapter = Schemas["TelegramAdapter"];
+export type FakeTelegramAdapter = pending["schemas"]["TelegramAdapter"];
 
 export interface NotificationHost {
   userId(): string;
@@ -129,7 +130,7 @@ export class FakeNotifications {
 
   private newChannel(kind: "mattermost" | "telegram", address: string) {
     this.seq += 1;
-    const channel = { id: `nch_${this.seq.toString(16).padStart(32, "0")}`, kind, address, verified_at: null as string | null, user_id: this.host.userId() };
+    const channel = { id: `nch_${this.seq.toString(16).padStart(32, "0")}`, kind, address, verified_at: null as string | null, created_at: this.host.clock(), user_id: this.host.userId() };
     this.channels.push(channel);
     return channel;
   }
@@ -194,5 +195,5 @@ export class FakeNotifications {
 }
 
 function publicView(channel: FakeNotificationChannel & { user_id?: string }): FakeNotificationChannel {
-  return { id: channel.id, kind: channel.kind, address: channel.address, verified_at: channel.verified_at };
+  return { id: channel.id, kind: channel.kind, address: channel.address, verified_at: channel.verified_at, created_at: channel.created_at };
 }

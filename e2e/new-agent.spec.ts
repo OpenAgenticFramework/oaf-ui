@@ -4,7 +4,7 @@
 /**
  * **New agent** (redesign slice C4a): the one modal that creates an agent, in a real browser against
  * `FakeApi` through the development harness. Every way to start (with the assistant, blank, from a
- * template, a copy), each entry point (the drawer, the list, Home's Build this, the retired
+ * template, a copy), each entry point (the list's button, Home's Build this, the retired
  * `/agents/new`), the keyboard, and axe in both themes.
  *
  * `at=` and not `path=`: these tests follow the modal to where it lands.
@@ -24,17 +24,25 @@ const modal = (page: Page) => page.getByRole("dialog", { name: "New agent" });
 const nameBox = (page: Page) => modal(page).getByRole("textbox", { name: /^Name/ });
 const descriptionBox = (page: Page) => modal(page).getByRole("textbox", { name: /^Short description/ });
 
-/** The drawer's New agent, on every screen; on the agent page's canvas the drawer opens from its Menu ribbon. */
-async function openFromDrawer(page: Page) {
-  const ribbon = page.getByRole("button", { name: "Menu", exact: true });
-  if (await ribbon.isVisible()) await ribbon.click();
-  await page.getByRole("button", { name: "New agent" }).first().click();
+/**
+ * The Agents list's primary button, the way in from every screen (the drawer has no New agent entry). From
+ * another page the drawer's Agents link goes to the list first; on the agent page's canvas the drawer opens
+ * from its Menu ribbon.
+ */
+async function openFromList(page: Page) {
+  const button = page.locator("#main").getByRole("button", { name: "New agent" });
+  if (!(await button.isVisible())) {
+    const ribbon = page.getByRole("button", { name: "Menu", exact: true });
+    if (await ribbon.isVisible()) await ribbon.click();
+    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Agents" }).click();
+  }
+  await button.click();
   await expect(modal(page)).toBeVisible();
 }
 
 test("with the assistant, the description is the builder's first message and the builder opens on it", async ({ page }) => {
   await visit(page, "/runs", "&assistant=ready&onboarded&agent_builder&theme=light");
-  await openFromDrawer(page);
+  await openFromList(page);
   // The assistant is the default, and the model is one line.
   await expect(modal(page).getByRole("radio", { name: "With the assistant" })).toBeChecked();
   await expect(modal(page).getByText(/Uses the workspace's default model \(model-1\)/)).toBeVisible();
@@ -79,7 +87,7 @@ test("from a template: only agent templates are listed, and one that needs a nam
   await expect(page.getByRole("heading", { level: 1, name: "Policy answers" })).toBeVisible();
 
   // A workflow template belongs to New workflow (mockup new-agent.html).
-  await openFromDrawer(page);
+  await openFromList(page);
   await modal(page).getByRole("radio", { name: "From a template" }).check();
   const listed = modal(page).getByRole("group", { name: "Template" });
   await expect(listed.getByRole("radio", { name: "Answers from my documents" })).toBeVisible();
@@ -99,7 +107,7 @@ test("copy an agent copies a draft too, under the name given", async ({ page }) 
   await expect(page.getByRole("heading", { level: 1, name: "Support bot (copy)" })).toBeVisible();
 
   // The copy is a draft, and a draft can be copied in turn.
-  await openFromDrawer(page);
+  await openFromList(page);
   await modal(page).getByRole("radio", { name: "Copy an agent" }).check();
   const draft = modal(page).getByRole("group", { name: "Agent to copy" }).getByRole("radio", { name: "Support bot (copy)" });
   await expect(draft).toHaveAccessibleDescription("Draft");
