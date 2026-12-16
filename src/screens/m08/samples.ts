@@ -3,7 +3,7 @@
 
 /**
  * **The data the mapping, samples and tests panels read** (Task 6b): pinned samples and workflow tests
- * (oaf-api#59, oaf-api#60; until oaf-api publishes them they come from `openapi/pending.json`), and a
+ * (oaf-api#59, oaf-api#60), and a
  * workflow's **last run**, whose node outputs are the picker's other source of real fields.
  *
  * The last run is `listRuns(workflow_id, limit 1)`, then `getRun` (whether it kept its data: a
@@ -15,15 +15,14 @@ import { useQuery } from "@tanstack/react-query";
 import { walkPages } from "../../api/paging";
 import { useApi } from "../../api/react";
 import type { components } from "../../api/schema";
-import type { components as pending } from "../../api/schema.pending";
 import { nodeOutputItems } from "./runItems";
 
 export { nodeOutputItems };
 
-export type PinnedSample = pending["schemas"]["PinnedSample"];
-export type WorkflowTest = pending["schemas"]["WorkflowTest"];
-export type WorkflowTestResult = pending["schemas"]["WorkflowTestResult"];
-export type ExpressionProblem = pending["schemas"]["ExpressionProblem"];
+export type PinnedSample = components["schemas"]["PinnedSample"];
+export type WorkflowTest = components["schemas"]["WorkflowTest"];
+export type WorkflowTestResult = components["schemas"]["WorkflowTestResult"];
+export type ExpressionProblem = components["schemas"]["Problem"];
 type Run = components["schemas"]["Run"];
 
 const PAGE = 200;

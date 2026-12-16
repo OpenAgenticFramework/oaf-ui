@@ -354,7 +354,7 @@ function MappingRow({
       />
       {first && (
         <p id={`${id}-problem`} role="status" className="text-sm text-danger" data-testid="mapping-problem">
-          {first.code === "expression.field_missing" && typeof first.params.field === "string"
+          {first.code === "expression.field_missing" && typeof first.params?.field === "string"
             ? t("workflows.mapping.field_missing", { field: first.params.field })
             : i18n.exists(`errors.${first.code}`)
               ? t(`errors.${first.code}`)

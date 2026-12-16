@@ -20,7 +20,7 @@ import { CircleCheck, Clock, Mail } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useMe } from "../../api/react";
-import type { components } from "../../api/schema.pending";
+import type { components } from "../../api/schema";
 import { Button } from "../../ds/components/button";
 import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
@@ -40,7 +40,7 @@ export const CHANNELS_PAGE = 25;
 /** Telegram joins when its adapter exists (oaf-api#534). */
 const KINDS: ChatKind[] = ["mattermost"];
 
-type ChannelPage = { items: NotificationChannel[]; next_cursor: string | null };
+type ChannelPage = { items: NotificationChannel[]; next_cursor?: string | null };
 
 /** Changes the loaded pages in place, so a row added, confirmed or removed shows without a re-read. */
 function updateRows(queryClient: QueryClient, change: (pages: ChannelPage[]) => ChannelPage[]): void {
