@@ -23,7 +23,7 @@
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, FilePen, Pause, PencilLine, TriangleAlert } from "lucide-react";
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { hasUnpublishedChanges } from "../../api/liveVersion";
 import { isRunOver } from "../../api/runs";
@@ -59,7 +59,7 @@ import { WorkflowRunsTab } from "./WorkflowRunsTab";
 import { WorkflowVersions } from "./WorkflowVersions";
 import { liveTriggerRows, triggerStatesByNode } from "./WorkflowTriggers";
 import { workflowTriggersKey, workflowTriggersQuery } from "./WorkflowWebhook";
-import { ApiDraftSource, listAllNodeKinds, NODE_KINDS_KEY, WORKFLOW_DELETE, WORKFLOW_EDIT, WORKFLOW_LOCK_TAKEOVER, WORKFLOW_PUBLISH, workflowKey, type Workflow } from "./workflows";
+import { ApiDraftSource, listAllNodeKinds, NODE_KINDS_KEY, TEST_REREAD_MS, WORKFLOW_DELETE, WORKFLOW_EDIT, WORKFLOW_LOCK_TAKEOVER, WORKFLOW_PUBLISH, workflowKey, type Workflow } from "./workflows";
 
 addCatalogue(words);
 
@@ -168,9 +168,16 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
   // `last_test`, so the workflow is read again then.
   const testing = trace !== null && trace.run.test && !isRunOver(trace.run);
   const testEnded = trace !== null && trace.run.test && isRunOver(trace.run) ? trace.run.id : null;
+  // The service records the test a moment after the run ends, so the first read can still carry the test
+  // before: read again, with growing waits, until `last_test` is the one that just ended (test pass, WF-1).
+  const recordedTest = workflow?.last_test?.run_id ?? null;
   useEffect(() => {
-    if (testEnded !== null) void queryClient.invalidateQueries({ queryKey: workflowKey(workflowId) });
-  }, [testEnded, queryClient, workflowId]);
+    if (testEnded === null || recordedTest === testEnded) return;
+    const reread = () => void queryClient.invalidateQueries({ queryKey: workflowKey(workflowId) });
+    reread();
+    const timers = TEST_REREAD_MS.map((ms) => window.setTimeout(reread, ms));
+    return () => timers.forEach((id) => window.clearTimeout(id));
+  }, [testEnded, recordedTest, queryClient, workflowId]);
 
   // Losing the lock with changes the API has not accepted drops them: say so once the view is read-only.
   const isEditing = lock.state.kind === "editing";
@@ -261,6 +268,27 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
       setDetails(target.id);
     }
     setOpen(true);
+  };
+
+  /**
+   * Enter or Space on a step or connection of the canvas opens it, as a click does (test pass, WF-3): the
+   * canvas selects it on those keys but tells the page nothing. Focus then goes into the panel, whose close
+   * returns it to the step.
+   */
+  const openFromKey = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const el = e.target as HTMLElement;
+    let target: CanvasTarget | null = null;
+    if (el.classList.contains("react-flow__node") && el.dataset.id) target = { type: "node", id: el.dataset.id };
+    else if (editable && el.classList.contains("react-flow__edge")) {
+      const index = Number((el.dataset.id ?? "").split(":")[0]);
+      if (Number.isInteger(index)) target = { type: "edge", index };
+    }
+    if (!target) return;
+    e.preventDefault();
+    openTarget(target);
+    const opened = ["edit-step", "edit-connection", "node-panel"].map((id) => `#${panelId} [data-testid="${id}"] :is(button, input, select, textarea)`).join(", ");
+    window.setTimeout(() => document.querySelector<HTMLElement>(opened)?.focus(), 150);
   };
 
   /**
@@ -496,7 +524,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
           <CanvasOutline {...shared} />
         </div>
       ) : (
-        <div className="oaf-wf-page__canvas">
+        <div className="oaf-wf-page__canvas" onKeyDown={openFromKey}>
           {/* One click opens a step (as the agent page does; the canvas sends no click after a drag), and the
               step open in the panel stays selected. A connection opens on one click while editing. */}
           <Canvas

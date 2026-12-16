@@ -48,7 +48,7 @@ import { Link } from "../../shell/router";
 import { SELECT_CLASS } from "./selectClass";
 import { WorkflowRefusal } from "./WorkflowRefusal";
 import { workflowResultsKey, workflowTestsKey, type DraftSync, type WorkflowTest, type WorkflowTestResult } from "./samples";
-import { revisionTag, testGateOf, workflowKey, type Workflow } from "./workflows";
+import { revisionTag, TEST_REREAD_MS, testGateOf, workflowKey, type Workflow } from "./workflows";
 import { workflowTriggersKey } from "./WorkflowWebhook";
 import { WorkflowTestRun } from "./WorkflowTestRun";
 import { addCatalogue } from "../../i18n/lazy";
@@ -159,7 +159,21 @@ export function TestsPanel({
   });
   const reported = new Set((results.data ?? []).map((r) => r.run_id));
   const stillRunning = waiting ? waiting.runIds.filter((r) => !reported.has(r)) : [];
-  if (waiting && stillRunning.length === 0) setWaiting(null);
+  // The tests having reported, the workflow's `last_test` (the publish gate) changed too: read it again, as
+  // the service records it a moment after the runs end (test pass, WF-1). `settled` is set in the render
+  // that clears `waiting`, which an effect on `waiting` itself would never see.
+  const [settled, setSettled] = useState<string[] | null>(null);
+  if (waiting && stillRunning.length === 0) {
+    setSettled(waiting.runIds);
+    setWaiting(null);
+  }
+  useEffect(() => {
+    if (settled === null) return;
+    const reread = () => void queryClient.invalidateQueries({ queryKey: workflowKey(workflow.id) });
+    reread();
+    // Not cleared on unmount: leaving the panel must not leave the head's gate on the old test.
+    TEST_REREAD_MS.forEach((ms) => window.setTimeout(reread, ms));
+  }, [settled, queryClient, workflow.id]);
   const latest = new Map<string, WorkflowTestResult>();
   for (const r of results.data ?? []) if (!latest.has(r.test_id)) latest.set(r.test_id, r);
   const runningTests = new Set(stillRunning.length > 0 ? (tests.data ?? []).map((x) => x.id) : []);
