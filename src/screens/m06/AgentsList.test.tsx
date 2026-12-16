@@ -154,10 +154,12 @@ test("each agent shows its author: You for the signed-in person, a member's name
 
   await waitFor(() => expect(within(rows()[0]).getByText("You")).toBeVisible());
   const byName = Object.fromEntries(rows().map((row) => [within(row).getByRole("link").textContent, row]));
-  expect(byName["Daily news"]).toHaveTextContent("Author: You");
-  await waitFor(() => expect(byName["Research a topic"]).toHaveTextContent("Author: Marta Gil"));
+  // Each card names the fact it shows (a card has no column header): "Author", then who.
+  const authorOf = (row: HTMLElement) => within(row).getByText("Author").nextElementSibling;
+  expect(authorOf(byName["Daily news"])).toHaveTextContent("You");
+  await waitFor(() => expect(authorOf(byName["Research a topic"])).toHaveTextContent("Marta Gil"));
   // Somebody no longer in the member list is still somebody, not an id.
-  expect(byName["Ticket triage"]).toHaveTextContent("Author: A member");
+  expect(authorOf(byName["Ticket triage"])).toHaveTextContent("A member");
   expect(byName["Ticket triage"]).not.toHaveTextContent("usr_gone");
 });
 
@@ -237,6 +239,8 @@ test("a row without created_by (a service older than oaf-api#125) shows no autho
   await renderSignedIn(fake, () => <AgentsList />);
   await waitFor(() => expect(names()).toEqual(["Email replies"]));
   expect(within(rows()[0]).queryByText("You")).toBeNull();
+  // No author line at all, rather than an empty one.
+  expect(within(rows()[0]).queryByText("Author")).toBeNull();
   expect(within(rows()[0]).getByText("Draft")).toBeVisible();
   expect(fake.requestsTo(`/v1/agents/${agent.id}`, "GET")).toHaveLength(0);
 });

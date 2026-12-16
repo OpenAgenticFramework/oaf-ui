@@ -3,8 +3,8 @@
 
 /**
  * **The agents list** (`/agents`, S37, narrowing oaf-ui#14; redesign slice C2): every agent this person
- * can see, one line each — name, author, when it last changed, status — a search on the name, an
- * All · Mine filter and a page at a time. The list is the main component (COMPONENTS.md `oaf-page--list`).
+ * can see, one card each (name, status, author, when it last changed) in a grid that grows with the
+ * screen (`CardGrid`, `Page width="grid"`), a search on the name, an All · Mine filter and a page at a time.
  *
  * `listAgents` takes `q`, `state` and the kernel's page parameters (M06 section 3). The search is
  * sent to the service rather than applied to what one page happens to hold: a filter over a single
@@ -33,12 +33,13 @@ import { Button } from "../../ds/components/button";
 import { Input } from "../../ds/components/input";
 import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
+import { CardGrid, CardGridLoading, LinkCard, type CardFact } from "../../ds/patterns/CardGrid";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
 import { helpUrl } from "../../shell/help";
-import { Link, redirect } from "../../shell/router";
+import { redirect } from "../../shell/router";
 import { lazyRoute } from "../../lazyRoute";
 import { PagerControls, usePager } from "../shared/Pager";
 import type { AgentSummary } from "./agents";
@@ -146,7 +147,7 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
   // so, with the search still there to change.
   if (items && items.length === 0 && q === "" && !mine && !pager.hasPrevious) {
     return (
-      <Page width="list">
+      <Page width="grid">
         {header}
         {/* "Ask the assistant" opens the create modal on the assistant, for whoever may create one. */}
         <EmptyState
@@ -165,7 +166,7 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
     creator === undefined ? undefined : creator === me.user_id ? t("agents.list.author_you") : (names.data?.get(creator) ?? t("agents.profile.a_member"));
 
   return (
-    <Page width="list">
+    <Page width="grid">
       {header}
       <div className="flex flex-wrap items-center gap-3">
         <Input
@@ -187,34 +188,31 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
         )
       ) : (
         items && (
-          <ul aria-label={t("agents.list.title")} className="grid divide-y divide-border rounded-lg border border-border bg-surface">
+          <CardGrid label={t("agents.list.title")}>
             {items.map((agent) => {
               const by = author(listedCreator(agent));
+              const facts: CardFact[] = [
+                // A row without `created_by` (a service older than oaf-api#125) has no author line at all.
+                ...(by === undefined ? [] : [{ label: t("agents.list.author"), value: by }]),
+                {
+                  label: t("agents.list.updated"),
+                  value: <time dateTime={agent.updated_at}>{date.format(new Date(agent.updated_at))}</time>,
+                },
+              ];
               return (
-                // One line from 640 px: name | author | updated | status. Below: name and status, then
-                // author and updated as one meta line.
-                <li key={agent.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_9rem_11rem_10rem]">
-                  <Link href={`/agents/${encodeURIComponent(agent.id)}`} className="col-start-1 row-start-1 truncate font-medium text-accent underline-offset-4 hover:underline">
-                    {agent.name}
-                  </Link>
-                  <span className="col-span-2 row-start-2 flex min-w-0 gap-x-3 text-sm text-fg-muted sm:contents">
-                    <span className={cn("truncate", by === undefined && "invisible")}>
-                      <span className="sr-only">{t("agents.list.author")}: </span>
-                      {by ?? "…"}
-                    </span>
-                    <time dateTime={agent.updated_at} className="truncate">
-                      {date.format(new Date(agent.updated_at))}
-                    </time>
-                  </span>
-                  <span className="col-start-2 row-start-1 flex justify-end sm:col-start-4">
-                    <AgentStateBadge state={agent.state} version={agent.current_version} unpublished={agent.unpublished_changes === true} />
-                  </span>
-                </li>
+                <LinkCard
+                  key={agent.id}
+                  href={`/agents/${encodeURIComponent(agent.id)}`}
+                  title={agent.name}
+                  status={<AgentStateBadge state={agent.state} version={agent.current_version} unpublished={agent.unpublished_changes === true} />}
+                  facts={facts}
+                />
               );
             })}
-          </ul>
+          </CardGrid>
         )
       )}
+      {!items && agents.isPending && <CardGridLoading label={t("shell.loading")} />}
       <PagerControls pager={pager} nextCursor={agents.data?.next_cursor} busy={agents.isFetching} />
       {dialog}
     </Page>

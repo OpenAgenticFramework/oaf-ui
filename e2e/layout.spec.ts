@@ -3,9 +3,9 @@
 
 /**
  * The page frame every signed-in screen shares: one left edge, the page width its layout gives it
- * (decision 25: the mockups' form 640 / content 760 / list 1040; the agent page is a canvas and fills
- * the work area), nothing wider than a phone, a workspace switcher that stays on one line, and badges as wide
- * as their labels.
+ * (decision 25: the mockups' form 640 / content 760 / list 1040; a card grid (agents, workflows,
+ * templates) and the agent page's canvas fill the work area), nothing wider than a phone, a workspace
+ * switcher that stays on one line, and badges as wide as their labels.
  *
  * jsdom draws no layout, so these are measured here, in the browser, against `FakeApi` through the
  * development harness.
@@ -26,20 +26,22 @@ const LONG_RUN_ID = "run_01a1dffc725a736f9a1b27ae36011e7b";
 const PAGES = [
   { path: "/", seed: "", ready: "role=heading[name='Add a provider']", max: 760 },
   { path: "/", seed: "&assistant=ready", ready: "text=Question 1 of at most 5", max: 760 },
-  { path: "/agents", seed: "", ready: "role=heading[name='No agents yet']", max: 1040 },
-  { path: "/agents", seed: "&chat_agent", ready: "role=link[name='Support bot']", max: 1040 },
+  // The card grid pages (`Page width="grid"`) have no cap: as wide as the work area.
+  { path: "/agents", seed: "", ready: "role=heading[name='No agents yet']" },
+  { path: "/agents", seed: "&chat_agent", ready: "role=link[name='Support bot']" },
   // The retired Try an agent: the list with the New agent modal open over it (redesign C4a).
   // Text, not a role: the list is hidden from assistive tech while the modal is open.
-  { path: "/agents/new", seed: "", ready: "text=No agents yet", max: 1040 },
+  { path: "/agents/new", seed: "", ready: "text=No agents yet" },
   { path: "/agents/agt_1", seed: "&chat_agent", ready: "text=Model" },
-  { path: "/workflows", seed: "", ready: "role=heading[name='No workflows yet']", max: 1040 },
+  { path: "/workflows", seed: "", ready: "role=heading[name='No workflows yet']" },
+  { path: "/workflows", seed: "&workflows", ready: "role=link[name='Order sync']" },
   { path: "/runs", seed: "", ready: "role=heading[name='No runs yet']", max: 1040 },
   { path: "/runs", seed: "&chat_agent", ready: "[data-run-id]", max: 1040 },
   { path: "/runs/run_1", seed: "&planted_run", ready: "ol li", max: 760 },
   { path: `/runs/${LONG_RUN_ID}`, seed: "", ready: "role=alert", max: 760 },
   { path: "/connections", seed: "", ready: "role=heading[name='No AI providers yet']", max: 1040 },
   { path: "/connections", seed: "&providers", ready: "role=list[name='AI providers']", max: 1040 },
-  { path: "/templates", seed: "", ready: "role=heading[name='Newsletter']", max: 1040 },
+  { path: "/templates", seed: "", ready: "role=heading[name='Newsletter']" },
   { path: "/templates/newsletter", seed: "", ready: "role=textbox[name=/^RSS feeds/]", max: 640 },
   { path: "/buyers", seed: "&publisher=1", ready: "role=heading[name='No buyers yet']", max: 760 },
   // Settings' frame is the list width, its side list beside the section (oaf-ui#135); a form section keeps

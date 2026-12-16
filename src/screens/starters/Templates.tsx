@@ -3,7 +3,7 @@
 
 /**
  * **Templates** (`/templates`, oaf-ui#68; drawn in mockup `templates.html`, oaf-ui#136): the ready-made
- * agents and workflows the platform ships, one card each, filtered by kind. A card says what the
+ * agents and workflows the platform ships, one card each in the shared `CardGrid`, filtered by kind. A card says what the
  * template is, in one sentence, and has one secondary "Use" (no primary on the list):
  *
  * - an **agent** template opens New agent (`m06/NewAgentDialog`) over this page, with it chosen and its
@@ -22,6 +22,7 @@ import { useApi } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { Segmented } from "../../ds/components/segmented";
 import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
+import { CardGrid } from "../../ds/patterns/CardGrid";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
@@ -52,7 +53,7 @@ function TemplateList() {
   const [choosing, setChoosing] = useState<Starter | null>(null);
   const shown = starters.data?.filter((s) => show === "all" || s.kind === show);
   return (
-    <Page width="list">
+    <Page width="grid">
       <div className="grid gap-1">
         <PageHeader title={t("nav.templates")} />
         <p className="flex flex-wrap gap-x-2 text-sm text-fg-muted">
@@ -84,13 +85,15 @@ function TemplateList() {
           {shown.length === 0 ? (
             <p className="text-sm text-fg-muted">{t(show === "agent" ? "starters.none_agents" : "starters.none_workflows")}</p>
           ) : (
-            <ul aria-label={t("nav.templates")} className="grid grid-cols-1 gap-4 tablet:grid-cols-2 desktop:grid-cols-3">
+            // The shared grid's columns (auto-fill at the least card width), so a wide screen shows more
+            // templates side by side. Each card keeps its own "Use" button, so it is not a `LinkCard`.
+            <CardGrid label={t("nav.templates")}>
               {shown.map((starter) => (
                 <li key={starter.slug} className="grid">
                   <TemplateCard starter={starter} mayUse={mayUse} language={i18n.language} onChoose={() => setChoosing(starter)} />
                 </li>
               ))}
-            </ul>
+            </CardGrid>
           )}
         </section>
       )}
