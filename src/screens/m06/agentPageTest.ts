@@ -6,7 +6,7 @@
  * former profile tabs are sections of the panel's Edit tab, and Unpublish, Copy, Delete and Export are
  * in the panel head's ⋯ menu.
  */
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { expect, vi } from "vitest";
 import type { FakeApi } from "../../api/fake";
@@ -85,4 +85,15 @@ export async function allSaved(): Promise<void> {
  */
 export function savedChange(fake: FakeApi, agentId: string): Record<string, unknown> {
   return Object.assign({}, ...fake.requestsTo(`/v1/agents/${agentId}`, "PATCH").map((r) => r.body as Record<string, unknown>));
+}
+
+/**
+ * Publishes from the agent page: Publish opens the one step that says what gets published, and its
+ * own Publish confirms it (oaf-ui#145, N6). Answers the step, still open if the publish was refused.
+ */
+export async function publishAndConfirm(user: UserEvent): Promise<HTMLElement> {
+  await user.click(screen.getByRole("button", { name: "Publish" }));
+  const step = await screen.findByTestId("publish-step");
+  await user.click(within(step).getByRole("button", { name: "Publish" }));
+  return step;
 }

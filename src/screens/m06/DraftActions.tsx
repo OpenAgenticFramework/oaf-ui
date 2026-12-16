@@ -9,8 +9,12 @@
  * - **Publish** (`publishAgent`, `If-Match`) needs the caller's edit lock. While this person edits,
  *   it publishes under the lock they hold and gives it back after, as before. Otherwise it takes the
  *   lock, reads the draft fresh (its revision is what is published), publishes, and gives the lock
- *   back whatever the answer. Failing tests (`agent.tests_failed`) open the publish dialog, whose
- *   reason is sent the same way.
+ *   back whatever the answer.
+ * - **It asks once** (oaf-ui#145, N6; decision 8): Publish opens `PublishDialog`, a short step with
+ *   what gets published (the changes since the live version, the tools it may use), confirmed once.
+ *   What is published is the draft the step showed: a draft read fresh at another revision is not
+ *   published, the step shows it and asks again. Failing tests (`agent.tests_failed`) turn the same
+ *   step into the reason it needs; any other refusal stays in it.
  *
  * Loaded lazily from the profile (`check:bundle-size`), with the profile's words.
  */
@@ -20,15 +24,21 @@ import { useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
 import { Button } from "../../ds/components/button";
-import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
 import { agentKey, type Agent } from "./agents";
 import { profileKey } from "./profile";
 import { failingTestsOf, PublishDialog } from "./PublishDialog";
 import { addCatalogue } from "../../i18n/lazy";
 import agentTestsWords from "../../i18n/lazy/agentTests.json";
+import publishStepWords from "../../i18n/lazy/publishStep.json";
 
 addCatalogue(agentTestsWords);
+addCatalogue(publishStepWords);
+
+/** The step's own refusal, in the service's shape so `ApiErrorMessage` shows it by its key. */
+const MOVED: ApiErrorBody = {
+  error: { code: "ui.draft_moved", message: "ui.draft_moved", message_key: "agents.publish_step.moved", details: {}, request_id: "" },
+};
 
 export default function DraftActions({
   agent,
@@ -58,6 +68,7 @@ export default function DraftActions({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const [failing, setFailing] = useState<string[] | null>(null);
+  const [asking, setAsking] = useState(false);
   // The revision a failing-tests refusal was about: a reason given in the dialog publishes that
   // revision or nothing (a draft changed meanwhile is refused as stale, never published unseen).
   const [refusedAt, setRefusedAt] = useState<string | null>(null);
@@ -80,6 +91,8 @@ export default function DraftActions({
         queryClient.setQueryData(profileKey(agent.id), { agent: fresh.data, etag: freshTag });
         queryClient.setQueryData(agentKey(agent.id), fresh.data);
         etag = freshTag;
+        // The step showed another revision: publish nothing unseen; the step now shows this one.
+        if (fresh.data.revision !== agent.revision) return MOVED;
       }
       if (reason !== null && refusedAt !== null) etag = refusedAt;
       const { data, error: refused } = await client.POST("/v1/agents/{agent_id}/publish", {
@@ -88,6 +101,7 @@ export default function DraftActions({
       });
       if (!data) throw refused;
       setFailing(null);
+      setAsking(false);
       await onPublished();
       return null;
     } catch (thrown) {
@@ -100,30 +114,45 @@ export default function DraftActions({
     }
   };
 
-  const publish = async () => {
+  /** Publishes, with a reason once tests failed; the answer stays in the step. */
+  const publish = async (reason: string | null) => {
     setBusy(true);
     setError(null);
-    const refused = await publishWith(null);
-    const ids = failingTestsOf(refused);
+    const refused = await publishWith(reason);
+    const ids = reason === null ? failingTestsOf(refused) : null;
     if (ids !== null) setFailing(ids);
     else if (refused) setError(refused);
     setBusy(false);
+  };
+  const ask = () => {
+    setError(null);
+    setFailing(null);
+    setAsking(true);
   };
 
   return (
     <>
       {canPublish && (
-        <Button size="sm" variant={primary || !holding ? "primary" : "secondary"} onClick={() => void publish()} disabled={busy || dirty}>
+        <Button size="sm" variant={primary || !holding ? "primary" : "secondary"} onClick={ask} disabled={busy || dirty} aria-haspopup="dialog">
           <Rocket aria-hidden />
           {t("agents.profile.publish")}
         </Button>
       )}
-      {error && (
-        <div className="order-last basis-full">
-          <ApiErrorMessage error={error} />
-        </div>
+      {asking && (
+        <PublishDialog
+          agent={agent}
+          failing={failing}
+          error={error}
+          busy={busy}
+          onConfirm={() => void publish(null)}
+          onOverride={(reason) => void publish(reason)}
+          onClose={() => {
+            setAsking(false);
+            setFailing(null);
+            setError(null);
+          }}
+        />
       )}
-      {failing !== null && <PublishDialog agentId={agent.id} failing={failing} onOverride={(reason) => publishWith(reason)} onClose={() => setFailing(null)} />}
     </>
   );
 }
