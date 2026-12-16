@@ -118,9 +118,10 @@ test("a long multi-tool turn: the first message shows at once, and the reply lan
   // The engine stores a turn's messages, the person's included, only when the turn ends.
   const TURN_MS = 15_000;
   await visit(page, `theme=light&turn_ms=${TURN_MS}`);
-  await startWorkflowBuild(page, SENTENCE);
+  // Timed from the send: the fake starts the turn's clock when the message arrives, so a clock read once the
+  // canvas shows starts late by however long that took (over a second on a loaded runner).
+  const startedAt = await startWorkflowBuild(page, SENTENCE);
   await expect(page.getByTestId("builder-canvas")).toBeVisible();
-  const startedAt = Date.now();
 
   // At once: the person's message, as typed. The turn already asked for a test: the chat says what it waits
   // for, not that it is working.
