@@ -22,7 +22,7 @@ async function openAgent(page: Page, name: string) {
 
 test("a_draft_saves_input_fields_with_a_default_and_a_two_field_structured_output", async ({ page }) => {
   await openAgent(page, "Star checker");
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  // A draft opens on Edit: the first change takes the lock, and each pause saves.
 
   const input = page.getByTestId("agent-input");
   await input.getByRole("radio", { name: /Input fields/ }).check();
@@ -44,8 +44,7 @@ test("a_draft_saves_input_fields_with_a_default_and_a_two_field_structured_outpu
   await settled(page);
   expect(await axe(page)).toEqual([]);
 
-  await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  await expect(page.getByTestId("save-state")).toHaveText("All changes saved", { timeout: 10_000 });
   const agentId = page.url().split("/agents/")[1];
   const saved = (await page.evaluate((id) => (window as unknown as { __oafAgentOf(id: string): Record<string, unknown> }).__oafAgentOf(id), agentId)) as Record<string, unknown>;
   expect(saved.input_schema).toEqual({ type: "object", properties: { org: { type: "string", default: "SemClone" } }, required: ["org"], additionalProperties: false });
@@ -60,11 +59,15 @@ test("a_draft_saves_input_fields_with_a_default_and_a_two_field_structured_outpu
 
 test("the_run_form_starts_from_the_default_and_the_run_input_shows_it", async ({ page }) => {
   await openAgent(page, "Stars report");
-  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await page.getByRole("button", { name: "Run with the input form", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Run Stars report" });
   await expect(dialog.getByLabel("org (required)")).toHaveValue("SemClone");
   await dialog.getByRole("button", { name: "Start the run" }).click();
-  await expect(page.getByTestId("run-started")).toBeVisible();
+  // Decision 20: the dialog closes and the run is a turn in Chat, with what was sent.
+  await expect(dialog).toBeHidden();
+  const turn = page.getByTestId("form-run-turn");
+  await expect(turn).toContainText("org: SemClone");
+  await expect(turn.getByTestId("live-run")).toBeVisible();
   const [sent] = await page.evaluate(() => (window as unknown as { __oafRunStarts(): Record<string, unknown>[] }).__oafRunStarts());
   expect(sent).toMatchObject({ input: { org: "SemClone" } });
 });
@@ -72,7 +75,8 @@ test("the_run_form_starts_from_the_default_and_the_run_input_shows_it", async ({
 test("a_structured_answer_reads_as_fields_and_a_table", async ({ page }) => {
   await page.goto(`${HARNESS}?screens&providers&agent_io&theme=light&at=${encodeURIComponent("/runs")}`);
   const runId = await page.evaluate(() => (window as unknown as { __oafStructuredRun: string }).__oafStructuredRun);
-  await page.getByRole("link", { name: runId }).click();
+  // The row's link reads as the run's title; the id is the line under it.
+  await page.locator(`a[href="/runs/${runId}"]`).click();
   const answer = page.getByRole("region", { name: "Answer" });
   const table = answer.getByRole("table", { name: "repos" });
   await expect(table.getByRole("row")).toHaveCount(3);

@@ -8,9 +8,12 @@
  * (Google, GitHub); there is no platform app (P3S-2), so a Gmail or GitHub sign-in needs one here
  * first. The client secret is write-only: `listOAuthApps` never returns it, and this form clears it
  * once `createOAuthApp` answers.
+ *
+ * Each app is a row (oaf-ui#132): what it signs in to, and Remove… in its ⋯, which asks first. Its
+ * client id is not on the row: it is a raw id nobody reads back (audit W14).
  */
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { Plus, Trash2 } from "lucide-react";
+import { Lock, MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
@@ -19,12 +22,13 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } f
 import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "../../ds/components/menu";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Badge } from "../../ds/patterns/Badge";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { useT } from "../../i18n";
+import { ConfirmRemove, ConnectionList, ConnectionRow, RowWhen } from "../connections/ConnectionList";
 import { OAUTH_APPS_KEY, PAGE, readAll, type OAuthApp } from "./data";
-import { When } from "./parts";
 
 const PROVIDERS = ["google", "github"] as const;
 
@@ -37,67 +41,80 @@ export default function OAuthApps() {
     queryFn: () => readAll((cursor) => client.GET("/v1/oauth-apps", { params: { query: { limit: PAGE, cursor } } })),
   }).data;
   const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState<OAuthApp | null>(null);
   const [notice, setNotice] = useState("");
-  const [error, setError] = useState<ApiErrorBody | null>(null);
+
+  const providerName = (app: OAuthApp) => t(`connections.oauth_apps.provider_${app.provider}`, { defaultValue: app.provider });
 
   const remove = async (app: OAuthApp) => {
-    setError(null);
-    setNotice("");
-    try {
-      const { response, error: refused } = await client.DELETE("/v1/oauth-apps/{oauth_app_id}", { params: { path: { oauth_app_id: app.id } } });
-      if (!response.ok) throw refused;
-      await queryClient.invalidateQueries({ queryKey: OAUTH_APPS_KEY });
-      setNotice(t("connections.oauth_apps.removed", { provider: t(`connections.oauth_apps.provider_${app.provider}`, { defaultValue: app.provider }) }));
-    } catch (thrown) {
-      setError(asErrorBody(thrown));
-    }
+    const { response, error: refused } = await client.DELETE("/v1/oauth-apps/{oauth_app_id}", { params: { path: { oauth_app_id: app.id } } });
+    if (!response.ok) throw refused;
+    setRemoving(null);
+    await queryClient.invalidateQueries({ queryKey: OAUTH_APPS_KEY });
+    setNotice(t("connections.oauth_apps.removed", { provider: providerName(app) }));
   };
+
+  const add = (
+    <Button onClick={() => setAdding(true)}>
+      <Plus aria-hidden />
+      {t("connections.oauth_apps.add")}
+    </Button>
+  );
 
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="mr-auto text-base font-semibold text-fg">{t("connections.section.oauth_apps")}</h2>
-        <Button onClick={() => setAdding(true)}>
-          <Plus aria-hidden />
-          {t("connections.oauth_apps.add")}
-        </Button>
+        {/* One primary: the section's Add, in the empty state while there is nothing to list. */}
+        {apps.length > 0 && add}
       </div>
       <p className="text-sm text-fg-muted">{t("connections.oauth_apps.body")}</p>
       <p role="status" className="text-sm text-fg-muted empty:hidden">
         {notice}
       </p>
-      {error && <ApiErrorMessage error={error} />}
       {apps.length === 0 ? (
-        <EmptyState titleKey="connections.oauth_apps.empty_title" bodyKey="connections.oauth_apps.empty_body" />
+        <EmptyState titleKey="connections.oauth_apps.empty_title" bodyKey="connections.oauth_apps.empty_body" action={add} />
       ) : (
-        <Table>
-          <TableCaption>{t("connections.oauth_apps.caption")}</TableCaption>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("connections.oauth_apps.provider")}</TableHead>
-              <TableHead>{t("connections.oauth_apps.client_id")}</TableHead>
-              <TableHead>{t("connections.oauth_apps.added")}</TableHead>
-              <TableHead className="sr-only">{t("connections.services.column_actions")}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {apps.map((app) => (
-              <TableRow key={app.id}>
-                <TableCell className="font-medium">{t(`connections.oauth_apps.provider_${app.provider}`, { defaultValue: app.provider })}</TableCell>
-                <TableCell className="font-mono text-xs break-all">{app.client_id}</TableCell>
-                <TableCell>
-                  <When at={app.created_at} />
-                </TableCell>
-                <TableCell className="text-right">
-                  <Button size="sm" variant="ghost" onClick={() => void remove(app)}>
-                    <Trash2 aria-hidden />
-                    {t("connections.oauth_apps.remove", { provider: t(`connections.oauth_apps.provider_${app.provider}`, { defaultValue: app.provider }) })}
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <ConnectionList label={t("connections.section.oauth_apps")}>
+          {apps.map((app) => (
+            <ConnectionRow
+              key={app.id}
+              title={t("connections.list.oauth_title", { provider: providerName(app) })}
+              // What it signs in to, not its client id (audit W14: no raw ids in rows).
+              meta={t(`connections.list.oauth_for_${app.provider}`, { defaultValue: "" }) || undefined}
+              state={
+                <Badge tone="neutral" icon={Lock}>
+                  {t("connections.list.oauth_secret_kept")}
+                </Badge>
+              }
+              when={<RowWhen at={app.created_at} doneKey="connections.list.added" neverKey="connections.list.never_used" />}
+              side={
+                <Menu>
+                  <MenuTrigger asChild>
+                    <Button variant="ghost" size="icon" aria-label={t("connections.list.actions", { name: providerName(app) })}>
+                      <MoreHorizontal aria-hidden />
+                    </Button>
+                  </MenuTrigger>
+                  <MenuContent align="end">
+                    <MenuItem onSelect={() => setRemoving(app)}>
+                      <Trash2 aria-hidden />
+                      {t("connections.list.remove")}
+                    </MenuItem>
+                  </MenuContent>
+                </Menu>
+              }
+            />
+          ))}
+        </ConnectionList>
+      )}
+      {removing && (
+        <ConfirmRemove
+          title={t("connections.list.oauth_remove_title", { provider: providerName(removing) })}
+          body={t("connections.list.oauth_remove_body", { provider: providerName(removing) })}
+          submit={t("connections.list.oauth_remove_submit")}
+          onConfirm={() => remove(removing)}
+          onClose={() => setRemoving(null)}
+        />
       )}
       {adding && (
         <Dialog open onOpenChange={(o) => !o && setAdding(false)}>

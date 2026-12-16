@@ -768,3 +768,27 @@ test("an access token that expires while the run's events are polled is refreshe
   expect(session.token).not.toBe(expired);
   unmount();
 });
+
+test("test_a_resumed_run_never_steps_back_to_starting (oaf-ui#145, N5)", async () => {
+  const fake = new FakeApi();
+  // What the instance answered for "UX Test Website to CSV": the service re-claims the run when its
+  // agent step ends, so it reads `starting` between `waiting` and `running` again.
+  const statuses = ["starting", "running", "waiting", "starting", "queued", "running", "succeeded"];
+  let reads = 0;
+  fake.on("GET", `/v1/runs/${RUN}/events`, () => body({ items: [], reset: false }), Infinity);
+  fake.on("GET", `/v1/runs/${RUN}`, () => body(runBody(statuses[Math.min(reads++, statuses.length - 1)])), Infinity);
+  const wrapper = await hookHarness(fake);
+  const shown: string[] = [];
+  const { result, unmount } = renderHook(
+    () => {
+      const polled = usePolledRun(RUN, { intervalMs: 5 });
+      if (polled.run && shown.at(-1) !== polled.run.status) shown.push(polled.run.status);
+      return polled;
+    },
+    { wrapper },
+  );
+  await waitFor(() => expect(result.current.stopped).toBe(true));
+  // The first `starting` is the run getting ready; once it worked, it reads as working until it ends.
+  expect(shown).toEqual(["starting", "running", "waiting", "running", "succeeded"]);
+  unmount();
+});

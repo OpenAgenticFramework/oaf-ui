@@ -17,6 +17,7 @@ import { beforeEach, expect, test } from "vitest";
 import { Routes } from "../../App";
 import { FAKE_STEP_UP_CODE, FakeApi } from "../../api/fake";
 import { newSession, renderScreen } from "../harness";
+import { RETURN_KEY } from "./returnTo";
 
 const CODE = "hc_from_the_provider";
 
@@ -183,4 +184,37 @@ test("the challenge screen offers a way back to the form, and nothing is signed 
   expect(await screen.findByLabelText("Password")).toBeVisible();
   await waitFor(() => expect(window.location.pathname).toBe("/sign-in"));
   expect(session.state).toBe("signed_out");
+});
+
+test("back from the provider, the person lands on the page they asked for before leaving (oaf-ui#143)", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  await startedOnTheSignInPage(fake);
+  sessionStorage.setItem(RETURN_KEY, "/agents");
+  fake.issueHandoffCode(CODE);
+  landOn(`#code=${CODE}`);
+
+  const { session } = renderRoot(fake);
+
+  await waitFor(() => expect(session.state).toBe("signed_in"));
+  await waitFor(() => expect(window.location.pathname).toBe("/agents"));
+  // Spent with the trip: a later callback does not come back here again.
+  expect(sessionStorage.getItem(RETURN_KEY)).toBeNull();
+});
+
+test("after a second factor on the way back, the page asked for is still where the person lands", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  fake.secondFactorEmails.add(fake.me.email);
+  await startedOnTheSignInPage(fake);
+  sessionStorage.setItem(RETURN_KEY, "/runs");
+  fake.issueHandoffCode(CODE);
+  landOn(`#code=${CODE}`);
+
+  const { session } = renderRoot(fake);
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText("Verification code"), FAKE_STEP_UP_CODE);
+  await user.click(screen.getByRole("button", { name: "Continue" }));
+
+  await waitFor(() => expect(session.state).toBe("signed_in"));
+  await waitFor(() => expect(window.location.pathname).toBe("/runs"));
+  expect(sessionStorage.getItem(RETURN_KEY)).toBeNull();
 });

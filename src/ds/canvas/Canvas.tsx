@@ -15,6 +15,7 @@ import {
   Background,
   Controls,
   Handle,
+  MarkerType,
   Position,
   ReactFlow,
   type Connection,
@@ -26,7 +27,7 @@ import {
   type XYPosition,
 } from "@xyflow/react";
 import { TriangleAlert } from "lucide-react";
-import { createContext, createElement, memo, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, createElement, memo, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { useT, type Translate } from "../../i18n";
 import { cn } from "../cn";
 import { StatusBadge } from "../patterns/StatusBadge";
@@ -63,11 +64,13 @@ export function flowLabels(t: Translate) {
 }
 
 const ContentContext = createContext<CanvasProps["nodeComponent"]>(undefined);
+/** The caller's step meta (`CanvasProps.nodeMeta`), drawn under the content. */
+const MetaContext = createContext<CanvasProps["nodeMeta"]>(undefined);
 /** Whether nodes animate in as they mount: a node mounts once, when it first appears. */
 const AppearContext = createContext(false);
 
 /** The default inside of a node: its kind's icon, its name, its kind, its run state (oaf-ui#51). */
-export function DefaultNodeContent({ node, kind, state }: CanvasNodeContentProps) {
+export function DefaultNodeContent({ node, kind, state, unused }: CanvasNodeContentProps) {
   const t = useT();
   return (
     <div className="flex min-w-0 items-start gap-2">
@@ -75,7 +78,7 @@ export function DefaultNodeContent({ node, kind, state }: CanvasNodeContentProps
         <NodeKindIcon kind={kind} />
       </span>
       <div className="grid min-w-0 gap-1">
-        <span className="truncate font-medium text-fg">{node.id}</span>
+        <span className={cn("truncate", unused ? "text-fg-muted" : "font-medium text-fg")}>{node.id}</span>
         <span className="truncate text-xs text-fg-muted">{kind ? t(kind.label_key) : t("canvas.kind_unknown", { kind: `${node.kind.slug}@${node.kind.version}` })}</span>
         {state && <StatusBadge state={state} />}
       </div>
@@ -106,7 +109,7 @@ function PortHandles({ ports, type }: { ports: string[]; type: "target" | "sourc
             {labelled && (
               <span
                 aria-hidden
-                className={cn("pointer-events-none absolute -translate-y-1/2 text-[11px] leading-none text-fg-muted", type === "target" ? "left-2" : "right-2")}
+                className={cn("pointer-events-none absolute -translate-y-1/2 text-caption leading-none text-fg-muted", type === "target" ? "left-2" : "right-2")}
                 style={{ top }}
               >
                 {name}
@@ -126,38 +129,56 @@ function PortHandles({ ports, type }: { ports: string[]; type: "target" | "sourc
  */
 const FRAME_STATE: Record<RunNodeState, string> = {
   waiting: "border-status-waiting",
-  // A running node is also ringed and pulses (motion-safe only), so a live run reads at a glance
-  // which step is moving (OpenAgenticFramework#652).
-  running: "border-status-running ring-4 ring-status-running/30 motion-safe:animate-pulse",
+  // A running node is also ringed, and the ring pulses (motion-safe only, `RunningHalo`), so a live run
+  // reads at a glance which step is moving (OpenAgenticFramework#652). Only the ring: pulsing the whole
+  // node faded its words to half and it read as disabled (oaf-ui#142, A11).
+  running: "border-status-running",
   done: "border-status-done",
   failed: "border-status-failed",
   skipped: "border-status-skipped bg-status-skipped-bg",
   waiting_for_person: "border-status-waiting_for_person",
 };
 
+/**
+ * A step that starts nothing as things stand (`CanvasProps.unused`; mockup `[data-status="unused"]`): a
+ * dashed frame in the quiet border on the page colour, its name muted. Its meta says why in words.
+ */
+const FRAME_UNUSED = "border-dashed border-border bg-page";
+
 const FrameNode = memo(function FrameNode({ data, selected }: NodeProps<FlowNode>) {
   const t = useT();
   // The caller's component comes from context, so its identity is stable across renders.
   const contentComponent = useContext(ContentContext) ?? DefaultNodeContent;
+  const metaComponent = useContext(MetaContext);
   const appear = useContext(AppearContext);
   const { inputs, outputs, ...content } = data;
   const rows = Math.max(inputs.length, outputs.length, 1);
+  const unused = content.unused && !content.state;
   return (
     <div
       data-problems={content.problems.length || undefined}
       data-state={content.state}
+      data-status={unused ? "unused" : undefined}
       data-node={content.node.id}
       className={cn(
         "relative w-56 rounded-lg border-2 bg-surface px-4 py-3 text-sm shadow-sm",
         appear && "oaf-canvas-appear",
-        content.problems.length ? "border-danger" : content.state ? FRAME_STATE[content.state] : "border-border-strong",
+        content.problems.length ? "border-danger" : content.state ? FRAME_STATE[content.state] : unused ? FRAME_UNUSED : "border-border-strong",
         selected && "ring-2 ring-accent ring-offset-2 ring-offset-canvas",
       )}
       style={{ minHeight: `${Math.max(96, rows * 22 + 24)}px` }}
     >
+      {content.state === "running" && !content.problems.length && (
+        <span aria-hidden data-testid="running-halo" className="pointer-events-none absolute -inset-0.5 rounded-[inherit] ring-4 ring-status-running/30 motion-safe:animate-pulse" />
+      )}
       <PortHandles ports={inputs} type="target" />
       <div className={cn(inputs.some((p) => p !== "main") && "pl-10", outputs.some((p) => p !== "main") && "pr-14")}>
         {createElement(contentComponent, content)}
+        {metaComponent && (
+          <div className="mt-2 grid justify-items-start gap-1 empty:hidden" data-testid="node-meta">
+            {createElement(metaComponent, content)}
+          </div>
+        )}
         {content.problems.length > 0 && (
           <span className="mt-1 inline-flex items-center gap-1 text-xs text-danger">
             <TriangleAlert aria-hidden className="size-3.5" />
@@ -182,6 +203,7 @@ interface NodeInputs {
   problems: GraphProblem[];
   state: RunNodeState | undefined;
   mode: CanvasMode;
+  unused: boolean;
   selected: boolean;
   position: XYPosition;
   measured: { width: number; height: number } | undefined;
@@ -198,6 +220,7 @@ function sameInputs(prev: FlowNode, next: NodeInputs): boolean {
     d.kind === next.kind &&
     d.state === next.state &&
     d.mode === next.mode &&
+    (d.unused ?? false) === next.unused &&
     prev.selected === next.selected &&
     prev.position.x === next.position.x &&
     prev.position.y === next.position.y &&
@@ -218,7 +241,7 @@ function sameInputs(prev: FlowNode, next: NodeInputs): boolean {
 function toFlowNodes(
   graph: WorkflowGraph,
   kinds: NodeKindIndex,
-  props: Pick<CanvasProps, "problems" | "states" | "mode">,
+  props: Pick<CanvasProps, "problems" | "states" | "mode" | "unused">,
   t: Translate,
   selected: ReadonlySet<string>,
   drag: Readonly<Record<string, XYPosition>>,
@@ -237,6 +260,7 @@ function toFlowNodes(
       problems: problemsFor(props.problems, node.id),
       state: props.states?.[node.id],
       mode: props.mode,
+      unused: props.unused?.has(node.id) ?? false,
       selected: selected.has(node.id),
       position: drag[node.id] ?? node.position,
       measured: measured[node.id],
@@ -254,7 +278,7 @@ function toFlowNodes(
       measured: inputs.measured,
       selected: inputs.selected,
       ariaLabel: t("canvas.node_label", { name: node.id, kind: kind ? t(kind.label_key) : node.kind.slug }),
-      data: { node, kind, problems: inputs.problems, state: inputs.state, mode: inputs.mode, inputs: ports.inputs, outputs: ports.outputs },
+      data: { node, kind, problems: inputs.problems, state: inputs.state, mode: inputs.mode, unused: inputs.unused, inputs: ports.inputs, outputs: ports.outputs },
     };
     cache.set(node.id, next);
     out.push(next);
@@ -276,18 +300,41 @@ function toFlowEdges(graph: WorkflowGraph, t: Translate, edgeType: string | unde
   }));
 }
 
+type EdgeLook = "idle" | "passed" | "running";
+
+/** The arrowhead at each edge's target, in its line's colour: the direction, still, under reduced motion too. */
+const ARROW: Record<EdgeLook, { type: MarkerType; color: string; width: number; height: number }> = {
+  idle: { type: MarkerType.ArrowClosed, color: "var(--oaf-diagram-link-color)", width: 20, height: 20 },
+  passed: { type: MarkerType.ArrowClosed, color: "var(--oaf-diagram-edge-color-passed)", width: 20, height: 20 },
+  running: { type: MarkerType.ArrowClosed, color: "var(--oaf-diagram-edge-color-active)", width: 20, height: 20 },
+};
+
 /**
- * In run mode, an edge items have passed along lights in the done colour (its source finished and
- * its target started), and one feeding a running node is drawn moving (OpenAgenticFramework#652;
- * the motion stops under `prefers-reduced-motion`, `canvas.css`). Colour is never the only sign:
- * each node's badge says its state in words.
+ * Every edge always carries the calm flow, from its source to its target (the diagram rule: the
+ * direction of the data is always shown; `canvas.css`, `oaf-edge-flow`), and an arrowhead at its
+ * target, which is what shows the direction under `prefers-reduced-motion`. In run mode an edge items
+ * have passed along turns the done colour (its source finished and its target started), and one
+ * feeding a working step turns the accent, heavier, with a faster flow (OpenAgenticFramework#652).
+ * Colour is never the only sign: each node's badge says its state in words.
  */
-function edgeRunState(states: Readonly<Record<string, RunNodeState>> | undefined, source: string, target: string): { className?: string; animated?: boolean } {
-  if (!states) return {};
+function edgeLook(states: Readonly<Record<string, RunNodeState>> | undefined, source: string, target: string): EdgeLook {
+  if (!states) return "idle";
   const from = states[source];
   const to = states[target];
-  if (from !== "done" || to === undefined || to === "waiting" || to === "skipped") return {};
-  return { className: "oaf-edge-passed", animated: to === "running" || to === "waiting_for_person" };
+  if (from !== "done" || to === undefined || to === "waiting" || to === "skipped") return "idle";
+  return to === "running" || to === "waiting_for_person" ? "running" : "passed";
+}
+
+const EDGE_CLASS: Record<EdgeLook, string> = {
+  idle: "oaf-edge-flow",
+  passed: "oaf-edge-flow oaf-edge-passed",
+  running: "oaf-edge-flow oaf-edge-running",
+};
+
+/** The class and arrowhead an edge is drawn with (exported for its unit test). */
+export function edgeFlow(states: Readonly<Record<string, RunNodeState>> | undefined, source: string, target: string) {
+  const look = edgeLook(states, source, target);
+  return { className: EDGE_CLASS[look], markerEnd: ARROW[look] };
 }
 
 /** `prev` with the selection changes in `changes` applied; the same set when none applies. */
@@ -302,6 +349,16 @@ function toggled(prev: ReadonlySet<string>, changes: readonly (NodeChange<FlowNo
   return next;
 }
 
+function selectionOf(id: string | null | undefined): ReadonlySet<string> {
+  return new Set(id ? [id] : []);
+}
+
+/** The click landed on a control inside a step or a connection (the step's "+", a link, a port). */
+function onAControl(e: ReactMouseEvent): boolean {
+  const hit = (e.target as Element | null)?.closest?.("button, a, input, select, textarea, .react-flow__handle");
+  return !!hit && hit !== e.currentTarget && (e.currentTarget as Element).contains(hit);
+}
+
 function edgeKeyOf(id: string): string {
   return id.slice(id.indexOf(":") + 1);
 }
@@ -314,12 +371,18 @@ function edgeIndex(id: string): number {
   return Number(id.slice(0, id.indexOf(":")));
 }
 
-export function Canvas(props: CanvasProps) {
-  const { graph, mode, onChange, onOpen, label, nodeComponent, edgeComponent } = props;
+export function Canvas({ ref, ...props }: CanvasProps) {
+  const { graph, mode, onChange, onOpen, label, nodeComponent, nodeMeta, edgeComponent } = props;
   const t = useT();
   const editing = mode === "edit";
   const kinds = useMemo(() => indexKinds(props.kinds), [props.kinds]);
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => selectionOf(props.selected));
+  // A new `selected` from the host replaces the selection, while rendering (no effect, no extra pass).
+  const [selectedFrom, setSelectedFrom] = useState(props.selected);
+  if (props.selected !== selectedFrom) {
+    setSelectedFrom(props.selected);
+    if (props.selected !== undefined) setSelected(selectionOf(props.selected));
+  }
   const [selectedEdges, setSelectedEdges] = useState<ReadonlySet<string>>(new Set());
   // A drag in progress is drawn here and reported as one change when it ends, not one per frame.
   const [drag, setDrag] = useState<Readonly<Record<string, XYPosition>>>({});
@@ -332,14 +395,14 @@ export function Canvas(props: CanvasProps) {
   // Drawn nodes by id, reused while their inputs are unchanged. A new translation function (the
   // language changed) starts a new cache, since every node's label is in it.
   const nodeCache = useMemo(() => ({ for: t, nodes: new Map<string, FlowNode>() }), [t]);
-  const { problems, states } = props;
+  const { problems, states, unused } = props;
   const nodes = useMemo(
-    () => toFlowNodes(graph, kinds, { problems, states, mode }, t, selected, drag, measured, nodeCache.nodes),
-    [graph, kinds, problems, states, mode, t, selected, drag, measured, nodeCache],
+    () => toFlowNodes(graph, kinds, { problems, states, mode, unused }, t, selected, drag, measured, nodeCache.nodes),
+    [graph, kinds, problems, states, mode, unused, t, selected, drag, measured, nodeCache],
   );
 
   const edges = useMemo(
-    () => toFlowEdges(graph, t, edgeComponent ? "caller" : undefined).map((e) => ({ ...e, selected: selectedEdges.has(e.id), ...edgeRunState(states, e.source, e.target) })),
+    () => toFlowEdges(graph, t, edgeComponent ? "caller" : undefined).map((e) => ({ ...e, selected: selectedEdges.has(e.id), ...edgeFlow(states, e.source, e.target) })),
     [graph, t, edgeComponent, selectedEdges, states],
   );
   const edgeTypes = useMemo(() => (edgeComponent ? { caller: edgeComponent } : undefined), [edgeComponent]);
@@ -403,40 +466,71 @@ export function Canvas(props: CanvasProps) {
   // every node and edge wrapper, which on a large graph during a run costs more than the change did.
   const openNode = useCallback((_: unknown, n: Node) => onOpen?.({ type: "node", id: n.id }), [onOpen]);
   const openEdge = useCallback((_: unknown, e: Edge) => onOpen?.({ type: "edge", index: edgeIndex(e.id) }), [onOpen]);
+  const { onNodeClick, onEdgeClick } = props;
+  // One click: the host's `onNodeClick` in every mode, else (nothing to drag or connect outside edit
+  // mode) the read-only open. React Flow sends no click after a drag; a control inside the step keeps its own.
+  const clickNode = useCallback(
+    (e: ReactMouseEvent, n: Node) => {
+      if (onAControl(e)) return;
+      if (onNodeClick) onNodeClick(n.id);
+      else if (!editing) onOpen?.({ type: "node", id: n.id });
+    },
+    [onNodeClick, editing, onOpen],
+  );
+  const clickEdge = useCallback(
+    (e: ReactMouseEvent, edge: Edge) => {
+      if (!onAControl(e)) onEdgeClick?.(edgeIndex(edge.id));
+    },
+    [onEdgeClick],
+  );
   const ariaLabels = useMemo(() => flowLabels(t), [t]);
+  const rootRef = useRef<HTMLElement>(null);
+  useImperativeHandle(
+    ref,
+    () => ({
+      focusNode(id: string) {
+        const el = rootRef.current?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"]`) ?? null;
+        el?.focus();
+        return el;
+      },
+    }),
+    [],
+  );
 
   return (
-    <section aria-label={label} className="oaf-canvas h-full min-h-96 w-full overflow-hidden rounded-lg border border-border bg-canvas" data-mode={mode}>
+    <section ref={rootRef} aria-label={label} className="oaf-canvas h-full min-h-96 w-full overflow-hidden rounded-lg border border-border bg-canvas" data-mode={mode}>
       <AppearContext.Provider value={props.appear ?? false}>
         <ContentContext.Provider value={nodeComponent}>
-          <ReactFlow<FlowNode>
-            nodes={nodes}
-            edges={edges}
-            nodeTypes={NODE_TYPES}
-            edgeTypes={edgeTypes}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            onConnect={onConnect}
-            isValidConnection={isValidConnection}
-            nodesDraggable={editing}
-            nodesConnectable={editing}
-            elementsSelectable
-            nodesFocusable
-            edgesFocusable
-            edgesReconnectable={false}
-            deleteKeyCode={editing ? ["Delete", "Backspace"] : null}
-            onNodeDoubleClick={openNode}
-            // Nothing to drag or connect outside edit mode, so one click opens a step's panel there.
-            onNodeClick={editing ? undefined : openNode}
-            onEdgeDoubleClick={openEdge}
-            ariaLabelConfig={ariaLabels}
-            fitView
-            fitViewOptions={props.readableZoom ? FIT_VIEW_READABLE : FIT_VIEW}
-            minZoom={0.2}
-          >
-            <Background gap={24} size={1} />
-            <Controls showInteractive={false} fitViewOptions={props.readableZoom ? FIT_VIEW_READABLE : FIT_VIEW} />
-          </ReactFlow>
+          <MetaContext.Provider value={nodeMeta}>
+            <ReactFlow<FlowNode>
+              nodes={nodes}
+              edges={edges}
+              nodeTypes={NODE_TYPES}
+              edgeTypes={edgeTypes}
+              onNodesChange={onNodesChange}
+              onEdgesChange={onEdgesChange}
+              onConnect={onConnect}
+              isValidConnection={isValidConnection}
+              nodesDraggable={editing}
+              nodesConnectable={editing}
+              elementsSelectable
+              nodesFocusable
+              edgesFocusable
+              edgesReconnectable={false}
+              deleteKeyCode={editing ? ["Delete", "Backspace"] : null}
+              onNodeDoubleClick={openNode}
+              onNodeClick={onNodeClick || !editing ? clickNode : undefined}
+              onEdgeClick={onEdgeClick ? clickEdge : undefined}
+              onEdgeDoubleClick={openEdge}
+              ariaLabelConfig={ariaLabels}
+              fitView
+              fitViewOptions={props.readableZoom ? FIT_VIEW_READABLE : FIT_VIEW}
+              minZoom={0.2}
+            >
+              <Background gap={24} size={1} />
+              <Controls showInteractive={false} fitViewOptions={props.readableZoom ? FIT_VIEW_READABLE : FIT_VIEW} />
+            </ReactFlow>
+          </MetaContext.Provider>
         </ContentContext.Provider>
       </AppearContext.Provider>
     </section>

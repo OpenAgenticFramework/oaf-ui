@@ -34,8 +34,21 @@ export interface ProfileTabProps {
   version: AgentVersion | undefined;
   values: DraftValues;
   setValues(update: (values: DraftValues) => DraftValues): void;
-  /** True only while this person holds the draft's edit lock. */
+  /**
+   * Whether this person may change the draft now. In the builder: while they hold the edit lock. On
+   * the agent page also while the lock is free, since the first change takes it (slice C3b).
+   */
   editable: boolean;
+  /**
+   * The agent page: takes the edit lock if this person does not hold it yet, for a section that writes
+   * to the API itself (knowledge, saved tests) rather than through the draft's values. True once held.
+   */
+  ensureLock?: () => Promise<boolean>;
+  /**
+   * The agent page (slice C3c): test in the panel's Chat, never in a modal. Moves the panel to Chat on
+   * Draft with `message` in the composer, focused; `send` sends it too (a saved test's "Run in Chat").
+   */
+  testInChat?: (message: string, send: boolean) => void;
   technicalLevel: TechnicalLevel;
 }
 

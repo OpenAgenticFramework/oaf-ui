@@ -14,7 +14,7 @@ import type { ApiErrorBody } from "../../api/errors";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { failureOf } from "../m09/runStatus";
 import { renderSignedIn } from "../harness";
-import { ConnectionDetail } from "./ConnectionDetail";
+import ConnectionPage from "./ConnectionPage";
 import { ConnectionSetup } from "./ConnectionSetup";
 import { TargetConnections } from "./TargetConnections";
 
@@ -43,7 +43,7 @@ const assignmentsOf = (fake: FakeApi, connectionId: string) => (fake.connections
 
 test("the creator lists, adds and removes who may use a secret on its page", async () => {
   const { fake, agent, weather, flow } = world();
-  await renderSignedIn(fake, () => <ConnectionDetail connectionId={weather.id} onClose={() => {}} onRemoved={() => {}} />);
+  await renderSignedIn(fake, () => <ConnectionPage connectionId={weather.id} />);
   const user = userEvent.setup();
   const block = within(await screen.findByRole("region", { name: "Who may use this" }));
   const list = await block.findByRole("list", { name: "Agents and workflows that may use it" });
@@ -70,7 +70,7 @@ test("the creator lists, adds and removes who may use a secret on its page", asy
 test("a refusal is said beside the block in the service's words", async () => {
   const { fake, agent, weather } = world();
   fake.targetAccess.set(`agent:${agent.id}`, "read");
-  await renderSignedIn(fake, () => <ConnectionDetail connectionId={weather.id} onClose={() => {}} onRemoved={() => {}} />);
+  await renderSignedIn(fake, () => <ConnectionPage connectionId={weather.id} />);
   const user = userEvent.setup();
   const block = within(await screen.findByRole("region", { name: "Who may use this" }));
   await user.click(await block.findByRole("combobox", { name: "Agent or workflow" }));
@@ -86,7 +86,7 @@ test("a key-made secret shows its list and says only an admin may change it", as
   const { fake, flow } = world();
   const partner = fake.connections.plant({ name: "Partner key", kind: "http_bearer", assignment_required: true, created_by: "key_00000000000000000000000000000007", share: "read" });
   fake.connections.plantAssignment(partner.id, { target_kind: "workflow", target_id: flow.id });
-  await renderSignedIn(fake, () => <ConnectionDetail connectionId={partner.id} onClose={() => {}} onRemoved={() => {}} />);
+  await renderSignedIn(fake, () => <ConnectionPage connectionId={partner.id} />);
   const block = within(await screen.findByRole("region", { name: "Who may use this" }));
   expect(await block.findByText("This secret was added with an API key, so only a workspace admin can choose who may use it.")).toBeVisible();
   // The row is drawn by name, so both the list and the names are read: a Remove or an Add that the
@@ -99,7 +99,7 @@ test("a key-made secret shows its list and says only an admin may change it", as
 test("an admin may assign a key-made secret", async () => {
   const { fake, agent } = world("admin");
   const partner = fake.connections.plant({ name: "Partner key", kind: "http_bearer", assignment_required: true, created_by: "key_00000000000000000000000000000007" });
-  await renderSignedIn(fake, () => <ConnectionDetail connectionId={partner.id} onClose={() => {}} onRemoved={() => {}} />);
+  await renderSignedIn(fake, () => <ConnectionPage connectionId={partner.id} />);
   const user = userEvent.setup();
   const block = within(await screen.findByRole("region", { name: "Who may use this" }));
   await user.click(await block.findByRole("combobox", { name: "Agent or workflow" }));
@@ -111,7 +111,7 @@ test("an admin may assign a key-made secret", async () => {
 test("an unrestricted connection says so and asks for no assignment", async () => {
   const { fake } = world();
   const old = fake.connections.plant({ name: "Old key", kind: "http_api_key", status: "ok" });
-  await renderSignedIn(fake, () => <ConnectionDetail connectionId={old.id} onClose={() => {}} onRemoved={() => {}} />);
+  await renderSignedIn(fake, () => <ConnectionPage connectionId={old.id} />);
   const block = within(await screen.findByRole("region", { name: "Who may use this" }));
   expect(block.getByText("Any agent or workflow that you let use this connection may use it. To choose exactly which ones may use a key, add the key again as a new connection.")).toBeVisible();
   // Settled: the page has read the connection, and never its assignments.
@@ -214,7 +214,7 @@ test("assignments the viewer may not see are never read as nothing using the sec
   fake.connections.plantAssignment(weather.id, { target_kind: "agent", target_id: agent.id });
   fake.targetAccess.set(`agent:${agent.id}`, "hidden");
   void flow;
-  await renderSignedIn(fake, () => <ConnectionDetail connectionId={weather.id} onClose={() => {}} onRemoved={() => {}} />);
+  await renderSignedIn(fake, () => <ConnectionPage connectionId={weather.id} />);
   const block = within(await screen.findByRole("region", { name: "Who may use this" }));
   expect(await block.findByText("No agent or workflow you can see may use this secret. Add the ones that need it.")).toBeVisible();
   expect(block.getByText("Only the agents and workflows you can see are listed; others may use it too.")).toBeVisible();
@@ -223,7 +223,7 @@ test("assignments the viewer may not see are never read as nothing using the sec
 test("when the agents and workflows cannot be read, the block says so and tries again", async () => {
   const { fake, weather } = world();
   fake.failNext("GET", "/v1/agents", 503, "platform.unavailable");
-  await renderSignedIn(fake, () => <ConnectionDetail connectionId={weather.id} onClose={() => {}} onRemoved={() => {}} />);
+  await renderSignedIn(fake, () => <ConnectionPage connectionId={weather.id} />);
   const user = userEvent.setup();
   const block = within(await screen.findByRole("region", { name: "Who may use this" }));
   const alert = await block.findByRole("alert");
@@ -237,7 +237,7 @@ test("when the agents and workflows cannot be read, the block says so and tries 
 test("Add waits for the list it leaves out of the picker: unread, nothing can be added", async () => {
   const { fake, weather } = world();
   fake.failNext("GET", `/v1/connections/${weather.id}/assignments`, 503, "platform.unavailable");
-  await renderSignedIn(fake, () => <ConnectionDetail connectionId={weather.id} onClose={() => {}} onRemoved={() => {}} />);
+  await renderSignedIn(fake, () => <ConnectionPage connectionId={weather.id} />);
   const user = userEvent.setup();
   const block = within(await screen.findByRole("region", { name: "Who may use this" }));
   expect(await block.findByText("The list could not be read. Try again.")).toBeVisible();

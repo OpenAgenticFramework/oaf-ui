@@ -66,22 +66,36 @@ function useTargetNames() {
   });
 }
 
-export function ConnectionUsers({ connection }: { connection: Connection }) {
+const USERS_FRAME = "grid gap-2 border-t border-border pt-3";
+
+function UsersHeading({ level }: { level: 2 | 3 }) {
+  const t = useT();
+  const H = level === 2 ? "h2" : "h3";
+  return (
+    <H id="connection-users-title" className={level === 2 ? "text-base font-semibold text-fg" : "text-sm font-semibold text-fg"}>
+      {t("connection_users.title")}
+    </H>
+  );
+}
+
+/**
+ * `headingLevel` and `className` fit it to where it sits: a block under a dialog's heading (3, the
+ * default) or a card of its own on the connection's page (2).
+ */
+export function ConnectionUsers({ connection, headingLevel = 3, className = USERS_FRAME }: { connection: Connection; headingLevel?: 2 | 3; className?: string }) {
   const t = useT();
   if (!connection.assignment_required) {
     return (
-      <section className="grid gap-2 border-t border-border pt-3" aria-labelledby="connection-users-title">
-        <h3 id="connection-users-title" className="text-sm font-semibold text-fg">
-          {t("connection_users.title")}
-        </h3>
+      <section className={className} aria-labelledby="connection-users-title">
+        <UsersHeading level={headingLevel} />
         <p className="text-sm text-fg-muted">{t("connection_users.unrestricted")}</p>
       </section>
     );
   }
-  return <Restricted connection={connection} />;
+  return <Restricted connection={connection} headingLevel={headingLevel} className={className} />;
 }
 
-function Restricted({ connection }: { connection: Connection }) {
+function Restricted({ connection, headingLevel, className }: { connection: Connection; headingLevel: 2 | 3; className: string }) {
   const t = useT();
   const client = useApi();
   const queryClient = useQueryClient();
@@ -135,10 +149,8 @@ function Restricted({ connection }: { connection: Connection }) {
   };
 
   return (
-    <section className="grid gap-2 border-t border-border pt-3" aria-labelledby="connection-users-title">
-      <h3 id="connection-users-title" className="text-sm font-semibold text-fg">
-        {t("connection_users.title")}
-      </h3>
+    <section className={className} aria-labelledby="connection-users-title">
+      <UsersHeading level={headingLevel} />
       <p className="text-sm text-fg-muted">{t("connection_users.body")}</p>
       {!may && <p className="text-sm text-fg-muted">{t(madeWithKey(connection) ? "connection_users.only_admin" : "connection_users.only_owner")}</p>}
       {assignments.isError && <p className="text-sm text-danger">{t("connection_users.loading_failed")}</p>}

@@ -5,15 +5,18 @@
  * Extensions (Phase 3 Task 2g, M05 section 3): the packages installed here, **read-only for a
  * workspace**. Installing is the installation operator's (a tenant-scope install is closed in phase 3,
  * P3S-3), so this lists what is there, who signed it and which tools it brings, and offers nothing
- * to change.
+ * to change. One row per package (oaf-ui#132): its version and publisher, how many tools it brings
+ * (listed under it, folded), and when it was installed.
  */
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useApi } from "../../api/react";
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
+import { Wrench } from "lucide-react";
+import { Badge } from "../../ds/patterns/Badge";
+import { Disclosure } from "../../ds/patterns/Disclosure";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { useT } from "../../i18n";
 import { PACKAGES_KEY, PAGE, readAll } from "./data";
-import { When } from "./parts";
+import { ConnectionList, ConnectionRow, RowWhen } from "../connections/ConnectionList";
 
 export default function Extensions() {
   const t = useT();
@@ -29,42 +32,35 @@ export default function Extensions() {
       {packages.length === 0 ? (
         <EmptyState titleKey="connections.extensions.empty_title" bodyKey="connections.extensions.empty_body" />
       ) : (
-        <Table>
-          <TableCaption>{t("connections.extensions.caption")}</TableCaption>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("connections.extensions.package")}</TableHead>
-              <TableHead>{t("connections.extensions.version")}</TableHead>
-              <TableHead>{t("connections.extensions.signer")}</TableHead>
-              <TableHead>{t("connections.extensions.tools")}</TableHead>
-              <TableHead>{t("connections.extensions.installed")}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {packages.map((p) => (
-              <TableRow key={p.id}>
-                <TableCell className="font-medium">{p.package}</TableCell>
-                <TableCell className="font-mono text-xs">{p.version}</TableCell>
-                <TableCell>
-                  <span className="grid">
-                    <span>{p.signer.publisher}</span>
-                    <span className="font-mono text-xs break-all text-fg-muted">{p.signer.key_id}</span>
-                  </span>
-                </TableCell>
-                <TableCell>
-                  {p.tools.length === 0 ? (
-                    <span className="text-fg-muted">{t("connections.extensions.no_tools")}</span>
-                  ) : (
-                    <span className="font-mono text-xs break-all">{p.tools.join(", ")}</span>
-                  )}
-                </TableCell>
-                <TableCell>
-                  <When at={p.installed_at} />
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <ConnectionList label={t("connections.section.extensions")}>
+          {packages.map((p) => (
+            <ConnectionRow
+              key={p.id}
+              title={p.package}
+              // Who signed it by name; the key's id stays off the row (audit W14).
+              meta={t("connections.list.extension_meta", { version: p.version, publisher: p.signer.publisher })}
+              state={
+                <Badge tone="neutral" icon={Wrench}>
+                  {t("connections.list.tools_count", { count: p.tools.length })}
+                </Badge>
+              }
+              when={<RowWhen at={p.installed_at} doneKey="connections.list.installed" neverKey="connections.list.never_used" />}
+              below={
+                p.tools.length > 0 && (
+                  <Disclosure bare className="text-sm" summary={t("connections.list.tools_of", { name: p.package })}>
+                    <ul aria-label={t("connections.list.tools_of", { name: p.package })} className="flex flex-wrap gap-2">
+                      {p.tools.map((tool) => (
+                        <li key={tool} className="rounded-md border border-border px-2 py-1 font-mono text-xs">
+                          {tool}
+                        </li>
+                      ))}
+                    </ul>
+                  </Disclosure>
+                )
+              }
+            />
+          ))}
+        </ConnectionList>
       )}
     </>
   );

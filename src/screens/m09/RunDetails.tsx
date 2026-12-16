@@ -2,8 +2,9 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * **What the run is** (oaf-ui#9): what it ran, what started it, which attempt this is, and when it
- * started and ended — plus, for a summary-only run, the note that its data was not kept.
+ * **What the run is** (oaf-ui#9, oaf-ui#116): what it ran, what started it, which attempt this is (from
+ * the second on), and when it started and ended — plus, for a summary-only run, the note that its data
+ * was not kept. It sits in the run page's folded Details.
  *
  * Every value is the service's: the definition and trigger references, the starting actor, and the
  * two timestamps come from `getRun`, and the attempt from the latest `run.run.starting` event
@@ -21,7 +22,7 @@ import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { useQuery } from "@tanstack/react-query";
 import { useApi } from "../../api/react";
-import { useAgent } from "../m06/agents";
+import { readableName, useReadable } from "./readable";
 import { useMemberNames } from "../m06/catalogue";
 
 /** The attempt the latest `run.run.starting` names, or `null` before one has been seen. */
@@ -69,52 +70,81 @@ function Row({ label, children, testId }: { label: string; children: ReactNode; 
 /** Definitions the platform ships rather than a person builds: their ids name nothing a reader needs. */
 const BUILT_IN_KINDS: ReadonlySet<string> = new Set(["diagnostic"]);
 
+/** A workflow's name, read once and cached (#646); `undefined` until read, or for no id. */
+export function useWorkflowName(workflowId: string | null): string | undefined {
+  const client = useApi();
+  return useQuery({
+    queryKey: ["workflow-name", workflowId ?? ""],
+    enabled: workflowId !== null,
+    staleTime: 60_000,
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await client.GET("/v1/workflows/{workflow_id}", { params: { path: { workflow_id: workflowId! } } });
+      if (!data) throw error;
+      return data.name;
+    },
+  }).data;
+}
+
+/**
+ * Who or what started the run, in words: its trigger ("Webhook trigger hook_1"), the person by name once
+ * read, else the kind of actor ("An API key"); a kind this build does not know, as the service sent it.
+ */
+export function useStarterLabel(run: Run): string {
+  const t = useT();
+  const { i18n } = useTranslation();
+  const trigger = triggerOf(run);
+  const starter = useMemberNames(run.started_by.kind === "user").data?.get(run.started_by.id);
+  // M11's trigger kinds (`webhook`, `schedule`, `watcher`, `email`) have a label each; a kind this
+  // build does not know yet is shown as the service sent it, as text.
+  const triggerKindKey = `runs.details.trigger_kind.${trigger?.kind ?? ""}`;
+  const actorKey = `runs.details.started_by.${run.started_by.kind}`;
+  if (trigger) return t("runs.details.trigger_value", { kind: i18n.exists(triggerKindKey) ? t(triggerKindKey) : trigger.kind, id: trigger.id });
+  if (starter) return starter;
+  return i18n.exists(actorKey) ? t(actorKey) : run.started_by.kind;
+}
+
+/**
+ * M09: a summary-only run stores no input, output, item data or error data, and the page says so where
+ * the answer would be (oaf-ui#116): an empty answer would otherwise read as a run that produced nothing.
+ */
+export function DataNotKept({ run }: { run: Run }) {
+  const t = useT();
+  if (!run.summary_only) return null;
+  return (
+    <p role="note" data-testid="run-data-not-kept" className="flex items-start gap-2 rounded-md border border-border bg-surface-muted p-3 text-sm text-fg">
+      <EyeOff aria-hidden className="mt-0.5 size-4 shrink-0" />
+      {t("runs.details.data_not_kept")}
+    </p>
+  );
+}
+
+/**
+ * The run's own facts, in the run page's Details (oaf-ui#116): what it ran, who started it, the attempt
+ * only when it is a second one or later (a first attempt is every run's), when it started and ended, how
+ * long it took, whether it was a test, and its id, the reference to quote.
+ */
 export function RunDetails({ run, events }: { run: Run; events: readonly RunEvent[] }) {
   const t = useT();
   const { i18n } = useTranslation();
   const time = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "medium" });
   const attempt = attemptOf(events);
-  const trigger = triggerOf(run);
   const { definition } = run;
   const kindKey = `runs.details.kind.${definition.kind}`;
-  const actorKey = `runs.details.started_by.${run.started_by.kind}`;
-  // M11's trigger kinds (`webhook`, `schedule`, `watcher`, `email`) have a label each; a kind this
-  // build does not know yet is shown as the service sent it, as text.
-  const triggerKindKey = `runs.details.trigger_kind.${trigger?.kind ?? ""}`;
   // Names, not ids (#643): the agent it ran (linked) and the person who started it, when readable.
-  const agentName = useAgent(definition.kind === "agent" ? definition.id : null).data?.name;
-  // A workflow run names its workflow the same way (#646).
-  const client = useApi();
-  const workflowName = useQuery({
-    queryKey: ["workflow-name", definition.id],
-    enabled: definition.kind === "workflow",
-    staleTime: 60_000,
-    retry: false,
-    queryFn: async () => {
-      const { data, error } = await client.GET("/v1/workflows/{workflow_id}", { params: { path: { workflow_id: definition.id } } });
-      if (!data) throw error;
-      return data.name;
-    },
-  }).data;
-  const named = agentName ?? workflowName;
+  // A workflow run names its workflow the same way (#646). Both from the lists of what the person may
+  // read (`readable.ts`, oaf-ui#142), so nothing is read by id and refused.
+  const named = readableName(useReadable(), definition);
+  const agentName = definition.kind === "agent" ? named : undefined;
   const page = agentName ? "agents" : "workflows";
-  const starter = useMemberNames(run.started_by.kind === "user").data?.get(run.started_by.id);
+  const starter = useStarterLabel(run);
   const kindWord = i18n.exists(kindKey) ? t(kindKey) : definition.kind;
   const ran = { kind: kindWord, id: named ?? definition.id, version: definition.version };
   const ranText = definition.version !== null && definition.version !== undefined ? t("runs.details.definition_value", ran) : t("runs.details.definition_draft", ran);
 
   return (
-    <section aria-label={t("runs.details.title")} className="grid gap-3 rounded-lg border border-border bg-surface p-4">
-      <h2 className="text-base font-semibold text-fg">{t("runs.details.title")}</h2>
-
-      {/* M09: a summary-only run stores no input, output, item data or error data, and the view says
-          so — an empty answer panel would otherwise read as a run that produced nothing. */}
-      {run.summary_only && (
-        <p role="note" data-testid="run-data-not-kept" className="flex items-start gap-2 rounded-md border border-border bg-surface-muted p-3 text-sm text-fg">
-          <EyeOff aria-hidden className="mt-0.5 size-4 shrink-0" />
-          {t("runs.details.data_not_kept")}
-        </p>
-      )}
+    <section aria-label={t("runs.details.title")} className="grid gap-3">
+      <h3 className="text-sm font-semibold text-fg">{t("runs.details.title")}</h3>
 
       <dl className={DETAILS_CLASS}>
         <Row label={t("runs.details.definition")} testId="run-definition">
@@ -129,15 +159,9 @@ export function RunDetails({ run, events }: { run: Run; events: readonly RunEven
               : ranText}
         </Row>
         <Row label={t("runs.details.trigger")} testId="run-trigger">
-          {trigger
-            ? t("runs.details.trigger_value", { kind: i18n.exists(triggerKindKey) ? t(triggerKindKey) : trigger.kind, id: trigger.id })
-            : starter
-              ? starter
-              : i18n.exists(actorKey)
-                ? t(actorKey)
-                : run.started_by.kind}
+          {starter}
         </Row>
-        {attempt !== null && (
+        {attempt !== null && attempt > 1 && (
           <Row label={t("runs.details.attempt")} testId="run-attempt">
             {attempt}
           </Row>
@@ -158,6 +182,9 @@ export function RunDetails({ run, events }: { run: Run; events: readonly RunEven
             {t("runs.details.test_value")}
           </Row>
         )}
+        <Row label={t("run_page.details.id")} testId="run-id">
+          <code className="font-mono text-xs">{run.id}</code>
+        </Row>
       </dl>
     </section>
   );

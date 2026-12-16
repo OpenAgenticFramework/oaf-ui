@@ -7,10 +7,12 @@
  * pointer — add a step, move it, connect an output port to an input port, disconnect, remove, open a
  * step's or a connection's panel — and the screen-reader path, since a drawn graph is hard to follow by ear.
  *
- * It takes the same props as `Canvas`, so a host shows either or both over one draft.
+ * It takes the same props as `Canvas`, so a host shows either or both over one draft. A step's meta
+ * (`nodeMeta`: Paused, Stopped, New) is on the side of its row, as the mockup's `.oaf-list__side`, and a step
+ * that starts nothing (`unused`) has its title muted, as on the canvas (oaf-ui#134).
  */
 import { useTranslation } from "react-i18next";
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type RefObject } from "react";
+import { createElement, useEffect, useId, useMemo, useRef, useState, type FormEvent, type RefObject } from "react";
 import { useT } from "../../i18n";
 import { Button } from "../components/button";
 import { Input } from "../components/input";
@@ -178,25 +180,39 @@ interface StepProps {
 
 function OutlineStep({ base, headingId: hid, entry, position, props, kinds, editing, onOpen, onRemove, onMove, onDisconnect, onConnect }: StepProps) {
   const t = useT();
-  const { graph, states } = props;
+  const { graph, states, nodeMeta } = props;
   const { node, duplicate } = entry;
   const kind = kindOf(kinds, node);
   const kindName = kind ? t(kind.label_key) : t("canvas.kind_unknown", { kind: `${node.kind.slug}@${node.kind.version}` });
   // A duplicate shows its name's problems, duplicate_node_id among them, which is what flags it.
   const problems = problemsFor(props.problems, node.id);
   const state = states?.[node.id];
+  // As on the canvas, a run's state wins over "starts nothing".
+  const unused = !state && (props.unused?.has(node.id) ?? false);
   const outgoing = graph.edges.map((e, index) => ({ e, index })).filter(({ e }) => e.from_node === node.id);
   const incoming = graph.edges.map((e, index) => ({ e, index })).filter(({ e }) => e.to_node === node.id);
 
   return (
-    <li aria-labelledby={hid} className="grid gap-2 rounded-lg border border-border bg-surface p-3" data-node={node.id} data-duplicate={duplicate || undefined}>
-      <div className="flex flex-wrap items-center gap-2">
-        <NodeKindIcon kind={kind} className="size-4 text-fg-muted" />
-        <h3 id={hid} tabIndex={-1} className="text-sm font-semibold text-fg">
+    <li
+      aria-labelledby={hid}
+      className="grid gap-2 rounded-lg border border-border bg-surface p-3"
+      data-node={node.id}
+      data-duplicate={duplicate || undefined}
+      data-status={unused ? "unused" : undefined}
+    >
+      <div className="flex flex-wrap items-start gap-2">
+        <NodeKindIcon kind={kind} className="mt-0.5 size-4 shrink-0 text-fg-muted" />
+        <h3 id={hid} tabIndex={-1} className={cn("text-sm", unused ? "font-normal text-fg-muted" : "font-semibold text-fg")}>
           {t("canvas.outline.step_heading", { n: position + 1, name: node.id, kind: kindName })}
         </h3>
         {duplicate && <span className="text-xs font-medium text-danger">{t("canvas.outline.duplicate")}</span>}
         {state && <StatusBadge state={state} />}
+        {/* The step's meta, from the same component and data as the drawn node's (the mockup's list side). */}
+        {nodeMeta && (
+          <div className="ms-auto grid max-w-72 justify-items-start gap-1 empty:hidden" data-testid="outline-meta">
+            {createElement(nodeMeta, { node, kind, problems, state, mode: props.mode, unused })}
+          </div>
+        )}
       </div>
       <ProblemList problems={problems} />
       {incoming.length > 0 && (

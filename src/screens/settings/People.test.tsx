@@ -3,13 +3,19 @@
 
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, test } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderScreen, renderSignedIn } from "../harness";
 import SignIn from "../m01/SignIn";
 import SignUp from "../m01/SignUp";
+import { forgetSignUp } from "../m01/signUpOutcome";
 import VerifyEmail from "../m01/VerifyEmail";
 import People from "./People";
+
+// What a sign-up on the page was told is kept in memory for the sign-in after it; each test is a new page.
+afterEach(() => {
+  forgetSignUp();
+});
 
 function admin(): FakeApi {
   const fake = new FakeApi();
@@ -216,7 +222,9 @@ async function invitedAndSignedUp(): Promise<{ fake: FakeApi; code: string; user
 async function signInAs(user: ReturnType<typeof userEvent.setup>, fake: FakeApi, password: string) {
   window.history.replaceState(null, "", "/sign-in");
   renderScreen(fake, () => <SignIn />);
-  await user.type(await screen.findByLabelText("Email"), "nina@example.test");
+  // Just signed up on this page, so the address may already be there (oaf-ui#143).
+  await user.clear(await screen.findByLabelText("Email"));
+  await user.type(screen.getByLabelText("Email"), "nina@example.test");
   await user.type(screen.getByLabelText("Password"), password);
   await user.click(screen.getByRole("button", { name: "Sign in" }));
 }
@@ -226,7 +234,9 @@ test("on a server with no email, the code the admin passed on confirms the addre
   await signInAs(user, fake, "a long enough password");
 
   // The first try is refused as unconfirmed, and the code field is offered beside it.
-  expect(await screen.findByRole("alert")).toHaveTextContent("Confirm your email address first.");
+  // In the screen's own words: this server sends no email, so no link was sent (oaf-ui#143, A5).
+  expect(await screen.findByRole("alert")).toHaveTextContent("this server does not send email");
+  expect(screen.getByRole("alert")).not.toHaveTextContent("We sent you a link");
   await user.type(screen.getByLabelText("Invite code"), code.toLowerCase().replace("-", ""));
   await user.click(screen.getByRole("button", { name: "Confirm and sign in" }));
 

@@ -70,7 +70,7 @@ function Json({ value, label, testId }: { value: unknown; label: string; testId:
         <Button variant="ghost" size="sm" className="w-fit" onClick={() => void copy(text)} aria-label={t("runs.workflow.panel.copy_named", { name: label })}>
           {copied ? t("runs.workflow.panel.copied") : t("runs.workflow.panel.copy")}
         </Button>
-        <pre className="max-h-64 overflow-auto rounded-md bg-surface-muted p-2 font-mono text-xs whitespace-pre-wrap break-all text-fg">{text}</pre>
+        <pre tabIndex={0} role="group" aria-label={label} className="max-h-64 overflow-auto rounded-md bg-surface-muted p-2 font-mono text-xs whitespace-pre-wrap break-all text-fg">{text}</pre>
         {truncated && (
           <p data-testid="payload-truncated" className="text-xs text-fg-muted">
             {t("runs.workflow.panel.truncated")}

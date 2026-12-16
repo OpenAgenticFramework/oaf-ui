@@ -30,9 +30,9 @@ import { Field, Form, Label } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
-import { Page, PageHeader } from "../../ds/patterns/Page";
+import { OperatorFrame } from "./OperatorFrame";
 import { useT } from "../../i18n";
-import { wholeNumber } from "../m09/RunSettings";
+import { wholeNumber } from "../settings/RunSettings";
 
 type WorkspaceSummary = components["schemas"]["WorkspaceSummary"];
 
@@ -48,8 +48,7 @@ export default function RunCap() {
   const [notice, setNotice] = useState<{ section: "default" | "workspace"; text: string } | null>(null);
 
   return (
-    <Page className="gap-6">
-      <PageHeader title={t("operator.run_cap.title")} />
+    <OperatorFrame current="run_limits">
       <p className="text-sm text-fg-muted">{t("operator.run_cap.intro")}</p>
       <p className="text-sm text-fg-muted">{t("operator.run_cap.not_readable")}</p>
       <DefaultCap onChange={setChange} notice={notice?.section === "default" ? notice.text : null} />
@@ -64,7 +63,7 @@ export default function RunCap() {
           }}
         />
       )}
-    </Page>
+    </OperatorFrame>
   );
 }
 

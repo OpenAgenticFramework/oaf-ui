@@ -19,7 +19,7 @@
  * load is at its budget.
  */
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { Eye, Link2, PencilLine, Plus } from "lucide-react";
+import { Eye, Globe, Link2, PencilLine, Plus } from "lucide-react";
 import { Suspense, useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useMyActions } from "../../api/react";
@@ -34,6 +34,7 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { useT } from "../../i18n";
+import { ConnectionList, ConnectionRow, RowWhen, hostOf } from "../connections/ConnectionList";
 import { PAGE, readAll, useConnections } from "./data";
 
 type Schemas = components["schemas"];
@@ -58,37 +59,45 @@ export default function Apis() {
   const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState("");
 
+  const add = actions.has(IMPORT_MANAGE) ? (
+    <Button onClick={() => setAdding(true)}>
+      <Plus aria-hidden />
+      {t("apis.add")}
+    </Button>
+  ) : null;
+
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="mr-auto text-base font-semibold text-fg">{t("apis.imported_title")}</h2>
-        {actions.has(IMPORT_MANAGE) && (
-          <Button onClick={() => setAdding(true)}>
-            <Plus aria-hidden />
-            {t("apis.add")}
-          </Button>
-        )}
+        {/* One primary: the section's Add, in the empty state while there is nothing to list. */}
+        {imports.length > 0 && add}
       </div>
       <p role="status" className="text-sm text-fg-muted empty:hidden">
         {notice}
       </p>
       {imports.length === 0 ? (
-        <EmptyState titleKey="apis.empty_title" bodyKey="apis.empty_body" offerAssistant />
+        <EmptyState titleKey="apis.empty_title" bodyKey="apis.empty_body" offerAssistant action={add} />
       ) : (
-        <ul className="grid gap-3">
+        <ConnectionList label={t("apis.imported_title")}>
           {imports.map((i) => (
-            <li key={i.id} className="grid gap-1 rounded-lg border border-border bg-surface p-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="mr-auto font-medium text-fg">{i.name}</h3>
-                <Badge tone="neutral" icon={Link2}>
+            <ConnectionRow
+              key={i.id}
+              title={i.name}
+              meta={
+                i.server_url
+                  ? t("connections.list.api_meta", { host: hostOf(i.server_url), count: i.operations.length })
+                  : t("connections.list.api_operations", { count: i.operations.length })
+              }
+              state={
+                <Badge tone="neutral" icon={i.connection_id ? Link2 : Globe}>
                   {i.connection_id ? t("apis.through_connection") : t("apis.public_only")}
                 </Badge>
-              </div>
-              {i.server_url && <p className="font-mono text-xs break-all text-fg-muted">{i.server_url}</p>}
-              <p className="text-sm text-fg-muted">{t("apis.operations_count", { count: i.operations.length })}</p>
-            </li>
+              }
+              when={<RowWhen at={i.created_at} doneKey="connections.list.added" neverKey="connections.list.never_used" />}
+            />
           ))}
-        </ul>
+        </ConnectionList>
       )}
       {adding && (
         <Dialog open onOpenChange={(o) => !o && setAdding(false)}>

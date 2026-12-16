@@ -29,6 +29,9 @@
  * - A closed conversation (its run ended) says so and offers a new one. While an answer is awaited
  *   the conversation itself is read too, so a run that fails says "The assistant stopped" and why,
  *   instead of the working line for good (oaf-api#599, `AssistantStopped`).
+ * - **A builder is never a dead end** (OpenAgenticFramework#53): after its run ended, for whatever
+ *   reason and with whatever code, Try again is offered for the last message and the box stays, and what
+ *   is sent from it opens a new conversation about the same agent or workflow (`useSendInNew`).
  */
 import { useIsMutating, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Send } from "lucide-react";
@@ -43,7 +46,7 @@ import { DetailOnDemand } from "../../ds/patterns/DetailOnDemand";
 import { StickyScroll } from "../../ds/patterns/StickyScroll";
 import { useT } from "../../i18n";
 import { useCardTitle } from "./cardTitle";
-import { AssistantStopped, useConversationEnd } from "./AssistantStopped";
+import { AssistantStopped, useConversationEnd, useSendInNew } from "./AssistantStopped";
 import type { ModelFailure } from "./modelFailure";
 import { toolLabel } from "./assistantTools";
 import {
@@ -101,6 +104,9 @@ export function AssistantChat({
   modelFailure,
   built,
   waitingForYou,
+  outbox,
+  footer,
+  pinned,
 }: {
   conversation: Conversation;
   onNew?: () => void;
@@ -130,6 +136,15 @@ export function AssistantChat({
    * It stands in place of "working" and "taking a while": the run goes no further until it is answered.
    */
   waitingForYou?: ReactNode;
+  /**
+   * A message to send now, from the person's own click elsewhere on the page (the builder's Publish,
+   * which asks the assistant so its request comes back as an approval card). A new `key` sends it.
+   */
+  outbox?: { text: string; key: number };
+  /** Below the conversation, inside its scroll (the builder's next steps). */
+  footer?: ReactNode;
+  /** Between the conversation and the box, out of its scroll (a request pinned above the box on a phone). */
+  pinned?: ReactNode;
 }) {
   const t = useT();
   const client = useApi();
@@ -159,7 +174,7 @@ export function AssistantChat({
   const [text, setText] = useState(() => suggestionPrefillOf(conversation.id) ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
-  const box = useRef<HTMLTextAreaElement>(null);
+  const boxRef = useRef<HTMLTextAreaElement>(null);
   // A new draft replaces what is in the box, during render (not in an effect), and then takes focus.
   const [seenDraft, setSeenDraft] = useState<number | undefined>(undefined);
   if (draft && draft.key !== seenDraft) {
@@ -167,7 +182,7 @@ export function AssistantChat({
     setText(draft.text);
   }
   useEffect(() => {
-    if (seenDraft !== undefined) box.current?.focus();
+    if (seenDraft !== undefined) boxRef.current?.focus();
   }, [seenDraft]);
 
   // The conversation is read while this screen waits on an answer (the turns held now say whether
@@ -207,8 +222,8 @@ export function AssistantChat({
   // Counted from the send, not from this mount: a reload must not hold the box for that long again.
   const inFlight = unsent && sent && turns.dataUpdatedAt <= sent.at + ANSWER_GIVE_UP_MS;
 
-  const send = async () => {
-    const message = text.trim();
+  const send = async (typed = text, fromBox = true) => {
+    const message = typed.trim();
     if (message === "" || busy || switching) return;
     setBusy(true);
     setError(null);
@@ -223,7 +238,7 @@ export function AssistantChat({
         body: { text: message },
       });
       if (!data) throw refused;
-      setText("");
+      if (fromBox) setText("");
       if (suggestionPrefillOf(conversation.id) !== undefined) {
         // The first message of a conversation Build this opened: the suggestion is built, so Home
         // stops offering it (M15, OpenAgenticFramework#569). A failed clear leaves it offered.
@@ -246,6 +261,41 @@ export function AssistantChat({
       setBusy(false);
     }
   };
+
+  // The page's own send (Publish): once per key, never again on a re-render.
+  const sentOutbox = useRef(outbox?.key);
+  useEffect(() => {
+    if (!outbox || outbox.key === sentOutbox.current) return;
+    sentOutbox.current = outbox.key;
+    void send(outbox.text, false);
+    // `send` is read, not watched: only a new key sends.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [outbox]);
+
+  // A builder knows what it built (`built` is given): after its run ended the box stays, and sends in a new
+  // conversation about it (#53).
+  const builder = built !== undefined;
+  const target = built ?? null;
+  const elsewhere = useSendInNew(conversation, target);
+
+  const box = (onSend: () => void, disabled: boolean, sending: boolean, extra?: ReactNode) => (
+    <Form
+      data-composer=""
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSend();
+      }}
+    >
+      <Field label={t("assistant.chat.message")}>{(p) => <Textarea {...p} ref={boxRef} value={text} onChange={(e) => setText(e.target.value)} maxLength={20_000} />}</Field>
+      <div className="flex flex-wrap items-center gap-4">
+        <Button type="submit" className="w-fit" disabled={disabled || text.trim() === ""}>
+          <Send aria-hidden />
+          {sending ? t("assistant.chat.sending") : t("assistant.chat.send")}
+        </Button>
+        {extra}
+      </div>
+    </Form>
+  );
 
   return (
     <section aria-label={t("assistant.chat.history")} className={onShowSteps ? "flex h-full min-h-0 flex-col gap-3" : "grid gap-3"}>
@@ -278,7 +328,9 @@ export function AssistantChat({
           {t("assistant.chat.slow")}
         </p>
       )}
+      {footer}
       </History>
+      {pinned}
       {error && <ApiErrorMessage error={error} />}
 
       {!own ? (
@@ -286,23 +338,18 @@ export function AssistantChat({
       ) : !mayConverse ? (
         <p className="text-sm text-fg-muted">{t("assistant.chat.not_allowed")}</p>
       ) : closed ? (
-        <AssistantStopped end={end} onNew={onNew} reason={modelFailure} retry={built === undefined || lastAsked === null ? null : { conversation, text: lastAsked, target: built }} />
+        <>
+          <AssistantStopped end={end} onNew={onNew} reason={modelFailure} retryAny={builder} retry={built === undefined || lastAsked === null ? null : { conversation, text: lastAsked, target: built }} />
+          {builder && (
+            <>
+              {elsewhere.error && <ApiErrorMessage error={elsewhere.error} />}
+              <p className="text-sm text-fg-muted">{t("builder_words.box_after_end")}</p>
+              {box(() => void elsewhere.send(text.trim()), elsewhere.busy, elsewhere.busy)}
+            </>
+          )}
+        </>
       ) : (
-        <Form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void send();
-          }}
-        >
-          <Field label={t("assistant.chat.message")}>{(p) => <Textarea {...p} ref={box} value={text} onChange={(e) => setText(e.target.value)} maxLength={20_000} />}</Field>
-          <div className="flex flex-wrap items-center gap-4">
-            <Button type="submit" className="w-fit" disabled={busy || waiting || inFlight || switching || text.trim() === ""}>
-              <Send aria-hidden />
-              {busy ? t("assistant.chat.sending") : t("assistant.chat.send")}
-            </Button>
-            {besideSend}
-          </div>
-        </Form>
+        box(() => void send(), Boolean(busy || waiting || inFlight || switching), busy, besideSend)
       )}
     </section>
   );
@@ -316,7 +363,9 @@ function History({ scroll, count, children }: { scroll: boolean; count: number; 
   const t = useT();
   if (!scroll) return <>{children}</>;
   return (
-    <StickyScroll count={count} label={t("assistant.chat.messages_scroll")} newLabel={t("assistant.chat.new_messages")}>
+    // The conversation keeps some height of its own (oaf-ui#134): a request docked above the box scrolls
+    // inside its dock rather than squeezing the conversation to nothing on a short window.
+    <StickyScroll className="min-h-32" count={count} label={t("assistant.chat.messages_scroll")} newLabel={t("assistant.chat.new_messages")}>
       <div className="grid grid-cols-1 gap-3 pr-1">{children}</div>
     </StickyScroll>
   );

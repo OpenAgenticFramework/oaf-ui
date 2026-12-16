@@ -50,7 +50,7 @@ export function ChildRunRow({ child, pollMs }: { child: ChildCall; pollMs: numbe
       </div>
     );
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="trace-child">
+    <div className="flex flex-wrap items-center gap-2 text-sm wrap-anywhere" data-testid="trace-child">
       <GitBranch aria-hidden className="size-4 text-fg-muted" />
       <span className="font-medium">{t(child.awaited ? "runs.trace.child_awaited" : "runs.trace.child_detached")}</span>
       {run.data?.definition.kind === "agent" && <AgentName agentId={run.data.definition.id} />}

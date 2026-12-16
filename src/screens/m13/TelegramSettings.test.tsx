@@ -51,7 +51,7 @@ test.each([
 
 test("no_menu_entry_leads_to_telegram_settings", () => {
   const paths = navItems(true, true).map((item) => item.path);
-  expect(paths).toContain("/operator/run-limits");
+  expect(paths).toContain("/operator/health");
   expect(paths).not.toContain("/operator/notifications");
 });
 

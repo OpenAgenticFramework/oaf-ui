@@ -31,7 +31,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             key={item.id}
             onOpenChange={(open) => !open && setItems((xs) => xs.filter((x) => x.id !== item.id))}
             className={cn(
-              "relative grid gap-1 rounded-md border bg-surface p-4 pr-10 text-fg shadow-md data-[state=open]:animate-in data-[state=open]:slide-in-from-right-full",
+              "relative grid gap-1 rounded-md border bg-surface p-4 pr-10 text-fg shadow-toast data-[state=open]:animate-in data-[state=open]:slide-in-from-right-full",
               item.tone === "danger" ? "border-danger" : "border-border",
             )}
           >
@@ -42,7 +42,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             </ToastPrimitive.Close>
           </ToastPrimitive.Root>
         ))}
-        <ToastPrimitive.Viewport className="fixed right-0 bottom-0 z-[60] flex w-full max-w-sm flex-col gap-2 p-4 outline-none" />
+        <ToastPrimitive.Viewport className="fixed right-0 bottom-0 z-toast flex w-full max-w-sm flex-col gap-2 p-4 outline-none" />
       </ToastPrimitive.Provider>
     </ToastContext.Provider>
   );

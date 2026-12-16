@@ -23,6 +23,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { Badge } from "../../ds/patterns/Badge";
 import { useT } from "../../i18n";
 import type { Assertion, AssertionKind } from "./agentTests";
+import { addCatalogue } from "../../i18n/lazy";
+import agentTestsWords from "../../i18n/lazy/agentTests.json";
+
+addCatalogue(agentTestsWords);
 
 /** One assertion as it is being edited: the JSON fields as typed, so a half-typed object is kept. */
 export type AssertionDraft =

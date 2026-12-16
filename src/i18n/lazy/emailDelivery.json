@@ -1,7 +1,6 @@
 {
   "en": {
     "email_delivery": {
-      "title": "Email",
       "intro": "Sign-up confirmations, password resets, invitations, alerts and approval requests are sent through your mail server. Until it is set up, nothing is sent and people get links to copy instead.",
       "status_title": "Status",
       "off": "Email is not set up. Nothing is sent.",
@@ -67,7 +66,6 @@
   },
   "es": {
     "email_delivery": {
-      "title": "Correo",
       "intro": "Las confirmaciones de registro, los restablecimientos de contraseña, las invitaciones, las alertas y las solicitudes de aprobación se envían por tu servidor de correo. Hasta que lo configures no se envía nada y las personas reciben enlaces para copiar.",
       "status_title": "Estado",
       "off": "El correo no está configurado. No se envía nada.",

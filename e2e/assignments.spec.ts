@@ -13,7 +13,7 @@
  * oaf-api#710 holds the service to the kernel's suite.
  */
 import { expect, test, type Page } from "@playwright/test";
-import { axe, inTheme, settled } from "./helpers";
+import { axe, inTheme, openSection, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
 
@@ -38,9 +38,15 @@ async function go(page: Page, path: string) {
   }, path);
 }
 
+/** A connection's own page (oaf-ui#103), once its heading is on screen. */
+async function connectionPage(page: Page, name: string) {
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  return page.locator("[data-page]");
+}
+
 async function openWeather(page: Page) {
-  await page.getByRole("button", { name: "Settings for Weather API" }).click();
-  return page.getByRole("dialog", { name: "Weather API" });
+  await page.getByRole("link", { name: "Settings for Weather API" }).click();
+  return connectionPage(page, "Weather API");
 }
 
 test("the creator lets an agent use a key and stops a workflow using it", async ({ page }) => {
@@ -73,29 +79,37 @@ test("a person who may read and not edit the agent is told so and nothing change
   expect((await assignments(page))["Weather API"]).toHaveLength(1);
 });
 
+/** A workflow's connections are in Edit › Settings on its page (oaf-ui#114). */
+async function workflowConnections(page: Page) {
+  await page.getByRole("tab", { name: "Edit" }).click();
+  await page.getByTestId("edit-root").getByRole("button", { name: /^Settings/ }).click();
+  return page.getByRole("region", { name: "Secrets and connections it may use" });
+}
+
 test("a workflow's page says which secret it may use and links to it", async ({ page }) => {
   await visit(page, "/workflows");
   const known = await ids(page);
   await go(page, `/workflows/${known["Weekly digest"]}`);
-  const section = page.getByRole("region", { name: "Secrets and connections it may use" });
+  const section = await workflowConnections(page);
   await expect(section.getByRole("listitem")).toHaveText([/Weather API.*Not allowed/]);
   await section.getByRole("link", { name: "Open Weather API" }).click();
   await expect.poll(() => new URL(page.url()).pathname).toBe(`/connections/services/${known["Weather API"]}`);
-  const dialog = page.getByRole("dialog", { name: "Weather API" });
-  await expect(dialog.getByRole("region", { name: "Who may use this" })).toBeVisible();
-  // Closing the secret's page goes back to the list's own address.
-  await page.keyboard.press("Escape");
+  const secret = await connectionPage(page, "Weather API");
+  await expect(secret.getByRole("region", { name: "Who may use this" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // The secret's page leads back to the list's own address.
+  await secret.getByRole("link", { name: "All connections" }).click();
   await expect.poll(() => new URL(page.url()).pathname).toBe("/connections/services");
 
   await go(page, `/workflows/${known["Morning report"]}`);
-  await expect(page.getByRole("region", { name: "Secrets and connections it may use" }).getByRole("listitem")).toHaveText([/Weather API.*Allowed/]);
+  await expect((await workflowConnections(page)).getByRole("listitem")).toHaveText([/Weather API.*Allowed/]);
 });
 
 test("an agent's page lists the secret once it may use it", async ({ page }) => {
   await visit(page, "/connections/services");
   const known = await ids(page);
   await go(page, `/agents/${known.Forecaster}`);
-  await page.getByRole("tab", { name: "AI & Tools" }).click();
+  await openSection(page, "AI & Tools");
   const section = page.getByRole("region", { name: "Secrets and connections it may use" });
   await expect(section.getByText("This agent uses no secret or connection that you can see.")).toBeVisible();
   await go(page, "/connections/services");
@@ -104,9 +118,8 @@ test("an agent's page lists the secret once it may use it", async ({ page }) => 
   await page.getByRole("option", { name: "Agent: Forecaster" }).click();
   await block.getByRole("button", { name: "Let it use this secret" }).click();
   await expect(block.getByRole("status")).toHaveText("Forecaster may now use Weather API.");
-  await page.keyboard.press("Escape");
   await go(page, `/agents/${known.Forecaster}`);
-  await page.getByRole("tab", { name: "AI & Tools" }).click();
+  await openSection(page, "AI & Tools");
   await expect(page.getByRole("region", { name: "Secrets and connections it may use" }).getByRole("listitem")).toHaveText([/Weather API.*Allowed/]);
 });
 
@@ -114,13 +127,13 @@ test("a secret added with an API key says only an admin may change who uses it",
   await visit(page, "/connections/services", "&role=builder");
   const known = await ids(page);
   await go(page, `/connections/services/${known["Partner key"]}`);
-  const block = page.getByRole("dialog", { name: "Partner key" }).getByRole("region", { name: "Who may use this" });
+  const block = (await connectionPage(page, "Partner key")).getByRole("region", { name: "Who may use this" });
   await expect(block.getByText("This secret was added with an API key, so only a workspace admin can choose who may use it.")).toBeVisible();
   await expect(block.getByRole("combobox")).toHaveCount(0);
 
   await visit(page, "/connections/services", "&role=admin");
   await go(page, `/connections/services/${known["Partner key"]}`);
-  const asAdmin = page.getByRole("dialog", { name: "Partner key" }).getByRole("region", { name: "Who may use this" });
+  const asAdmin = (await connectionPage(page, "Partner key")).getByRole("region", { name: "Who may use this" });
   await asAdmin.getByRole("combobox", { name: "Agent or workflow" }).click();
   await page.getByRole("option", { name: "Agent: Forecaster" }).click();
   await asAdmin.getByRole("button", { name: "Let it use this secret" }).click();
@@ -129,8 +142,8 @@ test("a secret added with an API key says only an admin may change who uses it",
 
 test("an old key says any agent or workflow may use it", async ({ page }) => {
   await visit(page, "/connections/services");
-  await page.getByRole("button", { name: "Settings for Old key" }).click();
-  const block = page.getByRole("dialog", { name: "Old key" }).getByRole("region", { name: "Who may use this" });
+  await page.getByRole("link", { name: "Settings for Old key" }).click();
+  const block = (await connectionPage(page, "Old key")).getByRole("region", { name: "Who may use this" });
   await expect(block).toContainText("Any agent or workflow that you let use this connection may use it.");
   const requests = await page.evaluate(() => (window as unknown as { __oafRequests(): string[] }).__oafRequests());
   // The recorder saw the page read the connection, so its silence about assignments is a reading.
@@ -145,10 +158,9 @@ for (const theme of ["light", "dark"] as const) {
     const known = await ids(page);
     await openWeather(page);
     await settled(page);
-    expect(await axe(page, "[role=dialog]")).toEqual([]);
-    await page.keyboard.press("Escape");
+    expect(await axe(page)).toEqual([]);
     await go(page, `/workflows/${known["Weekly digest"]}`);
-    await expect(page.getByRole("region", { name: "Secrets and connections it may use" }).getByRole("listitem")).toHaveCount(1);
+    await expect((await workflowConnections(page)).getByRole("listitem")).toHaveCount(1);
     await settled(page);
     expect(await axe(page)).toEqual([]);
   });

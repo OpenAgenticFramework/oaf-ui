@@ -86,7 +86,7 @@ export default function ExportScreen({ area, preselect }: { area: Area; preselec
 
   if (bundle)
     return (
-      <Page>
+      <Page width="form">
         <PageHeader title={t("portability.export_title")} />
         <WhatGoesIn
           bundle={bundle}
@@ -130,7 +130,7 @@ export default function ExportScreen({ area, preselect }: { area: Area; preselec
   );
   const empty = (agents.data?.length ?? 0) === 0 && (workflows.data?.length ?? 0) === 0;
   return (
-    <Page>
+    <Page width="form">
       <PageHeader title={t("portability.export_title")} />
       <Link href={listPath(area)} className={`w-fit text-sm ${LINK}`}>
         {t(area === "agents" ? "portability.agents" : "portability.workflows")}

@@ -2,7 +2,6 @@
   "en": {
     "directory": {
       "workspaces": {
-        "title": "Workspaces",
         "intro": "Every workspace on this server, with how many people are in it and who owns it.",
         "search": "Search workspaces by name",
         "empty": "There are no workspaces yet.",
@@ -14,7 +13,6 @@
         "no_owner": "No owner"
       },
       "users": {
-        "title": "Users",
         "intro": "Every account on this server, the workspaces each person is in and their role there.",
         "search": "Search users by name or email",
         "empty": "There are no accounts yet.",
@@ -50,7 +48,6 @@
   "es": {
     "directory": {
       "workspaces": {
-        "title": "Espacios de trabajo",
         "intro": "Todos los espacios de trabajo de este servidor, cuántas personas tiene cada uno y quién es su propietario.",
         "search": "Buscar espacios de trabajo por nombre",
         "empty": "Todavía no hay espacios de trabajo.",
@@ -62,7 +59,6 @@
         "no_owner": "Sin propietario"
       },
       "users": {
-        "title": "Usuarios",
         "intro": "Todas las cuentas de este servidor, los espacios de trabajo de cada persona y su rol en ellos.",
         "search": "Buscar usuarios por nombre o correo",
         "empty": "Todavía no hay cuentas.",

@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * **ChoiceCard** (mockup `.oaf-choice`, COMPONENTS.md "Fields"): one option of a "pick one, then confirm"
+ * group, as a card. The whole card is the radio's label and the native radio keeps its keyboard (arrows
+ * move and pick inside the group). Its accessible name is the title alone; the line under it is its
+ * description, and a disabled option's reason goes there (the DisabledReason rule: never disabled
+ * without saying why). Put the cards in a `fieldset` with a `legend`, one `name` for the group; the
+ * dialog's footer holds the one primary.
+ *
+ * Checked: the accent edge and the selected fill, plus the filled radio (never colour alone).
+ */
+import { useId, type ReactNode } from "react";
+import { cn } from "../cn";
+
+export interface ChoiceCardProps {
+  /** The radio group's name, the same for every card of the group. */
+  name: string;
+  checked: boolean;
+  /** The visible title: the option's accessible name. */
+  title: ReactNode;
+  /** The line under the title (its description); for a disabled option, the reason it is. */
+  description: ReactNode;
+  onChange(): void;
+  disabled?: boolean;
+  /** A trailing badge or icon, centred on the card's height (`.oaf-choice__side`). */
+  side?: ReactNode;
+  value?: string;
+  className?: string;
+}
+
+export function ChoiceCard({ name, checked, title, description, onChange, disabled = false, side, value, className }: ChoiceCardProps) {
+  const titleId = useId();
+  const descriptionId = useId();
+  return (
+    <label
+      data-checked={checked ? "" : undefined}
+      className={cn(
+        "flex items-start gap-inline-md rounded-lg border border-border bg-surface p-inset-md text-sm transition-colors duration-fast ease-out has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent",
+        checked && "border-accent bg-selected",
+        disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:border-border-strong",
+        className,
+      )}
+    >
+      <input
+        type="radio"
+        name={name}
+        value={value}
+        className="mt-0.5 size-4 shrink-0 accent-accent"
+        checked={checked}
+        disabled={disabled}
+        aria-labelledby={titleId}
+        aria-describedby={descriptionId}
+        onChange={onChange}
+      />
+      <span className="grid min-w-0 flex-1 gap-stack-xs">
+        <span id={titleId} className="font-medium text-fg">
+          {title}
+        </span>
+        <span id={descriptionId} className="text-fg-muted">
+          {description}
+        </span>
+      </span>
+      {side && <span className="shrink-0 self-center">{side}</span>}
+    </label>
+  );
+}

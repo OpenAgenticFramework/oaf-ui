@@ -1,0 +1,38 @@
+{
+  "en": {
+    "assistant": {
+      "explain": {
+        "title_agent": "Explain this agent",
+        "title_run": "Why did this run fail?",
+        "body": "A conversation with the assistant. It reads and explains; it changes nothing from here.",
+        "first_agent": "Explain this agent to me: what it does and how it is set up.",
+        "first_run": "Why did this run fail, and what can I do about it?",
+        "back": "Back to Chat",
+        "panel": "Explanation",
+        "tab": "Assistant",
+        "views": "Explanation views",
+        "close": "Close the explanation",
+        "wide": "Wide panel",
+        "open": "Open the explanation"
+      }
+    }
+  },
+  "es": {
+    "assistant": {
+      "explain": {
+        "title_agent": "Explicar este agente",
+        "title_run": "¿Por qué falló esta ejecución?",
+        "body": "Una conversación con el asistente. Lee y explica; desde aquí no cambia nada.",
+        "first_agent": "Explícame este agente: qué hace y cómo está configurado.",
+        "first_run": "¿Por qué falló esta ejecución y qué puedo hacer?",
+        "back": "Volver a Chat",
+        "panel": "Explicación",
+        "tab": "Asistente",
+        "views": "Vistas de la explicación",
+        "close": "Cerrar la explicación",
+        "wide": "Panel ancho",
+        "open": "Abrir la explicación"
+      }
+    }
+  }
+}

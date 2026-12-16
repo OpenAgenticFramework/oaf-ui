@@ -114,6 +114,7 @@ export function AssistantStopped({
   newLabel,
   reason,
   retry,
+  retryAny = false,
 }: {
   end: ConversationEnd;
   onNew?: () => void;
@@ -121,6 +122,11 @@ export function AssistantStopped({
   /** Why the model call failed, when the screen reads the run's events. */
   reason?: ModelFailure | null;
   retry?: Retry | null;
+  /**
+   * Offer Try again whatever ended the run, a code nobody here can name included (OpenAgenticFramework#53):
+   * the builders, whose page is otherwise a dead end.
+   */
+  retryAny?: boolean;
 }) {
   const t = useT();
   const modelFailed = end.failure?.error.code === LLM_ERROR;
@@ -133,7 +139,7 @@ export function AssistantStopped({
         {end.failure ? t("assistant.stopped.failed") : t("assistant.chat.closed")}
       </p>
       {failure && <ApiErrorMessage error={failure}>{modelFailed && reason && reason.kind !== "unknown" && <p>{reasonText(t, reason)}</p>}</ApiErrorMessage>}
-      {end.failure && retry && <TryAgain retry={retry} />}
+      {(end.failure || retryAny) && retry && <TryAgain retry={retry} />}
       {onNew && (
         <Button className="w-fit" variant="secondary" onClick={onNew}>
           {newLabel ?? t("assistant.chat.new")}
@@ -147,8 +153,12 @@ function reasonText(t: ReturnType<typeof useT>, reason: Exclude<ModelFailure, { 
   return reason.kind === "unreachable" ? t("assistant_stopped.unreachable", { code: reason.code }) : t(`assistant_stopped.${reason.kind}`, { status: reason.status });
 }
 
-function TryAgain({ retry: { conversation, text, target } }: { retry: Retry }) {
-  const t = useT();
+/**
+ * Sends a message in a **new conversation about the same thing** (`target`, what the build made so far,
+ * else the same mode) and goes there: a closed conversation takes no message. Try again sends the last
+ * message with it; a builder's box, after its run ended, sends what the person writes (#53).
+ */
+export function useSendInNew(conversation: Conversation, target: Retry["target"]) {
   const client = useApi();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
@@ -192,8 +202,8 @@ function TryAgain({ retry: { conversation, text, target } }: { retry: Retry }) {
     return true;
   };
 
-  const again = async () => {
-    if (busy) return;
+  const send = async (text: string): Promise<boolean> => {
+    if (busy) return false;
     setBusy(true);
     setError(null);
     const at = Date.now();
@@ -224,18 +234,25 @@ function TryAgain({ retry: { conversation, text, target } }: { retry: Retry }) {
       rememberUnstored(next.id, text, 0, at);
       const path = conversationPath(next);
       if (path) navigate(path);
+      return true;
     } catch (thrown) {
       setError(asErrorBody(thrown));
+      return false;
     } finally {
       setBusy(false);
     }
   };
+  return { send, busy, error };
+}
 
+function TryAgain({ retry: { conversation, text, target } }: { retry: Retry }) {
+  const t = useT();
+  const { send, busy, error } = useSendInNew(conversation, target);
   return (
     <>
       {error && <ApiErrorMessage error={error} />}
       <p className="text-sm text-fg-muted">{t("assistant_stopped.try_again_about")}</p>
-      <Button className="w-fit" onClick={() => void again()} disabled={busy}>
+      <Button className="w-fit" onClick={() => void send(text)} disabled={busy}>
         {t(busy ? "assistant_stopped.trying" : "assistant_stopped.try_again")}
       </Button>
     </>

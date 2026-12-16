@@ -2,8 +2,10 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * A published workflow's triggers on its page (OpenAgenticFramework#656): one row per trigger node of
- * the live version, running or stopped, with Start / Stop for a person who may edit triggers.
+ * A workflow's triggers in one place (OpenAgenticFramework#656, oaf-ui#114, oaf-ui#125): Edit › Triggers has one
+ * row per trigger node of the live version, running or stopped, with Start / Stop for a person who may edit
+ * triggers; every trigger at once is Pause triggers in ⋯ (tested with the page); a webhook row links to its step's
+ * how-to; the canvas flags a trigger step that is off; and a stopped trigger still runs once from the Run tab.
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -11,7 +13,9 @@ import { afterEach, expect, test, vi } from "vitest";
 import { FakeApi } from "../../api/fake";
 import type { WorkflowGraph } from "../../ds/canvas/graph";
 import { renderSignedIn } from "../harness";
-import WorkflowEditor from "./WorkflowEditor";
+import WorkflowPage from "./WorkflowPage";
+import { WorkflowTriggers } from "./WorkflowTriggers";
+import type { Workflow } from "./workflows";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 vi.setConfig({ testTimeout: 20_000 });
@@ -31,11 +35,30 @@ const twoFeeds: WorkflowGraph = {
   ],
 };
 
-function published(fake: FakeApi, role: FakeApi["me"]["role"] = "owner") {
+function published(fake: FakeApi, role: FakeApi["me"]["role"] = "owner", graph: WorkflowGraph = twoFeeds) {
   fake.me.role = role;
-  const wf = fake.workflows.draft("News digest", twoFeeds);
+  const wf = fake.workflows.draft("News digest", graph);
   fake.workflows.publishAsSomebody(wf.id);
   return wf;
+}
+
+/** The page, opened on Edit's Triggers part. */
+async function triggersPart(fake: FakeApi, wf: { id: string }) {
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await user.click(await screen.findByRole("tab", { name: "Edit" }, { timeout: 5_000 }));
+  await user.click(within(await screen.findByTestId("edit-root")).getByRole("button", { name: /^Triggers/ }));
+  return screen.findByTestId("workflow-triggers", {}, { timeout: 5_000 });
+}
+
+/**
+ * The triggers alone, for a person who only uses the workflow: on the page they have no Edit tab, so the part is
+ * drawn by itself to check what it shows without `trigger.edit`.
+ */
+async function triggersAlone(fake: FakeApi, wf: { id: string }) {
+  const workflow = { ...fake.workflows.row(wf.id)!, lock: null, problems: [] } as unknown as Workflow;
+  await renderSignedIn(fake, () => <WorkflowTriggers workflow={workflow} graph={workflow.graph as unknown as WorkflowGraph} />);
+  return screen.findByTestId("workflow-triggers", {}, { timeout: 5_000 });
 }
 
 test("each trigger node shows its state, and Stop then Start switch that trigger only", async () => {
@@ -44,9 +67,9 @@ test("each trigger node shows its state, and Stop then Start switch that trigger
   const wf = published(fake);
   const a = fake.triggers.find((tr) => tr.spec_view.source_node_id === "feed_a")!;
   const b = fake.triggers.find((tr) => tr.spec_view.source_node_id === "feed_b")!;
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
-  const rowA = await screen.findByTestId("workflow-trigger-feed_a", {}, { timeout: 5_000 });
-  const rowB = screen.getByTestId("workflow-trigger-feed_b");
+  const section = await triggersPart(fake, wf);
+  const rowA = await within(section).findByTestId("workflow-trigger-feed_a", {}, { timeout: 5_000 });
+  const rowB = within(section).getByTestId("workflow-trigger-feed_b");
   await waitFor(() => expect(rowA).toHaveTextContent("Running"));
   expect(rowB).toHaveTextContent("Running");
 
@@ -64,8 +87,8 @@ test("each trigger node shows its state, and Stop then Start switch that trigger
 test("a person who may not edit triggers sees their state and no Start or Stop", async () => {
   const fake = new FakeApi();
   const wf = published(fake, "viewer");
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
-  const rowA = await screen.findByTestId("workflow-trigger-feed_a", {}, { timeout: 5_000 });
+  const section = await triggersAlone(fake, wf);
+  const rowA = await within(section).findByTestId("workflow-trigger-feed_a", {}, { timeout: 5_000 });
   await waitFor(() => expect(rowA).toHaveTextContent("Running"));
   expect(within(rowA).queryByRole("button")).toBeNull();
 });
@@ -75,71 +98,149 @@ test("a trigger node with no row for the live version says so instead of looking
   const wf = published(fake);
   const b = fake.triggers.find((tr) => tr.spec_view.source_node_id === "feed_b")!;
   b.target = { ...b.target, version: 0 };
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
-  const rowB = await screen.findByTestId("workflow-trigger-feed_b", {}, { timeout: 5_000 });
+  const section = await triggersPart(fake, wf);
+  const rowB = await within(section).findByTestId("workflow-trigger-feed_b", {}, { timeout: 5_000 });
   await waitFor(() => expect(rowB).toHaveTextContent("No trigger for the live version yet"));
-  expect(within(rowB).queryByRole("button")).toBeNull();
+  expect(within(rowB).queryByRole("button", { name: /^(Start|Stop) trigger/ })).toBeNull();
 });
 
-test("Stop all pauses every trigger in one call, and Start all starts them again (oaf-ui#59)", async () => {
+test("every trigger at once is not here: one line points to Pause triggers in ⋯ and says how it differs from Unpublish (oaf-ui#125)", async () => {
+  const fake = new FakeApi();
+  const wf = published(fake);
+  const section = await triggersPart(fake, wf);
+  await waitFor(() => expect(within(section).getAllByText("Running")).toHaveLength(2));
+  expect(within(section).queryByRole("button", { name: /Stop all|Start all/ })).toBeNull();
+  expect(within(section).getByTestId("triggers-intro")).toHaveTextContent("On and off apply now to Published v1.");
+  expect(within(section).getByTestId("triggers-pause-hint")).toHaveTextContent(/Pause triggers in More actions: the workflow stays published.*Unpublish takes it away from everyone/);
+});
+
+test("a row's name opens its step in Edit", async () => {
   const user = userEvent.setup();
+  const fake = new FakeApi();
+  const wf = published(fake);
+  const section = await triggersPart(fake, wf);
+  await user.click(within(section).getByRole("button", { name: "Open step feed_b" }));
+  const step = await screen.findByTestId("edit-step");
+  expect(within(step).getAllByRole("heading", { name: /feed_b/ })[0]).toBeVisible();
+  // The step points back to the one place its trigger is switched.
+  await user.click(within(step).getByRole("button", { name: "Start or stop it in Triggers" }));
+  expect(await screen.findByTestId("workflow-triggers")).toBeVisible();
+});
+
+test("a webhook row links to the step's how-to instead of repeating the address (oaf-ui#125)", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const HOOK: WorkflowGraph = {
+    nodes: [
+      { id: "intake", kind: { slug: "trigger.webhook", version: 1 }, settings: {}, position: { x: 0, y: 0 }, mode: "all_items" },
+      twoFeeds.nodes[2],
+    ],
+    edges: [{ from_node: "intake", from_port: "main", to_node: "notify", to_port: "main" }],
+  };
+  const wf = published(fake, "owner", HOOK);
+  const section = await triggersPart(fake, wf);
+  const row = await within(section).findByTestId("workflow-trigger-intake");
+  await waitFor(() => expect(row).toHaveTextContent("Running"));
+  expect(within(section).queryByTestId("webhook-url")).toBeNull();
+  await user.click(within(row).getByRole("button", { name: "How to call it from outside: step intake" }));
+  const hook = await screen.findByTestId("workflow-webhook");
+  const heading = within(hook).getByRole("heading", { name: "Call this workflow from outside" });
+  await waitFor(() => expect(heading).toHaveFocus());
+  expect(await within(hook).findByTestId("webhook-url")).toBeVisible();
+});
+
+test("a draft's trigger steps are listed as turning on when it is published, with nothing to switch", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const wf = fake.workflows.draft("News digest", twoFeeds);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  const root = await screen.findByTestId("edit-root", {}, { timeout: 5_000 });
+  const row = within(root).getByRole("button", { name: /^Triggers/ });
+  expect(row).toHaveTextContent("2 triggers · they turn on when you publish");
+  await user.click(row);
+  const section = await screen.findByTestId("workflow-triggers");
+  expect(within(section).getByTestId("triggers-intro")).toHaveTextContent("They turn on when you publish.");
+  expect(within(section).getAllByText("Turns on when you publish")).toHaveLength(2);
+  expect(within(section).queryByRole("button", { name: /^(Start|Stop) trigger/ })).toBeNull();
+  expect(within(section).queryByTestId("triggers-pause-hint")).toBeNull();
+});
+
+test("Edit's root says how many triggers are on, and Paused when none is", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const wf = published(fake);
+  const triggersRow = async () => {
+    await user.click(await screen.findByRole("tab", { name: "Edit" }, { timeout: 5_000 }));
+    return within(await screen.findByTestId("edit-root")).getByRole("button", { name: /^Triggers/ });
+  };
+  const first = await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await waitFor(async () => expect(await triggersRow()).toHaveTextContent("2 triggers · all on"));
+  first.unmount();
+
+  fake.triggers.find((tr) => tr.spec_view.source_node_id === "feed_a")!.enabled = false;
+  const second = await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await waitFor(async () => expect(await triggersRow()).toHaveTextContent("2 triggers · 1 of 2 on"));
+  second.unmount();
+
+  for (const tr of fake.triggers) tr.enabled = false;
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  const row = await triggersRow();
+  await waitFor(() => expect(within(row).getByText("Paused")).toBeVisible());
+  expect(row).toHaveTextContent(/^Triggers2 triggers/);
+});
+
+test("a trigger step that is off is flagged on the canvas: Stopped alone, Paused when every trigger is", async () => {
   const fake = new FakeApi();
   const wf = published(fake);
   const a = fake.triggers.find((tr) => tr.spec_view.source_node_id === "feed_a")!;
   const b = fake.triggers.find((tr) => tr.spec_view.source_node_id === "feed_b")!;
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
-  const section = await screen.findByTestId("workflow-triggers", {}, { timeout: 5_000 });
-  await waitFor(() => expect(within(section).getByRole("button", { name: "Stop all triggers" })).toBeEnabled());
+  a.enabled = false;
+  const first = await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  const canvasNode = (id: string) => document.querySelector<HTMLElement>(`.react-flow__node[data-id="${id}"]`);
+  await waitFor(() => expect(canvasNode("feed_a")?.querySelector('[data-testid="trigger-flag"]')).toHaveAttribute("data-state", "stopped"));
+  expect(canvasNode("feed_a")).toHaveTextContent("Won’t start runs until it is started again in Triggers.");
+  // A running trigger carries no flag, and neither does a step that is not a trigger.
+  expect(canvasNode("feed_b")?.querySelector('[data-testid="trigger-flag"]')).toBeNull();
+  expect(canvasNode("notify")?.querySelector('[data-testid="trigger-flag"]')).toBeNull();
+  // An off trigger starts nothing: its frame is the dashed "unused" one (mockup paused:unused, oaf-ui#134).
+  expect(canvasNode("feed_a")?.querySelector('[data-status="unused"]')).not.toBeNull();
+  expect(canvasNode("feed_b")?.querySelector('[data-status="unused"]')).toBeNull();
+  expect(canvasNode("notify")?.querySelector('[data-status="unused"]')).toBeNull();
+  first.unmount();
 
-  await user.click(within(section).getByRole("button", { name: "Stop all triggers" }));
-  await waitFor(() => expect(within(section).getAllByText("Stopped")).toHaveLength(2));
-  expect([a.enabled, b.enabled]).toEqual([false, false]);
-  // One call for the whole workflow, naming the live version, and the workflow stays published.
-  const stops = fake.requestsTo(`/v1/workflows/${wf.id}/triggers/stop`, "POST");
-  expect(stops).toHaveLength(1);
-  expect(stops[0].body).toEqual({ version: fake.workflows.row(wf.id)!.published_version });
-  expect(fake.workflows.row(wf.id)!.state).toBe("published");
+  b.enabled = false;
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await waitFor(() => expect(canvasNode("feed_b")?.querySelector('[data-testid="trigger-flag"]')).toHaveAttribute("data-state", "paused"));
+  expect(canvasNode("feed_a")).toHaveTextContent("Paused");
+  expect(canvasNode("feed_a")).toHaveTextContent("Won’t start runs until triggers start again.");
+  expect(await screen.findByTestId("paused-badge")).toHaveTextContent("Paused");
 
-  await user.click(within(section).getByRole("button", { name: "Start all triggers" }));
-  await waitFor(() => expect(within(section).getAllByText("Running")).toHaveLength(2));
-  expect([a.enabled, b.enabled]).toEqual([true, true]);
-  expect(fake.requestsTo(`/v1/workflows/${wf.id}/triggers/start`, "POST")).toHaveLength(1);
+  // The list says the same as the drawing (oaf-ui#134): each step's meta on the side of its row, an off
+  // trigger's title muted.
+  await userEvent.setup().click(screen.getByRole("switch", { name: "View as list" }));
+  const outlineRow = (id: string) => document.querySelector<HTMLElement>(`.oaf-wf-page__list li[data-node="${id}"]`)!;
+  await waitFor(() => expect(outlineRow("feed_a")).not.toBeNull());
+  for (const id of ["feed_a", "feed_b"]) {
+    const meta = within(outlineRow(id)).getByTestId("outline-meta");
+    expect(within(meta).getByTestId("trigger-flag")).toHaveAttribute("data-state", "paused");
+    expect(meta).toHaveTextContent("Won’t start runs until triggers start again.");
+    expect(outlineRow(id)).toHaveAttribute("data-status", "unused");
+  }
+  expect(within(outlineRow("notify")).queryByTestId("trigger-flag")).toBeNull();
+  expect(outlineRow("notify")).not.toHaveAttribute("data-status");
 });
 
-test("Stop all is not offered to a person who may not edit triggers", async () => {
-  const fake = new FakeApi();
-  const wf = published(fake, "viewer");
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
-  const section = await screen.findByTestId("workflow-triggers", {}, { timeout: 5_000 });
-  await waitFor(() => expect(within(section).getAllByText("Running")).toHaveLength(2));
-  expect(within(section).queryByRole("button", { name: "Stop all triggers" })).toBeNull();
-  expect(within(section).queryByRole("button", { name: "Start all triggers" })).toBeNull();
-});
-
-test("a refused Stop all is shown and leaves the triggers alone", async () => {
+test("a trigger a person stopped still runs the published version once from the Run tab", async () => {
   const user = userEvent.setup();
   const fake = new FakeApi();
-  const wf = published(fake);
-  const a = fake.triggers.find((tr) => tr.spec_view.source_node_id === "feed_a")!;
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
-  const section = await screen.findByTestId("workflow-triggers", {}, { timeout: 5_000 });
-  await waitFor(() => expect(within(section).getByRole("button", { name: "Stop all triggers" })).toBeEnabled());
-  fake.failNext("POST", `/v1/workflows/${wf.id}/triggers/stop`, 409, "trigger.target_not_published");
-  await user.click(within(section).getByRole("button", { name: "Stop all triggers" }));
-  expect(await within(section).findByRole("alert")).toHaveTextContent("A trigger can only start a published version.");
-  expect(a.enabled).toBe(true);
-});
-
-test("a Stop all that never reaches the server is shown, and can be pressed again", async () => {
-  const user = userEvent.setup();
-  const fake = new FakeApi();
-  const wf = published(fake);
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
-  const section = await screen.findByTestId("workflow-triggers", {}, { timeout: 5_000 });
-  const stop = within(section).getByRole("button", { name: "Stop all triggers" });
-  await waitFor(() => expect(stop).toBeEnabled());
-  fake.on("POST", `/v1/workflows/${wf.id}/triggers/stop`, () => Promise.reject(new TypeError("Failed to fetch")));
-  await user.click(stop);
-  expect(await within(section).findByRole("alert")).toBeVisible();
-  await waitFor(() => expect(stop).toBeEnabled());
+  const RSS_ONLY: WorkflowGraph = { nodes: [twoFeeds.nodes[0], twoFeeds.nodes[2]], edges: [twoFeeds.edges[0]] };
+  const wf = published(fake, "owner", RSS_ONLY);
+  const trigger = fake.triggers.find((tr) => tr.spec_view.source_node_id === "feed_a")!;
+  trigger.enabled = false;
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  const form = await screen.findByTestId("run-form", {}, { timeout: 5_000 });
+  await waitFor(() => expect(within(form).getByRole("button", { name: "Run" })).toBeEnabled());
+  await user.click(within(form).getByRole("button", { name: "Run" }));
+  await screen.findByTestId("live-run");
+  expect(fake.triggerTests.map((tt) => tt.triggerId)).toEqual([trigger.id]);
 });

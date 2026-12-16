@@ -74,7 +74,8 @@ test("an approval reads as a line saying what was approved, not a 'You' message 
   const { fake, user, chat } = await built();
   const card = await screen.findByTestId("approval-card");
   await user.click(within(card).getByRole("button", { name: "Approve" }));
-  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Approve" }));
+  // Answered on the card, in one step (decision 8, oaf-ui#128): no confirm dialog.
+  expect(screen.queryByRole("dialog")).toBeNull();
 
   const line = await within(chat).findByTestId("assistant-approval", {}, { timeout: 5_000 });
   await waitFor(() => expect(line).toHaveTextContent(/^You approved: Test /));
@@ -89,35 +90,61 @@ test("an approval reads as a line saying what was approved, not a 'You' message 
   expect(within(chat).getAllByTestId("assistant-steps")).toHaveLength(2);
 });
 
-test("while the run waits on the person the chat says so and goes to the card, and never says working", async () => {
+test("while the run waits on the person its card is in the conversation, and the chat never says working", async () => {
   const { fake, user, chat } = await built();
-  const waiting = await within(chat).findByTestId("waiting-for-you");
-  expect(waiting).toHaveTextContent(/^Waiting for you:\s*Test /);
-  const card = screen.getByTestId("approval-card");
-  // Scrolled to and focused, so a keyboard user is there too.
-  const scrolled = vi.spyOn(card, "scrollIntoView").mockImplementation(() => undefined);
-  await user.click(within(waiting).getByRole("button", { name: /^Test / }));
-  expect(scrolled).toHaveBeenCalled();
-  expect(card).toHaveFocus();
+  // Inline in the conversation (redesign C4b), with the way out the held box needs.
+  const card = await within(chat).findByTestId("approval-card");
+  expect(within(card).getByRole("heading", { level: 3 })).toHaveTextContent(/^Test /);
+  expect(within(chat).getByText(/To ask it something else first, reject the request\./)).toBeVisible();
 
   // A message that has no answer yet, as when the run stopped at the request mid-turn.
   fake.assistantTurnMs = 60_000;
   await user.type(within(chat).getByLabelText("Message the assistant"), "And make it formal.");
   await user.click(within(chat).getByRole("button", { name: "Send" }));
   await waitFor(() => expect(within(chat).getByLabelText("Message the assistant")).toHaveValue(""));
-  expect(within(chat).getByTestId("waiting-for-you")).toBeVisible();
+  expect(within(chat).getByTestId("approval-card")).toBeVisible();
   expect(within(chat).queryByText("The assistant is working…")).toBeNull();
   expect(within(chat).queryByText(/taking a while/)).toBeNull();
 
   // Nothing waits any more: the answer still owed is the assistant's again.
   for (const action of fake.pendingActions) Object.assign(action, { status: "cancelled" });
   expect(await within(chat).findByText("The assistant is working…", {}, { timeout: 5_000 })).toBeVisible();
-  expect(within(chat).queryByTestId("waiting-for-you")).toBeNull();
+  expect(within(chat).queryByTestId("approval-card")).toBeNull();
+});
+
+test("on a phone the chat says what waits and goes to the card, pinned above the box", async () => {
+  const width = window.innerWidth;
+  window.innerWidth = 390;
+  try {
+    const fake = new FakeApi();
+    fake.makeAssistantReady();
+    fake.enableAgentAssistant();
+    const conversation = await call(fake, "/v1/assistant/conversations", { mode: "build_agent" });
+    await call(fake, `/v1/assistant/conversations/${conversation.id}/messages`, { text: SENTENCE });
+    const user = userEvent.setup();
+    await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={10} pendingPollMs={20} />);
+    // The panel is a bottom sheet that starts as its peek, which says the assistant needs the person.
+    expect(await screen.findByTestId("needs-you", {}, { timeout: 5_000 })).toHaveTextContent("Needs you");
+    await user.click(screen.getByRole("button", { name: "Open Assistant" }));
+    const chat = (await screen.findAllByRole("region", { name: "Conversation with the assistant" }))[0];
+    const waiting = await within(chat).findByTestId("waiting-for-you", {}, { timeout: 5_000 });
+    expect(waiting).toHaveTextContent(/^Waiting for you:\s*Test /);
+    const card = within(chat).getByTestId("approval-card");
+    // Pinned: out of the conversation's scroll, just above the box.
+    expect(within(chat).getByRole("region", { name: "Messages" })).not.toContainElement(card);
+    // Scrolled to and focused, so a keyboard user is there too.
+    const scrolled = vi.spyOn(card, "scrollIntoView").mockImplementation(() => undefined);
+    await user.click(within(waiting).getByRole("button", { name: /^Test / }));
+    expect(scrolled).toHaveBeenCalled();
+    expect(card).toHaveFocus();
+  } finally {
+    window.innerWidth = width;
+  }
 });
 
 test("the time a person takes to answer is not counted as the assistant taking a while", async () => {
   const { fake, user, chat } = await built();
-  await within(chat).findByTestId("waiting-for-you");
+  await within(chat).findByTestId("approval-card");
   fake.assistantTurnMs = 600_000;
   await user.type(within(chat).getByLabelText("Message the assistant"), "And make it formal.");
   await user.click(within(chat).getByRole("button", { name: "Send" }));
@@ -135,18 +162,21 @@ test("the time a person takes to answer is not counted as the assistant taking a
 test("the line is in Spanish for a person who reads Spanish", async () => {
   const { chat } = await built();
   await i18n.changeLanguage("es");
-  await waitFor(() => expect(within(chat).getByTestId("waiting-for-you")).toHaveTextContent(/^Esperando por ti:\s*Probar /));
+  await waitFor(() => expect(within(within(chat).getByTestId("approval-card")).getByRole("heading", { level: 3 })).toHaveTextContent(/^Probar /));
+  expect(within(chat).getByText(/Para pedirle otra cosa antes, rechaza la solicitud\./)).toBeVisible();
 });
 
 test("no tool id appears anywhere in the builder", async () => {
   const { user } = await built();
   const card = await screen.findByTestId("approval-card");
   await user.click(within(card).getByRole("button", { name: "Approve" }));
-  await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Approve" }));
+  // Answered on the card, in one step (decision 8, oaf-ui#128): no confirm dialog.
+  expect(screen.queryByRole("dialog")).toBeNull();
   await screen.findByText(/^The test passed\./, {}, { timeout: 5_000 });
 
-  // Every detail opened too: the calls behind each log line name their operation, not the tool.
-  for (const toggle of screen.getAllByRole("button", { name: "Show details" })) await user.click(toggle);
+  // Every detail of the Steps tab opened too: the calls behind each log line name their operation, not the tool.
+  await user.click(screen.getByTestId("builder-last-step"));
+  for (const toggle of within(await screen.findByTestId("builder-steps")).getAllByRole("button", { name: "Show details" })) await user.click(toggle);
   const text = document.body.textContent ?? "";
   const visible = text.replace(/\s+/g, " ");
   for (const id of ASSISTANT_TOOL_IDS) expect(visible, id).not.toContain(id);

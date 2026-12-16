@@ -126,7 +126,7 @@ test("the screen reads in Spanish", async () => {
   try {
     const fake = operatorFake();
     await renderSignedIn(fake, () => <EmailDelivery />);
-    expect(await screen.findByRole("heading", { level: 1, name: "Correo" })).toBeVisible();
+    expect(await screen.findByRole("heading", { level: 1, name: "Servidor" })).toBeVisible();
     expect(await screen.findByText("El correo no está configurado. No se envía nada.")).toBeVisible();
   } finally {
     await i18n.changeLanguage("en");

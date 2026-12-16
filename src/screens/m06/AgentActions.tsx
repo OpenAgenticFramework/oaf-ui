@@ -38,7 +38,16 @@ function referrersOf(error: ApiErrorBody | null): Referrer[] {
   return Array.isArray(list) ? (list as Referrer[]) : [];
 }
 
-function ActionDialog(props: {
+/**
+ * Opened from its own button (`trigger`), or from outside (`open` + `onOpenChange`: the agent page's ⋯
+ * menu, whose items cannot hold a dialog that must outlive the menu).
+ */
+interface Controlled {
+  open?: boolean;
+  onOpenChange?(open: boolean): void;
+}
+
+function ActionDialog(props: Controlled & {
   trigger(open: () => void): ReactNode;
   title: string;
   description: string;
@@ -50,17 +59,21 @@ function ActionDialog(props: {
   onOpen?(): void;
 }) {
   const t = useT();
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const controlled = props.open !== undefined;
+  const open = controlled ? props.open : ownOpen;
+  const setOpen = (next: boolean) => (controlled ? props.onOpenChange?.(next) : setOwnOpen(next));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const referrers = referrersOf(error);
   return (
     <>
-      {props.trigger(() => {
-        setError(null);
-        props.onOpen?.();
-        setOpen(true);
-      })}
+      {!controlled &&
+        props.trigger(() => {
+          setError(null);
+          props.onOpen?.();
+          setOpen(true);
+        })}
       {open && (
         <Dialog open onOpenChange={(isOpen) => !isOpen && !busy && setOpen(false)}>
           <DialogContent>
@@ -101,12 +114,13 @@ function ActionDialog(props: {
   );
 }
 
-export function StopAgent({ agent, onStopped }: { agent: Agent; onStopped(): Promise<void> }) {
+export function StopAgent({ agent, onStopped, ...controlled }: Controlled & { agent: Agent; onStopped(): Promise<void> }) {
   const t = useT();
   const client = useApi();
   const [cancelRunning, setCancelRunning] = useState(false);
   return (
     <ActionDialog
+      {...controlled}
       trigger={(open) => (
         <Button size="sm" variant="secondary" onClick={open}>
           <CircleStop aria-hidden />
@@ -135,13 +149,15 @@ export function StopAgent({ agent, onStopped }: { agent: Agent; onStopped(): Pro
   );
 }
 
-export function CopyAgent({ agent }: { agent: Agent }) {
+export function CopyAgent({ agent, ...controlled }: Controlled & { agent: Agent }) {
   const t = useT();
   const client = useApi();
   const queryClient = useQueryClient();
-  const [name, setName] = useState("");
+  // Opened from outside, the dialog mounts open: the default name is its first value.
+  const [name, setName] = useState(() => (controlled.open ? t("agents.profile.copy_default_name", { name: agent.name }) : ""));
   return (
     <ActionDialog
+      {...controlled}
       trigger={(open) => (
         <Button size="sm" variant="secondary" onClick={open}>
           <Copy aria-hidden />
@@ -169,12 +185,13 @@ export function CopyAgent({ agent }: { agent: Agent }) {
   );
 }
 
-export function DeleteAgent({ agent }: { agent: Agent }) {
+export function DeleteAgent({ agent, ...controlled }: Controlled & { agent: Agent }) {
   const t = useT();
   const client = useApi();
   const queryClient = useQueryClient();
   return (
     <ActionDialog
+      {...controlled}
       trigger={(open) => (
         <Button size="sm" variant="ghost" onClick={open}>
           <Trash2 aria-hidden />

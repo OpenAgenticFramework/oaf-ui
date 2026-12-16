@@ -5,7 +5,7 @@ import { describe, expect, test, vi } from "vitest";
 import { createHash } from "node:crypto";
 import { errorResponse, FAKE_PASSWORD, FAKE_STEP_UP_CODE, FakeApi } from "./fake";
 import { createApiClient } from "./client";
-import { SessionHolder, VERIFIER_KEY, type LockManagerLike } from "./session";
+import { SESSION_HINT_KEY, SessionHolder, VERIFIER_KEY, type LockManagerLike } from "./session";
 
 /** A lock manager shared by the "tabs" of one test, granting in request order like navigator.locks. */
 function sharedLocks(): LockManagerLike {
@@ -196,6 +196,119 @@ describe("session holder", () => {
     expect(await session.resume()).toBe(false);
     expect(session.state).toBe("signed_out");
     expect(notices).toEqual([]);
+  });
+
+  // oaf-ui#143 (A15): a public page must not log a 401 refresh it could have known about.
+  test("after a refused resume, the next start does not ask for a refresh at all", async () => {
+    const fake = new FakeApi({ signedIn: false });
+    expect(await newSession(fake).resume()).toBe(false);
+    expect(fake.requestsTo("/v1/auth/refresh")).toHaveLength(1);
+    expect(localStorage.getItem(SESSION_HINT_KEY)).toBe("0");
+
+    const next = newSession(fake);
+    expect(await next.resume()).toBe(false);
+    expect(next.state).toBe("signed_out");
+    expect(fake.requestsTo("/v1/auth/refresh")).toHaveLength(1);
+  });
+
+  test("after a sign-out, a reload does not ask for a refresh", async () => {
+    const fake = new FakeApi();
+    const session = await signIn(fake);
+    await session.logout();
+    expect(localStorage.getItem(SESSION_HINT_KEY)).toBe("0");
+
+    expect(await newSession(fake).resume()).toBe(false);
+    expect(fake.requestsTo("/v1/auth/refresh")).toHaveLength(1);
+  });
+
+  // A 5xx while the server is being deployed says nothing about the session: it must not write the
+  // sign-out hint, or every reload after it would show sign-in over a refresh cookie that still works.
+  test("a 503 on the refresh at start keeps the hint, and the next start asks again and signs in", async () => {
+    const fake = new FakeApi();
+    expect(await newSession(fake).resume()).toBe(true);
+    expect(localStorage.getItem(SESSION_HINT_KEY)).toBe("1");
+
+    fake.failNext("POST", "/v1/auth/refresh", 503, "platform.unavailable");
+    const during = newSession(fake);
+    const notices: string[] = [];
+    during.subscribe((e) => e.notice && notices.push(e.notice));
+    expect(await during.resume()).toBe(false);
+    expect(during.state).toBe("signed_out");
+    expect(notices).toEqual([]);
+    expect(localStorage.getItem(SESSION_HINT_KEY)).toBe("1");
+
+    const after = newSession(fake);
+    expect(await after.resume()).toBe(true);
+    expect(after.state).toBe("signed_in");
+    expect(fake.requestsTo("/v1/auth/refresh")).toHaveLength(3);
+  });
+
+  test("a browser with no hint that meets a 503 stays without one, so it asks again", async () => {
+    const fake = new FakeApi();
+    fake.failNext("POST", "/v1/auth/refresh", 502, "platform.unavailable");
+    expect(await newSession(fake).resume()).toBe(false);
+    expect(localStorage.getItem(SESSION_HINT_KEY)).toBeNull();
+    expect(await newSession(fake).resume()).toBe(true);
+  });
+
+  test("a 503 on the refresh behind an expired token keeps the session, reports unreachable, and recovers", async () => {
+    const fake = new FakeApi();
+    const session = await signIn(fake);
+    const notices: string[] = [];
+    session.subscribe((e) => e.notice && notices.push(e.notice));
+    const client = createApiClient(fake.baseUrl, session);
+    fake.expireToken();
+    fake.failNext("POST", "/v1/auth/refresh", 503, "platform.unavailable");
+    await expect(client.GET("/v1/me")).rejects.toMatchObject({ name: "NetworkUnreachableError" });
+    expect(session.state).toBe("signed_in");
+    expect(notices).toEqual([]);
+    expect(localStorage.getItem(SESSION_HINT_KEY)).toBe("1");
+
+    const { response } = await client.GET("/v1/me");
+    expect(response.ok).toBe(true);
+  });
+
+  test("a 401 on the refresh still ends the session and writes the hint", async () => {
+    const fake = new FakeApi({ signedIn: false });
+    expect(await newSession(fake).resume()).toBe(false);
+    expect(localStorage.getItem(SESSION_HINT_KEY)).toBe("0");
+  });
+
+  test("a browser with no hint asks once, so a session from before the hint is not lost", async () => {
+    const fake = new FakeApi();
+    expect(localStorage.getItem(SESSION_HINT_KEY)).toBeNull();
+    await signIn(fake);
+    expect(localStorage.getItem(SESSION_HINT_KEY)).toBe("1");
+  });
+
+  test("a sign-in leaves the hint for the next start, which then resumes", async () => {
+    const fake = new FakeApi({ signedIn: false });
+    expect(await newSession(fake).resume()).toBe(false);
+    const session = newSession(fake);
+    await session.signInWithPassword(fake.me.email, FAKE_PASSWORD);
+    expect(localStorage.getItem(SESSION_HINT_KEY)).toBe("1");
+
+    expect(await newSession(fake).resume()).toBe(true);
+  });
+
+  test("storage that refuses the hint is only a missing hint", async () => {
+    const fake = new FakeApi();
+    const refusing = {
+      getItem: () => {
+        throw new Error("denied");
+      },
+      setItem: () => {
+        throw new Error("denied");
+      },
+    } as unknown as Storage;
+    expect(await newSession(fake, { hintStorage: refusing }).resume()).toBe(true);
+  });
+
+  test("the hint holds no credential", async () => {
+    const fake = new FakeApi();
+    await signIn(fake);
+    expect(localStorage.getItem(SESSION_HINT_KEY)).toBe("1");
+    expect(JSON.stringify({ ...localStorage })).not.toContain(fake.lastToken!);
   });
 
   test("test_step_up_required_prompts_for_code_then_retries", async () => {

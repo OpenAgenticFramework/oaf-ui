@@ -1,0 +1,40 @@
+{
+  "en": {
+    "operator": {
+      "frame": {
+        "title": "Server",
+        "sections": "Server sections",
+        "section": {
+          "health": "Health",
+          "maintenance": "Maintenance",
+          "run_limits": "Run limits",
+          "telemetry": "Telemetry",
+          "trust": "Trust",
+          "sign_up": "Sign-up",
+          "email": "Email",
+          "workspaces": "Workspaces",
+          "users": "Users"
+        }
+      }
+    }
+  },
+  "es": {
+    "operator": {
+      "frame": {
+        "title": "Servidor",
+        "sections": "Secciones del servidor",
+        "section": {
+          "health": "Estado",
+          "maintenance": "Mantenimiento",
+          "run_limits": "Límites de ejecución",
+          "telemetry": "Telemetría",
+          "trust": "Confianza",
+          "sign_up": "Registro",
+          "email": "Correo",
+          "workspaces": "Espacios de trabajo",
+          "users": "Usuarios"
+        }
+      }
+    }
+  }
+}

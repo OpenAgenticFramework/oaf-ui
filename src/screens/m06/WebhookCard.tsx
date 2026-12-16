@@ -24,6 +24,10 @@ import { Link } from "../../shell/router";
 import { useCopy, useLatestRequest, useStoreTrigger, type EntryPermissions, type Trigger } from "./entryPoints";
 
 import { SecretOnce } from "../../ds/patterns/SecretOnce";
+import { addCatalogue } from "../../i18n/lazy";
+import agentTriggersWords from "../../i18n/lazy/agentTriggers.json";
+
+addCatalogue(agentTriggersWords);
 
 export { SecretOnce };
 

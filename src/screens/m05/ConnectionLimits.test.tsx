@@ -9,9 +9,10 @@ import { FakeApi } from "../../api/fake";
 import { i18n } from "../../i18n";
 import words from "../../i18n/lazy/connectionLimits.json";
 import { renderSignedIn } from "../harness";
-import { ConnectionDetail } from "./ConnectionDetail";
+import ConnectionPage from "./ConnectionPage";
 import { ConnectionSetup } from "./ConnectionSetup";
 import Connections from "./Connections";
+import { findRow, getRow, openSettings as followSettings, renderConnections } from "./connectionsTesting";
 import { pathProblem, queryKeysOf, queryKeysProblem, waitsForRequests } from "./requestRules";
 import type { Connection } from "./data";
 
@@ -22,12 +23,11 @@ const ITEMS = { method: "GET", path: "/v1/items", query_keys: ["limit", "page"] 
 const patches = (fake: FakeApi) => fake.requests.filter((r) => r.method === "PATCH").map((r) => r.body);
 
 async function openSettings(fake: FakeApi, name: string) {
-  await renderSignedIn(fake, () => <Connections path="/connections/services" />);
+  await renderConnections(fake);
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("button", { name: `Settings for ${name}` }));
-  const dialog = await screen.findByRole("dialog");
-  await within(dialog).findByRole("heading", { name: "Where its key may be sent" });
-  return { user, dialog: within(dialog) };
+  const page = await followSettings(user, name);
+  await page.findByRole("heading", { name: "Where its key may be sent" });
+  return { user, dialog: page };
 }
 
 afterEach(async () => {
@@ -200,10 +200,10 @@ test("a person who may not manage a connection sees none of its requests", async
   const mine = fake.connections.plant({ name: "Mine", kind: "http_api_key", limits: [ITEMS] });
   const shared = fake.connections.plant({ name: "Shared", kind: "http_api_key", limits: [ITEMS], created_by: "usr_2", share: "read" });
   // The same page does show them to the person who may.
-  const view = await renderSignedIn(fake, () => <ConnectionDetail connectionId={mine.id} onClose={() => {}} onRemoved={() => {}} />);
+  const view = await renderSignedIn(fake, () => <ConnectionPage connectionId={mine.id} />);
   expect(await screen.findByText("GET /v1/items")).toBeVisible();
   view.unmount();
-  await renderSignedIn(fake, () => <ConnectionDetail connectionId={shared.id} onClose={() => {}} onRemoved={() => {}} />);
+  await renderSignedIn(fake, () => <ConnectionPage connectionId={shared.id} />);
   expect(await screen.findByRole("heading", { name: "Shared" })).toBeVisible();
   expect(screen.queryByText("GET /v1/items")).toBeNull();
   expect(screen.queryByRole("heading", { name: "What it may be used for" })).toBeNull();
@@ -241,10 +241,10 @@ test("one left without requests is named in the notice and on its row, until it 
   fake.connections.plant({ name: "Inbox", kind: "gmail", status: "ok" });
   fake.connections.plant({ name: "Imported", kind: "http_bearer", status: "ok", allows_imported_operations: true });
   fake.connections.plant({ name: "Empty", kind: "http_api_key", status: "needs_attention" });
-  await renderSignedIn(fake, () => <Connections path="/connections/services" />);
+  await renderConnections(fake);
   const badge = "No requests allowed yet";
-  expect(within(await screen.findByRole("row", { name: /Empty/ })).getByText(badge)).toBeVisible();
-  for (const name of [/Limited/, /Inbox/, /Imported/]) expect(within(screen.getByRole("row", { name })).queryByText(badge)).toBeNull();
+  expect(within(await findRow(/Empty/)).getByText(badge)).toBeVisible();
+  for (const name of [/Limited/, /Inbox/, /Imported/]) expect(within(getRow(name)).queryByText(badge)).toBeNull();
 
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Reconnect Empty" }));
@@ -254,11 +254,12 @@ test("one left without requests is named in the notice and on its row, until it 
   await user.click(await screen.findByRole("button", { name: "Done" }));
   expect(await screen.findByText("Empty is saved, but no workflow step or agent can use it yet. Open its settings and add the requests it may make.")).toBeVisible();
 
-  await user.click(screen.getByRole("button", { name: "Settings for Empty" }));
-  await user.type(await screen.findByLabelText("Path"), "/get");
-  await user.click(screen.getByRole("button", { name: "Save the requests" }));
-  await screen.findByText("The requests Empty may make are saved.");
-  await user.keyboard("{Escape}");
+  const page = await followSettings(user, "Empty");
+  await user.type(await page.findByLabelText("Path"), "/get");
+  await user.click(page.getByRole("button", { name: "Save the requests" }));
+  await page.findByText("The requests Empty may make are saved.");
+  await user.click(page.getByRole("link", { name: "All connections" }));
+  await findRow(/Empty/);
   await waitFor(() => expect(screen.queryByText(badge)).toBeNull());
 });
 
@@ -266,9 +267,11 @@ test("a row's buttons say what they do, not the connection's name: that is the r
   const fake = new FakeApi();
   const name = "The billing system of the northern region, production, read only";
   fake.connections.plant({ name, kind: "http_api_key", status: "needs_attention" });
+  fake.connections.plant({ name: `${name}, staging`, kind: "http_api_key", status: "ok" });
   await renderSignedIn(fake, () => <Connections path="/connections/services" />);
-  expect(await screen.findByRole("button", { name: `Settings for ${name}` })).toHaveTextContent(/^Settings$/);
-  expect(screen.getByRole("button", { name: `Reconnect ${name}` })).toHaveTextContent(/^Reconnect$/);
+  // A row that needs attention has Reconnect as its action; any other row, its Settings.
+  expect(await screen.findByRole("button", { name: `Reconnect ${name}` })).toHaveTextContent(/^Reconnect$/);
+  expect(screen.getByRole("link", { name: `Settings for ${name}, staging` })).toHaveTextContent(/^Settings$/);
 });
 
 test("a row the person may not change says nothing of its requests", async () => {
@@ -277,8 +280,8 @@ test("a row the person may not change says nothing of its requests", async () =>
   fake.connections.plant({ name: "Mine", kind: "http_api_key" });
   fake.connections.plant({ name: "Shared", kind: "http_api_key", created_by: "usr_2", share: "read" });
   await renderSignedIn(fake, () => <Connections path="/connections/services" />);
-  expect(within(await screen.findByRole("row", { name: /Mine/ })).getByText("No requests allowed yet")).toBeVisible();
-  expect(within(screen.getByRole("row", { name: /Shared/ })).queryByText("No requests allowed yet")).toBeNull();
+  expect(within(await findRow(/Mine/)).getByText("No requests allowed yet")).toBeVisible();
+  expect(within(getRow(/Shared/)).queryByText("No requests allowed yet")).toBeNull();
 });
 
 test("the block is in Spanish for a person who reads Spanish", async () => {
@@ -286,7 +289,7 @@ test("the block is in Spanish for a person who reads Spanish", async () => {
   fake.me.language = "es";
   const { id } = fake.connections.plant({ name: "Facturas", kind: "http_api_key" });
   await i18n.changeLanguage("es");
-  await renderSignedIn(fake, () => <ConnectionDetail connectionId={id} onClose={() => {}} onRemoved={() => {}} />);
+  await renderSignedIn(fake, () => <ConnectionPage connectionId={id} />);
   expect(await screen.findByRole("heading", { name: "Para qué se puede usar" })).toBeVisible();
   expect(screen.getByText(words.es.connection_limits.empty)).toBeVisible();
 });

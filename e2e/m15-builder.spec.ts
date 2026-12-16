@@ -2,116 +2,161 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * The agent builder's split view (Phase 3 Task 8c, oaf-ui#20) in a real browser, against `FakeApi`
- * through the development harness. The fake's assistant creates the agent and writes its
- * instructions; an inbox agent in a workspace with no Gmail connection pauses for one through a
- * pending action, then it asks for a test run and for publish, each approved by the person.
- * `window.__oafAgentAssistantCalls()` is every API call its run made.
+ * The agent builder (Phase 3 Task 8c, oaf-ui#20; redesign slice C4b) in a real browser, against
+ * `FakeApi` through the development harness: a canvas page with the draft's diagram and ONE right panel
+ * (Assistant · Edit · Steps · History) whose head is the page header; Steps and History are tabs, never
+ * modals (decision 20, oaf-ui#101). A build starts in the New agent modal. The fake's
+ * assistant creates the agent and writes its instructions; an inbox agent in a workspace with no Gmail
+ * connection pauses for one through a pending action, then it asks for a test run and for publish, each
+ * approved by the person on a card in the conversation. `window.__oafAgentAssistantCalls()` is every
+ * API call its run made.
  */
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { AXE_SWEEP_BUDGET_MS, axe, inTheme, settled } from "./helpers";
+import { assistantCalls as calls, builderChat, builderPanel, newAgentModal, startAgentBuild, visitNewAgent } from "./builder-helpers";
 
-const HARNESS = "/ds-gallery.html";
 const PLAIN = "Answer questions about our refund policy.";
 const INBOX = "Sort the support inbox by urgency.";
 
-async function visit(page: Page, query = "theme=light") {
-  await page.goto(`${HARNESS}?screens&assistant=ready&onboarded&agent_builder&${query}&at=${encodeURIComponent("/agents/build")}`);
-  await expect(page.locator("#main")).toBeVisible();
-}
-
-const main = (page: Page) => page.locator("#main");
-const pane = (page: Page, name: "chat" | "log" | "main") => main(page).locator(`[data-pane="${name}"]`);
-const calls = (page: Page) => page.evaluate(() => (window as unknown as { __oafAgentAssistantCalls(): { tool: string; operation: string; path: string }[] }).__oafAgentAssistantCalls());
+const visit = visitNewAgent;
+const build = startAgentBuild;
+const canvas = (page: Page) => page.getByTestId("builder-canvas");
+const panel = builderPanel;
+const chat = builderChat;
+const card = (page: Page) => panel(page).getByTestId("approval-card");
+/** The Steps tab: the step history, beside the diagram (it was a modal; oaf-ui#101). */
+const steps = (page: Page) => panel(page).getByRole("tabpanel", { name: "Steps" });
 /**
  * Every call the log accounts for, in order: a line of consecutive repeated calls stands for each.
  * Held to the **paths** the run called, because no event on its stream names the operation (oaf-ui#57).
  */
 const shownPaths = (lines: Locator) => lines.evaluateAll((els) => els.flatMap((el) => ((el as HTMLElement).dataset.paths ?? "").split(" ").filter(Boolean)));
 
-async function build(page: Page, sentence: string) {
-  await main(page).getByLabel("What should the agent do?").fill(sentence);
-  await main(page).getByRole("button", { name: "Start building" }).click();
-  await expect(main(page).getByTestId("split-panes")).toBeVisible();
+/** Says yes to a request: the card's Approve, in one step (decision 8, oaf-ui#128); no confirm dialog. */
+async function approve(page: Page, on: Locator) {
+  const id = await on.getAttribute("data-action");
+  await on.getByRole("button", { name: "Approve" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // That card goes; the next request (publish, after the test) may take its place.
+  await expect(page.locator(`[data-action="${id}"]`)).toHaveCount(0);
 }
 
-async function approve(page: Page, card: Locator) {
-  await card.getByRole("button", { name: "Approve" }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Approve" }).click();
-  await expect(dialog).toHaveCount(0);
+/** Says no to a request: the card's Reject, the same way. */
+async function reject(page: Page, on: Locator) {
+  const id = await on.getAttribute("data-action");
+  await on.getByRole("button", { name: "Reject" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(`[data-action="${id}"]`)).toHaveCount(0);
 }
 
-/** Says no to a request: the card's Reject, then the dialog's. */
-async function reject(page: Page, card: Locator) {
-  await card.getByRole("button", { name: "Reject" }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Reject" }).click();
-  await expect(dialog).toHaveCount(0);
+/**
+ * A turn the person asked for, and its run failing before it answers (with `code`): the page is loaded
+ * with a slow assistant (`turn_ms`), so the message is still owed when the run fails.
+ */
+async function failMidTurn(page: Page, code: string) {
+  await reject(page, card(page));
+  await expect(canvas(page)).toHaveAttribute("data-busy", "no", { timeout: 15_000 });
+  await chat(page).getByLabel("Message the assistant").fill("Make it more formal.");
+  await chat(page).getByRole("button", { name: "Send" }).click();
+  await expect(canvas(page)).toHaveAttribute("data-busy", "working");
+  await page.evaluate((failure) => (window as unknown as { __oafAssistantRunFails(code: string): void }).__oafAssistantRunFails(failure), code);
+  await expect(panel(page).getByTestId("assistant-stopped")).toBeVisible({ timeout: 15_000 });
 }
 
-test("split_view_three_panes_animate_and_respect_reduced_motion", async ({ page }) => {
+async function openSteps(page: Page) {
+  await panel(page).getByTestId("builder-last-step").click();
+  await expect(panel(page).getByRole("tab", { name: "Steps" })).toHaveAttribute("aria-selected", "true");
+  await expect(steps(page)).toBeVisible();
+}
+
+test("/agents/build opens the New agent modal, which starts the builder on the canvas", async ({ page }) => {
   await visit(page);
+  await expect(page).toHaveURL(/\/agents(\?|$)/);
   await build(page, PLAIN);
-  for (const name of ["chat", "log", "main"] as const) await expect(pane(page, name)).toBeVisible();
-  await expect(main(page).getByRole("region", { name: "Conversation with the assistant" }).first()).toBeVisible();
-  await expect(main(page).getByRole("region", { name: "The agent" })).toBeVisible();
-  const animation = (name: string) => pane(page, name as "chat").evaluate((el) => getComputedStyle(el).animationName);
-  expect(await animation("main")).not.toBe("none");
-
-  // test_animation_off_under_prefers_reduced_motion
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await visit(page);
-  await build(page, PLAIN);
-  for (const name of ["chat", "log", "main"]) expect(await animation(name)).toBe("none");
+  await expect(page).toHaveURL(/\/agents\/build\/asc_/);
+  await expect(newAgentModal(page)).toHaveCount(0);
+  // The panel's head is the page header: the agent's name as the h1 once the assistant has named it.
+  await expect(panel(page).getByRole("heading", { level: 1 })).toContainText("Refund answers");
+  await expect(panel(page).getByRole("tab", { name: "Assistant" })).toHaveAttribute("aria-selected", "true");
+  await expect(panel(page).getByRole("tab", { name: "Edit" })).toBeVisible();
+  // The diagram fills the canvas, read from the draft the assistant wrote.
+  await expect(canvas(page).getByRole("region", { name: /diagram/i })).toBeVisible();
+  await expect(chat(page)).toContainText(PLAIN);
 });
 
 test("every_log_line_maps_to_one_api_call", async ({ page }) => {
   await visit(page);
   await build(page, PLAIN);
-  const lines = pane(page, "log").getByTestId("builder-log-line");
+  await expect(card(page)).toBeVisible();
+  await openSteps(page);
+  const lines = steps(page).getByTestId("builder-log-line");
   await expect.poll(async () => (await shownPaths(lines)).length === (await calls(page)).length && (await lines.count()) > 0).toBe(true);
-  const shown = await shownPaths(lines);
-  expect(shown).toEqual((await calls(page)).map((c) => c.path));
+  expect(await shownPaths(lines)).toEqual((await calls(page)).map((c) => c.path));
 });
 
 test("approval_card_shows_platform_diff_and_publishes_once", async ({ page }) => {
   await visit(page);
   await build(page, PLAIN);
-  // The test request first; nothing runs until the person says so.
-  let card = pane(page, "main").getByTestId("approval-card");
-  await expect(card).toContainText("Test Answer questions about our refund policy");
+  // The test request first, in the conversation; nothing runs until the person says so.
+  await expect(card(page)).toContainText(/Test Build an agent called/);
+  await expect(chat(page).getByTestId("approval-card")).toBeVisible();
+  // Needs you, in the head and on the ribbon; Publish steps aside so Approve is the one primary.
+  await expect(panel(page).getByTestId("needs-you")).toHaveText("Needs you");
+  await expect(panel(page).getByTestId("builder-publish")).toHaveCount(0);
   expect((await calls(page)).map((c) => c.operation)).not.toContain("startAgentTestRun");
-  await approve(page, card);
+  await approve(page, card(page));
   await expect.poll(async () => (await calls(page)).map((c) => c.operation)).toContain("startAgentTestRun");
 
-  const published = pane(page, "main").locator("dt", { hasText: "Published version" }).locator("xpath=following-sibling::dd[1]");
-  await expect(published).toHaveText("Not published");
-
   // Then publish, with the diff exactly as the service rendered it.
-  card = pane(page, "main").getByTestId("approval-card");
-  await expect(card).toContainText("Publish");
-  await expect(card.getByTestId("approval-diff")).toContainText("Now: You help with this: Answer questions about our refund policy.");
-  await expect(card.getByTestId("approval-diff")).not.toContainText("->");
+  await expect(card(page)).toContainText("Publish");
+  await expect(card(page).getByTestId("approval-diff")).toContainText("Now: You help with this: Build an agent called");
+  await expect(card(page).getByTestId("approval-diff")).not.toContainText("->");
+  // Its latest test run in words: how long ago, its status and a link; no raw id or ISO date (oaf-ui#141).
+  const latest = card(page).getByTestId("approval-latest-test");
+  // The fake keeps its own clock, so how long ago varies; it is words, never the ISO text.
+  await expect(latest).toContainText(/Latest test run, ended [^:]+:/);
+  await expect(latest).toContainText("Done");
+  await expect(latest.getByRole("link", { name: "Open the test run" })).toHaveAttribute("href", /^\/runs\/run_test/);
+  // The card's own lines; the service's text stays as it was behind "Show details".
+  for (const line of await card(page).locator(":scope > p").allTextContents()) expect(line).not.toMatch(/run_test|\d{4}-\d{2}-\d{2}T/);
   expect((await calls(page)).map((c) => c.operation)).not.toContain("publishAgent");
-  await approve(page, card);
+  await approve(page, card(page));
   await expect.poll(async () => (await calls(page)).filter((c) => c.operation === "publishAgent").length).toBe(1);
-  await expect(pane(page, "main").getByTestId("approval-card")).toHaveCount(0);
-  await expect(pane(page, "main").getByRole("navigation", { name: "Next steps" })).toBeVisible();
-  // The panel says so by itself, with no reload (OpenAgenticFramework#54).
-  await expect(published).toHaveText("1");
+  await expect(card(page)).toHaveCount(0);
+  await expect(panel(page).getByTestId("needs-you")).toHaveCount(0);
+  await expect(panel(page).getByText("Published v1")).toBeVisible();
+  // The last step: Try it (the agent's chat), Keep building; no Publish (nothing new) and never Run.
+  const next = panel(page).getByTestId("builder-next-steps");
+  await expect(next).toBeVisible();
+  await expect(next.getByRole("link", { name: "Try it" })).toHaveAttribute("href", /\/agents\/agt_[^?]+\?tab=chat$/);
+  await expect(next.getByRole("button", { name: "Publish" })).toHaveCount(0);
+  await expect(next.getByText(/Run/)).toHaveCount(0);
+  await expect(panel(page).getByTestId("builder-publish")).toHaveCount(0);
   // Published once: no second publish call however long the view stays open.
   await page.waitForTimeout(1500);
   expect((await calls(page)).filter((c) => c.operation === "publishAgent")).toHaveLength(1);
 });
 
+test("Publish in the head asks the assistant, so publishing waits for its approval card", async ({ page }) => {
+  await visit(page);
+  await build(page, PLAIN);
+  // Say no to the test: nothing waits, and Publish is the head's one primary.
+  await reject(page, card(page));
+  const publish = panel(page).getByTestId("builder-publish");
+  await expect(publish).toBeEnabled({ timeout: 10_000 });
+  await publish.click();
+  // The page never publishes itself: the request goes to the assistant, as the person's own message.
+  await expect(chat(page).locator('li[data-role="user"]').last()).toContainText("Please publish this agent.");
+  expect((await calls(page)).map((c) => c.operation)).not.toContain("publishAgent");
+});
+
 test("missing_connection_pauses_and_shows_inline_setup", async ({ page }) => {
   await visit(page);
-  await build(page, INBOX);
-  const setup = pane(page, "main").getByTestId("inline-connection-setup");
+  await build(page, INBOX, "Inbox sorter");
+  const setup = panel(page).getByTestId("inline-connection-setup");
   await expect(setup).toContainText("Connect an account");
-  // Paused: the profile and any other request wait behind the connection.
-  await expect(pane(page, "main").getByRole("heading", { name: "Connect Gmail" })).toBeVisible();
+  // Paused: any other request waits behind the connection.
+  await expect(panel(page).getByRole("heading", { name: "Connect Gmail" })).toBeVisible();
   expect((await calls(page)).map((c) => c.operation)).not.toContain("startAgentTestRun");
 
   // The fake provider's consent page is an https address (the screen opens nothing else); answer it
@@ -126,88 +171,158 @@ test("missing_connection_pauses_and_shows_inline_setup", async ({ page }) => {
   await setup.getByRole("button", { name: "Done" }).click();
 
   // Connecting it was the answer: no second card, and the assistant goes on to the test request.
-  await expect(pane(page, "main").getByTestId("inline-connection-setup")).toHaveCount(0);
-  await expect(pane(page, "main").getByTestId("approval-card")).toContainText("Test Sort the support inbox by urgency");
+  await expect(panel(page).getByTestId("inline-connection-setup")).toHaveCount(0);
+  await expect(card(page)).toContainText("Test Build an agent called");
   expect((await calls(page)).map((c) => c.tool)).toContain("agents.add_tool");
 });
 
-test("hand_edit_visible_to_assistant_next_turn", async ({ page }) => {
+test("hand_edit_visible_to_assistant_next_turn: Edit by hand is the agent page, and the assistant reads it", async ({ page }) => {
   await visit(page);
   await build(page, PLAIN);
-  const profile = pane(page, "main");
-  // The agent's panel is held while a request waits (#624): say no to the test first.
-  await reject(page, profile.getByTestId("approval-card"));
-  await expect(profile.getByTestId("busy-panel")).toHaveAttribute("data-busy", "no");
-  const edit = profile.getByRole("button", { name: "Edit" });
-  if (await edit.isVisible()) await edit.click();
-  await profile.getByLabel("Instructions").fill("Only answer in one sentence.");
-  await profile.getByRole("button", { name: "Save changes" }).click();
-  await expect(profile.getByRole("button", { name: "Save changes" })).toBeDisabled();
+  await reject(page, card(page));
+  const builder = new URL(page.url()).pathname;
+  // ⋯ Edit by hand: the agent page, on Edit.
+  await panel(page).getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Edit by hand" }).click();
+  await expect(page).toHaveURL(/\/agents\/agt_[^/?]+\?tab=edit$/);
+  const agentPanel = page.getByRole("region", { name: "Agent panel" });
+  // The agent page saves on its own (slice C3b): the change is written on leaving the field.
+  await agentPanel.getByLabel("Instructions").fill("Only answer in one sentence.");
+  await agentPanel.getByLabel("Instructions").blur();
+  await expect(agentPanel.getByTestId("save-state")).toHaveText("All changes saved", { timeout: 10_000 });
 
-  const chat = pane(page, "chat");
-  await chat.getByLabel("Message the assistant").fill("What are the instructions now?");
-  await chat.getByRole("button", { name: "Send" }).click();
-  await expect(chat).toContainText("The agent's instructions are now: Only answer in one sentence.");
+  // Back in the builder, the next turn reads the agent first and sees the hand edit.
+  await page.evaluate((to) => {
+    window.history.pushState(null, "", to);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }, builder);
+  await chat(page).getByLabel("Message the assistant").fill("What are the instructions now?");
+  await chat(page).getByRole("button", { name: "Send" }).click();
+  await expect(chat(page)).toContainText("The agent's instructions are now: Only answer in one sentence.");
   expect((await calls(page)).map((c) => c.operation)).toContain("getAgent");
 });
 
 test("the chat stays usable after the build: make it more formal", async ({ page }) => {
   await visit(page);
   await build(page, PLAIN);
-  const chat = pane(page, "chat");
-  await expect(pane(page, "main").getByTestId("approval-card")).toBeVisible();
-  await chat.getByLabel("Message the assistant").fill("Make it more formal.");
-  await chat.getByRole("button", { name: "Send" }).click();
-  await expect(chat).toContainText("Done: it now writes formally.");
-  await expect(pane(page, "main").getByLabel("Guidelines")).toHaveValue("Write formally.");
+  await expect(card(page)).toBeVisible();
+  await chat(page).getByLabel("Message the assistant").fill("Make it more formal.");
+  await chat(page).getByRole("button", { name: "Send" }).click();
+  await expect(chat(page)).toContainText("Done: it now writes formally.");
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __oafBuiltAgent(): { guidelines: string | null } }).__oafBuiltAgent().guidelines))
+    .toBe("Write formally.");
 });
 
-test("an Approve held across a read of the open requests is one press, and one answer (oaf-ui#121)", async ({ page }) => {
+test("an Approve held across a read of the open requests is one press, and one answer, on the card (oaf-ui#121, #128)", async ({ page }) => {
   await visit(page);
   await build(page, PLAIN);
-  const card = pane(page, "main").getByTestId("approval-card").first();
-  await expect(card).toBeVisible();
-  const action = await card.getAttribute("data-action");
+  const first = card(page).first();
+  await expect(first).toBeVisible();
+  const action = await first.getAttribute("data-action");
   const pendingRequests = () => page.evaluate(() => (window as unknown as { __oafPendingRequests(): { reads: number; answers: string[] } }).__oafPendingRequests());
 
   // Down on the card's Approve, a read of the open requests (the card drawn again from it), then up.
-  const approve = card.getByRole("button", { name: "Approve", exact: true });
-  await approve.hover();
+  const approveButton = first.getByRole("button", { name: "Approve", exact: true });
+  await approveButton.hover();
   const before = (await pendingRequests()).reads;
   await page.mouse.down();
   await expect.poll(async () => (await pendingRequests()).reads, { timeout: 10_000 }).toBeGreaterThan(before);
   await page.mouse.up();
-  // One press opens the answer dialog. No answer is sent until the dialog's own Approve.
-  const dialog = page.getByRole("dialog", { name: "Approve this?" });
-  await expect(dialog).toBeVisible();
-  expect((await pendingRequests()).answers).toEqual([]);
-
-  // With the dialog open the card behind it is hidden from the accessibility tree, so the same
-  // role query a script would use names the dialog's Approve, and only it.
-  await expect(page.getByRole("button", { name: "Approve", exact: true })).toHaveCount(1);
-  await dialog.getByRole("button", { name: "Approve", exact: true }).click();
-  await expect(dialog).toHaveCount(0);
-  await expect(pane(page, "main").locator(`[data-action="${action}"]`)).toHaveCount(0);
+  // One press answers on the card (decision 8): no confirm dialog, and the card goes.
+  await expect(panel(page).locator(`[data-action="${action}"]`)).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   expect((await pendingRequests()).answers).toEqual([`/v1/pending-actions/${action}/approve`]);
 });
 
-test("keyboard walk: start page to the split view", async ({ page }) => {
+test("keyboard walk: the card's Approve, the tabs by their shortcuts, and the panel closed and reopened", async ({ page }) => {
   await visit(page);
-  const describe = main(page).getByLabel("What should the agent do?");
-  await main(page).getByRole("combobox", { name: "Specialisation" }).focus();
-  await page.keyboard.press("Tab");
-  await expect(describe).toBeFocused();
-  await page.keyboard.type(PLAIN);
-  await page.keyboard.press("Tab");
-  await expect(main(page).getByRole("button", { name: "Start building" })).toBeFocused();
+  await build(page, PLAIN);
+  const approveButton = card(page).getByRole("button", { name: "Approve" });
+  await approveButton.focus();
+  await expect(approveButton).toBeFocused();
+  // The folded comment opens from the keyboard, on the card: nothing here is a dialog (decision 8).
+  await card(page).getByText("Why it asks, and add a comment").focus();
   await page.keyboard.press("Enter");
-  await expect(main(page).getByTestId("split-panes")).toBeVisible();
-  const card = pane(page, "main").getByTestId("approval-card");
-  await card.getByRole("button", { name: "Approve" }).focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await page.keyboard.press("Escape");
+  await expect(card(page).getByLabel("Comment (optional)")).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // Alt+Shift+E and Alt+Shift+A move between the tabs, from anywhere but a text field.
+  await panel(page).getByRole("tab", { name: "Assistant" }).focus();
+  await page.keyboard.press("Alt+Shift+KeyE");
+  await expect(panel(page).getByRole("tab", { name: "Edit" })).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Alt+Shift+KeyA");
+  await expect(panel(page).getByRole("tab", { name: "Assistant" })).toHaveAttribute("aria-selected", "true");
+
+  // Esc closes the panel; its ribbon says a request waits, and reopens it.
+  await panel(page).getByRole("tab", { name: "Assistant" }).focus();
+  await page.keyboard.press("Escape");
+  const ribbon = page.getByRole("button", { name: /^Assistant \(A request is waiting for your approval\)$/ });
+  await expect(ribbon).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(panel(page)).toHaveAttribute("data-state", "open");
+});
+
+test("a node of the diagram opens Edit on itself, with the way to change it by hand", async ({ page }) => {
+  await visit(page);
+  await build(page, PLAIN);
+  await canvas(page).getByRole("region", { name: /diagram/i }).getByRole("button").first().click();
+  await expect(panel(page).getByRole("tab", { name: "Edit" })).toHaveAttribute("aria-selected", "true");
+  const details = panel(page).getByTestId("node-details");
+  await expect(details).toBeVisible();
+  await expect(details.getByRole("link", { name: "Change this by hand" })).toHaveAttribute("href", /\/agents\/agt_[^?]+\?tab=edit$/);
+});
+
+test("History lists this agent's conversations with the assistant and opens one", async ({ page }) => {
+  await visit(page, "theme=light&turn_ms=2500");
+  await build(page, PLAIN);
+  const first = new URL(page.url()).pathname;
+  // A failed run, then going on from the box: a second conversation about the same agent.
+  await failMidTurn(page, "platform.unavailable");
+  await chat(page).getByLabel("Message the assistant").fill("Make it answer in Spanish too.");
+  await chat(page).getByRole("button", { name: "Send" }).click();
+  await expect.poll(() => new URL(page.url()).pathname).not.toBe(first);
+
+  // History is a tab of the panel (oaf-ui#101), beside the diagram; no modal.
+  await panel(page).getByRole("tab", { name: "History" }).click();
+  const history = panel(page).getByRole("tabpanel", { name: "History" });
+  await expect(history.getByTestId("builder-history-row")).toHaveCount(2);
+  await expect(history.getByText("This conversation")).toBeVisible();
+  await expect(history.getByText(/^Build · Ended$/)).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(canvas(page).getByRole("region", { name: /diagram/i })).toBeVisible();
+  await settled(page);
+  expect(await axe(page)).toEqual([]);
+  await history.getByRole("link", { name: /^Open the conversation of / }).click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe(first);
+  // Another conversation is another page: it opens on Assistant.
+  await expect(panel(page).getByRole("tab", { name: "Assistant" })).toHaveAttribute("aria-selected", "true");
+  // The earlier one, read-only now: what it said, why it stopped, and the box that goes on elsewhere.
+  await expect(chat(page)).toContainText(PLAIN);
+  await expect(panel(page).getByTestId("assistant-stopped")).toBeVisible();
+  await expect(chat(page).getByLabel("Message the assistant")).toBeEditable();
+});
+
+test("a failed run leaves the box and a Try again for the last message (OpenAgenticFramework#53)", async ({ page }) => {
+  await visit(page, "theme=light&turn_ms=2500");
+  await build(page, PLAIN);
+  const first = new URL(page.url()).pathname;
+  // A code the UI does not know, as the issue saw it.
+  await failMidTurn(page, "box.unlisted_code");
+  const stopped = panel(page).getByTestId("assistant-stopped");
+  await expect(stopped).toContainText("The assistant stopped before it could finish.");
+  await expect(stopped.getByRole("button", { name: "Try again" })).toBeVisible();
+  const box = chat(page).getByLabel("Message the assistant");
+  await expect(box).toBeEditable();
+  await settled(page);
+  expect(await axe(page, "#main")).toEqual([]);
+
+  // Try again: a new conversation about the same agent, the last message sent in it, and the page there.
+  await stopped.getByRole("button", { name: "Try again" }).click();
+  await expect.poll(() => new URL(page.url()).pathname).not.toBe(first);
+  await expect(page).toHaveURL(/\/agents\/build\/asc_/);
+  await expect(chat(page).locator('li[data-role="user"]').first()).toContainText("Make it more formal.");
+  await expect(panel(page).getByRole("heading", { level: 1 })).toContainText("Refund answers");
 });
 
 for (const theme of ["light", "dark"] as const) {
@@ -215,248 +330,207 @@ for (const theme of ["light", "dark"] as const) {
     test.setTimeout(AXE_SWEEP_BUDGET_MS);
     await visit(page, `theme=${theme}`);
     await inTheme(page, theme);
-    await settled(page);
-    expect(await axe(page), `${theme} start`).toEqual([]);
-    await build(page, INBOX);
-    await expect(pane(page, "main").getByTestId("inline-connection-setup")).toBeVisible();
+    await build(page, INBOX, "Inbox sorter");
+    await expect(panel(page).getByTestId("inline-connection-setup")).toBeVisible();
     await settled(page);
     expect(await axe(page), `${theme} paused for a connection`).toEqual([]);
-    await pane(page, "main").getByRole("button", { name: "I already connected it" }).click();
-    await expect(pane(page, "main").getByTestId("connection-not-connected")).toBeVisible();
+    await panel(page).getByRole("button", { name: "I already connected it" }).click();
+    await expect(panel(page).getByTestId("connection-not-connected")).toBeVisible();
     await settled(page);
     expect(await axe(page), `${theme} connection request refused`).toEqual([]);
+
+    // A request on its card, then the build done, then the Steps, History and Edit tabs.
+    await visit(page, `theme=${theme}`);
+    await inTheme(page, theme);
+    await build(page, PLAIN);
+    await expect(card(page)).toBeVisible();
+    await settled(page);
+    expect(await axe(page), `${theme} needs you`).toEqual([]);
+    await approve(page, card(page));
+    await expect(card(page)).toContainText("Publish");
+    await approve(page, card(page));
+    await expect(panel(page).getByTestId("builder-next-steps")).toBeVisible();
+    await settled(page);
+    expect(await axe(page), `${theme} done`).toEqual([]);
+    await openSteps(page);
+    await settled(page);
+    expect(await axe(page), `${theme} steps tab`).toEqual([]);
+    await panel(page).getByRole("tab", { name: "History" }).click();
+    await expect(panel(page).getByRole("tabpanel", { name: "History" }).getByTestId("builder-history-row").first()).toBeVisible();
+    await settled(page);
+    expect(await axe(page), `${theme} history tab`).toEqual([]);
+    await panel(page).getByRole("tab", { name: "Edit" }).click();
+    await settled(page);
+    expect(await axe(page), `${theme} edit tab`).toEqual([]);
   });
 }
 
-// ---- OpenAgenticFramework#600: the chat holds the conversation, the log holds the steps ---------
+// ---- OpenAgenticFramework#600: the chat holds the conversation, the step history holds the steps ----
 
 test("a tool-using turn reads as the message, one steps line and the reply, with no step in the chat", async ({ page }) => {
   await visit(page);
   await build(page, PLAIN);
-  const chat = pane(page, "chat");
-  await expect(chat.getByText(/^I built "/)).toBeVisible();
-  const entries = chat.locator("ol > li");
+  await expect(chat(page).getByText(/^I built "/)).toBeVisible();
+  const entries = chat(page).locator("ol > li");
   await expect(entries).toHaveCount(3);
   await expect(entries.nth(0)).toContainText(PLAIN);
   await expect(entries.nth(1)).toHaveAttribute("data-testid", "assistant-steps");
   await expect(entries.nth(2)).toContainText(/I built "/);
-  await expect(chat.getByTestId("assistant-tool-call")).toHaveCount(0);
-  await expect(chat.getByText(/Took a step/)).toHaveCount(0);
+  await expect(chat(page).getByTestId("assistant-tool-call")).toHaveCount(0);
+  await expect(chat(page).getByText(/Took a step/)).toHaveCount(0);
   const n = (await calls(page)).length;
   await expect(entries.nth(1)).toContainText(`${n} steps`);
 
-  // "Show" brings the log into view and puts focus on it.
+  // "Show" opens the Steps tab, where every step is, its heading focused.
   await entries.nth(1).getByRole("button", { name: `Show the ${n} steps in the log` }).click();
-  await expect(pane(page, "log").getByRole("heading", { name: "What the assistant did" })).toBeFocused();
+  await expect(steps(page).getByRole("heading", { name: "What the assistant did" })).toBeFocused();
 });
 
 test("an approval is a line saying what was approved, never a 'You' message holding JSON", async ({ page }) => {
   await visit(page);
   await build(page, PLAIN);
-  await approve(page, pane(page, "main").getByTestId("approval-card"));
-  const chat = pane(page, "chat");
-  await expect(chat.getByTestId("assistant-approval")).toHaveText(/^You approved: Test Answer questions about our refund policy/);
-  await expect(chat.getByText(/approved_action_id/)).toHaveCount(0);
-  await expect(chat.locator('li[data-role="user"]')).toHaveCount(1);
+  await approve(page, card(page));
+  await expect(chat(page).getByTestId("assistant-approval")).toHaveText(/^You approved: Test Build an agent called/);
+  await expect(chat(page).getByText(/approved_action_id/)).toHaveCount(0);
+  await expect(chat(page).locator('li[data-role="user"]')).toHaveCount(1);
 });
 
 test("no tool id appears anywhere in the builder, and repeated steps are one log line", async ({ page }) => {
   await visit(page);
   await build(page, PLAIN);
-  await approve(page, pane(page, "main").getByTestId("approval-card"));
-  await expect(pane(page, "chat").getByText(/^The test passed\./)).toBeVisible();
+  await approve(page, card(page));
+  await expect(chat(page).getByText(/^The test passed\./)).toBeVisible();
   const shown = await page.locator("#main").innerText();
   for (const tool of new Set((await calls(page)).map((c) => c.tool))) expect(shown, tool).not.toContain(tool);
 
   // The fake's run reads the agent on each later message: three in a row are one "×3" line.
-  const chat = pane(page, "chat");
+  await reject(page, card(page));
   for (let i = 0; i < 3; i++) {
-    await chat.getByLabel("Message the assistant").fill(`What are the instructions now? (${i + 1})`);
-    await chat.getByRole("button", { name: "Send" }).click();
-    await expect(chat.locator('li[data-role="user"]')).toHaveCount(i + 2);
-    await expect(chat.getByText("The agent's instructions are now:", { exact: false })).toHaveCount(i + 1);
+    await chat(page).getByLabel("Message the assistant").fill(`What are the instructions now? (${i + 1})`);
+    await chat(page).getByRole("button", { name: "Send" }).click();
+    await expect(chat(page).locator('li[data-role="user"]')).toHaveCount(i + 2);
+    await expect(chat(page).getByText("The agent's instructions are now:", { exact: false })).toHaveCount(i + 1);
   }
-  await expect(pane(page, "log").getByTestId("builder-log-line").last().locator("span").first()).toHaveText("Read the agent again ×3");
+  await openSteps(page);
+  await expect(steps(page).getByTestId("builder-log-line").last().locator("span").first()).toHaveText("Read the agent again ×3");
+  const inSteps = await steps(page).innerText();
+  for (const tool of new Set((await calls(page)).map((c) => c.tool))) expect(inSteps, tool).not.toContain(tool);
 });
 
-test("the builder with its new chat lines is axe-clean", async ({ page }) => {
-  await visit(page);
-  await build(page, PLAIN);
-  await approve(page, pane(page, "main").getByTestId("approval-card"));
-  await expect(pane(page, "chat").getByTestId("assistant-approval")).toBeVisible();
-  await settled(page);
-  expect(await axe(page, "#main")).toEqual([]);
-});
-
-// ---- OpenAgenticFramework#600, second Done-when: fixed-height panels that scroll on their own ----
+// ---- OpenAgenticFramework#600, second Done-when: the page keeps its height, the chat scrolls ----
 
 const flood = (page: Page, n: number) => page.evaluate((count) => (window as unknown as { __oafFloodBuild(n: number): void }).__oafFloodBuild(count), n);
-const area = (page: Page, name: "chat" | "log") => pane(page, name).getByTestId("sticky-scroll");
-const scrollTop = (l: Locator) => l.evaluate((el) => el.scrollTop);
+const area = (on: Locator) => on.getByTestId("sticky-scroll").first();
 const atEnd = (l: Locator) => l.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight <= 24);
 
-test("after 50+ entries the page keeps its height, and the chat and the log scroll on their own", async ({ page }) => {
+test("after 50+ entries the page keeps its height, and the chat and the step history scroll on their own", async ({ page }) => {
   await visit(page);
   await build(page, PLAIN);
-  await expect(pane(page, "chat").getByText(/^I built "/)).toBeVisible();
-  // The agent's own pane can still be drawing (its sections load on their own), and its height is
-  // not this test's: what the entries may not grow is the two panels, and so the page beyond that.
-  // Read in one go: read one after another, the agent's pane could finish drawing between the page's
-  // height and its own, and the page then seemed to grow by something no pane had.
-  const panes = () =>
-    page.evaluate(() => {
-      const h = (name: string) => Math.round(document.querySelector(`#main [data-pane="${name}"]`)!.getBoundingClientRect().height);
-      return { page: document.documentElement.scrollHeight, chat: h("chat"), log: h("log"), main: h("main") };
-    });
-  const before = await panes();
+  await expect(chat(page).getByText(/^I built "/)).toBeVisible();
+  const height = () => page.evaluate(() => document.documentElement.scrollHeight);
+  const before = await height();
 
   await flood(page, 60);
-  await expect(pane(page, "chat").getByText("Working on it, step 60.")).toBeVisible();
-  await expect.poll(async () => (await pane(page, "log").getByTestId("builder-log-line").count()) > 50).toBe(true);
-  const after = await panes();
-  expect(after.chat).toBe(before.chat);
-  expect(after.log).toBe(before.log);
-  // Whatever the page grew by is the agent's pane, not 60 messages and 60 steps.
-  expect(after.page - before.page).toBe(Math.max(0, after.main - before.main));
-
-  // Each panel overflows inside itself, and sits at its newest entry.
-  for (const name of ["chat", "log"] as const) {
-    expect(await area(page, name).evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
-    await expect.poll(() => atEnd(area(page, name))).toBe(true);
-  }
-  // The answer box stays on screen.
-  await expect(pane(page, "chat").getByLabel("Message the assistant")).toBeInViewport();
-
-  // Scrolling one does not scroll the other.
-  const logTop = await scrollTop(area(page, "log"));
-  await area(page, "chat").evaluate((el) => (el.scrollTop = 0));
-  expect(await scrollTop(area(page, "chat"))).toBe(0);
-  expect(await scrollTop(area(page, "log"))).toBe(logTop);
+  await expect(chat(page).getByText("Working on it, step 60.")).toBeVisible();
+  expect(await height()).toBe(before);
+  // The chat overflows inside itself and sits at its newest entry, the box still on screen.
+  expect(await area(chat(page)).evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  await expect.poll(() => atEnd(area(chat(page)))).toBe(true);
+  await expect(chat(page).getByLabel("Message the assistant")).toBeInViewport();
 
   // Scrolled up, a new entry does not pull the reader down: a pill says it arrived, and takes them there.
-  await area(page, "log").evaluate((el) => (el.scrollTop = 0));
-  await area(page, "log").dispatchEvent("scroll");
-  await area(page, "chat").dispatchEvent("scroll");
+  await area(chat(page)).evaluate((el) => (el.scrollTop = 0));
+  await area(chat(page)).dispatchEvent("scroll");
   await flood(page, 2);
-  await expect(pane(page, "chat").getByRole("button", { name: "New messages" })).toBeVisible();
-  await expect(pane(page, "log").getByRole("button", { name: "New steps" })).toBeVisible();
-  expect(await scrollTop(area(page, "chat"))).toBe(0);
-  expect(await scrollTop(area(page, "log"))).toBe(0);
-  await pane(page, "chat").getByRole("button", { name: "New messages" }).click();
-  await expect.poll(() => atEnd(area(page, "chat"))).toBe(true);
-  await expect(pane(page, "chat").getByRole("button", { name: "New messages" })).toHaveCount(0);
-  const last = await panes();
-  expect(last.chat).toBe(before.chat);
-  expect(last.log).toBe(before.log);
+  await expect(chat(page).getByRole("button", { name: "New messages" })).toBeVisible();
+  expect(await area(chat(page)).evaluate((el) => el.scrollTop)).toBe(0);
+  await chat(page).getByRole("button", { name: "New messages" }).click();
+  await expect.poll(() => atEnd(area(chat(page)))).toBe(true);
 
+  // The Steps tab scrolls inside the panel, at its newest step, and the page keeps its height.
+  await openSteps(page);
+  await expect.poll(async () => (await steps(page).getByTestId("builder-log-line").count()) > 50).toBe(true);
+  expect(await area(steps(page)).evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  await expect.poll(() => atEnd(area(steps(page)))).toBe(true);
+  expect(await height()).toBe(before);
 
-  // The page opened again on that long history starts at the newest entry, in both panels.
+  // The page opened again on that long history starts at the newest entry.
   const at = new URL(page.url()).pathname;
   const go = (to: string) =>
     page.evaluate((path) => {
       window.history.pushState(null, "", path);
       window.dispatchEvent(new PopStateEvent("popstate"));
     }, to);
-  // Away first, and drawn there, so the builder really mounts again rather than staying as it was.
-  await go("/agents");
-  await expect(main(page).getByTestId("split-panes")).toHaveCount(0);
+  await go("/runs");
+  await expect(canvas(page)).toHaveCount(0);
   await go(at);
-  await expect(pane(page, "chat").getByText("Working on it, step 60.")).toBeAttached();
-  for (const name of ["chat", "log"] as const) await expect.poll(() => atEnd(area(page, name))).toBe(true);
-
+  await expect(chat(page).getByText("Working on it, step 60.")).toBeAttached();
+  await expect.poll(() => atEnd(area(chat(page)))).toBe(true);
   await settled(page);
   expect(await axe(page, "#main")).toEqual([]);
 });
 
-// ---- OpenAgenticFramework#610: "Build and publish without asking" beside the buttons that send --
-
-test("on the start form, the switch beside Start building gives a build with no cards, publish included", async ({ page }) => {
-  await page.goto(`${HARNESS}?screens&assistant=ready&onboarded&agent_builder&theme=light&at=${encodeURIComponent("/agents/build")}`);
-  const main = page.locator("#main");
-  await expect(main.getByRole("button", { name: "Start building" })).toBeVisible({ timeout: 15_000 });
-  await expect(main.getByTestId("build-switch")).toHaveCount(1);
-  await main.getByLabel("What should the agent do?").fill(PLAIN);
-  await main.getByTestId("build-switch").check();
-  await main.getByRole("button", { name: "Start building" }).click();
-  await expect(main.getByTestId("split-panes")).toBeVisible();
-
-  // The run went on by the build's rule: published, and not one card on the way.
-  await expect.poll(async () => (await calls(page)).filter((c) => c.operation === "publishAgent").length).toBe(1);
-  await expect(pane(page, "main").getByTestId("approval-card")).toHaveCount(0);
-  // In the builder it is beside Send, once, and on.
-  await expect(main.getByTestId("build-switch")).toHaveCount(1);
-  await expect(main.getByTestId("build-switch")).toBeChecked();
-  await expect(pane(page, "chat").getByTestId("build-switch")).toBeVisible();
-  await settled(page);
-  expect(await axe(page, "#main")).toEqual([]);
-});
+// ---- OpenAgenticFramework#610: "Build and publish without asking" beside Send ---------------------
 
 test("in the chat, flipping the switch beside Send changes what the next turn does", async ({ page }) => {
   await visit(page);
   await build(page, PLAIN);
   // Off: the build asks to test, and the switch beside Send says so.
-  const card = pane(page, "main").getByTestId("approval-card");
-  await expect(card).toContainText("Test");
-  const toggle = pane(page, "chat").getByTestId("build-switch");
+  await expect(card(page)).toContainText("Test");
+  const toggle = chat(page).getByTestId("build-switch");
   await expect(toggle).not.toBeChecked();
   await expect(page.locator("#main").getByTestId("build-switch")).toHaveCount(1);
   // On, then the test approved: the next request, publish, is answered by the switch, not a card.
   // A click, not check(): the box shows the server's answer, which arrives a moment later.
   await toggle.click();
   await expect(toggle).toBeChecked();
-  await approve(page, card);
+  await approve(page, card(page));
   await expect.poll(async () => (await calls(page)).filter((c) => c.operation === "publishAgent").length).toBe(1);
-  await expect(pane(page, "main").getByTestId("approval-card")).toHaveCount(0);
+  await expect(card(page)).toHaveCount(0);
 });
 
-// ---- OpenAgenticFramework#624: the agent's panel is held while the assistant works on it --------
+// ---- OpenAgenticFramework#624: while the assistant works, the page says so ------------------------
 
-test("while a turn runs the agent's panel is held, its approval card stays usable, and it frees after", async ({ page }) => {
-  // The "filled in" line fades in with each re-read. One arriving after `settled` was checked for contrast
-  // at the start of its fade.
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await visit(page);
-  await build(page, PLAIN);
-  const busy = pane(page, "main").getByTestId("busy-panel");
-  // The build asked to test: held, saying why, and the card above it is not held.
-  await expect(busy).toHaveAttribute("data-busy", "approval");
-  await expect(pane(page, "main").getByTestId("busy-status")).toHaveText("Waiting for your approval");
-
-  // A field in the held panel takes no typing: a real click and keys change nothing.
-  const field = busy.getByLabel("Instructions");
-  const before = await field.inputValue();
-  const box = await field.boundingBox();
-  if (box) await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  await page.keyboard.type("typed into a held panel");
-  expect(await field.inputValue()).toBe(before);
-  expect(await field.evaluate((el) => el.closest("[inert]") !== null)).toBe(true);
-
-  // Approve still works, twice, and then nothing holds the panel any more.
-  await approve(page, pane(page, "main").getByTestId("approval-card"));
-  await expect(pane(page, "main").getByTestId("approval-card")).toContainText("Publish");
-  await approve(page, pane(page, "main").getByTestId("approval-card"));
-  await expect(busy).toHaveAttribute("data-busy", "no");
-  await expect(pane(page, "main").getByTestId("busy-status")).toHaveCount(0);
-  expect(await field.evaluate((el) => el.closest("[inert]") !== null)).toBe(false);
-  // The publish's own re-read: the profile shows it.
-  await expect(busy.getByText("Published", { exact: true }).first()).toBeVisible();
-  await settled(page);
-  expect(await axe(page, "#main")).toEqual([]);
-});
-
-test("a turn still being written holds the panel as working, and the reply frees it", async ({ page }) => {
+test("a turn still being written shows as saving with Publish held, and the reply frees it", async ({ page }) => {
   await visit(page, "theme=light&turn_ms=2500");
   await build(page, PLAIN);
-  const busy = pane(page, "main").getByTestId("busy-panel");
-  // No request left, and no turn owed: free.
-  await reject(page, pane(page, "main").getByTestId("approval-card"));
-  await expect(busy).toHaveAttribute("data-busy", "no", { timeout: 10_000 });
-  // A message whose turn is written only after a while: held as working until the reply lands.
-  await pane(page, "chat").getByLabel("Message the assistant").fill("Make it more formal.");
-  await pane(page, "chat").getByRole("button", { name: "Send" }).click();
-  await expect(busy).toHaveAttribute("data-busy", "working");
-  await expect(pane(page, "main").getByTestId("busy-status")).toHaveText("The assistant is working on this…");
+  await reject(page, card(page));
+  await expect(canvas(page)).toHaveAttribute("data-busy", "no", { timeout: 10_000 });
+  await chat(page).getByLabel("Message the assistant").fill("Make it more formal.");
+  await chat(page).getByRole("button", { name: "Send" }).click();
+  await expect(canvas(page)).toHaveAttribute("data-busy", "working");
+  await expect(panel(page).getByTestId("save-state")).toHaveText("Saving…");
+  await expect(panel(page).getByTestId("builder-publish")).toBeDisabled();
   // The chat stays usable meanwhile.
-  await expect(pane(page, "chat").getByLabel("Message the assistant")).toBeEditable();
-  await expect(busy).toHaveAttribute("data-busy", "no", { timeout: 10_000 });
+  await expect(chat(page).getByLabel("Message the assistant")).toBeEditable();
+  await expect(canvas(page)).toHaveAttribute("data-busy", "no", { timeout: 10_000 });
+  await expect(panel(page).getByTestId("save-state")).toHaveText("All changes saved");
+});
+
+// ---- On a phone: the panel is a bottom sheet, its peek says Needs you, the card pinned above the box ----
+
+test("on a phone the builder is a sheet over the diagram, and its request is pinned above the box", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await visit(page);
+  await build(page, PLAIN);
+  // The sheet starts as its peek: the head, which says the assistant needs the person.
+  await expect(panel(page).getByTestId("needs-you")).toBeVisible({ timeout: 15_000 });
+  await panel(page).getByRole("button", { name: "Open Assistant" }).click();
+  const waiting = chat(page).getByTestId("waiting-for-you");
+  await expect(waiting).toContainText("Waiting for you:");
+  const pinned = card(page);
+  await expect(pinned).toBeVisible();
+  // Pinned: out of the conversation's scroll, right above the box, both on screen.
+  await expect(chat(page).getByTestId("sticky-scroll").getByTestId("approval-card")).toHaveCount(0);
+  const [dock, box] = [(await panel(page).getByTestId("builder-requests").boundingBox())!, (await chat(page).getByLabel("Message the assistant").boundingBox())!];
+  expect(dock.y + dock.height).toBeLessThanOrEqual(box.y);
+  expect(dock.y).toBeGreaterThanOrEqual(0);
+  // Its Approve and Reject stay in view however long the card is.
+  await expect(pinned.getByRole("button", { name: "Approve" })).toBeInViewport();
+  const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(sideways).toBeLessThanOrEqual(0);
+  await approve(page, pinned);
+  await expect(card(page)).toContainText("Publish");
+  await settled(page);
+  expect(await axe(page)).toEqual([]);
 });

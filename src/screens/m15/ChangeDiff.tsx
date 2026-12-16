@@ -13,6 +13,7 @@ import { addCatalogue } from "../../i18n/lazy";
 import builderWords from "../../i18n/lazy/builderWords.json";
 import { withoutDigest } from "./changeRisk";
 import { changedParts, edgeEnds, nodeKind, plain, readDiff, words, type WorkflowEntry } from "./changeDiffModel";
+import { Disclosure } from "../../ds/patterns/Disclosure";
 
 addCatalogue(builderWords);
 
@@ -213,11 +214,10 @@ function Technical({ text }: { text: string }) {
   const t = useT();
   const name = t("assistant.change.technical");
   return (
-    <details>
-      <summary className="cursor-pointer text-xs text-fg-muted">{name}</summary>
-      <pre tabIndex={0} role="region" aria-label={name} className="mt-2 overflow-x-auto font-mono text-xs whitespace-pre">
+    <Disclosure technical bare summary={name} className="text-xs">
+      <pre tabIndex={0} role="region" aria-label={name} className="m-0 overflow-x-auto rounded-md border border-border bg-inset px-inset-md py-inset-sm font-mono text-caption whitespace-pre">
         {text}
       </pre>
-    </details>
+    </Disclosure>
   );
 }

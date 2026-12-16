@@ -43,19 +43,21 @@ async function go(page: Page, path: string) {
 async function editAiAndTools(page: Page, agentId: string, edit = "Edit") {
   await go(page, `/agents/${agentId}`);
   await expect(page.getByRole("heading", { level: 1, name: "Credits reporter" })).toBeVisible();
-  await page.getByRole("button", { name: edit, exact: true }).click();
-  await page.getByRole("tab", { name: /^(AI & Tools|IA y herramientas)$/ }).click();
+  // No Edit button (slice C3b): the Edit tab, whose first change takes the lock and is saved as typed.
+  const section = page.getByRole("tab", { name: /^(AI & Tools|IA y herramientas)$/ });
+  if ((await section.count()) === 0) await page.getByRole("tab", { name: edit, exact: true }).click();
+  await section.click();
 }
 
 async function assignWeatherToCredits(page: Page) {
   await go(page, "/connections/services");
-  await page.getByRole("button", { name: "Settings for Weather API" }).click();
-  const block = page.getByRole("dialog", { name: "Weather API" }).getByRole("region", { name: "Who may use this" });
+  await page.getByRole("link", { name: "Settings for Weather API" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Weather API" })).toBeVisible();
+  const block = page.getByRole("region", { name: "Who may use this" });
   await block.getByRole("combobox", { name: "Agent or workflow" }).click();
   await page.getByRole("option", { name: "Agent: Credits reporter" }).click();
   await block.getByRole("button", { name: "Let it use this secret" }).click();
   await expect(block.getByRole("status")).toHaveText("Credits reporter may now use Weather API.");
-  await page.keyboard.press("Escape");
 }
 
 test("a restricted secret is offered once assigned, chosen and saved as the agent's HTTP connection", async ({ page }) => {
@@ -78,15 +80,13 @@ test("a restricted secret is offered once assigned, chosen and saved as the agen
   await again.getByRole("combobox", { name: "Connection" }).click();
   await expect(page.getByRole("option")).toHaveText(["No HTTP connection", "Weather API", "Old key"]);
   await page.getByRole("option", { name: "Weather API" }).click();
-  await page.getByRole("button", { name: "Save changes" }).click();
-  await expect.poll(() => bound(page)).toEqual(["Weather API"]);
+  await expect.poll(() => bound(page), { timeout: 10_000 }).toEqual(["Weather API"]);
   await expect(page.getByRole("region", { name: "Secrets and connections it may use" }).getByRole("listitem")).toHaveText([/Weather API.*Allowed/]);
 
   // "No HTTP connection" unbinds it.
   await again.getByRole("combobox", { name: "Connection" }).click();
   await page.getByRole("option", { name: "No HTTP connection" }).click();
-  await page.getByRole("button", { name: "Save changes" }).click();
-  await expect.poll(() => bound(page)).toEqual([]);
+  await expect.poll(() => bound(page), { timeout: 10_000 }).toEqual([]);
 });
 
 test("a secret assigned only elsewhere is never offered", async ({ page }) => {

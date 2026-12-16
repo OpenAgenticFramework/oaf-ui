@@ -1,0 +1,102 @@
+{
+  "en": {
+    "connections": {
+      "frame": {
+        "meta_reach": "What this workspace's agents and workflows can reach",
+        "meta_vault": "Keys stay in the vault"
+      },
+      "list": {
+        "models_link": "Choose the workspace's default model in Settings › Models.",
+        "tested": "Tested {when}",
+        "never_tested": "Never tested",
+        "used": "Used {when}",
+        "never_used": "Never used",
+        "added": "Added {when}",
+        "installed": "Installed {when}",
+        "providers_body": "An agent answers through one of these.",
+        "test_connection": "Test the connection",
+        "add_and_test": "Add and test",
+        "kind_hint_ollama": "On your own machines, no key",
+        "kind_hint_compatible": "vLLM, LM Studio or any server that speaks OpenAI's API",
+        "services_body": "Accounts that tools use: email, files, search, web APIs. The key is added on the way out; the agent never sees it.",
+        "actions": "Actions for {name}",
+        "refresh": "Refresh",
+        "remove": "Remove…",
+        "remove_title": "Remove {name}?",
+        "imported": "Imported {when}",
+        "mcp_meta_one": "{host} · {count} tool",
+        "mcp_meta_other": "{host} · {count} tools",
+        "mcp_remove_body": "Its tools are no longer offered to agents and workflows.",
+        "mcp_remove_submit": "Remove this server",
+        "api_meta_one": "{host} · {count} operation",
+        "api_meta_other": "{host} · {count} operations",
+        "api_operations_one": "{count} operation",
+        "api_operations_other": "{count} operations",
+        "oauth_title": "{provider} app",
+        "oauth_for_google": "Signs in to Gmail and Google Calendar",
+        "oauth_for_github": "Signs in to GitHub",
+        "oauth_secret_kept": "Secret in the vault",
+        "oauth_remove_title": "Remove the {provider} app?",
+        "oauth_remove_body": "Its client secret is destroyed. Nobody here can sign in to {provider} for a new connection until you add an app again.",
+        "oauth_remove_submit": "Remove this app",
+        "extension_meta": "Version {version} · signed by {publisher}",
+        "tools_count_one": "{count} tool",
+        "tools_count_other": "{count} tools",
+        "tools_of": "Tools from {name}",
+        "models_zero": "no models yet",
+        "models_one": "{count} model",
+        "models_other": "{count} models"
+      }
+    }
+  },
+  "es": {
+    "connections": {
+      "frame": {
+        "meta_reach": "Lo que pueden alcanzar los agentes y flujos de este espacio de trabajo",
+        "meta_vault": "Las claves se quedan en la bóveda"
+      },
+      "list": {
+        "models_link": "Elige el modelo predeterminado del espacio de trabajo en Configuración › Modelos.",
+        "tested": "Probado {when}",
+        "never_tested": "Nunca probado",
+        "used": "Usado {when}",
+        "never_used": "Nunca usado",
+        "added": "Añadido {when}",
+        "installed": "Instalado {when}",
+        "providers_body": "Un agente responde a través de uno de estos.",
+        "test_connection": "Probar la conexión",
+        "add_and_test": "Agregar y probar",
+        "kind_hint_ollama": "En tus propias máquinas, sin clave",
+        "kind_hint_compatible": "vLLM, LM Studio o cualquier servidor que hable la API de OpenAI",
+        "services_body": "Cuentas que usan las herramientas: correo, archivos, búsqueda, APIs web. La clave se agrega a la salida; el agente nunca la ve.",
+        "actions": "Acciones para {name}",
+        "refresh": "Actualizar",
+        "remove": "Eliminar…",
+        "remove_title": "¿Eliminar {name}?",
+        "imported": "Importado {when}",
+        "mcp_meta_one": "{host} · {count} herramienta",
+        "mcp_meta_other": "{host} · {count} herramientas",
+        "mcp_remove_body": "Sus herramientas dejan de ofrecerse a agentes y flujos.",
+        "mcp_remove_submit": "Eliminar este servidor",
+        "api_meta_one": "{host} · {count} operación",
+        "api_meta_other": "{host} · {count} operaciones",
+        "api_operations_one": "{count} operación",
+        "api_operations_other": "{count} operaciones",
+        "oauth_title": "App de {provider}",
+        "oauth_for_google": "Inicia sesión en Gmail y Google Calendar",
+        "oauth_for_github": "Inicia sesión en GitHub",
+        "oauth_secret_kept": "Secreto en la bóveda",
+        "oauth_remove_title": "¿Eliminar la app de {provider}?",
+        "oauth_remove_body": "Su secreto de cliente se destruye. Nadie aquí podrá iniciar sesión en {provider} para una conexión nueva hasta que agregues una app otra vez.",
+        "oauth_remove_submit": "Eliminar esta app",
+        "extension_meta": "Versión {version} · firmada por {publisher}",
+        "tools_count_one": "{count} herramienta",
+        "tools_count_other": "{count} herramientas",
+        "tools_of": "Herramientas de {name}",
+        "models_zero": "aún sin modelos",
+        "models_one": "{count} modelo",
+        "models_other": "{count} modelos"
+      }
+    }
+  }
+}

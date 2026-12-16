@@ -1,0 +1,30 @@
+/*
+ * MetaLine: a page's meta line ("seo · Published v1 · daniel · 2 min. ago · 46 sec"; MetaLine.tsx, mockup
+ * `oaf-page-header__meta`). Tokens only (TOKENS.md rule 2). Every item carries the separator before it; the line
+ * is moved back by one separator and clipped there, so whichever item starts a line, the first one or one that
+ * wrapped, shows no separator: a wrapped line never starts with a stray "·" (oaf-ui#140). The "·" is out of the
+ * accessibility tree (empty alternative text).
+ */
+.oaf-meta-line {
+  --_sep: calc(var(--oaf-space-inline-sm) * 2 + var(--oaf-space-inline-xs));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  row-gap: var(--oaf-space-stack-xs);
+  min-width: 0;
+  margin-inline-start: calc(-1 * var(--_sep));
+  clip-path: inset(calc(-1 * var(--oaf-space-stack-xs)) calc(-1 * var(--oaf-space-stack-xs)) calc(-1 * var(--oaf-space-stack-xs)) var(--_sep));
+  overflow-wrap: anywhere;
+}
+.oaf-meta-line > * {
+  display: inline-flex;
+  align-items: baseline;
+  min-width: 0;
+}
+.oaf-meta-line > *::before {
+  content: "·" / "";
+  flex: none;
+  width: var(--_sep);
+  text-align: center;
+  color: var(--oaf-color-fg-subtle);
+}

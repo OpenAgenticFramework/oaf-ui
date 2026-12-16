@@ -35,9 +35,14 @@ async function apiRows(page: Page, groupBy: string, from: string | null): Promis
   );
 }
 
+/** The Usage section of the settings page (oaf-ui#109) is the one open. */
+function usageLink(page: Page) {
+  return page.getByRole("navigation", { name: "Settings sections" }).getByRole("link", { name: "Usage" });
+}
+
 async function visit(page: Page, query: string) {
   await page.goto(`${HARNESS}?screens&usage${query}&at=${encodeURIComponent("/settings/usage")}`);
-  await expect(page.getByRole("heading", { name: "Usage", level: 1 })).toBeVisible();
+  await expect(usageLink(page)).toHaveAttribute("aria-current", "page");
 }
 
 test("usage_by_agent_matches_api_totals", async ({ page }) => {
@@ -106,15 +111,17 @@ test("soft_limit_banner_after_passing", async ({ page }) => {
 
 test("workspace settings lead an admin to Usage", async ({ page }) => {
   await page.goto(`${HARNESS}?screens&role=admin&at=/settings`);
-  await page.getByRole("link", { name: "Usage" }).click();
-  await expect(page.getByRole("heading", { name: "Usage", level: 1 })).toBeVisible();
+  await usageLink(page).click();
+  await expect(usageLink(page)).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { name: "Tokens and spend" })).toBeVisible();
   await expect(page).toHaveURL(/\/settings\/usage$/);
 });
 
 test("somebody without usage.read who opens the address gets workspace settings, and no usage is read", async ({ page }) => {
   await page.goto(`${HARNESS}?screens&usage&role=builder&at=/settings/usage`);
   await expect(page.getByRole("heading", { name: "Workspace settings", level: 1 })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Usage", level: 1 })).toHaveCount(0);
+  await expect(usageLink(page)).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "General" })).toHaveAttribute("aria-current", "page");
   const calls = await page.evaluate(() => (window as unknown as { __oafRequests(): string[] }).__oafRequests());
   expect(calls.length).toBeGreaterThan(0);
   expect(calls.filter((c) => c.includes("/v1/usage") || c.includes("/v1/spend-limits"))).toEqual([]);

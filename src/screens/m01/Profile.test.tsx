@@ -134,34 +134,12 @@ test("the account screen links to two-factor verification and carries no control
   expect(screen.queryByRole("button", { name: /two-factor/i })).toBeNull();
 });
 
-test("a saved language follows the server afterwards instead of being sent again", async () => {
+test("the language is not chosen here: it is in the account menu only", async () => {
   const fake = new FakeApi();
-  const { session } = await renderSignedIn(fake, () => <Profile />);
-  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Profile />);
+
   await screen.findByLabelText("Your name");
-
-  // Choose Spanish here and save it.
-  await user.click(screen.getByRole("combobox"));
-  await user.click(await screen.findByRole("option", { name: "Español" }));
-  await user.click(screen.getByRole("button", { name: /save|guardar/i }));
-  await waitFor(() => expect(fake.me.language).toBe("es"));
-
-  // Then the top bar puts it back to English, as its own language menu does.
-  const client = createApiClient(fake.baseUrl, session);
-  await act(async () => {
-    const { data } = await client.PATCH("/v1/me", { body: { language: "en" } });
-    queryClientOf(fake).setQueryData(ME_KEY, data);
-  });
-
-  // Saving only a name must not carry this screen's earlier choice back with it. The labels are
-  // Spanish from here on, because saving a language switches the interface to it — which is this
-  // screen's job and is why the matchers below accept either wording.
-  const name = await screen.findByLabelText(/name|nombre/i);
-  await user.clear(name);
-  await user.type(name, "After the top bar");
-  await user.click(screen.getByRole("button", { name: /save|guardar/i }));
-
-  await waitFor(() => expect(fake.me.name).toBe("After the top bar"));
-  expect(fake.requestsTo("/v1/me", "PATCH").at(-1)!.body).toEqual({ name: "After the top bar" });
-  expect(fake.me.language).toBe("en");
+  // One place for each setting (oaf-ui#109): the account menu switches it at once.
+  expect(screen.queryByRole("combobox")).toBeNull();
+  expect(screen.queryByLabelText("Language")).toBeNull();
 });

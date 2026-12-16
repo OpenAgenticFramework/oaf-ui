@@ -2,61 +2,245 @@
 @import "tw-animate-css";
 @import "./ds/tokens.css";
 
-/* Dark mode follows the `dark` class on the root element (ADR 0007 point 3). */
+/* Dark mode follows the `dark` class on the root element (ADR 0007 point 3; dark is the default theme). */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* The tokens, mapped into Tailwind's theme. Tailwind's own palette is turned off, so a raw colour
-   class (`text-red-700`) does not exist to be used. */
+/* The tokens (src/ds/tokens.css), mapped into Tailwind's theme. How to choose a class: src/ds/TOKENS.md.
+   Tailwind's own palette, type scale, weights, radii and shadows are turned off, so only token classes
+   exist. Names marked "legacy" are aliases kept so existing screens keep working; new code uses the
+   semantic name next to them. */
 @theme inline {
+  /* colour: backgrounds */
   --color-*: initial;
   --color-transparent: transparent;
   --color-current: currentColor;
-  --color-page: var(--oaf-page);
-  --color-surface: var(--oaf-surface);
-  --color-surface-muted: var(--oaf-surface-muted);
-  --color-canvas: var(--oaf-canvas);
-  --color-fg: var(--oaf-fg);
-  --color-fg-muted: var(--oaf-fg-muted);
-  --color-border: var(--oaf-border);
-  --color-border-strong: var(--oaf-border-strong);
-  --color-accent: var(--oaf-accent);
-  --color-accent-hover: var(--oaf-accent-hover);
-  --color-accent-fg: var(--oaf-accent-fg);
-  --color-accent-subtle: var(--oaf-accent-subtle);
-  --color-danger: var(--oaf-danger);
-  --color-danger-hover: var(--oaf-danger-hover);
-  --color-danger-fg: var(--oaf-danger-fg);
-  --color-qr-light: var(--oaf-qr-light);
-  --color-qr-dark: var(--oaf-qr-dark);
-  --color-focus: var(--oaf-focus);
-  --color-overlay: var(--oaf-overlay);
-  --color-status-waiting: var(--oaf-status-waiting);
-  --color-status-waiting-bg: var(--oaf-status-waiting-bg);
-  --color-status-waiting-fg: var(--oaf-status-waiting-fg);
-  --color-status-running: var(--oaf-status-running);
-  --color-status-running-bg: var(--oaf-status-running-bg);
-  --color-status-running-fg: var(--oaf-status-running-fg);
-  --color-status-done: var(--oaf-status-done);
-  --color-status-done-bg: var(--oaf-status-done-bg);
-  --color-status-done-fg: var(--oaf-status-done-fg);
-  --color-status-failed: var(--oaf-status-failed);
-  --color-status-failed-bg: var(--oaf-status-failed-bg);
-  --color-status-failed-fg: var(--oaf-status-failed-fg);
-  --color-status-skipped: var(--oaf-status-skipped);
-  --color-status-skipped-bg: var(--oaf-status-skipped-bg);
-  --color-status-skipped-fg: var(--oaf-status-skipped-fg);
-  --color-status-waiting_for_person: var(--oaf-status-waiting_for_person);
-  --color-status-waiting_for_person-bg: var(--oaf-status-waiting_for_person-bg);
-  --color-status-waiting_for_person-fg: var(--oaf-status-waiting_for_person-fg);
+  --color-page: var(--oaf-color-bg-page);
+  --color-surface: var(--oaf-color-bg-surface);
+  --color-subtle: var(--oaf-color-bg-subtle);
+  --color-surface-muted: var(--oaf-color-bg-subtle); /* legacy: subtle */
+  --color-surface-hover: var(--oaf-color-bg-hover);
+  --color-surface-active: var(--oaf-color-bg-active);
+  --color-inset: var(--oaf-color-bg-inset);
+  --color-selected: var(--oaf-color-bg-selected);
+  --color-accent-subtle: var(--oaf-color-bg-selected); /* legacy: selected */
+  --color-disabled: var(--oaf-color-bg-disabled);
+  --color-overlay: var(--oaf-color-bg-overlay);
+  --color-canvas: var(--oaf-color-bg-canvas);
+  /* colour: text and icons */
+  --color-fg: var(--oaf-color-fg);
+  --color-fg-muted: var(--oaf-color-fg-muted);
+  --color-fg-subtle: var(--oaf-color-fg-subtle);
+  --color-fg-disabled: var(--oaf-color-fg-disabled);
+  --color-fg-on-accent: var(--oaf-color-fg-on-accent);
+  --color-accent-fg: var(--oaf-color-fg-on-accent); /* legacy: fg-on-accent */
+  --color-fg-on-danger: var(--oaf-color-fg-on-danger);
+  --color-danger-fg: var(--oaf-color-fg-on-danger); /* legacy: fg-on-danger */
+  /* colour: lines, accent, focus */
+  --color-border: var(--oaf-color-border);
+  --color-border-strong: var(--oaf-color-border-strong);
+  --color-accent: var(--oaf-color-accent);
+  --color-accent-hover: var(--oaf-color-accent-hover);
+  --color-focus: var(--oaf-color-focus);
+  --color-selection: var(--oaf-color-selection);
+  /* colour: feedback */
+  --color-success: var(--oaf-color-success);
+  --color-success-bg: var(--oaf-color-success-bg);
+  --color-success-border: var(--oaf-color-success-border);
+  --color-warning: var(--oaf-color-warning);
+  --color-warning-bg: var(--oaf-color-warning-bg);
+  --color-warning-border: var(--oaf-color-warning-border);
+  --color-danger: var(--oaf-color-danger);
+  --color-danger-hover: var(--oaf-color-danger-hover);
+  --color-danger-bg: var(--oaf-color-danger-bg);
+  --color-danger-border: var(--oaf-color-danger-border);
+  --color-info: var(--oaf-color-info);
+  --color-info-bg: var(--oaf-color-info-bg);
+  --color-info-border: var(--oaf-color-info-border);
+  --color-qr-light: var(--oaf-color-qr-light);
+  --color-qr-dark: var(--oaf-color-qr-dark);
+  /* colour: run status (API states). `run-<s>` = icon and line, `-bg` = fill, `-fg` = text on the fill */
+  --color-run-queued: var(--oaf-run-status-queued-icon);
+  --color-run-queued-bg: var(--oaf-run-status-queued-bg);
+  --color-run-queued-fg: var(--oaf-run-status-queued-fg);
+  --color-run-starting: var(--oaf-run-status-starting-icon);
+  --color-run-starting-bg: var(--oaf-run-status-starting-bg);
+  --color-run-starting-fg: var(--oaf-run-status-starting-fg);
+  --color-run-running: var(--oaf-run-status-running-icon);
+  --color-run-running-bg: var(--oaf-run-status-running-bg);
+  --color-run-running-fg: var(--oaf-run-status-running-fg);
+  --color-run-waiting: var(--oaf-run-status-waiting-icon);
+  --color-run-waiting-bg: var(--oaf-run-status-waiting-bg);
+  --color-run-waiting-fg: var(--oaf-run-status-waiting-fg);
+  --color-run-succeeded: var(--oaf-run-status-succeeded-icon);
+  --color-run-succeeded-bg: var(--oaf-run-status-succeeded-bg);
+  --color-run-succeeded-fg: var(--oaf-run-status-succeeded-fg);
+  --color-run-failed: var(--oaf-run-status-failed-icon);
+  --color-run-failed-bg: var(--oaf-run-status-failed-bg);
+  --color-run-failed-fg: var(--oaf-run-status-failed-fg);
+  --color-run-cancelled: var(--oaf-run-status-cancelled-icon);
+  --color-run-cancelled-bg: var(--oaf-run-status-cancelled-bg);
+  --color-run-cancelled-fg: var(--oaf-run-status-cancelled-fg);
+  --color-run-timed-out: var(--oaf-run-status-timed-out-icon);
+  --color-run-timed-out-bg: var(--oaf-run-status-timed-out-bg);
+  --color-run-timed-out-fg: var(--oaf-run-status-timed-out-fg);
+  --color-run-skipped: var(--oaf-run-status-skipped-icon);
+  --color-run-skipped-bg: var(--oaf-run-status-skipped-bg);
+  --color-run-skipped-fg: var(--oaf-run-status-skipped-fg);
+  /* colour: node states of a workflow run (legacy names, kept: StatusBadge and the canvas use them) */
+  --color-status-waiting: var(--oaf-run-status-queued-icon);
+  --color-status-waiting-bg: var(--oaf-run-status-queued-bg);
+  --color-status-waiting-fg: var(--oaf-run-status-queued-fg);
+  --color-status-running: var(--oaf-run-status-running-icon);
+  --color-status-running-bg: var(--oaf-run-status-running-bg);
+  --color-status-running-fg: var(--oaf-run-status-running-fg);
+  --color-status-done: var(--oaf-run-status-succeeded-icon);
+  --color-status-done-bg: var(--oaf-run-status-succeeded-bg);
+  --color-status-done-fg: var(--oaf-run-status-succeeded-fg);
+  --color-status-failed: var(--oaf-run-status-failed-icon);
+  --color-status-failed-bg: var(--oaf-run-status-failed-bg);
+  --color-status-failed-fg: var(--oaf-run-status-failed-fg);
+  --color-status-skipped: var(--oaf-run-status-skipped-icon);
+  --color-status-skipped-bg: var(--oaf-run-status-skipped-bg);
+  --color-status-skipped-fg: var(--oaf-run-status-skipped-fg);
+  --color-status-waiting_for_person: var(--oaf-run-status-waiting-icon);
+  --color-status-waiting_for_person-bg: var(--oaf-run-status-waiting-bg);
+  --color-status-waiting_for_person-fg: var(--oaf-run-status-waiting-fg);
+  /* colour: diagram lines */
+  --color-diagram-link: var(--oaf-diagram-link-color);
+  --color-diagram-edge-dim: var(--oaf-diagram-edge-color-dim);
+  --color-diagram-edge-active: var(--oaf-diagram-edge-color-active);
+  --color-diagram-edge-failed: var(--oaf-diagram-edge-color-failed);
+  --color-diagram-edge-passed: var(--oaf-diagram-edge-color-passed);
+
+  /* space: the 4px scale (p-1 = 4px, gap-2 = 8px, ...) plus the semantic steps */
+  --spacing: var(--oaf-ref-space-unit);
+  --spacing-inline-xs: var(--oaf-space-inline-xs);
+  --spacing-inline-sm: var(--oaf-space-inline-sm);
+  --spacing-inline-md: var(--oaf-space-inline-md);
+  --spacing-inline-lg: var(--oaf-space-inline-lg);
+  --spacing-stack-xs: var(--oaf-space-stack-xs);
+  --spacing-stack-sm: var(--oaf-space-stack-sm);
+  --spacing-stack-md: var(--oaf-space-stack-md);
+  --spacing-stack-lg: var(--oaf-space-stack-lg);
+  --spacing-stack-xl: var(--oaf-space-stack-xl);
+  --spacing-stack-2xl: var(--oaf-space-stack-2xl);
+  --spacing-inset-sm: var(--oaf-space-inset-sm);
+  --spacing-inset-md: var(--oaf-space-inset-md);
+  --spacing-inset-lg: var(--oaf-space-inset-lg);
+  --spacing-gutter: var(--oaf-space-gutter);
+  /* sizes (h-, w-, size-, min-h-...): controls, icons, touch target, header */
+  --spacing-control-sm: var(--oaf-size-control-sm);
+  --spacing-control-md: var(--oaf-size-control-md);
+  --spacing-control-lg: var(--oaf-size-control-lg);
+  --spacing-icon-sm: var(--oaf-size-icon-sm);
+  --spacing-icon-md: var(--oaf-size-icon-md);
+  --spacing-target: var(--oaf-size-target-min);
+  --spacing-header: var(--oaf-size-header);
+
+  /* widths (max-w-, w-): Tailwind's xs…7xl stay for existing screens; new layouts use these */
+  --container-dialog: var(--oaf-dialog-width);
+  --container-sheet: var(--oaf-sheet-width);
+  --container-toast: var(--oaf-toast-width);
+  --container-form: var(--oaf-layout-form);
+  --container-content: var(--oaf-layout-content);
+  --container-list: var(--oaf-layout-list);
+  --container-split: var(--oaf-layout-split);
+  --container-sidebar: var(--oaf-shell-drawer-width);
+  --container-rail: var(--oaf-shell-rail-width);
+  --container-panel: var(--oaf-canvas-drawer-width);
+  --container-panel-wide: var(--oaf-canvas-drawer-width-wide);
+  --container-panel-tight: var(--oaf-canvas-panel-width-tight);
+  --container-prose: var(--oaf-container-prose);
+
+  /* breakpoints (literal: media queries cannot read variables). Tailwind's sm/md/lg/xl stay;
+     the redesign's are tablet (≥ 600) and desktop (≥ 960); the shell docks its drawer at lg (1024). */
+  --breakpoint-tablet: 600px;
+  --breakpoint-desktop: 960px;
+
+  /* type: the six roles, each a size with its line height; xs…2xl are legacy aliases */
+  --text-*: initial;
+  --text-caption: var(--oaf-text-caption-size);
+  --text-caption--line-height: var(--oaf-text-caption-line);
+  --text-ui: var(--oaf-text-ui-size);
+  --text-ui--line-height: var(--oaf-text-ui-line);
+  --text-body: var(--oaf-text-body-size);
+  --text-body--line-height: var(--oaf-text-body-line);
+  --text-title: var(--oaf-text-title-size);
+  --text-title--line-height: var(--oaf-text-title-line);
+  --text-heading: var(--oaf-text-heading-size);
+  --text-heading--line-height: var(--oaf-text-heading-line);
+  --text-display: var(--oaf-text-display-size);
+  --text-display--line-height: var(--oaf-text-display-line);
+  --text-xs: var(--oaf-text-caption-size); /* legacy: caption */
+  --text-xs--line-height: var(--oaf-text-caption-line);
+  --text-sm: var(--oaf-text-ui-size); /* legacy: ui */
+  --text-sm--line-height: var(--oaf-text-ui-line);
+  --text-base: var(--oaf-text-body-size); /* legacy: body */
+  --text-base--line-height: var(--oaf-text-body-line);
+  --text-lg: var(--oaf-text-title-size); /* legacy: title */
+  --text-lg--line-height: var(--oaf-text-title-line);
+  --text-xl: var(--oaf-text-heading-size); /* legacy: heading */
+  --text-xl--line-height: var(--oaf-text-heading-line);
+  --text-2xl: var(--oaf-text-heading-size); /* legacy: heading (page h1) */
+  --text-2xl--line-height: var(--oaf-text-heading-line);
+  --font-sans: var(--oaf-font-family-sans);
+  --font-display: var(--oaf-font-family-display);
+  --font-mono: var(--oaf-font-family-mono);
+  --font-weight-*: initial;
+  --font-weight-normal: var(--oaf-font-weight-regular);
+  --font-weight-regular: var(--oaf-font-weight-regular);
+  --font-weight-medium: var(--oaf-font-weight-medium);
+  --font-weight-semibold: var(--oaf-font-weight-semibold);
+
+  /* shape and depth: flat surfaces, shadows only for floating layers */
+  --radius-*: initial;
+  --radius: var(--oaf-radius-sm);
   --radius-sm: var(--oaf-radius-sm);
   --radius-md: var(--oaf-radius-md);
   --radius-lg: var(--oaf-radius-lg);
-  --font-sans: var(--oaf-font-sans);
-  --font-mono: var(--oaf-font-mono);
-  --shadow-sm: var(--oaf-shadow-sm);
-  --shadow-md: var(--oaf-shadow-md);
-  --default-transition-duration: var(--oaf-duration-normal);
-  --default-transition-timing-function: var(--oaf-ease-out);
+  --radius-pill: var(--oaf-radius-pill);
+  --shadow-*: initial;
+  --shadow: var(--oaf-shadow-popover);
+  --shadow-popover: var(--oaf-shadow-popover);
+  --shadow-dialog: var(--oaf-shadow-dialog);
+  --shadow-toast: var(--oaf-shadow-toast);
+  --shadow-sm: var(--oaf-shadow-popover); /* legacy: popover */
+  --shadow-md: var(--oaf-shadow-popover); /* legacy: popover */
+
+  /* motion */
+  --ease-*: initial;
+  --ease-out: var(--oaf-motion-ease-out);
+  --ease-in: var(--oaf-motion-ease-in);
+  --ease-in-out: var(--oaf-motion-ease-in-out);
+  --default-transition-duration: var(--oaf-motion-duration-normal);
+  --default-transition-timing-function: var(--oaf-motion-ease-out);
+}
+
+/* z-index: one scale (tokens.css). Never a number in a component. */
+@utility z-raised { z-index: var(--oaf-z-raised); }
+@utility z-sticky { z-index: var(--oaf-z-sticky); }
+@utility z-header { z-index: var(--oaf-z-header); }
+@utility z-dropdown { z-index: var(--oaf-z-dropdown); }
+@utility z-overlay { z-index: var(--oaf-z-overlay); }
+@utility z-dialog { z-index: var(--oaf-z-dialog); }
+@utility z-popover { z-index: var(--oaf-z-popover); }
+@utility z-toast { z-index: var(--oaf-z-toast); }
+@utility z-tooltip { z-index: var(--oaf-z-tooltip); }
+
+/* Durations: transitions and tw-animate-css enter/exit animations both read them. They are 0ms under
+   prefers-reduced-motion (tokens.css). */
+@utility duration-fast { --tw-duration: var(--oaf-motion-duration-fast); transition-duration: var(--oaf-motion-duration-fast); }
+@utility duration-normal { --tw-duration: var(--oaf-motion-duration-normal); transition-duration: var(--oaf-motion-duration-normal); }
+@utility duration-slow { --tw-duration: var(--oaf-motion-duration-slow); transition-duration: var(--oaf-motion-duration-slow); }
+@utility duration-enter { --tw-duration: var(--oaf-motion-duration-enter); transition-duration: var(--oaf-motion-duration-enter); }
+@utility duration-exit { --tw-duration: var(--oaf-motion-duration-exit); transition-duration: var(--oaf-motion-duration-exit); }
+@utility duration-swap { --tw-duration: var(--oaf-motion-duration-swap); transition-duration: var(--oaf-motion-duration-swap); }
+
+/* Focus ring: the one way a focused thing is marked. Applied globally on :focus-visible (below); use
+   the class on a wrapper that shows focus for a child (focus-within:focus-ring). */
+@utility focus-ring {
+  outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus);
+  outline-offset: var(--oaf-focus-ring-offset);
 }
 
 /* The details list's two columns (`src/ds/patterns/Details.tsx`): labels as wide as the widest
@@ -68,17 +252,26 @@
 @layer base {
   html,
   body {
-    background-color: var(--oaf-page);
-    color: var(--oaf-fg);
-    font-family: var(--oaf-font-sans);
+    background-color: var(--oaf-color-bg-page);
+    color: var(--oaf-color-fg);
+    font-family: var(--oaf-font-family-sans);
+  }
+  h1,
+  h2 {
+    font-family: var(--oaf-font-family-display);
+  }
+  ::selection {
+    background-color: var(--oaf-color-selection);
+    color: var(--oaf-color-fg);
   }
   :focus-visible {
-    outline: 2px solid var(--oaf-focus);
-    outline-offset: 2px;
+    outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus);
+    outline-offset: var(--oaf-focus-ring-offset);
   }
 }
 
-/* Motion honours prefers-reduced-motion everywhere (ADR 0007 point 4), including enter/exit animations. */
+/* Motion honours prefers-reduced-motion everywhere (ADR 0007 point 4), including enter/exit animations
+   and durations that are not tokens. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

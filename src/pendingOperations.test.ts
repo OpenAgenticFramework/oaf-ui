@@ -146,7 +146,7 @@ test("the walk reaches the eager and the lazy screens, and nothing that is only 
   const modules = reachable("src/main.tsx");
   expect(modules.get("src/screens/m09/PendingActions.tsx")).toContain("GET /v1/pending-actions");
   expect(modules.get("src/screens/operator/Telemetry.tsx")).toContain("GET /v1/operator/telemetry");
-  expect(modules.get("src/screens/m08/WorkflowEditor.tsx")).toBeDefined();
+  expect(modules.get("src/screens/m15/WorkflowBuilderCanvas.tsx")).toBeDefined();
   expect([...modules.keys()].filter((f) => /\.test\.|\/dev\/|\/fake/.test(f))).toEqual([]);
   // Most of what is called is published: a reader that found nothing would pass the next test.
   const called = [...modules.values()].flatMap((calls) => [...calls]).filter((c) => published.has(c));

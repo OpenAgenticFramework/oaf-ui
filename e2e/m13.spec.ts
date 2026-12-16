@@ -11,7 +11,7 @@
  * `?approval_link=<id>` issues the link (see `src/dev/gallery-main.tsx`).
  */
 import { expect, test, type Page, type Request } from "@playwright/test";
-import { AXE_SWEEP_BUDGET_MS, axe, inTheme, settled } from "./helpers";
+import { AXE_SWEEP_BUDGET_MS, axe, inTheme, inThemeBeforeSignIn, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
 /** `FAKE_APPROVAL_LINK` in `src/api/fake.ts`. */
@@ -56,6 +56,8 @@ test("test_link_page_approves_once_and_shows_used_on_second_open", async ({ page
   await openLink(page, "pact_link");
   await expect(page.getByRole("heading", { name: "Pay supplier invoice 4471", level: 1 })).toBeVisible();
   await expect(page.getByText("The invoice workflow wants to pay 1,250.00 USD to Acme Supplies.")).toBeVisible();
+  // The comment is folded under "Add a comment", as on the request's own page (oaf-ui#137).
+  await page.getByText("Add a comment").click();
   await page.getByLabel("Comment (optional)").fill("Checked against the PO.");
   await page.getByRole("button", { name: "Approve" }).click();
   await expect(page.getByTestId("approval-done")).toHaveText("Approved. You can close this page.");
@@ -123,7 +125,7 @@ test("link_page_says_expired_and_not_for_you_plainly", async ({ page }) => {
 test("link_page_shows_the_platform_rendered_diff", async ({ page }) => {
   await openLink(page, "pact_change");
   await expect(page.getByRole("heading", { name: "Change Report bot's schedule", level: 1 })).toBeVisible();
-  await expect(page.getByTestId("approval-diff")).toHaveText("- schedule: daily 09:00\n+ schedule: mondays 09:00");
+  await expect(page.getByTestId("pending-diff")).toHaveText("- schedule: daily 09:00\n+ schedule: mondays 09:00");
 });
 
 test("test_form_answer_validates_before_submit", async ({ page }) => {
@@ -195,7 +197,9 @@ test("my_notifications_says_when_mattermost_is_not_connected", async ({ page }) 
 
 test("admin_connects_mattermost_and_the_token_is_never_shown", async ({ page }) => {
   await visit(page, "/settings/notifications", "&role=admin&theme=light");
-  await expect(page.getByRole("heading", { name: "Notifications", level: 1 })).toBeVisible();
+  // A section of the settings page (oaf-ui#109).
+  await expect(page.getByRole("heading", { name: "Workspace settings", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Notifications", exact: true })).toHaveAttribute("aria-current", "page");
   await page.getByLabel("Server address").fill("https://chat.example.com");
   const token = page.getByLabel("Bot token");
   await token.fill("mm-secret-token-1");
@@ -216,7 +220,7 @@ test("operator_page_says_telegram_is_not_available", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Chat notifications", level: 1 })).toBeVisible();
   await expect(page.getByText("Telegram is not available yet.")).toBeVisible();
   await expect(page.getByLabel("Bot token")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Run limits" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Server" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Chat notifications" })).toHaveCount(0);
   expect((await calls(page, "__oafRequests")).filter((c) => c.includes("telegram"))).toEqual([]);
 });
@@ -224,20 +228,20 @@ test("operator_page_says_telegram_is_not_available", async ({ page }) => {
 for (const theme of ["light", "dark"] as const) {
   test(`test_every_screen_passes_axe[m13] (${theme})`, async ({ page }) => {
     test.setTimeout(AXE_SWEEP_BUDGET_MS);
-    // The approval page is signed out, so its theme is the system's.
+    // The approval page is signed out, so its theme is the default (dark): see `inThemeBeforeSignIn`.
     for (const [actionId, ready] of [
       ["pact_change", "Change Report bot's schedule"],
       ["pact_ask", "Tell us the budget"],
     ] as const) {
       await openLink(page, actionId);
       await expect(page.getByRole("heading", { name: ready, level: 1 })).toBeVisible();
-      await inTheme(page, theme);
+      await inThemeBeforeSignIn(page, theme);
       await settled(page);
       expect(await axe(page), `${theme} /approve/${actionId}`).toEqual([]);
     }
     await openLink(page, "pact_link", ":expired");
     await expect(page.getByTestId("approval-link-refused")).toBeVisible();
-    await inTheme(page, theme);
+    await inThemeBeforeSignIn(page, theme);
     await settled(page);
     expect(await axe(page), `${theme} refused link`).toEqual([]);
 
@@ -251,7 +255,7 @@ for (const theme of ["light", "dark"] as const) {
 
     for (const [at, query, ready] of [
       ["/account/notifications", "&mattermost&mm_channel", "My notifications"],
-      ["/settings/notifications", "&role=admin&mattermost", "Notifications"],
+      ["/settings/notifications", "&role=admin&mattermost", "Workspace settings"],
     ] as const) {
       await visit(page, at, `${query}&theme=${theme}`);
       await expect(page.getByRole("heading", { name: ready, level: 1 })).toBeVisible();

@@ -95,7 +95,55 @@ test("a gated publish card does not show the assistant's 'Latest test run' line 
   expect(gateText).toHaveTextContent("To have the assistant test it first, reject this request and ask it to.");
   expect(within(card).getByRole("button", { name: "Reject" })).toBeEnabled();
   view.unmount();
-  // Without a gate the line is the card's own news, shown as it was.
+  // Without a gate the line is the card's own news, in words (oaf-ui#141): see the next test.
   await renderSignedIn(fake, () => <ApprovalCard action={asked} gate={null} onAnswered={() => undefined} />);
-  expect(await screen.findByTestId("approval-card")).toHaveTextContent("Latest test run: run_01a23f3bcae67386bac8794b24d6fc05, succeeded");
+  expect(await screen.findByTestId("approval-latest-test")).toHaveTextContent("Done");
+});
+
+test("a publish card says its latest test run in words: its status, how long ago it ended and a link, never the raw id or ISO date (oaf-ui#141, A7)", async () => {
+  const fake = new FakeApi();
+  const ended = new Date(Date.now() - 5 * 60_000).toISOString().replace("Z", "282Z");
+  const asked = {
+    ...publish,
+    description: `Publish this agent at revision 2.\n\nLatest test run: run_01a27bde845973f6a6e72cb17b5081b8, succeeded, ended ${ended}.`,
+  } as unknown as PendingAction;
+  await renderSignedIn(fake, () => <ApprovalCard action={asked} gate={null} onAnswered={() => undefined} />);
+  const card = await screen.findByTestId("approval-card");
+  const line = within(card).getByTestId("approval-latest-test");
+  expect(line).toHaveTextContent("Latest test run, ended 5 min. ago:");
+  expect(line).toHaveTextContent("Done");
+  expect(within(line).getByRole("link", { name: "Open the test run" })).toHaveAttribute("href", "/runs/run_01a27bde845973f6a6e72cb17b5081b8");
+  // The full date is the time's title; the id and the ISO text are not in the card's words.
+  expect(line.querySelector("time")).toHaveAttribute("dateTime", ended);
+  const shown = card.querySelector(":scope > p.text-sm.text-fg:not([role]):not([data-testid])");
+  expect(shown).toHaveTextContent("Publish this agent at revision 2.");
+  for (const p of card.querySelectorAll(":scope > p")) {
+    expect(p.textContent).not.toContain("run_01a27bde");
+    expect(p.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}T/);
+  }
+});
+
+test("a test line in another form is shown as the assistant wrote it", async () => {
+  const fake = new FakeApi();
+  const asked = { ...publish, description: "Publish this agent at revision 2.\n\nLatest test run: none yet." } as unknown as PendingAction;
+  await renderSignedIn(fake, () => <ApprovalCard action={asked} gate={null} onAnswered={() => undefined} />);
+  expect(await screen.findByTestId("approval-card")).toHaveTextContent("Latest test run: none yet.");
+  expect(screen.queryByTestId("approval-latest-test")).toBeNull();
+});
+
+test("answered in one step: Approve answers on the card, the comment folded in it, and the external effects listed (#120)", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const id = fake.plantPendingAction({ kind: "assistant_change", subject: "Publish this workflow: Digest", tool_id: "workflows.request_publish" });
+  const action = fake.pendingActions.find((a) => a.id === id)! as unknown as PendingAction;
+  const answered = vi.fn();
+  await renderSignedIn(fake, () => <ApprovalCard action={action} effects={["Will be able to send messages through Acme mail"]} onAnswered={answered} />);
+  const card = await screen.findByTestId("approval-card");
+  expect(within(within(card).getByTestId("approval-effects")).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Will be able to send messages through Acme mail"]);
+  await user.click(within(card).getByText("Why it asks, and add a comment"));
+  await user.type(within(card).getByLabelText("Comment (optional)"), "Start next week");
+  await user.click(within(card).getByRole("button", { name: "Approve" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await vi.waitFor(() => expect(answered).toHaveBeenCalled());
+  expect(fake.requestsTo(`/v1/pending-actions/${id}/approve`, "POST").map((r) => r.body)).toEqual([{ comment: "Start next week" }]);
 });

@@ -23,6 +23,10 @@ import { useT } from "../../i18n";
 import type { Agent } from "./agents";
 import { DEFAULT_LIMITS, useStoreTrigger, type EntryPermissions, type ScheduleSpec, type Trigger } from "./entryPoints";
 import { DeleteTrigger, TriggerSwitch } from "./WebhookCard";
+import { addCatalogue } from "../../i18n/lazy";
+import agentTriggersWords from "../../i18n/lazy/agentTriggers.json";
+
+addCatalogue(agentTriggersWords);
 
 type Mode = "every" | "daily" | "cron";
 

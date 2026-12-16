@@ -19,6 +19,8 @@
       "code_body": "If the person who invited you gave you a code, enter it to confirm your email.",
       "code_label": "Invite code",
       "code_submit": "Confirm and sign in",
+      "not_confirmed": "Your email address is not confirmed yet. If you got an email to confirm it, open its link. If you were given an invite code, enter it below.",
+      "not_confirmed_no_email": "Your email address is not confirmed yet, and this server does not send email. Enter the invite code you were given below, or ask your administrator to confirm your account.",
       "invite_only": "Sign-up is by invitation only. Ask an admin for an invite."
     },
     "second_factor": {
@@ -43,6 +45,8 @@
       "sent_body": "We sent a link to {email}. Open it to confirm your address.",
       "not_configured_title": "Ask your administrator to confirm your account",
       "not_configured_body": "This server does not send email, so nobody can email you a link. Your administrator can confirm {email} for you.",
+      "invited_code_title": "Confirm your account with your invite code",
+      "invited_code_body": "This server does not send email. Sign in with {email} and your password, then enter the invite code the person who invited you gave you.",
       "have_account": "Already have an account?",
       "sign_in": "Sign in",
       "have_account_invited": "Already have an account? Sign in, then open the invite link again.",
@@ -78,7 +82,6 @@
       "title": "Your account",
       "name": "Your name",
       "email": "Email",
-      "language": "Language",
       "save": "Save",
       "saved": "Saved",
       "password_title": "Change password",
@@ -113,20 +116,17 @@
     "label": "Main",
     "open_menu": "Open menu",
     "close_menu": "Close menu",
-    "health": "Platform health",
-    "telemetry": "Telemetry",
-    "maintenance": "Maintenance",
-    "run_limits": "Run limits",
-    "trust_policy": "Trust policy",
-    "sign_up": "Sign-up",
-    "email": "Email",
     "people": "People",
-    "all_workspaces": "Workspaces",
-    "all_users": "Users",
+    "server": "Server",
     "group_workspace": "Workspace",
     "group_admin": "Admin",
-    "group_server": "Server",
-    "invite": "Invite people"
+    "group_server": "Operator",
+    "invite": "Invite people",
+    "drawer": "Main navigation",
+    "menu": "Menu",
+    "collapse": "Collapse navigation",
+    "expand": "Expand navigation",
+    "new": "New agent or workflow"
   },
   "shell": {
     "skip_to_content": "Skip to content",
@@ -149,7 +149,8 @@
     "switch_failed": "Could not switch workspace.",
     "switch_needs_two_factor": "That workspace asks every member to use two-factor verification.",
     "set_up_two_factor": "Set it up, then switch again",
-    "create_workspace": "Create workspace…"
+    "create_workspace": "Create workspace…",
+    "account_suffix": ", your account"
   },
   "pages": {
     "home": {
@@ -213,9 +214,6 @@
       "confirm_submit": "Delete this workspace"
     },
     "alerts": {
-      "title": "Alerts",
-      "summary": "Choose who gets an email when a workflow fails, a watcher stops, a connection needs attention or a spending limit is passed.",
-      "back": "Back to workspace settings",
       "intro": "A rule sends an email to everyone in this workspace with one of the roles you pick, in their own language. The same thing is emailed at most once a day.",
       "rules_title": "Rules",
       "rules_caption": "Alert rules in this workspace",
@@ -282,23 +280,7 @@
         "no_recipient": "Not sent: nobody has those roles"
       }
     },
-    "runs": {
-      "title": "Run settings",
-      "link": "Run settings",
-      "link_body": "How long ended runs are kept.",
-      "retention": "Keep ended runs for (days)",
-      "retention_help": "From 1 to 365 days. After that, a run and its files are deleted, unless a file is pinned.",
-      "save": "Save",
-      "saved": "Saved. Ended runs are kept for {days} days.",
-      "confirm_title": "Keep runs for less time?",
-      "confirm_body": "Ended runs older than {days} days will be deleted with their files. Deleted runs cannot be brought back.",
-      "confirm": "Keep for {days} days",
-      "keep": "Go back"
-    },
     "usage": {
-      "title": "Usage",
-      "summary": "Tokens and estimated spend by provider, agent and day, and the soft spend limits that warn you.",
-      "back": "Back to workspace settings",
       "intro": "What this workspace's AI calls used, as the platform recorded them. Spend is an estimate from the provider prices the platform knows, in US dollars.",
       "table_title": "Tokens and spend",
       "range_label": "Time range",
@@ -366,37 +348,8 @@
       "removed_month": "The monthly limit was removed.",
       "removed_day": "The daily limit was removed."
     },
-    "models": {
-      "title": "Models",
-      "intro": "The models this workspace uses unless an agent sets its own. An agent that already has a model keeps it.",
-      "assistant": "The assistant's model",
-      "assistant_help": "The model the assistant builds with. Building workflows needs a larger model; pick one marked Recommended for building. Only models that can use tools are listed.",
-      "new_agent": "The model for new agents",
-      "new_agent_help": "The model a new agent starts with. A smaller, cheaper model is usually enough. With no default, new agents use the assistant's model. Each agent can change it under AI & Tools.",
-      "no_default": "No default",
-      "fallback": "Fallback order",
-      "fallback_help": "If a model can't answer, these are tried in this order.",
-      "fallback_none": "No fallback models.",
-      "fallback_add_label": "Add a fallback model",
-      "fallback_add": "Add",
-      "up": "Up",
-      "down": "Down",
-      "remove_short": "Remove",
-      "move_up": "Move {model} up",
-      "move_down": "Move {model} down",
-      "remove": "Remove {model} from the fallback order",
-      "embedding": "The embedding model",
-      "embedding_help": "The model that indexes knowledge for search.",
-      "choose": "Choose a model",
-      "not_set": "Not set",
-      "option": "{model} ({provider})",
-      "save": "Save models",
-      "saved": "Saved.",
-      "ask_admin": "Only an admin or the owner can change these."
-    },
     "people": {
       "title": "People",
-      "link": "People",
       "link_body": "This server does not send email. Send this link to {email} yourself.",
       "intro": "Invite someone by email. They get a link to create their account and join this workspace.",
       "admins_only": "Only admins and owners can invite people.",
@@ -423,7 +376,6 @@
       "revoke_title": "Take back this invite?",
       "revoke_body": "The link sent to {email} will stop working.",
       "keep": "Keep it",
-      "card_body": "Invite people to this workspace and see who is still invited.",
       "code_label": "Invite code",
       "code_body": "They type this code the first time they sign in. Send it a different way than the link, for example in a chat message.",
       "copy_code": "Copy code",
@@ -440,13 +392,6 @@
       "body": "An agent answers through one of these. Add the provider you have a key for.",
       "empty_title": "No AI providers yet",
       "add": "Add a provider",
-      "column_name": "Name",
-      "column_kind": "Provider",
-      "column_status": "Key",
-      "column_address": "Address",
-      "column_tested": "Last tested",
-      "caption": "The AI providers this workspace can use.",
-      "never_tested": "Never",
       "status_ok": "Key works",
       "status_failing": "Key refused",
       "status_untested": "Not tested",
@@ -573,10 +518,6 @@
       "kind": "Service",
       "kind_hint": "What this connection reaches.",
       "kind_placeholder": "Choose a service",
-      "caption": "The connections you can see in this workspace.",
-      "column_name": "Name",
-      "column_kind": "Service",
-      "column_status": "Status",
       "column_tested": "Last tested",
       "column_actions": "Actions",
       "never": "Never",
@@ -590,8 +531,8 @@
     "detail": {
       "last_used": "Last used",
       "delivery": "How the key is used",
-      "delivery_brokered": "Added on the way out; it never enters the box",
-      "delivery_injected": "Handed to the box",
+      "delivery_brokered": "Added on the way out; the agent never sees it",
+      "delivery_injected": "Given to the agent's code while it runs",
       "test": "Test",
       "tested_ok": "{name} answered.",
       "tested_failed": "{name} did not accept its stored key.",
@@ -604,11 +545,11 @@
       "hosts_add": "Add",
       "hosts_save": "Save the addresses",
       "hosts_saved": "The addresses for {name} are saved.",
-      "enters_box": "Enters the box",
-      "enters_box_label": "Hand this connection's password to the box",
-      "enters_box_warning": "Only when nothing else works. The password is put inside the box where the agent runs, so the agent's code can read it until the run ends. Connections that enter the box cannot run on a remote runner.",
-      "enters_box_on": "{name} now enters the box.",
-      "enters_box_off": "{name} no longer enters the box.",
+      "enters_box": "Give the password to the agent's code",
+      "enters_box_label": "Give this connection's password to the agent's code",
+      "enters_box_warning": "Only when nothing else works. The password is put where the agent runs, so the agent's code can read it until the run ends. A connection handed over this way cannot run on a remote runner.",
+      "enters_box_on": "{name}'s password is now given to the agent's code.",
+      "enters_box_off": "{name}'s password is no longer given to the agent's code.",
       "remove": "Remove this connection",
       "remove_title": "Remove {name}?",
       "remove_body": "Its stored key is destroyed. Agents and workflows that use it stop working.",
@@ -619,29 +560,19 @@
       "add": "Add an OAuth app",
       "add_body": "Create the app in the provider's console first, then paste its client id and secret here.",
       "body": "Signing in to Google or GitHub goes through your workspace's own app. Add one before connecting a Gmail, Google Calendar or GitHub account.",
-      "caption": "Your workspace's OAuth apps.",
       "provider": "Provider",
       "provider_google": "Google",
       "provider_github": "GitHub",
       "client_id": "Client id",
       "client_secret": "Client secret",
-      "added": "Added",
       "save": "Save the app",
       "saved": "The {provider} app is saved.",
-      "remove": "Remove the {provider} app",
       "removed": "The {provider} app is removed.",
       "empty_title": "No OAuth apps yet",
       "empty_body": "Without one, nobody here can sign in to Google or GitHub for a connection."
     },
     "extensions": {
       "body": "Extensions add tools to the platform. The installation's operator installs them; here you can see what is installed.",
-      "caption": "Extensions installed here.",
-      "package": "Package",
-      "version": "Version",
-      "signer": "Signed by",
-      "tools": "Tools",
-      "no_tools": "None",
-      "installed": "Installed",
       "empty_title": "No extensions installed",
       "empty_body": "The built-in tools are always available. Extensions appear here once the operator installs one."
     },
@@ -665,6 +596,7 @@
     "stream_interrupted": "Live updates were interrupted. Reconnecting…",
     "unknown_error_key": "Something went wrong. Reference: {request_id}",
     "unknown_error_no_reference": "Something went wrong, and there is no reference for it.",
+    "unknown_error_title": "Something went wrong.",
     "cookie_unavailable": "You will need to sign in again after reloading this page."
   },
   "errors": {
@@ -959,8 +891,8 @@
       "hosts_admin_only": "Only the connection's creator or a workspace admin can change where its key may be sent.",
       "test_failed": "The connection test failed.",
       "use_forbidden": "You are not allowed to use this connection.",
-      "enters_box_admin_only": "Only a workspace admin can let a connection enter the box.",
-      "kind_cannot_enter_box": "This kind of connection is never given to the box.",
+      "enters_box_admin_only": "Only a workspace admin can give a connection's password to the agent's code.",
+      "kind_cannot_enter_box": "This kind of connection never gives its password to the agent's code.",
       "needs_attention": "This connection needs attention: reconnect it or replace its key.",
       "assign_forbidden": "Only the secret's creator or a workspace admin, who may also edit that agent or workflow, can choose who may use it.",
       "assign_target_not_found": "That agent or workflow was not found.",
@@ -992,6 +924,9 @@
     }
   },
   "ds": {
+    "markdown": {
+      "code": "Code block"
+    },
     "empty": {
       "ask_assistant": "Ask the assistant",
       "read_more": "Read more"
@@ -1047,6 +982,23 @@
       "no_match": "No model matches",
       "recommended": "Recommended for building",
       "other": "Other"
+    },
+    "banner": {
+      "technical_details": "Technical details",
+      "show_technical_details": "Show technical details",
+      "next_step": "Try again. If it keeps failing, tell whoever runs OAF and give them the report.",
+      "copy_report": "Copy report",
+      "copied": "Copied",
+      "code": "code",
+      "reference": "reference",
+      "page": "page",
+      "at": "at"
+    },
+    "activity": {
+      "done": "Done",
+      "current": "Now",
+      "pending": "Not yet",
+      "failed": "Failed"
     }
   },
   "setup": {
@@ -1154,29 +1106,13 @@
     "link_missing": {
       "title": "Open the setup link",
       "body": "This page needs the one-time setup link this server printed when it started. Look for it in the server's log, or run this command on the server to print a new one.",
-      "command": "oaf-admin setup-link"
+      "command": "oaf-admin setup-link",
+      "command_label": "Command to run on the server"
     }
   },
   "agents": {
     "try": {
-      "title": "Try an agent",
-      "body": "Pick a provider and a model, publish a one-question agent, and ask it something.",
-      "no_providers_title": "No AI providers yet",
-      "no_providers_body": "An agent answers through a provider, so add one with a working key first.",
-      "add_provider": "Add a provider",
-      "name": "Name",
-      "default_name": "Trial agent",
-      "provider": "Provider",
-      "model": "Model",
-      "no_models": "This provider reported no models. Test its key on the connections screen.",
-      "create": "Create and publish",
-      "creating": "Publishing…",
-      "published": "{name} is published as version {version}. Ask it something.",
-      "prompt": "Your question",
-      "prompt_hint": "The agent answers once, and its run opens so you can watch it work.",
-      "ask": "Ask",
-      "asking": "Starting the run…",
-      "trial_prompt": "Answer the question you are asked, briefly and in the language it was asked in."
+      "no_models": "This provider reported no models. Test its key on the connections screen."
     },
     "list": {
       "title": "Agents",
@@ -1189,11 +1125,15 @@
       "published": "Published",
       "no_match_title": "No agent matches",
       "no_match_body": "Try another name, or clear the search.",
-      "new_title": "New agent",
-      "new_body": "Give it a name. You can change everything else on its profile.",
-      "new_name": "Name",
-      "create": "Create draft",
-      "build_with_assistant": "Build with the assistant"
+      "published_version": "Published v{version}",
+      "unpublished": "Unpublished changes",
+      "author": "Author",
+      "author_you": "You",
+      "filter_author": "Filter by author",
+      "filter_all": "All",
+      "filter_mine": "Mine",
+      "no_mine_title": "You have no agents yet",
+      "no_mine_body": "You have not created an agent here. Show all to see everyone's."
     },
     "page": {
       "back": "All agents",
@@ -1368,76 +1308,17 @@
       "run_message": "Message",
       "run_no_input": "Empty, the agent runs with no input.",
       "run_start": "Start the run",
-      "run_started": "The run has started.",
-      "run_open": "Open the run",
       "unpublished_changes": "Published, with unpublished changes",
       "viewing_published": "Published. The live version keeps serving.",
       "edit_next_version": "Edit next version"
     },
     "entry": {
       "tab": "Triggers & API",
-      "publish_first": "Publish this agent to start it from a webhook or a schedule. Its triggers stay off while it is a draft.",
-      "webhooks": "Webhooks",
-      "webhooks_body": "Another system starts this agent by sending a request to the address below, signed with the webhook's secret.",
-      "no_webhooks": "No webhooks yet.",
-      "add_webhook": "Add a webhook",
       "secret_once": "Copy this secret now. It is shown only once.",
       "secret": "Webhook secret",
       "copy_secret": "Copy the secret",
       "secret_saved": "I've saved it",
-      "copy_url": "Copy the address",
-      "copied": "Copied",
-      "on": "On",
-      "off": "Off",
-      "test_message": "Test message",
-      "test_default": "This is a test from the agent's profile.",
-      "test": "Test",
-      "test_started": "The test run started.",
-      "open_run": "Open it",
-      "rotate": "New secret",
-      "delete_trigger": "Delete this {kind}",
-      "delete_title": "Delete this trigger?",
-      "delete_body": "Nothing will start this agent from it any more.",
-      "delete": "Delete",
-      "schedules": "Schedules",
-      "no_schedules": "No schedules yet.",
-      "new_schedule": "Add a schedule",
-      "add_schedule": "Add the schedule",
-      "schedule_how": "Run it",
-      "every_label": "Every how many minutes",
-      "every_invalid": "Enter a whole number of minutes, from 1 to 10080.",
-      "daily_label": "At what time",
-      "cron_label": "Cron expression",
-      "cron_hint": "Five fields: minute, hour, day of month, month, day of week.",
-      "time_zone": "Time zone",
-      "missed_label": "If a run is missed",
-      "every_minutes": "Every {count} minutes ({zone})",
-      "daily_at": "Every day at {time} ({zone})",
-      "cron": "On cron {cron} ({zone})",
-      "api_title": "Run it from code",
-      "api_body": "Send this request with an API key of this workspace. Leaving the version out runs the version that is live at the time.",
-      "copy_example": "Copy the example",
-      "api_key_note": "$OAF_API_KEY stands for your key: set it in your environment. Never paste a key into shared code.",
-      "example_message": "What can you help me with?",
-      "mcp_name": "MCP tool name",
-      "no_runs_title": "No runs yet",
-      "no_runs_body": "Chat with it, test a webhook or call it from code, and its runs appear here.",
-      "kind": {
-        "webhook": "webhook",
-        "schedule": "schedule",
-        "watcher": "watcher",
-        "email": "email trigger"
-      },
-      "mode": {
-        "every": "Every few minutes",
-        "daily": "Every day at a time",
-        "cron": "On a cron expression"
-      },
-      "missed": {
-        "run_once": "Run it once when back",
-        "skip": "Skip it"
-      },
-      "time_zone_hint": "An IANA zone, such as America/Santiago or Europe/Madrid."
+      "copied": "Copied"
     },
     "notes": {
       "title": "Notes",
@@ -1474,115 +1355,35 @@
       "more": "Show more conversations"
     },
     "tests": {
-      "tab": "Tests",
-      "title": "Tests",
-      "intro": "Saved inputs with the checks their output must pass. Publishing needs every test to pass, or a reason to publish anyway.",
-      "actions": "Test actions",
-      "test": "Test",
-      "run_tests": "Run tests",
-      "new_test": "New test",
-      "empty": "No saved tests yet.",
-      "saved": "Saved tests",
-      "edit_to_change": "Edit the agent to add or change its tests.",
-      "not_run": "Not run",
-      "result_pending": "Running",
-      "result_passed": "Passed",
-      "result_failed": "Failed",
-      "edit_named": "Edit {name}",
-      "delete_named": "Delete {name}",
-      "assertions_of": "Checks of {name}",
-      "why_failed": "Why {name} failed",
-      "assertion_n": "Check {n}:",
-      "reason_unknown": "It did not pass.",
-      "kind_exact_fields": "Exact fields",
-      "kind_contains": "Contains",
-      "kind_matches_schema": "Matches a schema",
-      "kind_reviewer_judges": "A reviewer agent judges",
-      "kind_reviewer_judges_unavailable": "A reviewer agent judges (unavailable for now)",
-      "kind_reviewer_unavailable": "A reviewer agent judges (not available yet)",
-      "unavailable": "Unavailable for now",
-      "reviewer_unavailable_body": "Reviewer agents can't judge outputs yet, so this check fails until they can. Criteria: {criteria}",
-      "assertions": "Checks",
-      "no_assertions": "No checks yet. Add one.",
-      "kind": "Check {n}",
-      "remove_assertion": "Remove check {n}",
-      "add_assertion": "Add a check",
-      "fields": "Expected fields",
-      "fields_hint": "A JSON object. Each field of the output must have exactly this value.",
-      "schema": "JSON schema",
-      "schema_hint": "The output must match this schema.",
-      "path": "Where to look",
-      "path_hint": "A field of the output, such as answer, or a dotted path.",
-      "text": "Text it must contain",
-      "case_sensitive": "Match upper and lower case",
-      "problem_fields": "Enter a JSON object with at least one field.",
-      "problem_schema": "Enter a JSON object.",
-      "problem_path": "Say where to look.",
-      "problem_text": "Enter the text to look for.",
-      "problem_none": "Add at least one check.",
-      "new_title": "New test",
-      "edit_title": "Edit test",
-      "editor_body": "The input to send and the checks its output must pass.",
-      "name": "Name",
-      "name_hint": "Optional. A name is chosen for you if you leave it empty.",
-      "message": "Message",
-      "message_required": "Type a message.",
-      "input_kept": "This test's input is not a plain message, so it is kept as it is.",
-      "save": "Save test",
-      "panel_title": "Test {name}",
-      "panel_body": "Send an input to the draft as it is now and watch it work. Nothing here is published.",
-      "input": "Input",
-      "pick_example": "Pick an example",
-      "pick_example_placeholder": "Choose an example…",
-      "run": "Run",
-      "run_again": "Run again",
-      "this_run": "This test run",
-      "run_status": "Status",
-      "output": "Output",
-      "no_output": "This run kept no output.",
-      "save_as_test": "Save as test",
-      "saved_as": "Saved as {name}.",
-      "publish_title": "Publish with failing tests?",
-      "failing_tests": "Failing tests",
-      "override_reason": "Why publish anyway?",
-      "override_reason_hint": "Required. It's kept in the audit log with the failing tests.",
-      "override_reason_required": "Give a reason to publish anyway.",
-      "publish_anyway": "Publish anyway",
-      "not_run_at_revision": "Not run at this revision"
+      "tab": "Tests"
     }
   },
   "runs": {
     "run": {
-      "title": "Run {id}",
-      "status": "Status",
-      "timeline": "What happened",
       "waiting_for_events": "Waiting for the first events…",
       "reconnecting": "Reconnecting…",
       "answer": "Answer",
       "empty_output": "No output",
       "no_answer": "This run ended without an answer.",
-      "try_again": "Ask another question",
       "pull_request": "Pull request #{number}",
       "pull_request_unnumbered": "Open the pull request",
       "pull_request_branch": "Branch {branch}",
       "tool_failed": "The tool failed",
-      "agent": "Agent: {name}",
-      "waiting_for_person": "Waiting for a person.",
-      "open_pending_action": "Open the pending action"
+      "finishing": "Finishing"
     },
     "event": {
       "run_queued": "Queued",
       "run_starting": "Starting",
-      "run_started": "Running in a sealed box",
-      "run_waiting": "Waiting",
+      "run_started": "Running",
+      "run_waiting": "Needs you",
       "run_resumed": "Carrying on",
       "run_succeeded": "Finished",
       "run_failed": "Failed",
       "run_cancelled": "Cancelled",
       "run_timed_out": "Ran out of time",
-      "engine_started": "The engine started",
-      "engine_finished": "The engine finished",
-      "engine_failed": "The engine stopped",
+      "engine_started": "Started working",
+      "engine_finished": "Finished working",
+      "engine_failed": "Stopped working",
       "output_produced": "An answer was produced",
       "log_appended": "Log",
       "progress_reported": "Progress",
@@ -1611,23 +1412,23 @@
       "pending_action_rejected": "Rejected",
       "pending_action_expired": "The request passed its deadline",
       "pending_action_cancelled": "The request was withdrawn",
-      "box_lost": "The sealed box was lost",
+      "box_lost": "The run's workspace was lost",
       "llm_call_started": "A model call started",
       "step_waiting": "Waiting for another run",
-      "box_exited": "The sealed box stopped"
+      "box_exited": "The run's workspace stopped",
+      "run_generation_assigned": "The platform release for this run was set",
+      "exit_code": "exit code {code}"
     },
     "list": {
       "title": "Runs",
       "run": "Run",
       "status": "Status",
-      "agent": "Agent",
       "started": "Started",
       "filter": "Status",
       "all": "All statuses",
       "not_started": "Not started yet",
-      "kind": "{kind} run",
       "no_match_title": "No runs match",
-      "no_match_body": "Try another status or time.",
+      "no_match_body": "Try another status, time, agent or workflow.",
       "time_filter": "Started",
       "time": {
         "any": "Any time",
@@ -1640,14 +1441,28 @@
       "all_agents": "All agents",
       "agent_search": "Find an agent",
       "more_agents": "More agents",
-      "conversation": "Assistant conversation"
+      "workflow_filter": "Workflow",
+      "all_workflows": "All workflows",
+      "workflow_search": "Find a workflow",
+      "more_workflows": "More workflows",
+      "untitled": {
+        "agent": "Agent run",
+        "workflow": "Workflow run"
+      },
+      "source": {
+        "test": "Test",
+        "workflow": "Workflow",
+        "trigger": "Trigger",
+        "chat": "Chat",
+        "person": "Manual"
+      }
     },
     "status": {
       "queued": "Queued",
       "starting": "Starting",
-      "running": "Running",
-      "waiting": "Waiting",
-      "succeeded": "Succeeded",
+      "running": "Working",
+      "waiting": "Needs you",
+      "succeeded": "Done",
       "failed": "Failed",
       "cancelled": "Cancelled",
       "timed_out": "Timed out"
@@ -1694,7 +1509,7 @@
     "cancel": {
       "button": "Cancel run",
       "title": "Cancel this run?",
-      "body": "The run stops and its sealed box is removed. A cancelled run cannot be resumed.",
+      "body": "The run stops and what it set up is removed. A cancelled run cannot be resumed.",
       "keep": "Keep running",
       "confirm": "Cancel run",
       "already_ended": "This run has already ended, so there is nothing left to cancel.",
@@ -1715,50 +1530,16 @@
       }
     },
     "pending": {
-      "title": "Pending actions",
-      "link": "Pending actions",
-      "intro": "Things runs and people are waiting on somebody to approve or reject.",
-      "filter": "Show",
-      "filter_open": "Open",
-      "filter_all": "All",
-      "subject": "Subject",
-      "kind_label": "Kind",
-      "run": "Run",
-      "deadline": "Deadline",
-      "creator": "Created by",
-      "status_label": "Status",
-      "no_run": "None",
-      "no_deadline": "None",
-      "deadline_then": "then {outcome}",
-      "created_by_run": "A run",
+      "link": "Needs you",
       "created_by_you": "You",
-      "created_by_key": "API key {id}",
-      "created_by_person": "Person {id}",
-      "empty_open_title": "Nothing is waiting on you",
-      "empty_open_body": "When a run or a person asks for an approval, it appears here.",
-      "empty_title": "No pending actions",
-      "empty_body": "Nothing in this workspace has asked for an approval yet.",
-      "back": "All pending actions",
       "description": "What is asked",
       "change": "The change",
       "answered": "Answer",
-      "answered_by": "Answered by",
-      "answered_at": "Answered",
-      "comment": "Comment",
-      "no_comment": "No comment",
       "by_deadline": "Its deadline",
       "approve": "Approve",
       "reject": "Reject",
-      "self_note": "You cannot answer a pending action you created. Somebody else in this workspace has to.",
-      "confirm_approve_title": "Approve this?",
-      "confirm_reject_title": "Reject this?",
-      "confirm_approve_body": "Approving lets what is waiting on it go ahead. An answer cannot be changed.",
-      "confirm_reject_body": "Rejecting stops what is waiting on it. An answer cannot be changed.",
+      "self_note": "You cannot answer a request you created. Somebody else in this workspace has to.",
       "comment_label": "Comment (optional)",
-      "keep": "Go back",
-      "confirm_approve": "Approve",
-      "confirm_reject": "Reject",
-      "close": "Got it",
       "done_approved": "Approved. The run it was holding goes on.",
       "done_rejected": "Rejected.",
       "kind": {
@@ -1769,7 +1550,7 @@
         "unknown_outcome": "Unknown outcome"
       },
       "status": {
-        "open": "Open",
+        "open": "Needs you",
         "approved": "Approved",
         "rejected": "Rejected",
         "expired": "Expired",
@@ -1781,7 +1562,22 @@
         "fail_run": "the run fails"
       },
       "tool_subject": "Allow the agent to use {tool}",
-      "unknown_outcome_subject": "Check whether {tool} went through"
+      "unknown_outcome_subject": "Check whether {tool} went through",
+      "link_count": "Needs you ({count})",
+      "link_count_more": "Needs you ({count}+)",
+      "inline_deadline": "Answer by {when}, then {outcome}.",
+      "inline_answered_approved": "Approved by {name}.",
+      "inline_answered_rejected": "Rejected by {name}.",
+      "inline_answered_expired": "It passed its deadline.",
+      "inline_answered_cancelled": "It was withdrawn.",
+      "inline_you": "you",
+      "deadline_line": {
+        "none": "Answer by {when}.",
+        "reject": "Answer by {when}. If nobody does, it is rejected.",
+        "approve": "Answer by {when}. If nobody does, it is approved.",
+        "fail_run": "Answer by {when}. If nobody does, the run fails."
+      },
+      "comment_add": "Add a comment"
     },
     "trace": {
       "title": "Steps",
@@ -1797,7 +1593,7 @@
       "child_awaited": "Child run (waited for)",
       "child_detached": "Child run (not waited for)",
       "open_child": "Open {id}",
-      "approval_waiting": "Waiting for approval",
+      "approval_waiting": "Needs you",
       "approval_approved": "Approved",
       "approval_rejected": "Rejected",
       "approval_expired": "Expired",
@@ -1805,17 +1601,17 @@
       "approval_open": "Review it",
       "approval_view": "View",
       "limit_ended": "This run was stopped by a limit: {limit}.",
-      "engine_no_tool_events": "This engine reports tool calls only as log lines, so they are not listed here.",
-      "engine_no_model_events": "This engine does not report its model calls, so they are not listed here.",
-      "engine_no_steps": "This engine reports neither model nor tool calls; its log lines are below.",
+      "engine_no_tool_events": "This agent reports tool calls only as log lines, so they are not listed here.",
+      "engine_no_model_events": "This agent does not report its model calls, so they are not listed here.",
+      "engine_no_steps": "This agent reports neither model nor tool calls; its log lines are in the full timeline.",
       "usage": "Usage",
       "usage_this_run": "This run",
       "usage_tree": "This run and its {count} runs in total",
       "usage_not_yet": "Not reported yet",
-      "usage_unknown": "The engine did not know its token counts",
+      "usage_unknown": "The token counts were not reported",
       "usage_some_unknown": "({count} with unknown usage)",
       "usage_truncated": "(the first {max} runs only)",
-      "usage_note": "These are the token counts the engines reported. The provider's record is the one used for billing.",
+      "usage_note": "These are the token counts reported while it ran. The provider's record is the one used for billing.",
       "limit": {
         "max_steps": "most steps",
         "max_run_time": "longest run time",
@@ -1829,7 +1625,11 @@
         "run_input": "This run's input came from outside."
       },
       "child_hidden": "A step you can't open",
-      "usage_still_running": "({count} still running, updating)"
+      "usage_still_running": "({count} still running, updating)",
+      "tool_stopped": "Stopped",
+      "tool_stopped_note": "The run ended before this call finished.",
+      "tokens_from_calls": "{input} tokens in, {output} out, counted from its model calls",
+      "usage_none": "Not reported"
     },
     "workflow": {
       "title": "Steps",
@@ -1906,12 +1706,18 @@
       "open": "Open the conversation"
     },
     "failure": {
-      "at_step": "It failed at step {name}."
+      "at_step": "It failed at step {name}.",
+      "step_failed": "A step of this run failed.",
+      "fix_then_again": "Change what it says, then run it again.",
+      "reason": {
+        "agent_not_pinned": "This step's agent is not published. Publish it, then run again."
+      }
     }
   },
   "operator": {
     "maintenance": {
-      "title": "Maintenance"
+      "isolation_body": "The isolation check is run from the Health section, beside the failing boxes it explains.",
+      "isolation_link": "Run it on Health"
     },
     "runner_check": {
       "title": "Isolation check",
@@ -1944,7 +1750,6 @@
       "empty_body": "No upgrade check has run on this server. Run one before you upgrade:"
     },
     "health": {
-      "title": "Platform health",
       "refresh": "Check again",
       "not_reported": "Not reported",
       "nothing_waiting": "Nothing waiting",
@@ -1968,7 +1773,6 @@
       "signup_keys_pending": "Sign-up keys waiting over 5 minutes"
     },
     "telemetry": {
-      "title": "Telemetry",
       "export_title": "OpenTelemetry export",
       "intro": "Send traces, metrics and logs from every service to your OpenTelemetry Collector. Only ids, timings and counts leave; never workspace data or credentials. Each service reads this when it next starts.",
       "collector_note": "There is no place for a header, token or password here. If your backend needs one, run an OpenTelemetry Collector that adds it, and point this at the Collector.",
@@ -1985,7 +1789,6 @@
       "saved": "Saved. Each service picks this up when it next starts."
     },
     "run_cap": {
-      "title": "Run limits",
       "intro": "How many runs each workspace may have going at once. Runs over the limit wait in the queue.",
       "not_readable": "The limits in force cannot be read here yet, so this page shows only what you set while it is open.",
       "default_title": "Default limit",
@@ -2012,7 +1815,6 @@
       "keep": "Go back"
     },
     "trust": {
-      "title": "Trust policy",
       "body": "An extension's signature is checked against these roots when it is installed and every time a box starts. By default that is this installation's own root and the platform publisher's.",
       "roots": "Pinned roots",
       "caption": "The trust roots pinned on this installation.",
@@ -2030,7 +1832,6 @@
       "unpinned": "{name} is unpinned."
     },
     "sign_up": {
-      "title": "Sign-up",
       "intro": "Choose who can create an account on this server.",
       "who_title": "Who can sign up",
       "mode_invite_only": "Only people with an invite",
@@ -2365,12 +2166,6 @@
     },
     "workflow_builder": {
       "title": "Building a workflow with the assistant",
-      "start_title": "Build a workflow with the assistant",
-      "start_body": "Say what the workflow should do in a sentence. The assistant builds it on the canvas while you watch, and asks you before it publishes it.",
-      "describe": "Describe the workflow in one sentence",
-      "start": "Start building",
-      "starting": "Starting…",
-      "not_allowed": "Your role can't build workflows. Ask a workspace admin for builder access.",
       "pane_chat": "Conversation",
       "pane_log": "What the assistant is doing",
       "pane_main": "The workflow",
@@ -2449,38 +2244,15 @@
       "steps_scroll": "Steps"
     },
     "agent_builder": {
-      "start_title": "Build an agent",
-      "start_body": "Say what the agent should do. The assistant builds it while you watch, and you can change anything by hand.",
-      "specialisation": "Specialisation",
-      "specialisation_hint": "Optional. A starting point for the kind of agent you want.",
-      "no_specialisation": "No specialisation",
-      "specialisation_line": "Specialisation: {name}",
-      "describe": "What should the agent do?",
-      "start": "Start building",
-      "starting": "Starting…",
-      "not_allowed": "Your role can't build agents. Ask an admin for the builder role.",
       "title": "The agent builder",
-      "pane_chat": "Conversation with the assistant",
-      "pane_log": "What the assistant did",
-      "pane_main": "The agent",
-      "no_agent_yet": "The agent appears here as soon as the assistant creates it.",
-      "ask_again_message": "The agent changed since you asked. Please ask again for the version I see now.",
-      "next_steps": "Next steps",
-      "test": "Test",
-      "run": "Run",
-      "publish": "Publish"
+      "ask_again_message": "The agent changed since you asked. Please ask again for the version I see now."
     },
     "undo": {
       "ask": "Ask the assistant to change it",
       "ask_message": "Someone changed this after you did, so it can't be undone: \"{what}\". Please change it back for me, keeping their edit where you can."
     },
     "explain": {
-      "button": "Explain",
-      "title_agent": "Explain this agent",
-      "title_run": "Why did this run fail?",
-      "body": "A conversation with the assistant. It reads and explains; it changes nothing from here.",
-      "first_agent": "Explain this agent to me: what it does and how it is set up.",
-      "first_run": "Why did this run fail, and what can I do about it?"
+      "button": "Explain"
     },
     "stopped": {
       "failed": "The assistant stopped before it could finish.",
@@ -2554,8 +2326,7 @@
     },
     "model_line": {
       "builds_with": "The assistant builds with {model} ({provider}).",
-      "change": "Change model",
-      "close": "Close"
+      "change": "Change model"
     }
   },
   "workflows": {
@@ -2567,23 +2338,13 @@
       "updated": "Last changed",
       "published": "Published",
       "draft": "Draft",
-      "build_with_assistant": "Build with the assistant",
       "new": "New workflow",
-      "new_title": "New workflow",
-      "new_body": "Give it a name. You add its steps in the editor.",
-      "new_name": "Name",
-      "create": "Create",
       "no_match_title": "No workflows match",
       "no_match_body": "Try another name, or clear the search."
     },
     "editor": {
       "back": "All workflows",
-      "actions": "Workflow actions",
-      "edit": "Edit",
-      "lock_free": "Nobody is editing this workflow now. Choose Edit to make changes.",
       "another_member": "Another member",
-      "view_only": "You can view this workflow but not change it.",
-      "open_hint": "Open a step on the canvas or in the list of steps to see its settings.",
       "status_loading": "Loading the draft…",
       "status_saving": "Saving…",
       "status_saved": "All changes saved",
@@ -2592,7 +2353,6 @@
       "changes_discarded": "You no longer hold the lock on this workflow, so your unsaved changes were discarded. You're seeing it read-only now."
     },
     "palette": {
-      "title": "Add a step",
       "add": "Add {kind}"
     },
     "panel": {
@@ -2847,6 +2607,7 @@
       "publish_anyway": "Publish anyway",
       "gate_failed": "Last test failed.",
       "gate_none": "No passing test of this version yet.",
+      "gate_testing": "Testing the draft…",
       "gate_hint": "Publishing needs a passing test of what is on screen. Test it, or give a reason to publish anyway.",
       "gate_hint_card": "Publishing needs a passing test of what is on screen. To have the assistant test it first, reject this request and ask it to. Or give a reason to publish anyway.",
       "see_run": "See the test run",
@@ -2902,7 +2663,7 @@
   "approval_link": {
     "title": "Approval",
     "cannot_use_title": "This link can't be used",
-    "cannot_use_body": "If something still needs your answer, open it from Pending actions in your workspace, or ask for the request to be sent again.",
+    "cannot_use_body": "If something still needs your answer, open it from Needs you in your workspace, or ask for the request to be sent again.",
     "incomplete": "This page no longer has the link's key. For your safety it is read once and then removed from the address, so a reload loses it. Open the link again from the message it came in.",
     "expired": "This link has expired. Approval links work for a limited time.",
     "used": "This link has already been used, or it isn't for you. Each link answers one request once, for the person it was sent to.",
@@ -2947,9 +2708,6 @@
     "load_more": "Load more"
   },
   "chat_adapters": {
-    "title": "Notifications",
-    "summary": "The Mattermost server this workspace sends approvals to.",
-    "back": "Workspace settings",
     "intro": "Approvals and form requests always go out by email. Connect Mattermost so members can get them there too; each member adds their own username under My notifications.",
     "configured": "Connected",
     "not_configured": "Not connected",

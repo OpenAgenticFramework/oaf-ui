@@ -54,8 +54,8 @@ test("runs_list_names_the_agent_and_filters", async ({ page }) => {
   await visit(page, "/runs", "&theme=light");
   const table = page.getByRole("table", { name: "Runs" });
   await expect(table.getByTestId("run-agent")).toHaveText(["Support bot"]);
-  await page.getByRole("combobox", { name: "Status" }).click();
-  await page.getByRole("option", { name: "Failed", exact: true }).click();
+  await page.getByRole("button", { name: "Status: Any status" }).click();
+  await page.getByRole("menuitemradio", { name: "Failed", exact: true }).click();
   await expect(page.getByRole("heading", { name: "No runs match" })).toBeVisible();
 });
 
@@ -63,7 +63,7 @@ test("test_every_screen_passes_axe (agents list, agent page, runs list)", async 
   test.setTimeout(120_000);
   for (const theme of ["light", "dark"] as const) {
     await visit(page, "/agents", `&theme=${theme}`);
-    await expect(page.getByRole("table", { name: "Agents" })).toBeVisible();
+    await expect(page.getByRole("list", { name: "Agents" })).toBeVisible();
     await inTheme(page, theme);
     await settled(page);
     expect(await axe(page), `${theme} /agents`).toEqual([]);
@@ -117,4 +117,24 @@ test("a tool-using answer reads as the question, one 'Read 4 web pages' line, an
   await expect(entries.nth(1).getByRole("listitem").first()).toContainText("https://github.com/orgs/acme/repositories");
   await settled(page);
   expect(await axe(page, "#main")).toEqual([]);
+});
+
+test("chat_answer_reads_as_markdown_oaf_ui_128", async ({ page }) => {
+  test.setTimeout(90_000);
+  // `?run_markdown`: the thread runs answer with the sample markdown (every piece the renderer knows).
+  await visit(page, "/agents", "&run_markdown&theme=light");
+  await page.locator("#main").getByRole("link", { name: "Support bot" }).click();
+  await expect(page.getByRole("heading", { name: "Support bot" })).toBeVisible();
+  await page.getByLabel("Your message").fill("What happened in tech today?");
+  await page.getByRole("button", { name: "Send" }).click();
+  const answer = page.getByRole("list", { name: "Conversation history" }).locator('li[data-role="assistant"]').getByTestId("chat-answer-markdown");
+  await expect(answer).toHaveAttribute("data-markdown", "ready", { timeout: 30_000 });
+  await expect(answer.getByRole("heading", { level: 3, name: "Tech · Saturday, December 12" })).toBeVisible();
+  await expect(answer.getByRole("table")).toBeVisible();
+  await expect(answer.getByRole("link", { name: "Source" })).toHaveAttribute("rel", "noopener noreferrer");
+  // Raw HTML stays its characters, and a javascript: link is only its words.
+  await expect(answer.getByText(/<b>not bold<\/b>/)).toBeVisible();
+  await expect(answer.getByRole("link", { name: "javascript: link" })).toHaveCount(0);
+  await settled(page);
+  expect(await axe(page)).toEqual([]);
 });

@@ -7,20 +7,24 @@
  * workspace's connections to other services, MCP servers, APIs, OAuth apps and extensions sit beside them
  * as sections, each at its own address so a link or a reload lands on the same one.
  *
+ * Each section lists its things as `ConnectionList` rows (oaf-ui#132, mockup V4) and has one primary
+ * action, its Add; with nothing in it, the Add moves into the empty state.
+ *
  * The sections are links, not tab buttons: each is a page of its own, so the browser's history,
  * a new tab and a bookmark all work, and `aria-current` says which one is open.
  */
 import type { ReactNode } from "react";
 import { useMyActions } from "../../api/react";
-import { cn } from "../../ds/cn";
 import { Page, PageHeader } from "../../ds/patterns/Page";
+import { SectionLinks } from "../../ds/patterns/SectionLinks";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import apisWords from "../../i18n/lazy/apis.json";
-import { Link } from "../../shell/router";
+import listWords from "../../i18n/lazy/connectionsList.json";
 
-// The APIs section's words load with this (lazily loaded) page, not with the first load.
+// The APIs section's words, and the lists' (oaf-ui#132), load with this (lazily loaded) page, not with the first load.
 addCatalogue(apisWords);
+addCatalogue(listWords);
 
 export type ConnectionsSection = "providers" | "services" | "mcp" | "apis" | "oauth_apps" | "extensions";
 
@@ -41,26 +45,20 @@ export function ConnectionsFrame({ current, children }: { current: ConnectionsSe
   const actions = useMyActions();
   const sections = CONNECTION_SECTIONS.filter((s) => !s.needs || actions.has(s.needs));
   return (
-    <Page>
-      <PageHeader title={t("connections.title")} />
-      <nav aria-label={t("connections.sections")}>
-        <ul className="flex flex-wrap gap-1 border-b border-border">
-          {sections.map((s) => (
-            <li key={s.id}>
-              <Link
-                href={s.path}
-                aria-current={s.id === current ? "page" : undefined}
-                className={cn(
-                  "-mb-px inline-block border-b-2 border-transparent px-3 py-2 text-sm font-medium text-fg-muted hover:text-fg",
-                  s.id === current && "border-accent text-fg",
-                )}
-              >
-                {t(`connections.section.${s.id}`)}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+    <Page width="list">
+      <div className="grid gap-1">
+        <PageHeader title={t("connections.title")} />
+        {/* What the page is for, and the promise about keys every section keeps (mockup V4). */}
+        <p className="flex flex-col text-sm text-fg-muted tablet:flex-row tablet:flex-wrap tablet:gap-x-2">
+          <span>{t("connections.frame.meta_reach")}</span>
+          <span aria-hidden className="hidden tablet:inline">
+            ·
+          </span>
+          <span>{t("connections.frame.meta_vault")}</span>
+        </p>
+      </div>
+      {/* The links wrap on a phone rather than scroll, so none is hidden off screen (`SectionLinks`). */}
+      <SectionLinks label={t("connections.sections")} current={current} links={sections.map((s) => ({ id: s.id, href: s.path, label: t(`connections.section.${s.id}`) }))} />
       {children}
     </Page>
   );

@@ -1,0 +1,66 @@
+{
+  "en": {
+    "workflowPage": {
+      "runs": {
+        "title": "Runs",
+        "intro": "Every run of this workflow, newest first. Open one to see what each step did.",
+        "table": "Runs of this workflow",
+        "kind": "Kind",
+        "test": "Test",
+        "real": "Run",
+        "empty_title": "No runs yet",
+        "empty_body": "A run starts when its trigger fires, or from the Run tab, on the published version or the draft."
+      },
+      "empty": {
+        "title": "Add a trigger",
+        "body": "Every workflow starts with a trigger: what makes it run. Choose one, then add the steps after it.",
+        "view_body": "This workflow has no steps yet. Choose Edit to add a trigger."
+      },
+      "publish": {
+        "blocked_count_one": "{count} problem stops it from running: {first}",
+        "blocked_count_other": "{count} problems stop it from running: {first}"
+      },
+      "tests": {
+        "form_hint": "Keep the canvas in view to pick the step it checks. Esc cancels.",
+        "from_run": "Start from a run",
+        "from_run_hint": "Copies a recent run's input into the test.",
+        "from_run_none": "Type the input",
+        "from_run_option": "{when} · {status}",
+        "from_run_not_started": "Not started · {status}",
+        "from_run_no_input": "That run kept no input. Type it below."
+      }
+    }
+  },
+  "es": {
+    "workflowPage": {
+      "runs": {
+        "title": "Ejecuciones",
+        "intro": "Todas las ejecuciones de este flujo de trabajo, la más reciente primero. Abre una para ver qué hizo cada paso.",
+        "table": "Ejecuciones de este flujo de trabajo",
+        "kind": "Tipo",
+        "test": "Prueba",
+        "real": "Ejecución",
+        "empty_title": "Aún no hay ejecuciones",
+        "empty_body": "Una ejecución empieza cuando se activa su disparador, o desde la pestaña Ejecutar, con la versión publicada o el borrador."
+      },
+      "empty": {
+        "title": "Añade un disparador",
+        "body": "Todo flujo de trabajo empieza con un disparador: lo que hace que se ejecute. Elige uno y luego añade los pasos que lo siguen.",
+        "view_body": "Este flujo de trabajo aún no tiene pasos. Elige Editar para añadir un disparador."
+      },
+      "publish": {
+        "blocked_count_one": "{count} problema impide que se ejecute: {first}",
+        "blocked_count_other": "{count} problemas impiden que se ejecute: {first}"
+      },
+      "tests": {
+        "form_hint": "Mantén el diagrama a la vista para elegir el paso que comprueba. Esc cancela.",
+        "from_run": "Partir de una ejecución",
+        "from_run_hint": "Copia en la prueba la entrada de una ejecución reciente.",
+        "from_run_none": "Escribir la entrada",
+        "from_run_option": "{when} · {status}",
+        "from_run_not_started": "Sin empezar · {status}",
+        "from_run_no_input": "Esa ejecución no guardó su entrada. Escríbela abajo."
+      }
+    }
+  }
+}

@@ -2,7 +2,8 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * **Operator console → Maintenance: the isolation check** (M17 section 3, P2-9b).
+ * **Operator console → Platform health: the isolation check** (M17 section 3, P2-9b). Only there
+ * (oaf-ui#109, one place for each thing); Maintenance links to it.
  *
  * The same `runRunnerCheck` setup step 6 runs, offered to the operator afterwards — after a change
  * to the Docker host, a firewall rule or the box image, this is how they find out whether runs are

@@ -11,11 +11,15 @@
  * - Every other retained version offers **Make this version live** (roll back), asked in a dialog:
  *   it changes what runs. The draft is untouched either way.
  *
+ * A workflow's live version says what Reconnect does (oaf-ui#134): **Reconnect triggers**, with a line
+ * under it, "Points the triggers at version N, the live one, again. The draft and runs in progress don't
+ * change." (`triggers`, its entry points being its triggers).
+ *
  * Offered only while a version is live (a stopped target is published again by publishing) and to a
  * role with the publish action; the service decides the call, and a refusal is shown by its key.
  */
 import { CheckCircle2, PlugZap, Undo2 } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { ApiErrorBody } from "../../api/errors";
 import { Button } from "../../ds/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../../ds/components/dialog";
@@ -39,10 +43,22 @@ export function LiveBadge() {
 
 /**
  * The roll-back control for one row. `rollback` answers `null` once the version is live, or the
- * refusal to show.
+ * refusal to show. `triggers`: the entry points are a workflow's triggers, so Reconnect is said in
+ * those words and says what it does.
  */
-export function LiveVersionAction({ version, isLive, rollback }: { version: number; isLive: boolean; rollback(version: number): Promise<ApiErrorBody | null> }) {
+export function LiveVersionAction({
+  version,
+  isLive,
+  rollback,
+  triggers = false,
+}: {
+  version: number;
+  isLive: boolean;
+  rollback(version: number): Promise<ApiErrorBody | null>;
+  triggers?: boolean;
+}) {
   const t = useT();
+  const hintId = useId();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
@@ -63,18 +79,25 @@ export function LiveVersionAction({ version, isLive, rollback }: { version: numb
         <Button
           size="sm"
           variant="secondary"
+          className="w-fit"
           disabled={busy}
+          aria-describedby={triggers ? hintId : undefined}
           onClick={async () => {
             setReconnected(false);
             setReconnected(await run());
           }}
         >
           <PlugZap aria-hidden />
-          {t("versions.reconnect")}
+          {t(triggers ? "versions.reconnect_triggers" : "versions.reconnect")}
         </Button>
+        {triggers && (
+          <p id={hintId} className="max-w-prose text-xs text-fg-muted">
+            {t("versions.reconnect_triggers_hint", { version })}
+          </p>
+        )}
         {reconnected && (
           <p role="status" className="text-sm text-fg-muted">
-            {t("versions.reconnected")}
+            {t(triggers ? "versions.reconnected_triggers" : "versions.reconnected")}
           </p>
         )}
         {error && <ApiErrorMessage error={error} />}

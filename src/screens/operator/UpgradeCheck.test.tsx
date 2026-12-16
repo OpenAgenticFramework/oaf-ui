@@ -35,7 +35,7 @@ test("operator_sees_what_would_break_before_upgrade", async () => {
   const fake = operatorFake(FAILED);
   await renderSignedIn(fake, () => <Maintenance />);
 
-  expect(await screen.findByRole("heading", { name: "Maintenance", level: 1 })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Server", level: 1 })).toBeVisible();
   expect(await screen.findByText("Did not pass")).toBeVisible();
   const broken = screen.getByRole("list", { name: "What would break" });
   expect(broken).toHaveTextContent("Not enough free space on the database volume: 1,048,576 bytes free, 4,194,304 needed.");
@@ -76,7 +76,7 @@ test("no check yet keeps the title and says how to run one", async () => {
   await renderSignedIn(operatorFake(null), () => <Maintenance />);
 
   expect(await screen.findByRole("heading", { name: "No upgrade check yet", level: 2 })).toBeVisible();
-  expect(screen.getByRole("heading", { name: "Maintenance", level: 1 })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Server", level: 1 })).toBeVisible();
   expect(screen.getByRole("heading", { level: 1 }).closest("[data-page]")).not.toBeNull();
   expect(screen.getByText(/^oaf-admin upgrade-check --to /)).toBeVisible();
   // `maintenance.not_found` is the empty state here, not an error.
@@ -114,7 +114,7 @@ test("somebody who is not the operator is told so by message key", async () => {
   await renderSignedIn(fake, () => <Maintenance />);
 
   expect(await screen.findByRole("alert")).toHaveTextContent("Only the operator of this server can do this.");
-  expect(screen.getByRole("heading", { name: "Maintenance", level: 1 }).closest("[data-page]")).not.toBeNull();
+  expect(screen.getByRole("heading", { name: "Server", level: 1 }).closest("[data-page]")).not.toBeNull();
   expect(screen.queryByText("Did not pass")).toBeNull();
 });
 
@@ -124,7 +124,7 @@ test("says it in Spanish too", async () => {
     const fake = operatorFake(FAILED);
     fake.me = { ...fake.me, language: "es" };
     await renderSignedIn(fake, () => <Maintenance />);
-    expect(await screen.findByRole("heading", { name: "Mantenimiento", level: 1 })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Servidor", level: 1 })).toBeVisible();
     expect(await screen.findByText("No pasó")).toBeVisible();
     expect(screen.getByRole("list", { name: "Qué se rompería" })).toHaveTextContent(
       "No hay suficiente espacio libre en el volumen de la base de datos: 1.048.576 bytes libres, se necesitan 4.194.304.",
@@ -141,4 +141,14 @@ test("the service's own text reaches the reader unchanged, brackets and spacing 
 
   const item = (await screen.findByRole("list", { name: "What would break" })).querySelector("li");
   expect(item?.textContent).toBe(`Module boundary finding: ${finding}`);
+});
+
+test("the isolation check is not run here: Maintenance links to Platform health, where it is", async () => {
+  const fake = operatorFake(null);
+  await renderSignedIn(fake, () => <Maintenance />);
+
+  expect(await screen.findByRole("heading", { name: "Isolation check", level: 2 })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Run it on Health" })).toHaveAttribute("href", "/operator/health");
+  // One place for each thing (oaf-ui#109): no second Run the check button.
+  expect(screen.queryByRole("button", { name: "Run the check" })).toBeNull();
 });

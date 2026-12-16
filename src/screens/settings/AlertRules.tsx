@@ -5,8 +5,8 @@
  * **Settings → Alerts** (M13 `AlertRules`, P2-10c): the rules that email people in this workspace
  * when something needs them, and the alerts those rules raised.
  *
- * **Admins and up** (M1's `alert.read` and `alert_rule.manage`, both `min_role="admin"`). The page is
- * reached from Settings only by somebody who holds `alert.read`; the write controls appear only with
+ * **Admins and up** (M1's `alert.read` and `alert_rule.manage`, both `min_role="admin"`). A section of
+ * the settings page (`Settings.tsx`), offered only to somebody who holds `alert.read`; the write controls appear only with
  * `alert_rule.manage`. The service decides either way, and a refusal is shown by its key.
  *
  * **Email is the only channel phase 2 delivers on.** A rule naming another one is refused by the
@@ -35,11 +35,9 @@ import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
-import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
-import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
-import { Link } from "../../shell/router";
 import { PagerControls, usePager } from "../shared/Pager";
 
 export type AlertRule = components["schemas"]["AlertRule"];
@@ -60,15 +58,11 @@ export default function AlertRules() {
   const t = useT();
   const actions = useMyActions();
   return (
-    <Page className="gap-6">
-      <PageHeader title={t("settings.alerts.title")} />
-      <Link href="/settings" className="w-fit text-sm text-accent underline-offset-4 hover:underline">
-        {t("settings.alerts.back")}
-      </Link>
+    <>
       <p className="text-sm text-fg-muted">{t("settings.alerts.intro")}</p>
       <Rules mayManage={actions.has(ALERT_RULE_MANAGE)} />
       <RecentAlerts />
-    </Page>
+    </>
   );
 }
 
@@ -125,7 +119,7 @@ function Rules({ mayManage }: { mayManage: boolean }) {
       {error && <ApiErrorMessage error={error} />}
       {stale && (
         <>
-          <ApiErrorMessage error={asErrorBody(rulesQuery.error)} />
+          <ApiErrorBanner error={asErrorBody(rulesQuery.error)} onRetry={() => void rulesQuery.refetch()} />
           <p id="alert-rules-stale" className="text-sm text-fg-muted">
             {t("settings.alerts.stale")}
           </p>
@@ -138,7 +132,7 @@ function Rules({ mayManage }: { mayManage: boolean }) {
           <p className="text-sm text-fg-muted">{t("settings.alerts.empty_body")}</p>
         </div>
       ) : (
-        <Table aria-describedby={stale ? "alert-rules-stale" : undefined} data-stale={stale || undefined}>
+        <Table stack aria-describedby={stale ? "alert-rules-stale" : undefined} data-stale={stale || undefined}>
           <TableCaption>{t("settings.alerts.rules_caption")}</TableCaption>
           <TableHeader>
             <TableRow>
@@ -152,16 +146,16 @@ function Rules({ mayManage }: { mayManage: boolean }) {
           <TableBody>
             {rules.map((rule) => (
               <TableRow key={rule.id}>
-                <TableCell className="font-medium">{t(`settings.alerts.condition.${rule.condition}`)}</TableCell>
-                <TableCell className="font-mono text-xs break-all">{rule.filter ?? <span className="font-sans text-sm text-fg-muted">{t("settings.alerts.any")}</span>}</TableCell>
-                <TableCell>
+                <TableCell slot="title" className="font-medium">{t(`settings.alerts.condition.${rule.condition}`)}</TableCell>
+                <TableCell label={t("settings.alerts.column_filter")} className="font-mono text-xs break-all">{rule.filter ?? <span className="font-sans text-sm text-fg-muted">{t("settings.alerts.any")}</span>}</TableCell>
+                <TableCell label={t("settings.alerts.column_sent_to")}>
                   {t(`settings.alerts.channel.${rule.channel}`)}: {rule.target.map((role) => t(`settings.alerts.role.${role}`)).join(", ")}
                 </TableCell>
-                <TableCell>
+                <TableCell slot="status">
                   <Badge tone={rule.enabled ? "ok" : "neutral"}>{rule.enabled ? t("settings.alerts.on") : t("settings.alerts.off")}</Badge>
                 </TableCell>
                 {mayManage && (
-                  <TableCell className="text-right whitespace-nowrap">
+                  <TableCell slot="actions" className="text-right whitespace-nowrap">
                     <Button variant="secondary" size="sm" onClick={() => void toggle(rule)}>
                       {rule.enabled
                         ? t("settings.alerts.turn_off", { condition: t(`settings.alerts.condition.${rule.condition}`) })
@@ -347,7 +341,7 @@ function RecentAlerts() {
       {alerts.isError && <ApiErrorMessage error={asErrorBody(alerts.error)} />}
       {alerts.data && alerts.data.items.length === 0 && <p className="text-sm text-fg-muted">{t("settings.alerts.recent_empty")}</p>}
       {alerts.data && alerts.data.items.length > 0 && (
-        <Table>
+        <Table stack>
           <TableCaption>{t("settings.alerts.recent_caption")}</TableCaption>
           <TableHeader>
             <TableRow>
@@ -361,13 +355,13 @@ function RecentAlerts() {
           <TableBody>
             {alerts.data.items.map((alert) => (
               <TableRow key={alert.id}>
-                <TableCell>{t(`settings.alerts.condition.${alert.condition}`)}</TableCell>
-                <TableCell className="font-mono text-xs break-all">{alert.subject_id}</TableCell>
-                <TableCell>
+                <TableCell slot="title">{t(`settings.alerts.condition.${alert.condition}`)}</TableCell>
+                <TableCell label={t("settings.alerts.column_subject")} className="font-mono text-xs break-all">{alert.subject_id}</TableCell>
+                <TableCell label={t("settings.alerts.column_last_raised")}>
                   <time dateTime={alert.last_raised_at}>{time.format(new Date(alert.last_raised_at))}</time>
                 </TableCell>
-                <TableCell>{numbers.format(alert.times_raised)}</TableCell>
-                <TableCell>{t(`settings.alerts.delivery.${alert.delivery_state}`)}</TableCell>
+                <TableCell label={t("settings.alerts.column_times")}>{numbers.format(alert.times_raised)}</TableCell>
+                <TableCell label={t("settings.alerts.column_delivery")}>{t(`settings.alerts.delivery.${alert.delivery_state}`)}</TableCell>
               </TableRow>
             ))}
           </TableBody>

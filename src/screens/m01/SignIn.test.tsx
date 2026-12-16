@@ -8,7 +8,9 @@ import { FAKE_PASSWORD, FAKE_STEP_UP_CODE, FakeApi } from "../../api/fake";
 import { VERIFIER_KEY } from "../../api/session";
 import { leaveOrigin } from "../../shell/router";
 import { renderScreen } from "../harness";
+import { RETURN_KEY } from "./returnTo";
 import SignIn from "./SignIn";
+import { forgetSignUp, rememberSignUp } from "./signUpOutcome";
 
 /**
  * Leaving this origin is the one thing the real browser does that jsdom will neither perform nor
@@ -22,7 +24,24 @@ vi.mock("../../shell/router", async (importOriginal) => ({
 
 afterEach(() => {
   vi.mocked(leaveOrigin).mockClear();
+  window.history.replaceState(null, "", "/");
+  forgetSignUp();
 });
+
+/** An account that exists and has not confirmed its address yet. */
+function unconfirmed(fake: FakeApi, email = "new@example.test") {
+  fake.accounts.set(email, { password: FAKE_PASSWORD, name: "Nueva", verified: false });
+  return email;
+}
+
+async function signInAs(email: string) {
+  const user = userEvent.setup();
+  const field = await screen.findByLabelText("Email");
+  await user.clear(field);
+  await user.type(field, email);
+  await user.type(screen.getByLabelText("Password"), FAKE_PASSWORD);
+  await user.click(screen.getByRole("button", { name: "Sign in" }));
+}
 
 async function signIn(fake: FakeApi, password = FAKE_PASSWORD) {
   const rendered = renderScreen(fake, () => <SignIn />);
@@ -39,6 +58,75 @@ test("signs in with a password and leaves the holder holding the session", async
 
   await waitFor(() => expect(session.state).toBe("signed_in"));
   expect(session.token).toBe(fake.lastToken);
+});
+
+test("signed in from a deep link, the person stays on the page they asked for (oaf-ui#143)", async () => {
+  window.history.replaceState(null, "", "/agents?new=1");
+  const fake = new FakeApi({ signedIn: false });
+  const { session } = await signIn(fake);
+
+  await waitFor(() => expect(session.state).toBe("signed_in"));
+  expect(window.location.pathname + window.location.search).toBe("/agents?new=1");
+});
+
+test("signed in on the sign-in form itself, the person goes home", async () => {
+  window.history.replaceState(null, "", "/sign-in");
+  const fake = new FakeApi({ signedIn: false });
+  const { session } = await signIn(fake);
+
+  await waitFor(() => expect(session.state).toBe("signed_in"));
+  await waitFor(() => expect(window.location.pathname).toBe("/"));
+});
+
+test("a provider sign-in started on a deep link keeps it for the way back", async () => {
+  window.history.replaceState(null, "", "/runs");
+  const fake = new FakeApi({ signedIn: false });
+  fake.signInOptions = { methods: ["password", "google"], sign_up: "open" };
+  renderScreen(fake, () => <SignIn />);
+
+  await userEvent.setup().click(await screen.findByRole("button", { name: "Continue with Google" }));
+
+  await waitFor(() => expect(vi.mocked(leaveOrigin)).toHaveBeenCalled());
+  expect(sessionStorage.getItem(RETURN_KEY)).toBe("/runs");
+});
+
+// oaf-ui#143 (A5): the service's sentence says a link was sent, which is false with no email.
+test("an unconfirmed address, with nothing known about email, is told what is true either way", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  const email = unconfirmed(fake);
+  renderScreen(fake, () => <SignIn />);
+  await signInAs(email);
+
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("Your email address is not confirmed yet. If you got an email to confirm it, open its link. If you were given an invite code, enter it below.");
+  expect(alert).not.toHaveTextContent("We sent you a link");
+  // The service's code and reference stay: only the words are this screen's.
+  expect(screen.getByRole("button", { name: "Show reference" })).toBeVisible();
+  expect(screen.getByLabelText("Invite code")).toBeVisible();
+});
+
+test("after a sign-up told the server sends no email, the refusal says so and points at the code", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  const email = unconfirmed(fake);
+  rememberSignUp({ email, verification: "not_configured", invited: true });
+  renderScreen(fake, () => <SignIn />);
+  // The address the account was just made with is already in the form.
+  expect(await screen.findByLabelText("Email")).toHaveValue(email);
+  await signInAs(email);
+
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("Your email address is not confirmed yet, and this server does not send email. Enter the invite code you were given below, or ask your administrator to confirm your account.");
+  expect(alert).not.toHaveTextContent("We sent you a link");
+});
+
+test("after a sign-up told a link was sent, the service's own sentence is the true one", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  const email = unconfirmed(fake);
+  rememberSignUp({ email, verification: "sent", invited: false });
+  renderScreen(fake, () => <SignIn />);
+  await signInAs(email);
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Confirm your email address first. We sent you a link.");
 });
 
 test("the password is in the login body and in nothing else, and in no input afterwards", async () => {

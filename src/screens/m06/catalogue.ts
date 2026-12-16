@@ -52,10 +52,11 @@ export function useProviderModels(providerId: string | null) {
 
 export const TOOLS_KEY = ["tools"] as const;
 
-export function useTools() {
+export function useTools(enabled = true) {
   const client = useApi();
   return useQuery({
     queryKey: TOOLS_KEY,
+    enabled,
     queryFn: () =>
       walkPages(async (cursor) => {
         const { data, error } = await client.GET("/v1/tools", { params: { query: { limit: PAGE, cursor } } });

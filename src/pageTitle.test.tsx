@@ -65,8 +65,8 @@ async function settledTitle(): Promise<{ title: string; heading: string }> {
 test.each([
   ["en", "/runs", "Runs - OpenAgenticFramework"],
   ["es", "/runs", "Ejecuciones - OpenAgenticFramework"],
-  ["en", "/runs/pending", "Pending actions - OpenAgenticFramework"],
-  ["es", "/runs/pending", "Acciones pendientes - OpenAgenticFramework"],
+  ["en", "/runs/pending", "Needs you - OpenAgenticFramework"],
+  ["es", "/runs/pending", "Te necesita - OpenAgenticFramework"],
 ] as const)("test_title_names_the_page_%s_%s", async (lang, path, expected) => {
   const { fake } = seeded();
   await visit(fake, path, lang);
@@ -76,19 +76,21 @@ test.each([
 test.each(["en", "es"] as const)("test_title_of_a_run_page_names_the_run_%s", async (lang) => {
   const { fake, runId } = seeded();
   await visit(fake, `/runs/${runId}`, lang);
-  const word = lang === "en" ? "Run" : "Ejecución";
-  await waitFor(() => expect(document.title).toBe(`${word} ${runId} - ${PRODUCT}`));
+  // What ran, not its id (oaf-ui#116): the input it was given, as the h1 reads to a screen reader.
+  const title = lang === "en" ? "Run: “A question”" : "Ejecución: «A question»";
+  await waitFor(() => expect(document.title).toBe(`${title} - ${PRODUCT}`));
 });
 
 test("test_title_follows_a_language_change_without_a_reload", async () => {
   const { fake } = seeded();
   await visit(fake, "/runs/pending");
-  await waitFor(() => expect(document.title).toBe(`Pending actions - ${PRODUCT}`));
+  await waitFor(() => expect(document.title).toBe(`Needs you - ${PRODUCT}`));
   // As a person does it: the shell's language menu, which also stores the choice.
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "Language" }));
-  await user.click(await screen.findByRole("menuitem", { name: "Español" }));
-  await waitFor(() => expect(document.title).toBe(`Acciones pendientes - ${PRODUCT}`));
+  // Language lives in the account menu at the foot of the navigation drawer (no top bar).
+  await user.click(screen.getByRole("button", { name: /your account$/ }));
+  await user.click(await screen.findByRole("menuitemradio", { name: "Español" }));
+  await waitFor(() => expect(document.title).toBe(`Te necesita - ${PRODUCT}`));
 });
 
 /**
@@ -101,9 +103,23 @@ const SIGNED_IN_PATHS = (ids: { agentId: string; runId: string; actionId: string
     ...navItems(true, true).map((item) => item.path),
     "/account",
     "/account/notifications",
+    // Every settings section (oaf-ui#109).
+    "/settings/models",
     "/settings/runs",
-    "/settings/notifications",
+    "/settings/usage",
     "/settings/alerts",
+    "/settings/notifications",
+    "/settings/security",
+    "/settings/danger",
+    // Every section of Server (oaf-ui#127); the menu holds only its first, Health.
+    "/operator/maintenance",
+    "/operator/run-limits",
+    "/operator/telemetry",
+    "/operator/trust",
+    "/operator/sign-up",
+    "/operator/email",
+    "/operator/workspaces",
+    "/operator/users",
     "/operator/notifications",
     "/agents/new",
     `/agents/${ids.agentId}`,

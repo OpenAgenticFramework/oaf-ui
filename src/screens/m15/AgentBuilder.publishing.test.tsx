@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * **Publishing…** (oaf-ui#141, real-login pass A1), over `FakeApi`: an approved publish runs when the
+ * assistant takes it up, which on a real server can be minutes later. Until a new version exists the
+ * builder says it is publishing, offers no second Publish and no "The draft is ready"; the version then
+ * shows by itself.
+ */
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, expect, test, vi } from "vitest";
+import { FakeApi } from "../../api/fake";
+import type { PendingAction } from "../m09/PendingActions";
+import { renderSignedIn } from "../harness";
+import AgentBuilder from "./AgentBuilder";
+import { forgetUnstored } from "./assistant";
+
+vi.setConfig({ testTimeout: 30_000 });
+
+afterEach(() => {
+  forgetUnstored();
+  vi.restoreAllMocks();
+  window.history.pushState(null, "", "/");
+});
+
+async function post(fake: FakeApi, path: string, body: unknown) {
+  const r = await fake.fetch(`${fake.baseUrl}${path}`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${fake.mintToken()}`, "content-type": "application/json", "idempotency-key": crypto.randomUUID() },
+    body: JSON.stringify(body),
+  });
+  return (await r.json()) as { id: string; run_id: string };
+}
+
+test("after an approved publish the builder says Publishing… until the version exists, with no second Publish", async () => {
+  const fake = new FakeApi();
+  fake.makeAssistantReady();
+  fake.enableAgentAssistant();
+  const conversation = await post(fake, "/v1/assistant/conversations", { mode: "build_agent" });
+  await post(fake, `/v1/assistant/conversations/${conversation.id}/messages`, { text: "Answer questions about our refund policy." });
+  // The test request approved: the assistant asks to publish next.
+  const testRequest = fake.pendingActions.find((a) => a.status === "open")!;
+  await post(fake, `/v1/pending-actions/${testRequest.id}/approve`, { comment: null });
+  // The publish waits for the assistant to take it up (held here, as a busy server does).
+  const assistant = fake.agentAssistant;
+  const original = assistant.answered.bind(assistant);
+  let held: (() => void) | null = null;
+  vi.spyOn(assistant, "answered").mockImplementation((action: PendingAction, opts?: { byRule?: boolean }) => {
+    if (action.status === "approved" && action.confirms?.operation_id === "publishAgent") {
+      held = () => void original(action, opts);
+      return true;
+    }
+    return original(action, opts);
+  });
+
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={20} pendingPollMs={20} />);
+  const panel = await screen.findByRole("region", { name: "Builder panel" }, { timeout: 5000 });
+  const card = await within(panel).findByTestId("approval-card", {}, { timeout: 5000 });
+  expect(card).toHaveTextContent("Publish");
+  await user.click(within(card).getByRole("button", { name: "Approve" }));
+
+  const publishing = await within(panel).findByTestId("builder-publishing");
+  expect(publishing).toHaveAttribute("role", "status");
+  expect(publishing).toHaveTextContent("Publishing…");
+  expect(publishing).toHaveTextContent(/the assistant publishes .+ next/);
+  expect(within(panel).getByTestId("save-state")).toHaveTextContent("Publishing…");
+  // Nothing offers to publish again meanwhile, and the draft is not called ready.
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  expect(within(panel).queryByTestId("builder-next-steps")).toBeNull();
+  expect(within(panel).queryByTestId("builder-publish")).toBeNull();
+  expect(within(panel).getByTestId("builder-publishing")).toBeVisible();
+
+  // The assistant takes it up: the version shows, and the next steps with it.
+  expect(held).not.toBeNull();
+  held!();
+  await waitFor(() => expect(within(panel).queryByTestId("builder-publishing")).toBeNull(), { timeout: 5000 });
+  expect(await within(panel).findByText("Published v1")).toBeVisible();
+  expect(within(panel).getByTestId("save-state")).not.toHaveTextContent("Publishing…");
+});

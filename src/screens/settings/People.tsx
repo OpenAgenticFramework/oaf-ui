@@ -48,7 +48,7 @@ import { Field, Form, Label } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
-import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useCopy } from "../../ds/patterns/SecretOnce";
 import { useT } from "../../i18n";
@@ -88,7 +88,7 @@ export default function People({ focusInvite = false }: { focusInvite?: boolean 
   const [takenBack, setTakenBack] = useState<readonly string[]>([]);
   if (!mayInvite(me.role)) {
     return (
-      <Page className="gap-6">
+      <Page width="list" className="gap-6">
         <PageHeader title={title} />
         <p className="text-sm text-fg-muted">{t("settings.people.admins_only")}</p>
         <RolesTable />
@@ -96,7 +96,7 @@ export default function People({ focusInvite = false }: { focusInvite?: boolean 
     );
   }
   return (
-    <Page className="gap-6">
+    <Page width="list" className="gap-6">
       <PageHeader title={title} />
       <p className="text-sm text-fg-muted">{t("settings.people.intro")}</p>
       {/* Keyed on the membership, so a link made in one workspace is not left on screen in another. */}
@@ -274,13 +274,13 @@ function PendingInvites({ onTakenBack }: { onTakenBack(id: string): void }) {
       <h2 id="people-pending" className="text-base font-semibold">
         {t("settings.people.pending_title")}
       </h2>
-      {invites.isError && <ApiErrorMessage error={asErrorBody(invites.error)} />}
+      {invites.isError && <ApiErrorBanner error={asErrorBody(invites.error)} onRetry={() => void invites.refetch()} />}
       {error && <ApiErrorMessage error={error} />}
       {resent && <Made invitation={resent} />}
       {invites.isPending && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
       {invites.data && invites.data.length === 0 && <p className="text-sm text-fg-muted">{t("settings.people.pending_none")}</p>}
       {invites.data && invites.data.length > 0 && (
-        <Table>
+        <Table stack>
           <TableHeader>
             <TableRow>
               <TableHead>{t("settings.people.email")}</TableHead>
@@ -294,7 +294,7 @@ function PendingInvites({ onTakenBack }: { onTakenBack(id: string): void }) {
           <TableBody>
             {invites.data.map((inv) => (
               <TableRow key={inv.invitation_id}>
-                <TableCell>
+                <TableCell slot="title">
                   {inv.email}
                   {inv.delivery_error && (
                     <p className="text-xs text-danger">
@@ -304,9 +304,9 @@ function PendingInvites({ onTakenBack }: { onTakenBack(id: string): void }) {
                     </p>
                   )}
                 </TableCell>
-                <TableCell>{t(`settings.people.role_${inv.role}`)}</TableCell>
-                <TableCell>{new Date(inv.expires_at).toLocaleDateString()}</TableCell>
-                <TableCell className="text-right">
+                <TableCell label={t("settings.people.role")}>{t(`settings.people.role_${inv.role}`)}</TableCell>
+                <TableCell label={t("settings.people.expires")}>{new Date(inv.expires_at).toLocaleDateString()}</TableCell>
+                <TableCell slot="actions" className="text-right">
                   {(inv.delivery_error || isOperator) && (
                     <Button
                       variant="secondary"
@@ -422,7 +422,7 @@ function Members({ myRole, myMembership }: { myRole: Role; myMembership: string 
       <h2 id="people-members" className="text-base font-semibold">
         {t("password.reset.members_title")}
       </h2>
-      {members.isError && <ApiErrorMessage error={asErrorBody(members.error)} />}
+      {members.isError && <ApiErrorBanner error={asErrorBody(members.error)} onRetry={() => void members.refetch()} />}
       {error && <ApiErrorMessage error={error} />}
       {note && (
         <p role="status" className="text-sm text-fg">
@@ -432,7 +432,7 @@ function Members({ myRole, myMembership }: { myRole: Role; myMembership: string 
       {members.isPending && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
       {members.data && others.length === 0 && <p className="text-sm text-fg-muted">{t("password.reset.members_none")}</p>}
       {others.length > 0 && (
-        <Table>
+        <Table stack>
           <TableHeader>
             <TableRow>
               <TableHead>{t("password.reset.name")}</TableHead>
@@ -446,9 +446,9 @@ function Members({ myRole, myMembership }: { myRole: Role; myMembership: string 
           <TableBody>
             {others.map((m) => (
               <TableRow key={m.membership_id}>
-                <TableCell>{m.name}</TableCell>
-                <TableCell>{m.email}</TableCell>
-                <TableCell>
+                <TableCell slot="title">{m.name}</TableCell>
+                <TableCell label={t("settings.people.email")}>{m.email}</TableCell>
+                <TableCell label={t("settings.people.role")}>
                   {notAbove(m.role) ? (
                     <MemberRole
                       member={m}
@@ -466,7 +466,7 @@ function Members({ myRole, myMembership }: { myRole: Role; myMembership: string 
                     t(`settings.people.role_${m.role}`)
                   )}
                 </TableCell>
-                <TableCell className="text-right">
+                <TableCell slot="actions" className="text-right">
                   <Button variant="secondary" className="mr-2" onClick={() => setChecking(m)} aria-label={t("roles.check_named", { email: m.email })}>
                     {t("roles.check")}
                   </Button>

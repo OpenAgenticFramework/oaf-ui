@@ -28,19 +28,52 @@ function withAccount() {
 
 /** Fills everything the form leaves blank. */
 async function fill(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await screen.findByLabelText("RSS feeds", {}, SLOW));
+  await user.click(await screen.findByLabelText(/^RSS feeds/, {}, SLOW));
   await user.paste("https://a.example/rss\n\n  https://b.example/feed  ");
-  await user.click(screen.getByLabelText("Send to"));
+  await user.click(screen.getByLabelText(/^Send to/));
   await user.paste("ana@example.com");
-  await user.click(await screen.findByRole("combobox", { name: "Email account" }));
+  await user.click(await screen.findByRole("combobox", { name: /^Email account/ }));
   await user.click(await screen.findByRole("option", { name: "News mailbox" }));
 }
 
-test("lists the templates, each with a way to use it", async () => {
+test("lists the templates, each with its kind and one way to use it", async () => {
   await renderSignedIn(new FakeApi(), () => <Templates path="/templates" />);
-  expect(await screen.findByRole("heading", { name: "Newsletter" }, SLOW)).toBeVisible();
-  expect(screen.getByText("Reads your RSS feeds daily and emails you an issue.")).toBeVisible();
-  expect(screen.getByRole("link", { name: "Use this: Newsletter" })).toHaveAttribute("href", "/templates/newsletter");
+  const card = (await screen.findByRole("article", { name: "Newsletter" }, SLOW)) as HTMLElement;
+  expect(within(card).getByText("Reads your RSS feeds daily and emails you an issue.")).toBeVisible();
+  expect(within(card).getByText("Workflow")).toBeVisible();
+  // A workflow template opens its own form.
+  expect(within(card).getByRole("link", { name: "Use Newsletter" })).toHaveAttribute("href", "/templates/newsletter");
+  expect(within(screen.getByRole("article", { name: "Lead finder" })).getByText("Workflow · needs your own Maps key")).toBeVisible();
+  expect(within(screen.getByRole("article", { name: "Answers from my documents" })).getByText("Agent")).toBeVisible();
+});
+
+test("the list shows agents or workflows alone", async () => {
+  const user = userEvent.setup();
+  await renderSignedIn(new FakeApi(), () => <Templates path="/templates" />);
+  await screen.findByRole("article", { name: "Newsletter" }, SLOW);
+  const show = screen.getByRole("radiogroup", { name: "Show" });
+  await user.click(within(show).getByRole("radio", { name: "Agents" }));
+  expect(screen.getAllByRole("article").map((a) => a.querySelector("h3")?.textContent)).toEqual(["Answers from my documents"]);
+  await user.click(within(show).getByRole("radio", { name: "Workflows" }));
+  expect(screen.getAllByRole("article").map((a) => a.querySelector("h3")?.textContent)).toEqual(["Newsletter", "Lead finder"]);
+  await user.click(within(show).getByRole("radio", { name: "All" }));
+  expect(screen.getAllByRole("article")).toHaveLength(3);
+});
+
+test("an agent template opens New agent with it chosen and its name filled in", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  await renderSignedIn(fake, () => <Templates path="/templates" />);
+  const card = (await screen.findByRole("article", { name: "Answers from my documents" }, SLOW)) as HTMLElement;
+  await user.click(within(card).getByRole("button", { name: "Use Answers from my documents" }));
+  const dialog = await screen.findByRole("dialog", {}, SLOW);
+  expect(within(dialog).getByRole("radio", { name: "From a template" })).toBeChecked();
+  expect(within(dialog).getByRole("textbox", { name: /Name/ })).toHaveValue("Answers from my documents");
+  const templates = within(dialog).getByRole("group", { name: "Template" });
+  expect(within(templates).getByRole("radio", { name: /Answers from my documents/ })).toBeChecked();
+  await user.click(within(dialog).getByRole("button", { name: "Create from template" }));
+  await waitFor(() => expect(window.location.pathname).toBe(`/agents/${fake.agents.at(-1)!.id}`));
+  expect(fake.requestsTo("/v1/starters/answers-from-documents/use", "POST")[0].body).toEqual({ values: { name: "Answers from my documents" } });
 });
 
 test("somebody who cannot edit workflows sees the templates and is not offered to use one", async () => {
@@ -49,7 +82,8 @@ test("somebody who cannot edit workflows sees the templates and is not offered t
   await renderSignedIn(fake, () => <Templates path="/templates" />);
   expect(await screen.findByRole("heading", { name: "Newsletter" }, SLOW)).toBeVisible();
   expect(screen.getByText(/Someone who can edit both/)).toBeVisible();
-  expect(screen.queryByRole("link", { name: /Use this/ })).toBeNull();
+  expect(screen.queryByRole("link", { name: /^Use / })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Use / })).toBeNull();
 });
 
 test("somebody who cannot edit workflows gets no form from its address either", async () => {
@@ -57,22 +91,24 @@ test("somebody who cannot edit workflows gets no form from its address either", 
   fake.me.role = "viewer";
   await renderSignedIn(fake, () => <Templates path="/templates/newsletter" />);
   expect(await screen.findByText(/Someone who can edit both/, {}, SLOW)).toBeVisible();
-  expect(screen.queryByRole("button", { name: "Create" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Create/ })).toBeNull();
 });
 
 test("Create waits for every required field, sends lists as lists, and ends on the next steps", async () => {
   const user = userEvent.setup();
   const fake = withAccount();
   await renderSignedIn(fake, () => <UseStarter slug="newsletter" />);
-  expect(await screen.findByLabelText("Name", {}, SLOW)).toHaveValue("Newsletter");
-  expect(screen.getByRole("button", { name: "Create" })).toBeDisabled();
+  expect(await screen.findByLabelText(/^Name/, {}, SLOW)).toHaveValue("Newsletter");
+  expect(screen.getByRole("button", { name: "Create workflow" })).toBeDisabled();
   await fill(user);
-  await user.click(screen.getByRole("button", { name: "Create" }));
+  await user.click(screen.getByRole("button", { name: "Create workflow" }));
 
-  const next = await screen.findByRole("status");
+  const next = await screen.findByRole("region", { name: "What was made" });
   const reader = fake.agents.at(-1)!;
   expect(within(next).getByRole("link", { name: "Newsletter: feed reader" })).toHaveAttribute("href", `/agents/${reader.id}`);
-  expect(within(next).getByText("It is not published yet.")).toBeVisible();
+  expect(within(next).getByText("Newsletter is ready as a draft.")).toBeVisible();
+  const readerRow = within(next).getByRole("link", { name: "Newsletter: feed reader" }).closest("li")!;
+  expect(within(readerRow).getByText("Draft")).toBeVisible();
   const made = fake.workflows.rows.at(-1)!;
   expect(made.name).toBe("Newsletter");
   const account = fake.connections.connections.find((c) => c.name === "News mailbox")!;
@@ -100,8 +136,8 @@ async function useNewsletter(fake: FakeApi) {
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <UseStarter slug="newsletter" />);
   await fill(user);
-  await user.click(screen.getByRole("button", { name: "Create" }));
-  return { user, next: within(await screen.findByRole("status")) };
+  await user.click(screen.getByRole("button", { name: "Create workflow" }));
+  return { user, next: within(await screen.findByRole("region", { name: "What was made" })) };
 }
 
 test("an agent that was there and is published is named, and the workflow is the only step", async () => {
@@ -109,7 +145,9 @@ test("an agent that was there and is published is named, and the workflow is the
   const mine = fake.publishAgent({ name: "Old news: feed reader" });
   fake.starters.existing = mine;
   const { user, next } = await useNewsletter(fake);
-  expect(next.getByText("You already had this one, so it is used again. It is published.")).toBeVisible();
+  const row = next.getByRole("link", { name: "Old news: feed reader" }).closest("li")!;
+  expect(within(row).getByText("Agent · you already had it, so it is used again")).toBeVisible();
+  expect(within(row).getByText("Published")).toBeVisible();
   expect(next.queryByRole("button", { name: /Publish/ })).toBeNull();
   await user.click(next.getByRole("button", { name: "Open the workflow" }));
   expect(window.location.pathname).toBe(`/workflows/${fake.workflows.rows.at(-1)!.id}`);
@@ -130,8 +168,8 @@ test("an agent that cannot be published says why and stays on the page", async (
 test("a template that makes only an agent says what to do before publishing it", async () => {
   const user = userEvent.setup();
   await renderSignedIn(new FakeApi(), () => <UseStarter slug="answers-from-documents" />);
-  await user.click(await screen.findByRole("button", { name: "Create" }, SLOW));
-  const next = await screen.findByRole("status");
+  await user.click(await screen.findByRole("button", { name: "Create agent" }, SLOW));
+  const next = await screen.findByRole("region", { name: "What was made" });
   expect(within(next).getByText("Add your files under Knowledge first.")).toBeVisible();
   expect(within(next).getAllByRole("button").map((b) => b.textContent)).toEqual(["Open the agent"]);
 });
@@ -139,14 +177,14 @@ test("a template that makes only an agent says what to do before publishing it",
 test("only accounts the template can use are offered", async () => {
   const user = userEvent.setup();
   await renderSignedIn(withAccount(), () => <UseStarter slug="newsletter" />);
-  await user.click(await screen.findByRole("combobox", { name: "Email account" }, SLOW));
+  await user.click(await screen.findByRole("combobox", { name: /^Email account/ }, SLOW));
   expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["News mailbox"]);
 });
 
 test("with no account that fits, the form points at Connections", async () => {
   await renderSignedIn(new FakeApi(), () => <UseStarter slug="newsletter" />);
   expect(await screen.findByRole("link", { name: "Add one in Connections" }, SLOW)).toHaveAttribute("href", "/connections/services");
-  expect(screen.getByRole("button", { name: "Create" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Create workflow" })).toBeDisabled();
 });
 
 test("a refused value is said under its field, and what was typed is kept", async () => {
@@ -155,8 +193,8 @@ test("a refused value is said under its field, and what was typed is kept", asyn
   await renderSignedIn(fake, () => <UseStarter slug="newsletter" />);
   await fill(user);
   fake.starters.refuseNext = { field: "feeds", reason: "url" };
-  await user.click(screen.getByRole("button", { name: "Create" }));
-  const feeds = screen.getByLabelText("RSS feeds");
+  await user.click(screen.getByRole("button", { name: "Create workflow" }));
+  const feeds = screen.getByLabelText(/^RSS feeds/);
   expect(await screen.findByText(/not a web address we can read/)).toBeVisible();
   expect(feeds).toHaveAccessibleDescription(/not a web address we can read/);
   expect((feeds as HTMLTextAreaElement).value).toContain("https://a.example/rss");
@@ -172,7 +210,7 @@ test("no default model sends the person to Settings", async () => {
   await renderSignedIn(fake, () => <UseStarter slug="newsletter" />);
   await fill(user);
   fake.starters.refuseNext = { field: "model", reason: "no_default_model" };
-  await user.click(screen.getByRole("button", { name: "Create" }));
+  await user.click(screen.getByRole("button", { name: "Create workflow" }));
   expect(within(await screen.findByRole("alert")).getByRole("link", { name: "Choose one in Settings" })).toHaveAttribute("href", "/settings");
 });
 
@@ -181,15 +219,15 @@ test("the page and the request follow the language chosen here", async () => {
   const fake = withAccount();
   await i18n.changeLanguage("es");
   await renderSignedIn(fake, () => <UseStarter slug="newsletter" />);
-  await user.click(await screen.findByLabelText("Fuentes RSS", {}, SLOW));
+  await user.click(await screen.findByLabelText(/^Fuentes RSS/, {}, SLOW));
   await user.paste("https://a.example/rss");
-  expect(screen.getByLabelText("Nombre")).toHaveValue("Boletín");
-  await user.click(screen.getByLabelText("Enviar a"));
+  expect(screen.getByLabelText(/^Nombre/)).toHaveValue("Boletín");
+  await user.click(screen.getByLabelText(/^Enviar a/));
   await user.paste("ana@example.com");
-  await user.click(screen.getByRole("combobox", { name: "Cuenta de correo" }));
+  await user.click(screen.getByRole("combobox", { name: /^Cuenta de correo/ }));
   await user.click(await screen.findByRole("option", { name: "News mailbox" }));
-  await user.click(screen.getByRole("button", { name: "Crear" }));
-  expect(await screen.findByText("Está listo para probar")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Crear flujo de trabajo" }));
+  expect(await screen.findByRole("heading", { name: "Lo que se creó" })).toBeVisible();
   expect(fake.requestsTo(USE, "POST")[0].headers.get("accept-language")).toBe("es");
 });
 
@@ -201,7 +239,7 @@ test("an address that names no template says so", async () => {
 const LEADS_USE = "/v1/starters/lead-finder/use";
 
 async function pasteKey(user: ReturnType<typeof userEvent.setup>, key: string) {
-  await user.click(await screen.findByLabelText("Maps key", {}, SLOW));
+  await user.click(await screen.findByLabelText(/^Maps key/, {}, SLOW));
   await user.paste(key);
 }
 
@@ -211,11 +249,11 @@ test("a template for an outside service asks for the key alone and makes the con
   fake.connections.plant({ name: "Weather", kind: "http_api_key" });
   await renderSignedIn(fake, () => <UseStarter slug="lead-finder" />);
   expect(await screen.findByRole("link", { name: "Get a key from Maps" }, SLOW)).toHaveAttribute("href", "https://maps.example/keys");
-  expect(screen.getByLabelText("Maps key")).toHaveAccessibleDescription(/Your own key.*never shown again/);
+  expect(screen.getByLabelText(/^Maps key/)).toHaveAccessibleDescription(/Your own key.*never shown again/);
   await pasteKey(user, " k-good ");
   await user.click(screen.getByRole("button", { name: "Save key" }));
   // The other service's connection was never offered, and the new one is already picked.
-  const picker = await screen.findByRole("combobox", { name: "Maps key" });
+  const picker = await screen.findByRole("combobox", { name: /^Maps key/ });
   expect(picker).toHaveTextContent("Maps");
   const made = fake.connections.connections.find((c) => c.name === "Maps")!;
   expect(fake.connections.storedSecrets.get(made.id)).toEqual({ api_key: "k-good" });
@@ -223,9 +261,9 @@ test("a template for an outside service asks for the key alone and makes the con
   expect(made.limits?.map((l) => l.path)).toEqual(["/v1/me", "/v1/places"]);
   expect(document.body.innerHTML).not.toContain("k-good");
 
-  await user.click(screen.getByRole("button", { name: "Create" }));
-  const next = await screen.findByRole("status");
-  expect(within(next).queryAllByRole("listitem")).toEqual([]);
+  await user.click(screen.getByRole("button", { name: "Create workflow" }));
+  const next = await screen.findByRole("region", { name: "What was made" });
+  expect(within(next).getAllByRole("listitem").map((li) => li.querySelector("a")?.textContent)).toEqual(["Lead finder"]);
   expect(within(next).getAllByRole("button").map((b) => b.textContent)).toEqual(["Open the workflow"]);
   expect(fake.requestsTo(LEADS_USE, "POST")[0].body).toEqual({ values: { name: "Lead finder", connection_id: made.id } });
 });
@@ -240,7 +278,7 @@ test("a service with a kind of its own needs the key and nothing else", async ()
   await renderSignedIn(fake, () => <UseStarter slug="lead-finder" />);
   await pasteKey(user, "k-good");
   await user.click(screen.getByRole("button", { name: "Save key" }));
-  expect(await screen.findByRole("combobox", { name: "Maps key" })).toHaveTextContent("SerpApi");
+  expect(await screen.findByRole("combobox", { name: /^Maps key/ })).toHaveTextContent("SerpApi");
   const [made] = fake.connections.connections;
   expect(made).toMatchObject({ kind: "serpapi", status: "ok" });
   expect(fake.requestsTo("/v1/connections", "POST")[0].body).toEqual({ name: "SerpApi", kind: "serpapi", secret: { api_key: "k-good" }, settings: {} });
@@ -256,7 +294,7 @@ test("a key the service refuses is said at once and leaves no connection behind"
   await user.keyboard("{Enter}");
   expect(await screen.findByRole("alert")).toBeVisible();
   await waitFor(() => expect(fake.connections.connections).toHaveLength(0));
-  expect(screen.getByLabelText("Maps key")).toBeVisible();
+  expect(screen.getByLabelText(/^Maps key/)).toBeVisible();
   expect(fake.requestsTo(LEADS_USE, "POST")).toHaveLength(0);
 });
 
@@ -268,6 +306,12 @@ test("with a key already saved, it is offered, and another can be added or not",
   await renderSignedIn(fake, () => <UseStarter slug="lead-finder" />);
   await user.click(await screen.findByRole("button", { name: "Use another key" }, SLOW));
   await user.click(screen.getByRole("button", { name: "Cancel" }));
-  await user.click(screen.getByRole("combobox", { name: "Maps key" }));
+  await user.click(screen.getByRole("combobox", { name: /^Maps key/ }));
   expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Team maps"]);
+});
+
+test("a template's form opened by the New agent modal has the name it was given (?name=)", async () => {
+  window.history.pushState(null, "", "/templates/newsletter?name=Morning%20issue");
+  await renderSignedIn(withAccount(), () => <UseStarter slug="newsletter" />);
+  expect(await screen.findByRole("textbox", { name: /^Name/ }, SLOW)).toHaveValue("Morning issue");
 });

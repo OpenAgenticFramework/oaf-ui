@@ -4,7 +4,7 @@
 /**
  * Every model selector lists providers by name and models grouped by maker (the part before `/`),
  * groups and models by name, models with no maker last: the assistant's picker on Home, the
- * workspace's model settings, an agent's AI & Tools tab and Try an agent. The builder's selectors put
+ * workspace's model settings, and an agent's AI & Tools tab. The builder's selectors put
  * recommended models in their own group on top. The fake lists them out of order on purpose, so a
  * selector that kept the service's order fails here.
  */
@@ -15,9 +15,9 @@ import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import Home from "../home/Home";
 import AgentProfile from "../m06/AgentProfile";
-import TryAgent from "../m06/TryAgent";
-import Workspace from "../settings/Workspace";
+import Settings from "../settings/Settings";
 import { byName } from "./modelOptions";
+import { openSection } from "../m06/agentPageTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
@@ -79,15 +79,15 @@ test("the workspace's model settings list models by name", async () => {
   // A current choice the list does not have is shown first by design; this one is listed.
   fake.modelDefaults = { ...fake.modelDefaults, assistant_model: { provider_id: fake.providers[0].id, model_name: "beta" }, new_agent_model: null };
   const user = userEvent.setup();
-  await renderSignedIn(fake, () => <Workspace />);
+  await renderSignedIn(fake, () => <Settings path="/settings/models" />);
   const section = await screen.findByRole("region", { name: "Models" });
   const name = fake.providers[0].name;
   const expected = GROUPED.map((m) => `${m} (${name})`);
   const assistant = await within(section).findByRole("combobox", { name: "The assistant's model" });
   expect(await options(user, assistant)).toEqual(expected);
   expect(await headings(user, assistant)).toEqual(["Recommended for building", `${name} · Other`]);
-  expect(await options(user, within(section).getByRole("combobox", { name: "The model for new agents" }))).toEqual(["No default", ...expected]);
-  expect(await headings(user, within(section).getByRole("combobox", { name: "The model for new agents" }))).toEqual([`${name} · anthropic`, `${name} · Other`]);
+  expect(await options(user, within(section).getByRole("combobox", { name: "New agents use" }))).toEqual(["No default", ...expected]);
+  expect(await headings(user, within(section).getByRole("combobox", { name: "New agents use" }))).toEqual([`${name} · anthropic`, `${name} · Other`]);
 });
 
 test("an agent's AI & Tools tab lists providers and models by name", async () => {
@@ -95,21 +95,10 @@ test("an agent's AI & Tools tab lists providers and models by name", async () =>
   const agent = fake.draftAgent("Sorter");
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} lockRenewMs={40} lockPollMs={25} pollMs={5} />);
-  await user.click(await screen.findByRole("button", { name: "Edit" }));
-  await screen.findByText(/You're editing this draft/);
-  await user.click(screen.getByRole("tab", { name: "AI & Tools" }));
+  // A draft opens on Edit, writable: the first change takes the lock and saves itself.
+  await screen.findByRole("heading", { level: 1, name: "Sorter" });
+  await openSection(user, "AI & Tools");
   expect(await options(user, await screen.findByRole("combobox", { name: "Provider" }))).toEqual(["Acme", "zulu"]);
-  await user.click(screen.getByRole("combobox", { name: "Provider" }));
-  await user.click(await screen.findByRole("option", { name: "zulu" }));
-  expect(await options(user, screen.getByRole("combobox", { name: "Model" }))).toEqual(GROUPED);
-});
-
-test("Try an agent lists providers and models by name", async () => {
-  const fake = fakeWithModels();
-  const user = userEvent.setup();
-  await renderSignedIn(fake, () => <TryAgent />);
-  expect(await screen.findByRole("heading", { name: "Try an agent" })).toBeVisible();
-  expect(await options(user, screen.getByRole("combobox", { name: "Provider" }))).toEqual(["Acme", "zulu"]);
   await user.click(screen.getByRole("combobox", { name: "Provider" }));
   await user.click(await screen.findByRole("option", { name: "zulu" }));
   expect(await options(user, screen.getByRole("combobox", { name: "Model" }))).toEqual(GROUPED);
@@ -118,10 +107,13 @@ test("Try an agent lists providers and models by name", async () => {
 test("a long model list opens with a search box that narrows it and keeps the choice", async () => {
   const fake = fakeWithModels();
   fake.modelNames = [...LISTED, ...Array.from({ length: 20 }, (_, i) => `openai/gpt-test-${i}`)];
+  const agent = fake.draftAgent("Sorter");
   const user = userEvent.setup();
-  await renderSignedIn(fake, () => <TryAgent />);
-  await screen.findByRole("heading", { name: "Try an agent" });
-  await user.click(screen.getByRole("combobox", { name: "Provider" }));
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} lockRenewMs={40} lockPollMs={25} pollMs={5} />);
+  // A draft opens on Edit, writable: the first change takes the lock and saves itself.
+  await screen.findByRole("heading", { level: 1, name: "Sorter" });
+  await openSection(user, "AI & Tools");
+  await user.click(await screen.findByRole("combobox", { name: "Provider" }));
   await user.click(await screen.findByRole("option", { name: "zulu" }));
   await user.click(screen.getByRole("combobox", { name: "Model" }));
   await user.type(await screen.findByRole("textbox", { name: "Search models" }), "sonnet");

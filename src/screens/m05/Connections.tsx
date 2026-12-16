@@ -7,7 +7,8 @@
  *
  * The services section lists what the person may **read** (`listConnections` answers only that,
  * M01's `filter_authorized`), each with its status as an icon and a label: `ok`, `needs_attention`
- * with **Reconnect**, `untested`.
+ * with **Reconnect** as the row's action (a secondary with the warning icon: the section's Add is the
+ * one primary, mockup V4, oaf-ui#132), `untested`. Every other row's action is its Settings page.
  *
  * **What is offered is a hint; the server decides every call.** Changing a connection is offered to
  * its creator and to an admin (`connection.manage`, and `secret_hosts` is the creator's or an
@@ -15,8 +16,7 @@
  * use it, and none of its settings or controls (oaf-ui#13 ruling 2). An admin is recognised by
  * `connection.enters_box`, the admin-only M05 action `listRoles` reports for their role.
  */
-import { redirect } from "../../shell/router";
-import { CircleAlert, Plus, RefreshCw, Settings2, Users } from "lucide-react";
+import { Info, Plus, TriangleAlert, Users } from "lucide-react";
 import { Suspense, useState } from "react";
 import { lazyRoute } from "../../lazyRoute";
 import { useMyActions } from "../../api/react";
@@ -24,16 +24,16 @@ import { Button } from "../../ds/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../ds/components/dialog";
 import { Field } from "../../ds/components/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
 import { Badge } from "../../ds/patterns/Badge";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { useT } from "../../i18n";
+import { Link } from "../../shell/router";
+import { ConnectionList, ConnectionRow, RowWhen } from "../connections/ConnectionList";
 import { ConnectionsFrame, type ConnectionsSection } from "../connections/ConnectionsFrame";
 import Providers from "../connections/Providers";
-import { ConnectionDetail } from "./ConnectionDetail";
 import { ConnectionSetup } from "./ConnectionSetup";
-import { CONNECTION_MANAGE, ConnectionStatus, When, useMayManage } from "./parts";
-import { useConnectionKinds, useConnections, type Connection } from "./data";
+import { CONNECTION_MANAGE, ConnectionStatus, useMayManage } from "./parts";
+import { connectionPage, useConnectionKinds, useConnections, type Connection } from "./data";
 import { waitsForRequests } from "./requestRules";
 import Extensions from "./Extensions";
 import McpServers from "./McpServers";
@@ -41,6 +41,8 @@ import OAuthApps from "./OAuthApps";
 
 // Its own chunk, loaded when the section opens (OpenAgenticFramework#598).
 const Apis = lazyRoute(() => import("./Apis"));
+// One connection's page, its own chunk too (oaf-ui#103).
+const ConnectionPage = lazyRoute(() => import("./ConnectionPage"));
 
 
 const SECTION_OF: Record<string, ConnectionsSection> = {
@@ -51,7 +53,11 @@ const SECTION_OF: Record<string, ConnectionsSection> = {
   "/connections/extensions": "extensions",
 };
 
-/** One service connection's page: `/connections/services/<id>` (OpenAgenticFramework#671 slice 1c). */
+/**
+ * One service connection's page: `/connections/services/<id>` (OpenAgenticFramework#671 slice 1c). A
+ * page of its own since oaf-ui#103, with its own heading and a link back to the list; it was a modal
+ * over the list before (decision 20: settings are not a modal).
+ */
 const SERVICE_PAGE = /^\/connections\/services\/([^/]+)$/;
 
 /** The id in a connection page's address; one that does not decode names nothing, and opens nothing. */
@@ -67,12 +73,19 @@ function pageId(segment: string): string | null {
 export default function Connections({ path }: { path: string }) {
   const actions = useMyActions();
   const page = SERVICE_PAGE.exec(path);
-  const section = page ? "services" : (SECTION_OF[path] ?? "providers");
+  if (page) {
+    return (
+      <Suspense fallback={null}>
+        <ConnectionPage key={page[1]} connectionId={pageId(page[1])} />
+      </Suspense>
+    );
+  }
+  const section = SECTION_OF[path] ?? "providers";
   if (section === "providers" || (section === "oauth_apps" && !actions.has("oauth_app.manage"))) return <Providers />;
   return (
     <ConnectionsFrame current={section}>
       <Suspense fallback={null}>
-        {section === "services" && <Services key={page?.[1] ?? ""} openId={page ? pageId(page[1]) : null} />}
+        {section === "services" && <Services />}
         {section === "mcp" && <McpServers />}
         {section === "apis" && <Apis />}
         {section === "oauth_apps" && <OAuthApps />}
@@ -82,19 +95,14 @@ export default function Connections({ path }: { path: string }) {
   );
 }
 
-type Open = { at: "add" } | { at: "detail"; id: string } | { at: "reconnect"; connection: Connection };
+type Open = { at: "add" } | { at: "reconnect"; connection: Connection };
 
-function Services({ openId }: { openId: string | null }) {
+function Services() {
   const t = useT();
   const actions = useMyActions();
   const connections = useConnections();
   const mayManage = useMayManage();
-  // A connection's own address opens its page; closing it goes back to the list's address.
-  const [open, setOpenState] = useState<Open | null>(openId ? { at: "detail", id: openId } : null);
-  const setOpen = (next: Open | null) => {
-    setOpenState(next);
-    if (next === null && openId !== null) redirect("/connections/services");
-  };
+  const [open, setOpen] = useState<Open | null>(null);
   const [notice, setNotice] = useState("");
 
   const finished = (connection: Connection) => {
@@ -102,80 +110,82 @@ function Services({ openId }: { openId: string | null }) {
     setNotice(t(waitsForRequests(connection) ? "connection_limits.ready" : "connections.services.ready", { name: connection.name }));
   };
 
+  const add = actions.has(CONNECTION_MANAGE) ? (
+    <Button onClick={() => setOpen({ at: "add" })}>
+      <Plus aria-hidden />
+      {t("connections.services.add")}
+    </Button>
+  ) : null;
+
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="mr-auto text-base font-semibold text-fg">{t("connections.section.services")}</h2>
-        {actions.has(CONNECTION_MANAGE) && (
-          <Button onClick={() => setOpen({ at: "add" })}>
-            <Plus aria-hidden />
-            {t("connections.services.add")}
-          </Button>
-        )}
+        {/* One primary: the section's Add, in the empty state while there is nothing to list. */}
+        {connections.length > 0 && add}
       </div>
+      {connections.length > 0 && <p className="text-sm text-fg-muted">{t("connections.list.services_body")}</p>}
       <p role="status" className="text-sm text-fg-muted empty:hidden">
         {notice}
       </p>
       {connections.length === 0 ? (
-        <EmptyState titleKey="connections.services.empty_title" bodyKey="connections.services.empty_body" offerAssistant />
+        <EmptyState titleKey="connections.services.empty_title" bodyKey="connections.services.empty_body" offerAssistant action={add} />
       ) : (
-        <Table>
-          <TableCaption>{t("connections.services.caption")}</TableCaption>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("connections.services.column_name")}</TableHead>
-              <TableHead>{t("connections.services.column_kind")}</TableHead>
-              <TableHead>{t("connections.services.column_status")}</TableHead>
-              <TableHead>{t("connections.services.column_tested")}</TableHead>
-              <TableHead className="sr-only">{t("connections.services.column_actions")}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {connections.map((c) => {
-              const manage = mayManage(c);
-              return (
-                <TableRow key={c.id}>
-                  <TableCell className="min-w-32 font-medium wrap-anywhere">{c.name}</TableCell>
-                  <TableCell>{t(`connections.kind.${c.kind}`, { defaultValue: c.kind })}</TableCell>
-                  <TableCell>
-                    <span className="flex flex-wrap gap-1.5">
-                      <ConnectionStatus status={c.status} />
-                      {manage && waitsForRequests(c) && (
-                        <Badge tone="neutral" icon={CircleAlert}>
-                          {t("connection_limits.badge")}
-                        </Badge>
-                      )}
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    <When at={c.last_tested_at} />
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex flex-wrap justify-end gap-2">
-                      {manage && c.status === "needs_attention" && (
-                        // The name is the row's own first cell: in the button it ran out of its box when it was long.
-                        <Button size="sm" aria-label={t("connections.services.reconnect", { name: c.name })} onClick={() => setOpen({ at: "reconnect", connection: c })}>
-                          <RefreshCw aria-hidden />
-                          {t("connections.detail.reconnect")}
-                        </Button>
-                      )}
-                      {manage ? (
-                        <Button size="sm" variant="secondary" aria-label={t("connections.services.settings", { name: c.name })} onClick={() => setOpen({ at: "detail", id: c.id })}>
-                          <Settings2 aria-hidden />
-                          {t("connection_limits.row_settings")}
-                        </Button>
-                      ) : (
-                        <Badge tone="neutral" icon={Users}>
-                          {t("connections.services.shared_use")}
-                        </Badge>
-                      )}
-                    </div>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+        <ConnectionList label={t("connections.section.services")}>
+          {connections.map((c) => {
+            const manage = mayManage(c);
+            const attention = manage && c.status === "needs_attention";
+            return (
+              <ConnectionRow
+                key={c.id}
+                title={
+                  manage ? (
+                    // The name opens its settings page too, as the row's Settings does.
+                    <Link href={connectionPage(c.id)} className="text-fg underline-offset-4 hover:underline">
+                      {c.name}
+                    </Link>
+                  ) : (
+                    c.name
+                  )
+                }
+                meta={t(`connections.kind.${c.kind}`, { defaultValue: c.kind })}
+                state={
+                  <>
+                    <ConnectionStatus status={c.status} />
+                    {manage && waitsForRequests(c) && (
+                      <Badge tone="neutral" icon={Info}>
+                        {t("connection_limits.badge")}
+                      </Badge>
+                    )}
+                    {!manage && (
+                      <Badge tone="neutral" icon={Users}>
+                        {t("connections.services.shared_use")}
+                      </Badge>
+                    )}
+                  </>
+                }
+                when={<RowWhen at={c.last_used_at} doneKey="connections.list.used" neverKey="connections.list.never_used" />}
+                side={
+                  attention ? (
+                    // What needs doing is the row's action: a secondary with the warning icon, so the
+                    // section's Add stays the one primary. The name is the row's own first cell.
+                    <Button size="sm" variant="secondary" aria-label={t("connections.services.reconnect", { name: c.name })} onClick={() => setOpen({ at: "reconnect", connection: c })}>
+                      <TriangleAlert aria-hidden />
+                      {t("connections.detail.reconnect")}
+                    </Button>
+                  ) : manage ? (
+                    // A link: the settings are the connection's own page, and open in a new tab too.
+                    <Button asChild size="sm" variant="ghost">
+                      <Link href={connectionPage(c.id)} aria-label={t("connections.services.settings", { name: c.name })}>
+                        {t("connection_limits.row_settings")}
+                      </Link>
+                    </Button>
+                  ) : null
+                }
+              />
+            );
+          })}
+        </ConnectionList>
       )}
 
       {open?.at === "add" && (
@@ -198,16 +208,6 @@ function Services({ openId }: { openId: string | null }) {
             </Suspense>
           </DialogContent>
         </Dialog>
-      )}
-      {open?.at === "detail" && (
-        <ConnectionDetail
-          connectionId={open.id}
-          onClose={() => setOpen(null)}
-          onRemoved={(name) => {
-            setOpen(null);
-            setNotice(t("connections.detail.removed", { name }));
-          }}
-        />
       )}
     </>
   );

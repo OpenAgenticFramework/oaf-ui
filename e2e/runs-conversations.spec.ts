@@ -29,22 +29,23 @@ test("runs_list_shows_idle_assistant_conversations_as_conversations", async ({ p
   const askingRow = table.locator(`[data-run-id="${asking.runId}"]`);
 
   await expect(idleRow.getByText("Waiting for a message")).toBeVisible();
-  await expect(idleRow.getByText("Assistant conversation")).toBeVisible();
-  await expect(idleRow.getByText("Waiting for a person")).toHaveCount(0);
-  await expect(askingRow.getByText("Waiting for a person")).toBeVisible();
+  await expect(idleRow.getByTestId("run-title")).toHaveText(/^Assistant · Chat · /);
+  await expect(idleRow.getByText("Needs you")).toHaveCount(0);
+  await expect(askingRow.getByText("Needs you")).toBeVisible();
   await settled(page);
   expect(await axe(page)).toEqual([]);
 });
 
 test("paused_conversation_run_links_to_its_conversation", async ({ page }) => {
   const { idle } = await visit(page, "/runs");
-  await page.getByRole("link", { name: idle.runId }).click();
-  await expect(page.getByRole("heading", { name: `Run ${idle.runId}` })).toBeVisible();
+  await page.locator(`a[href="/runs/${idle.runId}"]`).click();
+  await expect(page).toHaveURL(new RegExp(`/runs/${idle.runId}$`));
+  await expect(page.getByTestId("run-status")).toBeVisible();
 
   const notice = page.getByTestId("run-waiting-on");
   await expect(notice).toHaveText(/Conversation: paused\. It resumes when you write\./);
   await expect(page.getByTestId("run-status")).toHaveAttribute("data-conversation", "idle");
-  await expect(page.getByText("Waiting for a person")).toHaveCount(0);
+  await expect(page.getByText("Needs you")).toHaveCount(0);
   await settled(page);
   expect(await axe(page)).toEqual([]);
 
@@ -52,17 +53,20 @@ test("paused_conversation_run_links_to_its_conversation", async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`/agents/build/${idle.conversationId}$`));
 });
 
-test("conversation_with_open_action_waits_for_a_person_and_links_to_the_card", async ({ page }) => {
+test("conversation_with_open_action_waits_for_a_person_and_is_answered_on_the_run_page", async ({ page }) => {
   const { asking } = await visit(page, "/runs");
-  await page.getByRole("link", { name: asking.runId }).click();
-  await expect(page.getByRole("heading", { name: `Run ${asking.runId}` })).toBeVisible();
+  await page.locator(`a[href="/runs/${asking.runId}"]`).click();
+  await expect(page).toHaveURL(new RegExp(`/runs/${asking.runId}$`));
+  await expect(page.getByTestId("run-status")).toBeVisible();
 
   const notice = page.getByTestId("run-waiting-on");
   await expect(notice).toHaveAttribute("data-waiting-on", "person");
-  await expect(page.getByTestId("run-status").getByText("Waiting for a person")).toBeVisible();
+  await expect(page.getByTestId("run-status").getByText("Needs you")).toBeVisible();
   await expect(page.getByText("Open the conversation")).toHaveCount(0);
 
-  await notice.getByRole("link", { name: "Open the pending action" }).click();
-  await expect(page).toHaveURL(new RegExp(`/runs/pending/${asking.actionId}$`));
-  await expect(page.getByText("Change Report bot's schedule").first()).toBeVisible();
+  // What it asks is right here, with its answer (oaf-ui#108), rather than a link to another page.
+  const inline = notice.getByTestId("pending-inline");
+  await expect(inline).toHaveAttribute("data-action", asking.actionId!);
+  await expect(inline.getByRole("heading", { name: "Change Report bot's schedule" })).toBeVisible();
+  await expect(inline.getByRole("button", { name: "Approve" })).toBeEnabled();
 });

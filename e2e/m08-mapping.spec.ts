@@ -33,8 +33,21 @@ const planted = (page: Page) => page.evaluate(() => (window as unknown as { __oa
 async function openWorkflow(page: Page, name: string) {
   await page.goto(`/ds-gallery.html?screens&mapping&theme=light&at=${encodeURIComponent("/workflows")}`);
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible({ timeout: FIRST_PAINT_MS });
-  await page.locator("#main").getByRole("link", { name }).click();
+  // Exact: a row's Last run link is named "…: Runs of <name>" (oaf-ui#121).
+  await page.locator("#main").getByRole("link", { name, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible({ timeout: FIRST_PAINT_MS });
+}
+
+/**
+ * The gallery's "Lead routing" has a message step without the settings the service requires (tool,
+ * to, body), so its draft has a graph problem and Publish is off with the reason (oaf-ui#107). The
+ * webhook step is what these tests publish: take the message step out first.
+ */
+async function makePublishable(page: Page) {
+  await showSteps(page);
+  await page.getByRole("button", { name: "Remove step notify" }).click();
+  await expect(page.getByTestId("publish-blocked")).toHaveCount(0);
+  await expect(page.getByTestId("save-status")).toHaveAttribute("data-status", "saved");
 }
 
 async function openConnection(page: Page) {
@@ -110,14 +123,18 @@ test("test_sample_to_test_in_one_click", async ({ page }) => {
   await samples.getByRole("button", { name: "Pin 2 items from the last run" }).click();
   await expect(samples.getByTestId("pinned-sample")).toHaveCount(3);
   await samples.getByTestId("pinned-sample").first().getByRole("button", { name: "Make a test" }).click();
+  await settled(page);
+  expect(await axe(page, "[data-testid=samples-panel]")).toEqual([]);
   await expect(samples.getByRole("status")).toHaveText(/Test ".*" added\./);
+  // The tests are Edit › Tests (oaf-ui#114).
+  await page.getByRole("button", { name: "Back to Edit" }).click();
+  await page.getByTestId("edit-root").getByRole("button", { name: /^Tests/ }).click();
   const tests = page.getByTestId("workflow-tests");
   await expect(tests.getByTestId("workflow-test")).toHaveCount(2);
   const made = (await planted(page)).tests.at(-1)!;
   expect(made.node_id).toBe("intake");
   expect(made.assertions).toHaveLength(2);
   await settled(page);
-  expect(await axe(page, "[data-testid=samples-panel]")).toEqual([]);
   expect(await axe(page, "[data-testid=workflow-tests]")).toEqual([]);
 });
 
@@ -135,13 +152,15 @@ test("test_summary_only_run_offers_no_pin", async ({ page }) => {
 
 test("publish with failing tests asks for a reason and sends it", async ({ page }) => {
   await openWorkflow(page, "Lead routing");
+  await page.getByTestId("edit-root").getByRole("button", { name: /^Tests/ }).click();
   const tests = page.getByTestId("workflow-tests");
   await expect(tests.getByTestId("workflow-test-result")).toHaveText("Failed");
-  await page.getByTestId("workflow-draft-actions").getByRole("button", { name: "Publish" }).click();
-  await expect(page.getByTestId("workflow-draft-actions").getByText("The workflow's tests did not pass, so it was not published.")).toBeVisible();
-  await page.getByTestId("workflow-draft-actions").getByLabel("Why publish with failing tests?").fill("Upstream fix lands tomorrow");
-  await page.getByTestId("workflow-draft-actions").getByRole("button", { name: "Publish anyway" }).click();
-  // The editor reads the workflow again: published, viewed until Edit next version.
-  await expect(page.getByText("This workflow is published and its live version keeps serving.", { exact: false })).toBeVisible();
+  await makePublishable(page);
+  await page.getByTestId("publish-with-tests").getByRole("button", { name: "Publish" }).click();
+  await expect(page.getByTestId("publish-with-tests").getByText("The workflow's tests did not pass, so it was not published.")).toBeVisible();
+  await page.getByTestId("publish-with-tests").getByLabel("Why publish with failing tests?").fill("Upstream fix lands tomorrow");
+  await page.getByTestId("publish-with-tests").getByRole("button", { name: "Publish anyway" }).click();
+  // The page reads the workflow again: published (oaf-ui#114: the head says Published v1).
+  await expect(page.getByTestId("workflow-status")).toHaveText("Published v1");
   expect((await planted(page)).override).toBe("Upstream fix lands tomorrow");
 });

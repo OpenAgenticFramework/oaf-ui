@@ -18,6 +18,10 @@ import { Button } from "../../ds/components/button";
 import { useT } from "../../i18n";
 import type { Agent } from "./agents";
 import { useCopy } from "./entryPoints";
+import { addCatalogue } from "../../i18n/lazy";
+import agentTriggersWords from "../../i18n/lazy/agentTriggers.json";
+
+addCatalogue(agentTriggersWords);
 
 /** The body of the example's request, as an object: what `apiExample` prints and a test can send. */
 export function exampleBody(agent: Pick<Agent, "id" | "memory">, message: string): Record<string, unknown> {

@@ -2,9 +2,10 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * The workflow's own settings in the editor (oaf-ui#59): every field is set and cleared on the draft,
- * the save goes behind the pending graph save at the revision that one returned, what cannot be saved
- * is said rather than sent, and a published workflow shows the same values read-only.
+ * The workflow's own settings (oaf-ui#59), a part of the workflow page's Edit tab (oaf-ui#114), saved field by
+ * field: every field is set and cleared on the draft, the save goes behind the pending graph save at the revision
+ * that one returned, what cannot be saved is said rather than sent, and while somebody else holds the lock the same
+ * values are read-only.
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -12,7 +13,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { FakeApi } from "../../api/fake";
 import type { WorkflowGraph } from "../../ds/canvas/graph";
 import { renderSignedIn } from "../harness";
-import WorkflowEditor from "./WorkflowEditor";
+import WorkflowPage from "./WorkflowPage";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 vi.setConfig({ testTimeout: 20_000 });
@@ -27,41 +28,58 @@ const ONE_STEP: WorkflowGraph = {
   edges: [{ from_node: "start", from_port: "main", to_node: "notify", to_port: "main" }],
 };
 
-const panel = () => screen.findByTestId("workflow-settings", {}, { timeout: 5_000 });
-const palette = () => screen.findByRole("navigation", { name: "Add a step" }, { timeout: 5_000 });
+type User = ReturnType<typeof userEvent.setup>;
+/** Opens Edit's Settings part. */
+async function settingsPart(user: User) {
+  await user.click(await screen.findByRole("tab", { name: "Edit" }, { timeout: 5_000 }));
+  await user.click(within(await screen.findByTestId("edit-root", {}, { timeout: 5_000 })).getByRole("button", { name: /^Settings/ }));
+  return screen.findByTestId("workflow-settings", {}, { timeout: 5_000 });
+}
 /**
- * The panel of the draft editor. The read-only workspace renders first and is replaced once the
- * editor takes the lock, so a panel taken before the palette exists is a node that has been thrown
- * away — and every field on it is read-only.
+ * The panel once the draft is this person's: its fields are read-only until the lock is taken, so a panel taken
+ * before the save state shows in the head would be the read-only one.
  */
-const editingPanel = async () => {
-  await palette();
-  return panel();
+const editingPanel = async (user: User) => {
+  await waitFor(() => expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "saved"), { timeout: 5_000 });
+  return settingsPart(user);
 };
 const hosts = (p: HTMLElement) => within(p).getByLabelText("Hosts it may fetch from");
 const limit = (p: HTMLElement) => within(p).getByLabelText("Time limit for one run, in seconds");
 const vars = (p: HTMLElement) => within(p).getByLabelText("Variables");
 const onFail = (p: HTMLElement) => within(p).getByLabelText<HTMLSelectElement>("Workflow to run when a run fails");
 const summary = (p: HTMLElement) => within(p).getByLabelText("Keep only a summary of each run");
-const save = (p: HTMLElement) => within(p).getByRole("button", { name: "Save settings" });
+/** The settings saves sent so far (a graph save carries no settings). */
+const settingsSaves = (fake: FakeApi, id: string) => fake.requestsTo(`/v1/workflows/${id}`, "PATCH").filter((r) => (r.body as { settings?: unknown }).settings !== undefined);
+/** Waits for the `count`th settings save to be answered and read back: the fields are held until then. */
+async function saved(fake: FakeApi, id: string, p: HTMLElement, count: number) {
+  await waitFor(() => expect(settingsSaves(fake, id)).toHaveLength(count));
+  await waitFor(() => expect(hosts(p)).not.toHaveAttribute("readonly"));
+}
 
-test("each setting is set from the panel and reaches the draft", async () => {
+test("each setting is set from the panel and reaches the draft, a field on leaving it and a choice at once", async () => {
   const user = userEvent.setup();
   const fake = new FakeApi();
   const handler = fake.workflows.draft("On failure");
   const wf = fake.workflows.draft("Digest", ONE_STEP);
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
-  const p = await editingPanel();
-  expect(save(p)).toBeDisabled();
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  const p = await editingPanel(user);
+  expect(within(p).queryByRole("button", { name: "Save settings" })).toBeNull();
 
   await user.type(hosts(p), "api.example.test\nnews.feeds.test");
+  await user.tab();
+  await saved(fake, wf.id, p, 1);
   await user.type(limit(p), "900");
+  await user.tab();
+  await saved(fake, wf.id, p, 2);
   await user.selectOptions(onFail(p), handler.id);
+  await saved(fake, wf.id, p, 3);
   await user.click(summary(p));
+  await saved(fake, wf.id, p, 4);
   await user.click(vars(p));
   // Pasted, not typed: `{` starts a key sequence for userEvent's keyboard.
   await user.paste('{"region": "eu"}');
-  await user.click(save(p));
+  await user.tab();
+  await saved(fake, wf.id, p, 5);
 
   await waitFor(() =>
     expect(fake.workflows.row(wf.id)!.settings).toEqual({
@@ -74,8 +92,6 @@ test("each setting is set from the panel and reaches the draft", async () => {
     }),
   );
   expect(await within(p).findByText("Settings saved.")).toBeVisible();
-  // Nothing left to save until something else is typed.
-  await waitFor(() => expect(save(p)).toBeDisabled());
 });
 
 test("an emptied field clears that setting rather than saving it empty", async () => {
@@ -90,8 +106,8 @@ test("an emptied field clears that setting rather than saving it empty", async (
     summary_only: true,
     vars: { region: "eu" },
   };
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
-  const p = await editingPanel();
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  const p = await editingPanel(user);
   // What was saved is what the fields show.
   expect(hosts(p)).toHaveValue("api.example.test");
   expect(limit(p)).toHaveValue("900");
@@ -99,11 +115,18 @@ test("an emptied field clears that setting rather than saving it empty", async (
   expect(onFail(p).value).toBe("wf_oops");
 
   await user.clear(hosts(p));
+  await user.tab();
+  await saved(fake, wf.id, p, 1);
   await user.clear(limit(p));
+  await user.tab();
+  await saved(fake, wf.id, p, 2);
   await user.clear(vars(p));
+  await user.tab();
+  await saved(fake, wf.id, p, 3);
   await user.selectOptions(onFail(p), "");
+  await saved(fake, wf.id, p, 4);
   await user.click(summary(p));
-  await user.click(save(p));
+  await saved(fake, wf.id, p, 5);
 
   await waitFor(() =>
     expect(fake.workflows.row(wf.id)!.settings).toEqual({
@@ -122,24 +145,25 @@ test("a web address, a bad time limit and broken variables are said and never se
   const user = userEvent.setup();
   const fake = new FakeApi();
   const wf = fake.workflows.draft("Digest", ONE_STEP);
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
-  const p = await editingPanel();
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  const p = await editingPanel(user);
 
   await user.type(hosts(p), "https://api.example.test/v1");
+  await user.tab();
   expect(await within(p).findByText('"https://api.example.test/v1" is not a host name. Write a full host name such as api.example.com, with no https://, path, port or *.')).toBeVisible();
-  expect(save(p)).toBeDisabled();
   await user.clear(hosts(p));
 
   await user.type(limit(p), "0");
+  await user.tab();
   expect(await within(p).findByText("Write a whole number of seconds from 1 to 604800, or leave it empty.")).toBeVisible();
-  expect(save(p)).toBeDisabled();
   await user.clear(limit(p));
 
   await user.click(vars(p));
   await user.paste("[1, 2]");
+  await user.tab();
   expect(await within(p).findByText("Write the variables as one JSON object.")).toBeVisible();
-  expect(save(p)).toBeDisabled();
 
+  await new Promise((r) => setTimeout(r, 60));
   expect(fake.requestsTo(`/v1/workflows/${wf.id}`, "PATCH")).toEqual([]);
 });
 
@@ -147,14 +171,19 @@ test("the save goes behind the pending graph save, at the revision that save ret
   const user = userEvent.setup();
   const fake = new FakeApi();
   const wf = fake.workflows.draft("Digest", ONE_STEP);
-  // A save delay far past the test: without the flush the step would still be pending at Save.
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} lockRenewMs={60_000} lockPollMs={60_000} saveDelayMs={600_000} />);
-  const p = await editingPanel();
-  await user.click(within(await palette()).getByRole("button", { name: "Add Approval" }));
+  // A save delay far past the test: without the flush the step would still be pending at the settings save.
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} lockRenewMs={60_000} lockPollMs={60_000} saveDelayMs={600_000} />);
+  await editingPanel(user);
+  // Add step opens the new step in Edit; Settings is opened again after it.
+  await user.click(screen.getByTestId("add-step"));
+  await user.click(within(await screen.findByTestId("add-step-list")).getByRole("button", { name: "Add Approval" }));
   await waitFor(() => expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "saving"));
+  await user.click(within(await screen.findByTestId("edit-step")).getByRole("button", { name: "Back to Edit" }));
+  await user.click(within(await screen.findByTestId("edit-root")).getByRole("button", { name: /^Settings/ }));
+  const p = await screen.findByTestId("workflow-settings");
 
   await user.type(limit(p), "900");
-  await user.click(save(p));
+  await user.tab();
   await waitFor(() => expect(fake.workflows.row(wf.id)!.settings.max_run_time_s).toBe(900));
   const patches = fake.requestsTo(`/v1/workflows/${wf.id}`, "PATCH");
   expect(patches.map((r) => r.headers.get("if-match"))).toEqual(['"1"', '"2"']);
@@ -166,11 +195,11 @@ test("a refused save is shown in the panel and the fields keep what was typed", 
   const user = userEvent.setup();
   const fake = new FakeApi();
   const wf = fake.workflows.draft("Digest", ONE_STEP);
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
-  const p = await editingPanel();
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  const p = await editingPanel(user);
   await user.type(limit(p), "900");
   fake.failNext("PATCH", `/v1/workflows/${wf.id}`, 409, "workflow.locked");
-  await user.click(save(p));
+  await user.tab();
   expect(await within(p).findByRole("alert")).toHaveTextContent("Someone else is editing this workflow.");
   expect(limit(p)).toHaveValue("900");
   expect(fake.workflows.row(wf.id)!.settings.max_run_time_s).toBeUndefined();
@@ -180,8 +209,8 @@ test("the fields are held while a save is in flight, so nothing typed then is lo
   const user = userEvent.setup();
   const fake = new FakeApi();
   const wf = fake.workflows.draft("Digest", ONE_STEP);
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
-  const p = await editingPanel();
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  const p = await editingPanel(user);
   await user.type(limit(p), "900");
   let answer = () => {};
   const held = new Promise<void>((resolve) => (answer = resolve));
@@ -189,7 +218,7 @@ test("the fields are held while a save is in flight, so nothing typed then is lo
     await held;
     return fake.answerUnheld(req);
   });
-  await user.click(save(p));
+  await user.tab();
   await waitFor(() => expect(hosts(p)).toHaveAttribute("readonly"));
   await user.type(hosts(p), "late.example.test");
   expect(hosts(p)).toHaveValue("");
@@ -199,23 +228,27 @@ test("the fields are held while a save is in flight, so nothing typed then is lo
 });
 
 test("a workflow past the first page can be the error workflow", async () => {
+  const user = userEvent.setup();
   const fake = new FakeApi();
   const last = fake.workflows.draft("Past the first page");
   for (let i = 0; i < 201; i++) fake.workflows.draft(`Other ${i}`);
   const wf = fake.workflows.draft("Digest", ONE_STEP);
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
-  const p = await editingPanel();
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  const p = await editingPanel(user);
   await waitFor(() => expect(within(onFail(p)).getAllByRole("option")).toHaveLength(203), { timeout: 10_000 });
   expect([...onFail(p).options].map((o) => o.value)).toContain(last.id);
 });
 
-test("a published workflow shows its settings read-only, with no Save", async () => {
+test("while somebody else edits a published workflow, its settings are read-only, with no Save", async () => {
+  const user = userEvent.setup();
   const fake = new FakeApi();
   const wf = fake.workflows.draft("Digest", ONE_STEP);
   fake.workflows.row(wf.id)!.settings = { allowed_hosts: ["api.example.test"], max_run_time_s: 900, runner_labels: [], summary_only: false, vars: {} };
   fake.workflows.publishAsSomebody(wf.id);
-  await renderSignedIn(fake, () => <WorkflowEditor workflowId={wf.id} {...FAST} />);
-  const p = await panel();
+  // Opening Edit takes a free lock (decision 23): only somebody else's keeps the settings read-only.
+  fake.workflows.plantLock(wf.id, "usr_2");
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  const p = await settingsPart(user);
   expect(hosts(p)).toHaveValue("api.example.test");
   expect(hosts(p)).toHaveAttribute("readonly");
   expect(limit(p)).toHaveAttribute("readonly");

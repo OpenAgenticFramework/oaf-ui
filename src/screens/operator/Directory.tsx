@@ -20,9 +20,9 @@ import type { components } from "../../api/schema";
 import { Button } from "../../ds/components/button";
 import { Input } from "../../ds/components/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
-import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
 import { Badge, type BadgeTone } from "../../ds/patterns/Badge";
-import { Page, PageHeader } from "../../ds/patterns/Page";
+import { OperatorFrame } from "./OperatorFrame";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/directory.json";
@@ -53,8 +53,7 @@ export default function Directory({ view }: { view: DirectoryView }) {
   const search = useSettled(typed);
   const searchId = useId();
   return (
-    <Page className="gap-6">
-      <PageHeader title={t(`directory.${view}.title`)} />
+    <OperatorFrame current={view}>
       <p className="text-sm text-fg-muted">{t(`directory.${view}.intro`)}</p>
       <div className="relative max-w-sm">
         <label htmlFor={searchId} className="sr-only">
@@ -64,7 +63,7 @@ export default function Directory({ view }: { view: DirectoryView }) {
         <Input id={searchId} type="search" className="pl-8" placeholder={t(`directory.${view}.search`)} value={typed} onChange={(e) => setTyped(e.target.value)} />
       </div>
       {view === "workspaces" ? <WorkspaceList search={search} /> : <UserList search={search} />}
-    </Page>
+    </OperatorFrame>
   );
 }
 
@@ -111,12 +110,12 @@ function WorkspaceList({ search }: { search: string }) {
     return data;
   });
   if (query.isPending) return <p className="text-sm text-fg-muted">{t("shell.loading")}</p>;
-  if (query.isError) return <ApiErrorMessage error={asErrorBody(query.error)} />;
+  if (query.isError) return <ApiErrorBanner error={asErrorBody(query.error)} onRetry={() => void query.refetch()} />;
   const rows = query.data.pages.flatMap((p) => p.items);
   if (rows.length === 0) return <p className="text-sm text-fg-muted">{t(search ? "directory.no_match" : "directory.workspaces.empty")}</p>;
   return (
     <>
-      <Table>
+      <Table stack>
         <TableHeader>
           <TableRow>
             <TableHead>{t("directory.workspaces.name")}</TableHead>
@@ -129,12 +128,12 @@ function WorkspaceList({ search }: { search: string }) {
         <TableBody>
           {rows.map((w) => (
             <TableRow key={w.id}>
-              <TableCell className="font-medium">{w.name}</TableCell>
-              <TableCell>
+              <TableCell slot="title" className="font-medium">{w.name}</TableCell>
+              <TableCell slot="status">
                 <State state={w.state} />
               </TableCell>
-              <TableCell>{w.member_count}</TableCell>
-              <TableCell>
+              <TableCell label={t("directory.workspaces.members")}>{w.member_count}</TableCell>
+              <TableCell label={t("directory.workspaces.owners")}>
                 {w.owners.length === 0 ? (
                   <span className="text-fg-muted">{t("directory.workspaces.no_owner")}</span>
                 ) : (
@@ -147,7 +146,7 @@ function WorkspaceList({ search }: { search: string }) {
                   </ul>
                 )}
               </TableCell>
-              <TableCell className="whitespace-nowrap">{date(w.created_at)}</TableCell>
+              <TableCell label={t("directory.workspaces.created")} className="whitespace-nowrap">{date(w.created_at)}</TableCell>
             </TableRow>
           ))}
         </TableBody>
@@ -167,12 +166,12 @@ function UserList({ search }: { search: string }) {
     return data;
   });
   if (query.isPending) return <p className="text-sm text-fg-muted">{t("shell.loading")}</p>;
-  if (query.isError) return <ApiErrorMessage error={asErrorBody(query.error)} />;
+  if (query.isError) return <ApiErrorBanner error={asErrorBody(query.error)} onRetry={() => void query.refetch()} />;
   const rows = query.data.pages.flatMap((p) => p.items);
   if (rows.length === 0) return <p className="text-sm text-fg-muted">{t(search ? "directory.no_match" : "directory.users.empty")}</p>;
   return (
     <>
-      <Table>
+      <Table stack>
         <TableHeader>
           <TableRow>
             <TableHead>{t("directory.users.name")}</TableHead>
@@ -185,15 +184,15 @@ function UserList({ search }: { search: string }) {
         <TableBody>
           {rows.map((u) => (
             <TableRow key={u.id}>
-              <TableCell>
+              <TableCell slot="title">
                 <div className="font-medium">{u.name}</div>
                 <div className="text-fg-muted">{u.email}</div>
               </TableCell>
-              <TableCell>
+              <TableCell slot="status">
                 <State state={u.state} />
               </TableCell>
-              <TableCell>{t(u.two_factor_enrolled ? "directory.users.two_factor_on" : "directory.users.two_factor_off")}</TableCell>
-              <TableCell>
+              <TableCell label={t("directory.users.two_factor")}>{t(u.two_factor_enrolled ? "directory.users.two_factor_on" : "directory.users.two_factor_off")}</TableCell>
+              <TableCell label={t("directory.users.workspaces")}>
                 {u.workspaces.length === 0 ? (
                   <span className="text-fg-muted">{t("directory.users.no_workspace")}</span>
                 ) : (
@@ -207,7 +206,7 @@ function UserList({ search }: { search: string }) {
                   </ul>
                 )}
               </TableCell>
-              <TableCell className="whitespace-nowrap">{u.last_sign_in_at ? date(u.last_sign_in_at) : <span className="text-fg-muted">{t("directory.users.never")}</span>}</TableCell>
+              <TableCell label={t("directory.users.last_sign_in")} className="whitespace-nowrap">{u.last_sign_in_at ? date(u.last_sign_in_at) : <span className="text-fg-muted">{t("directory.users.never")}</span>}</TableCell>
             </TableRow>
           ))}
         </TableBody>

@@ -8,7 +8,7 @@ import { I18nextProvider } from "react-i18next";
 import { APPROVAL_PATH, takeApprovalLink } from "./api/approvalLink";
 import { createApiClient } from "./api/client";
 import { uiError, type ApiErrorBody } from "./api/errors";
-import { ApiProvider, useEnrolmentRequired, useMe, useMyActions, useSession } from "./api/react";
+import { ApiProvider, useEnrolmentRequired, useMe, useSession } from "./api/react";
 import { SessionHolder, type FragmentLogin } from "./api/session";
 import { TooltipProvider } from "./ds/components/tooltip";
 import { ToastProvider } from "./ds/components/toast";
@@ -19,6 +19,7 @@ import HealthPage from "./screens/health/HealthPage";
 import Home from "./screens/home/Home";
 import Profile from "./screens/m01/Profile";
 import ResetPassword from "./screens/m01/ResetPassword";
+import { forgetReturnPath, returnPath } from "./screens/m01/returnTo";
 import SecondFactor from "./screens/m01/SecondFactor";
 import SignIn from "./screens/m01/SignIn";
 import SignUp from "./screens/m01/SignUp";
@@ -27,22 +28,11 @@ import { OAUTH_DONE_PATH } from "./screens/m05/data";
 import { OAuthDone } from "./screens/m05/OAuthDone";
 import { TRIGGERS_TAB } from "./screens/m06/TriggersAndApiTab";
 import { TESTS_TAB } from "./screens/m06/TestsPanel";
-import AgentsList from "./screens/m06/AgentsList";
 import { TechnicalLevelProvider } from "./screens/m15/TechnicalLevelProvider";
-import PendingActions, { PendingActionPage } from "./screens/m09/PendingActions";
 import RunPage from "./screens/m09/RunPage";
-import RunSettings from "./screens/m09/RunSettings";
 import RunsList from "./screens/m09/RunsList";
-import PlatformHealth from "./screens/operator/PlatformHealth";
-import RunCap from "./screens/operator/RunCap";
-import Telemetry from "./screens/operator/Telemetry";
-import Maintenance from "./screens/operator/UpgradeCheck";
-import ApprovalLinkPage from "./screens/m13/ApprovalLinkPage";
-import ChatAdapterSettings, { NOTIFICATION_SETTINGS_MANAGE, TelegramUnavailable } from "./screens/m13/ChatAdapterSettings";
+import { TelegramUnavailable } from "./screens/m13/ChatAdapterSettings";
 import NotificationChannels from "./screens/m13/NotificationChannels";
-import Usage, { USAGE_READ } from "./screens/m13/Usage";
-import AlertRules, { ALERT_READ } from "./screens/settings/AlertRules";
-import Workspace from "./screens/settings/Workspace";
 import { takeSetupToken } from "./screens/setup/setup";
 import { AppShell } from "./shell/AppShell";
 import { activeItem, navItems } from "./shell/nav";
@@ -54,11 +44,11 @@ import { lazyRoute } from "./lazyRoute";
 // The workflow screens carry the canvas (React Flow), which the rest of the app does not need: they
 // load when first opened, so the initial bundle stays inside its budget (`check:bundle-size`).
 const loadWorkflowList = () => import("./screens/m08/WorkflowList");
-const loadWorkflowEditor = () => import("./screens/m08/WorkflowEditor");
+const loadWorkflowPage = () => import("./screens/m08/WorkflowPage");
 const loadWorkflowBuilder = () => import("./screens/m15/WorkflowBuilder");
 const loadAgentBuilder = () => import("./screens/m15/AgentBuilder");
 const WorkflowList = lazyRoute(loadWorkflowList);
-const WorkflowEditor = lazyRoute(loadWorkflowEditor);
+const WorkflowPage = lazyRoute(loadWorkflowPage);
 const WorkflowBuilder = lazyRoute(loadWorkflowBuilder);
 // The connections sections and the trust policy (oaf-ui#13) load when first opened too: the initial
 // bundle sits close to its budget, and AI providers (the section most people open) stays in it.
@@ -69,10 +59,21 @@ const WorkflowBuilder = lazyRoute(loadWorkflowBuilder);
 // static VALUE import was enough to undo that -- `TestsPanel` took `AGENT_EDIT` from the screen --
 // so the shared actions live in `./screens/m06/profile`. A type-only import never mattered here.
 const AgentProfile = lazyRoute(() => import("./screens/m06/AgentProfile"));
-const TryAgent = lazyRoute(() => import("./screens/m06/TryAgent"));
+// The agents list (redesign slice C2) loads with its address too: with each agent's author and the All ·
+// Mine filter it outgrew the room the first load has. The navigation drawer's "New agent" opens the same
+// dialog from the same chunk.
+const AgentsList = lazyRoute(() => import("./screens/m06/AgentsList"));
+// Needs you (oaf-ui#137): the inbox and one request's page load with their route; what the run card and
+// the Runs header share with them lives in `PendingActionShared`, which stays in the first load.
+const PendingActions = lazyRoute(() => import("./screens/m09/PendingActions"));
+const PendingActionPage = lazyRoute(() => import("./screens/m09/PendingActionPage").then((m) => ({ default: m.PendingActionPage })));
+// The approval link page (M13) too: it is opened from an email or a chat, alone, never from the app.
+const ApprovalLinkPage = lazyRoute(() => import("./screens/m13/ApprovalLinkPage"));
 const Connections = lazyRoute(() => import("./screens/m05/Connections"));
 // Invites and the sign-up policy (oaf-ui#28): opened rarely, so not part of every first download.
 const People = lazyRoute(() => import("./screens/settings/People"));
+// Workspace settings and their sections (oaf-ui#109), with their own words.
+const Settings = lazyRoute(() => import("./screens/settings/Settings"));
 // Templates (oaf-ui#68): the ready-made workflows, and the form of one.
 const Templates = lazyRoute(() => import("./screens/starters/Templates"));
 // Export and import of agents and workflows (oaf-ui#73). Opened from the two lists and from one
@@ -96,16 +97,12 @@ const TwoFactorRequired = lazyRoute(() => import("./screens/m01/TwoFactorRequire
  * words stay, because `en.json` and `es.json` are in the first load whatever imports them.
  */
 const SetupWizard = lazyRoute(() => import("./screens/setup/SetupWizard"));
-const SignUpPolicy = lazyRoute(() => import("./screens/operator/SignUpPolicy"));
-// Operator console → Email: opened rarely, so it loads with its route.
-const EmailDelivery = lazyRoute(() => import("./screens/operator/EmailDelivery"));
-const Directory = lazyRoute(() => import("./screens/operator/Directory"));
+// The operator console (oaf-ui#127): every section of Server, opened by one person per installation,
+// so it loads with its route.
+const OperatorConsole = lazyRoute(() => import("./screens/operator/OperatorConsole"));
 const AcceptInvitation = lazyRoute(() => import("./screens/m01/AcceptInvitation"));
-const TrustPolicy = lazyRoute(() => import("./screens/operator/TrustPolicy"));
 // The agent builder's split view (oaf-ui#20) loads when first opened, like the workflow builder.
 const AgentBuilder = lazyRoute(loadAgentBuilder);
-const AgentBuildStart = lazyRoute(() => loadAgentBuilder().then((m) => ({ default: m.AgentBuildStart })));
-const WorkflowBuildStart = lazyRoute(() => loadWorkflowBuilder().then((m) => ({ default: m.WorkflowBuildStart })));
 
 /**
  * The route chunks fetched shortly after sign-in (OpenAgenticFramework#654): opening a workflow or a
@@ -113,7 +110,7 @@ const WorkflowBuildStart = lazyRoute(() => loadWorkflowBuilder().then((m) => ({ 
  * chunk took. They are lazy chunks, so the first-load budget is not touched; a failed fetch is left
  * for the route itself to retry.
  */
-export const PREFETCHED_ROUTES = [loadWorkflowList, loadWorkflowEditor, loadWorkflowBuilder, loadAgentBuilder];
+export const PREFETCHED_ROUTES = [loadWorkflowList, loadWorkflowPage, loadWorkflowBuilder, loadAgentBuilder];
 
 export function prefetchRoutes(loaders: readonly (() => Promise<unknown>)[] = PREFETCHED_ROUTES): void {
   for (const load of loaders) load().catch(() => undefined);
@@ -206,13 +203,18 @@ function SignedOutRoutes({ path, notice }: { path: string; notice?: ApiErrorBody
 function CallbackRoute({ login, signedIn }: { login: FragmentLogin; signedIn: boolean }) {
   const t = useT();
   const challenge = login.outcome === "second_factor" && !signedIn;
+  // Read once on the first render, and forgotten in the effect: StrictMode runs effects twice.
+  const [back] = useState(returnPath);
   useEffect(() => {
     // Replaced rather than pushed: nothing should bring the person back to a callback whose
     // one-time code has been spent. The reason a refused one did not work travels in `notice`,
     // which is why it survives the move to a path that never saw the code.
-    if (!challenge) redirect(signedIn ? "/" : "/sign-in");
-  }, [challenge, signedIn]);
-  if (challenge) return <SecondFactor onSignedIn={() => redirect("/")} onStartAgain={() => redirect("/sign-in")} />;
+    // Signed in, the page the person asked for before leaving for the provider (oaf-ui#143).
+    if (challenge) return;
+    if (signedIn) forgetReturnPath();
+    redirect(signedIn ? back : "/sign-in");
+  }, [challenge, signedIn, back]);
+  if (challenge) return <SecondFactor onSignedIn={() => redirect(back)} onStartAgain={() => redirect("/sign-in")} />;
   return <p className="p-8 text-fg-muted">{t("shell.loading")}</p>;
 }
 
@@ -267,7 +269,11 @@ export function Routes({ session, apiBaseUrl }: { session: SessionHolder; apiBas
   const approval = new RegExp(`^${APPROVAL_PATH}/([^/]+)$`).exec(path);
   if (approval) {
     const credential = takeApprovalLink();
-    return <ApprovalLinkPage key={approval[1]} actionId={decodeURIComponent(approval[1])} credential={credential} session={session} />;
+    return (
+      <Suspense fallback={<p className="p-8 text-fg-muted">{t("shell.loading")}</p>}>
+        <ApprovalLinkPage key={approval[1]} actionId={decodeURIComponent(approval[1])} credential={credential} session={session} />
+      </Suspense>
+    );
   }
   // The setup link's token leaves the address bar now, while the session is still being resumed,
   // rather than once the wizard first draws (rule 2). It is held in memory for the wizard.
@@ -352,18 +358,6 @@ function SetupGate() {
   return <p className="p-8 text-fg-muted">{t("shell.loading")}</p>;
 }
 
-function SettingsAlerts() {
-  return useMyActions().has(ALERT_READ) ? <AlertRules /> : <Workspace />;
-}
-
-function SettingsNotifications() {
-  return useMyActions().has(NOTIFICATION_SETTINGS_MANAGE) ? <ChatAdapterSettings /> : <Workspace />;
-}
-
-function SettingsUsage() {
-  return useMyActions().has(USAGE_READ) ? <Usage /> : <Workspace />;
-}
-
 /** The tabs later tasks add to the agent profile (oaf-ui#17: Triggers & API; oaf-ui#18: Tests). */
 const AGENT_EXTRA_TABS = [TRIGGERS_TAB, TESTS_TAB];
 
@@ -403,32 +397,25 @@ function SignedInPage({ path }: { path: string }) {
   if (path === "/account/notifications") return <NotificationChannels />;
   // The areas whose screens have landed. The rest still answer with their placeholder, which is
   // what `navItems` and `PlaceholderPage` below are for.
-  if (path === "/settings") return <Workspace />;
-  // Settings → Runs (oaf-ui#10): how long ended runs are kept.
-  if (path === "/settings/runs") return <RunSettings />;
-  // Settings → People (oaf-ui#28): invite people and take invites back, for admins and owners.
+  // Settings → People (oaf-ui#28): invite people and take invites back, for admins and owners. Its
+  // own entry in the navigation, not a settings section (oaf-ui#109).
   if (path === "/settings/people") return <People />;
   // Admin → Invite people: the same screen, opened on the invite form.
   if (path === "/settings/people/invite") return <People focusInvite />;
   // An invite link opened while signed in joins the workspace it is for.
   if (path === "/auth/invitation") return <AcceptInvitation />;
-  // Settings → Alerts (P2-10c), for whoever holds `alert.read` (admins and up). Anybody else gets
-  // the workspace settings the address sits under, and the alert reads never start.
-  if (path === "/settings/alerts") return <SettingsAlerts />;
-  // Settings → Usage (P3-10a): usage by provider, agent and day, and the soft spend limits, for
-  // whoever holds `usage.read` (admins and up), gated the same way as Alerts.
-  if (path === "/settings/usage") return <SettingsUsage />;
-  // Settings → Notifications (Task 7d): the workspace's Mattermost adapter, for whoever holds
-  // `notification_settings.manage` (admins and up), gated the same way.
-  if (path === "/settings/notifications") return <SettingsNotifications />;
+  // Workspace settings (oaf-ui#109): General at `/settings`, and its other sections (models, runs,
+  // usage, alerts, notifications, security, delete) at the addresses under it. A section somebody may
+  // not use opens General, and its reads never start.
+  if (path === "/settings" || path.startsWith("/settings/")) return <Settings path={path} />;
   // Connections (P1-30, Phase 3 Task 2g): AI providers at `/connections`, and its other sections
   // (services, MCP servers, OAuth apps, extensions) at the addresses under it.
   if (path === "/connections" || path.startsWith("/connections/")) return <Connections path={path} />;
-  // Agents (S37): the list, "try an agent" as the way to a new one until the builder lands
-  // (oaf-ui#14), and one agent's page with its chat. `/agents/new` before the pattern, which would
-  // otherwise read "new" as an agent id.
+  // Agents (S37): the list, and one agent's page with its chat. `/agents/new` (the retired Try an
+  // agent, redesign C4a) is the list with the New agent modal open, and leaves for `/agents`; before
+  // the pattern, which would otherwise read "new" as an agent id.
   if (path === "/agents") return <AgentsList />;
-  if (path === "/agents/new") return <TryAgent />;
+  if (path === "/agents/new") return <AgentsList openNew />;
   // Export and import (oaf-ui#73), before the profile's pattern, which would read "export" as an
   // agent id. `/agents/export/<id>` is the Export action on one agent's own page.
   if (path === AGENT_EXPORT_PATH) return <ExportScreen area="agents" />;
@@ -436,26 +423,31 @@ function SignedInPage({ path }: { path: string }) {
   const exportingAgent = /^\/agents\/export\/([^/]+)$/.exec(path);
   if (exportingAgent) return <ExportScreen area="agents" preselect={decodeURIComponent(exportingAgent[1])} />;
   // The agent builder (Phase 3 Task 8c): before the profile's pattern, which would read "build" as
-  // an agent id.
-  if (path === "/agents/build") return <AgentBuildStart />;
+  // an agent id. Its start form is retired (redesign C4b): an agent starts in the New agent modal, so
+  // `/agents/build` opens it, keeping whatever the address carried.
+  if (path === "/agents/build") return <ToNewAgent />;
   const buildingAgent = /^\/agents\/build\/([^/]+)$/.exec(path);
   if (buildingAgent) return <AgentBuilder key={buildingAgent[1]} conversationId={decodeURIComponent(buildingAgent[1])} />;
   const agent = /^\/agents\/([^/]+)$/.exec(path);
   if (agent) return <AgentProfile key={agent[1]} agentId={decodeURIComponent(agent[1])} extraTabs={AGENT_EXTRA_TABS} />;
-  // Workflows (Phase 4 Task 6): the list, and one workflow in the editor.
+  // Workflows (Phase 4 Task 6): the list, and one workflow in the editor. `/workflows/new` is the list
+  // with the New workflow modal open (oaf-ui#121, decision 27), and leaves for `/workflows`; before
+  // the editor's pattern, which would otherwise read "new" as a workflow id.
   if (path === "/workflows") return <WorkflowList />;
+  if (path === "/workflows/new") return <WorkflowList openNew />;
   // Export and import (oaf-ui#73), before the editor's pattern, as on the agents side.
   if (path === WORKFLOW_EXPORT_PATH) return <ExportScreen area="workflows" />;
   if (path === WORKFLOW_IMPORT_PATH) return <ImportScreen area="workflows" />;
   const exportingWorkflow = /^\/workflows\/export\/([^/]+)$/.exec(path);
   if (exportingWorkflow) return <ExportScreen area="workflows" preselect={decodeURIComponent(exportingWorkflow[1])} />;
   // The workflow builder (Phase 4 Task 8c): before the editor's pattern, which would read "build" as
-  // a workflow id.
-  if (path === "/workflows/build") return <WorkflowBuildStart />;
+  // a workflow id. Its start page is retired (oaf-ui#121): a workflow starts in the New workflow
+  // modal, so `/workflows/build` opens it over the list, keeping whatever the address carried.
+  if (path === "/workflows/build") return <ToNewWorkflow />;
   const building = /^\/workflows\/build\/([^/]+)$/.exec(path);
   if (building) return <WorkflowBuilder key={building[1]} conversationId={decodeURIComponent(building[1])} />;
   const workflow = /^\/workflows\/([^/]+)$/.exec(path);
-  if (workflow) return <WorkflowEditor key={workflow[1]} workflowId={decodeURIComponent(workflow[1])} />;
+  if (workflow) return <WorkflowPage key={workflow[1]} workflowId={decodeURIComponent(workflow[1])} />;
   // Templates (oaf-ui#68): the ready-made workflows, and the form of one.
   if (path === "/templates" || path.startsWith("/templates/")) return <Templates path={path} />;
   // Runs (S37 narrows oaf-ui#9): the list, and one run.
@@ -467,28 +459,15 @@ function SignedInPage({ path }: { path: string }) {
   if (pending) return <PendingActionPage key={pending[1]} actionId={decodeURIComponent(pending[1])} />;
   const run = /^\/runs\/([^/]+)$/.exec(path);
   if (run) return <RunPage runId={decodeURIComponent(run[1])} />;
-  // Operator console → Maintenance (P2-9e): the last upgrade check. Read-only; the API refuses
-  // anybody but the operator with a recent second factor. Somebody who is not the operator gets
-  // what a role-gated entry gives everyone outside the role (Buyers outside a publisher
-  // workspace): the path is not one of their navigation entries, so it falls through to Home
-  // below, and the screen and its read never start.
-  if (path === "/operator/maintenance" && me.is_operator) return <Maintenance />;
-  // Operator console → Run limits (oaf-ui#10, G37), gated the same way.
-  if (path === "/operator/run-limits" && me.is_operator) return <RunCap />;
-  // The rest of the operator console (P2-10c), gated the same way: platform health and telemetry.
-  if (path === "/operator/health" && me.is_operator) return <PlatformHealth />;
-  if (path === "/operator/telemetry" && me.is_operator) return <Telemetry />;
-  // Operator console → Chat notifications: in no menu, and says Telegram is not available yet (oaf-api#534).
+  // Operator console (oaf-ui#127): Server, one page whose sections are Health, Maintenance, Run limits,
+  // Telemetry, Trust, Sign-up, Email, Workspaces and Users, each at its own address. Every read in it is
+  // refused by the API for anybody but the operator with a recent second factor. Somebody who is not
+  // the operator gets what a role-gated entry gives everyone outside the role (Buyers outside a
+  // publisher workspace): the path is not one of their navigation entries, so it falls through to Home
+  // below, and no screen and no read start.
+  // Chat notifications is not a section: in no menu, and says Telegram is not available yet (oaf-api#534).
   if (path === "/operator/notifications" && me.is_operator) return <TelegramUnavailable />;
-  // Operator console → Trust policy (Phase 3 Task 2g): the roots extension signatures are checked against.
-  if (path === "/operator/trust" && me.is_operator) return <TrustPolicy />;
-  // Operator console → Sign-up (oaf-ui#28): who may create an account on this server.
-  if (path === "/operator/sign-up" && me.is_operator) return <SignUpPolicy />;
-  // Operator console → Email: the installation's mail server and the mail it could not deliver.
-  if (path === "/operator/email" && me.is_operator) return <EmailDelivery />;
-  // Operator console → Workspaces and Users: every workspace and every account on the server, read only.
-  if (path === "/operator/workspaces" && me.is_operator) return <Directory key="workspaces" view="workspaces" />;
-  if (path === "/operator/users" && me.is_operator) return <Directory key="users" view="users" />;
+  if (path.startsWith("/operator/") && me.is_operator) return <OperatorConsole path={path} />;
   // Verification and reset work the same signed in as signed out — both call operations that need
   // no session — so following one of those links lands on the screen that does the work rather
   // than on a home page that silently drops it.
@@ -501,4 +480,26 @@ function SignedInPage({ path }: { path: string }) {
   // person's entries falls through to.
   if (item.id === "home") return <Home />;
   return <PlaceholderPage id={item.id} />;
+}
+
+/** `/agents/build`, the builder's retired start form: the New agent modal (`/agents?new=1`), the rest of the query kept. */
+function ToNewAgent() {
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    query.delete("new");
+    const rest = query.toString();
+    redirect(`/agents?new=1${rest ? `&${rest}` : ""}`);
+  }, []);
+  return null;
+}
+
+/** `/workflows/build`, the builder's retired start page: the New workflow modal (`/workflows?new=1`), the rest of the query kept. */
+function ToNewWorkflow() {
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    query.delete("new");
+    const rest = query.toString();
+    redirect(`/workflows?new=1${rest ? `&${rest}` : ""}`);
+  }, []);
+  return null;
 }

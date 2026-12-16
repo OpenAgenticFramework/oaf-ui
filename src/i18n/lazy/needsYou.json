@@ -1,0 +1,78 @@
+{
+  "en": {
+    "runs": {
+      "pending": {
+        "title": "Needs you",
+        "intro": "Approvals and forms that runs and people are waiting on. You can also answer each one where its run is: in Chat, in a workflow's Run tab or on the run's page.",
+        "filter": "Show",
+        "filter_all": "All",
+        "deadline": "Deadline",
+        "status_label": "Status",
+        "no_deadline": "No deadline",
+        "created_by_key": "API key {id}",
+        "empty_open_title": "Nothing is waiting on you",
+        "empty_open_body": "When a run or a person asks for an approval or a form, it appears here, and in its run.",
+        "empty_title": "Nothing here",
+        "empty_body": "Nothing in this workspace has asked for an approval yet.",
+        "back": "Needs you",
+        "comment": "Comment",
+        "requests": "Requests",
+        "request": "Request",
+        "see_answered": "See answered requests",
+        "waiting_count_one": "{count} waiting on someone",
+        "waiting_count_other": "{count} waiting on someone",
+        "waiting_count_more": "{count}+ waiting on someone",
+        "asked_by": "Asked by {who}",
+        "asked_by_run": "its run",
+        "asked_by_you": "you",
+        "open_run": "Open its run",
+        "due_by": "By {when}",
+        "due_by_then": "By {when}, then {outcome}",
+        "run_held": "The run it holds",
+        "run_also": "You can also answer it there, with the run in view.",
+        "own_title": "You cannot answer a request you made",
+        "own_body": "Somebody else in this workspace has to. They see it in their Needs you; you can send them this page.",
+        "copy_link": "Copy link",
+        "link_copied": "Link copied"
+      }
+    }
+  },
+  "es": {
+    "runs": {
+      "pending": {
+        "title": "Te necesita",
+        "intro": "Aprobaciones y formularios que las ejecuciones y las personas esperan. También puedes responder cada uno donde está su ejecución: en Chat, en la pestaña Ejecutar de un flujo de trabajo o en la página de la ejecución.",
+        "filter": "Mostrar",
+        "filter_all": "Todas",
+        "deadline": "Plazo",
+        "status_label": "Estado",
+        "no_deadline": "Sin plazo",
+        "created_by_key": "Clave de API {id}",
+        "empty_open_title": "Nada te está esperando",
+        "empty_open_body": "Cuando una ejecución o una persona pida una aprobación o un formulario, aparecerá aquí y en su ejecución.",
+        "empty_title": "Nada por aquí",
+        "empty_body": "Nada en este espacio de trabajo ha pedido una aprobación todavía.",
+        "back": "Te necesita",
+        "comment": "Comentario",
+        "requests": "Solicitudes",
+        "request": "Solicitud",
+        "see_answered": "Ver solicitudes respondidas",
+        "waiting_count_one": "{count} espera a alguien",
+        "waiting_count_other": "{count} esperan a alguien",
+        "waiting_count_more": "Más de {count} esperan a alguien",
+        "asked_by": "Pedida por {who}",
+        "asked_by_run": "su ejecución",
+        "asked_by_you": "ti",
+        "open_run": "Abrir su ejecución",
+        "due_by": "Antes de {when}",
+        "due_by_then": "Antes de {when}; luego {outcome}",
+        "run_held": "La ejecución que retiene",
+        "run_also": "También puedes responderla ahí, con la ejecución a la vista.",
+        "own_title": "No puedes responder una solicitud que hiciste",
+        "own_body": "Tiene que hacerlo otra persona de este espacio de trabajo. La ve en su Te necesita; puedes enviarle esta página.",
+        "copy_link": "Copiar enlace",
+        "link_copied": "Enlace copiado"
+      }
+    }
+  }
+}

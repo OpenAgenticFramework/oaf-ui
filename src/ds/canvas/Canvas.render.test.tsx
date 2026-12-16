@@ -53,3 +53,48 @@ test("test_only_changed_nodes_rerender", async () => {
   await act(async () => {});
   expect(GRAPH.nodes.map((n) => n.id).filter((id) => renders.get(id) !== settled.get(id))).toEqual([]);
 });
+
+test("a step in `unused` is drawn in the dashed, muted frame with its meta under its content; a run's state wins (oaf-ui#134)", async () => {
+  const i18n = createI18n("en");
+  const meta = ({ node }: CanvasNodeContentProps) => (node.id === "n0" ? <span>Paused</span> : null);
+  const draw = (states?: Record<string, RunNodeState>) => (
+    <I18nextProvider i18n={i18n}>
+      <div style={{ width: 800, height: 600 }}>
+        <Canvas graph={GRAPH} kinds={CATALOGUE_V1} mode={states ? "run" : "readonly"} states={states} label="Flow" nodeMeta={meta} unused={new Set(["n0"])} />
+      </div>
+    </I18nextProvider>
+  );
+  const view = render(draw());
+  await act(async () => {});
+  const frame = (id: string) => view.container.querySelector<HTMLElement>(`[data-node="${id}"]`)!;
+  expect(frame("n0")).toHaveAttribute("data-status", "unused");
+  expect(frame("n0")).toHaveClass("border-dashed");
+  expect(frame("n0").querySelector('[data-testid="node-meta"]')).toHaveTextContent("Paused");
+  expect(frame("n1")).not.toHaveAttribute("data-status");
+  expect(frame("n1").querySelector('[data-testid="node-meta"]')).toBeEmptyDOMElement();
+
+  view.rerender(draw({ n0: "running" }));
+  await act(async () => {});
+  expect(frame("n0")).not.toHaveAttribute("data-status");
+  expect(frame("n0")).not.toHaveClass("border-dashed");
+});
+
+test("a running step is never faded: only its ring pulses, its words stay at full strength (oaf-ui#142, A11)", async () => {
+  const i18n = createI18n("en");
+  const view = render(
+    <I18nextProvider i18n={i18n}>
+      <div style={{ width: 800, height: 600 }}>
+        <Canvas graph={GRAPH} kinds={CATALOGUE_V1} mode="run" states={{ ...allWaiting(), n1: "running" }} label="Flow" />
+      </div>
+    </I18nextProvider>,
+  );
+  await act(async () => {});
+  const frame = view.container.querySelector<HTMLElement>('[data-node="n1"]')!;
+  expect(frame).toHaveAttribute("data-state", "running");
+  // `animate-pulse` is an opacity animation: on the frame it faded the step's name and badge to half.
+  expect(frame.className).not.toMatch(/animate-pulse/);
+  const halo = frame.querySelector<HTMLElement>('[data-testid="running-halo"]')!;
+  expect(halo).toHaveAttribute("aria-hidden");
+  expect(halo.className).toMatch(/motion-safe:animate-pulse/);
+  expect(view.container.querySelector('[data-node="n0"] [data-testid="running-halo"]')).toBeNull();
+});

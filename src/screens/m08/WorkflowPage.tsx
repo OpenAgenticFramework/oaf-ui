@@ -1,0 +1,565 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * **The workflow page** (`/workflows/{id}`; oaf-ui#114, proposal v1 section 4.8, decisions 20–24): one workflow
+ * on a full-view canvas with ONE right panel, tabs **Run · Edit · Runs · Versions** (`WorkflowCanvasPage`), as
+ * the agent page has it. There is no back link (the Menu ribbon and the browser go back), no row of buttons
+ * and no palette column.
+ *
+ * - **The head** (`PanelHeader`): the name as the h1, the badges (Published vN or Draft, Unpublished), ⋯
+ *   (`WorkflowMenu`). A second row only for a draft being edited (the save state and **Publish**, the one
+ *   primary, shown only when there is something to publish) or for somebody else's lock ("<name> is editing"
+ *   with **Take over** for whoever `listRoles` gives `workflow.lock_takeover`).
+ * - **One lifecycle: draft → published → its next version** (OpenAgenticFramework#597). The lock is this
+ *   page's (`useWorkflowEditLock`): a draft is taken on open; a published workflow's next version is taken
+ *   **silently when Edit opens** (decision 23), never by a button. While this person holds it, the draft is
+ *   read and saved by `useWorkflowDraft` (coalesced, `If-Match`, problems kept) in `DraftSession`, and every
+ *   change is drawn at once; a save refused for the lock drops to the read-only view that follows the holder.
+ * - **A step on the canvas opens its place**: for an editor, the step's settings (a connection: its mapping) as
+ *   a view of Edit; for whoever only uses it, its read-only settings at the top of Run. The step keeps the
+ *   focus it had, and closing the panel gives the focus back to it.
+ * - **Below 600 px** the panel is the bottom sheet starting as its peek, and the steps show as a list first.
+ */
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { CheckCircle2, FilePen, Pause, PencilLine, TriangleAlert } from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { asErrorBody, type ApiErrorBody } from "../../api/errors";
+import { hasUnpublishedChanges } from "../../api/liveVersion";
+import { isRunOver } from "../../api/runs";
+import { useApi, useMe, useMyActions } from "../../api/react";
+import { MOBILE_QUERY } from "../../ds/components/layoutShared";
+import type { RibbonFlag } from "../../ds/components/ribbon";
+import { Canvas, CanvasOutline, addNode, connect, kindOf, indexKinds, portsOf, problemsFor, undisplay, useWorkflowDraft, type CanvasHandle, type NodeKindIndex, type WorkflowDraftState } from "../../ds/canvas";
+import type { CanvasTarget, GraphProblem, WorkflowGraph } from "../../ds/canvas/graph";
+import type { NodeKind } from "../../ds/canvas/nodeKinds";
+import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Page } from "../../ds/patterns/Page";
+import { Badge } from "../../ds/patterns/Badge";
+import { LockLine } from "../../ds/patterns/LockLine";
+import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import words from "../../i18n/lazy/workflowCanvas.json";
+import { useMemberNames } from "../m06/catalogue";
+import { ASSISTANT_CONVERSE } from "../m15/assistant";
+import { Placement } from "../m15/placement";
+import { AddAfterContext, AddStepMenu, StepMeta, StepWithAdd, offTriggers } from "./AddStepMenu";
+import { EDIT_ROOT, EditTab, type EditView } from "./EditTab";
+import { LOCK_CODES, useWorkflowEditLock } from "./editLock";
+import { EmptyCanvas } from "./EmptyCanvas";
+import { NodePanel } from "./NodePanel";
+import { PausedNotice, RunTab, traceStates, type RunTrace } from "./RunTab";
+import type { DraftSync } from "./samples";
+import { SaveStatus } from "./SaveStatus";
+import { PublishWithTests } from "./TestsPanel";
+import { tabFromUrl, tabsFor, WorkflowCanvasPage, type WorkflowTab } from "./WorkflowCanvasPage";
+import { WorkflowMenu } from "./WorkflowMenu";
+import { workflowQuery, type Loaded } from "./workflowQuery";
+import { WorkflowRunsTab } from "./WorkflowRunsTab";
+import { WorkflowVersions } from "./WorkflowVersions";
+import { liveTriggerRows, triggerStatesByNode } from "./WorkflowTriggers";
+import { workflowTriggersKey, workflowTriggersQuery } from "./WorkflowWebhook";
+import { ApiDraftSource, listAllNodeKinds, NODE_KINDS_KEY, WORKFLOW_DELETE, WORKFLOW_EDIT, WORKFLOW_LOCK_TAKEOVER, WORKFLOW_PUBLISH, workflowKey, type Workflow } from "./workflows";
+
+addCatalogue(words);
+
+/** How far right of the step it follows a new step goes (the canvas lays out the rest). */
+export const STEP_GAP_X = 280;
+
+/** The step's first output nothing leaves from yet, to join a new step to (none when it has no free one). */
+export function firstOpenOutput(graph: WorkflowGraph, kinds: NodeKindIndex, nodeId: string | null): { node: string; port: string } | null {
+  const node = nodeId ? graph.nodes.find((n) => n.id === nodeId) : undefined;
+  const kind = node ? kindOf(kinds, node) : undefined;
+  if (!node || !kind) return null;
+  const port = portsOf(kind, node).outputs.find((p) => !graph.edges.some((e) => e.from_node === node.id && e.from_port === p));
+  return port ? { node: node.id, port } : null;
+}
+
+/** The draft while this person holds the lock: what `useWorkflowDraft` gives, and the panels' `sync`. */
+export type LiveDraft = WorkflowDraftState & { sync: DraftSync };
+
+/**
+ * Holds the draft's read and save while this person holds the lock (`key`ed by the lock's session, so a new
+ * session reads the draft fresh), and hands them up: the page around it keeps its tabs and runs mounted.
+ */
+export function DraftSession({
+  workflowId,
+  attempt,
+  saveDelayMs,
+  onWorkflow,
+  onDraft,
+}: {
+  workflowId: string;
+  attempt: number;
+  saveDelayMs?: number;
+  onWorkflow(workflow: Workflow, etag: string | null): void;
+  onDraft(draft: LiveDraft | null): void;
+}) {
+  const client = useApi();
+  const source = useMemo(
+    () => new ApiDraftSource(client, workflowId, onWorkflow),
+    // `attempt`: "Load the newest" after a stale draft starts a new source, which reads it fresh.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [client, workflowId, attempt],
+  );
+  const draft = useWorkflowDraft(source, { saveDelayMs });
+  const { flush, adopt } = draft;
+  // A panel's write: the pending save goes first, and afterwards the workflow is read again (its revision
+  // and ETag reach the cache through `onWorkflow`) and the saver names the new revision.
+  const sync = useMemo<DraftSync>(
+    () => ({
+      flush,
+      refresh: async () => {
+        const snap = await source.load();
+        adopt(snap.revision);
+      },
+    }),
+    [flush, adopt, source],
+  );
+  const { status, graph, kinds, problems, error, change } = draft;
+  useEffect(() => {
+    onDraft({ status, graph, kinds, problems, error, change, flush, adopt, sync });
+  }, [status, graph, kinds, problems, error, change, flush, adopt, sync, onDraft]);
+  useEffect(() => () => onDraft(null), [onDraft]);
+  return null;
+}
+
+export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, saveDelayMs }: { workflowId: string; lockRenewMs?: number; lockPollMs?: number; saveDelayMs?: number }) {
+  const t = useT();
+  const client = useApi();
+  const queryClient = useQueryClient();
+  const me = useMe();
+  const actions = useMyActions();
+  const canEdit = actions.has(WORKFLOW_EDIT);
+  const panelId = `oaf-workflow-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+
+  const loaded = useQuery(workflowQuery(client, workflowId));
+  const kinds = useQuery({ queryKey: NODE_KINDS_KEY, staleTime: Infinity, queryFn: () => listAllNodeKinds(client) });
+  const workflow = loaded.data?.workflow;
+  const store = useCallback(
+    (next: Workflow, etag: string | null) => {
+      queryClient.setQueryData<Loaded>(workflowKey(workflowId), (old) => ({ workflow: next, etag: etag ?? old?.etag ?? null }));
+      void queryClient.invalidateQueries({ queryKey: ["workflows"] });
+    },
+    [queryClient, workflowId],
+  );
+  const lock = useWorkflowEditLock(workflowId, workflow, { etag: loaded.data?.etag ?? null, store, renewMs: lockRenewMs, pollMs: lockPollMs, canEdit });
+  const names = useMemberNames(workflow !== undefined);
+  const [draft, setDraft] = useState<LiveDraft | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  // The panel: which tab, whether open (on a phone it starts as the sheet's peek), the Edit tab's view.
+  const phone = typeof window !== "undefined" && window.matchMedia(MOBILE_QUERY).matches;
+  const [chosenTab, setChosenTab] = useState<WorkflowTab | null>(() => tabFromUrl(window.location.search));
+  const [open, setOpen] = useState(() => !phone);
+  const [editView, setEditView] = useState<EditView>(EDIT_ROOT);
+  const [details, setDetails] = useState<string | null>(null);
+  const [listView, setListView] = useState(phone);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const [menuError, setMenuError] = useState<ApiErrorBody | null>(null);
+  const lastNode = useRef<string | null>(null);
+  // Focus goes back to the step that opened the panel through the canvas, not the page's DOM.
+  const canvasRef = useRef<CanvasHandle>(null);
+  // The latest run started from Run, drawn on the canvas while Run is the tab (decision 21).
+  const [trace, setTrace] = useState<RunTrace | null>(null);
+  const [addTestFrom, setAddTestFrom] = useState<{ runId: string; at: number } | undefined>(undefined);
+  // A test of the draft started from Run and not ended yet: the publish gate says it is testing rather
+  // than "Last test failed" about the one before (oaf-ui#142, A11). Its end changes the workflow's
+  // `last_test`, so the workflow is read again then.
+  const testing = trace !== null && trace.run.test && !isRunOver(trace.run);
+  const testEnded = trace !== null && trace.run.test && isRunOver(trace.run) ? trace.run.id : null;
+  useEffect(() => {
+    if (testEnded !== null) void queryClient.invalidateQueries({ queryKey: workflowKey(workflowId) });
+  }, [testEnded, queryClient, workflowId]);
+
+  // Losing the lock with changes the API has not accepted drops them: say so once the view is read-only.
+  const isEditing = lock.state.kind === "editing";
+  const dirty = draft !== null && draft.status !== "saved" && draft.status !== "loading";
+  const [unsaved, setUnsaved] = useState(false);
+  if (isEditing && unsaved !== dirty) setUnsaved(dirty);
+  const [discarded, setDiscarded] = useState(false);
+  const [wasEditing, setWasEditing] = useState(isEditing);
+  if (wasEditing !== isEditing) {
+    setWasEditing(isEditing);
+    if (isEditing) setDiscarded(false);
+    else if (lock.state.kind === "read_only" && unsaved) setDiscarded(true);
+    if (!isEditing) setUnsaved(false);
+  }
+  const { lost } = lock;
+  const draftError = draft?.error ?? null;
+  useEffect(() => {
+    if (draftError && LOCK_CODES.has(draftError)) lost(null);
+  }, [draftError, lost]);
+
+  const published = workflow?.state === "published";
+  // Paused (proposal section 4.8): published, with every trigger of the live version switched off.
+  const triggers = useQuery({ ...workflowTriggersQuery(client, workflowId), enabled: published && actions.has("trigger.read") });
+  const liveTriggers = liveTriggerRows(triggers.data, workflow);
+  const paused = published && liveTriggers.length > 0 && liveTriggers.every((tr) => !tr.enabled);
+  const [switching, setSwitching] = useState(false);
+  /** Pause or start every trigger of the live version; the workflow stays published either way. */
+  const switchTriggers = async (on: boolean) => {
+    if (!workflow?.published_version) return;
+    setSwitching(true);
+    setMenuError(null);
+    try {
+      const { data, error: refused } = await client.POST(on ? "/v1/workflows/{workflow_id}/triggers/start" : "/v1/workflows/{workflow_id}/triggers/stop", {
+        params: { path: { workflow_id: workflowId } },
+        body: { version: workflow.published_version },
+      });
+      if (!data) throw refused;
+    } catch (thrown) {
+      setMenuError(asErrorBody(thrown));
+    } finally {
+      setSwitching(false);
+    }
+    await queryClient.invalidateQueries({ queryKey: workflowTriggersKey(workflowId) });
+  };
+  const defaultTab: WorkflowTab = canEdit && workflow?.state === "draft" ? "edit" : "run";
+  const tab: WorkflowTab = chosenTab && tabsFor(canEdit).includes(chosenTab) ? chosenTab : defaultTab;
+  const setTab = (next: WorkflowTab) => {
+    setChosenTab(next);
+    // The address says which tab is shown, so a reload or a shared link opens the same one.
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", next);
+    window.history.replaceState(window.history.state, "", url);
+  };
+
+  // Opening Edit takes the lock silently (decision 23): a published workflow's next version, when nobody
+  // holds it. Once per visit to the tab, so a refusal is not asked again in a loop.
+  const freeToTake = canEdit && lock.state.kind === "read_only" && lock.state.free === true;
+  const asked = useRef(false);
+  const takeLock = lock.edit;
+  useEffect(() => {
+    if (tab !== "edit") {
+      asked.current = false;
+      return;
+    }
+    if (freeToTake && !asked.current) {
+      asked.current = true;
+      void takeLock();
+    }
+  }, [tab, freeToTake, takeLock]);
+
+  // What is drawn (`Placement`: steps written with no position are laid out, display only).
+  const [placement] = useState(() => new Placement());
+  const live = isEditing && draft?.graph ? draft : null;
+  const raw = (live ? live.graph : (workflow?.graph as unknown as WorkflowGraph | undefined)) ?? null;
+  const graph = useMemo(() => (raw ? placement.draw(raw) : null), [placement, raw]);
+  const problems = (live ? live.problems : ((workflow?.problems ?? []) as GraphProblem[])) as readonly GraphProblem[];
+  const change = live?.change;
+  const onChange = useMemo(() => (change && graph && raw ? (next: WorkflowGraph) => change(undisplay(next, graph, raw)) : undefined), [change, graph, raw]);
+  const editable = live !== null;
+
+  const openTarget = (target: CanvasTarget) => {
+    if (target.type === "node") lastNode.current = target.id;
+    if (canEdit) {
+      setTab("edit");
+      setEditView(target.type === "node" ? { kind: "node", id: target.id } : { kind: "edge", index: target.index });
+    } else if (target.type === "node") {
+      setTab("run");
+      setDetails(target.id);
+    }
+    setOpen(true);
+  };
+
+  /**
+   * Adds a step and opens it in Edit (decision 22): after `from` (the "+" on an output), else after the
+   * selected step, else at the end; joined to that step's output when the kinds allow it.
+   */
+  const add = (kind: NodeKind, from?: { node: string; port: string }) => {
+    if (!live?.graph) return;
+    const index = indexKinds(live.kinds.length ? live.kinds : (kinds.data ?? []));
+    const after = from ?? firstOpenOutput(live.graph, index, lastNode.current);
+    const prev = after ? live.graph.nodes.find((n) => n.id === after.node) : undefined;
+    const result = addNode(live.graph, kind, prev ? { position: { x: prev.position.x + STEP_GAP_X, y: prev.position.y } } : {});
+    if (!result.ok) {
+      setRefusal(t(`canvas.refused.${result.reason}`));
+      return;
+    }
+    setRefusal(null);
+    const added = result.graph.nodes[result.graph.nodes.length - 1];
+    let next = result.graph;
+    const input = kind.group === "trigger" ? undefined : portsOf(kind, added).inputs[0];
+    if (after && input) {
+      const joined = connect(next, index, { from_node: after.node, from_port: after.port, to_node: added.id, to_port: input });
+      if (joined.ok) next = joined.graph;
+    }
+    live.change(next);
+    openTarget({ type: "node", id: added.id });
+  };
+  // Add step while nobody holds the lock yet: open Edit (which takes it silently), and add once the draft is here.
+  const pendingAdd = useRef<NodeKind | null>(null);
+  const addOrTake = (kind: NodeKind) => {
+    if (live) add(kind);
+    else {
+      pendingAdd.current = kind;
+      setTab("edit");
+    }
+  };
+  const draftHere = live !== null;
+  useEffect(() => {
+    const kind = pendingAdd.current;
+    if (!draftHere || !kind) return;
+    pendingAdd.current = null;
+    add(kind);
+    // Only when the draft arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftHere]);
+
+  if (loaded.isError || kinds.isError) {
+    return (
+      <Page width="content">
+        <ApiErrorBanner
+          error={asErrorBody(loaded.error ?? kinds.error)}
+          onRetry={() => {
+            if (loaded.isError) void loaded.refetch();
+            if (kinds.isError) void kinds.refetch();
+          }}
+        />
+      </Page>
+    );
+  }
+  if (!workflow || !kinds.data || !graph) return <p className="p-6 text-fg-muted">{t("shell.loading")}</p>;
+
+  const kindList: readonly NodeKind[] = live?.kinds.length ? live.kinds : kinds.data;
+  const heldByOther = lock.state.kind === "read_only" && !lock.state.free;
+  const holder = lock.state.kind === "read_only" ? lock.state.holder : null;
+  const holderName = holder === null ? null : holder === me.user_id ? me.name : (names.data?.get(holder) ?? null);
+  const unpublished = hasUnpublishedChanges(workflow);
+  const reread = () => queryClient.invalidateQueries({ queryKey: workflowKey(workflowId) });
+  const sync: DraftSync = live?.sync ?? { flush: async () => workflow.revision, refresh: reread };
+
+  // ---- the head -------------------------------------------------------------------------------------------
+  const badges = (
+    <>
+      {published ? (
+        <Badge tone="ok" icon={CheckCircle2} data-testid="workflow-status">
+          {t("workflowCanvas.badge_published", { version: workflow.published_version ?? "" })}
+        </Badge>
+      ) : (
+        <Badge icon={FilePen} data-testid="workflow-status">
+          {t("workflowCanvas.badge_draft")}
+        </Badge>
+      )}
+      {unpublished && (
+        // Warning, as the ribbon's Unpublished flag (and Paused): one tone for unpublished changes everywhere.
+        <Badge tone="warning" icon={PencilLine} data-testid="unpublished-changes">
+          {t("workflowCanvas.badge_unpublished")}
+        </Badge>
+      )}
+      {/* Warning, as the ribbon's Paused flag: its triggers start nothing until started again. */}
+      {paused && (
+        <Badge tone="warning" icon={Pause} data-testid="paused-badge">
+          {t("workflowCanvas.badge_paused")}
+        </Badge>
+      )}
+    </>
+  );
+  const somethingToPublish = graph.nodes.length > 0 && (!published || unpublished || dirty);
+  let below: ReactNode = undefined;
+  if (live) {
+    below = (
+      <>
+        <SaveStatus status={live.status} error={live.error} onReload={() => setAttempt((n) => n + 1)} />
+        {published && !unpublished && !dirty && <span className="text-sm text-fg-muted">{t("workflowCanvas.editing_next")}</span>}
+        {canEdit && somethingToPublish && (
+          <span className="ms-auto">
+            <PublishWithTests workflow={workflow} sync={live.sync} ready problems={live.problems} testing={testing} className="" />
+          </span>
+        )}
+      </>
+    );
+  } else if (heldByOther && (canEdit || holder)) {
+    below = (
+      <LockLine
+        data-testid="workflow-lock"
+        message={t("workflowCanvas.lock_holder", { name: holderName ?? t("workflows.editor.another_member") })}
+        takeOver={actions.has(WORKFLOW_LOCK_TAKEOVER) ? { label: t("workflowCanvas.take_over"), onClick: () => void lock.takeOver() } : undefined}
+      />
+    );
+  }
+
+  const flags: RibbonFlag[] = [];
+  if (!published || unpublished || dirty)
+    flags.push({ id: "draft", icon: PencilLine, label: t("workflowCanvas.flag_unpublished"), description: t(published ? "workflowCanvas.flag_unpublished_long" : "workflowCanvas.flag_draft_long"), tone: "warning" });
+  if (problems.length > 0)
+    flags.push({ id: "problem", icon: TriangleAlert, label: t("workflowCanvas.flag_problem", { count: problems.length }), description: t("workflowCanvas.flag_problem_long"), tone: "danger" });
+  if (paused) flags.push({ id: "paused", icon: Pause, label: t("workflowCanvas.flag_paused"), description: t("workflowCanvas.flag_paused_long"), tone: "warning" });
+
+  const menu = (
+    <WorkflowMenu
+      workflow={workflow}
+      allows={{
+        assistant: canEdit && actions.has(ASSISTANT_CONVERSE),
+        // Export needs the edit action, as the list's own Export does: a file carries what people typed.
+        export: canEdit,
+        copy: canEdit,
+        triggers: published && liveTriggers.length > 0 && actions.has("trigger.edit") ? (paused ? "start" : "pause") : null,
+        unpublish: published && actions.has(WORKFLOW_PUBLISH),
+        delete: actions.has(WORKFLOW_DELETE) && !heldByOther,
+      }}
+      onStopped={reread}
+      onTriggers={(on) => void switchTriggers(on)}
+      onError={setMenuError}
+    />
+  );
+
+  // ---- the tabs -------------------------------------------------------------------------------------------
+  const notices = (
+    <>
+      {menuError && <ApiErrorMessage error={menuError} />}
+      {discarded && (
+        <p role="alert" className="rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-fg">
+          {t("workflows.editor.changes_discarded")}
+        </p>
+      )}
+      {lock.state.kind === "read_only" && lock.state.error && <ApiErrorMessage error={lock.state.error} />}
+      {lock.takeOverError && <ApiErrorMessage error={lock.takeOverError} />}
+      {refusal && (
+        <p role="alert" className="text-sm text-danger">
+          {refusal}
+        </p>
+      )}
+    </>
+  );
+  const index = indexKinds(kindList);
+  const detailNode = details ? graph.nodes.find((n) => n.id === details) : undefined;
+  const run = (
+    <RunTab
+      workflow={workflow}
+      graph={graph}
+      kinds={kindList}
+      canEdit={canEdit}
+      editable={editable}
+      sync={sync}
+      onTrace={setTrace}
+      onSaveAsTest={(runId) => {
+        setAddTestFrom({ runId, at: Date.now() });
+        setEditView({ kind: "section", section: "tests" });
+        setTab("edit");
+      }}
+      top={
+        <>
+          {menuError && <ApiErrorMessage error={menuError} />}
+          {paused && <PausedNotice canStart={actions.has("trigger.edit")} busy={switching} onStart={() => void switchTriggers(true)} />}
+          {detailNode && (
+            <NodePanel node={detailNode} kind={kindOf(index, detailNode)} problems={problemsFor(problems, detailNode.id)} editable={false} onChange={() => undefined} onClose={() => setDetails(null)} />
+          )}
+        </>
+      }
+    />
+  );
+  const edit = (
+    <EditTab
+      workflow={workflow}
+      graph={graph}
+      problems={problems}
+      kinds={kindList}
+      editable={editable}
+      canEdit={canEdit}
+      sync={sync}
+      view={editView}
+      onView={setEditView}
+      onChange={onChange}
+      notices={notices}
+      heldBy={heldByOther ? (holderName ?? t("workflows.editor.another_member")) : null}
+      opening={canEdit && !heldByOther && !editable && (lock.state.kind === "opening" || (isEditing && !live))}
+      addTestFrom={addTestFrom}
+    />
+  );
+
+  // ---- the stage ------------------------------------------------------------------------------------------
+  // The step open in the panel: Edit's step, or Run's read-only details of one.
+  const openStep = tab === "edit" && editView.kind === "node" ? editView.id : tab === "run" ? details : null;
+  const triggerStates = published ? triggerStatesByNode(liveTriggers) : undefined;
+  const shared = {
+    graph,
+    kinds: kindList,
+    mode: editable ? ("edit" as const) : ("readonly" as const),
+    onChange: editable ? onChange : undefined,
+    problems,
+    onOpen: openTarget,
+    label: workflow.name,
+    // Run's latest run marks its path on the canvas while Run is the tab.
+    states: tab === "run" && trace ? traceStates(graph, trace) : undefined,
+    nodeComponent: StepWithAdd,
+    // A trigger's Paused or Stopped, in the node and on its outline row alike; an off trigger starts nothing.
+    nodeMeta: StepMeta,
+    unused: offTriggers(triggerStates),
+  };
+  // Around both views: the step's meta reads the triggers from it in the outline too (oaf-ui#134).
+  const stage = (
+    <AddAfterContext.Provider value={{ editable, graph, kinds: kindList, onAddAfter: add, triggers: triggerStates, paused }}>
+      {listView ? (
+        <div className="oaf-wf-page__list">
+          <CanvasOutline {...shared} />
+        </div>
+      ) : (
+        <div className="oaf-wf-page__canvas">
+          {/* One click opens a step (as the agent page does; the canvas sends no click after a drag), and the
+              step open in the panel stays selected. A connection opens on one click while editing. */}
+          <Canvas
+            {...shared}
+            onNodeClick={(id) => openTarget({ type: "node", id })}
+            onEdgeClick={editable ? (index) => openTarget({ type: "edge", index }) : undefined}
+            selected={open ? openStep : null}
+            ref={canvasRef}
+          />
+          {graph.nodes.length === 0 && <EmptyCanvas kinds={kindList} onAdd={editable ? add : undefined} />}
+        </div>
+      )}
+    </AddAfterContext.Provider>
+  );
+  const tools = (
+    <>
+      {canEdit && !heldByOther && <AddStepMenu kinds={kindList} onAdd={addOrTake} disabled={!editable && !freeToTake} />}
+      <label className="flex min-h-target cursor-pointer items-center gap-2 text-sm text-fg">
+        <input type="checkbox" role="switch" className="size-4 accent-accent" checked={listView} onChange={(e) => setListView(e.target.checked)} />
+        {t("workflowCanvas.view_as_list")}
+      </label>
+    </>
+  );
+
+  return (
+    <>
+      {isEditing && <DraftSession key={lock.session} workflowId={workflow.id} attempt={attempt} saveDelayMs={saveDelayMs} onWorkflow={store} onDraft={setDraft} />}
+      <WorkflowCanvasPage
+        id={panelId}
+        name={workflow.name}
+        canEdit={canEdit}
+        tab={tab}
+        onTabChange={(next) => {
+          setTab(next);
+          if (next !== "edit") setEditView(EDIT_ROOT);
+          // Leaving Edit writes what is pending (section 3.4: on leaving).
+          if (next !== "edit") void live?.flush();
+        }}
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next) setDetails(null);
+        }}
+        badges={badges}
+        menu={menu}
+        below={below}
+        flags={flags}
+        run={run}
+        edit={edit}
+        runs={
+          <div className="oaf-wf-bare">
+            <WorkflowRunsTab workflow={workflow} />
+          </div>
+        }
+        versions={
+          <div className="oaf-wf-bare">
+            <WorkflowVersions workflow={workflow} list />
+          </div>
+        }
+        stage={stage}
+        tools={tools}
+        returnFocus={() => (lastNode.current ? (canvasRef.current?.focusNode(lastNode.current) ?? null) : null)}
+      />
+    </>
+  );
+}

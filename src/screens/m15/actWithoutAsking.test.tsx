@@ -12,7 +12,7 @@ import { FakeApi } from "../../api/fake";
 import { i18n } from "../../i18n";
 import { renderSignedIn } from "../harness";
 import Home from "../home/Home";
-import Workspace from "../settings/Workspace";
+import Settings from "../settings/Settings";
 import AgentBuilder from "./AgentBuilder";
 import WorkflowBuilder from "./WorkflowBuilder";
 import { ActWithoutAskingBanner } from "./actWithoutAsking";
@@ -72,17 +72,21 @@ test("Home and both builders show the banner while it is on", async () => {
   expect(await screen.findByTestId("yolo-banner")).toBeVisible();
   home.unmount();
 
-  const agent = await renderSignedIn(fake, () => <AgentBuilder conversationId="asc_none" />);
+  // The agent builder's banner is in its Assistant tab, so it needs a conversation (redesign C4b).
+  const building = fake.plantConversation({ mode: "build_agent" });
+  const agent = await renderSignedIn(fake, () => <AgentBuilder conversationId={building.id} />);
   expect(await screen.findByTestId("yolo-banner")).toBeVisible();
   agent.unmount();
 
-  await renderSignedIn(fake, () => <WorkflowBuilder conversationId="asc_none" />);
+  // So is the workflow builder's (oaf-ui#120: the same panel).
+  const workflow = fake.plantConversation({ mode: "build_workflow" });
+  await renderSignedIn(fake, () => <WorkflowBuilder conversationId={workflow.id} />);
   expect(await screen.findByTestId("yolo-banner")).toBeVisible();
 });
 
 test("the toggle is not offered to a role that may not change the setting", async () => {
   const fake = fakeWith(false, "builder");
-  await renderSignedIn(fake, () => <Workspace />);
+  await renderSignedIn(fake, () => <Settings path="/settings/security" />);
   await screen.findByRole("heading", { name: "Workspace settings" });
   expect(screen.queryByTestId("yolo-toggle")).toBeNull();
   expect(screen.queryByText("Let the assistant act without asking")).toBeNull();
@@ -90,7 +94,7 @@ test("the toggle is not offered to a role that may not change the setting", asyn
 
 test("an admin's toggle is off by default, and switching it on asks first", async () => {
   const fake = fakeWith(false, "admin");
-  await renderSignedIn(fake, () => <Workspace />);
+  await renderSignedIn(fake, () => <Settings path="/settings/security" />);
   const user = userEvent.setup();
   const toggle = await screen.findByTestId("yolo-toggle");
   await waitFor(() => expect(toggle).toBeEnabled());
@@ -155,7 +159,7 @@ test("an on from the toggle and an off from the banner, overlapping, run in orde
     await gate;
     return answer;
   });
-  await renderSignedIn(fake, () => <Workspace />);
+  await renderSignedIn(fake, () => <Settings path="/settings/security" />);
   const user = userEvent.setup();
   const toggle = await screen.findByTestId("yolo-toggle");
   await waitFor(() => expect(toggle).toBeEnabled());
@@ -199,7 +203,7 @@ test("the banner says until when, from the server's ends_at, in English and Span
 
 test("the settings say it switches itself off after 24 hours, in English and Spanish", async () => {
   const fake = fakeWith(false, "admin");
-  await renderSignedIn(fake, () => <Workspace />);
+  await renderSignedIn(fake, () => <Settings path="/settings/security" />);
   expect(await screen.findByText("It switches itself off 24 hours after it is turned on.")).toBeVisible();
   try {
     await i18n.changeLanguage("es");
@@ -211,7 +215,7 @@ test("the settings say it switches itself off after 24 hours, in English and Spa
 
 test("the fake ends it 24 hours after it was turned on, as the service does", async () => {
   const fake = fakeWith(false, "admin");
-  await renderSignedIn(fake, () => <Workspace />);
+  await renderSignedIn(fake, () => <Settings path="/settings/security" />);
   const user = userEvent.setup();
   await user.click(await screen.findByTestId("yolo-toggle"));
   await user.click(screen.getByRole("button", { name: "Turn on" }));

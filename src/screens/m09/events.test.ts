@@ -3,6 +3,7 @@
 
 import { expect, test } from "vitest";
 import type { Run, RunEvent } from "../../api/runs";
+import { safeHttpUrl as dsSafeHttpUrl } from "../../ds/patterns/markdownShared";
 import { translate } from "../../i18n";
 import en from "../../i18n/en.json";
 import es from "../../i18n/es.json";
@@ -132,6 +133,10 @@ test("test_pull_request_url_must_be_http_or_https", () => {
   for (const bad of ["javascript:alert(1)", "JavaScript:alert(1)", " javascript:alert(1)", "java\tscript:alert(1)", "data:text/html,<script>alert(1)</script>", "vbscript:x", "file:///etc/passwd", "/acme/demo/pull/7", "//evil.example/pull/7", "github.com/acme/demo/pull/7", "", 7, null, undefined, { href: "https://x" }]) {
     expect(safeHttpUrl(bad), String(bad)).toBeNull();
   }
+});
+
+test("the run screens' link check is the design system's, in one place (oaf-ui#129)", () => {
+  expect(safeHttpUrl).toBe(dsSafeHttpUrl);
 });
 
 test("the pull request comes from the run's output, or the latest output event before the run ends", () => {

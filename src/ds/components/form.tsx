@@ -19,8 +19,13 @@ export interface FieldControlProps {
   "aria-invalid"?: boolean;
 }
 
+/**
+ * `mark`: "(required)" or "(optional)" after the label, in the muted regular weight (COMPONENTS.md,
+ * Fields: required and optional fields say so). Translated by the caller.
+ */
 export function Field(props: {
   label: ReactNode;
+  mark?: ReactNode;
   description?: ReactNode;
   error?: ReactNode;
   children: (control: FieldControlProps) => ReactNode;
@@ -32,7 +37,15 @@ export function Field(props: {
   const describedBy = [descId, errId].filter(Boolean).join(" ") || undefined;
   return (
     <div className={cn("grid gap-1.5", props.className)}>
-      <Label htmlFor={id}>{props.label}</Label>
+      <Label htmlFor={id}>
+        {props.label}
+        {props.mark && (
+          <>
+            {" "}
+            <span className="font-normal text-fg-muted">{props.mark}</span>
+          </>
+        )}
+      </Label>
       {props.children({ id, "aria-describedby": describedBy, "aria-invalid": props.error ? true : undefined })}
       {props.description && (
         <p id={descId} className="text-sm text-fg-muted">

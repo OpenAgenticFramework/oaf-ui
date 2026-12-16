@@ -22,8 +22,11 @@
  * says it can be undone, and "Changed since — can't undo" with an offer to ask the assistant once the
  * target moved on after it (M15 rule 7, `UndoButton`).
  */
+import { TriangleAlert } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import type { RunEvent } from "../../api/runs";
 import type { components } from "../../api/schema";
+import { Button } from "../../ds/components/button";
 import { DetailOnDemand } from "../../ds/patterns/DetailOnDemand";
 import { StickyScroll } from "../../ds/patterns/StickyScroll";
 import { showPane } from "../../ds/patterns/SplitPanes";
@@ -134,7 +137,23 @@ export function withoutCardlessAsks(lines: readonly LogLine[], byRule: ReadonlyM
 }
 
 /** The words of a line's tool: the log's own for a test no card was involved in. */
-const lineLabel = (tool: string, t: ReturnType<typeof useT>) => (tool === "ran_test" ? t("builder_words.ran_test") : toolLabel(tool, t));
+export const lineLabel = (tool: string, t: ReturnType<typeof useT>) => (tool === "ran_test" ? t("builder_words.ran_test") : toolLabel(tool, t));
+
+/**
+ * **A refused call says so** (oaf-ui#145, N1): the catalogued code a call's completion carried when it
+ * was refused (`error.code`), or `null` when it worked. A refused read ("Read what happened in a run",
+ * `auth.forbidden`) read as done, because the line showed its label alone and the refusal only in the
+ * technical detail.
+ */
+export function refusalOf(line: LogLine): string | null {
+  const code = recordOf(payloadOf(line.event).error).code;
+  return typeof code === "string" && code !== "" ? code : null;
+}
+
+/** A refusal in the person's words: the error catalogue's text for its code, else the code itself. */
+export function refusalText(code: string, t: ReturnType<typeof useT>, i18n: { exists(key: string): boolean }): string {
+  return i18n.exists(`errors.${code}`) ? t(`errors.${code}`) : code;
+}
 
 /** `lines` with each run of consecutive calls to the same tool as one group, in order. */
 export function groupLines(lines: readonly LogLine[]): { tool: string; lines: LogLine[] }[] {
@@ -180,6 +199,8 @@ export function BuilderLog({
   onUndone,
   onAsk,
   approvalRules,
+  description,
+  showOnCanvas,
 }: {
   lines: readonly LogLine[];
   changes: readonly Change[];
@@ -187,14 +208,23 @@ export function BuilderLog({
   onAsk?(message: string): void;
   /** Which rule approved each action nobody was asked about (`approvalRulesOf`). */
   approvalRules?: ReadonlyMap<string, string>;
+  /** A line under the heading saying what the log holds (the agent builder's Steps tab). */
+  description?: string;
+  /**
+   * The workflow builder's "Show on canvas" (oaf-ui#120): the step a line changed, when one is still on the
+   * canvas (`nodeOf`), and what showing it does. Left out, the lines offer nothing beside their detail.
+   */
+  showOnCanvas?: { nodeOf(line: LogLine): string | null; onShow(nodeId: string): void };
 }) {
   const t = useT();
+  const { i18n } = useTranslation();
   const lines = approvalRules ? withoutCardlessAsks(all, approvalRules) : all;
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       <h2 id={BUILDER_LOG_TITLE_ID} tabIndex={-1} className="text-base font-semibold text-fg">
         {t("assistant.workflow_builder.log_title")}
       </h2>
+      {description && <p className="text-sm text-fg-muted">{description}</p>}
       {/* The steps and the changes scroll inside the panel, newest at the bottom, and stick there (#600). */}
       <StickyScroll count={lines.length + changes.length} label={t("assistant.workflow_builder.steps_scroll")} newLabel={t("assistant.workflow_builder.new_steps")}>
       <div className="grid gap-4 pr-1">
@@ -206,6 +236,9 @@ export function BuilderLog({
             {groupLines(lines).map((group) => {
               const label = lineLabel(group.tool, t);
               const calls = group.lines.map(callOf);
+              // The group's latest call decides: a refused one is said beside the label, in words.
+              const refused = refusalOf(group.lines[group.lines.length - 1]);
+              const node = showOnCanvas ? group.lines.map(showOnCanvas.nodeOf).filter((id) => id !== null).at(-1) : undefined;
               return (
                 <li
                   key={group.lines[0].event.id}
@@ -215,12 +248,31 @@ export function BuilderLog({
                   // The public path of each call behind this line, so a test can hold the log to the
                   // calls the run made, one to one (`every_log_line_maps_to_one_api_call`).
                   data-paths={group.lines.map(pathOf).join(" ")}
+                  data-refused={refused ?? undefined}
                   className="text-sm text-fg"
                 >
                   <DetailOnDemand
-                    summary={<span>{group.lines.length > 1 ? t("assistant.workflow_builder.log_repeated", { label, count: group.lines.length }) : label}</span>}
+                    summary={
+                      <span>
+                        {group.lines.length > 1 ? t("assistant.workflow_builder.log_repeated", { label, count: group.lines.length }) : label}
+                        {refused && (
+                          <span className="ms-2 inline-flex items-center gap-1 text-danger" data-testid="builder-log-refused">
+                            <TriangleAlert aria-hidden className="size-3.5 shrink-0" />
+                            {t("builder_words.refused", { reason: refusalText(refused, t, i18n) })}
+                          </span>
+                        )}
+                      </span>
+                    }
                     raw={calls.length > 1 ? calls : calls[0]}
                   />
+                  {node && showOnCanvas && (
+                    <div className="mt-1">
+                      <Button variant="ghost" size="sm" data-testid="builder-show-on-canvas" className="min-h-target" onClick={() => showOnCanvas.onShow(node)}>
+                        {t("builder_words.show_on_canvas")}
+                        <span className="sr-only">: {node}</span>
+                      </Button>
+                    </div>
+                  )}
                 </li>
               );
             })}

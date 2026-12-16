@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test } from "vitest";
 import { FAKE_ONBOARDING_QUESTIONS, FakeApi } from "../../api/fake";
 import { i18n } from "../../i18n";
-import { queryClientOf, renderSignedIn } from "../harness";
+import { renderSignedIn } from "../harness";
 import { ShellRoutes } from "../../App";
 import Home from "../home/Home";
 import { AssistantChat } from "./AssistantChat";
@@ -284,19 +284,28 @@ test("after onboarding, Build a workflow opens the workflow builder", async () =
   expect(fake.requestsTo("/v1/assistant/conversations", "POST")).toEqual([]);
 });
 
-test("after onboarding, Build an agent opens the conversation in the agent builder", async () => {
-  // oaf-ui#112: Home's own chat showed none of the assistant's requests, so its first
-  // `agents.create` waited on an approval card nobody could see. The builder shows them.
+test("after onboarding, Build an agent opens the New agent modal, whose assistant starts the builder from the description", async () => {
+  // oaf-ui#112: Home's own chat showed none of the assistant's requests, so the conversation is had in
+  // the builder. Redesign C4a: the builder no longer opens empty (OpenAgenticFramework#52); the modal
+  // sends the name and the description as its first message.
   const fake = readyFake({ onboarded: true });
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <Home />);
   await user.click(await screen.findByRole("button", { name: "Build an agent" }));
+  const dialog = await screen.findByRole("dialog", { name: "New agent" });
+  // Nothing is opened until the person starts.
+  expect(fake.requestsTo("/v1/assistant/conversations", "POST")).toEqual([]);
+  expect(within(dialog).getByRole("radio", { name: "With the assistant" })).toBeChecked();
+  await user.type(within(dialog).getByRole("textbox", { name: /^Name/ }), "Order answers");
+  await user.type(within(dialog).getByRole("textbox", { name: /^Short description/ }), "Answers order questions in Spanish.");
+  await user.click(within(dialog).getByRole("button", { name: "Start with the assistant" }));
   await waitFor(() => expect(window.location.pathname).toMatch(/^\/agents\/build\/./));
-  const posted = fake.requestsTo("/v1/assistant/conversations", "POST");
-  expect(posted.map((r) => r.body)).toEqual([{ mode: "build_agent" }]);
   const opened = fake.assistantConversations.filter((c) => c.mode === "build_agent");
   expect(opened).toHaveLength(1);
   expect(window.location.pathname).toBe(`/agents/build/${encodeURIComponent(opened[0].id)}`);
+  expect(fake.requestsTo(`/v1/assistant/conversations/${opened[0].id}/messages`, "POST").map((r) => r.body)).toEqual([
+    { text: "Build an agent called “Order answers”.\n\nAnswers order questions in Spanish." },
+  ]);
   // And no answer box on Home: the conversation is had where its requests can be approved.
   expect(screen.queryByLabelText("Message the assistant")).toBeNull();
 });
@@ -304,7 +313,7 @@ test("after onboarding, Build an agent opens the conversation in the agent build
 const REFUND = { kind: "agent" as const, title: "An agent that answers refund questions", request: "Build an agent that answers refund questions." };
 const userTurns = (fake: FakeApi, conversationId: string) => fake.turnsOf(conversationId).filter((t) => t.message.role === "user");
 
-test("onboarding ends with one suggestion made from the answers; Build this opens the builder with it prefilled, not sent (OpenAgenticFramework#569)", async () => {
+test("onboarding ends with one suggestion made from the answers; Build this opens the New agent modal with it, sent only on start (OpenAgenticFramework#569)", async () => {
   const fake = readyFake();
   const user = userEvent.setup();
   const home = await renderSignedIn(fake, () => <Home />);
@@ -321,27 +330,30 @@ test("onboarding ends with one suggestion made from the answers; Build this open
   expect(screen.getByRole("heading", { name: "Or start from scratch" })).toBeVisible();
   expect(screen.getByRole("button", { name: "Build an agent" })).toBeEnabled();
 
-  const request = fake.onboardingProfile().suggestion!.request;
+  const { title, request } = fake.onboardingProfile().suggestion!;
   await user.click(within(card).getByRole("button", { name: "Build this" }));
+  // The New agent modal, carrying the suggestion: a short name from its title (oaf-ui#141, A14), never the
+  // whole sentence, and its request as the description.
+  const dialog = await screen.findByRole("dialog", { name: "New agent" });
+  expect(title).toBe("An agent that helps with answering order and shipping questions in Spanish");
+  expect(within(dialog).getByRole("textbox", { name: /^Name/ })).toHaveValue("Agent: answering order and shipping");
+  expect(within(dialog).getByRole("textbox", { name: /^Short description/ })).toHaveValue(request);
+  expect(within(dialog).getByRole("radio", { name: "With the assistant" })).toBeChecked();
+  // Nothing sent on the person's behalf until they start, and still offered.
+  expect(fake.assistantConversations.filter((c) => c.mode === "build_agent")).toEqual([]);
+  expect(fake.onboardingProfile().suggestion).not.toBeNull();
+
+  await user.click(within(dialog).getByRole("button", { name: "Start with the assistant" }));
   await waitFor(() => expect(window.location.pathname).toMatch(/^\/agents\/build\/./));
   const opened = fake.assistantConversations.filter((c) => c.mode === "build_agent");
   expect(opened).toHaveLength(1);
   expect(window.location.pathname).toBe(`/agents/build/${encodeURIComponent(opened[0].id)}`);
-  // Nothing sent on the person's behalf, and still offered.
-  expect(fake.requestsTo(`/v1/assistant/conversations/${opened[0].id}/messages`, "POST")).toEqual([]);
-  expect(fake.onboardingProfile().suggestion).not.toBeNull();
-
-  // In the builder: the request waits in the message box; the person presses Send.
-  home.unmount();
-  await renderSignedIn(fake, () => <ShellRoutes path={`/agents/build/${opened[0].id}`} />);
-  // The builder's route loads lazily; on a slow runner it takes longer than the default wait.
-  const box = await screen.findByLabelText("Message the assistant", undefined, { timeout: 15_000 });
-  expect(box).toHaveValue(request);
-  await user.click(screen.getByRole("button", { name: "Send" }));
-  await waitFor(() => expect(fake.requestsTo(`/v1/assistant/conversations/${opened[0].id}/messages`, "POST").map((r) => r.body)).toEqual([{ text: request }]));
-  // Sent: the suggestion is built, so Home no longer offers it.
+  const sent = fake.requestsTo(`/v1/assistant/conversations/${opened[0].id}/messages`, "POST").map((r) => (r.body as { text: string }).text);
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toContain(request);
+  // Started: the suggestion is built, so Home no longer offers it.
   await waitFor(() => expect(fake.onboardingProfile().suggestion).toBeNull());
-  expect(userTurns(fake, opened[0].id)).toHaveLength(1);
+  home.unmount();
 }, 30_000);
 
 test("a workflow suggestion opens the workflow builder with its request prefilled, not sent", async () => {
@@ -357,18 +369,19 @@ test("a workflow suggestion opens the workflow builder with its request prefille
   expect(userTurns(fake, opened[0].id)).toHaveLength(0);
 });
 
-test("opening the builder and leaving without sending keeps the suggestion offered, and nothing to continue", async () => {
+test("Build this then Cancel keeps the suggestion offered, and opens nothing", async () => {
   const fake = readyFake({ onboarded: true });
   fake.onboardingProfile().suggestion = { ...REFUND };
   const user = userEvent.setup();
-  const first = await renderSignedIn(fake, () => <Home />);
-  await user.click(await screen.findByRole("button", { name: "Build this" }));
-  await waitFor(() => expect(window.location.pathname).toMatch(/^\/agents\/build\/./));
-  first.unmount();
-  queryClientOf(fake).clear(); // back on Home later: read afresh
-  window.history.replaceState(null, "", "/");
   await renderSignedIn(fake, () => <Home />);
-  expect(await screen.findByRole("button", { name: "Build this" })).toBeVisible();
+  await user.click(await screen.findByRole("button", { name: "Build this" }));
+  const dialog = await screen.findByRole("dialog", { name: "New agent" });
+  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(window.location.pathname).toBe("/");
+  expect(screen.getByRole("button", { name: "Build this" })).toBeVisible();
+  expect(fake.requestsTo("/v1/assistant/conversations", "POST")).toEqual([]);
+  expect(fake.onboardingProfile().suggestion).not.toBeNull();
   expect(screen.queryByRole("link", { name: "Continue building" })).toBeNull();
 });
 
@@ -407,17 +420,22 @@ test("no suggestion (none made, or a run that failed after the save) shows the g
   expect(screen.getByRole("button", { name: "Build an agent" })).toBeEnabled();
 }, 20_000);
 
-test("a refused Build this is shown and the generic choice keeps working", async () => {
+test("a refused start from Build this is shown in the modal and the generic choice keeps working", async () => {
   const fake = readyFake({ onboarded: true });
   fake.onboardingProfile().suggestion = { ...REFUND };
   fake.failNext("POST", "/v1/assistant/conversations", 409, "assistant.needs_provider");
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <Home />);
   await user.click(await screen.findByRole("button", { name: "Build this" }));
-  expect(await screen.findByRole("alert")).toBeVisible();
+  const dialog = await screen.findByRole("dialog", { name: "New agent" });
+  await user.click(within(dialog).getByRole("button", { name: "Start with the assistant" }));
+  // Inline in the modal, which stays open with what was written.
+  expect(await within(dialog).findByRole("alert")).toBeVisible();
   expect(window.location.pathname).toBe("/");
-  expect(screen.getByRole("button", { name: "Build an agent" })).toBeEnabled();
+  expect(within(dialog).getByRole("textbox", { name: /^Name/ })).toHaveValue("Agent: refund questions");
   expect(fake.onboardingProfile().suggestion).not.toBeNull();
+  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  expect(screen.getByRole("button", { name: "Build an agent" })).toBeEnabled();
 });
 
 test("a suggestion the person may not build is not offered", async () => {
@@ -634,6 +652,8 @@ for (const [level, open] of [
     // The builder reads more than this conversation as it mounts (the workspace's assistant
     // settings among them), so the first render can take longer than the default second on a
     // loaded runner.
+    // The steps are in the builder's Steps tab, opened from its last-step line (redesign C4b, oaf-ui#101).
+    fireEvent.click(await screen.findByTestId("builder-last-step", {}, { timeout: 10_000 }));
     await waitFor(() => expect(document.querySelector('[data-testid="builder-log-line"][data-tool="agents.create"]')).not.toBeNull(), { timeout: 10_000 });
     const step = document.querySelector<HTMLElement>('[data-testid="builder-log-line"][data-tool="agents.create"]')!;
     expect(step.querySelector("span")).toHaveTextContent("Created the agent");

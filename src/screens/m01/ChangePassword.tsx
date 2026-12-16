@@ -61,7 +61,7 @@ export default function ChangePassword() {
 
   if (done) {
     return (
-      <Page>
+      <Page width="form">
         <PageHeader title={t("password.change.title")} />
         <p role="status" className="text-sm text-fg">
           {t("password.change.done")}
@@ -74,7 +74,7 @@ export default function ChangePassword() {
   }
 
   return (
-    <Page>
+    <Page width="form">
       <PageHeader title={t("password.change.title")} />
       {error && <ApiErrorMessage error={error} />}
       <Form
