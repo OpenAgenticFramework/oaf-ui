@@ -26,7 +26,7 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
-import type { components } from "../../api/schema.pending";
+import type { components } from "../../api/schema";
 import { Button } from "../../ds/components/button";
 import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
