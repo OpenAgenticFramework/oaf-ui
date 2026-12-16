@@ -97,7 +97,6 @@ function StarterForm({ starter }: { starter: Starter }) {
   const title = t("starters.form_title");
   return (
     <Form
-      className="mt-2"
       aria-label={title}
       onSubmit={(e) => {
         e.preventDefault();
