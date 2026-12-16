@@ -37,7 +37,8 @@
       "effect_tool": "Will be able to use {tool}",
       "effect_tool_unattended": "Will be able to use {tool} without asking first",
       "latest_test": "Latest test run, ended {when}:",
-      "latest_test_open": "Open the test run"
+      "latest_test_open": "Open the test run",
+      "refused": "Refused: {reason}"
     }
   },
   "es": {
@@ -78,7 +79,8 @@
       "effect_tool": "Podrá usar {tool}",
       "effect_tool_unattended": "Podrá usar {tool} sin preguntar antes",
       "latest_test": "Última ejecución de prueba, terminó {when}:",
-      "latest_test_open": "Abrir la ejecución de prueba"
+      "latest_test_open": "Abrir la ejecución de prueba",
+      "refused": "Rechazado: {reason}"
     }
   }
 }

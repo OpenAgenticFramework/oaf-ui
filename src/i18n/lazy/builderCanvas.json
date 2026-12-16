@@ -47,7 +47,8 @@
       "history_mode_build_agent": "Build",
       "history_mode_change_agent": "Change",
       "history_open_state": "Open",
-      "history_closed_state": "Ended"
+      "history_closed_state": "Ended",
+      "last_step_refused": "Last step was refused: {label}"
     }
   },
   "es": {
@@ -98,7 +99,8 @@
       "history_mode_build_agent": "Construir",
       "history_mode_change_agent": "Cambiar",
       "history_open_state": "Abierta",
-      "history_closed_state": "Terminada"
+      "history_closed_state": "Terminada",
+      "last_step_refused": "El último paso fue rechazado: {label}"
     }
   }
 }

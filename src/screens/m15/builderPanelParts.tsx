@@ -6,21 +6,31 @@
  * last-step line at the top of Assistant, which opens Steps. The requests are docked above the box by each
  * builder (oaf-ui#134), with `WaitingForYou` in the conversation.
  */
-import { CircleCheck, ChevronRight } from "lucide-react";
+import { CircleCheck, ChevronRight, TriangleAlert } from "lucide-react";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { useT } from "../../i18n";
-import { groupLines, lineLabel, withoutCardlessAsks, type LogLine } from "./BuilderLog";
+import { groupLines, lineLabel, refusalOf, refusalText, withoutCardlessAsks, type LogLine } from "./BuilderLog";
+import { addCatalogue } from "../../i18n/lazy";
+import builderCanvasWords from "../../i18n/lazy/builderCanvas.json";
+
+// The last-step line's words, with the line (both builders draw it).
+addCatalogue(builderCanvasWords);
 
 /**
  * The last step the assistant did, in one line (proposal §3.5): it opens the Steps tab, the one place every
- * step and every change is listed.
+ * step and every change is listed. A last step the platform refused says so, with a warning icon and its
+ * reason, never a check (oaf-ui#145, N1: a refused run read showed as "Last step: Read what happened in a run").
  */
 export function LastStep({ lines, approvalRules, onShow }: { lines: readonly LogLine[]; approvalRules: ReadonlyMap<string, string>; onShow(): void }) {
   const t = useT();
+  const { i18n } = useTranslation();
   const groups = groupLines(withoutCardlessAsks(lines, approvalRules));
   const last = groups.at(-1);
   if (!last) return <p className="text-xs text-fg-muted">{t("builder_canvas.no_steps")}</p>;
   const count = lines.length;
+  const refused = refusalOf(last.lines[last.lines.length - 1]);
+  const label = lineLabel(last.tool, t);
   return (
     <button
       type="button"
@@ -28,8 +38,15 @@ export function LastStep({ lines, approvalRules, onShow }: { lines: readonly Log
       onClick={onShow}
       className="flex min-h-target w-full items-center gap-2 rounded-md border border-border bg-surface px-3 py-2 text-start text-sm text-fg hover:bg-surface-muted"
     >
-      <CircleCheck aria-hidden className="size-4 shrink-0 text-fg-muted" />
-      <span className="min-w-0 flex-1 truncate">{t("builder_canvas.last_step", { label: lineLabel(last.tool, t) })}</span>
+      {refused ? <TriangleAlert aria-hidden className="size-4 shrink-0 text-danger" /> : <CircleCheck aria-hidden className="size-4 shrink-0 text-fg-muted" />}
+      <span className="grid min-w-0 flex-1">
+        <span className="truncate">{t(refused ? "builder_canvas.last_step_refused" : "builder_canvas.last_step", { label })}</span>
+        {refused && (
+          <span className="truncate text-xs text-fg-muted" data-testid="builder-last-step-reason">
+            {refusalText(refused, t, i18n)}
+          </span>
+        )}
+      </span>
       <span className="shrink-0 text-xs text-fg-muted">{t("builder_canvas.steps", { count })}</span>
       <span className="sr-only">{t("builder_canvas.steps_show")}</span>
       <ChevronRight aria-hidden className="size-4 shrink-0 text-fg-muted" />
