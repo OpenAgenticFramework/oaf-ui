@@ -183,6 +183,32 @@ test("the run's drawing has the page's width until a step is open, and its steps
   await expect(panel(page, "triage")).toBeVisible();
 });
 
+test("the run's steps are drawn at a readable size, in bands that use the stage's height (oaf-ui#145, A10)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { past } = await ids(page);
+  // At 1440 a 224 px step is drawn at 0.9 or more (its name 12.6 px or more), never shrunk to fit one row.
+  // A phone's stage holds one step a row and stops at 720 px tall: there the floor stays 0.6.
+  for (const [width, height, zoom] of [[1440, 900, 0.9], [390, 844, 0.6]]) {
+    await page.setViewportSize({ width, height });
+    await openRun(page, past);
+    for (const node of NODES) expect((await frame(page, node).boundingBox())!.width, `${node} at ${width}`).toBeGreaterThanOrEqual(zoom * 224 - 1);
+    // And every step is on the stage, none panned out of it, and the drawing stays inside the Steps card.
+    const stage = (await page.getByTestId("run-canvas").boundingBox())!;
+    const drawing = (await page.getByTestId("run-canvas").locator("section").first().boundingBox())!;
+    expect(drawing.y + drawing.height, `drawing inside its stage at ${width}`).toBeLessThanOrEqual(stage.y + stage.height + 1);
+    for (const node of NODES) {
+      const box = (await frame(page, node).boundingBox())!;
+      expect(box.x >= stage.x && box.x + box.width <= stage.x + stage.width, `${node} inside at ${width}`).toBe(true);
+    }
+    // The edges are the graph's own and still say which way the data goes: every one moves along its line.
+    const edges = page.getByTestId("run-canvas").locator(".react-flow__edge");
+    expect(await edges.count()).toBeGreaterThan(0);
+    await expect(page.getByTestId("run-canvas").locator(".react-flow__edge:not(.oaf-edge-flow)")).toHaveCount(0);
+    // And ends in an arrowhead, which keeps the direction where motion is reduced.
+    await expect(edges.first().locator("path.react-flow__edge-path")).toHaveAttribute("marker-end", /arrowclosed/);
+  }
+});
+
 test("a running step stays at full strength: only its ring pulses (oaf-ui#142, A11)", async ({ page }) => {
   const { live } = await ids(page);
   await openRun(page, live);

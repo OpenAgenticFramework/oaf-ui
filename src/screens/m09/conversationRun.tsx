@@ -23,7 +23,7 @@
  *   wording without a link rather than a link to the wrong place.
  */
 import { useQuery } from "@tanstack/react-query";
-import { LoaderCircle, MessageCircle } from "lucide-react";
+import { CheckCircle2, LoaderCircle, MessageCircle } from "lucide-react";
 import type { components } from "../../api/schema";
 import type { Run, RunStatus } from "../../api/runs";
 import { useApi } from "../../api/react";
@@ -193,13 +193,18 @@ export function ConversationAwareBadge({ run, openAction }: { run: { status: Run
  * of its steps (a workflow while its agent step works) reads "Working", which is what it is doing, and
  * `data-waiting-on="step"` keeps the exact case for a test. Anything else is M09's status as it stands.
  */
-export function WaitAwareBadge({ status, waitOn }: { status: RunStatus; waitOn: WaitOn | undefined }) {
+export function WaitAwareBadge({ status, waitOn, answered = false }: { status: RunStatus; waitOn: WaitOn | undefined; answered?: boolean }) {
   const t = useT();
   const idle = status === "waiting" && waitOn === "conversation";
   const step = status === "waiting" && waitOn === "step";
+  // The answer is on screen and the run is only wrapping up (`answeredBeforeOver`): "Finishing", not
+  // "Working" over an answer (oaf-ui#144, A9). `data-answered` keeps the exact case for a test.
+  const finishing = answered && !idle && !step && (status === "running" || status === "starting");
   return (
-    <span data-run-status={status} data-conversation={idle ? "idle" : undefined} data-waiting-on={step ? "step" : undefined} className="inline-flex">
-      {idle ? (
+    <span data-run-status={status} data-conversation={idle ? "idle" : undefined} data-waiting-on={step ? "step" : undefined} data-answered={finishing ? "" : undefined} className="inline-flex">
+      {finishing ? (
+        <StatusBadge state="running" icon={CheckCircle2} label={t("runs.run.finishing")} />
+      ) : idle ? (
         <StatusBadge state="waiting" icon={MessageCircle} label={t("runs.conversation.badge")} />
       ) : step ? (
         <StatusBadge state="running" icon={LoaderCircle} label={t("runs.status.running")} />

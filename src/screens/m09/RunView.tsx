@@ -63,10 +63,9 @@ import { RawTimeline } from "./RawTimeline";
 import { RunAnswerFiles, RunArtifacts, useKeptFileCount } from "./RunArtifacts";
 import { DataNotKept, RunDetails, useStarterLabel } from "./RunDetails";
 import { mayOpen, readableName, useReadable } from "./readable";
-import { failureOf, STEP_FAILED } from "./runStatus";
-import { failureCause } from "./failureCause";
+import { failureOf, ownWordsOf } from "./runStatus";
 import { relativeTime, runSourceOf } from "./runTitle";
-import { shortDuration } from "./runSteps";
+import { answeredBeforeOver, shortDuration } from "./runSteps";
 import { UsageTotals } from "./UsageTotals";
 
 addCatalogue(runPageWords);
@@ -353,7 +352,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
   // polling rather than a copy of it, and neither can wait a second a tick.
   const { run, events, error, stopped, retrying } = useLiveRun(runId, { intervalMs: pollMs });
   const failure = run ? failureOf(run, events) : null;
-  const stepCause = failure?.error.code === STEP_FAILED ? (failureCause(events)?.text ?? null) : null;
+  const ownWords = ownWordsOf(failure, events);
   const empty = run !== undefined && stopped && ranEmpty(run);
   // A waiting run's open pending action, asked of the service whenever the status changes: it is what
   // tells a conversation between messages from a run waiting on a person (OpenAgenticFramework#594).
@@ -417,7 +416,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
               </h1>
               {run && (
                 <span data-testid="run-status" data-run-status={run.status} data-conversation={idleConversation ? "idle" : undefined} data-waiting-on={waitOn === "step" ? "step" : undefined} className="flex items-center gap-2">
-                  <WaitAwareBadge status={run.status} waitOn={idleConversation ? "conversation" : waitOn} />
+                  <WaitAwareBadge status={run.status} waitOn={idleConversation ? "conversation" : waitOn} answered={answeredBeforeOver(run, events)} />
                   {empty && (
                     <span data-testid="run-empty-output">
                       <StatusBadge state="skipped" icon={CircleSlash} label={t("runs.run.empty_output")} />
@@ -452,18 +451,20 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
           error={failure}
           data-testid="run-failure"
           // A step that said why: its words are the next thing to read, and what to do is to change
-          // that, not to "tell whoever runs OAF" (oaf-ui#142, A3).
-          nextStep={stepCause ?? undefined}
+          // that, not to "tell whoever runs OAF" (oaf-ui#142 and #144, A3).
+          nextStep={ownWords?.text}
           actions={run?.status === "failed" && <ExplainButton ref={explainButton} onOpen={explain.open} expanded={explain.openedAt !== null} controls={explain.id} />}
           technical={
             <Suspense fallback={null}>
-              <RunFailureCause events={events} part="where" />
+              <RunFailureCause events={events} part="where" titleCode={failure.error.code} />
             </Suspense>
           }
         >
-          {stepCause !== null ? (
+          {/* A reason with its own title (`agent_not_pinned`) needs no more: the step's words already say
+              what to change. */}
+          {ownWords?.from === "step" ? (
             <p data-testid="run-failure-next">{t("runs.failure.fix_then_again")}</p>
-          ) : (
+          ) : ownWords?.from === "reason" ? null : (
             <Suspense fallback={null}>
               <RunFailureCause events={events} part="words" />
             </Suspense>

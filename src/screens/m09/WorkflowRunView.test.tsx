@@ -309,3 +309,36 @@ test("a workflow run that kept a file and gave no answer does not say it ended w
   await waitFor(() => expect(screen.getByTestId("run-answer-files")).toHaveTextContent("table.csv"));
   expect(screen.queryByText("This run ended without an answer.")).toBeNull();
 });
+
+test("a step whose agent is not published names the cause and the fix in the banner's title (oaf-ui#144, A3)", { timeout: 30_000 }, async () => {
+  const fake = new FakeApi();
+  const { workflowId } = plantE1Run(fake, { advance: true });
+  const words = "The agent this step calls has no published version this run can use. Publish it, or choose an agent that is published, then run the test again.";
+  // The events of the real run (second login pass): the step's own code is the run's `status_reason`.
+  const runId = fake.plantWorkflowRun({
+    workflowId,
+    version: 1,
+    advance: true,
+    script: [
+      {
+        status: "running",
+        events: [
+          { type: "run.step.started", payload: { step_id: "s1", node_id: "intake", attempt: 1 } },
+          { type: "run.step.succeeded", payload: { step_id: "s1", output: { main: [{}] } } },
+          { type: "run.step.started", payload: { step_id: "s2", node_id: "triage", attempt: 1 } },
+          { type: "run.step.failed", payload: { step_id: "s2", attempt: 1, will_retry: false, error: { code: "agent_not_pinned", message: words } } },
+          { type: "run.engine.failed", payload: { code: "agent_not_pinned", step_id: "s2" } },
+        ],
+      },
+      { status: "failed", events: [{ type: "run.run.failed", payload: { reason: "agent_not_pinned", step_id: "s2" } }] },
+    ],
+  });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  const banner = await screen.findByTestId("run-failure", {}, WAIT);
+  expect(within(banner).getByText("This step's agent is not published. Publish it, then run again.")).toBeVisible();
+  expect(banner).not.toHaveTextContent("Something went wrong");
+  // What to do is the step's own words, not "tell whoever runs OAF", and they are said once.
+  expect(banner).not.toHaveTextContent("tell whoever runs OAF");
+  expect(within(banner).getAllByText(words)).toHaveLength(1);
+  expect(within(banner).getByTestId("banner-technical")).toHaveTextContent("agent_not_pinned");
+});

@@ -51,6 +51,14 @@ function openModelCall(events: readonly RunEvent[]): number {
   return -1;
 }
 
+/**
+ * The answer is in while the run's own status has not caught up yet (oaf-ui#142 and #144, A9): it has
+ * answered and is finishing, for about a second, and nothing before the answer is still going.
+ */
+export function answeredBeforeOver(run: Run | undefined, events: readonly RunEvent[]): boolean {
+  return run !== undefined && !isRunOver(run) && run.status !== "waiting" && answerOf(undefined, events) !== null;
+}
+
 /** The steps of `run` as milestones, oldest first. Empty before anything has been read. */
 export function milestonesOf(run: Run | undefined, events: readonly RunEvent[]): Milestone[] {
   if (!run) return [];
@@ -100,9 +108,7 @@ export function milestonesOf(run: Run | undefined, events: readonly RunEvent[]):
   const over = isRunOver(run);
   const outputAt = [...events].reverse().find((e) => e.type === "run.output.produced")?.time ?? null;
   if (run.status === "succeeded") out.push(milestone(outputAt !== null ? "answered" : "finished", "end", outputAt ?? run.ended_at));
-  else if (!over && run.status !== "waiting" && answerOf(undefined, events) !== null) {
-    // The answer is in while the run's own status has not caught up yet (oaf-ui#142, A9): it has
-    // answered, so nothing before the answer is still going.
+  else if (answeredBeforeOver(run, events)) {
     for (const step of out) if (step.state === "current") step.state = "done";
     out.push(milestone("answered", "end", outputAt));
   } else if (run.status === "cancelled") out.push(milestone("cancelled", "end", run.ended_at, { state: "failed" }));

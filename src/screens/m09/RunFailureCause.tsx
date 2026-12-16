@@ -16,8 +16,9 @@ import { useTranslation } from "react-i18next";
 import type { RunEvent } from "../../api/runs";
 import { useT } from "../../i18n";
 import { failureCause } from "./failureCause";
+import { reasonKey } from "./events";
 
-export default function RunFailureCause({ events, part }: { events: readonly RunEvent[]; part: "words" | "where" }) {
+export default function RunFailureCause({ events, part, titleCode }: { events: readonly RunEvent[]; part: "words" | "where"; /** The banner's own code: its words are the title already. */ titleCode?: string }) {
   const t = useT();
   const { i18n } = useTranslation();
   const cause = failureCause(events);
@@ -28,7 +29,7 @@ export default function RunFailureCause({ events, part }: { events: readonly Run
         {cause.text}
       </p>
     ) : null;
-  const codeWords = cause.code && i18n.exists(`errors.${cause.code}`) ? t(`errors.${cause.code}`) : null;
+  const codeWords = cause.code && cause.code !== titleCode && i18n.exists(reasonKey(cause.code)) ? t(reasonKey(cause.code)) : null;
   if (!cause.node && !codeWords) return null;
   return (
     <div className="grid gap-stack-xs">

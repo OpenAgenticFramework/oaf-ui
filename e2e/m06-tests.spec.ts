@@ -102,7 +102,9 @@ test("new_test_is_a_form_in_place_that_saves", async ({ page }) => {
 
 test("publish_blocked_then_override_with_reason", async ({ page }) => {
   await openTests(page);
+  // Publish asks once (oaf-ui#145, N6); failing tests turn that same step into the reason it needs.
   await page.getByRole("button", { name: "Publish" }).click();
+  await page.getByTestId("publish-step").getByRole("button", { name: "Publish" }).click();
   const dialog = page.getByRole("dialog", { name: "Publish with failing tests?" });
   await expect(dialog.getByRole("list", { name: "Failing tests" })).toContainText("Says hello");
   await expect(dialog.getByRole("list", { name: "Failing tests" })).toContainText("Friendly tone");
@@ -149,6 +151,11 @@ test("test_tests_panel_passes_axe_and_the_keyboard", async ({ page }) => {
     await openSection(page, "Tests");
 
     await page.getByRole("button", { name: "Publish" }).click();
+    const step = page.getByTestId("publish-step");
+    await expect(step).toBeVisible();
+    await settled(page);
+    expect(await axe(page, "[role=dialog]"), `${theme} publish step`).toEqual([]);
+    await step.getByRole("button", { name: "Publish" }).click();
     await expect(page.getByRole("dialog", { name: "Publish with failing tests?" })).toBeVisible();
     await settled(page);
     expect(await axe(page, "[role=dialog]"), `${theme} publish dialog`).toEqual([]);

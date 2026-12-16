@@ -14,7 +14,7 @@ import { FakeApi } from "../../api/fake";
 import { createQueryClient } from "../../api/react";
 import { provideQueryClient, renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
-import { AUTOSAVE, allSaved, chooseAction, menuActions, openSection, fillIn, savedChange } from "./agentPageTest";
+import { AUTOSAVE, allSaved, chooseAction, menuActions, publishAndConfirm, openSection, fillIn, savedChange } from "./agentPageTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
@@ -178,7 +178,7 @@ test("a_save_sends_only_what_changed_with_the_revision_it_was_read_at", async ()
   expect(sent[0].headers.get("if-match")).toBe(before);
 
   // Publish names the revision the save answered with.
-  await user.click(screen.getByRole("button", { name: "Publish" }));
+  await publishAndConfirm(user);
   await waitFor(() => expect(fake.agents[0].state).toBe("published"));
   expect(fake.requestsTo(`/v1/agents/${agent.id}/publish`, "POST")[0].headers.get("if-match")).toBe(fake.revisionTag(fake.agents[0].revision - 1));
   await waitFor(async () => expect(await menuActions(user)).toContain("Unpublish"));
@@ -190,8 +190,10 @@ test("publish_errors_are_shown_by_their_message_key", async () => {
   fake.publishRefusal = { status: 409, code: "agent.model_lacks_capability" };
   const agent = fake.draftAgent("Open draft");
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...CALM} />);
-  await userEvent.setup().click(await screen.findByRole("button", { name: "Publish" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent("The chosen model cannot do what this agent asks of it.");
+  await screen.findByRole("button", { name: "Publish" });
+  const step = await publishAndConfirm(userEvent.setup());
+  // The refusal is said in the step, which stays open.
+  expect(await within(step).findByRole("alert")).toHaveTextContent("The chosen model cannot do what this agent asks of it.");
   expect(fake.agents[0].state).toBe("draft");
 });
 
