@@ -2,7 +2,7 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * The page frame every signed-in screen shares: one left edge, the page width its layout gives it
+ * The page frame every signed-in screen shares: centred in the work area, the page width its layout gives it
  * (decision 25: the mockups' form 640 / content 760 / list 1040; a card grid (agents, workflows,
  * templates) and the agent page's canvas fill the work area), nothing wider than a phone, a workspace
  * switcher that stays on one line, and badges as wide as their labels.
@@ -120,11 +120,10 @@ test("the workspace switcher stays on one line with a long name", async ({ page 
   expect(box.height).toBeLessThanOrEqual(lineHeight + 1);
 });
 
-test("every signed-in page starts at the same edge and is as wide as its layout allows", async ({ page }) => {
+test("every signed-in page is centred in the work area and is as wide as its layout allows", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   const widths = new Map<string, number>();
-  const lefts = new Set<number>();
   // The work area: the main column's width less its padding.
   const area = async () =>
     page.locator("#main").evaluate((el) => {
@@ -135,10 +134,17 @@ test("every signed-in page starts at the same edge and is as wide as its layout 
   for (const { path, seed, ready, max } of PAGES) {
     await visit(page, path, seed, ready);
     // The page frame is the direct child of the shell's main column.
-    const box = await page.locator("#main > div").first().evaluate((el) => el.getBoundingClientRect());
+    const box = await page.locator("#main > div").first().evaluate((el) => {
+      const main = el.parentElement!;
+      const style = getComputedStyle(main);
+      const r = el.getBoundingClientRect();
+      const m = main.getBoundingClientRect();
+      return { width: r.width, left: r.left - m.left - parseFloat(style.paddingLeft), right: m.right - parseFloat(style.paddingRight) - r.right };
+    });
     const width = Math.round(box.width);
     widths.set(`${path}${seed}`, width);
-    lefts.add(Math.round(box.x));
+    // Centred: as much room on its left as on its right (LAYOUT.md "Page widths").
+    if (Math.abs(box.left - box.right) > 1) wrong.push(`${path}${seed}: gutters ${Math.round(box.left)} and ${Math.round(box.right)}`);
     // A page is as wide as its layout (or the whole area, where the area is narrower); the canvas
     // page has no layout and fills the area. A page that caps itself (`max-w-4xl`) fails either way.
     const expected = Math.min(await area(), max ?? Infinity);
@@ -146,7 +152,6 @@ test("every signed-in page starts at the same edge and is as wide as its layout 
   }
   const seen = JSON.stringify(Object.fromEntries(widths));
   expect(wrong, seen).toEqual([]);
-  expect(lefts.size, seen).toBe(1);
   const rem = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
   expect(await area(), seen).toBeGreaterThan(56 * rem);
 });

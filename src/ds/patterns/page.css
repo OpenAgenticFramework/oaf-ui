@@ -1,0 +1,21 @@
+/*
+ * Page: the column every ordinary page sits in (Page.tsx, LAYOUT.md "Page widths"). Tokens only (TOKENS.md rule 2).
+ *
+ * Centred in the work area (the shell's `#main` less its gutter): as wide as the work area up to the cap its
+ * `width` names, with equal room on both sides beyond that. `grid` and `full` have no cap.
+ *
+ * `--oaf-page-reserve` is room kept clear at the page's end for something fixed beside it (the run page's
+ * Explain panel, ExplainPanel.css): it is added to the cap and padded at the end, so the column keeps its
+ * width where it fits and is centred in what the panel leaves, rather than shrinking by the panel's width.
+ */
+[data-page] {
+  --oaf-page-max: var(--oaf-layout-content);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(var(--oaf-page-max) + var(--oaf-page-reserve, 0px));
+  margin-inline: auto;
+  padding-inline-end: var(--oaf-page-reserve, 0px);
+}
+[data-page][data-width="form"] { --oaf-page-max: var(--oaf-layout-form); }
+[data-page][data-width="list"] { --oaf-page-max: var(--oaf-layout-list); }
+[data-page]:is([data-width="grid"], [data-width="full"]) { max-width: none; }

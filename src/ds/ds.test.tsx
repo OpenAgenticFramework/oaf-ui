@@ -15,7 +15,7 @@ import { Gallery } from "../dev/Gallery";
 import { createI18n } from "../i18n";
 import { AppShell } from "../shell/AppShell";
 import { contrastRatio, parseTokens, RUN_NODE_STATES } from "./contrast";
-import { ApiErrorMessage, Badge, EmptyState, Page, StatusBadge } from "./patterns";
+import { ApiErrorMessage, Badge, EmptyState, Page, PAGE_WIDTH, StatusBadge } from "./patterns";
 
 async function renderShell(fake = new FakeApi(), children: React.ReactNode = <Gallery />) {
   const session = new SessionHolder({ baseUrl: fake.baseUrl, fetch: fake.fetch, channel: null });
@@ -162,7 +162,7 @@ describe("design system", () => {
     }
   });
 
-  test("a page picks one of the four widths and keeps the shared left edge (decision 25)", () => {
+  test("a page picks one of its widths and is centred in the work area by page.css", () => {
     render(
       <>
         <Page width="form">form</Page>
@@ -170,12 +170,24 @@ describe("design system", () => {
         <Page>default</Page>
       </>,
     );
-    expect(screen.getByText("form")).toHaveClass("max-w-form", "w-full");
+    // The cap and the centring are page.css's, read by `data-width`: no page writes a width class.
     expect(screen.getByText("form")).toHaveAttribute("data-width", "form");
-    expect(screen.getByText("list")).toHaveClass("max-w-list");
-    // The mockups' default column is content; no page centres itself (the left edge never moves).
-    expect(screen.getByText("default")).toHaveClass("max-w-content");
-    expect(screen.getByText("default")).not.toHaveClass("mx-auto");
+    expect(screen.getByText("list")).toHaveAttribute("data-width", "list");
+    expect(screen.getByText("default")).toHaveAttribute("data-width", "content");
+    for (const name of ["form", "list", "default"]) expect(screen.getByText(name).className).not.toMatch(/max-w-|mx-auto|w-full/);
+    // jsdom lays nothing out; e2e/layout.spec.ts measures equal gutters at 1920 and 2560.
+    const css = readFileSync("src/ds/patterns/page.css", "utf8");
+    expect(css).toMatch(/\[data-page\] \{[^}]*margin-inline: auto;/);
+    expect(css).toMatch(/max-width: calc\(var\(--oaf-page-max\) \+ var\(--oaf-page-reserve, 0px\)\);/);
+    for (const width of ["form", "list"] as const) expect(css).toContain(`[data-width="${width}"] { --oaf-page-max: var(${PAGE_WIDTH[width]}); }`);
+    expect(css).toContain(`--oaf-page-max: var(${PAGE_WIDTH.content});`);
+  });
+
+  test("a list page grows to 1280 from 1920 px and keeps that cap (LAYOUT.md)", () => {
+    const tokens = readFileSync("src/ds/tokens.css", "utf8");
+    expect(tokens).toMatch(/--oaf-layout-list: var\(--oaf-container-lg\);/);
+    expect(tokens).toMatch(/--oaf-layout-list-wide: var\(--oaf-container-xl\);/);
+    expect(tokens).toMatch(/@media \(min-width: 1920px\) \{\s*:root,\s*\.dark \{\s*--oaf-layout-list: var\(--oaf-layout-list-wide\);/);
   });
 
   test("test_empty_state_offers_assistant", async () => {

@@ -197,6 +197,8 @@
   --oaf-layout-form: var(--oaf-container-md);
   --oaf-layout-content: var(--oaf-container-conversation);
   --oaf-layout-list: var(--oaf-container-lg);
+  /* a list page on a wide screen (from 1920 px, below): it grows, still capped for reading */
+  --oaf-layout-list-wide: var(--oaf-container-xl);
   --oaf-layout-split: var(--oaf-container-xl);
 
   /* border, focus, opacity */
@@ -410,6 +412,15 @@
     --oaf-size-control-sm: var(--oaf-ref-size-44);
     --oaf-size-control-md: var(--oaf-ref-size-44);
     --oaf-size-target-min: var(--oaf-ref-size-44);
+  }
+}
+
+/* Wide screens: a list page (a table with row actions) grows to 1280 from 1920 px, where the work area beside the
+   docked drawer is 1624 (1800 with the rail), and stays capped there for reading (LAYOUT.md "Page widths"). */
+@media (min-width: 1920px) {
+  :root,
+  .dark {
+    --oaf-layout-list: var(--oaf-layout-list-wide);
   }
 }
 
