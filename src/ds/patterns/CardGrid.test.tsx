@@ -57,7 +57,8 @@ describe("CardGrid", () => {
   });
 
   test("a card grid page has no width cap", () => {
-    expect(PAGE_WIDTH.grid).toBe("max-w-none");
+    expect(PAGE_WIDTH.grid).toBe("none");
+    expect(readFileSync("src/ds/patterns/page.css", "utf8")).toContain(`[data-page]:is([data-width="grid"], [data-width="full"]) { max-width: none; }`);
     render(
       <Page width="grid">
         <Grid />
