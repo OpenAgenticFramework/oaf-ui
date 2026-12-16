@@ -212,6 +212,10 @@ test("a failed test run of a draft is drawn from its snapshot, the failed step r
   const intake = await openStep(user, "intake");
   await user.click(within(intake).getByText("Input"));
   expect(within(intake).getByTestId("node-input")).toHaveTextContent('"subject": "Refund now"');
+  // The payload scrolls (`max-h-64 overflow-auto`), so a keyboard reaches it and it has a name.
+  const inputBox = within(within(intake).getByTestId("node-input")).getByRole("group", { name: "Input" });
+  expect(inputBox.tagName).toBe("PRE");
+  expect(inputBox).toHaveAttribute("tabindex", "0");
   await user.click(within(intake).getByText("Output"));
   // A credential-named field is masked, on screen and in what Copy copies.
   expect(within(intake).getByTestId("node-output")).not.toHaveTextContent("sk-live-123");

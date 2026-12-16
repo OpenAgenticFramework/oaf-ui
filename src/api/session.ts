@@ -146,6 +146,11 @@ function defaultChannel(): ChannelLike | null {
   return typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(SESSION_CHANNEL);
 }
 
+/** A refresh answer that says the server could not answer now, not that the session is over. */
+function transientRefusal(status: number): boolean {
+  return status >= 500 || status === 408 || status === 429;
+}
+
 export class SessionHolder {
   readonly baseUrl: string;
   #token: string | null = null;
@@ -519,6 +524,13 @@ export class SessionHolder {
       this.#setToken(result.data.access_token, true);
       this.#setState("signed_in");
       return true;
+    }
+    // A server that is busy or being deployed (a 5xx, 408 or 429) has not said the session ended: the
+    // hint stays, so the next start asks again instead of showing sign-in over a valid cookie.
+    if (transientRefusal(result.response.status)) {
+      this.#setState(previous);
+      if (quiet) return false;
+      throw new NetworkUnreachableError(new Error(`auth.refresh answered ${result.response.status}`));
     }
     this.#signOut(quiet || previous === "signed_out" ? undefined : "ui.session_expired");
     return false;
