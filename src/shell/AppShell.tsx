@@ -8,11 +8,11 @@
  * session; the root decides what a signed-out visitor sees.
  */
 import { useQueryClient } from "@tanstack/react-query";
-import { Bot, Building2, LogOut, Menu as MenuIcon, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, ShieldCheck, UserRound, Workflow } from "lucide-react";
-import { Suspense, useCallback, type ComponentType, useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { Building2, LogOut, Menu as MenuIcon, MoreHorizontal, PanelLeftClose, PanelLeftOpen, ShieldCheck, UserRound } from "lucide-react";
+import { Suspense, useCallback, useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../api/errors";
-import { ME_KEY, useApi, useMemberships, useMyActions, useSession, useSessionHolder, type Me } from "../api/react";
+import { ME_KEY, useApi, useMemberships, useSession, useSessionHolder, type Me } from "../api/react";
 import { ENROLMENT_REQUIRED } from "../api/session";
 import { Button } from "../ds/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../ds/components/dialog";
@@ -29,7 +29,6 @@ import { cn } from "../ds/cn";
 import { useStoredTheme, useTheme, type ThemeChoice } from "../ds/theme";
 import { LANGUAGES, useT, type Language } from "../i18n";
 import { lazyRoute } from "../lazyRoute";
-import { AGENT_EDIT } from "../screens/m06/profile";
 import { mayInvite } from "../screens/settings/mayInvite";
 import { activeItem, isImmersive, navGroups } from "./nav";
 import { Link, navigate, usePath } from "./router";
@@ -238,7 +237,6 @@ function DrawerBody({ rail, onNavigate, onLanguage }: { rail: boolean; onNavigat
   const t = useT();
   const path = usePath();
   const { me, tenant } = useSession();
-  const actions = useMyActions();
   const groups = navGroups(tenant.is_publisher, me.is_operator, mayInvite(me.role));
   const current = activeItem(groups.flatMap((g) => g.items), path);
   const itemClass = (active: boolean) =>
@@ -251,19 +249,6 @@ function DrawerBody({ rail, onNavigate, onLanguage }: { rail: boolean; onNavigat
   return (
     <div className="flex min-h-full flex-col gap-4">
       <WorkspaceSwitcher rail={rail} />
-      {/* The one way to create an agent from anywhere (proposal 3.1): the New agent modal (slice C4a),
-          with the assistant, blank, from a template or as a copy. Under it, only where New agent is,
-          New workflow (decision 27, oaf-ui#121): the same kind of modal for a workflow. On the rail the
-          two would be two identical "+", so there they are one "+" with a small menu (oaf-ui#128). */}
-      {actions.has(AGENT_EDIT) &&
-        (rail && actions.has(WORKFLOW_EDIT) ? (
-          <NewMenu className={itemClass(false)} />
-        ) : (
-          <div className="grid gap-1">
-            <NewEntry rail={rail} className={itemClass(false)} label={t("agents.list.new")} Modal={NewAgentDialog} />
-            {actions.has(WORKFLOW_EDIT) && <NewEntry rail={rail} className={itemClass(false)} label={t("workflows.list.new")} Modal={NewWorkflowDialog} />}
-          </div>
-        ))}
       {/* Each group under its heading; on the rail the heading is kept for screen readers and a rule shows
           where one group ends. A lone group needs no heading. */}
       <nav aria-label={t("nav.label")} className="grid gap-4">
@@ -295,80 +280,6 @@ function DrawerBody({ rail, onNavigate, onLanguage }: { rail: boolean; onNavigat
   );
 }
 
-/** A New … entry: a button that opens its create modal over the current page. */
-function NewEntry({ rail, className, label, Modal }: { rail: boolean; className: string; label: string; Modal: ComponentType<{ onClose(): void }> }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button type="button" aria-haspopup="dialog" data-rail-item="" className={className} onClick={() => setOpen(true)}>
-        <Plus aria-hidden className="size-4 shrink-0" />
-        {rail ? <RailTip label={label} /> : <span>{label}</span>}
-      </button>
-      {open && (
-        <Suspense fallback={null}>
-          <Modal onClose={() => setOpen(false)} />
-        </Suspense>
-      )}
-    </>
-  );
-}
-
-/**
- * The rail's one "+" (oaf-ui#128, team decision 2026-12-15): a menu with New agent and New workflow,
- * opening to the right as the account menu does. A choice opens its create modal once the menu has
- * closed and given focus back to the "+", so the modal returns focus there when it closes.
- */
-function NewMenu({ className }: { className: string }) {
-  const t = useT();
-  const [chosen, setChosen] = useState<"agent" | "workflow" | null>(null);
-  const [open, setOpen] = useState<"agent" | "workflow" | null>(null);
-  const label = t("nav.new");
-  const Modal = open === "agent" ? NewAgentDialog : open === "workflow" ? NewWorkflowDialog : null;
-  return (
-    <>
-      <Menu>
-        <MenuTrigger asChild>
-          <button type="button" aria-label={label} data-rail-item="" className={className}>
-            <Plus aria-hidden className="size-4 shrink-0" />
-            <RailTip label={label} hidden />
-          </button>
-        </MenuTrigger>
-        <MenuContent
-          side="right"
-          align="start"
-          onCloseAutoFocus={() => {
-            // Focus is back on the "+" right after this; the modal opens then and remembers it.
-            if (chosen === null) return;
-            const next = chosen;
-            setChosen(null);
-            window.setTimeout(() => setOpen(next), 0);
-          }}
-        >
-          <MenuItem aria-haspopup="dialog" onSelect={() => setChosen("agent")}>
-            <Bot aria-hidden />
-            {t("agents.list.new")}
-          </MenuItem>
-          <MenuItem aria-haspopup="dialog" onSelect={() => setChosen("workflow")}>
-            <Workflow aria-hidden />
-            {t("workflows.list.new")}
-          </MenuItem>
-        </MenuContent>
-      </Menu>
-      {Modal && (
-        <Suspense fallback={null}>
-          <Modal onClose={() => setOpen(null)} />
-        </Suspense>
-      )}
-    </>
-  );
-}
-
-// The New agent modal has its own chunk and words, loaded when first opened (the list and Home load it too).
-const NewAgentDialog = lazyRoute(() => import("../screens/m06/NewAgentDialog"));
-// So has New workflow (the workflows list loads it too).
-const NewWorkflowDialog = lazyRoute(() => import("../screens/m08/NewWorkflowDialog"));
-/** M08's edit action; named here so the shell does not load the workflow screens' module for it. */
-const WORKFLOW_EDIT = "workflow.edit";
 // Creating a workspace is rare, so its dialog and words load when first asked for.
 const CreateWorkspaceDialog = lazyRoute(() => import("./CreateWorkspaceDialog"));
 /** The switcher's last entry, which opens the dialog rather than naming a membership. */
