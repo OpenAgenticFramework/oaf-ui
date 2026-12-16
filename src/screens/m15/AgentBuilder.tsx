@@ -168,16 +168,24 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
     if (agentId) void queryClient.invalidateQueries({ queryKey: triggersKey(agentId) });
   }, [moved, queryClient, conversation.id, agentId]);
 
-  const agent = useQuery({
+  /**
+   * **Publishing…** (oaf-ui#141, real-login pass A1): an approved publish runs when the assistant's run
+   * takes it up, which can be minutes later. From the approval until a new version exists the panel
+   * says so, offers no second Publish and reads the agent again on its own; it also ends when the
+   * assistant has gone on (its log moved and it waits on nothing) without one: its log says why.
+   */
+  const [publishing, setPublishing] = useState<{ version: number | null; moved: number } | null>(null);
+  const agentRead = useQuery({
     queryKey: [...profileKey(agentId ?? ""), "builder", moved],
     enabled: agentId !== null,
     placeholderData: (previous) => previous,
+    refetchInterval: publishing ? pollMs : false,
     queryFn: async () => {
       const { data } = await client.GET("/v1/agents/{agent_id}", { params: { path: { agent_id: agentId! } } });
       return data ?? null;
     },
-  }).data;
-  const built = agent ?? null;
+  });
+  const built = agentRead.data ?? null;
 
   // What the diagram reads besides the agent, as the agent page does: each tool's effect, the sub-agents'
   // names and the triggers.
@@ -209,6 +217,11 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
     await queryClient.invalidateQueries({ queryKey: turnsKey(conversation.id) });
   };
   const answered = () => void queryClient.invalidateQueries({ queryKey: PENDING_KEY });
+  const answeredCard = (action: PendingAction) => (decision?: "approve" | "reject") => {
+    answered();
+    if (decision === "approve" && built && action.confirms?.operation_id === "publishAgent" && action.confirms.target_id === built.id)
+      setPublishing({ version: built.state === "published" ? (built.current_version ?? null) : null, moved });
+  };
   // What a publish would let loose outside the draft, read from its tools (the card lists it, one per line).
   const effectsOf = (action: PendingAction) =>
     built && action.confirms?.operation_id === "publishAgent"
@@ -226,6 +239,12 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
   const published = built?.state === "published";
   const unpublished = built ? hasUnpublishedChanges(built) : false;
   const maySend = conversation.user_id === me.user_id && actions.has(ASSISTANT_CONVERSE);
+  if (publishing) {
+    const live = built?.state === "published" ? (built.current_version ?? null) : null;
+    const versionExists = live !== null && live !== publishing.version;
+    const wentOn = moved > publishing.moved && !agentRead.isPlaceholderData && busy === null && !waiting;
+    if (versionExists || wentOn || ended) setPublishing(null);
+  }
 
   // The panel.
   const [tab, setTabState] = useState<TabId>("assistant");
@@ -302,8 +321,8 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
 
   // Publish asks the assistant, so it needs the box: not while a card is up (Approve is the primary
   // then), not while a turn runs, not once the agent is published with nothing new.
-  const offerPublish = built !== null && maySend && !ended && !waiting && (!published || unpublished);
-  const done = built !== null && !ended && !waiting && busy === null && lines.length > 0 && kept !== moved;
+  const offerPublish = built !== null && maySend && !ended && !waiting && publishing === null && (!published || unpublished);
+  const done = built !== null && !ended && !waiting && publishing === null && busy === null && lines.length > 0 && kept !== moved;
 
   const cards = connection ? (
     <InlineConnectionSetup key={connection.id} action={connection} onAnswered={answered} />
@@ -315,7 +334,7 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
         stale={isStale(action)}
         warning={noModelWarning(action)}
         onAskAgain={askAgain}
-        onAnswered={answered}
+        onAnswered={answeredCard(action)}
         stickyActions
         effects={effectsOf(action)}
       />
@@ -336,7 +355,7 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
   const below = built && (
     <>
       <span role="status" data-testid="save-state" className="text-sm text-fg-muted">
-        {t(busy === "working" ? "agent_page.save_state_saving" : "agent_page.save_state_saved")}
+        {publishing ? t("builder_canvas.publishing") : t(busy === "working" ? "agent_page.save_state_saving" : "agent_page.save_state_saved")}
       </span>
       {offerPublish && (
         <Button className="ms-auto" data-testid="builder-publish" onClick={publish} disabled={busy === "working"} title={t("builder_canvas.publish_hint")}>
@@ -369,7 +388,18 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
           // A line in the conversation, and the cards docked above the box.
           waitingForYou={waiting ? <WaitingForYou actions={connection ? [connection] : requests} /> : undefined}
           pinned={pinned || undefined}
-          footer={done && <NextSteps agentId={built.id} published={published && !unpublished} onPublish={offerPublish ? publish : undefined} onKeepBuilding={keepBuilding} />}
+          footer={
+            publishing && built ? (
+              <p role="status" data-testid="builder-publishing" className="inline-flex items-start gap-1.5 rounded-md border border-border bg-surface p-3 text-sm text-fg">
+                <LoaderCircle aria-hidden className="mt-0.5 size-4 shrink-0 motion-safe:animate-spin" />
+                <span>
+                  <span className="font-medium">{t("builder_canvas.publishing")}</span> {t("builder_canvas.publishing_body", { name: built.name })}
+                </span>
+              </p>
+            ) : (
+              done && <NextSteps agentId={built.id} published={published && !unpublished} onPublish={offerPublish ? publish : undefined} onKeepBuilding={keepBuilding} />
+            )
+          }
         />
       </div>
     </div>

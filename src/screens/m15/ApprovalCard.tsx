@@ -72,7 +72,8 @@ export function ApprovalCard({
   warning?: string;
   /** The draft moved since this was asked. */
   stale?: boolean;
-  onAnswered(): void;
+  /** Hears the answer given on the card (a builder shows "Publishing…" after an approved publish). */
+  onAnswered(decision?: "approve" | "reject"): void;
   /** Tells the assistant to ask again; offered only when `stale`. */
   onAskAgain?(): Promise<void>;
   /** The draft a publish request is about has no passing latest test (#628). */
@@ -247,7 +248,7 @@ const STALE_CODES = new Set(["pending_action.already_answered", "pending_action.
  * The card's own answer: the same calls as M09's answer dialog, from the card itself. A refusal
  * stays on the card, and a request answered elsewhere meanwhile is read again so the card goes.
  */
-function useAnswer(action: PendingAction, onAnswered: () => void) {
+function useAnswer(action: PendingAction, onAnswered: (decision: "approve" | "reject") => void) {
   const client = useApi();
   const queryClient = useQueryClient();
   const [comment, setComment] = useState("");
@@ -264,7 +265,7 @@ function useAnswer(action: PendingAction, onAnswered: () => void) {
       queryClient.setQueryData([...PENDING_KEY, "one", action.id], data);
       void queryClient.invalidateQueries({ queryKey: PENDING_KEY });
       void queryClient.invalidateQueries({ queryKey: ["runs"] });
-      onAnswered();
+      onAnswered(decision);
     } catch (thrown) {
       const body = asErrorBody(thrown);
       setError(body);
