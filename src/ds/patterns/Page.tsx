@@ -31,8 +31,8 @@ import "./page.css";
  *
  * **One rhythm between a page's sections** (the mockups' `.oaf-page`): `stack-xl` (32), `stack-lg` (24) on a
  * phone. A page never writes its own gap. What reads as one section is one child: the head (back link, title,
- * meta line, section links) and a search with the list it narrows each group their parts at `stack-xs` to
- * `stack-md` (LAYOUT.md, "A page's rhythm").
+ * meta line), section links with their section, and a search with the list it narrows each group their parts
+ * at `stack-xs` to `stack-md` (LAYOUT.md, "A page's rhythm").
  */
 export const PAGE_CLASS = "grid grid-cols-1 gap-stack-lg tablet:gap-stack-xl";
 

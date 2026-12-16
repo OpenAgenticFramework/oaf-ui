@@ -70,7 +70,7 @@ section, and what belongs together is grouped in one child with a smaller step:
 | Group | Inside it | Example |
 |---|---|---|
 | The page's head: back link, `PageHeader`, meta or intro line | `stack-xs` (4) | Run, template form, My notifications |
-| The head and its section links (tabs) | `stack-md` (16) | Connections |
+| Section links (tabs) and the section they open | `stack-md` (16) | Connections (not in the head: on a phone the head keeps room beside the menu button) |
 | A search or filter and the list it narrows | `stack-md` (16) | Agents, Workflows, Export |
 | A list of link cards | `stack-md` (16) | Your account |
 
