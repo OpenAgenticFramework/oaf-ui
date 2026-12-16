@@ -296,3 +296,58 @@ test("while a new test of the draft runs from Run, the head says Testing, not La
   await waitFor(() => expect(screen.getByTestId("publish-test-gate")).toHaveTextContent("Testing the draft…"), { timeout: 5_000 });
   expect(screen.getByTestId("publish-test-gate")).not.toHaveTextContent("Last test failed.");
 });
+
+// `startRun` names no node, so a published workflow with several form-mode triggers always runs its entry
+// with the input it is given: "Start as" must not offer a form trigger that is not the entry (W3, PR 147).
+function triggerNode(id: string, slug: string, settings: Record<string, unknown>, y: number) {
+  return { id, kind: { slug, version: 1 }, settings, position: { x: 0, y }, mode: "all_items" as const };
+}
+
+test("Start as offers the entry among the form triggers, and still the ones that start through their own trigger", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  fake.me.role = "owner";
+  const OTHER = { input_schema: { type: "object", properties: { order: { type: "string", title: "Order" } }, required: ["order"] } };
+  const graph: WorkflowGraph = {
+    nodes: [
+      triggerNode("api", "trigger.api", TOPIC, 0),
+      triggerNode("manual", "trigger.manual", OTHER, 120),
+      triggerNode("hook", "trigger.webhook", {}, 240),
+      { id: "notify", kind: { slug: "output.message", version: 1 }, settings: { subject: "Done" }, position: { x: 280, y: 0 }, mode: "per_item" },
+    ],
+    edges: [{ from_node: "api", from_port: "main", to_node: "notify", to_port: "main" }],
+  };
+  const wf = fake.workflows.draft("Blog to Spanish", graph);
+  fake.workflows.publishAsSomebody(wf.id);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  const f = await form();
+  const startAs = await within(f).findByRole("combobox", { name: "Start as" });
+  // The entry (the first API trigger) and the webhook; the manual start with another schema is not offered.
+  expect([...(startAs as HTMLSelectElement).options].map((o) => o.value)).toEqual(["api", "hook"]);
+  // The form is the entry's, and it starts the entry with that input.
+  await user.type(within(f).getByLabelText(/Topic/), "Spanish");
+  await user.click(within(f).getByRole("button", { name: "Run" }));
+  await screen.findByTestId("live-run");
+  const [start] = fake.requestsTo("/v1/runs", "POST");
+  expect(start.body).toEqual({ definition: { kind: "workflow", id: wf.id, version: 1 }, input: { topic: "Spanish" }, test: false });
+});
+
+test("with several form triggers and nothing else, Start as is not a choice: the entry's form alone", async () => {
+  const fake = new FakeApi();
+  fake.me.role = "owner";
+  const graph: WorkflowGraph = {
+    nodes: [
+      triggerNode("manual", "trigger.manual", TOPIC, 0),
+      triggerNode("called", "trigger.workflow", { input_schema: { type: "object", properties: { order: { type: "string", title: "Order" } } } }, 120),
+      { id: "notify", kind: { slug: "output.message", version: 1 }, settings: { subject: "Done" }, position: { x: 280, y: 0 }, mode: "per_item" },
+    ],
+    edges: [{ from_node: "manual", from_port: "main", to_node: "notify", to_port: "main" }],
+  };
+  const wf = fake.workflows.draft("Blog to Spanish", graph);
+  fake.workflows.publishAsSomebody(wf.id);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  const f = await form();
+  expect(within(f).queryByRole("combobox", { name: "Start as" })).toBeNull();
+  expect(within(f).getByLabelText(/Topic/)).toBeVisible();
+  expect(within(f).queryByLabelText(/Order/)).toBeNull();
+});

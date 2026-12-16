@@ -61,7 +61,9 @@ test("agent builder: held during a turn, the card usable while it waits, free on
 
   // No request and no turn owed: free again, without a reload, and published with nothing new to publish.
   await agentHeld("no");
-  expect(screen.getByTestId("save-state")).toHaveTextContent("All changes saved");
+  // "Publishing…" stays until the agent is read again with its new version, which is a poll after the
+  // turn is free (AgentBuilder's `publishing`): wait for the words, never read them the moment it is free.
+  await waitFor(() => expect(screen.getByTestId("save-state")).toHaveTextContent("All changes saved"), { timeout: 5_000 });
   await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toBeVisible());
   expect(screen.queryByTestId("builder-publish")).toBeNull();
 });
@@ -92,7 +94,7 @@ test("agent builder: a turn still being written holds the page as working, and t
   expect(screen.getByLabelText("Message the assistant")).not.toHaveAttribute("disabled");
 
   await agentHeld("no");
-  expect(screen.getByTestId("builder-publish")).toBeEnabled();
+  expect(await screen.findByTestId("builder-publish")).toBeEnabled();
 });
 
 test("workflow builder: held while its request waits, its card usable", async () => {
