@@ -13,6 +13,12 @@
  *   the agent, "live" while the call is open, "run" once done, "failed" if it failed; while nothing else is
  *   open the agent itself is working (the edge in is live); a run that is done reaches the outputs; a run
  *   that failed outside a tool turns the edge into the agent red. Pure, so it is tested without a browser.
+ * - **Every run is seen live for a moment** (oaf-ui#141, real-login pass A9). A short chat run (a few
+ *   seconds) could go from queued to done between two reads, so the diagram never marked a live edge. The
+ *   store shows a new run as working for at least `MIN_LIVE_MS` from the first time it hears of it: a run
+ *   already over by then is held as working until that time is up, then shown as it ended.
+ * - Any run of this page's Chat writes it: the draft's, the published version's (with or without
+ *   conversation memory) and the input form's. The latest one is the diagram's.
  */
 import { useSyncExternalStore } from "react";
 import { isRunOver, type Run, type RunEvent } from "../../api/runs";
@@ -30,16 +36,41 @@ export interface RunTraceStore {
   subscribe(listener: () => void): () => void;
 }
 
-export function createRunTraceStore(): RunTraceStore {
-  let now: LiveTrace | null = null;
+/** How long a new run shows as working on the diagram at least, however fast it ends. */
+export const MIN_LIVE_MS = 2000;
+
+export function createRunTraceStore(minLiveMs = MIN_LIVE_MS): RunTraceStore {
+  /** The latest read as written. */
+  let latest: LiveTrace | null = null;
+  /** What the diagram is shown: `latest`, or a run that ended too soon still held as working. */
+  let shown: LiveTrace | null = null;
+  let seen: { runId: string; at: number } | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
   const listeners = new Set<() => void>();
+  const publish = (next: LiveTrace | null) => {
+    if (next === shown) return;
+    shown = next;
+    for (const listener of listeners) listener();
+  };
+  const show = () => {
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+    const trace = latest;
+    if (trace === null || seen === null || !isRunOver(trace.run)) return publish(trace);
+    const left = seen.at + minLiveMs - Date.now();
+    if (left <= 0) return publish(trace);
+    // Over before it was seen working long enough: working (its steps as they are) until the time is up.
+    if (shown === null || shown.run.id !== trace.run.id || isRunOver(shown.run)) publish({ run: { ...trace.run, status: "running" }, events: trace.events });
+    timer = setTimeout(show, left);
+  };
   return {
-    get: () => now,
+    get: () => shown,
     set(next) {
       // The same read again (a re-render hears it twice) is not a change.
-      if (next === now || (next !== null && now !== null && next.run === now.run && next.events === now.events)) return;
-      now = next;
-      for (const listener of listeners) listener();
+      if (next === latest || (next !== null && latest !== null && next.run === latest.run && next.events === latest.events)) return;
+      latest = next;
+      if (next !== null && seen?.runId !== next.run.id) seen = { runId: next.run.id, at: Date.now() };
+      show();
     },
     subscribe(listener) {
       listeners.add(listener);

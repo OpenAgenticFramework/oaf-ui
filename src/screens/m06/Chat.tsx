@@ -78,6 +78,7 @@ import { Link } from "../../shell/router";
 import { NeedsYouInCard, RunActivity, RunStarting } from "../m09/LiveRun";
 import { RunStatusBadge, failureOf } from "../m09/runStatus";
 import type { Agent } from "./agents";
+import type { RunTraceStore } from "./runTrace";
 import { Composer } from "./Composer";
 import { RUN_INPUT_FIELD } from "./runInput";
 import { TURNS_WAIT, holdsAnswerOf, useTurnsWait, writeHistory, type TurnsWait } from "./turnsWait";
@@ -123,16 +124,22 @@ function InFlightTurn({
   checking,
   onEnd,
   onLost,
+  trace,
 }: {
   runId: string;
   pollMs: number;
   checking: boolean;
+  /** The agent page's diagram follows the latest run (oaf-ui#141, A9). */
+  trace?: RunTraceStore;
   onEnd: (run: Run) => void;
   onLost: (error: ApiErrorBody | null) => void;
 }) {
   const t = useT();
   const { run, events, error, stopped, retrying } = useLiveRun(runId, { intervalMs: pollMs });
   const settled = useRef(false);
+  useEffect(() => {
+    if (run) trace?.set({ run, events });
+  }, [trace, run, events]);
   useEffect(() => {
     if (!stopped || settled.current) return;
     settled.current = true;
@@ -297,11 +304,14 @@ export function Chat({
   openThreadId = null,
   turnsWait = TURNS_WAIT,
   context,
+  trace,
 }: {
   agent: Agent;
   pollMs?: number;
   openThreadId?: string | null;
   turnsWait?: TurnsWait;
+  /** Where the latest run is, for the agent page's diagram. */
+  trace?: RunTraceStore;
   /** Where a message goes ("To: Published v3"), when the panel offers more than one target. */
   context?: string;
 }) {
@@ -612,6 +622,7 @@ export function Chat({
                   checking={inFlight.checking}
                   onEnd={(run) => void onEnd(run)}
                   onLost={onLost}
+                  trace={trace}
                 />
               </>
             )}

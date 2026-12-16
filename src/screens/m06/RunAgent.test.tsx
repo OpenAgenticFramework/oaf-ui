@@ -154,7 +154,8 @@ test("a_declared_input_is_a_form_that_refuses_to_start_until_its_required_fields
   await waitFor(() => expect(live).toHaveAttribute("aria-busy", "false"));
   expect(within(live).getByTestId("run-answer")).toHaveTextContent(FAKE_RUN_ANSWER);
   expect(within(live).getByRole("link", { name: "Open the run" })).toHaveAttribute("href", `/runs/${live.getAttribute("data-run-id")}`);
-  expect(document.querySelector('.oaf-ad__line[data-run="run"]')).not.toBeNull();
+  // After its moment live on the diagram (MIN_LIVE_MS), the path it took.
+  await waitFor(() => expect(document.querySelector('.oaf-ad__line[data-run="run"]')).not.toBeNull(), { timeout: 5000 });
   // Not beside the button as well: one place for each thing.
   expect(screen.queryByTestId("run-started")).toBeNull();
 });

@@ -35,7 +35,9 @@
       "why_it_asks": "Publishing always waits for you: it changes what others use and turns on its triggers. Changes to the draft and its tests never ask: they save on their own and can be undone in Steps.",
       "show_on_canvas": "Show on canvas",
       "effect_tool": "Will be able to use {tool}",
-      "effect_tool_unattended": "Will be able to use {tool} without asking first"
+      "effect_tool_unattended": "Will be able to use {tool} without asking first",
+      "latest_test": "Latest test run, ended {when}:",
+      "latest_test_open": "Open the test run"
     }
   },
   "es": {
@@ -74,7 +76,9 @@
       "why_it_asks": "Publicar siempre te espera: cambia lo que usan los demás y activa sus disparadores. Los cambios del borrador y sus pruebas nunca preguntan: se guardan solos y se pueden deshacer en Pasos.",
       "show_on_canvas": "Mostrar en el lienzo",
       "effect_tool": "Podrá usar {tool}",
-      "effect_tool_unattended": "Podrá usar {tool} sin preguntar antes"
+      "effect_tool_unattended": "Podrá usar {tool} sin preguntar antes",
+      "latest_test": "Última ejecución de prueba, terminó {when}:",
+      "latest_test_open": "Abrir la ejecución de prueba"
     }
   }
 }

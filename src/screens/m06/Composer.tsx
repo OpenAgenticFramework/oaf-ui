@@ -63,36 +63,57 @@ export function Composer({
     }
   };
   return (
-    <form aria-label={label} className="oaf-composer" data-target={draft ? "draft" : "published"} data-testid="composer" onSubmit={submit} aria-busy={sending}>
-      <label htmlFor={`${id}-text`} className="sr-only">
-        {t("agents.chat.message")}
-      </label>
-      <Textarea
-        id={`${id}-text`}
-        ref={inputRef}
-        className="oaf-composer__input"
-        rows={2}
-        value={value}
-        disabled={disabled}
-        placeholder={placeholder}
-        aria-keyshortcuts="Meta+Enter Control+Enter"
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={keys}
-      />
-      <div className="oaf-composer__bar">
-        {context && (
-          <span className="oaf-composer__context" data-testid="composer-target">
-            {context}
+    // The dock (the mockups' `.oaf-composer-dock`) keeps the box at the bottom of the panel's view while the
+    // conversation above it scrolls: it never falls below the edge after a few exchanges (oaf-ui#141, A4).
+    <div className="oaf-composer-dock" data-testid="composer-dock">
+      <form
+        aria-label={label}
+        className="oaf-composer"
+        data-target={draft ? "draft" : "published"}
+        data-testid="composer"
+        onSubmit={submit}
+        aria-busy={sending}
+      >
+        <label htmlFor={`${id}-text`} className="sr-only">
+          {t("agents.chat.message")}
+        </label>
+        <Textarea
+          id={`${id}-text`}
+          ref={inputRef}
+          className="oaf-composer__input"
+          rows={2}
+          value={value}
+          disabled={disabled}
+          placeholder={placeholder}
+          aria-keyshortcuts="Meta+Enter Control+Enter"
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={keys}
+        />
+        <div className="oaf-composer__bar">
+          {context && (
+            <span
+              className="oaf-composer__context"
+              data-testid="composer-target"
+            >
+              {context}
+            </span>
+          )}
+          <span className="oaf-composer__hint" aria-hidden>
+            {t("agent_page.chat.send_hint")}
           </span>
-        )}
-        <span className="oaf-composer__hint" aria-hidden>
-          {t("agent_page.chat.send_hint")}
-        </span>
-        <Button type="submit" size="sm" variant="secondary" className="ms-auto" disabled={disabled || busy || empty} aria-busy={sending}>
-          <Send aria-hidden />
-          {sending ? t("agents.chat.sending") : t("agents.chat.send")}
-        </Button>
-      </div>
-    </form>
+          <Button
+            type="submit"
+            size="sm"
+            variant="secondary"
+            className="ms-auto"
+            disabled={disabled || busy || empty}
+            aria-busy={sending}
+          >
+            <Send aria-hidden />
+            {sending ? t("agents.chat.sending") : t("agents.chat.send")}
+          </Button>
+        </div>
+      </form>
+    </div>
   );
 }

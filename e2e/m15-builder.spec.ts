@@ -111,6 +111,14 @@ test("approval_card_shows_platform_diff_and_publishes_once", async ({ page }) =>
   await expect(card(page)).toContainText("Publish");
   await expect(card(page).getByTestId("approval-diff")).toContainText("Now: You help with this: Build an agent called");
   await expect(card(page).getByTestId("approval-diff")).not.toContainText("->");
+  // Its latest test run in words: how long ago, its status and a link; no raw id or ISO date (oaf-ui#141).
+  const latest = card(page).getByTestId("approval-latest-test");
+  // The fake keeps its own clock, so how long ago varies; it is words, never the ISO text.
+  await expect(latest).toContainText(/Latest test run, ended [^:]+:/);
+  await expect(latest).toContainText("Done");
+  await expect(latest.getByRole("link", { name: "Open the test run" })).toHaveAttribute("href", /^\/runs\/run_test/);
+  // The card's own lines; the service's text stays as it was behind "Show details".
+  for (const line of await card(page).locator(":scope > p").allTextContents()) expect(line).not.toMatch(/run_test|\d{4}-\d{2}-\d{2}T/);
   expect((await calls(page)).map((c) => c.operation)).not.toContain("publishAgent");
   await approve(page, card(page));
   await expect.poll(async () => (await calls(page)).filter((c) => c.operation === "publishAgent").length).toBe(1);

@@ -86,3 +86,50 @@ test("the_store_tells_its_readers_each_new_read_once", () => {
   store.set(trace);
   expect(heard).toHaveBeenCalledTimes(2);
 });
+
+describe("every run is seen live for a moment (oaf-ui#141, A9)", () => {
+  test("a_run_already_over_when_first_heard_of_shows_working_for_the_minimum_then_as_it_ended", () => {
+    vi.useFakeTimers();
+    try {
+      const store = createRunTraceStore(2000);
+      const heard = vi.fn();
+      store.subscribe(heard);
+      const done = { run: run("succeeded"), events: [] };
+      store.set(done);
+      // Held as working: the edge in is live, as a run that is still going.
+      expect(store.get()?.run.status).toBe("running");
+      expect(runHighlight(DATA, store.get())?.edges["in-conversation>agent"]).toBe("live");
+      // Another read of the same ended run does not end the wait early.
+      vi.advanceTimersByTime(1500);
+      store.set({ run: { ...done.run }, events: [] });
+      expect(store.get()?.run.status).toBe("running");
+      vi.advanceTimersByTime(600);
+      expect(store.get()?.run.status).toBe("succeeded");
+      expect(runHighlight(DATA, store.get())?.edges["agent>out-reply"]).toBe("run");
+      expect(heard).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("a_run_seen_working_long_enough_shows_its_end_at_once_and_a_cleared_trace_stops_the_wait", () => {
+    vi.useFakeTimers();
+    try {
+      const store = createRunTraceStore(2000);
+      store.set({ run: run("running"), events: [] });
+      vi.advanceTimersByTime(2500);
+      const failed = { run: run("failed"), events: [] };
+      store.set(failed);
+      expect(store.get()).toBe(failed);
+
+      store.set({ run: { id: "run_2", status: "succeeded" } as Run, events: [] });
+      expect(store.get()?.run.status).toBe("running");
+      store.set(null);
+      expect(store.get()).toBeNull();
+      vi.advanceTimersByTime(3000);
+      expect(store.get()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
