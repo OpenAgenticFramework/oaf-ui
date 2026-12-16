@@ -13574,7 +13574,7 @@ export interface operations {
             query?: {
                 state?: string | null;
                 q?: string | null;
-                /** @description Keep only the agents this actor made: `me` for the caller's own, or an actor id as rows carry it in `created_by`. */
+                /** @description Keep only the agents this actor made: `me` for the caller's own, or an actor id as rows carry it in `created_by`. `me` is the calling actor: with an API key it selects the agents made through that key, not those of the user who owns the key. A malformed id is 400 `request.bad_id`. */
                 created_by?: string | null;
                 /** @description Page size, 1-200. */
                 limit?: number;
