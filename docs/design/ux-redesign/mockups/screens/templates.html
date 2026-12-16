@@ -1,0 +1,236 @@
+<!doctype html>
+<!-- V5 · Templates (/templates, /templates/:slug). Proposal §3.1 ("From a template" in New agent and, decision 27, in New
+     workflow), §3.6; oaf-ui#124 (audit-views W13, W16). Built from what ships on design/ux-redesign
+     (src/screens/starters/Templates.tsx, UseStarter.tsx, MadeStarter.tsx).
+     The browsable catalogue of ready-made agents and workflows. The SAME list, names and words as the template step of
+     New agent (new-agent.html?state=template) and New workflow (workflows.html?state=new-template): one starter list
+     component (W13). Each card: name, kind, one sentence, what it will use, one secondary "Use"; no primary on the list.
+     A template's page is a short form with the template's own fields (from the API) and one primary; what it makes is
+     a draft, so nothing runs or sends until it is published. Then what was made, with Open as the primary.
+     States: default · agents (filter) · use (the Newsletter form) · made. -->
+<html lang="en" data-theme="dark" data-state="default">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Templates · OAF</title>
+  <meta name="oaf-states" content="default agents use made">
+  <link rel="stylesheet" href="../tokens/tokens.css">
+  <link rel="stylesheet" href="../components/components.css">
+  <script src="mock.js" defer></script>
+  <style>
+    /* layout only */
+    .v5-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--oaf-space-stack-md); list-style: none; margin: 0; padding: 0; }
+    .v5-card { display: flex; flex-direction: column; gap: var(--oaf-space-stack-sm); height: 100%; }
+    .v5-card__head { display: flex; align-items: center; gap: var(--oaf-space-inline-sm); }
+    .v5-card__foot { margin-top: auto; display: flex; align-items: center; gap: var(--oaf-space-inline-sm); }
+    .v5-form { display: flex; flex-direction: column; gap: var(--oaf-space-stack-md); max-width: var(--oaf-layout-form); }
+    .v5-actions { display: flex; flex-wrap: wrap; gap: var(--oaf-space-inline-sm); }
+    @media (max-width: 959px) { .v5-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 599px) { .v5-grid { grid-template-columns: minmax(0, 1fr); } }
+  </style>
+</head>
+<body>
+  <a class="oaf-skip-link" href="#main">Skip to content</a>
+
+  <div class="oaf-app" data-shell="expanded">
+    <div class="oaf-shell-float">
+      <button class="oaf-btn oaf-btn--secondary oaf-btn--icon" type="button" data-nav-toggle aria-expanded="false" aria-controls="oaf-drawer" aria-label="Open navigation">
+        <span class="oaf-icon oaf-icon--md" data-icon="menu" aria-hidden="true"></span>
+      </button>
+    </div>
+    <aside class="oaf-sidebar" id="oaf-drawer" aria-label="Main navigation">
+      <div class="oaf-sidebar__head">
+        <a class="oaf-brand" href="agents.html">
+          <span class="oaf-brand__mark" aria-hidden="true">O</span>
+          <span class="oaf-brand__text">OAF<span class="oaf-brand__instance">Acme</span></span>
+        </a>
+        <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-sidebar__toggle" type="button" data-shell-toggle aria-expanded="true" aria-controls="oaf-drawer" aria-label="Collapse navigation">
+          <span class="oaf-icon oaf-icon--md" data-icon="panel-left" aria-hidden="true"></span>
+        </button>
+        <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-sidebar__close" type="button" data-nav-close aria-label="Close navigation">
+          <span class="oaf-icon oaf-icon--md" data-icon="x" aria-hidden="true"></span>
+        </button>
+      </div>
+      <button class="oaf-search-trigger" type="button" aria-keyshortcuts="Meta+K Control+K">
+        <span class="oaf-icon" data-icon="search" aria-hidden="true"></span>
+        <span class="oaf-nav__text">Search</span>
+        <kbd class="oaf-kbd">⌘K</kbd>
+      </button>
+      <!-- "New agent": opens the create modal (builder-steps round); new-agent.html stays its URL -->
+      <a class="oaf-nav__item" href="new-agent.html"><span class="oaf-icon oaf-icon--md" data-icon="plus" aria-hidden="true"></span><span class="oaf-nav__text">New agent</span></a>
+      <nav class="oaf-nav" aria-label="Sections">
+        <a class="oaf-nav__item" href="#"><span class="oaf-icon oaf-icon--md" data-icon="home" aria-hidden="true"></span><span class="oaf-nav__text">Home</span></a>
+        <a class="oaf-nav__item" href="needs-you.html"><span class="oaf-icon oaf-icon--md" data-icon="hand" aria-hidden="true"></span><span class="oaf-nav__text">Needs you</span><span class="oaf-nav__count">2<span class="oaf-sr-only"> pending</span></span></a>
+        <a class="oaf-nav__item" href="agents.html"><span class="oaf-icon oaf-icon--md" data-icon="agent" aria-hidden="true"></span><span class="oaf-nav__text">Agents</span></a>
+        <a class="oaf-nav__item" href="workflows.html"><span class="oaf-icon oaf-icon--md" data-icon="workflow" aria-hidden="true"></span><span class="oaf-nav__text">Workflows</span></a>
+        <a class="oaf-nav__item" href="runs.html"><span class="oaf-icon oaf-icon--md" data-icon="runs" aria-hidden="true"></span><span class="oaf-nav__text">Runs</span></a>
+        <a class="oaf-nav__item" href="connections.html"><span class="oaf-icon oaf-icon--md" data-icon="connections" aria-hidden="true"></span><span class="oaf-nav__text">Connections</span></a>
+        <!-- FOUNDATION-REQUEST (V5): Templates in the drawer, as the product has it -->
+        <a class="oaf-nav__item" href="templates.html" aria-current="page"><span class="oaf-icon oaf-icon--md" data-icon="template" aria-hidden="true"></span><span class="oaf-nav__text">Templates</span></a>
+      </nav>
+      <div class="oaf-sidebar__footer">
+        <a class="oaf-nav__item" href="#"><span class="oaf-icon oaf-icon--md" data-icon="help" aria-hidden="true"></span><span class="oaf-nav__text">Help</span></a>
+        <!-- FOUNDATION-REQUEST (V3, decision 26): People lives only here, beside Settings (admins) -->
+        <a class="oaf-nav__item" href="#"><span class="oaf-icon oaf-icon--md" data-icon="user" aria-hidden="true"></span><span class="oaf-nav__text">People</span></a>
+        <a class="oaf-nav__item" href="settings.html"><span class="oaf-icon oaf-icon--md" data-icon="settings" aria-hidden="true"></span><span class="oaf-nav__text">Settings</span></a>
+        <span class="oaf-menu-anchor">
+          <button class="oaf-nav__item oaf-nav__item--user" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="oaf-user-menu">
+            <span class="oaf-avatar" aria-hidden="true">AP</span><span class="oaf-nav__text">Ana Pérez<span class="oaf-sr-only">, your account</span></span>
+            <span class="oaf-icon" data-icon="more" aria-hidden="true"></span>
+          </button>
+          <div class="oaf-menu oaf-menu--up" id="oaf-user-menu" role="menu" aria-label="Your account" hidden>
+            <button class="oaf-menu__item" role="menuitemcheckbox" aria-checked="true" type="button" data-theme-toggle><span class="oaf-icon" data-icon="moon" aria-hidden="true"></span>Dark theme<span class="oaf-menu__hint" aria-hidden="true">Yes</span></button>
+            <button class="oaf-menu__item" role="menuitemcheckbox" aria-checked="false" type="button" data-level-toggle><span class="oaf-icon" data-icon="code" aria-hidden="true"></span>Technical details<span class="oaf-menu__hint" aria-hidden="true">No</span></button>
+            <!-- FOUNDATION-REQUEST (V3, decision 26): the language lives only here (removed from the Account page) -->
+            <button class="oaf-menu__item" role="menuitem" type="button"><span class="oaf-icon" data-icon="conversation" aria-hidden="true"></span>Language<span class="oaf-menu__hint">English</span></button>
+            <a class="oaf-menu__item" role="menuitem" href="#"><span class="oaf-icon" data-icon="user" aria-hidden="true"></span>Profile</a>
+            <hr class="oaf-menu__sep">
+            <button class="oaf-menu__item" role="menuitem" type="button"><span class="oaf-icon" data-icon="log-out" aria-hidden="true"></span>Sign out</button>
+          </div>
+        </span>
+      </div>
+    </aside>
+
+    <div class="oaf-main">
+      <main id="main" class="oaf-page oaf-page--list" tabindex="-1">
+        <header class="oaf-page-header">
+          <a class="oaf-page-header__back" href="templates.html" data-states="use made" hidden><span class="oaf-icon" data-icon="arrow-left" aria-hidden="true"></span>Templates</a>
+          <div class="oaf-page-header__row">
+            <div class="oaf-page-header__title">
+              <div class="oaf-page-header__heading">
+                <h1 class="oaf-h1"><span data-states="default agents">Templates</span><span data-states="use made" hidden>Newsletter</span></h1>
+                <span class="oaf-badge oaf-badge--outline" data-states="use made" hidden><span class="oaf-icon" data-icon="workflow" aria-hidden="true"></span>Workflow template</span>
+              </div>
+              <p class="oaf-page-header__meta">
+                <span data-states="default agents">Ready-made agents and workflows</span><span data-states="default agents">Each one starts as a draft you can change</span>
+                <span data-states="use made" hidden>Reads the news on a topic and emails an issue on a schedule</span>
+              </p>
+            </div>
+          </div>
+        </header>
+
+        <!-- ============ the catalogue ============ -->
+        <section class="oaf-stack" aria-labelledby="v5-list-title" data-states="default agents">
+          <h2 class="oaf-sr-only" id="v5-list-title">Templates</h2>
+          <div class="oaf-cluster"><nav class="oaf-segmented" aria-label="Show">
+            <a class="oaf-segmented__item" href="templates.html" aria-current="page" data-states="default">All</a>
+            <a class="oaf-segmented__item" href="templates.html" data-states="agents" hidden>All</a>
+            <a class="oaf-segmented__item" href="templates.html?state=agents" data-states="default"><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span>Agents</a>
+            <a class="oaf-segmented__item" href="templates.html?state=agents" aria-current="page" data-states="agents" hidden><span class="oaf-icon" data-icon="agent" aria-hidden="true"></span>Agents</a>
+            <a class="oaf-segmented__item" href="#"><span class="oaf-icon" data-icon="workflow" aria-hidden="true"></span>Workflows</a>
+          </nav></div>
+          <ul class="v5-grid" aria-label="Templates">
+            <li data-states="default">
+              <article class="oaf-panel v5-card" aria-labelledby="v5-t-news">
+                <div class="v5-card__head"><span class="oaf-icon oaf-icon--md" data-icon="workflow" aria-hidden="true"></span><h3 class="oaf-h3" id="v5-t-news">Newsletter</h3></div>
+                <p class="oaf-muted">Reads the news on a topic and emails an issue on a schedule.</p>
+                <p class="oaf-text-caption oaf-muted">Workflow · 4 steps · uses an email account</p>
+                <div class="v5-card__foot"><a class="oaf-btn oaf-btn--secondary oaf-btn--sm" href="templates.html?state=use">Use<span class="oaf-sr-only"> Newsletter</span></a></div>
+              </article>
+            </li>
+            <li>
+              <article class="oaf-panel v5-card" aria-labelledby="v5-t-sum">
+                <div class="v5-card__head"><span class="oaf-icon oaf-icon--md" data-icon="agent" aria-hidden="true"></span><h3 class="oaf-h3" id="v5-t-sum">News summary</h3></div>
+                <p class="oaf-muted">Searches the web and sums up the day.</p>
+                <p class="oaf-text-caption oaf-muted">Agent · uses <code class="oaf-mono">web_search</code></p>
+                <div class="v5-card__foot"><a class="oaf-btn oaf-btn--secondary oaf-btn--sm" href="new-agent.html?state=template">Use<span class="oaf-sr-only"> News summary</span></a></div>
+              </article>
+            </li>
+            <li>
+              <article class="oaf-panel v5-card" aria-labelledby="v5-t-mail">
+                <div class="v5-card__head"><span class="oaf-icon oaf-icon--md" data-icon="agent" aria-hidden="true"></span><h3 class="oaf-h3" id="v5-t-mail">Email replies</h3></div>
+                <p class="oaf-muted">Drafts replies for review.</p>
+                <p class="oaf-text-caption oaf-muted">Agent · uses an email account <span class="oaf-badge oaf-badge--outline"><span class="oaf-icon" data-icon="hand" aria-hidden="true"></span>Needs approval</span></p>
+                <div class="v5-card__foot"><a class="oaf-btn oaf-btn--secondary oaf-btn--sm" href="new-agent.html?state=template">Use<span class="oaf-sr-only"> Email replies</span></a></div>
+              </article>
+            </li>
+            <li>
+              <article class="oaf-panel v5-card" aria-labelledby="v5-t-docs">
+                <div class="v5-card__head"><span class="oaf-icon oaf-icon--md" data-icon="agent" aria-hidden="true"></span><h3 class="oaf-h3" id="v5-t-docs">Questions about documents</h3></div>
+                <p class="oaf-muted">Answers from your files.</p>
+                <p class="oaf-text-caption oaf-muted">Agent · uses knowledge you add</p>
+                <div class="v5-card__foot"><a class="oaf-btn oaf-btn--secondary oaf-btn--sm" href="new-agent.html?state=template">Use<span class="oaf-sr-only"> Questions about documents</span></a></div>
+              </article>
+            </li>
+            <li>
+              <article class="oaf-panel v5-card" aria-labelledby="v5-t-tri">
+                <div class="v5-card__head"><span class="oaf-icon oaf-icon--md" data-icon="agent" aria-hidden="true"></span><h3 class="oaf-h3" id="v5-t-tri">Ticket triage</h3></div>
+                <p class="oaf-muted">Tags and prioritizes.</p>
+                <p class="oaf-text-caption oaf-muted">Agent · no tools</p>
+                <div class="v5-card__foot"><a class="oaf-btn oaf-btn--secondary oaf-btn--sm" href="new-agent.html?state=template">Use<span class="oaf-sr-only"> Ticket triage</span></a></div>
+              </article>
+            </li>
+            <li data-states="default">
+              <article class="oaf-panel v5-card" aria-labelledby="v5-t-lead">
+                <div class="v5-card__head"><span class="oaf-icon oaf-icon--md" data-icon="workflow" aria-hidden="true"></span><h3 class="oaf-h3" id="v5-t-lead">Lead finder</h3></div>
+                <p class="oaf-muted">Finds businesses in the cities you pick and lists them for you.</p>
+                <p class="oaf-text-caption oaf-muted">Workflow · 3 steps · uses <code class="oaf-mono">web_search</code></p>
+                <div class="v5-card__foot"><a class="oaf-btn oaf-btn--secondary oaf-btn--sm" href="#">Use<span class="oaf-sr-only"> Lead finder</span></a></div>
+              </article>
+            </li>
+          </ul>
+        </section>
+
+        <!-- ============ a template's page: its own fields, one primary ============ -->
+        <form class="v5-form" aria-labelledby="v5-form-title" data-states="use" hidden novalidate>
+          <h2 class="oaf-h2" id="v5-form-title">Make it yours</h2>
+          <p class="oaf-muted">It is made as a draft: nothing is sent until you publish it. You can change anything later on its canvas.</p>
+          <div class="oaf-field">
+            <label class="oaf-label" for="v5-name">Name <span class="oaf-label__req">(required)</span></label>
+            <input class="oaf-input" id="v5-name" required value="Weekly newsletter">
+          </div>
+          <div class="oaf-field">
+            <div class="oaf-field__top">
+              <label class="oaf-label" for="v5-topic">What it covers <span class="oaf-label__req">(required)</span></label>
+              <p class="oaf-hint" id="v5-topic-hint">A topic, or a few separated by commas.</p>
+            </div>
+            <input class="oaf-input" id="v5-topic" required value="Tech news" aria-describedby="v5-topic-hint">
+          </div>
+          <div class="oaf-field">
+            <label class="oaf-label" for="v5-to">Send to <span class="oaf-label__req">(required)</span></label>
+            <input class="oaf-input" id="v5-to" type="email" required value="team@acme.com">
+          </div>
+          <div class="oaf-field">
+            <label class="oaf-label" for="v5-when">When</label>
+            <span class="oaf-select-wrap"><select class="oaf-select" id="v5-when"><option>Every day at 8:00 AM</option><option selected>Every Monday at 9:00 AM</option><option>Only when I run it</option></select></span>
+          </div>
+          <div class="oaf-field">
+            <div class="oaf-field__top">
+              <label class="oaf-label" for="v5-acct">Send with</label>
+              <p class="oaf-hint" id="v5-acct-hint">An email account from Connections. Each email waits for a person first (Needs approval).</p>
+            </div>
+            <span class="oaf-select-wrap"><select class="oaf-select" id="v5-acct" aria-describedby="v5-acct-hint"><option selected>Acme mail</option><option>Connect another account…</option></select></span>
+          </div>
+          <div class="v5-actions">
+            <a class="oaf-btn oaf-btn--primary" href="templates.html?state=made"><span class="oaf-icon" data-icon="template" aria-hidden="true"></span>Create workflow</a>
+            <a class="oaf-btn oaf-btn--ghost" href="templates.html">Cancel</a>
+          </div>
+        </form>
+
+        <!-- ============ made: what was made, and the way in ============ -->
+        <section class="v5-form" aria-labelledby="v5-made-title" data-states="made" hidden data-live-scope>
+          <p class="oaf-sr-only" role="status" data-live></p>
+          <p class="oaf-inline-status" data-tone="success" data-announce="Weekly newsletter is ready as a draft"><span class="oaf-icon" data-icon="circle-check" aria-hidden="true"></span>Weekly newsletter is ready as a draft.</p>
+          <h2 class="oaf-h2" id="v5-made-title">What was made</h2>
+          <ul class="oaf-list" aria-label="What was made">
+            <li class="oaf-list__row">
+              <div class="oaf-list__main"><a class="oaf-list__title" href="workflow.html?state=draft">Weekly newsletter</a><p class="oaf-list__meta">Workflow · 4 steps · Every Monday at 9:00 AM, once published</p></div>
+              <div class="oaf-list__side"><span class="oaf-badge"><span class="oaf-icon" data-icon="dot-empty" aria-hidden="true"></span>Draft</span></div>
+            </li>
+            <li class="oaf-list__row">
+              <div class="oaf-list__main"><a class="oaf-list__title" href="agent-diagram.html">Newsletter writer</a><p class="oaf-list__meta">Agent · its “Summarize the week” step</p></div>
+              <div class="oaf-list__side"><span class="oaf-badge"><span class="oaf-icon" data-icon="dot-empty" aria-hidden="true"></span>Draft</span></div>
+            </li>
+          </ul>
+          <div class="v5-actions">
+            <a class="oaf-btn oaf-btn--primary" href="workflow.html?state=draft"><span class="oaf-icon" data-icon="workflow" aria-hidden="true"></span>Open the workflow</a>
+            <a class="oaf-btn oaf-btn--secondary" href="workflow.html">Publish and open</a>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div class="oaf-toast-region" role="status" aria-live="polite"></div>
+</body>
+</html>

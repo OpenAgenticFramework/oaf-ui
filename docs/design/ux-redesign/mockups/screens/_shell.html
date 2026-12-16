@@ -1,0 +1,152 @@
+<!doctype html>
+<!--
+  _shell.html — the template every screen starts from (copy it, do not link to it).
+  Keep: <head> block, .oaf-app[data-shell] > .oaf-shell-float + .oaf-sidebar (drawer) + .oaf-main > <main>, the page
+  header shape. There is no top bar: the page header is the top of the main content.
+  data-shell: expanded (default; the user may switch to rail, persisted) | rail (screen asks for the compact
+  drawer by default) | immersive (no drawer; diagram and canvas views; v1.13: replace .oaf-shell-float with the Menu
+  ribbon, button.oaf-shell-ribbon, COMPONENTS.md "Menu ribbon").
+  Replace: <title>, oaf-states meta, aria-current in the nav, the page header content, the SCREEN CONTENT block.
+  Rules: CONTRIBUTING-SCREENS.md.
+-->
+<html lang="en" data-theme="dark" data-state="default">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Daily news · OAF</title>
+  <meta name="oaf-states" content="default loading">
+  <link rel="stylesheet" href="../tokens/tokens.css">
+  <link rel="stylesheet" href="../components/components.css">
+  <script src="mock.js" defer></script>
+</head>
+<body>
+  <a class="oaf-skip-link" href="#main">Skip to content</a>
+
+  <div class="oaf-app" data-shell="expanded">
+    <!-- ===== Shell (CONTRIBUTING-SCREENS.md §1, COMPONENTS.md § App shell). No top bar. Identical on every screen;
+         only aria-current moves. .oaf-app[data-shell]: expanded (default) | rail | immersive. ===== -->
+    <div class="oaf-shell-float">
+      <button class="oaf-btn oaf-btn--secondary oaf-btn--icon" type="button" data-nav-toggle aria-expanded="false" aria-controls="oaf-drawer" aria-label="Open navigation">
+        <span class="oaf-icon oaf-icon--md" data-icon="menu" aria-hidden="true"></span>
+      </button>
+    </div>
+    <aside class="oaf-sidebar" id="oaf-drawer" aria-label="Main navigation">
+      <div class="oaf-sidebar__head">
+        <a class="oaf-brand" href="agents.html">
+          <span class="oaf-brand__mark" aria-hidden="true">O</span>
+          <span class="oaf-brand__text">OAF<span class="oaf-brand__instance">Acme</span></span>
+        </a>
+        <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-sidebar__toggle" type="button" data-shell-toggle aria-expanded="true" aria-controls="oaf-drawer" aria-label="Collapse navigation">
+          <span class="oaf-icon oaf-icon--md" data-icon="panel-left" aria-hidden="true"></span>
+        </button>
+        <button class="oaf-btn oaf-btn--ghost oaf-btn--icon oaf-sidebar__close" type="button" data-nav-close aria-label="Close navigation">
+          <span class="oaf-icon oaf-icon--md" data-icon="x" aria-hidden="true"></span>
+        </button>
+      </div>
+      <button class="oaf-search-trigger" type="button" aria-keyshortcuts="Meta+K Control+K">
+        <span class="oaf-icon" data-icon="search" aria-hidden="true"></span>
+        <span class="oaf-nav__text">Search</span>
+        <kbd class="oaf-kbd">⌘K</kbd>
+      </button>
+      <!-- "New agent": opens the create modal (builder-steps round); new-agent.html stays its URL -->
+      <a class="oaf-nav__item" href="new-agent.html"><span class="oaf-icon oaf-icon--md" data-icon="plus" aria-hidden="true"></span><span class="oaf-nav__text">New agent</span></a>
+      <nav class="oaf-nav" aria-label="Sections">
+        <a class="oaf-nav__item" href="#"><span class="oaf-icon oaf-icon--md" data-icon="home" aria-hidden="true"></span><span class="oaf-nav__text">Home</span></a>
+        <a class="oaf-nav__item" href="#"><span class="oaf-icon oaf-icon--md" data-icon="hand" aria-hidden="true"></span><span class="oaf-nav__text">Needs you</span><span class="oaf-nav__count">2<span class="oaf-sr-only"> pending</span></span></a>
+        <a class="oaf-nav__item" href="agents.html" aria-current="page"><span class="oaf-icon oaf-icon--md" data-icon="agent" aria-hidden="true"></span><span class="oaf-nav__text">Agents</span></a>
+        <a class="oaf-nav__item" href="#"><span class="oaf-icon oaf-icon--md" data-icon="runs" aria-hidden="true"></span><span class="oaf-nav__text">Runs</span></a>
+        <a class="oaf-nav__item" href="#"><span class="oaf-icon oaf-icon--md" data-icon="connections" aria-hidden="true"></span><span class="oaf-nav__text">Connections</span></a>
+      </nav>
+      <div class="oaf-sidebar__footer">
+        <a class="oaf-nav__item" href="#"><span class="oaf-icon oaf-icon--md" data-icon="help" aria-hidden="true"></span><span class="oaf-nav__text">Help</span></a>
+        <a class="oaf-nav__item" href="#"><span class="oaf-icon oaf-icon--md" data-icon="settings" aria-hidden="true"></span><span class="oaf-nav__text">Settings</span></a>
+        <span class="oaf-menu-anchor">
+          <button class="oaf-nav__item oaf-nav__item--user" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="oaf-user-menu">
+            <span class="oaf-avatar" aria-hidden="true">AP</span><span class="oaf-nav__text">Ana Pérez<span class="oaf-sr-only">, your account</span></span>
+            <span class="oaf-icon" data-icon="more" aria-hidden="true"></span>
+          </button>
+          <div class="oaf-menu oaf-menu--up" id="oaf-user-menu" role="menu" aria-label="Your account" hidden>
+            <button class="oaf-menu__item" role="menuitemcheckbox" aria-checked="true" type="button" data-theme-toggle><span class="oaf-icon" data-icon="moon" aria-hidden="true"></span>Dark theme<span class="oaf-menu__hint" aria-hidden="true">Yes</span></button>
+            <button class="oaf-menu__item" role="menuitemcheckbox" aria-checked="false" type="button" data-level-toggle><span class="oaf-icon" data-icon="code" aria-hidden="true"></span>Technical details<span class="oaf-menu__hint" aria-hidden="true">No</span></button>
+            <a class="oaf-menu__item" role="menuitem" href="#"><span class="oaf-icon" data-icon="user" aria-hidden="true"></span>Profile</a>
+            <hr class="oaf-menu__sep">
+            <button class="oaf-menu__item" role="menuitem" type="button"><span class="oaf-icon" data-icon="log-out" aria-hidden="true"></span>Sign out</button>
+          </div>
+        </span>
+      </div>
+    </aside>
+
+    <div class="oaf-main">
+      <main id="main" class="oaf-page oaf-page--content" tabindex="-1">
+        <!-- ===== Page header template (COMPONENTS.md § Page header) =====
+             back link (only on detail pages) · __row: __title (h1 + status badge, one meta line) · __actions
+             (status text, secondary, the one primary) · __more (⋯) · tabs.
+             Page layout: oaf-page--form | --content (default) | --split; all share the same left edge.
+             One primary action at most; destructive actions live in the ⋯ menu, separated, in danger tone. -->
+        <header class="oaf-page-header">
+          <a class="oaf-page-header__back" href="agents.html">
+            <span class="oaf-icon" data-icon="arrow-left" aria-hidden="true"></span>Agents
+          </a>
+          <div class="oaf-page-header__row">
+            <div class="oaf-page-header__title">
+              <div class="oaf-page-header__heading">
+                <h1 class="oaf-h1">Daily news</h1>
+                <span class="oaf-badge" data-tone="success"><span class="oaf-icon" data-icon="dot" aria-hidden="true"></span>Published v3</span>
+              </div>
+              <p class="oaf-page-header__meta">
+                <span>Acme</span>
+                <span>gpt-x</span>
+                <span>No memory</span>
+                <span>Updated 2 h ago</span>
+              </p>
+            </div>
+            <div class="oaf-page-header__more">
+              <span class="oaf-menu-anchor">
+                <button class="oaf-btn oaf-btn--secondary oaf-btn--icon" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="agent-menu" aria-label="More actions for Daily news">
+                  <span class="oaf-icon" data-icon="more" aria-hidden="true"></span>
+                </button>
+                <div class="oaf-menu" id="agent-menu" role="menu" aria-label="More actions" hidden>
+                  <button class="oaf-menu__item" role="menuitem" type="button"><span class="oaf-icon" data-icon="info" aria-hidden="true"></span>Explain</button>
+                  <button class="oaf-menu__item" role="menuitem" type="button"><span class="oaf-icon" data-icon="assistant" aria-hidden="true"></span>Change with the assistant</button>
+                  <button class="oaf-menu__item" role="menuitem" type="button"><span class="oaf-icon" data-icon="copy" aria-hidden="true"></span>Copy</button>
+                  <button class="oaf-menu__item" role="menuitem" type="button"><span class="oaf-icon" data-icon="ban" aria-hidden="true"></span>Unpublish</button>
+                  <hr class="oaf-menu__sep">
+                  <button class="oaf-menu__item oaf-menu__item--danger" role="menuitem" type="button"><span class="oaf-icon" data-icon="trash" aria-hidden="true"></span>Delete</button>
+                </div>
+              </span>
+            </div>
+          </div>
+          <nav class="oaf-tabs" aria-label="Agent sections">
+            <a class="oaf-tab" href="agent-use.html" aria-current="page">Use</a>
+            <a class="oaf-tab" href="agent-edit.html">Edit</a>
+            <a class="oaf-tab" href="#">Runs</a>
+            <a class="oaf-tab" href="#">Versions</a>
+          </nav>
+        </header>
+
+        <!-- ===== SCREEN CONTENT ===== -->
+        <section aria-labelledby="slot-title" data-states="default">
+          <div class="oaf-empty">
+            <span class="oaf-icon oaf-icon--md" data-icon="template" aria-hidden="true"></span>
+            <h2 class="oaf-h2" id="slot-title">Screen content</h2>
+            <p class="oaf-empty__text">Replace this block. Use only components from components.css and semantic tokens.</p>
+          </div>
+        </section>
+
+        <!-- Loading state of the same slot: skeleton shaped like the content, container aria-busy -->
+        <section aria-busy="true" aria-label="Loading" data-states="loading" hidden>
+          <div class="oaf-stack" data-gap="sm">
+            <span class="oaf-skeleton oaf-skeleton--title"></span>
+            <span class="oaf-skeleton" data-w="2/3"></span>
+            <span class="oaf-skeleton" data-w="1/2"></span>
+            <span class="oaf-skeleton oaf-skeleton--block"></span>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Toasts: one region per page, mounted empty, polite -->
+  <div class="oaf-toast-region" role="status" aria-live="polite"></div>
+</body>
+</html>

@@ -1,0 +1,166 @@
+<!doctype html>
+<!-- C2 · New agent: a MODAL over the page it was opened from (phase 2b, builder-steps round; proposal §3.1–3.2).
+     Opened from "New agent" in the drawer (every screen) and in the agents list header. In the mockup this URL is
+     the modal state: agents.html is drawn behind it (iframe[data-mock-backdrop], inert, theme-synced); closing (×,
+     Cancel, Esc, the scrim) returns to agents.html. In the product the modal opens in place over any page.
+     Three fields, nothing else: Name (required) · Short description (optional; the assistant starts from it) ·
+     How to start: With the assistant (→ builder) · Blank (→ the agent's empty diagram) · From a template
+     (→ the agent's diagram). Model = Acme's default, one caption; changed later on the diagram. Copy lives in each
+     agent's ⋯ (Copy). The option, the template list and the one primary follow the checked radio (CSS :has),
+     so the modal works without script; states only set the starting point.
+     States: default (empty) · filled · blank · template · creating · error (name missing on submit) · no-model.
+     Retired: new-agent-blank.html redirects here (?state=blank, error, creating, no-model). -->
+<html lang="en" data-theme="dark" data-state="default">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>New agent · Agents · OAF</title>
+  <meta name="oaf-states" content="default filled blank template creating error no-model">
+  <link rel="stylesheet" href="../tokens/tokens.css">
+  <link rel="stylesheet" href="../components/components.css">
+  <script src="mock.js" defer></script>
+  <style>
+    /* layout only */
+    .c2-backdrop { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
+    .c2-starts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--oaf-space-stack-sm); }
+    .c2-starts > .oaf-choice { flex-direction: column; }
+    .c2-tpls-set { display: none; }
+    .c2-tpls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--oaf-space-stack-sm); }
+    .c2-reason { margin-inline-end: auto; }
+    /* the checked "How to start" option decides the template list and the one primary */
+    .c2-sheet:has(#c2-s-tpl:checked) .c2-tpls-set { display: block; }
+    .c2-sheet:has(#c2-s-tpl:checked) .c2-model-note { display: none; }
+    .c2-go { display: none; }
+    .c2-sheet:has(#c2-s-ai:checked) .c2-go--ai,
+    .c2-sheet:has(#c2-s-blank:checked) .c2-go--blank,
+    .c2-sheet:has(#c2-s-tpl:checked) .c2-go--tpl { display: inline-flex; }
+    @media (max-width: 599px) {
+      .c2-starts, .c2-tpls { grid-template-columns: minmax(0, 1fr); }
+      .c2-starts > .oaf-choice { flex-direction: row; }
+      .c2-reason { margin-inline-end: 0; }
+      .c2-sheet:has(#c2-s-ai:checked) .c2-go--ai,
+      .c2-sheet:has(#c2-s-blank:checked) .c2-go--blank,
+      .c2-sheet:has(#c2-s-tpl:checked) .c2-go--tpl { display: flex; }
+    }
+  </style>
+</head>
+<body>
+  <!-- The page behind the modal (mockup device): the agents list, inert and out of the accessibility tree. -->
+  <iframe class="c2-backdrop" src="agents.html?chrome=0" title="Agents" data-mock-backdrop inert></iframe>
+
+  <!-- ===================== The modal ===================== -->
+  <div class="oaf-scrim"></div>
+  <div class="oaf-sheet c2-sheet" id="c2-sheet" role="dialog" aria-modal="true" aria-labelledby="c2-title" tabindex="-1" data-close-href="agents.html">
+    <div class="oaf-sheet__header">
+      <h1 class="oaf-h2" id="c2-title">New agent</h1>
+      <a class="oaf-btn oaf-btn--ghost oaf-btn--icon" href="agents.html" data-dialog-close aria-label="Close" aria-keyshortcuts="Escape"><span class="oaf-icon" data-icon="x" aria-hidden="true"></span></a>
+    </div>
+
+    <form class="oaf-sheet__body" id="c2-form" aria-labelledby="c2-title" novalidate data-live-scope>
+      <p class="oaf-sr-only" role="status" data-live></p>
+
+      <!-- no-model: one banner; the assistant needs a model, so only blank and template remain -->
+      <div class="oaf-banner" role="status" data-states="no-model" hidden>
+        <span class="oaf-icon" data-icon="model" aria-hidden="true"></span>
+        <div class="oaf-banner__body">
+          <p class="oaf-banner__title">No model is available in Acme</p>
+          <p>You can create the draft now; trying it needs a model. <a class="oaf-link" href="first-use.html">Connect a provider</a></p>
+        </div>
+      </div>
+
+      <!-- Name -->
+      <div class="oaf-field" data-states="default">
+        <label class="oaf-label" for="c2-name">Name <span class="oaf-label__req">(required)</span></label>
+        <input class="oaf-input" id="c2-name" required placeholder="E.g. Daily news" autofocus>
+      </div>
+      <div class="oaf-field" data-states="filled blank template creating no-model" hidden>
+        <label class="oaf-label" for="c2-name-f">Name <span class="oaf-label__req">(required)</span></label>
+        <input class="oaf-input" id="c2-name-f" required value="Daily news" autofocus>
+      </div>
+      <div class="oaf-field" data-states="error" hidden>
+        <label class="oaf-label" for="c2-name-e">Name <span class="oaf-label__req">(required)</span></label>
+        <input class="oaf-input" id="c2-name-e" required aria-invalid="true" aria-describedby="c2-name-e-err" placeholder="E.g. Daily news" autofocus>
+        <p class="oaf-field-error" id="c2-name-e-err" data-announce="The agent name is missing"><span class="oaf-icon" data-icon="alert-circle" aria-hidden="true"></span>Write a name. You will see it in the list and in every conversation.</p>
+      </div>
+
+      <!-- Short description -->
+      <div class="oaf-field">
+        <div class="oaf-field__top">
+          <label class="oaf-label" for="c2-desc">Short description <span class="oaf-label__opt">(optional)</span></label>
+          <p class="oaf-hint" id="c2-desc-hint">What it does, in one sentence. The assistant starts from here.</p>
+        </div>
+        <input class="oaf-input" id="c2-desc" aria-describedby="c2-desc-hint" placeholder="E.g. Summarizes the tech news every morning" data-states="default error" >
+        <input class="oaf-input" id="c2-desc-f" aria-label="Short description" aria-describedby="c2-desc-hint" value="Summarizes the tech news every morning" data-states="filled blank template creating no-model" hidden>
+      </div>
+
+      <!-- How to start -->
+      <fieldset class="oaf-fieldset">
+        <legend class="oaf-label">How to start</legend>
+        <div class="c2-starts">
+          <label class="oaf-choice" data-states="-no-model"><input class="oaf-choice__input" type="radio" name="c2-start" id="c2-s-ai" checked data-checked-states="default filled creating error">
+            <span class="oaf-choice__body"><span class="oaf-choice__title">With the assistant</span><span class="oaf-choice__desc">Builds it with you from the description.</span></span>
+          </label>
+          <label class="oaf-choice" data-states="no-model" hidden><input class="oaf-choice__input" type="radio" name="c2-start-x" disabled aria-describedby="c2-ai-why">
+            <span class="oaf-choice__body"><span class="oaf-choice__title">With the assistant</span><span class="oaf-choice__desc" id="c2-ai-why">Needs a model.</span></span>
+          </label>
+          <label class="oaf-choice"><input class="oaf-choice__input" type="radio" name="c2-start" id="c2-s-blank" data-checked-states="blank no-model">
+            <span class="oaf-choice__body"><span class="oaf-choice__title">Blank</span><span class="oaf-choice__desc">Opens the empty diagram and you add the parts.</span></span>
+          </label>
+          <label class="oaf-choice"><input class="oaf-choice__input" type="radio" name="c2-start" id="c2-s-tpl" data-checked-states="template">
+            <span class="oaf-choice__body"><span class="oaf-choice__title">From a template</span><span class="oaf-choice__desc">Starts from an example agent.</span></span>
+          </label>
+        </div>
+      </fieldset>
+
+      <!-- template list: only while "From a template" is checked -->
+      <fieldset class="oaf-fieldset c2-tpls-set">
+        <legend class="oaf-sr-only">Template</legend>
+        <div class="c2-tpls">
+          <label class="oaf-choice"><input class="oaf-choice__input" type="radio" name="c2-tpl" checked>
+            <span class="oaf-choice__body"><span class="oaf-choice__title">News summary</span><span class="oaf-choice__desc">Searches the web and sums up the day.</span></span>
+          </label>
+          <label class="oaf-choice"><input class="oaf-choice__input" type="radio" name="c2-tpl">
+            <span class="oaf-choice__body"><span class="oaf-choice__title">Email replies</span><span class="oaf-choice__desc">Drafts replies for review.</span></span>
+          </label>
+          <label class="oaf-choice"><input class="oaf-choice__input" type="radio" name="c2-tpl">
+            <span class="oaf-choice__body"><span class="oaf-choice__title">Questions about documents</span><span class="oaf-choice__desc">Answers from your files.</span></span>
+          </label>
+          <label class="oaf-choice"><input class="oaf-choice__input" type="radio" name="c2-tpl">
+            <span class="oaf-choice__body"><span class="oaf-choice__title">Ticket triage</span><span class="oaf-choice__desc">Tags and prioritizes.</span></span>
+          </label>
+        </div>
+      </fieldset>
+
+      <p class="oaf-hint c2-model-note" data-states="-no-model">Uses Acme’s default model (gpt-x). You can change it later on the diagram.</p>
+      <span class="oaf-inline-status" data-tone="busy" data-states="creating" data-announce="Creating Daily news" hidden><span class="oaf-icon" data-icon="loader" aria-hidden="true"></span>Creating the draft…</span>
+    </form>
+
+    <!-- footer: Cancel + the one primary (the checked option picks which) -->
+    <div class="oaf-sheet__footer" data-states="default" >
+      <p class="oaf-disabled-reason c2-reason" id="c2-why"><span class="oaf-icon" data-icon="info" aria-hidden="true"></span>Write a name to create it.</p>
+      <a class="oaf-btn oaf-btn--ghost" href="agents.html" data-dialog-close>Cancel</a>
+      <button class="oaf-btn oaf-btn--primary c2-go c2-go--ai" type="submit" form="c2-form" aria-disabled="true" aria-describedby="c2-why"><span class="oaf-icon" data-icon="assistant" aria-hidden="true"></span>Build with the assistant</button>
+      <button class="oaf-btn oaf-btn--primary c2-go c2-go--blank" type="submit" form="c2-form" aria-disabled="true" aria-describedby="c2-why"><span class="oaf-icon" data-icon="diagram" aria-hidden="true"></span>Create agent</button>
+      <button class="oaf-btn oaf-btn--primary c2-go c2-go--tpl" type="submit" form="c2-form" aria-disabled="true" aria-describedby="c2-why"><span class="oaf-icon" data-icon="template" aria-hidden="true"></span>Create from template</button>
+    </div>
+    <div class="oaf-sheet__footer" data-states="filled blank template error" hidden>
+      <a class="oaf-btn oaf-btn--ghost" href="agents.html" data-dialog-close>Cancel</a>
+      <a class="oaf-btn oaf-btn--primary c2-go c2-go--ai" href="builder.html?demo=diagram" aria-keyshortcuts="Meta+Enter Control+Enter"><span class="oaf-icon" data-icon="assistant" aria-hidden="true"></span>Build with the assistant <span class="oaf-btn__kbd">⌘⏎</span></a>
+      <a class="oaf-btn oaf-btn--primary c2-go c2-go--blank" href="agent-diagram.html?state=empty" aria-keyshortcuts="Meta+Enter Control+Enter"><span class="oaf-icon" data-icon="diagram" aria-hidden="true"></span>Create agent <span class="oaf-btn__kbd">⌘⏎</span></a>
+      <a class="oaf-btn oaf-btn--primary c2-go c2-go--tpl" href="agent-diagram.html" aria-keyshortcuts="Meta+Enter Control+Enter"><span class="oaf-icon" data-icon="template" aria-hidden="true"></span>Create from template <span class="oaf-btn__kbd">⌘⏎</span></a>
+    </div>
+    <div class="oaf-sheet__footer" data-states="creating" hidden>
+      <a class="oaf-btn oaf-btn--ghost" href="agents.html" data-dialog-close>Cancel</a>
+      <button class="oaf-btn oaf-btn--primary" type="button" aria-busy="true"><span class="oaf-icon" data-icon="assistant" aria-hidden="true"></span>Creating…</button>
+    </div>
+    <div class="oaf-sheet__footer" data-states="no-model" hidden>
+      <p class="oaf-hint c2-reason" id="c2-try-why">It can’t be tried until there is a model.</p>
+      <a class="oaf-btn oaf-btn--ghost" href="agents.html" data-dialog-close>Cancel</a>
+      <a class="oaf-btn oaf-btn--primary c2-go c2-go--blank" href="agent-diagram.html?state=empty" aria-describedby="c2-try-why"><span class="oaf-icon" data-icon="file" aria-hidden="true"></span>Create draft</a>
+      <a class="oaf-btn oaf-btn--primary c2-go c2-go--tpl" href="agent-diagram.html" aria-describedby="c2-try-why"><span class="oaf-icon" data-icon="template" aria-hidden="true"></span>Create draft</a>
+    </div>
+  </div>
+
+  <div class="oaf-toast-region" role="status" aria-live="polite"></div>
+</body>
+</html>
