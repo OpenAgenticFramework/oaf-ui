@@ -2,7 +2,7 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * The workflow run's timeline, under the canvas, as a list (oaf-ui#26): every event in stream order, and
+ * The workflow run's timeline, in the run page's Details (oaf-ui#26, oaf-ui#116): every event in stream order, and
  * for a step event the node it belongs to, as a button that opens that node's panel. It is the second
  * way to follow a run — in time rather than in space — and a keyboard path to every node that ran.
  * Each row carries the same detail the plain timeline does (`eventDetail`): a log line's text, the
@@ -12,7 +12,7 @@ import { useTranslation } from "react-i18next";
 import type { RunEvent } from "../../api/runs";
 import { Button } from "../../ds/components/button";
 import { useT } from "../../i18n";
-import { eventDetail, eventKey } from "./events";
+import { detailText, eventDetail, eventKey } from "./events";
 import type { WorkflowRunModel } from "./workflowRun";
 
 function nodeOf(event: RunEvent, model: WorkflowRunModel): string | null {
@@ -27,18 +27,17 @@ export function RunTimeline({ events, model, onOpenNode }: { events: readonly Ru
   const { i18n } = useTranslation();
   const time = new Intl.DateTimeFormat(i18n.language, { timeStyle: "medium" });
   return (
-    <section className="grid gap-2 rounded-lg border border-border bg-surface p-4">
-      <h2 className="text-base font-semibold text-fg">{t("runs.run.timeline")}</h2>
+    <div className="grid gap-2">
       {events.length === 0 ? (
         <p className="text-sm text-fg-muted">{t("runs.run.waiting_for_events")}</p>
       ) : (
-        <ol aria-label={t("runs.run.timeline")} data-testid="workflow-timeline" className="grid gap-1.5">
+        <ol aria-label={t("run_page.details.timeline")} data-testid="workflow-timeline" className="grid gap-1.5">
           {events.map((event) => {
             const key = eventKey(event.type);
             const node = nodeOf(event, model);
             const detail = eventDetail(event);
             return (
-              <li key={event.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-border pb-1.5 last:border-0 last:pb-0">
+              <li key={event.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-border pb-1.5 wrap-anywhere last:border-0 last:pb-0">
                 <time dateTime={event.time} className="font-mono text-xs text-fg-muted">
                   {time.format(new Date(event.time))}
                 </time>
@@ -50,8 +49,10 @@ export function RunTimeline({ events, model, onOpenNode }: { events: readonly Ru
                 )}
                 {/* A log line, or the reason a box stopped, as it came; a code through the catalogue. */}
                 {detail && (
-                  <span data-testid="timeline-detail" className="text-sm break-all whitespace-pre-wrap text-fg-muted">
-                    {detail.kind === "code" && i18n.exists(`errors.${detail.value}`) ? t(`errors.${detail.value}`) : detail.value}
+                  // A log line breaks anywhere (a path, a hash); a code in words breaks between words only
+                  // (oaf-ui#144: "run agai|n" at 390).
+                  <span data-testid="timeline-detail" className={`text-sm whitespace-pre-wrap text-fg-muted ${detail.kind === "text" ? "break-all" : "wrap-break-word"}`}>
+                    {detailText(detail, t, (key) => i18n.exists(key))}
                   </span>
                 )}
               </li>
@@ -59,6 +60,6 @@ export function RunTimeline({ events, model, onOpenNode }: { events: readonly Ru
           })}
         </ol>
       )}
-    </section>
+    </div>
   );
 }

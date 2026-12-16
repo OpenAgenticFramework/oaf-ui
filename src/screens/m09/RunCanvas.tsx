@@ -6,14 +6,19 @@
  * its state, read-only. One click on a node opens its panel; the list view (the canvas outline, in run
  * mode) is the keyboard and screen-reader path to the same panels (ADR 0008 point 5).
  *
+ * Drawn at a size a person can read (oaf-ui#145, A10; `runLayout.ts`): the stage's width is measured,
+ * the steps are drawn in as many bands as that width needs at a readable zoom, and the stage is as tall
+ * as the bands. The list view keeps the graph as it is.
+ *
  * The canvas redraws only the nodes whose state changed (`Canvas`' node cache), so a run that sends
  * tens of events a second over hundreds of nodes keeps its frame time (`measurements/canvas-large-graph.md`).
  */
-import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Canvas, CanvasOutline, DefaultNodeContent, type CanvasNodeContentProps, type CanvasTarget, type NodeKind, type WorkflowGraph } from "../../ds/canvas";
 import { StatusBadge, type RunNodeState } from "../../ds/patterns/StatusBadge";
 import { Button } from "../../ds/components/button";
 import { useT } from "../../i18n";
+import { bandedGraph, columnsFor, stageHeightFor } from "./runLayout";
 
 type Progress = Readonly<Record<string, { done: number; total: number }>>;
 
@@ -74,6 +79,9 @@ function RunNodeContent(props: CanvasNodeContentProps) {
   );
 }
 
+/** The stage's height before its width is known, and where nothing is laid out. */
+const DEFAULT_STAGE = 480;
+
 export function RunCanvas(props: {
   graph: WorkflowGraph;
   kinds: readonly NodeKind[];
@@ -96,6 +104,31 @@ export function RunCanvas(props: {
     if (target.type === "node") onOpenNode(target.id);
   }, [onOpenNode]);
   const shared = { graph: props.graph, kinds: props.kinds, mode: "run" as const, states: props.states, onOpen, label: props.label, nodeComponent: RunNodeContent };
+  // The stage's width, read before the first paint and again when it changes; 0 where nothing is laid
+  // out (a test's document), which draws the graph as it is.
+  const stage = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const el = stage.current;
+    if (!el) return;
+    setWidth(el.clientWidth);
+    if (typeof ResizeObserver === "undefined") return;
+    // A new width changes the stage's height, which this observer sees too: the state is set on the
+    // next frame, and only for a new width, so the observer never loops on its own change.
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => setWidth((w) => (w === el.clientWidth ? w : el.clientWidth)));
+    });
+    observer.observe(el);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [view]);
+  const perBand = width ? columnsFor(width) : Infinity;
+  const drawn = useMemo(() => (Number.isFinite(perBand) ? bandedGraph(props.graph, perBand) : props.graph), [props.graph, perBand]);
+  const height = width ? stageHeightFor(drawn, width) : DEFAULT_STAGE;
   return (
     <ProgressContext.Provider value={store}>
     <OverContext.Provider value={props.over ?? false}>
@@ -109,8 +142,10 @@ export function RunCanvas(props: {
         </Button>
       </div>
       {view === "drawing" ? (
-        <div className="h-[480px]" data-testid="run-canvas">
-          <Canvas {...shared} />
+        <div ref={stage} style={{ height }} data-testid="run-canvas" data-bands={Number.isFinite(perBand) && drawn !== props.graph ? "" : undefined}>
+          {/* Never fitted smaller than a step can be read at (oaf-ui#142, A10): a run too wide for the stage
+              is drawn in bands (oaf-ui#145, A10). A new band count draws afresh, so the fit is redone. */}
+          {width !== null && <Canvas key={String(perBand)} {...shared} graph={drawn} readableZoom />}
         </div>
       ) : (
         <CanvasOutline {...shared} />

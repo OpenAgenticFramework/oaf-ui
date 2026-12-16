@@ -9,6 +9,10 @@
 import { useT } from "../../i18n";
 import type { Agent } from "./agents";
 import { mcpToolName } from "./mcpToolName";
+import { addCatalogue } from "../../i18n/lazy";
+import agentTriggersWords from "../../i18n/lazy/agentTriggers.json";
+
+addCatalogue(agentTriggersWords);
 
 export function McpNameRow({ agent, mcpServer }: { agent: Pick<Agent, "id" | "name">; mcpServer: string | null }) {
   const t = useT();

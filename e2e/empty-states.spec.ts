@@ -26,7 +26,7 @@ const HARNESS = "/ds-gallery.html";
 /** Every area whose screens are still to come, with the words its empty state teaches. */
 const AREAS = [
   { id: "workflows", path: "/workflows", title: "No workflows yet", body: "Workflows connect agents and tools into steps that run on their own." },
-  { id: "runs", path: "/runs", title: "No runs yet", body: "Every run of an agent or a workflow is listed here." },
+  { id: "runs", path: "/runs", title: "No runs yet", body: "Every run of an agent or a workflow is listed here: from Chat, a schedule, a webhook or the API." },
 ] as const;
 
 const HELP_BASE = "https://github.com/OpenAgenticFramework/OpenAgenticFramework/blob/main/docs/help";
@@ -55,9 +55,9 @@ test("empty_states_teach_before_modules_exist", async ({ page }) => {
 
 test("the assistant offer takes the person to Home, where the assistant lives", async ({ page }) => {
   // `at=` rather than `path=`: `path=` pins the harness to one screen, so a navigation would change
-  // the address and leave the same page drawn — and this is a test about the navigation. Workflows
-  // rather than Agents, which has had a screen behind it since S8.
-  await page.goto(`${HARNESS}?screens&at=${encodeURIComponent("/workflows")}`);
+  // the address and leave the same page drawn — and this is a test about the navigation. Runs rather
+  // than Agents or Workflows, whose offer opens their New modal on the assistant (C4a, oaf-ui#121).
+  await page.goto(`${HARNESS}?screens&at=${encodeURIComponent("/runs")}`);
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
   await page.locator("#main").getByRole("button", { name: "Ask the assistant" }).click();
   expect(new URL(page.url()).pathname).toBe("/");

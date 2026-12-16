@@ -6,12 +6,16 @@
  * FakeApi. The browser checks (e2e/ds.spec.ts) run axe, keyboard walks and viewports against it. It is
  * not part of the build (ds-gallery.html is not a build input), so its sample text is not translated.
  */
-import { CircleAlert, CircleCheck, CircleDashed } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleDashed, FilePen, Pause, PencilLine } from "lucide-react";
 import { useState } from "react";
 import { uiError } from "../api/errors";
+import { Canvas, type WorkflowGraph } from "../ds/canvas";
+import { CATALOGUE_V1, sampleDraft } from "../ds/canvas/fixtures";
 import { RUN_NODE_STATES } from "../ds/contrast";
 import {
   Button,
+  ChoiceCard,
+  CreateDialog,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -28,6 +32,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  Segmented,
   Select,
   SelectContent,
   SelectItem,
@@ -48,7 +53,20 @@ import {
   Tooltip,
   useToast,
 } from "../ds/components";
-import { ApiErrorMessage, Badge, DetailOnDemand, EditLockBanner, EmptyState, StatusBadge } from "../ds/patterns";
+import { ActivityList, ApiErrorBanner, ApiErrorMessage, Badge, Banner, Disclosure, DetailOnDemand, EditLockBanner, EmptyState, LockLine, Markdown, SectionLinks, StatusBadge } from "../ds/patterns";
+
+import { SAMPLE_ANSWER } from "./sampleAnswer";
+
+/** Three edges, one per look: passed (done colour), feeding a working step (accent, faster), not reached yet. */
+const FLOW_GRAPH: WorkflowGraph = (() => {
+  const g = sampleDraft();
+  const keep = new Set(["webhook", "triage", "urgent", "reply"]);
+  return {
+    nodes: g.nodes.filter((n) => keep.has(n.id)).map((n) => (n.id === "reply" ? { ...n, position: { x: 840, y: 0 } } : n)),
+    edges: g.edges.filter((e) => keep.has(e.from_node) && keep.has(e.to_node) && e.from_port !== "true"),
+  };
+})();
+const FLOW_STATES = { webhook: "done", triage: "done", urgent: "running" } as const;
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -63,6 +81,9 @@ export function Gallery() {
   const toast = useToast();
   const [fruit, setFruit] = useState("apple");
   const [menuChoice, setMenuChoice] = useState("none");
+  const [target, setTarget] = useState<"published" | "draft">("published");
+  const [way, setWay] = useState("assistant");
+  const [creating, setCreating] = useState(false);
   return (
     <div className="grid max-w-4xl gap-6">
       <h1 className="text-2xl font-semibold">Design system</h1>
@@ -89,9 +110,116 @@ export function Gallery() {
           <Badge tone="ok" icon={CircleCheck}>
             Key works
           </Badge>
+          <Badge tone="warning" icon={Pause} title="Its triggers start nothing until started again">
+            Paused
+          </Badge>
           <Badge tone="danger" icon={CircleAlert}>
             Key refused
           </Badge>
+          <Badge tone="warning" icon={PencilLine}>
+            Unpublished changes
+          </Badge>
+        </div>
+      </Section>
+      <Section title="Diagram edges">
+        <p className="text-sm text-fg-muted">
+          Every edge always flows from its source to its target, with an arrowhead at the target. In a run: passed (done colour), feeding a working step
+          (accent, faster), not reached (calm). Reduced motion: still lines, the arrowheads keep the direction.
+        </p>
+        <div className="h-96" data-testid="diagram-edges">
+          <Canvas graph={FLOW_GRAPH} kinds={CATALOGUE_V1} mode="run" states={FLOW_STATES} label="Diagram edges sample" />
+        </div>
+      </Section>
+      <Section title="Banner">
+        <div className="grid gap-stack-md" data-testid="banners">
+          <Banner
+            tone="danger"
+            urgent
+            title="The model provider could not be reached."
+            actions={
+              <>
+                <Button size="sm" variant="secondary">
+                  Copy report
+                </Button>
+                <Button size="sm" variant="ghost">
+                  Explain
+                </Button>
+              </>
+            }
+            technical={
+              <>
+                <p>Check the egress list: providers on private or IPv6 addresses need an entry for the key test and the provider.</p>
+                <pre className="m-0 overflow-x-auto rounded-md border border-border bg-inset px-inset-md py-inset-sm font-mono text-caption">
+                  {"code     provider.unreachable\nrun      run_01HZX4\ncause    connect ECONNREFUSED fd00:12::7:443"}
+                </pre>
+              </>
+            }
+          >
+            <p>This is usually temporary: try again with the same input. If it keeps failing, tell whoever runs OAF and attach the report.</p>
+          </Banner>
+          <ApiErrorBanner
+            error={{ error: { code: "auth.forbidden", message: "x", message_key: "errors.auth.forbidden", details: {}, request_id: "req_1" } }}
+            actions={<Button size="sm">Try again</Button>}
+          />
+          <Banner tone="warning" urgent title="Someone else took over editing.">
+            <p>Your last change was not saved. Copy it before you reload.</p>
+          </Banner>
+          <Banner title="You are offline.">
+            <p>Changes are kept on this device and saved when you are back.</p>
+          </Banner>
+          <Banner tone="success" title="Published v4.">
+            <p>New conversations use it now.</p>
+          </Banner>
+        </div>
+      </Section>
+      <Section title="Disclosure">
+        <div className="grid" data-testid="disclosures">
+          <Disclosure summary="More options">
+            <p>Shown when opened. Closed by default.</p>
+          </Disclosure>
+          <Disclosure technical summary="Technical details">
+            <pre className="m-0 overflow-x-auto rounded-md border border-border bg-inset px-inset-md py-inset-sm font-mono text-caption">{"code  provider.unreachable\nrun   run_01HZX4"}</pre>
+          </Disclosure>
+          <Disclosure bare summary="Change log (bare: no rule above)">
+            <p>Added a tool. Changed the instructions.</p>
+          </Disclosure>
+        </div>
+      </Section>
+      <Section title="Activity list">
+        <ActivityList
+          aria-label="What the run did"
+          data-testid="activity"
+          items={[
+            { id: "start", state: "done", label: "Starting", time: "10:32:01", dateTime: "2026-12-12T10:32:01Z" },
+            { id: "think", state: "done", label: "Thinking", time: "1.2 s" },
+            { id: "tool", state: "current", label: "Using files.list" },
+            { id: "answer", state: "pending", label: "Answer" },
+          ]}
+        />
+        <ActivityList
+          inline
+          aria-label="What the failed run did"
+          items={[
+            { id: "start", state: "done", label: "Starting" },
+            { id: "think", state: "failed", label: "Could not reach the model" },
+          ]}
+        />
+      </Section>
+      <Section title="Segmented">
+        <Segmented
+          label="Send to"
+          data-testid="segmented"
+          value={target}
+          onValueChange={setTarget}
+          options={[
+            { value: "published", label: "Published v3", icon: CircleCheck },
+            { value: "draft", label: "Draft", icon: FilePen },
+          ]}
+        />
+      </Section>
+      <Section title="Lock line (panel head, row 2)">
+        <div className="flex flex-wrap items-center gap-2" data-testid="lock-line">
+          <LockLine message="Luis Romero is editing" takeOver={{ label: "Take over", onClick: () => toast({ title: "Taken over" }) }} />
         </div>
       </Section>
       <Section title="Form">
@@ -120,6 +248,52 @@ export function Gallery() {
             )}
           </Field>
         </Form>
+      </Section>
+      <Section title="Choice cards and the create modal">
+        <fieldset className="grid gap-2">
+          <legend className="mb-1.5 text-sm font-medium text-fg">How to start</legend>
+          <div className="grid gap-2 sm:grid-cols-3" data-testid="choice-cards">
+            <ChoiceCard name="gallery-way" checked={way === "assistant"} title="With the assistant" description="Describe it; the assistant builds it." onChange={() => setWay("assistant")} />
+            <ChoiceCard name="gallery-way" checked={way === "blank"} title="Blank" description="An empty diagram to fill in." onChange={() => setWay("blank")} />
+            <ChoiceCard name="gallery-way" checked={way === "template"} disabled title="From a template" description="Ask whoever runs OAF for permission to use templates." onChange={() => setWay("template")} />
+          </div>
+        </fieldset>
+        <div>
+          <Button variant="secondary" onClick={() => setCreating(true)}>
+            Open create modal
+          </Button>
+        </div>
+        {creating && (
+          <CreateDialog
+            title="New agent"
+            description="Name it and pick how to start. You can change everything later."
+            bodyLabel="New agent"
+            onClose={() => setCreating(false)}
+            onSubmit={() => setCreating(false)}
+            footer={
+              <>
+                <Button variant="secondary" onClick={() => setCreating(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit">Create agent</Button>
+              </>
+            }
+          >
+            <Field label="Name" mark="(required)">
+              {(p) => <Input {...p} required autoFocus />}
+            </Field>
+            <Field label="Short description" mark="(optional)">
+              {(p) => <Textarea {...p} rows={2} />}
+            </Field>
+            <fieldset className="grid gap-2">
+              <legend className="mb-1.5 text-sm font-medium text-fg">How to start</legend>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <ChoiceCard name="gallery-modal-way" checked={way === "assistant"} title="With the assistant" description="Describe it; the assistant builds it." onChange={() => setWay("assistant")} />
+                <ChoiceCard name="gallery-modal-way" checked={way === "blank"} title="Blank" description="An empty diagram to fill in." onChange={() => setWay("blank")} />
+              </div>
+            </fieldset>
+          </CreateDialog>
+        )}
       </Section>
       <Section title="Overlays">
         <div className="flex flex-wrap gap-2">
@@ -165,6 +339,22 @@ export function Gallery() {
           Menu: {menuChoice}
         </p>
       </Section>
+      <Section title="Section links (a page's sections, each at its own address)">
+        <SectionLinks
+          label="Settings sections"
+          current="models"
+          links={[
+            { id: "general", href: "#general", label: "General" },
+            { id: "models", href: "#models", label: "Models" },
+            { id: "runs", href: "#runs", label: "Runs" },
+            { id: "usage", href: "#usage", label: "Usage" },
+            { id: "alerts", href: "#alerts", label: "Alerts" },
+            { id: "notifications", href: "#notifications", label: "Notifications" },
+            { id: "security", href: "#security", label: "Security" },
+            { id: "danger", href: "#danger", label: "Delete workspace" },
+          ]}
+        />
+      </Section>
       <Section title="Tabs">
         <Tabs defaultValue="one">
           <TabsList aria-label="Example tabs">
@@ -201,6 +391,38 @@ export function Gallery() {
             </TableRow>
           </TableBody>
         </Table>
+        {/* stack: rows become cards when the table's own box is under 600 px; this one sits in a 336 px box, so it shows as cards at any screen size */}
+        <div className="max-w-panel-tight">
+          <Table stack aria-label="Recent runs, stacked">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Run</TableHead>
+                <TableHead>State</TableHead>
+                <TableHead>Started</TableHead>
+                <TableHead className="sr-only">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              <TableRow>
+                <TableCell slot="title">Daily news</TableCell>
+                <TableCell slot="status">
+                  <StatusBadge state="done" />
+                </TableCell>
+                <TableCell label="Started">09:00</TableCell>
+                <TableCell slot="actions">
+                  <Button size="sm" variant="secondary">
+                    Open
+                  </Button>
+                </TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>
+        </div>
+      </Section>
+      <Section title="Markdown">
+        <div data-testid="gallery-markdown">
+          <Markdown source={SAMPLE_ANSWER} />
+        </div>
       </Section>
       <Section title="Patterns">
         <EditLockBanner holder="Ana" canTakeOver onTakeOver={() => toast({ title: "Taken over" })} />

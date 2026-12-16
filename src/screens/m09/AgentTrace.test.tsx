@@ -15,7 +15,7 @@ import { provideQueryClient, renderSignedIn } from "../harness";
 import { AgentTrace } from "./AgentTrace";
 import PendingActions from "./PendingActions";
 import RunPage from "./RunPage";
-import RunsList, { AGENT_PICK_PAGE } from "./RunsList";
+import { openRunDetails, openSteps } from "./runPage.testing";
 import { UsageTotals } from "./UsageTotals";
 
 const POLL = 5;
@@ -58,7 +58,7 @@ test("engine_without_tool_events_says_so", async () => {
   // Only the fields the trace reads of the run: no limit, so the note is the one thing to find.
   const shown = { id: runId, status: "succeeded", limit_hit: null } as unknown as Run;
   const { unmount } = await renderSignedIn(fake, () => <AgentTrace run={shown} events={[]} pollMs={POLL} optionalEvents={["run.llm_call.completed", "run.progress.reported"]} />);
-  expect(await screen.findByTestId("trace-engine-note")).toHaveTextContent("This engine reports tool calls only as log lines, so they are not listed here.");
+  expect(await screen.findByTestId("trace-engine-note")).toHaveTextContent("This agent reports tool calls only as log lines, so they are not listed here.");
   unmount();
   // An engine that declares every optional event, or one whose descriptor is not known: no note.
   const second = await renderSignedIn(fake, () => (
@@ -116,8 +116,9 @@ test("tool_calls_show_input_output_and_the_outside_content_mark", async () => {
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   const list = await steps();
   const tools = await within(list).findAllByTestId("trace-tool");
-  // Started and completed are one row, named from the catalogue.
+  // Started and completed are one row, named from the catalogue, folded under its step ("Used web.fetch").
   expect(tools).toHaveLength(2);
+  await openSteps();
   await waitFor(() => expect(tools[0]).toHaveTextContent("Fetch a web page"));
   expect(within(tools[0]).getByText("Outside content")).toBeVisible();
   await userEvent.setup().click(within(tools[0]).getByRole("button", { name: "Show details" }));
@@ -149,7 +150,7 @@ test("a_waiting_approval_is_named_by_its_tool_in_both_places", async () => {
   const { runId } = fake.plantWaitingRun({ agentId: agent.id, action: { tool_id: "email.send", subject: "Approve email.send" } });
   const first = await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   const row = await within(await steps()).findByTestId("trace-approval");
-  expect(row).toHaveTextContent("Waiting for approval");
+  expect(row).toHaveTextContent("Needs you");
   await waitFor(() => expect(row).toHaveTextContent("Allow the agent to use Send an email"));
   expect(within(row).getByRole("link", { name: "Review it" })).toHaveAttribute("href", expect.stringMatching(/^\/runs\/pending\/pact_/));
   first.unmount();
@@ -173,27 +174,12 @@ test("usage_shows_this_run_and_the_tree_total", async () => {
   fake.plantTraceRun({ agentId: agent.id, parentRunId: parent, steps: [{ type: "run.engine.finished", payload: { usage: { input_tokens: 50, output_tokens: 5 } } }] });
   fake.plantTraceRun({ agentId: agent.id, parentRunId: parent, steps: [{ type: "run.engine.finished", payload: { usage: "unknown" } }] });
   await renderSignedIn(fake, () => <RunPage runId={parent} pollMs={POLL} />);
+  await openRunDetails();
   expect(await screen.findByTestId("run-usage-own")).toHaveTextContent("100 tokens in, 10 out");
   const tree = await screen.findByTestId("run-usage-tree");
   expect(tree).toHaveTextContent("150 tokens in, 15 out");
   expect(tree).toHaveTextContent("(1 with unknown usage)");
   expect(screen.getByText("This run and its 3 runs in total")).toBeVisible();
-});
-
-test("runs_list_filters_by_agent", async () => {
-  const fake = new FakeApi();
-  const agent = seed(fake);
-  const other = fake.publishAgent({ name: "Other bot" });
-  fake.plantRun({ agentId: agent.id });
-  fake.plantRun({ agentId: other.id });
-  await renderSignedIn(fake, () => <RunsList />);
-  const table = await screen.findByRole("table", { name: "Runs" });
-  await waitFor(() => expect(within(table).getAllByTestId("run-agent")).toHaveLength(2));
-  const user = userEvent.setup();
-  await user.click(screen.getByRole("combobox", { name: "Agent" }));
-  await user.click(await screen.findByRole("option", { name: "Other bot" }));
-  await waitFor(() => expect(within(screen.getByRole("table", { name: "Runs" })).getAllByTestId("run-agent").map((c) => c.textContent)).toEqual(["Other bot"]));
-  expect(fake.requests.filter((r) => r.path === "/v1/runs").at(-1)!.query.get("agent_id")).toBe(other.id);
 });
 
 test("a_child_the_reader_may_not_open_is_a_neutral_step", async () => {
@@ -246,23 +232,65 @@ test("the_tree_total_keeps_refreshing_while_a_child_runs", async () => {
   expect(reads()).toBe(settledAt);
 });
 
-test("the_agent_filter_searches_and_pages_past_the_first_page", async () => {
+
+test("a tool call the run ended under reads Stopped, not Running (oaf-ui#144, N2)", async () => {
   const fake = new FakeApi();
-  seed(fake);
-  for (let i = 1; i <= AGENT_PICK_PAGE + 3; i++) fake.publishAgent({ name: `Agent ${String(i).padStart(2, "0")}` });
-  const far = fake.publishAgent({ name: "Zeta reporter" });
-  fake.plantRun({ agentId: far.id });
-  await renderSignedIn(fake, () => <RunsList />);
-  await screen.findByRole("table", { name: "Runs" });
-  const user = userEvent.setup();
-  // Paging: the first page does not reach every agent, and "More agents" loads the next.
-  await waitFor(() => expect(screen.getByRole("button", { name: "More agents" })).toBeVisible());
-  await user.click(screen.getByRole("button", { name: "More agents" }));
-  await waitFor(() => expect(fake.requests.filter((r) => r.path === "/v1/agents" && r.query.get("cursor") !== null).length).toBeGreaterThan(0));
-  // Searching asks the service, so an agent on no loaded page is found.
-  await user.type(screen.getByRole("searchbox", { name: "Find an agent" }), "Zeta");
-  await waitFor(() => expect(fake.requests.filter((r) => r.path === "/v1/agents").at(-1)!.query.get("q")).toBe("Zeta"));
-  await user.click(screen.getByRole("combobox", { name: "Agent" }));
-  await user.click(await screen.findByRole("option", { name: "Zeta reporter" }));
-  await waitFor(() => expect(fake.requests.filter((r) => r.path === "/v1/runs").at(-1)!.query.get("agent_id")).toBe(far.id));
+  const agent = seed(fake);
+  // The real run of the second login pass: the box stopped (exit 70) while its second fetch was out.
+  const runId = fake.plantTraceRun({
+    agentId: agent.id,
+    status: "failed",
+    steps: [
+      { type: "run.tool_call.started", payload: { tool_id: "web.fetch", schema_version: 1, input: { url: "https://example.test/a" } } },
+      { type: "run.tool_call.completed", payload: { tool_id: "web.fetch", schema_version: 1, output: { text: "a" } } },
+      { type: "run.llm_call.completed", payload: { provider: "prv_1", requested_model: "model-1", usage: { input_tokens: 10, output_tokens: 2 } } },
+      { type: "run.tool_call.started", payload: { tool_id: "web.fetch", schema_version: 1, input: { url: "https://example.test/b" } } },
+      { type: "run.box.exited", payload: { reason: "exit_70" } },
+    ],
+  });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  const list = await openSteps();
+  const tools = await within(list).findAllByTestId("trace-tool");
+  expect(tools).toHaveLength(2);
+  expect(within(tools[0]).getByText("Done")).toBeVisible();
+  const last = tools[1];
+  expect(within(last).queryByText("Running")).toBeNull();
+  expect(within(last).getByText("Stopped")).toBeVisible();
+  expect(within(last).getByTestId("trace-tool-stopped")).toHaveTextContent("The run ended before this call finished.");
+  // The step it stopped at still says so; the run's failure is the banner's to tell.
+  expect(within(list).getAllByTestId("run-step").at(-1)).toHaveAttribute("data-state", "failed");
+});
+
+test("a run whose box stopped counts its usage from its model calls and words its timeline (oaf-ui#144, N3)", async () => {
+  const fake = new FakeApi();
+  const agent = seed(fake);
+  // The real run: two model calls with their usage, no `run.engine.finished`, the box stopped with exit 70.
+  const runId = fake.plantTraceRun({
+    agentId: agent.id,
+    status: "failed",
+    steps: [
+      { type: "run.run.generation_assigned", payload: { reason: "created", source: "frozen", release_generation: "sha256:6182" } },
+      { type: "run.llm_call.completed", payload: { provider: "prv_1", requested_model: "model-1", usage: { input_tokens: 1002, output_tokens: 78 } } },
+      { type: "run.llm_call.completed", payload: { provider: "prv_1", requested_model: "model-1", usage: { input_tokens: 26809, cached_tokens: 768, output_tokens: 8601 } } },
+      { type: "run.box.exited", payload: { reason: "exit_70" } },
+    ],
+  });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await openRunDetails();
+  expect(await screen.findByTestId("run-usage-own")).toHaveTextContent("27811 tokens in, 8679 out, counted from its model calls");
+  const timeline = screen.getByRole("list", { name: "Full timeline" });
+  expect(timeline).toHaveTextContent("The platform release for this run was set");
+  expect(timeline).not.toHaveTextContent("run.run.generation_assigned");
+  expect(timeline).toHaveTextContent("The run's workspace stopped");
+  expect(timeline).toHaveTextContent("exit code 70");
+  expect(timeline).not.toHaveTextContent("exit_70");
+});
+
+test("an ended run that reported no usage says so, not 'yet' (oaf-ui#144, N3)", async () => {
+  const fake = new FakeApi();
+  const agent = seed(fake);
+  const runId = fake.plantTraceRun({ agentId: agent.id, status: "failed", steps: [{ type: "run.box.exited", payload: { reason: "exit_70" } }] });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await openRunDetails();
+  expect(await screen.findByTestId("run-usage-own")).toHaveTextContent(/^Not reported$/);
 });

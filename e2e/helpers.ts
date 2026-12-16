@@ -86,6 +86,61 @@ export async function inTheme(page: Page, theme: "light" | "dark"): Promise<void
 }
 
 /**
+ * The agent page since it became a canvas with one right panel (slice C3a): the former profile tabs
+ * (Configuration, AI & Tools, Memory, Triggers & API, Tests) are sections of the panel's Edit tab, and
+ * Unpublish, Copy, Delete and Export are in the panel head's ⋯ menu. These are the e2e twins of
+ * `src/screens/m06/agentPageTest.ts`.
+ *
+ * Opens a tab of the panel (Chat, Edit, Runs, Versions) or a section of the Edit tab, choosing Edit
+ * first when the section's tab is not on screen.
+ */
+export async function openSection(page: Page, name: string): Promise<void> {
+  const tab = page.getByRole("tab", { name, exact: true });
+  if ((await tab.count()) === 0) await page.getByRole("tab", { name: "Edit", exact: true }).click();
+  await tab.click();
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+}
+
+/** Chooses an action of the ⋯ menu ("Copy", "Unpublish", "Delete", "Export"). */
+export async function chooseAction(page: Page, name: string): Promise<void> {
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name, exact: true }).click();
+}
+
+/** The ⋯ menu's actions, read by opening it and closing it again; none when the page has no menu. */
+export async function menuActions(page: Page): Promise<string[]> {
+  const more = page.getByRole("button", { name: "More actions" });
+  if ((await more.count()) === 0) return [];
+  await more.click();
+  const items = page.getByRole("menuitem");
+  await expect(items.first()).toBeVisible();
+  const names = (await items.allTextContents()).map((n) => n.trim());
+  await page.keyboard.press("Escape");
+  await expect(items).toHaveCount(0);
+  return names;
+}
+
+/**
+ * `inTheme` for a screen drawn **before the person's stored theme is known**: signed out, the setup
+ * wizard, an approval link, the gate that refuses the first read.
+ *
+ * Those screens are dark whatever the system says (UX redesign v1.5: dark is the default, and the
+ * provider only follows the system when the person chose "system"), so `emulateMedia` can no longer
+ * reach the light theme there. Light is still on screen for them in practice — someone who chose it,
+ * signed in and then out, keeps it — and its tokens still have to pass axe on these screens. So the
+ * dark pass checks that the default really is dark, and the light pass takes the class off the way
+ * that sign-out leaves it, then scans. Call it after every navigation: a new document starts dark.
+ */
+export async function inThemeBeforeSignIn(page: Page, theme: "light" | "dark"): Promise<void> {
+  await page.emulateMedia({ colorScheme: theme });
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  if (theme === "light") {
+    await page.evaluate(() => document.documentElement.classList.remove("dark"));
+    await expect(page.locator("html")).toHaveClass(/^(?!.*dark).*$/);
+  }
+}
+
+/**
  * The budget a **multi-screen axe sweep** gets, instead of Playwright's 30-second default.
  *
  * **The default is sized for one interaction, and these tests are not one interaction.** A sweep
@@ -114,6 +169,13 @@ export const AXE_SWEEP_BUDGET_MS = 90_000;
  * person does. A list already open (the choice is remembered) is left open.
  */
 export async function showSteps(page: Page): Promise<void> {
+  // The workflow page (oaf-ui#114): the canvas toolbar's "View as list" switch shows the list instead.
+  const viewAsList = page.getByRole("switch", { name: "View as list" });
+  if (await viewAsList.count()) {
+    await viewAsList.check();
+    await expect(viewAsList).toBeChecked();
+    return;
+  }
   const toggle = page.getByRole("button", { name: /^(Show steps as a list|Hide the list of steps)$/ });
   await expect(toggle).toBeVisible();
   if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();

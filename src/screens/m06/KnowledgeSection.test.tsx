@@ -14,15 +14,18 @@ import { uploadLinkQuery } from "../../api/upload";
 import { renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
 import { knowledgeSearch, type AgentKnowledge } from "./KnowledgeSection";
+import { AUTOSAVE, allSaved, openSection, fillIn } from "./agentPageTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
-const FAST = { lockRenewMs: 40, lockPollMs: 25, pollMs: 5, knowledgePollMs: 10 };
+const FAST = { pollMs: 5, knowledgePollMs: 10, lockRenewMs: 40, lockPollMs: 25, ...AUTOSAVE };
 
-/** Opening a draft takes no lock (oaf-ui#112): the person chooses Edit, and then it is theirs. */
+/**
+ * Opening a draft takes no lock (oaf-ui#112), and there is no Edit to choose (slice C3b): the section
+ * is open to change while the lock is free, and adding or removing a source takes it first.
+ */
 async function startEditing() {
-  await userEvent.setup().click(await screen.findByRole("button", { name: "Edit" }));
-  await screen.findByText(/You're editing this draft/);
+  await screen.findByTestId("knowledge-section");
 }
 
 async function openDraft(fake: FakeApi, name = "Open draft") {
@@ -97,8 +100,8 @@ test("adding_text_builds_the_set_and_the_next_save_names_the_new_revision", asyn
   const user = userEvent.setup();
   const agent = await openDraft(fake);
 
-  await user.type(section().getByLabelText("Text to add"), "Holidays are 20 days a year.");
-  await user.type(section().getByLabelText(/^Name/), "Holidays");
+  await fillIn(user, section().getByLabelText("Text to add"), "Holidays are 20 days a year.");
+  await fillIn(user, section().getByLabelText(/^Name/), "Holidays");
   const readsAtPost = fake.requestsTo(`/v1/agents/${agent.id}/knowledge`, "GET").length;
   await user.click(section().getByRole("button", { name: "Add" }));
 
@@ -111,12 +114,12 @@ test("adding_text_builds_the_set_and_the_next_save_names_the_new_revision", asyn
   expect(screen.getByTestId("knowledge-mode")).toHaveTextContent("Goes into the prompt");
 
   // The source moved the draft revision; the profile re-read it, so a save is not stale.
-  await user.type(screen.getByLabelText("Instructions"), "Answer leave questions.");
-  await user.click(screen.getByRole("button", { name: "Save changes" }));
-  const saves = fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH");
-  await waitFor(() => expect(saves).toHaveLength(1));
-  await waitFor(() => expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled());
-  expect(screen.queryByText(/changed this agent while you were working/)).toBeNull();
+  // Adding it took the lock first.
+  expect(fake.lockCalls.acquire).toBe(1);
+  await fillIn(user, screen.getByLabelText("Instructions"), "Answer leave questions.");
+  await allSaved();
+  expect(fake.requestsTo(`/v1/agents/${agent.id}`, "PATCH").at(-1)!.body).toEqual({ prompt: "Answer leave questions." });
+  expect(screen.queryByTestId("save-conflict")).toBeNull();
 }, 20_000);
 
 test("a_file_is_uploaded_under_the_agent_and_its_own_id_is_the_source", async () => {
@@ -203,11 +206,11 @@ test("a_web_page_source_sends_its_address", async () => {
   const user = userEvent.setup();
   const agent = await openDraft(fake);
   await user.click(section().getByRole("radio", { name: "Web page" }));
-  await user.type(section().getByLabelText("Web page address"), "ftp://nope");
+  await fillIn(user, section().getByLabelText("Web page address"), "ftp://nope");
   await user.click(section().getByRole("button", { name: "Add" }));
   expect(section().getByText("Enter an address that starts with http:// or https://.")).toBeVisible();
   await user.clear(section().getByLabelText("Web page address"));
-  await user.type(section().getByLabelText("Web page address"), "https://example.test/faq");
+  await fillIn(user, section().getByLabelText("Web page address"), "https://example.test/faq");
   await user.click(section().getByRole("button", { name: "Add" }));
   await waitFor(() =>
     expect(fake.requestsTo(`/v1/agents/${agent.id}/knowledge/sources`, "POST")[0]?.body).toEqual({ url: "https://example.test/faq", name: null, language: "simple" }),
@@ -229,6 +232,8 @@ test("removing_a_source_rebuilds_and_rereads_the_draft", async () => {
   expect(fake.requestsTo(`/v1/agents/${agent.id}/knowledge/sources/ksrc_1`, "DELETE")).toHaveLength(1);
   expect(reads()).toBeGreaterThan(before);
   expect(section().getByText("No knowledge yet.")).toBeVisible();
+  // Removing it took the lock first.
+  expect(fake.lockCalls.acquire).toBe(1);
 });
 
 test("knowledge_is_read_only_without_the_lock_or_the_role_and_a_published_agent_changes_it_through_its_next_version", async () => {
@@ -247,29 +252,30 @@ test("knowledge_is_read_only_without_the_lock_or_the_role_and_a_published_agent_
   expect(section().getByText("Edit the agent to change its knowledge.")).toBeVisible();
   unmount();
 
-  // A viewer: listRoles gives no agent.edit.
+  // A viewer: listRoles gives no agent.edit, so there is no Edit tab and no section to change it in
+  // (decision 15); the diagram still names the knowledge the agent reads.
   const viewer = new FakeApi();
   viewer.me.role = "viewer";
   const draft = viewer.draftAgent("Open draft");
+  viewer.plantKnowledge(draft.id, { name: "Handbook", tokens: 20 });
   const second = await renderSignedIn(viewer, () => <AgentProfile agentId={draft.id} {...FAST} />);
-  await screen.findByTestId("knowledge-section");
-  expect(await section().findByText("No knowledge yet.")).toBeVisible();
-  expect(section().queryByRole("button", { name: "Add" })).toBeNull();
+  expect(await screen.findByRole("button", { name: "Knowledge" })).toBeVisible();
+  expect(screen.queryByRole("tab", { name: "Edit" })).toBeNull();
+  expect(screen.queryByTestId("knowledge-section")).toBeNull();
   second.unmount();
 
-  // Published (OpenAgenticFramework#597): read-only until Edit next version, then its next
-  // version's knowledge is changed like a draft's.
+  // Published (OpenAgenticFramework#597): its next version's knowledge is changed like a draft's,
+  // in place (slice C3b: no Edit next version).
   const pub = new FakeApi();
   const agent = pub.publishAgent({ name: "Triage bot" });
   pub.plantKnowledge(agent.id, { name: "Rules", tokens: 10 });
   await renderSignedIn(pub, () => <AgentProfile agentId={agent.id} {...FAST} />);
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("tab", { name: "Configuration" }));
+  await openSection(user, "Configuration");
   await screen.findByTestId("knowledge-section");
-  expect(await section().findByText("Edit the agent to change its knowledge.")).toBeVisible();
-  expect(section().queryByRole("button", { name: /Remove/ })).toBeNull();
-  await user.click(screen.getByRole("button", { name: "Edit next version" }));
   expect(await section().findByRole("button", { name: "Add" })).toBeVisible();
+  expect(section().getByRole("button", { name: "Remove Rules" })).toBeVisible();
+  expect(pub.lockCalls.acquire).toBe(0);
 });
 
 test("a_new_source_shows_processing_until_its_set_is_built_and_failed_if_it_fails", async () => {
@@ -277,14 +283,14 @@ test("a_new_source_shows_processing_until_its_set_is_built_and_failed_if_it_fail
   fake.knowledgeBuildReads = 1_000;
   const user = userEvent.setup();
   await openDraft(fake);
-  await user.type(section().getByLabelText("Text to add"), "Holidays are 20 days a year.");
+  await fillIn(user, section().getByLabelText("Text to add"), "Holidays are 20 days a year.");
   await user.click(section().getByRole("button", { name: "Add" }));
   await waitFor(() => expect(section().getByTestId("knowledge-source")).toHaveTextContent(/Processing.*7 tokens/));
   expect(section().getByTestId("knowledge-source")).not.toHaveTextContent("Ready");
 
   fake.knowledgeBuildReads = 1;
   fake.knowledgeFailure = "ingestion_run_mismatch";
-  await user.type(section().getByLabelText("Text to add"), "More.");
+  await fillIn(user, section().getByLabelText("Text to add"), "More.");
   await user.click(section().getByRole("button", { name: "Add" }));
   await waitFor(() => expect(section().getAllByTestId("knowledge-source").map((r) => r.textContent)).toEqual([expect.stringContaining("Failed"), expect.stringContaining("Failed")]));
   expect(screen.getByTestId("knowledge-failed")).toHaveTextContent("Processing was interrupted. Change a source to try again.");

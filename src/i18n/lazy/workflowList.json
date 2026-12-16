@@ -1,0 +1,22 @@
+{
+  "en": {
+    "workflows": {
+      "list_more": {
+        "more": "More actions",
+        "last_run": "Last run",
+        "no_runs": "No runs yet",
+        "runs_of": "Runs of {name}"
+      }
+    }
+  },
+  "es": {
+    "workflows": {
+      "list_more": {
+        "more": "Más acciones",
+        "last_run": "Última ejecución",
+        "no_runs": "Aún sin ejecuciones",
+        "runs_of": "Ejecuciones de {name}"
+      }
+    }
+  }
+}

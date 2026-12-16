@@ -19,13 +19,18 @@
         "max_invalid": "Write a whole number of seconds from {min} to {max}, or leave it empty.",
         "vars_invalid": "Write the variables as one JSON object.",
         "save": "Save settings",
-        "saved": "Settings saved."
+        "saved": "Settings saved.",
+        "saving": "Saving…"
       },
       "triggers": {
-        "start_all": "Start all",
-        "stop_all": "Stop all",
-        "start_all_label": "Start all triggers",
-        "stop_all_label": "Stop all triggers"
+        "intro": "On and off apply now to Published v{version}. A new or changed trigger turns on when you publish.",
+        "intro_draft": "They turn on when you publish.",
+        "none": "No triggers yet: add one with Add step on the canvas.",
+        "turns_on": "Turns on when you publish",
+        "open_step": "Open step {node}",
+        "how_to_call": "How to call it from outside",
+        "all_at_once": "To stop every trigger at once, use Pause triggers in More actions: the workflow stays published and you can still run it here. Unpublish takes it away from everyone.",
+        "how_to_call_step": ": step {node}"
       }
     }
   },
@@ -49,13 +54,18 @@
         "max_invalid": "Escribe un número entero de segundos de {min} a {max}, o déjalo vacío.",
         "vars_invalid": "Escribe las variables como un solo objeto JSON.",
         "save": "Guardar la configuración",
-        "saved": "Configuración guardada."
+        "saved": "Configuración guardada.",
+        "saving": "Guardando…"
       },
       "triggers": {
-        "start_all": "Iniciar todos",
-        "stop_all": "Detener todos",
-        "start_all_label": "Iniciar todos los disparadores",
-        "stop_all_label": "Detener todos los disparadores"
+        "intro": "Encender y apagar se aplica ya a la versión publicada v{version}. Un activador nuevo o cambiado se enciende al publicar.",
+        "intro_draft": "Se encienden al publicar.",
+        "none": "Aún no hay activadores: añade uno con Añadir paso en el lienzo.",
+        "turns_on": "Se enciende al publicar",
+        "open_step": "Abrir el paso {node}",
+        "how_to_call": "Cómo llamarlo desde fuera",
+        "all_at_once": "Para detener todos los activadores a la vez, usa Pausar activadores en Más acciones: el flujo sigue publicado y aún puedes ejecutarlo aquí. Despublicar lo retira para todos.",
+        "how_to_call_step": ": paso {node}"
       }
     }
   }

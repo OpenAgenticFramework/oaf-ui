@@ -1,0 +1,366 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * **The agent page as a canvas** (slice C3a; proposal v1 sections 4.5 and 4.7, decisions 13–19;
+ * COMPONENTS.md "Canvas page"): the agent's diagram fills the view and ONE right panel opens beside it.
+ *
+ * - **The panel's head is the page header**: the name as the h1 (two lines at most, the full name in its
+ *   title), the status and version badges, ⋯, wide and ×; a second row only while there is a draft (the
+ *   autosave state and Publish as the one primary when there is something to publish; slice C3b).
+ * - **Leaving a field, a section or the Edit tab writes what is pending** (`onLeaveField`,
+ *   `onTabChange`): autosave's "on blur" of section 3.4.
+ * - **Tabs Chat · Edit · Runs · Versions** (Alt+Shift+C/E/R/V). Whoever only uses the agent sees Chat
+ *   and Runs: Edit and Versions are left out, never disabled. The panel is open on entry, on Chat, or on
+ *   Edit when the address (`?tab=edit`) or the draft says so; × and Esc close it and its ribbon, with
+ *   flags for unpublished changes and a problem, opens it again. Below 600 px it is a bottom sheet that
+ *   starts as its peek.
+ * - **A node opens its place**: Edit at that node's field for an editor (the section is chosen, the field
+ *   scrolled to and focused, and Esc from it closes the panel), or the node's read-only details at the top
+ *   of Chat for a viewer. The node stays marked until the panel closes or shows another tab, and focus
+ *   goes back to it on close.
+ *
+ * - **A run in Chat moves along the diagram** (slice C3c, `runTrace`): the diagram alone reads the latest
+ *   run of Chat (to the draft or to the published version, oaf-ui#141) and marks its path, live for a
+ *   moment at least; a request for a tab (Edit › Tests → Chat) also opens the panel.
+ *
+ * Everything the page does with the agent (the lock, the save, publish, run, chat, the actions) is the
+ * profile's (`AgentProfile`), handed in as slots: this component only arranges it.
+ */
+import { Activity, History, MessageSquare, Pencil } from "lucide-react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { MOBILE_QUERY } from "../../ds/components/layoutShared";
+import { PanelHeader, RightPanel, type PanelTab } from "../../ds/components/rightPanel";
+import type { RibbonFlag } from "../../ds/components/ribbon";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../ds/components/tabs";
+import { Button } from "../../ds/components/button";
+import { usePageTitle } from "../../ds/patterns/Page";
+import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import words from "../../i18n/lazy/agentPage.json";
+import { AgentDiagram, nodeDomId, type OpenNode } from "./AgentDiagram";
+import { runHighlight, useRunTrace, type RunTraceStore } from "./runTrace";
+import type { AgentDiagramData, EditSection, NodeTarget } from "./agentDiagramModel";
+import type { ProfileTab, ProfileTabProps } from "./profile";
+
+addCatalogue(words);
+
+export type PanelTabId = "chat" | "edit" | "runs" | "versions";
+const PANEL_TABS: readonly PanelTabId[] = ["chat", "edit", "runs", "versions"];
+
+/** The tab the address names (`?tab=edit`), if any. */
+export function tabFromUrl(search: string): PanelTabId | null {
+  const tab = new URLSearchParams(search).get("tab");
+  return PANEL_TABS.includes(tab as PanelTabId) ? (tab as PanelTabId) : null;
+}
+
+const FOCUSABLE =
+  'input:not([type="hidden"]):not(:disabled), textarea:not(:disabled), select:not(:disabled), button:not(:disabled), [role="combobox"]:not(:disabled), [tabindex]:not([tabindex="-1"])';
+const squash = (text: string | null) => (text ?? "").replace(/\s+/g, " ").trim();
+
+/**
+ * The control a node's target names inside the Edit tab: the field whose label starts with `text`,
+ * else the first control of the section whose heading is `text`, else that heading.
+ */
+export function findField(root: ParentNode, text: string): HTMLElement | null {
+  for (const label of root.querySelectorAll("label")) {
+    if (!squash(label.textContent).startsWith(text)) continue;
+    const control = label.htmlFor ? document.getElementById(label.htmlFor) : label.querySelector<HTMLElement>(FOCUSABLE);
+    // A control that cannot take focus yet (the model, before a provider is chosen): its section instead.
+    if (control && !control.matches(":disabled")) return control;
+  }
+  for (const heading of root.querySelectorAll<HTMLElement>("h2, h3, legend")) {
+    if (!squash(heading.textContent).startsWith(text)) continue;
+    const section = heading.closest("section, fieldset") ?? heading.parentElement;
+    const control = section?.querySelector<HTMLElement>(FOCUSABLE);
+    if (control) return control;
+    heading.tabIndex = -1;
+    return heading;
+  }
+  return null;
+}
+
+const focusOnMount = (el: HTMLElement | null) => el?.focus();
+
+export interface CanvasPageProps {
+  name: string;
+  diagram: AgentDiagramData;
+  /** Edit and Versions: whoever may edit the agent. */
+  canEdit: boolean;
+  initialTab: PanelTabId;
+  badges: ReactNode;
+  menu: ReactNode;
+  /** The head's second row (save state, Save, Publish), only while there is a draft. */
+  below?: ReactNode;
+  flags: RibbonFlag[];
+  chat: ReactNode;
+  /** The top of the Edit tab: the lock, its notices and the edit actions. */
+  editTop: ReactNode;
+  sections: ProfileTab[];
+  tabProps: ProfileTabProps;
+  runs: ReactNode;
+  versions: ReactNode;
+  /** Moves the panel to a tab from outside (after a publish: Chat). */
+  tabRequest?: { tab: PanelTabId; at: number };
+  /** Moves the Edit tab to a section from outside (the "no model" notice: AI & Tools). */
+  sectionRequest?: { section: string; at: number };
+  /** Hears each change of tab, with the tab left (Chat suggests the draft when entered from Edit). */
+  onTabChange?(next: PanelTabId, previous: PanelTabId): void;
+  /** A field of the Edit tab lost focus, or its section changed: write what is pending. */
+  onLeaveField?(): void;
+  /** The latest draft run in Chat, which the diagram follows. */
+  runTrace?: RunTraceStore;
+}
+
+/** The diagram with the latest draft run on it: only this re-renders as the run's events arrive. */
+function DiagramWithRun({ store, ...props }: Omit<Parameters<typeof AgentDiagram>[0], "run"> & { store?: RunTraceStore }) {
+  const trace = useRunTrace(store);
+  return <AgentDiagram {...props} run={runHighlight(props.data, trace)} />;
+}
+
+export function AgentCanvasPage(props: CanvasPageProps) {
+  const { name, diagram, canEdit, badges, menu, below, flags, chat, editTop, sections, tabProps, runs, versions } = props;
+  const t = useT();
+  // The panel's h1 is the page header, so the tab is named after it too ("Triage bot - OpenAgenticFramework").
+  usePageTitle(name);
+  const prefix = `oaf-agent-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const phone = typeof window !== "undefined" && window.matchMedia(MOBILE_QUERY).matches;
+  const allowed: PanelTabId[] = canEdit ? ["chat", "edit", "runs", "versions"] : ["chat", "runs"];
+  const [tab, setTabState] = useState<PanelTabId>(() => (allowed.includes(props.initialTab) ? props.initialTab : "chat"));
+  // A phone starts with the sheet as its peek, unless the address names a tab (`?tab=chat`): that asks
+  // for the tab itself, so the sheet opens on it (oaf-ui#141, A4).
+  const [open, setOpen] = useState(() => !phone || tabFromUrl(window.location.search) !== null);
+  const [wide, setWide] = useState(false);
+  const [section, setSection] = useState<string>(sections[0]?.id ?? "configuration");
+  const [selected, setSelected] = useState<string | null>(null);
+  const [details, setDetails] = useState<OpenNode | null>(null);
+  const [listView, setListView] = useState(phone);
+  const [peek, setPeek] = useState(0);
+  const [focusRequest, setFocusRequest] = useState<{ target: NodeTarget; at: number } | null>(null);
+  const lastNode = useRef<string | null>(null);
+  const panelId = `${prefix}-panel`;
+  // A tab's content mounts the first time it is shown and then stays mounted (its state is kept), so
+  // entering the page does not start the reads of four views at once.
+  const [visited, setVisited] = useState<ReadonlySet<PanelTabId>>(() => new Set([tab]));
+  if (!visited.has(tab)) setVisited(new Set([...visited, tab]));
+
+  // Whatever moved the tab (a click, a shortcut, a node, a request), the page hears it once.
+  const tabNow = useRef(tab);
+  useLayoutEffect(() => {
+    if (tabNow.current !== tab) {
+      const previous = tabNow.current;
+      tabNow.current = tab;
+      props.onTabChange?.(tab, previous);
+    }
+  });
+  const setTab = useCallback((next: string) => {
+    setTabState(next as PanelTabId);
+    setSelected(null);
+    lastNode.current = null;
+    // The address says which tab is shown, so a reload or a shared link opens the same one.
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", next);
+    window.history.replaceState(window.history.state, "", url);
+  }, []);
+
+  // A request from outside (after a publish: Chat) moves the tab once, while rendering (no effect).
+  const request = props.tabRequest;
+  const [seenRequest, setSeenRequest] = useState(request?.at);
+  if (request && request.at !== seenRequest) {
+    setSeenRequest(request.at);
+    if (allowed.includes(request.tab)) {
+      setTabState(request.tab);
+      setSelected(null);
+      setDetails(null);
+      // Asked for from inside the page (a test in Chat): the panel shows it, also from its peek.
+      setOpen(true);
+    }
+  }
+  const sectionAsked = props.sectionRequest;
+  const [seenSection, setSeenSection] = useState(sectionAsked?.at);
+  if (sectionAsked && sectionAsked.at !== seenSection) {
+    setSeenSection(sectionAsked.at);
+    if (sections.some((s) => s.id === sectionAsked.section)) setSection(sectionAsked.section);
+  }
+
+  const openPanel = (next: boolean) => {
+    setOpen(next);
+    if (!next) {
+      setSelected(null);
+      setDetails(null);
+    }
+  };
+
+  // Stable for the diagram (memoised), always calling the latest handler.
+  const openNode = useRef<(node: OpenNode) => void>(() => undefined);
+  const onOpenNode = useCallback((node: OpenNode) => openNode.current(node), []);
+  const openNodeNow = (node: OpenNode) => {
+    const target: NodeTarget | undefined = node.node?.target ?? node.facet?.target ?? (node.agent ? diagram.agent.target : undefined);
+    lastNode.current = node.id;
+    if (canEdit && target) {
+      setTabState("edit");
+      if (sections.some((s) => s.id === target.section)) setSection(target.section as EditSection);
+      setFocusRequest({ target, at: Date.now() });
+    } else {
+      setTabState("chat");
+      setDetails(node);
+    }
+    setSelected(node.id);
+    setOpen(true);
+  };
+  useLayoutEffect(() => {
+    openNode.current = openNodeNow;
+  });
+
+  // A node's field: wait for its section (some load with it), then scroll to it and focus it. Esc from
+  // that field closes the panel (`data-esc-closes`, LAYOUT.md), and focus goes back to the node.
+  useEffect(() => {
+    if (!focusRequest) return;
+    let frame = 0;
+    let tries = 0;
+    const root = () => document.getElementById(panelId);
+    const step = () => {
+      const panel = root();
+      const field = focusRequest.target.find && panel ? findField(panel.querySelector('[data-edit-sections]') ?? panel, focusRequest.target.find) : null;
+      if (field) {
+        field.setAttribute("data-esc-closes", "");
+        field.addEventListener("blur", () => field.removeAttribute("data-esc-closes"), { once: true });
+        field.scrollIntoView?.({ block: "center" });
+        field.focus({ preventScroll: true });
+        return;
+      }
+      if (++tries < 90) frame = requestAnimationFrame(step);
+      else root()?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [focusRequest, panelId]);
+
+  const detailsView = details && (
+    <div key={details.id} className="oaf-ad-details" data-testid="node-details">
+      {/* Focus moves here when a node is opened, so its details are read next (the node keeps the mark). */}
+      <h2 ref={focusOnMount} tabIndex={-1} className="text-sm font-semibold">
+        {t("agent_page.details_title")}
+      </h2>
+      <dl className="grid gap-1 text-sm">
+        <dt className="sr-only">{details.facet ? details.facet.label : (details.node?.kind ?? t("agent_page.stage_agent"))}</dt>
+        <dd className="font-medium text-fg">{details.facet ? details.facet.label : details.node ? details.node.title : diagram.agent.title}</dd>
+        <dd className="text-fg-muted">{details.facet ? details.facet.value : details.node ? details.node.kind : diagram.agent.kind}</dd>
+        {details.node?.notes.map((note) => (
+          <dd key={note} className="text-fg-muted">
+            {note}
+          </dd>
+        ))}
+      </dl>
+      <Button
+        size="sm"
+        variant="secondary"
+        className="w-fit"
+        onClick={() => {
+          setDetails(null);
+          setSelected(null);
+        }}
+      >
+        {t("agent_page.details_back")}
+      </Button>
+    </div>
+  );
+
+  const panelTabs: PanelTab[] = [
+    {
+      value: "chat",
+      label: t("agents.page.chat"),
+      icon: MessageSquare,
+      shortcut: "C",
+      content: visited.has("chat") && (
+        <div className="grid gap-4 p-4">
+          {detailsView}
+          {chat}
+        </div>
+      ),
+    },
+  ];
+  if (canEdit) {
+    panelTabs.push({
+      value: "edit",
+      label: t("agent_page.tab_edit"),
+      icon: Pencil,
+      shortcut: "E",
+      content: visited.has("edit") && (
+        <div
+          className="grid gap-4 p-4"
+          onBlur={(e) => {
+            // A field left for another place (not a click inside the same control's popover).
+            if (e.target.matches("input, textarea, select, [role='combobox']")) props.onLeaveField?.();
+          }}
+        >
+          {editTop}
+          <Tabs
+            value={section}
+            onValueChange={(next) => {
+              setSection(next);
+              props.onLeaveField?.();
+            }}
+            data-edit-sections=""
+          >
+            <TabsList aria-label={t("agent_page.edit_sections")} className="flex-wrap">
+              {sections.map((s) => (
+                <TabsTrigger key={s.id} value={s.id}>
+                  {t(s.labelKey)}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            {sections.map((s) => (
+              <TabsContent key={s.id} value={s.id}>
+                {s.render(tabProps)}
+              </TabsContent>
+            ))}
+          </Tabs>
+        </div>
+      ),
+    });
+  }
+  panelTabs.push({ value: "runs", label: t("agents.page.runs"), icon: Activity, shortcut: "R", content: visited.has("runs") && <div className="p-4">{runs}</div> });
+  if (canEdit) panelTabs.push({ value: "versions", label: t("agents.profile.versions"), icon: History, shortcut: "V", content: visited.has("versions") && <div className="p-4">{versions}</div> });
+
+  const tabLabel = panelTabs.find((p) => p.value === tab)?.label ?? panelTabs[0].label;
+
+  return (
+    <div className="oaf-agent-page" data-canvas-page="" style={{ ["--oaf-agent-peek" as string]: `${peek}px` }}>
+      {/* The panel comes first: its head is the page header, so the h1 is the first heading and Tab reaches
+          Publish and ⋯ before the diagram. */}
+      <RightPanel
+        id={panelId}
+        label={t("agent_page.panel")}
+        tabs={panelTabs}
+        value={tab}
+        onValueChange={setTab}
+        open={open}
+        onOpenChange={openPanel}
+        wide={wide}
+        onWideChange={setWide}
+        onPeekHeightChange={setPeek}
+        labels={{ close: t("agent_page.close_panel"), wide: t("agent_page.wide_panel"), tabList: t("agent_page.views"), expand: t("agent_page.open_tab", { tab: tabLabel }) }}
+        ribbon={{ flags }}
+        returnFocus={() => (lastNode.current ? document.getElementById(nodeDomId(prefix, lastNode.current)) : null)}
+        header={<PanelHeader title={name} badges={badges} actions={menu} below={below} />}
+      />
+      <div className="oaf-agent-page__stage">
+        <DiagramWithRun
+          store={props.runTrace}
+          data={diagram}
+          idPrefix={prefix}
+          selected={selected}
+          listView={listView}
+          onOpen={onOpenNode}
+          toolbar={
+            <label className="flex min-h-target cursor-pointer items-center gap-2 text-sm text-fg">
+              <input type="checkbox" role="switch" className="size-4 accent-accent" checked={listView} onChange={(e) => setListView(e.target.checked)} />
+              {t("agent_page.view_as_list")}
+            </label>
+          }
+        />
+      </div>
+    </div>
+  );
+}

@@ -14,10 +14,15 @@ import { expect, test } from "vitest";
 const PHASE_2_SCREENS = [
   "src/screens/m09/RunsList.tsx",
   "src/screens/m09/RunPage.tsx",
+  // The run page's body (oaf-ui#116): RunPage loads it lazily.
+  "src/screens/m09/RunView.tsx",
+  "src/screens/m09/AgentTrace.tsx",
   "src/screens/m09/RunDetails.tsx",
   "src/screens/m09/RunArtifacts.tsx",
   "src/screens/m09/PendingActions.tsx",
-  "src/screens/m09/RunSettings.tsx",
+  // One request's own page (oaf-ui#137), moved out of PendingActions.tsx.
+  "src/screens/m09/PendingActionPage.tsx",
+  "src/screens/settings/RunSettings.tsx",
   "src/screens/m09/CancelRun.tsx",
   "src/screens/settings/AlertRules.tsx",
 ] as const;

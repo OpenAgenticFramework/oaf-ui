@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-import type { ComponentType } from "react";
+import type { ComponentType, Ref } from "react";
 import type { EdgeTypes } from "@xyflow/react";
 import type { RunNodeState } from "../patterns/StatusBadge";
 import type { CanvasTarget, GraphProblem, WorkflowGraph, WorkflowNode } from "./graph";
@@ -22,6 +22,20 @@ export interface CanvasNodeContentProps {
   problems: readonly GraphProblem[];
   state: RunNodeState | undefined;
   mode: CanvasMode;
+  /** The step starts nothing as things stand (`CanvasProps.unused`): its name reads muted. */
+  unused?: boolean;
+}
+
+/**
+ * What a host can ask of a drawn `Canvas` through its `ref` (no DOM lookups in screens): focus a step,
+ * e.g. to give focus back to the step that opened the right panel when the panel closes.
+ */
+export interface CanvasHandle {
+  /**
+   * Focuses the step `id` (React Flow pans to it) and returns its element, so it can be a panel's
+   * `returnFocus`; `null` when no such step is drawn.
+   */
+  focusNode(id: string): HTMLElement | null;
 }
 
 /** M16: the props `Canvas` and `CanvasOutline` share, so one host can show either or both. */
@@ -38,6 +52,21 @@ export interface CanvasProps {
   states?: Readonly<Record<string, RunNodeState>>;
   /** Open a node's or an edge's panel (M08's settings and mapping panels). */
   onOpen?: (target: CanvasTarget) => void;
+  /**
+   * One click on a step, in every mode, so a page opens a step on one click (decision 14) without
+   * reading the canvas's DOM. Not called for a drag, nor for a click on a control inside the step (its
+   * "+", a link). Given, it replaces the read-only one-click `onOpen`; a double click still calls `onOpen`.
+   * `Canvas` only.
+   */
+  onNodeClick?: (id: string) => void;
+  /** One click on a connection, in every mode (as `onNodeClick`; the index is the graph's). `Canvas` only. */
+  onEdgeClick?: (index: number) => void;
+  /**
+   * The step drawn as selected: the one open in the panel. A new value replaces the selection; the
+   * person's own clicks still select in between. `null` clears it; left out, selection is the canvas's
+   * own. `Canvas` only.
+   */
+  selected?: string | null;
   /** The accessible name of the canvas or outline, e.g. the workflow's name. */
   label: string;
   /**
@@ -50,7 +79,22 @@ export interface CanvasProps {
    * (the builder's split view, OpenAgenticFramework#654); a wider graph is panned instead.
    */
   readableZoom?: boolean;
+  /** `Canvas` only: the handle to focus a step (`CanvasHandle`). */
+  ref?: Ref<CanvasHandle>;
   /** Caller components for the inside of nodes and for edges. */
   nodeComponent?: ComponentType<CanvasNodeContentProps>;
+  /**
+   * What a step says about itself beside its name (oaf-ui#134): Paused or Stopped on an off trigger, New on
+   * a step not in the live version. One component with the same props as `nodeComponent`, drawn by both
+   * views, so they say the same: `Canvas` inside the node, under its content; `CanvasOutline` on the side of
+   * the step's row (the mockup's `.oaf-list__side`). It draws nothing when there is nothing to say.
+   */
+  nodeMeta?: ComponentType<CanvasNodeContentProps>;
+  /**
+   * The steps that start nothing as things stand, by name: a Paused workflow's trigger (mockup
+   * `workflow.html?state=paused`, `paused:unused`). The canvas draws their frame dashed and muted, the
+   * outline mutes their title. Never alone: `nodeMeta` says why in words. A run's state wins over it.
+   */
+  unused?: ReadonlySet<string>;
   edgeComponent?: EdgeTypes[string];
 }

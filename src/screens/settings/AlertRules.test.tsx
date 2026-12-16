@@ -7,7 +7,7 @@ import { expect, test } from "vitest";
 import { FakeApi, type FakeMe } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import AlertRules from "./AlertRules";
-import Workspace from "./Workspace";
+import Settings from "./Settings";
 
 const WATCHER = `trg_${"0123456789abcdef".repeat(2)}`;
 
@@ -153,14 +153,16 @@ test("a refused alerts read is shown, not an empty list", async () => {
   expect(screen.queryByText("No alerts have been raised.")).toBeNull();
 });
 
-test("workspace settings link to Alerts for an admin and not for a builder", async () => {
-  const admin = await renderSignedIn(fakeAs("admin"), () => <Workspace />);
-  expect(await screen.findByRole("link", { name: "Alerts" })).toHaveAttribute("href", "/settings/alerts");
+test("workspace settings link to Alerts for an admin and not for a builder, whose address opens General", async () => {
+  const admin = await renderSignedIn(fakeAs("admin"), () => <Settings path="/settings" />);
+  const sections = await screen.findByRole("navigation", { name: "Settings sections" });
+  expect(within(sections).getByRole("link", { name: "Alerts" })).toHaveAttribute("href", "/settings/alerts");
   admin.unmount();
 
   const builder = fakeAs("builder");
-  await renderSignedIn(builder, () => <Workspace />);
+  await renderSignedIn(builder, () => <Settings path="/settings/alerts" />);
   expect(await screen.findByRole("heading", { name: "Workspace settings" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "General" })).toHaveAttribute("aria-current", "page");
   expect(screen.queryByRole("link", { name: "Alerts" })).toBeNull();
   expect(builder.requestsTo("/v1/alert-rules")).toEqual([]);
 });

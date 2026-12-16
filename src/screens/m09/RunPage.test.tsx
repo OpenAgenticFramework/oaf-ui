@@ -2,11 +2,14 @@
 // Copyright 2026 AInvirion - Xpertians
 
 import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { FAKE_PULL_REQUEST, FAKE_RUN_ANSWER, FAKE_RUN_FAILURE_CODE, FAKE_TOOLS_ANSWER, FakeApi } from "../../api/fake";
+import { TechnicalLevelContext } from "../../ds/technicalLevel";
 import { i18n } from "../../i18n";
 import { renderSignedIn } from "../harness";
 import RunPage from "./RunPage";
+import { openSteps, openTimeline } from "./runPage.testing";
 
 /** Fast enough for a test, and the same code path the screen runs at one second. */
 const POLL = 5;
@@ -44,22 +47,28 @@ test("test_ask_agent_and_see_answer_live", async () => {
   await waitFor(() => expect(status()).toHaveTextContent("Done"));
   watch.stop();
 
-  // The states arrived in the order a run passes through them, with no reload in between. `queued`
-  // and `starting` are both "Waiting" on the six-state badge, which is why the status is recorded
-  // beside the words: the sequence a person sees and the sequence the service reported, together.
-  expect(watch.seen).toEqual(["queued/Waiting", "running/Running", "succeeded/Done"]);
+  // The states arrived in the order a run passes through them, with no reload in between, each in
+  // the run's own words (Queued, Working, Done): the sequence a person sees and the sequence the
+  // service reported, together.
+  // The answer arrives one read before the status does: in between the run is finishing, not
+  // working (oaf-ui#144, A9).
+  expect(watch.seen).toEqual(["queued/Queued", "running/Working", "running/Finishing", "succeeded/Done"]);
 
-  // The timeline kept every step, oldest first, and the answer is on screen.
-  const rows = within(screen.getByRole("list", { name: "What happened" })).getAllByRole("listitem");
+  // The Steps list tells it as a person would: preparing, then the answer.
+  expect(screen.getAllByTestId("run-step").map((r) => `${r.getAttribute("data-kind")}/${r.getAttribute("data-state")}`)).toEqual(["preparing/done", "answered/done"]);
+  // The full timeline, folded in Details, kept every event, oldest first, in plain words.
+  const rows = within(await openTimeline()).getAllByRole("listitem");
   expect(rows.map((r) => r.textContent)).toEqual([
     expect.stringContaining("Queued"),
     expect.stringContaining("Starting"),
-    expect.stringContaining("Running in a sealed box"),
-    expect.stringContaining("The engine started"),
+    expect.stringContaining("Running"),
+    expect.stringContaining("Started working"),
     expect.stringContaining("An answer was produced"),
-    expect.stringContaining("The engine finished"),
+    expect.stringContaining("Finished working"),
     expect.stringContaining("Finished"),
   ]);
+  // No word of the machinery anywhere on the page (BRIEF).
+  expect(document.body.textContent).not.toMatch(/sealed box|engine/i);
   expect(within(screen.getByRole("region", { name: "Answer" })).getByText(FAKE_RUN_ANSWER)).toBeVisible();
 
   // It polled forward from the cursor it held rather than re-reading the whole stream, and it stopped
@@ -89,7 +98,7 @@ test("test_run_failure_shows_reason", async () => {
   expect(screen.queryByRole("region", { name: "Answer" })).toBeNull();
 });
 
-test("a failure reason with no translation falls back to the unknown-key text, with the run named", async () => {
+test("a failure reason with no translation says so in words, the run named in the technical layer (oaf-ui#140)", async () => {
   const fake = new FakeApi();
   const runId = fake.plantRun({ outcome: "failed" });
   // The service may name a reason this build has never heard of; it must still be reportable.
@@ -97,7 +106,9 @@ test("a failure reason with no translation falls back to the unknown-key text, w
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
 
   const alert = await screen.findByRole("alert");
-  expect(within(alert).getByText(`Something went wrong. Reference: ${runId}`)).toBeVisible();
+  // The title says what went wrong in words; the reference (the run) is in the technical layer and the report.
+  expect(alert.querySelector("p.font-semibold")?.textContent).toBe("Something went wrong.");
+  expect(within(alert).getByTestId("banner-technical")).toHaveTextContent(new RegExp(`reference\\s+${runId}`));
 });
 
 test("a run that is not there is reported by its code, and nothing keeps polling", async () => {
@@ -124,7 +135,8 @@ test("a page of events answered twice puts each event on the timeline once", asy
     configurable: true,
     value: async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
       const request = input instanceof Request ? input : new Request(input, init);
-      const isEvents = request.url.includes("/events");
+      // The list (`listRunEvents`), not the stream: this run page falls back to it, as the stream is not served here.
+      const isEvents = request.url.includes("/events") && !request.url.includes("/events/stream");
       if (isEvents && previous !== null && !replayed) {
         replayed = true;
         return new Response(previous, { status: 200, headers: { "content-type": "application/json" } });
@@ -140,7 +152,7 @@ test("a page of events answered twice puts each event on the timeline once", asy
   expect(replayed).toBe(true);
 
   // Seven events happened, so the timeline has seven rows however many times they were delivered.
-  const rows = within(screen.getByRole("list", { name: "What happened" })).getAllByRole("listitem");
+  const rows = within(await openTimeline()).getAllByRole("listitem");
   expect(rows).toHaveLength(7);
 });
 
@@ -154,8 +166,8 @@ test("test_a_failure_s_free_text_message_never_reaches_the_timeline", async () =
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
 
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Failed"));
-  const timeline = screen.getByRole("list", { name: "What happened" });
-  expect(within(timeline).getByText("The engine stopped")).toBeVisible();
+  const timeline = await openTimeline();
+  expect(within(timeline).getByText("Stopped working")).toBeVisible();
   // The code, read through the catalogue — and nowhere on the page the message it came with.
   expect(timeline.textContent).toContain("The provider could not be reached");
   expect(document.body.textContent).not.toContain("sk-live-leaked-0987654321");
@@ -200,7 +212,7 @@ test("test_run_shows_tool_rows_and_pr_link", async () => {
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
 
-  const timeline = screen.getByRole("list", { name: "What happened" });
+  const timeline = await openTimeline();
   const toolRows = within(timeline)
     .getAllByRole("listitem")
     .filter((row) => within(row).queryByTestId("tool-name"));
@@ -250,10 +262,13 @@ test("the pull request link and tool rows read in Spanish", async () => {
     expect(screen.getByRole("link", { name: `Solicitud de cambios #${FAKE_PULL_REQUEST.number}` })).toBeVisible();
     expect(screen.getAllByText("El modelo respondió")).toHaveLength(3);
     expect(screen.getAllByText("Se usó una herramienta")).toHaveLength(4);
-    // In the timeline, and in the agent trace's tool row too (oaf-ui#16).
-    const timeline = screen.getByRole("list", { name: "Qué pasó" });
+    // In the timeline, and in the step's tool row too (oaf-ui#16).
+    const timeline = await openTimeline("Línea de tiempo completa");
     expect(within(timeline).getByText("Esa ruta está fuera del espacio de trabajo de la ejecución.")).toBeVisible();
+    await openSteps();
     expect(within(screen.getByRole("list", { name: "Pasos" })).getByText("Esa ruta está fuera del espacio de trabajo de la ejecución.")).toBeVisible();
+    // The steps in Spanish: one per tool, named as code.
+    expect(within(screen.getByRole("list", { name: "Pasos" })).getAllByText(/^Usó/).length).toBeGreaterThan(0);
   } finally {
     await i18n.changeLanguage("en");
   }
@@ -352,13 +367,27 @@ test("test_run_page_links_to_its_agent_by_name", async () => {
   const agent = fake.publishAgent({ name: "Support bot" });
   const runId = fake.plantRun({ agentId: agent.id });
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  // One link to the agent, in the header's meta line, by name.
   const link = await screen.findByTestId("run-agent-link");
-  await waitFor(() => expect(link).toHaveTextContent("Agent: Support bot"));
+  await waitFor(() => expect(link).toHaveTextContent("Support bot"));
   expect(link).toHaveAttribute("href", `/agents/${agent.id}`);
+  expect(within(screen.getByTestId("run-meta")).getAllByRole("link")).toHaveLength(1);
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
-  // "Ask another question" leads to the agent's chat, where the next question is asked.
-  screen.getByRole("button", { name: "Ask another question" }).click();
+  // "Continue in conversation" leads to the agent's chat, where the next question is asked.
+  screen.getByRole("link", { name: "Continue in conversation" }).click();
   expect(window.location.pathname).toBe(`/agents/${agent.id}`);
+  window.history.pushState(null, "", "/");
+});
+
+test("run_page_of_an_agent_the_person_cannot_read_neither_reads_nor_links_it", async () => {
+  // oaf-ui#142 (A8): no `getAgent` that would be refused, and no link into a page that would refuse.
+  const fake = new FakeApi();
+  const runId = fake.plantRun({ agentId: "agt_somebody_elses" });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
+  await waitFor(() => expect(within(screen.getByTestId("run-meta")).getByText("Agent run")).toBeVisible());
+  expect(screen.queryByTestId("run-agent-link")).toBeNull();
+  expect(fake.requestsTo("/v1/agents/agt_somebody_elses", "GET")).toHaveLength(0);
 });
 
 test("test_ask_another_question_carries_the_runs_thread", async () => {
@@ -368,22 +397,22 @@ test("test_ask_another_question_carries_the_runs_thread", async () => {
   const runId = fake.plantRun({ agentId: agent.id, threadId: thread.id });
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
-  screen.getByRole("button", { name: "Ask another question" }).click();
+  screen.getByRole("link", { name: "Continue in conversation" }).click();
   expect(window.location.pathname).toBe(`/agents/${agent.id}`);
   expect(new URLSearchParams(window.location.search).get("thread")).toBe(thread.id);
   window.history.pushState(null, "", "/");
 });
 
 test.each([
-  ["en", "What happened", "Asked for an approval"],
-  ["es", "Qué pasó", "Pidió una aprobación"],
+  ["en", "Full timeline", "Asked for an approval"],
+  ["es", "Línea de tiempo completa", "Pidió una aprobación"],
 ] as const)("a waiting run's timeline names the approval it asked for, never the raw event type (%s)", async (lang, timelineName, words) => {
   const fake = new FakeApi();
   const { runId } = fake.plantWaitingRun();
   await i18n.changeLanguage(lang);
   try {
     await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
-    const timeline = await screen.findByRole("list", { name: timelineName });
+    const timeline = await openTimeline(timelineName);
     await waitFor(() => expect(within(timeline).getByText(words)).toBeVisible());
     expect(timeline).not.toHaveTextContent("run.pending_action.created");
   } finally {
@@ -391,10 +420,171 @@ test.each([
   }
 });
 
-test("a diagnostic run offers no 'Ask another question': it asked none", async () => {
+test("a diagnostic run offers no 'Continue in conversation' nor 'Try again': it asked nothing", async () => {
   const fake = new FakeApi();
   const runId = fake.plantRun({ diagnostic: true });
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveAttribute("data-run-status", "succeeded"));
-  expect(screen.queryByRole("button", { name: "Ask another question" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Continue in conversation" })).toBeNull();
+  expect(screen.queryByTestId("run-try-again")).toBeNull();
+});
+
+test("the_run_page_follows_a_run_over_the_event_stream_with_the_same_timeline", async () => {
+  const fake = new FakeApi();
+  fake.liveRunStreams = "full";
+  fake.publishAgent({ name: "Trial agent" });
+  const runId = fake.plantRun();
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"), { timeout: 8000 });
+  const rows = within(await openTimeline()).getAllByRole("listitem");
+  // The same seven events the poll shows, each once.
+  expect(rows).toHaveLength(7);
+  expect(screen.getByText(FAKE_RUN_ANSWER)).toBeVisible();
+  expect(fake.requestsTo(`/v1/runs/${runId}/events/stream`).length).toBeGreaterThanOrEqual(1);
+  // The list was read only to make sure the timeline was whole at the end (StrictMode mounts twice).
+  expect(fake.requestsTo(`/v1/runs/${runId}/events`).length).toBeLessThanOrEqual(4);
+});
+
+// oaf-ui#116: what ran and what came out first, the rest folded.
+
+test("the header says what ran: the input as the heading, the status beside it, one meta line", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot" });
+  const runId = fake.plantRun({ agentId: agent.id });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
+
+  const heading = screen.getByRole("heading", { level: 1 });
+  expect(heading).toHaveTextContent("Run: “A question”");
+  expect(document.title).toBe("Run: “A question” - OpenAgenticFramework");
+  // Never the id as the headline: it is in Details, the reference to quote.
+  expect(heading).not.toHaveTextContent(runId);
+  const meta = screen.getByTestId("run-meta");
+  await waitFor(() => expect(meta).toHaveTextContent("Support bot"));
+  expect(within(meta).getByTestId("run-version")).toHaveTextContent("Published v1");
+  await waitFor(() => expect(within(meta).getByTestId("run-starter")).toHaveTextContent("Ana Pérez"));
+  expect(meta.querySelector("time")).not.toBeNull();
+  expect(within(meta).getByTestId("run-took")).toBeInTheDocument();
+});
+
+test("the answer comes first, as markdown, and Copy puts its text on the clipboard", async () => {
+  const fake = new FakeApi();
+  const runId = fake.plantRun();
+  const source = "# Today\n\nThree **stories**, from [the wire](https://news.example.test).\n\n- one\n- two";
+  for (const step of fake.runs.get(runId)!.script) for (const e of step.events) if (e.type === "run.output.produced") e.payload.answer = source;
+  // user-event brings its own clipboard; this one, set after it, records what was written.
+  const user = userEvent.setup();
+  const written: string[] = [];
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text: string) => void written.push(text) } });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
+
+  const answer = screen.getByRole("region", { name: "Answer" });
+  // Its headings sit under the page's own: h3, never a second h1.
+  expect(within(answer).getByRole("heading", { level: 3, name: "Today" })).toBeVisible();
+  expect(within(answer).getByText("stories").tagName).toBe("STRONG");
+  const link = within(answer).getByRole("link", { name: "the wire" });
+  expect(link).toHaveAttribute("href", "https://news.example.test/");
+  expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  expect(within(answer).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["one", "two"]);
+  // The answer is before the steps and the details in reading order.
+  const steps = screen.getByTestId("run-steps");
+  expect(answer.compareDocumentPosition(steps) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+  await user.click(within(answer).getByRole("button", { name: "Copy the answer" }));
+  expect(written).toEqual([source]);
+  expect(await within(answer).findByText("Copied")).toBeVisible();
+});
+
+test("Details are folded for most readers and open for a technical one", async () => {
+  const fake = new FakeApi();
+  const runId = fake.plantRun();
+  const first = await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
+  expect(screen.getByTestId("run-details")).not.toHaveAttribute("open");
+  expect(screen.getByTestId("run-timeline")).not.toHaveAttribute("open");
+  first.unmount();
+
+  await renderSignedIn(fake, () => (
+    <TechnicalLevelContext.Provider value="technical">
+      <RunPage runId={runId} pollMs={POLL} />
+    </TechnicalLevelContext.Provider>
+  ));
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
+  expect(screen.getByTestId("run-details")).toHaveAttribute("open");
+  expect(screen.getByTestId("run-timeline")).toHaveAttribute("open");
+  expect(screen.getByRole("list", { name: "Full timeline" })).toBeVisible();
+});
+
+test("a done run: Continue in conversation is the primary, Try again beside it", async () => {
+  const fake = new FakeApi();
+  const runId = fake.plantRun();
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
+  const actions = screen.getByTestId("run-actions");
+  const names = within(actions).getAllByRole("link").concat(within(actions).getAllByRole("button")).map((el) => el.textContent);
+  expect(names.sort()).toEqual(["Continue in conversation", "Try again"]);
+  expect(screen.getByTestId("run-continue")).toHaveAttribute("data-variant", "primary");
+  expect(screen.getByTestId("run-try-again")).toHaveAttribute("data-variant", "secondary");
+  expect(screen.queryByTestId("run-cancel")).toBeNull();
+});
+
+test("a failed run: Try again with the same input is the primary, starts the same run again and opens it", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot" });
+  const runId = fake.plantRun({ agentId: agent.id, outcome: "failed" });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Failed"));
+
+  const again = screen.getByRole("button", { name: "Try again with the same input" });
+  expect(again).toHaveAttribute("data-variant", "primary");
+  expect(screen.getByTestId("run-continue")).toHaveAttribute("data-variant", "secondary");
+  // The step it stopped at says so; why is the alert's to say, once.
+  expect(screen.getAllByTestId("run-step").at(-1)).toHaveAttribute("data-state", "failed");
+  expect(screen.getAllByTestId("run-step").at(-1)).toHaveTextContent("stopped here");
+
+  await userEvent.setup().click(again);
+  await waitFor(() => expect(window.location.pathname).toMatch(/^\/runs\/run_/));
+  const started = fake.requestsTo("/v1/runs", "POST");
+  expect(started).toHaveLength(1);
+  expect(started[0].body).toMatchObject({ definition: { kind: "agent", id: agent.id, version: 1 }, input: { message: "A question" }, test: false });
+  expect(started[0].headers.get("idempotency-key")).toBeTruthy();
+  expect(window.location.pathname).not.toBe(`/runs/${runId}`);
+  window.history.pushState(null, "", "/");
+});
+
+test("a run whose input was not kept offers no Try again: there is no same input to send", async () => {
+  const fake = new FakeApi();
+  const runId = fake.plantRun({ outcome: "failed", summaryOnly: true });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Failed"));
+  expect(screen.queryByTestId("run-try-again")).toBeNull();
+  // With no input to quote, the heading is the runs list's title: what ran and how it started.
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/· Manual$/);
+});
+
+test("while it runs, the only action is Cancel, and the step it is on is current", async () => {
+  const fake = new FakeApi();
+  const runId = fake.plantRun();
+  fake.holdRuns = true;
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  expect(await screen.findByTestId("run-cancel")).toBeVisible();
+  expect(screen.queryByTestId("run-try-again")).toBeNull();
+  expect(screen.queryByTestId("run-continue")).toBeNull();
+  await waitFor(() => expect(screen.getAllByTestId("run-step").at(-1)).toHaveAttribute("data-state", "current"));
+});
+
+test("an answer in before the run's status caught up reads Finishing, not Working (oaf-ui#144, A9)", async () => {
+  const fake = new FakeApi();
+  fake.publishAgent({ name: "Trial agent" });
+  // The status is still `running`, the answer is already in (about 0.8 s in the second login pass).
+  const runId = fake.plantTraceRun({ status: "running", steps: [{ type: "run.output.produced", payload: { answer: "The pool reopens on Saturday." } }] });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await screen.findByText("The pool reopens on Saturday.");
+  const status = screen.getByTestId("run-status");
+  expect(status).toHaveAttribute("data-run-status", "running");
+  expect(status).toHaveTextContent("Finishing");
+  expect(status).not.toHaveTextContent("Working");
+  expect(status.querySelector("[data-answered]")).not.toBeNull();
+  expect(screen.getAllByTestId("run-step").at(-1)).toHaveAttribute("data-kind", "answered");
 });

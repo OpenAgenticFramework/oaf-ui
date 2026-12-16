@@ -139,7 +139,7 @@ function LinkRefused({ error }: { error: ApiErrorBody }) {
         <ApiErrorMessage error={error} />
       )}
       <p className="text-sm text-fg-muted">{t("setup.recovery.new_link")}</p>
-      <pre className="overflow-x-auto rounded-md border border-border bg-surface-muted px-3 py-2 font-mono text-xs text-fg">
+      <pre tabIndex={0} role="group" aria-label={t("setup.link_missing.command_label")} className="overflow-x-auto rounded-md border border-border bg-surface-muted px-3 py-2 font-mono text-xs text-fg">
         {t("setup.link_missing.command")}
       </pre>
       <SignInLink />

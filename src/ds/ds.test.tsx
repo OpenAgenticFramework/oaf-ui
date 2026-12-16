@@ -15,7 +15,7 @@ import { Gallery } from "../dev/Gallery";
 import { createI18n } from "../i18n";
 import { AppShell } from "../shell/AppShell";
 import { contrastRatio, parseTokens, RUN_NODE_STATES } from "./contrast";
-import { ApiErrorMessage, Badge, EmptyState, StatusBadge } from "./patterns";
+import { ApiErrorMessage, Badge, EmptyState, Page, StatusBadge } from "./patterns";
 
 async function renderShell(fake = new FakeApi(), children: React.ReactNode = <Gallery />) {
   const session = new SessionHolder({ baseUrl: fake.baseUrl, fetch: fake.fetch, channel: null });
@@ -87,9 +87,10 @@ describe("design system", () => {
       const t = tokens[theme];
       // Dimmed: the fill all but disappears into the surfaces it sits on, while its border and its
       // text keep full strength (3:1 and 4.5:1).
-      for (const bg of ["page", "surface"]) expect(contrastRatio(t["status-skipped-bg"], t[bg]), `${theme} fill on ${bg}`).toBeLessThan(1.1);
-      expect(contrastRatio(t["status-skipped"], t.page)).toBeGreaterThanOrEqual(3);
-      expect(contrastRatio(t["status-skipped-fg"], t["status-skipped-bg"])).toBeGreaterThanOrEqual(4.5);
+      for (const bg of ["color-bg-page", "color-bg-surface"])
+        expect(contrastRatio(t["run-status-skipped-bg"], t[bg]), `${theme} fill on ${bg}`).toBeLessThan(1.1);
+      expect(contrastRatio(t["run-status-skipped-icon"], t["color-bg-page"])).toBeGreaterThanOrEqual(3);
+      expect(contrastRatio(t["run-status-skipped-fg"], t["run-status-skipped-bg"])).toBeGreaterThanOrEqual(4.5);
     }
   });
 
@@ -161,6 +162,22 @@ describe("design system", () => {
     }
   });
 
+  test("a page picks one of the four widths and keeps the shared left edge (decision 25)", () => {
+    render(
+      <>
+        <Page width="form">form</Page>
+        <Page width="list">list</Page>
+        <Page>default</Page>
+      </>,
+    );
+    expect(screen.getByText("form")).toHaveClass("max-w-form", "w-full");
+    expect(screen.getByText("form")).toHaveAttribute("data-width", "form");
+    expect(screen.getByText("list")).toHaveClass("max-w-list");
+    // The mockups' default column is content; no page centres itself (the left edge never moves).
+    expect(screen.getByText("default")).toHaveClass("max-w-content");
+    expect(screen.getByText("default")).not.toHaveClass("mx-auto");
+  });
+
   test("test_empty_state_offers_assistant", async () => {
     const onAsk = vi.fn();
     render(<EmptyState titleKey="pages.agents.title" bodyKey="pages.agents.body" offerAssistant onAskAssistant={onAsk} />);
@@ -171,7 +188,7 @@ describe("design system", () => {
   });
 
   test("test_theme_light_dark_system_and_stored_per_user", async () => {
-    mockMedia({ "(prefers-color-scheme: dark)": true });
+    mockMedia({ "(prefers-color-scheme: dark)": true, "(min-width: 1024px)": true });
     const fake = new FakeApi();
     fake.me.theme = "light";
     await renderShell(fake, <p>page</p>);
@@ -179,7 +196,8 @@ describe("design system", () => {
     await waitFor(() => expect(document.documentElement).not.toHaveClass("dark"));
     const user = userEvent.setup();
     const choose = async (name: string) => {
-      await user.click(screen.getByRole("button", { name: "Theme" }));
+      // Theme lives in the account menu at the foot of the navigation drawer (no top bar).
+      await user.click(screen.getByRole("button", { name: /your account$/ }));
       await user.click(await screen.findByRole("menuitemradio", { name }));
     };
     await choose("Dark");

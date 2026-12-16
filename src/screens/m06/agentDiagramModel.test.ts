@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/** The agent diagram's stages, built from what the agent page holds (slice C3a). */
+import { expect, test } from "vitest";
+import { FakeApi } from "../../api/fake";
+import { i18n, type Translate } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import words from "../../i18n/lazy/agentPage.json";
+import { agentDiagram, outputFieldCount, ruleCount } from "./agentDiagramModel";
+import type { Agent } from "./agents";
+import type { ToolSummary } from "./catalogue";
+import { draftValues } from "./draft";
+import type { Trigger } from "./entryPoints";
+
+addCatalogue(words);
+const t = i18n.getFixedT("en") as unknown as Translate;
+
+const tool = (tool_id: string, effect: ToolSummary["effect"]): ToolSummary => ({ tool_id, effect, name: tool_id, description: "", general: true, schema_version: 1, source: "builtin" });
+
+test("a draft's entry points are shown off until it is published, and a missing model is a problem", () => {
+  const agent = new FakeApi().draftAgent("Open draft") as unknown as Agent;
+  const data = agentDiagram({ agent, values: draftValues(agent) }, t);
+  expect(data.inputs.map((n) => [n.title, n.status, n.notes])).toEqual([
+    ["Conversation", "off", ["Turns on when published"]],
+    ["From code", "off", ["Turns on when published"]],
+  ]);
+  expect(data.agent.kind).toBe("Agent · draft");
+  const model = data.agent.facets.find((f) => f.id === "model")!;
+  expect(model).toMatchObject({ value: "No model chosen", status: "problem", target: { section: "ai_tools", find: "Model" } });
+  expect(data.agent.facets.find((f) => f.id === "limits")!.value).toBe("The workspace's limits");
+  expect(data.capabilities).toEqual([]);
+  expect(data.outputs.map((n) => n.title)).toEqual(["Text answer", "Answers whoever asked"]);
+});
+
+test("each part names the field of the Edit tab that changes it", () => {
+  const agent = new FakeApi().publishAgent({ name: "Triage bot" }) as unknown as Agent;
+  const values = {
+    ...draftValues(agent),
+    prompt: "\n  Sort incoming requests by urgency.\nThen answer.",
+    guidelines: "Be brief.\n\nNever guess.\n",
+    maxRunTimeMinutes: "5",
+    maxSteps: "20",
+    conversationMemory: true,
+    tools: [
+      { tool_id: "web.search", schema_version: 1, approval_off: false, safe_after_untrusted: false },
+      { tool_id: "email.send", schema_version: 1, approval_off: false, safe_after_untrusted: false },
+      { tool_id: "email.quiet", schema_version: 1, approval_off: true, safe_after_untrusted: false },
+    ],
+    childAgents: ["agt_child"],
+    allowedHosts: ["example.com"],
+    outputSchema: { type: "object", properties: { title: { type: "string" }, score: { type: "number" } } },
+  };
+  const triggers = [
+    { id: "trg_1", kind: "schedule", enabled: true, spec_view: { daily_at: "08:00", time_zone: "Europe/Madrid" } },
+    { id: "trg_2", kind: "webhook", enabled: false, spec_view: {} },
+  ] as unknown as Trigger[];
+  const data = agentDiagram(
+    {
+      agent,
+      values,
+      triggers,
+      tools: [tool("web.search", "read"), tool("email.send", "write_act"), tool("email.quiet", "write_act")],
+      agentNames: new Map([["agt_child", "Research a topic"]]),
+      knowledge: { agent_id: agent.id, embedding_model: null, knowledge_set: null, mode: "prompt", status: "ready", token_count: 10, sources: [{} as never, {} as never] },
+    },
+    t,
+  );
+  expect(data.inputs.slice(2).map((n) => [n.title, n.kind, n.status ?? null, n.notes])).toEqual([
+    ["Every day at 08:00", "Schedule · Europe/Madrid", null, []],
+    ["Webhook", "Webhook", "off", ["Off"]],
+  ]);
+  expect(data.agent.kind).toBe("Agent · v1");
+  const facet = (id: string) => data.agent.facets.find((f) => f.id === id)!;
+  expect(facet("instructions")).toMatchObject({ value: "Sort incoming requests by urgency. · 2 rules", target: { section: "configuration", find: "Instructions" } });
+  expect(facet("memory").value).toBe("Remembers the conversation");
+  expect(facet("limits").value).toBe("5 min · 20 steps per run");
+  expect(data.capabilities.map((n) => [n.title, n.kind, n.badge ?? null])).toEqual([
+    ["web.search", "Tool · read-only", null],
+    ["email.send", "Tool · acts outside OAF", "Needs approval"],
+    // Approval switched off: it acts, and nobody is asked.
+    ["email.quiet", "Tool · acts outside OAF", null],
+    ["Knowledge", "Knowledge · 2 sources", null],
+    ["Research a topic", "Sub-agent", null],
+    ["Web access", "1 allowed host", null],
+  ]);
+  expect(data.outputs[0]).toMatchObject({ title: "Structured answer", kind: "Format · 2 fields" });
+});
+
+test("rules are the guidelines' written lines and the output's fields its properties", () => {
+  expect(ruleCount("a\n\n b \n")).toBe(2);
+  expect(ruleCount("")).toBe(0);
+  expect(outputFieldCount(null)).toBe(0);
+  expect(outputFieldCount({ type: "object", properties: { a: {} } })).toBe(1);
+});

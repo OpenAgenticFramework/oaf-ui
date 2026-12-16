@@ -25,11 +25,12 @@ export function ToolCallRow({ call, toolName }: { call: ToolCall; toolName: stri
   const hasData = call.input !== undefined || call.output !== undefined;
   const summary = (
     <div className="grid gap-1">
-      <p className="flex flex-wrap items-center gap-2 text-sm">
+      <p className="flex flex-wrap items-center gap-2 text-sm wrap-anywhere">
         <Wrench aria-hidden className="size-4 text-fg-muted" />
         <span className="font-medium">{toolName ?? call.toolId}</span>
         {toolName !== undefined && <code className="font-mono text-xs text-fg-muted">{call.toolId}</code>}
-        <StatusBadge state={call.state} />
+        {/* A call the run ended under is not still running, and the tool did not say it failed. */}
+        {call.state === "stopped" ? <StatusBadge state="skipped" label={t("runs.trace.tool_stopped")} /> : <StatusBadge state={call.state} />}
         {call.untrusted && (
           <Badge icon={ShieldAlert} className="border-status-waiting_for_person">
             {t("runs.trace.untrusted")}
@@ -46,6 +47,11 @@ export function ToolCallRow({ call, toolName }: { call: ToolCall; toolName: stri
               {call.errorCode !== null && quotableCode(call.errorCode) !== null && <code className="font-mono text-xs">{quotableCode(call.errorCode)}</code>}
             </>
           )}
+        </p>
+      )}
+      {call.state === "stopped" && (
+        <p className="text-sm text-fg-muted" data-testid="trace-tool-stopped">
+          {t("runs.trace.tool_stopped_note")}
         </p>
       )}
       {call.textOnly && (

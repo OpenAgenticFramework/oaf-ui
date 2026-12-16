@@ -3,7 +3,8 @@
 
 /**
  * `?canvas` (edit), `?canvas=readonly`, `?canvas=run`, `?canvas=empty`, `?canvas=duplicates` (two steps
- * named `triage`): the canvas and its outline over
+ * named `triage`), `?canvas=click` (edit, as the workflow page hosts it: one click on a step or a
+ * connection opens it through `onNodeClick` / `onEdgeClick`, and the opened step stays `selected`): the canvas and its outline over
  * one in-memory draft, as the workflow editor will host them. The graph the host holds is printed
  * below; what reached the source is `window.__oafDraft.saves`.
  */
@@ -30,6 +31,7 @@ function startingGraph(variant: string): WorkflowGraph {
 
 export function CanvasDemo({ variant }: { variant: string }) {
   const mode: CanvasMode = variant === "readonly" ? "readonly" : variant === "run" ? "run" : "edit";
+  const oneClick = variant === "click";
   const t = useT();
   const source = useMemo(() => new InMemoryDraft({ graph: startingGraph(variant), kinds: CATALOGUE_V1 }), [variant]);
   useEffect(() => {
@@ -51,11 +53,18 @@ export function CanvasDemo({ variant }: { variant: string }) {
     onOpen: setOpened,
     label: t("dev.canvas.sample_name"),
   };
+  const clicks = oneClick
+    ? {
+        onNodeClick: (id: string) => setOpened({ type: "node", id }),
+        onEdgeClick: (index: number) => setOpened({ type: "edge", index }),
+        selected: opened?.type === "node" ? opened.id : null,
+      }
+    : {};
   return (
     <div className="grid gap-6 p-4">
       <h1 className="text-lg font-semibold text-fg">{t("dev.canvas.title", { mode: t(`dev.canvas.mode.${mode}`) })}</h1>
       <div className="h-[480px]">
-        <Canvas {...shared} />
+        <Canvas {...shared} {...clicks} />
       </div>
       {/* As the hosts do: closed behind its button in the editor, always shown in the run view. */}
       {mode === "run" ? <CanvasOutline {...shared} /> : <OutlineDisclosure {...shared} />}

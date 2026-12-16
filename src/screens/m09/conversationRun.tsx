@@ -6,13 +6,13 @@
  *
  * Every assistant conversation is one long-lived run (`definition.kind = "assistant"`). Between
  * messages that run sits in `waiting` — waiting for the person's next message, or paused after an
- * idle spell (`status_reason = "paused"`) — and M09's `waiting` reads "Waiting for a person" on the
- * badge. With nothing in Pending actions, that reads as stuck work. So a waiting assistant run is a
+ * idle spell (`status_reason = "paused"`) — and M09's `waiting` reads "Needs you" on the
+ * badge. With nothing in Needs you, that reads as stuck work. So a waiting assistant run is a
  * conversation **unless it has an open pending action**, and only then is it waiting on a person.
  *
  * What is decided here, and why:
  * - **Open pending action first.** An assistant change awaiting approval is a real wait on a person;
- *   it keeps "Waiting for a person" and links to the card. The question is asked of the service
+ *   it keeps "Needs you" and is answered in place (oaf-ui#108). The question is asked of the service
  *   (`listPendingActions?run_id=&status=open`), never guessed from the run.
  * - **Until that answer arrives, or if it cannot be had, the run keeps M09's own word.** Saying
  *   "only a conversation" without having looked would hide a real approval.
@@ -23,13 +23,13 @@
  *   wording without a link rather than a link to the wrong place.
  */
 import { useQuery } from "@tanstack/react-query";
-import { MessageCircle } from "lucide-react";
+import { CheckCircle2, LoaderCircle, MessageCircle } from "lucide-react";
 import type { components } from "../../api/schema";
 import type { Run, RunStatus } from "../../api/runs";
 import { useApi } from "../../api/react";
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { useT } from "../../i18n";
-import { STATE_OF } from "./runStatus";
+import { RunStatusBadge } from "./runStatus";
 
 type Conversation = components["schemas"]["Conversation"];
 type Mode = Conversation["mode"];
@@ -45,6 +45,11 @@ export function isConversationRun(run: { definition: { kind: string } }): boolea
   return run.definition.kind === "assistant";
 }
 
+/** How many `run.pending_action.*` events a run has had: each one may raise or close what it waits on. */
+export function pendingEventsOf(events: readonly { type: string }[]): number {
+  return events.filter((e) => e.type.startsWith("run.pending_action.")).length;
+}
+
 /** How often a waiting run's open pending action is asked again while nothing else says it changed. */
 export const OPEN_ACTION_REFRESH_MS = 10_000;
 
@@ -54,20 +59,72 @@ export const OPEN_ACTION_REFRESH_MS = 10_000;
  * whenever the run's status or `seen` changes (the run page passes how many pending-action events it
  * has read, so an action raised or answered while the run stays `waiting` is picked up at once), and
  * every `OPEN_ACTION_REFRESH_MS` otherwise (the runs list has no events to watch).
+ *
+ * With `children`, a run with no open action of its own is asked about **its waiting steps' runs**
+ * too (oaf-ui#142, A2): a workflow run waits (`wait_kind: "child"`) while an agent step runs, and an
+ * approval that step asks for belongs to the step's run, not the workflow's. So the workflow needs a
+ * person only when one of those has an open action; otherwise it is waiting for a step to finish.
  */
-export function useOpenAction(runId: string, status: RunStatus, enabled: boolean, seen = 0): string | null | undefined {
+export function useOpenAction(runId: string, status: RunStatus, enabled: boolean, seen = 0, opts: { children?: boolean } = {}): string | null | undefined {
   const client = useApi();
+  const children = opts.children === true;
   const query = useQuery({
-    queryKey: ["pending-actions", "open-of-run", runId, status, seen],
+    queryKey: ["pending-actions", "open-of-run", runId, status, seen, ...(children ? ["children"] : [])],
     enabled,
     refetchInterval: enabled ? OPEN_ACTION_REFRESH_MS : false,
     queryFn: async () => {
-      const { data, error } = await client.GET("/v1/pending-actions", { params: { query: { run_id: runId, status: "open", limit: 1 } } });
+      const openOf = async (id: string) => {
+        const { data, error } = await client.GET("/v1/pending-actions", { params: { query: { run_id: id, status: "open", limit: 1 } } });
+        if (!data) throw error;
+        return data.items[0]?.id ?? null;
+      };
+      const own = await openOf(runId);
+      if (own !== null || !children) return own;
+      const { data, error } = await client.GET("/v1/runs", { params: { query: { parent_run_id: runId, status: "waiting", limit: WAITING_STEPS } } });
       if (!data) throw error;
-      return data.items[0]?.id ?? null;
+      for (const step of data.items) {
+        const found = await openOf(step.id);
+        if (found !== null) return found;
+      }
+      return null;
     },
   });
   return enabled && query.isSuccess ? query.data : undefined;
+}
+
+/** How many of a run's waiting step runs are asked about: a run waits on a handful at most. */
+export const WAITING_STEPS = 10;
+
+/** What a waiting run waits on: a person, the person's next message (a conversation), or one of its steps. */
+export type WaitOn = "person" | "conversation" | "step";
+
+/**
+ * What the latest `run.run.waiting` says it waits on, before the service has been asked: a pending
+ * action is a person; a step's run, a timer or an event is not. `undefined` when it does not say.
+ */
+export function waitHintOf(events: readonly { type: string; payload?: unknown }[]): "person" | "step" | undefined {
+  const last = [...events].reverse().find((e) => e.type === "run.run.waiting");
+  const p = (last?.payload ?? {}) as { wait_kind?: unknown; pending_action_id?: unknown };
+  if (typeof p.pending_action_id === "string" && p.pending_action_id !== "") return "person";
+  if (p.wait_kind === "pending_action") return "person";
+  if (p.wait_kind === "child" || p.wait_kind === "timer" || p.wait_kind === "event") return "step";
+  return undefined;
+}
+
+/**
+ * What `run` waits on while it is `waiting`, `undefined` otherwise or while it is not known. The
+ * service is asked (`useOpenAction`, with the steps' runs for anything but a conversation); until it
+ * answers, the run's own events may say (`waitHintOf`). Unknown keeps M09's word, "Needs you":
+ * saying "only a step" without having looked would hide a real approval.
+ */
+export function useWaitOn(run: { id: string; status: RunStatus; definition: { kind: string } } | undefined, events: readonly { type: string; payload?: unknown }[] = []): WaitOn | undefined {
+  const waiting = run?.status === "waiting";
+  const conversation = run !== undefined && isConversationRun(run);
+  const open = useOpenAction(run?.id ?? "", run?.status ?? "queued", waiting, pendingEventsOf(events), { children: !conversation });
+  if (!waiting) return undefined;
+  if (typeof open === "string") return "person";
+  if (open === null) return conversation ? "conversation" : "step";
+  return conversation ? undefined : waitHintOf(events);
 }
 
 /** Where a conversation is carried on, by its mode; `null` for one with no page of its own. */
@@ -84,7 +141,7 @@ export function conversationPath(conversation: Pick<Conversation, "id" | "mode">
       // The onboarding conversation lives in the assistant's place on Home.
       return "/";
     case "explain":
-      // An explanation is a dialog on the page it explains, and opening it again starts a new one.
+      // An explanation opens beside what it explains (its page keeps it for the visit); no address reopens it.
       return null;
   }
 }
@@ -126,11 +183,42 @@ export function useConversationOf(run: Run, enabled: boolean): Conversation | nu
  * answer of `useOpenAction`; the badge carries the exact status as `data-run-status` either way.
  */
 export function ConversationAwareBadge({ run, openAction }: { run: { status: RunStatus; definition: { kind: string } }; openAction: string | null | undefined }) {
+  const waiting = run.status === "waiting" && openAction === null;
+  return <WaitAwareBadge status={run.status} waitOn={waiting ? (isConversationRun(run) ? "conversation" : "step") : undefined} />;
+}
+
+/**
+ * A run's status badge that says "Needs you" only when a person has something to answer
+ * (oaf-ui#142, A2). A conversation between messages reads as the conversation; a run waiting for one
+ * of its steps (a workflow while its agent step works) reads "Working", which is what it is doing, and
+ * `data-waiting-on="step"` keeps the exact case for a test. Anything else is M09's status as it stands.
+ */
+export function WaitAwareBadge({ status, waitOn, answered = false }: { status: RunStatus; waitOn: WaitOn | undefined; answered?: boolean }) {
   const t = useT();
-  const idle = isConversationRun(run) && run.status === "waiting" && openAction === null;
+  const idle = status === "waiting" && waitOn === "conversation";
+  const step = status === "waiting" && waitOn === "step";
+  // The answer is on screen and the run is only wrapping up (`answeredBeforeOver`): "Finishing", not
+  // "Working" over an answer (oaf-ui#144, A9). `data-answered` keeps the exact case for a test.
+  const finishing = answered && !idle && !step && (status === "running" || status === "starting");
   return (
-    <span data-run-status={run.status} data-conversation={idle ? "idle" : undefined} className="inline-flex">
-      {idle ? <StatusBadge state="waiting" icon={MessageCircle} label={t("runs.conversation.badge")} /> : <StatusBadge state={STATE_OF[run.status]} />}
+    <span data-run-status={status} data-conversation={idle ? "idle" : undefined} data-waiting-on={step ? "step" : undefined} data-answered={finishing ? "" : undefined} className="inline-flex">
+      {finishing ? (
+        <StatusBadge state="running" icon={CheckCircle2} label={t("runs.run.finishing")} />
+      ) : idle ? (
+        <StatusBadge state="waiting" icon={MessageCircle} label={t("runs.conversation.badge")} />
+      ) : step ? (
+        <StatusBadge state="running" icon={LoaderCircle} label={t("runs.status.running")} />
+      ) : (
+        <RunStatusBadge status={status} />
+      )}
     </span>
   );
+}
+
+/**
+ * A listed run's status, wait-aware (`useWaitOn`, without events): what the workflow pages' run rows and
+ * last-run cells show, so they say "Needs you" only when a person has something to answer (oaf-ui#142).
+ */
+export function RunStatusCell({ run }: { run: { id: string; status: RunStatus; definition: { kind: string } } }) {
+  return <WaitAwareBadge status={run.status} waitOn={useWaitOn(run)} />;
 }

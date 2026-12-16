@@ -2,10 +2,10 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * The assistant's model can be changed from where it builds, to any provider's model, across more
- * models than one page of `listModels` holds. A workspace with OpenRouter (hundreds of models) and
- * a local Ollama had its Ollama models on no list anybody saw: the picker showed only before the
- * assistant was set up, and opened on the current default's provider.
+ * The assistant's model is named where it builds, and changed in one place, Settings → Models
+ * (oaf-ui#109): "Change model" is a link there. That one place offers any provider's model, across
+ * more models than one page of `listModels` holds. A workspace with OpenRouter (hundreds of models)
+ * and a local Ollama had its Ollama models on no list anybody saw.
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -13,6 +13,7 @@ import { expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import Home from "../home/Home";
+import Settings from "../settings/Settings";
 
 const TOOLS = { tools: true, embeddings: false, images: false, long_context: false, structured_output_native: false, reasoning_modes: [] };
 const OLLAMA = ["gemma4-e2b-ctx32k:latest", "llama3.1-8b-ctx32k:latest", "qwen3-8b-ctx32k:latest"];
@@ -51,9 +52,8 @@ function fakeWithManyModels(role: "owner" | "builder" = "owner") {
   return { fake, ollama, pages };
 }
 
-test("the assistant's model is changed from Home to an Ollama model listed past the first page", async () => {
-  const { fake, ollama, pages } = fakeWithManyModels();
-  const user = userEvent.setup();
+test("Home names the assistant's model and links Change model to Settings, with no picker of its own", async () => {
+  const { fake } = fakeWithManyModels();
   await renderSignedIn(fake, () => <Home />);
 
   const line = await screen.findByText("The assistant builds with anthropic/claude-haiku-5.5 (OpenRouter).");
@@ -62,8 +62,17 @@ test("the assistant's model is changed from Home to an Ollama model listed past 
   for (const card of ["Build an agent", "Build a workflow"]) {
     expect(screen.getByRole("button", { name: card }).compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   }
-  await user.click(screen.getByRole("button", { name: "Change model" }));
-  const model = await screen.findByRole("combobox", { name: "Model" });
+  expect(screen.getByRole("link", { name: "Change model" })).toHaveAttribute("href", "/settings/models");
+  expect(screen.queryByRole("button", { name: "Change model" })).toBeNull();
+  expect(screen.queryByRole("combobox", { name: "Model" })).toBeNull();
+});
+
+test("Settings → Models changes the assistant's model to an Ollama model listed past the first page", async () => {
+  const { fake, ollama, pages } = fakeWithManyModels();
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <Settings path="/settings/models" />);
+
+  const model = await screen.findByRole("combobox", { name: "The assistant's model" });
   // Every page was read: the Ollama models are on the second.
   await waitFor(() => expect(pages.filter((c) => c !== null).length).toBeGreaterThan(0));
   await user.click(model);
@@ -72,17 +81,14 @@ test("the assistant's model is changed from Home to an Ollama model listed past 
   await user.type(within(list).getByRole("textbox", { name: "Search models" }), "llama3.1");
   await user.click(within(list).getByRole("option", { name: "llama3.1-8b-ctx32k:latest (Ollama)" }));
 
-  // A small model is offered with the warning, not hidden, and can still be saved.
+  // A small model is offered with the warning, not hidden, and is saved as it is chosen.
   expect(screen.getByRole("note")).toHaveTextContent(/may be too small/);
-  await user.click(screen.getByRole("button", { name: "Use this model" }));
   await waitFor(() => expect(fake.modelDefaults.assistant_model).toEqual({ provider_id: ollama.id, model_name: "llama3.1-8b-ctx32k:latest" }));
-  expect(await screen.findByText("The assistant builds with llama3.1-8b-ctx32k:latest (Ollama).")).toBeVisible();
-  expect(screen.queryByRole("combobox", { name: "Model" })).toBeNull();
-});
+}, 30_000);
 
-test("without provider.manage the model is shown and there is no Change button", async () => {
+test("without provider.manage the model is shown and there is no Change link", async () => {
   const { fake } = fakeWithManyModels("builder");
   await renderSignedIn(fake, () => <Home />);
   expect(await screen.findByText("The assistant builds with anthropic/claude-haiku-5.5 (OpenRouter).")).toBeVisible();
-  expect(screen.queryByRole("button", { name: "Change model" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Change model" })).toBeNull();
 });

@@ -2,12 +2,12 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * The Triggers & API tab and the Runs tab in a real browser (oaf-ui#17, phase 3 Task 7a), against
+ * The Triggers & API section (of the Edit tab) and the Runs tab in a real browser (oaf-ui#17, phase 3 Task 7a), against
  * `FakeApi` through the development harness. `?entry_points` plants "Intake bot" with a webhook and
  * a schedule, one run of it and one of another agent, and a draft.
  */
 import { expect, test, type Page } from "@playwright/test";
-import { axe, AXE_SWEEP_BUDGET_MS, inTheme, settled } from "./helpers";
+import { axe, AXE_SWEEP_BUDGET_MS, inTheme, openSection, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
 
@@ -15,7 +15,7 @@ async function openTab(page: Page, agent: string, tab: string, query = "&theme=l
   await page.goto(`${HARNESS}?screens&providers&entry_points${query}&at=${encodeURIComponent("/agents")}`);
   await page.locator("#main").getByRole("link", { name: agent }).click();
   await expect(page.getByRole("heading", { level: 1, name: agent })).toBeVisible();
-  await page.getByRole("tab", { name: tab }).click();
+  await openSection(page, tab);
 }
 
 test("webhook_copy_and_test_start_a_run", async ({ page, browserName }) => {

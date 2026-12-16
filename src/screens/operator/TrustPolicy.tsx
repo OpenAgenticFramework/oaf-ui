@@ -25,7 +25,7 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { ReadErrorBoundary } from "../../ds/patterns/ErrorBoundary";
-import { Page, PageHeader } from "../../ds/patterns/Page";
+import { OperatorFrame } from "./OperatorFrame";
 import { useT } from "../../i18n";
 import { PAGE, readAll, TRUST_ROOTS_KEY, type TrustRoot } from "../m05/data";
 
@@ -34,15 +34,14 @@ export default function TrustPolicy() {
   // The heading first, outside the read: an operator read may first ask for a recent second factor,
   // and the page is still this page while that question is open.
   return (
-    <Page>
-      <PageHeader title={t("operator.trust.title")} />
+    <OperatorFrame current="trust">
       <p className="text-sm text-fg-muted">{t("operator.trust.body")}</p>
       <ReadErrorBoundary>
         <Suspense fallback={<p className="text-sm text-fg-muted">{t("shell.loading")}</p>}>
           <Roots />
         </Suspense>
       </ReadErrorBoundary>
-    </Page>
+    </OperatorFrame>
   );
 }
 
@@ -98,7 +97,7 @@ function Roots() {
       </p>
       {error && <ApiErrorMessage error={error} />}
       <h2 className="text-base font-semibold text-fg">{t("operator.trust.roots")}</h2>
-      <Table>
+      <Table stack>
         <TableCaption>{t("operator.trust.caption")}</TableCaption>
         <TableHeader>
           <TableRow>
@@ -111,7 +110,7 @@ function Roots() {
         <TableBody>
           {roots.map((root) => (
             <TableRow key={root.fingerprint}>
-              <TableCell>
+              <TableCell slot="title">
                 <span className="grid gap-1">
                   <span className="font-medium">{root.name}</span>
                   {root.own && (
@@ -126,9 +125,9 @@ function Roots() {
                   )}
                 </span>
               </TableCell>
-              <TableCell className="font-mono text-xs break-all">{root.fingerprint}</TableCell>
-              <TableCell>{root.pinned_at ? <time dateTime={root.pinned_at}>{root.pinned_at.slice(0, 10)}</time> : <span className="text-fg-muted">{t("operator.trust.default")}</span>}</TableCell>
-              <TableCell className="text-right">
+              <TableCell label={t("operator.trust.fingerprint")} className="font-mono text-xs break-all">{root.fingerprint}</TableCell>
+              <TableCell label={t("operator.trust.pinned_at")}>{root.pinned_at ? <time dateTime={root.pinned_at}>{root.pinned_at.slice(0, 10)}</time> : <span className="text-fg-muted">{t("operator.trust.default")}</span>}</TableCell>
+              <TableCell slot="actions" className="text-right">
                 {!root.own && !root.platform && (
                   <Button size="sm" variant="ghost" disabled={busy} onClick={() => void unpin(root)}>
                     <PinOff aria-hidden />

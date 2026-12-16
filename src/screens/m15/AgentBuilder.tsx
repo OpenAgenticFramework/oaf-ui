@@ -2,166 +2,112 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * **The agent builder** (Phase 3 Task 8c; design 7.3): the assistant builds an agent from a
- * description while the person watches, in the three panes the workflow builder shares (oaf-ui#101).
+ * **The agent builder** (Phase 3 Task 8c; redesign slice C4b, proposal v1 §3.5 and decisions 8, 15, 18,
+ * 19; mockup `builder.html`): the assistant builds an agent while the person watches, on the agent page's
+ * own structure (`AgentCanvasPage`): the draft's **diagram fills the view** and grows as the assistant
+ * works, and **ONE right panel** beside it holds the rest.
  *
- * - `/agents/build` (7.3 steps 1–2): pick a specialisation or none, and say what the agent should do.
- *   That opens a `build_agent` conversation and sends the description as its first message; a
- *   picked specialisation is named on the message's first line (oaf-ui#20 ruling 2), which is how
- *   the assistant learns it: `createAssistantConversation` takes only a mode and a target.
- * - `/agents/build/<conversation>` is the split view: `AssistantChat` on the left (still usable
- *   after the build: "make it more formal"), the live log next to it (`BuilderLog`: one line per
- *   `run.tool_call.completed` of the assistant's run), and the agent's own profile on the right half,
- *   filling in live (`AgentProfile` with `liveFill`), every field still editable by hand.
+ * - **The panel's head is the page header** (`PanelHeader`): the agent's name as the h1 ("New agent" until
+ *   the assistant names it), Draft or Published vN, "Needs you" while a request waits, and ⋯ (Edit by hand,
+ *   Delete draft; none, no ⋯). Its second row is the save state and **Publish**, the one primary. Publish
+ *   never publishes from here: it asks the assistant (a message sent through the chat), whose request comes
+ *   back as an **approval card**, so publishing always waits for an approval (decision 8). While a card is
+ *   up, and once the agent is published with nothing new, Publish steps aside: Approve is the one primary.
+ * - **Approvals answer in one step, on the card** (decision 8, oaf-ui#128, as the workflow builder): draft
+ *   changes and tests are the platform's to wave through (approval rules, act without asking); a request
+ *   that does come is answered once with Approve or Reject on its card, the comment folded in it,
+ *   and no second confirm dialog. A publish card lists what the agent would do outside the draft, one line
+ *   per acting tool (`agentEffects`).
+ * - **Tabs Assistant · Edit · Steps · History** (Alt+Shift+A / E / S / H; decisions 15 and 20: nothing here is a
+ *   modal). Assistant: the last step done (its line opens **Steps**), the conversation (`AssistantChat`),
+ *   the requests as cards **docked above the box** in every size (oaf-ui#134, as the workflow builder; the
+ *   mockup's approval dock), with a "Waiting for you" line in the conversation; on a phone the panel is a
+ *   bottom sheet whose peek says "Needs you". When the assistant is done, the **next steps**: Try it (the agent
+ *   page's Chat, on the draft), Publish (through the card) and Keep building. No Run: a draft that was
+ *   never published has nothing to run.
+ * - **Steps** is the step history beside the diagram: `BuilderLog`, every step and the changes with their Undo
+ *   and "Ask the assistant to change it" (which goes back to Assistant with the message in the box).
+ * - **History** is the person's other conversations about this agent (`BuilderHistory`), each one a link.
+ *   It is a tab of its own, not a part of Steps: Steps is what happened in *this* conversation, History is
+ *   *which* conversations there are; one asks "what did it do", the other "where was I".
+ * - **Edit** links to the agent page's Edit tab instead of embedding its sections: they are the profile's
+ *   (`AgentProfile`), with its edit lock, its save and its checks, and are not exported apart from it. A
+ *   node of the diagram opens Edit on that node: what it is, and the way to change it by hand.
  * - **Which agent.** The conversation's `target_id` for `change_agent`; for a build, the agent the
  *   assistant's oldest `createAgent` change names in the undo log.
- * - **Test, run and publish wait for a person.** Requests appear as `ApprovalCard`s with the
- *   platform-rendered diff; the assistant never answers one. **A connection request pauses the
- *   build**: the right pane shows `ConnectionSetup` inline instead of the profile, then the request.
- * - **A hand edit is visible to the assistant on its next turn**: it is saved to the draft, and each
- *   assistant turn re-reads the agent first (M15 rule 4).
+ * - **A connection request pauses the build**: its setup (`InlineConnectionSetup`) stands where a card would.
+ * - **A failed run is not a dead end** (OpenAgenticFramework#53): the chat keeps its box and offers Try
+ *   again for the last message, both going on in a new conversation about the same agent.
+ *
+ * `/agents/build` (the start form) is gone: creating an agent starts in the New agent modal (C4a), which
+ * sends the first message and comes here (`App.tsx` sends the old address there).
  */
-import { useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { ArrowLeft, Bot, Play, Rocket, TestTube } from "lucide-react";
-import { Suspense, useEffect, useMemo, useState } from "react";
-import { asErrorBody, type ApiErrorBody } from "../../api/errors";
-import { useApi, useMyActions } from "../../api/react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, Bot, CircleCheck, Ellipsis, Hand, Hammer, History, List, LoaderCircle, MessageSquare, Pencil, Rocket, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { asErrorBody } from "../../api/errors";
+import { hasUnpublishedChanges } from "../../api/liveVersion";
 import { usePolledRun } from "../../api/poll";
+import { useApi, useMe, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
-import { Field, Form } from "../../ds/components/form";
-import { Textarea } from "../../ds/components/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
+import { MOBILE_QUERY, useMediaQuery } from "../../ds/components/layoutShared";
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "../../ds/components/menu";
+import type { RibbonFlag } from "../../ds/components/ribbon";
+import { PanelHeader, RightPanel, type PanelTab } from "../../ds/components/rightPanel";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
-import { ReadErrorBoundary } from "../../ds/patterns/ErrorBoundary";
-import { Page, PageHeader } from "../../ds/patterns/Page";
-import { BuilderModelLine } from "./BuilderModelLine";
-import { SplitPanes } from "../../ds/patterns/SplitPanes";
+import { Badge } from "../../ds/patterns/Badge";
+import { Page, PageHeader, usePageTitle } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
-import { useTranslation } from "react-i18next";
+import { addCatalogue } from "../../i18n/lazy";
+import agentPageWords from "../../i18n/lazy/agentPage.json";
+import builderCanvasWords from "../../i18n/lazy/builderCanvas.json";
+import builderWords from "../../i18n/lazy/builderWords.json";
+import waitingWords from "../../i18n/lazy/waitingForYou.json";
 import { Link, navigate } from "../../shell/router";
-import AgentProfile from "../m06/AgentProfile";
-import { profileKey } from "../m06/profile";
+import { DeleteAgent } from "../m06/AgentActions";
+import { AgentDiagram, nodeDomId, type OpenNode } from "../m06/AgentDiagram";
+import { agentDiagram } from "../m06/agentDiagramModel";
+import { AgentStateBadge } from "../m06/AgentsList";
+import { usePublishedAgents, useTools } from "../m06/catalogue";
+import { draftValues } from "../m06/draft";
+import { triggersKey, useAgentTriggers, useEntryPermissions } from "../m06/entryPoints";
+import { AGENT_DELETE, AGENT_EDIT, profileKey } from "../m06/profile";
 import { connectionKindOf } from "../m09/connectionForm";
 import { PENDING_KEY, type PendingAction } from "../m09/PendingActions";
 import { AssistantChat } from "./AssistantChat";
+import { agentEffects } from "./agentEffects";
 import { ApprovalCard } from "./ApprovalCard";
-import { BuilderLog, logLinesOf, showBuilderLog, type Change } from "./BuilderLog";
+import { BuilderHistory } from "./BuilderHistory";
+import { BUILDER_LOG_TITLE_ID, BuilderLog, logLinesOf, type Change } from "./BuilderLog";
+import { LastStep, RequestsDock } from "./builderPanelParts";
+import { BuilderModelLine } from "./BuilderModelLine";
 import InlineConnectionSetup from "./InlineConnectionSetup";
-import { listAllChanges } from "./WorkflowBuilder";
+import { listAllChanges } from "./builderChanges";
 import { modelFailureOf } from "./modelFailure";
 import { useRunPendingActions } from "./runPendingActions";
-import { AGENT_EDIT, ASSISTANT_CONVERSE, approvalRulesOf, rememberUnstored, turnsKey, type Conversation } from "./assistant";
+import { ASSISTANT_CONVERSE, approvalRulesOf, turnsKey, type Conversation } from "./assistant";
 import { ActWithoutAskingBanner } from "./actWithoutAsking";
-import { BuildWithoutAskingStart, BuildWithoutAskingSwitch, switchOnBeforeFirstMessage } from "./buildWithoutAsking";
-import { BusyPanel, useBusyState } from "./BusyPanel";
+import { BuildWithoutAskingSwitch } from "./buildWithoutAsking";
+import { useBusyState } from "./BusyPanel";
 import { WaitingForYou } from "./WaitingForYou";
-import { addCatalogue } from "../../i18n/lazy";
-import builderWords from "../../i18n/lazy/builderWords.json";
 
-// The builders' own words (OpenAgenticFramework#643): the log, the card and a change conversation.
+// The builders' own words (OpenAgenticFramework#643), the agent page's (the diagram and the panel), and
+// this page's: all load with the builder, not with the first page.
 addCatalogue(builderWords);
+addCatalogue(agentPageWords);
+addCatalogue(builderCanvasWords);
+addCatalogue(waitingWords);
 
 export const BUILD_AGENT_PATH = "/agents/build";
-const NO_SPECIALISATION = "none";
 const conversationKey = (id: string) => ["assistant", "conversation", id] as const;
 const changesKey = (id: string) => ["assistant", "changes", id] as const;
 
-/** `/agents/build`: a specialisation and a description, then the split view. */
-export function AgentBuildStart() {
-  const t = useT();
-  const { i18n } = useTranslation();
-  const client = useApi();
-  const actions = useMyActions();
-  const mayBuild = actions.has(AGENT_EDIT) && actions.has(ASSISTANT_CONVERSE);
-  const specialisations = useSuspenseQuery({
-    queryKey: ["agents", "specialisations"],
-    queryFn: async () => {
-      const { data, error } = await client.GET("/v1/agent-specialisations");
-      if (!data) throw error;
-      return data.items;
-    },
-  }).data;
-  const lang = i18n.language === "es" ? "es" : "en";
-  const [picked, setPicked] = useState(NO_SPECIALISATION);
-  const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [withoutAsking, setWithoutAsking] = useState(false);
-  const [error, setError] = useState<ApiErrorBody | null>(null);
-  const chosen = specialisations.find((s) => s.id === picked);
+type TabId = "assistant" | "edit" | "steps" | "history";
 
-  const start = async () => {
-    const sentence = text.trim();
-    if (sentence === "" || busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const opened = await client.POST("/v1/assistant/conversations", { body: { mode: "build_agent" } });
-      if (!opened.data) throw opened.error;
-      // The build's switch goes on before its first message, so that request already runs under it.
-      if (withoutAsking) await switchOnBeforeFirstMessage(client, opened.data.id);
-      const message = chosen ? `${t("assistant.agent_builder.specialisation_line", { name: chosen[lang].name })}\n${sentence}` : sentence;
-      const sent = await client.POST("/v1/assistant/conversations/{conversation_id}/messages", {
-        params: { path: { conversation_id: opened.data.id } },
-        body: { text: message },
-      });
-      if (!sent.data) throw sent.error;
-      // The chat shows it at once, though the engine stores it only when the turn ends (oaf-ui#123).
-      rememberUnstored(opened.data.id, message, 0);
-      navigate(`${BUILD_AGENT_PATH}/${encodeURIComponent(opened.data.id)}`);
-    } catch (thrown) {
-      setError(asErrorBody(thrown));
-    } finally {
-      setBusy(false);
-    }
-  };
+/** The agent page, on one of its tabs: where Try it and Edit by hand go. */
+export const agentPagePath = (agentId: string, tab: "chat" | "edit") => `/agents/${encodeURIComponent(agentId)}?tab=${tab}`;
 
-  return (
-    <Page>
-      <PageHeader title={t("assistant.agent_builder.start_title")} />
-      <BuilderModelLine />
-      <p className="text-sm text-fg-muted">{t("assistant.agent_builder.start_body")}</p>
-      {error && <ApiErrorMessage error={error} />}
-      {mayBuild ? (
-        <Form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void start();
-          }}
-        >
-          <Field label={t("assistant.agent_builder.specialisation")} description={chosen ? chosen[lang].prompt : t("assistant.agent_builder.specialisation_hint")}>
-            {(p) => (
-              <Select value={picked} onValueChange={setPicked}>
-                <SelectTrigger id={p.id} aria-describedby={p["aria-describedby"]}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NO_SPECIALISATION}>{t("assistant.agent_builder.no_specialisation")}</SelectItem>
-                  {specialisations.map((s) => (
-                    <SelectItem key={s.id} value={s.id}>
-                      {s[lang].name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-          </Field>
-          <Field label={t("assistant.agent_builder.describe")}>{(p) => <Textarea {...p} value={text} onChange={(e) => setText(e.target.value)} maxLength={20_000} />}</Field>
-          <div className="flex flex-wrap items-center gap-4">
-            <Button type="submit" className="w-fit" disabled={busy || text.trim() === ""}>
-              <Bot aria-hidden />
-              {busy ? t("assistant.agent_builder.starting") : t("assistant.agent_builder.start")}
-            </Button>
-            <BuildWithoutAskingStart on={withoutAsking} onChange={setWithoutAsking} disabled={busy} />
-          </div>
-        </Form>
-      ) : (
-        <p className="text-sm text-fg-muted">{t("assistant.agent_builder.not_allowed")}</p>
-      )}
-    </Page>
-  );
-}
-
-/** `/agents/build/<conversation>`: the split view. */
+/** `/agents/build/<conversation>`: the builder's canvas. */
 export default function AgentBuilder({ conversationId, pollMs, pendingPollMs }: { conversationId: string; pollMs?: number; pendingPollMs?: number }) {
   const t = useT();
   const client = useApi();
@@ -174,38 +120,33 @@ export default function AgentBuilder({ conversationId, pollMs, pendingPollMs }: 
       return data;
     },
   });
-  return (
-    <Page>
-      <Link href="/agents" className="inline-flex w-fit items-center gap-1.5 text-sm text-accent underline-offset-4 hover:underline">
-        <ArrowLeft aria-hidden className="size-4" />
-        {t("agents.page.back")}
-      </Link>
-      <PageHeader title={t("assistant.agent_builder.title")} />
-      <BuilderModelLine />
-      <ActWithoutAskingBanner />
-      {conversation.isError ? (
+  if (conversation.isError)
+    return (
+      <Page width="content">
+        <Link href="/agents" className="inline-flex w-fit items-center gap-1.5 text-sm text-accent underline-offset-4 hover:underline">
+          <ArrowLeft aria-hidden className="size-4" />
+          {t("agents.page.back")}
+        </Link>
+        <PageHeader title={t("assistant.agent_builder.title")} />
         <ApiErrorMessage error={asErrorBody(conversation.error)} />
-      ) : !conversation.data ? (
-        <p className="text-sm text-fg-muted">{t("shell.loading")}</p>
-      ) : (
-        <Split key={conversation.data.id} conversation={conversation.data} pollMs={pollMs} pendingPollMs={pendingPollMs} />
-      )}
-    </Page>
-  );
+      </Page>
+    );
+  if (!conversation.data) return <p className="text-sm text-fg-muted">{t("shell.loading")}</p>;
+  return <BuilderCanvas key={conversation.data.id} conversation={conversation.data} pollMs={pollMs} pendingPollMs={pendingPollMs} />;
 }
 
-function Split({ conversation, pollMs, pendingPollMs }: { conversation: Conversation; pollMs?: number; pendingPollMs?: number }) {
+function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: Conversation; pollMs?: number; pendingPollMs?: number }) {
   const t = useT();
   const client = useApi();
   const queryClient = useQueryClient();
+  const me = useMe();
+  const actions = useMyActions();
+  const phone = useMediaQuery(MOBILE_QUERY);
   const { events, error: runError, stopped } = usePolledRun(conversation.run_id, { intervalMs: pollMs });
   const lines = useMemo(() => logLinesOf(events), [events]);
   const approvalRules = useMemo(() => approvalRulesOf(events), [events]);
   const modelFailure = useMemo(() => modelFailureOf(events), [events]);
   const [undone, setUndone] = useState(0);
-  // Undo's "Ask the assistant to change it": a message put in the chat's box, never sent for them.
-  const [draft, setDraft] = useState<{ text: string; key: number } | undefined>(undefined);
-  const ask = (text: string) => setDraft((d) => ({ text, key: (d?.key ?? 0) + 1 }));
   const moved = lines.length + undone;
 
   const changes = useQuery({
@@ -215,22 +156,58 @@ function Split({ conversation, pollMs, pendingPollMs }: { conversation: Conversa
   });
   // A request shows without a reload, though no tool call completed beside it (oaf-ui#112).
   const pending = useRunPendingActions(conversation.run_id, { events, moved, stopped, pollMs: pendingPollMs });
+  const agentId = agentOf(conversation, changes.data ?? []);
+  // The run ended (it failed, or the service stopped it): the conversation is closed by now, and the chat
+  // says so with its way on (#53), however long ago the last message was.
+  useEffect(() => {
+    if (stopped) void queryClient.invalidateQueries({ queryKey: conversationKey(conversation.id) });
+  }, [stopped, queryClient, conversation.id]);
   useEffect(() => {
     void queryClient.invalidateQueries({ queryKey: turnsKey(conversation.id) });
-  }, [moved, queryClient, conversation.id]);
+    // A trigger the assistant added shows on the diagram with its step.
+    if (agentId) void queryClient.invalidateQueries({ queryKey: triggersKey(agentId) });
+  }, [moved, queryClient, conversation.id, agentId]);
 
-  const agentId = agentOf(conversation, changes.data ?? []);
-  const agent = useQuery({
+  /**
+   * **Publishing…** (oaf-ui#141, real-login pass A1): an approved publish runs when the assistant's run
+   * takes it up, which can be minutes later. From the approval until a new version exists the panel
+   * says so, offers no second Publish and reads the agent again on its own; it also ends when the
+   * assistant has gone on (its log moved and it waits on nothing) without one: its log says why.
+   */
+  const [publishing, setPublishing] = useState<{ version: number | null; moved: number } | null>(null);
+  const agentRead = useQuery({
     queryKey: [...profileKey(agentId ?? ""), "builder", moved],
     enabled: agentId !== null,
     placeholderData: (previous) => previous,
+    refetchInterval: publishing ? pollMs : false,
     queryFn: async () => {
       const { data } = await client.GET("/v1/agents/{agent_id}", { params: { path: { agent_id: agentId! } } });
       return data ?? null;
     },
-  }).data;
+  });
+  const built = agentRead.data ?? null;
+
+  // What the diagram reads besides the agent, as the agent page does: each tool's effect, the sub-agents'
+  // names and the triggers.
+  const tools = useTools(built !== null && built.tools.length > 0);
+  const childAgents = usePublishedAgents(built !== null && built.child_agents.length > 0);
+  const entry = useEntryPermissions();
+  const triggers = useAgentTriggers(agentId ?? "", entry.read && built !== null);
+  const diagram = built
+    ? agentDiagram(
+        {
+          agent: built,
+          values: draftValues(built),
+          triggers: triggers.data,
+          tools: tools.data,
+          agentNames: new Map((childAgents.data ?? []).map((a) => [a.id, a.name])),
+        },
+        t,
+      )
+    : null;
+
   const isStale = (action: PendingAction) =>
-    agent != null && action.confirms?.target_kind === "agent" && action.confirms.target_id === agent.id && action.confirms.revision !== agent.revision;
+    built !== null && action.confirms?.target_kind === "agent" && action.confirms.target_id === built.id && action.confirms.revision !== built.revision;
   const askAgain = async () => {
     const { error } = await client.POST("/v1/assistant/conversations/{conversation_id}/messages", {
       params: { path: { conversation_id: conversation.id } },
@@ -240,56 +217,411 @@ function Split({ conversation, pollMs, pendingPollMs }: { conversation: Conversa
     await queryClient.invalidateQueries({ queryKey: turnsKey(conversation.id) });
   };
   const answered = () => void queryClient.invalidateQueries({ queryKey: PENDING_KEY });
-  const noModelWarning = (action: PendingAction) => (cardLacksModel(agent, action) ? t("agents.profile.no_model_warning") : undefined);
+  const answeredCard = (action: PendingAction) => (decision?: "approve" | "reject") => {
+    answered();
+    if (decision === "approve" && built && action.confirms?.operation_id === "publishAgent" && action.confirms.target_id === built.id)
+      setPublishing({ version: built.state === "published" ? (built.current_version ?? null) : null, moved });
+  };
+  // What a publish would let loose outside the draft, read from its tools (the card lists it, one per line).
+  const effectsOf = (action: PendingAction) =>
+    built && action.confirms?.operation_id === "publishAgent"
+      ? agentEffects(built.tools, new Map((tools.data ?? []).map((x) => [x.tool_id, { name: x.name, effect: x.effect }])), t)
+      : undefined;
+  const noModelWarning = (action: PendingAction) => (cardLacksModel(built, action) ? t("agents.profile.no_model_warning") : undefined);
 
   const open = pending.data ?? [];
   const connection = open.find((a) => connectionKindOf(a) !== null);
   const requests = open.filter((a) => connectionKindOf(a) === null);
-  const liveFill = useMemo(() => ({ reloadKey: moved }), [moved]);
-  const done = agent != null && requests.length === 0 && !connection && lines.length > 0;
-  // The agent's panel is held while the assistant works on it or a request waits for the person (#624).
-  // Any open request, a connection's included (its setup replaces the panel, but the rule is one rule).
-  const busy = useBusyState(conversation, open.length > 0);
+  const waiting = open.length > 0;
+  // The assistant is working on a turn, or a request waits for the person (#624).
+  const busy = useBusyState(conversation, waiting);
+  const ended = conversation.state === "closed";
+  const published = built?.state === "published";
+  const unpublished = built ? hasUnpublishedChanges(built) : false;
+  const maySend = conversation.user_id === me.user_id && actions.has(ASSISTANT_CONVERSE);
+  if (publishing) {
+    const live = built?.state === "published" ? (built.current_version ?? null) : null;
+    const versionExists = live !== null && live !== publishing.version;
+    const wentOn = moved > publishing.moved && !agentRead.isPlaceholderData && busy === null && !waiting;
+    if (versionExists || wentOn || ended) setPublishing(null);
+  }
 
-  return (
-    <SplitPanes
-      labels={{ chat: t("assistant.agent_builder.pane_chat"), log: t("assistant.agent_builder.pane_log"), main: t("assistant.agent_builder.pane_main") }}
-      waiting={{ count: open.length, label: t("builder_words.cards_waiting", { count: open.length }) }}
-      chat={<AssistantChat conversation={conversation} draft={draft} onShowSteps={showBuilderLog} approvalRules={approvalRules} besideSend={<BuildWithoutAskingSwitch conversation={conversation} />} modelFailure={modelFailure} onNew={() => navigate(conversation.target_id ? `/agents/${encodeURIComponent(conversation.target_id)}` : BUILD_AGENT_PATH)} built={changes.data === undefined ? undefined : agentId === null ? null : { kind: "agent", id: agentId }} waitingForYou={open.length > 0 ? <WaitingForYou actions={connection ? [connection] : requests} /> : undefined} />}
-      log={
+  // The panel.
+  const [tab, setTabState] = useState<TabId>("assistant");
+  // Steps and History mount the first time they are shown (their reads with them), then stay.
+  const [visited, setVisited] = useState<ReadonlySet<TabId>>(() => new Set(["assistant", "edit"]));
+  if (!visited.has(tab)) setVisited(new Set([...visited, tab]));
+  const [panelOpen, setPanelOpen] = useState(() => !window.matchMedia(MOBILE_QUERY).matches);
+  const [wide, setWide] = useState(false);
+  const [peek, setPeek] = useState(0);
+  const [listView, setListView] = useState(phone);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [node, setNode] = useState<OpenNode | null>(null);
+  const lastNode = useRef<string | null>(null);
+  const prefix = `oaf-builder-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const panelId = `${prefix}-panel`;
+  const setTab = (next: string) => {
+    setTabState(next as TabId);
+    if (next !== "edit") {
+      setSelected(null);
+      setNode(null);
+      lastNode.current = null;
+    }
+  };
+  const openPanel = (next: boolean) => {
+    setPanelOpen(next);
+    if (!next) setSelected(null);
+  };
+  // A node opens Edit on itself (stable for the memoised diagram).
+  const onOpenNode = useCallback((opened: OpenNode) => {
+    lastNode.current = opened.id;
+    setNode(opened);
+    setSelected(opened.id);
+    setTabState("edit");
+    setPanelOpen(true);
+  }, []);
+
+  // What the page asks of the chat: a message to put in its box (Undo's "Ask the assistant"), one to send
+  // (Publish), and its box to take focus (Keep building).
+  const [draft, setDraft] = useState<{ text: string; key: number } | undefined>(undefined);
+  const [outbox, setOutbox] = useState<{ text: string; key: number } | undefined>(undefined);
+  const [stepsFocus, setStepsFocus] = useState(0);
+  const [deleting, setDeleting] = useState(false);
+  // The next steps show once the assistant has done something and stopped, with nothing waiting; Keep
+  // building puts them away until the assistant does something more.
+  const [kept, setKept] = useState(-1);
+  const toAssistant = () => {
+    setTab("assistant");
+    setPanelOpen(true);
+  };
+  // The last-step line and the chat's "Show" open Steps, its heading focused (it reads from the top).
+  const showSteps = () => {
+    setTab("steps");
+    setPanelOpen(true);
+    setStepsFocus((n) => n + 1);
+  };
+  useEffect(() => {
+    if (stepsFocus === 0) return;
+    const frame = requestAnimationFrame(() => document.getElementById(BUILDER_LOG_TITLE_ID)?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [stepsFocus]);
+  const ask = (text: string) => {
+    toAssistant();
+    setDraft((d) => ({ text, key: (d?.key ?? 0) + 1 }));
+  };
+  const publish = () => {
+    toAssistant();
+    setOutbox((o) => ({ text: t("builder_canvas.publish_message"), key: (o?.key ?? 0) + 1 }));
+  };
+  const keepBuilding = () => {
+    setKept(moved);
+    toAssistant();
+    requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(`#${CSS.escape(panelId)} [data-composer] textarea`)?.focus());
+  };
+
+  // Publish asks the assistant, so it needs the box: not while a card is up (Approve is the primary
+  // then), not while a turn runs, not once the agent is published with nothing new.
+  const offerPublish = built !== null && maySend && !ended && !waiting && publishing === null && (!published || unpublished);
+  const done = built !== null && !ended && !waiting && publishing === null && busy === null && lines.length > 0 && kept !== moved;
+
+  const cards = connection ? (
+    <InlineConnectionSetup key={connection.id} action={connection} onAnswered={answered} />
+  ) : (
+    requests.map((action) => (
+      <ApprovalCard
+        key={action.id}
+        action={action}
+        stale={isStale(action)}
+        warning={noModelWarning(action)}
+        onAskAgain={askAgain}
+        onAnswered={answeredCard(action)}
+        stickyActions
+        effects={effectsOf(action)}
+      />
+    ))
+  );
+  // The requests sit above the box, in every size (proposal §3.5: "the approval over the composer"), as the
+  // workflow builder's: capped at 45 % of the view and scrolling inside, Approve and Reject at its foot.
+  const pinned = waiting && (
+    <RequestsDock ids={connection ? [connection.id] : requests.map((a) => a.id)}>{cards}</RequestsDock>
+  );
+
+  const name = built?.name ?? t("builder_canvas.new_agent");
+  usePageTitle(name);
+  const needsYou: RibbonFlag[] = waiting ? [{ id: "needs-you", icon: Hand, label: t("builder_canvas.needs_you"), description: t("builder_canvas.needs_you_long"), tone: "warning" }] : [];
+  const mayEdit = actions.has(AGENT_EDIT);
+  const below = built && (
+    <>
+      <span role="status" data-testid="save-state" className="text-sm text-fg-muted">
+        {publishing ? t("builder_canvas.publishing") : t(busy === "working" ? "agent_page.save_state_saving" : "agent_page.save_state_saved")}
+      </span>
+      {offerPublish && (
+        <Button className="ms-auto" data-testid="builder-publish" onClick={publish} disabled={busy === "working"} title={t("builder_canvas.publish_hint")}>
+          <Rocket aria-hidden />
+          {t("builder_canvas.publish")}
+        </Button>
+      )}
+    </>
+  );
+
+  const assistantTab = (
+    <div className="flex h-full min-h-0 flex-col gap-3 p-4">
+      <BuilderModelLine />
+      <ActWithoutAskingBanner />
+      {runError && <ApiErrorMessage error={runError} />}
+      {changes.isError && <ApiErrorMessage error={asErrorBody(changes.error)} />}
+      {pending.isError && <ApiErrorMessage error={asErrorBody(pending.error)} />}
+      <LastStep lines={lines} approvalRules={approvalRules} onShow={showSteps} />
+      <div className="flex min-h-0 flex-1 flex-col">
+        <AssistantChat
+          conversation={conversation}
+          draft={draft}
+          onNew={() => navigate(conversation.target_id ? `/agents/${encodeURIComponent(conversation.target_id)}` : BUILD_AGENT_PATH)}
+          outbox={outbox}
+          onShowSteps={showSteps}
+          approvalRules={approvalRules}
+          besideSend={<BuildWithoutAskingSwitch conversation={conversation} />}
+          modelFailure={modelFailure}
+          built={changes.data === undefined ? undefined : agentId === null ? null : { kind: "agent", id: agentId }}
+          // A line in the conversation, and the cards docked above the box.
+          waitingForYou={waiting ? <WaitingForYou actions={connection ? [connection] : requests} /> : undefined}
+          pinned={pinned || undefined}
+          footer={
+            publishing && built ? (
+              <p role="status" data-testid="builder-publishing" className="inline-flex items-start gap-1.5 rounded-md border border-border bg-surface p-3 text-sm text-fg">
+                <LoaderCircle aria-hidden className="mt-0.5 size-4 shrink-0 motion-safe:animate-spin" />
+                <span>
+                  <span className="font-medium">{t("builder_canvas.publishing")}</span> {t("builder_canvas.publishing_body", { name: built.name })}
+                </span>
+              </p>
+            ) : (
+              done && <NextSteps agentId={built.id} published={published && !unpublished} onPublish={offerPublish ? publish : undefined} onKeepBuilding={keepBuilding} />
+            )
+          }
+        />
+      </div>
+    </div>
+  );
+
+  const editTab = (
+    <div className="grid content-start gap-4 p-4">
+      <h2 className="text-base font-semibold text-fg">{t("builder_canvas.edit_title")}</h2>
+      {node && diagram && <NodeDetails node={node} agentTitle={diagram.agent} agentId={built?.id ?? null} mayEdit={mayEdit} />}
+      {built ? (
         <>
-          {runError && <ApiErrorMessage error={runError} />}
-          {changes.isError && <ApiErrorMessage error={asErrorBody(changes.error)} />}
-          <BuilderLog lines={lines} changes={changes.data ?? []} onUndone={() => setUndone((n) => n + 1)} onAsk={ask} approvalRules={approvalRules} />
-        </>
-      }
-      main={
-        <>
-          {pending.isError && <ApiErrorMessage error={asErrorBody(pending.error)} />}
-          {connection ? (
-            <InlineConnectionSetup key={connection.id} action={connection} onAnswered={answered} />
-          ) : (
-            <>
-              {requests.map((action) => (
-                <ApprovalCard key={action.id} action={action} stale={isStale(action)} warning={noModelWarning(action)} onAskAgain={askAgain} onAnswered={answered} />
-              ))}
-              {done && <NextSteps agentId={agent.id} published={agent.state === "published"} />}
-              {agentId ? (
-                <BusyPanel state={busy}>
-                  <ReadErrorBoundary>
-                    <Suspense fallback={<p className="text-sm text-fg-muted">{t("shell.loading")}</p>}>
-                      <AgentProfile key={agentId} agentId={agentId} liveFill={liveFill} />
-                    </Suspense>
-                  </ReadErrorBoundary>
-                </BusyPanel>
-              ) : (
-                <p className="text-sm text-fg-muted">{t("assistant.agent_builder.no_agent_yet")}</p>
-              )}
-            </>
+          <p className="text-sm text-fg-muted">{t("builder_canvas.edit_body")}</p>
+          {busy === "working" && (
+            <p role="status" className="inline-flex items-start gap-1.5 text-sm text-fg">
+              <LoaderCircle aria-hidden className="mt-0.5 size-4 shrink-0 motion-safe:animate-spin" />
+              {t("builder_canvas.edit_working")}
+            </p>
+          )}
+          {mayEdit && (
+            <Button asChild variant="secondary" className="w-fit">
+              <Link href={agentPagePath(built.id, "edit")}>
+                <Pencil aria-hidden />
+                {t("builder_canvas.edit_by_hand")}
+              </Link>
+            </Button>
           )}
         </>
-      }
-    />
+      ) : (
+        <p className="text-sm text-fg-muted">{t("builder_canvas.edit_nothing")}</p>
+      )}
+    </div>
+  );
+
+  // Steps: the whole step history beside the diagram (it was a modal; decision 20).
+  const stepsTab = visited.has("steps") && (
+    <div className="flex h-full min-h-0 flex-col p-4" data-testid="builder-steps">
+      <BuilderLog
+        lines={lines}
+        changes={changes.data ?? []}
+        onUndone={() => setUndone((n) => n + 1)}
+        onAsk={ask}
+        approvalRules={approvalRules}
+        description={t("builder_canvas.steps_body")}
+      />
+    </div>
+  );
+  const historyTab = visited.has("history") && (
+    <div className="p-4">
+      <BuilderHistory agentId={agentId} current={conversation.id} />
+    </div>
+  );
+
+  // Ordered as the agent page's (do, change, look back): Assistant · Edit · Steps · History.
+  const tabs: PanelTab[] = [
+    { value: "assistant", label: t("builder_canvas.tab_assistant"), icon: Bot, shortcut: "A", content: assistantTab },
+    { value: "edit", label: t("builder_canvas.tab_edit"), icon: Pencil, shortcut: "E", content: editTab },
+    { value: "steps", label: t("builder_canvas.tab_steps"), icon: List, shortcut: "S", content: stepsTab },
+    { value: "history", label: t("builder_canvas.tab_history"), icon: History, shortcut: "H", content: historyTab },
+  ];
+  const tabLabel = tabs.find((x) => x.value === tab)?.label ?? tabs[0].label;
+
+  // ⋯ holds actions only (History is a tab): nothing to offer, no ⋯.
+  const offerEdit = built !== null && mayEdit;
+  const offerDelete = built !== null && !published && actions.has(AGENT_DELETE);
+  const menu = (offerEdit || offerDelete) && (
+    <Menu modal={false}>
+      <MenuTrigger asChild>
+        <Button variant="ghost" size="icon" aria-label={t("agent_page.more")}>
+          <Ellipsis aria-hidden />
+        </Button>
+      </MenuTrigger>
+      <MenuContent align="end">
+        {offerEdit && (
+          <MenuItem onSelect={() => navigate(agentPagePath(built.id, "edit"))}>
+            <Pencil aria-hidden />
+            {t("builder_canvas.edit_by_hand")}
+          </MenuItem>
+        )}
+        {offerDelete && (
+          <>
+            {offerEdit && <MenuSeparator />}
+            <MenuItem onSelect={() => setDeleting(true)} className="text-danger">
+              <Trash2 aria-hidden />
+              {t("builder_canvas.delete_draft")}
+            </MenuItem>
+          </>
+        )}
+      </MenuContent>
+    </Menu>
+  );
+
+  return (
+    <div className="oaf-agent-page" data-canvas-page="" data-testid="builder-canvas" data-busy={busy ?? "no"} style={{ ["--oaf-agent-peek" as string]: `${peek}px` }}>
+      {/* The panel comes first: its head is the page header, so the h1 is the first heading. */}
+      <RightPanel
+        id={panelId}
+        label={t("builder_canvas.panel")}
+        tabs={tabs}
+        value={tab}
+        onValueChange={setTab}
+        open={panelOpen}
+        onOpenChange={openPanel}
+        wide={wide}
+        onWideChange={setWide}
+        onPeekHeightChange={setPeek}
+        labels={{ close: t("agent_page.close_panel"), wide: t("agent_page.wide_panel"), tabList: t("builder_canvas.views"), expand: t("agent_page.open_tab", { tab: tabLabel }) }}
+        ribbon={{ flags: needsYou }}
+        returnFocus={() => (lastNode.current ? document.getElementById(nodeDomId(prefix, lastNode.current)) : null)}
+        header={
+          <PanelHeader
+            title={name}
+            badges={
+              <>
+                {built ? <AgentStateBadge state={built.state} version={built.current_version} unpublished={unpublished} /> : <AgentStateBadge state="draft" />}
+                {waiting && (
+                  <span data-testid="needs-you">
+                    <Badge icon={Hand}>{t("builder_canvas.needs_you")}</Badge>
+                  </span>
+                )}
+              </>
+            }
+            actions={menu || undefined}
+            below={below || undefined}
+          />
+        }
+      />
+      <div className="oaf-agent-page__stage">
+        {diagram ? (
+          <AgentDiagram
+            data={diagram}
+            idPrefix={prefix}
+            selected={selected}
+            listView={listView}
+            onOpen={onOpenNode}
+            toolbar={
+              <label className="flex min-h-target cursor-pointer items-center gap-2 text-sm text-fg">
+                <input type="checkbox" role="switch" className="size-4 accent-accent" checked={listView} onChange={(e) => setListView(e.target.checked)} />
+                {t("agent_page.view_as_list")}
+              </label>
+            }
+          />
+        ) : (
+          <EmptyStage working={busy === "working"} />
+        )}
+      </div>
+      {deleting && built && <DeleteAgent agent={built} open onOpenChange={(next) => !next && setDeleting(false)} />}
+    </div>
+  );
+}
+
+/** Before the assistant has made the agent, the canvas says where it will appear. */
+function EmptyStage({ working }: { working: boolean }) {
+  const t = useT();
+  return (
+    <div data-testid="builder-empty" className="mx-auto grid max-w-md justify-items-center gap-2 pt-[12dvh] text-center">
+      {working ? <LoaderCircle aria-hidden className="size-8 text-fg-muted motion-safe:animate-spin" /> : <Bot aria-hidden className="size-8 text-fg-muted" />}
+      <h2 className="text-lg font-semibold text-fg">{t("builder_canvas.diagram_empty_title")}</h2>
+      <p className="text-sm text-fg-muted">{t("builder_canvas.diagram_empty")}</p>
+    </div>
+  );
+}
+
+/** A node the person opened: what it is, and the way to change it by hand. */
+function NodeDetails({ node, agentTitle, agentId, mayEdit }: { node: OpenNode; agentTitle: { title: string; kind: string }; agentId: string | null; mayEdit: boolean }) {
+  const t = useT();
+  const title = node.facet ? node.facet.label : node.node ? node.node.title : agentTitle.title;
+  const kind = node.facet ? node.facet.value : node.node ? node.node.kind : agentTitle.kind;
+  return (
+    <section key={node.id} aria-labelledby={`${node.id}-details`} data-testid="node-details" className="grid gap-2 rounded-md border border-border bg-surface p-3">
+      <h3 id={`${node.id}-details`} ref={(el) => el?.focus()} tabIndex={-1} className="text-sm font-semibold text-fg">
+        {t("agent_page.details_title")}
+      </h3>
+      <dl className="grid gap-1 text-sm">
+        <dt className="sr-only">{t("agent_page.node")}</dt>
+        <dd className="font-medium text-fg">{title}</dd>
+        <dd className="text-fg-muted">{kind}</dd>
+        {node.node?.notes.map((note) => (
+          <dd key={note} className="text-fg-muted">
+            {note}
+          </dd>
+        ))}
+      </dl>
+      {agentId && mayEdit && (
+        <Link href={agentPagePath(agentId, "edit")} className="w-fit text-sm font-medium text-accent underline underline-offset-4">
+          {t("builder_canvas.edit_node")}
+        </Link>
+      )}
+    </section>
+  );
+}
+
+/**
+ * When the assistant is done: **Try it** (the agent page's Chat, which talks to the draft), **Publish**
+ * (through the assistant's approval card) and **Keep building**. Never Run: a draft that was never
+ * published has no version to run.
+ */
+function NextSteps({ agentId, published, onPublish, onKeepBuilding }: { agentId: string; published: boolean; onPublish?: () => void; onKeepBuilding(): void }) {
+  const t = useT();
+  return (
+    <section aria-labelledby="builder-next-steps" data-testid="builder-next-steps" className="grid gap-2 rounded-md border border-border bg-surface p-3">
+      <h3 id="builder-next-steps" className="inline-flex items-center gap-1.5 text-sm font-semibold text-fg">
+        <CircleCheck aria-hidden className="size-4" />
+        {t("builder_canvas.done_title")}
+      </h3>
+      <p className="text-sm text-fg-muted">{t(published || !onPublish ? "builder_canvas.done_body_published" : "builder_canvas.done_body")}</p>
+      <nav aria-label={t("builder_canvas.next_steps")} className="flex flex-wrap gap-2">
+        <Button asChild size="sm" variant="secondary">
+          <Link href={agentPagePath(agentId, "chat")}>
+            <MessageSquare aria-hidden />
+            {t("builder_canvas.try_it")}
+          </Link>
+        </Button>
+        {onPublish && (
+          <Button size="sm" variant="secondary" onClick={onPublish}>
+            <Rocket aria-hidden />
+            {t("builder_canvas.publish")}
+          </Button>
+        )}
+        <Button size="sm" variant="ghost" onClick={onKeepBuilding}>
+          <Hammer aria-hidden />
+          {t("builder_canvas.keep_building")}
+        </Button>
+      </nav>
+    </section>
   );
 }
 
@@ -305,36 +637,6 @@ export function cardLacksModel(agent: { id: string; model?: unknown } | null | u
     confirms?.target_kind === "agent" &&
     confirms.target_id === agent.id &&
     (confirms.operation_id === "publishAgent" || confirms.operation_id === "startAgentTestRun")
-  );
-}
-
-/** When the build is done: **Test**, **Run** and **Publish**, each on the agent's own page. */
-function NextSteps({ agentId, published }: { agentId: string; published: boolean }) {
-  const t = useT();
-  const base = `/agents/${encodeURIComponent(agentId)}`;
-  return (
-    <nav aria-label={t("assistant.agent_builder.next_steps")} className="flex flex-wrap gap-2">
-      <Button asChild size="sm" variant="secondary">
-        <Link href={base}>
-          <TestTube aria-hidden />
-          {t("assistant.agent_builder.test")}
-        </Link>
-      </Button>
-      <Button asChild size="sm" variant="secondary">
-        <Link href={base}>
-          <Play aria-hidden />
-          {t("assistant.agent_builder.run")}
-        </Link>
-      </Button>
-      {!published && (
-        <Button asChild size="sm">
-          <Link href={base}>
-            <Rocket aria-hidden />
-            {t("assistant.agent_builder.publish")}
-          </Link>
-        </Button>
-      )}
-    </nav>
   );
 }
 

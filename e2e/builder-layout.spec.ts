@@ -4,13 +4,16 @@
 /**
  * The builders and the agent page at the widths people use (OpenAgenticFramework#654): 1920, 1366
  * and 1024. At 1366 the chat cut its bubbles off and the workflow diagram was a thin strip; at 1024
- * three squeezed columns overlapped their text. Below 1280px the side menu is a column of icons and
- * the builder's panes are tabs, the third badged while a card waits.
+ * three squeezed columns overlapped their text. The builders are immersive (no docked drawer), and both are
+ * canvas pages with one right panel: the agent builder (redesign C4b) like the agent page, the workflow
+ * builder (oaf-ui#120) like the workflow page.
  *
  * jsdom draws no layout, so this is measured here, against `FakeApi` through the development
  * harness. Each width leaves a screenshot in the test's output folder and in the report.
  */
-import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { builderChat, builderPanel, startAgentBuild, visitNewAgent } from "./builder-helpers";
+import { startWorkflowBuild } from "./newWorkflow";
 
 const HARNESS = "/ds-gallery.html";
 const WIDTHS = [1920, 1366, 1024] as const;
@@ -18,7 +21,6 @@ const AGENT = "Answer questions about our refund policy.";
 const WORKFLOW = "Answer open support tickets that arrive on a webhook.";
 
 const main = (page: Page) => page.locator("#main");
-const pane = (page: Page, name: "chat" | "log" | "main") => main(page).locator(`[data-pane="${name}"]`);
 
 async function shot(page: Page, info: TestInfo, name: string) {
   const path = info.outputPath(`${name}.png`);
@@ -26,123 +28,121 @@ async function shot(page: Page, info: TestInfo, name: string) {
   await info.attach(name, { path, contentType: "image/png" });
 }
 
-/** Nothing on the page is wider than the screen, and no visible button's text spills out of it. */
+/**
+ * Nothing on the page is wider than the screen, and no visible button's text spills out of it. The agent
+ * panel's tabs are left out: below ~1100 px they are icons only and their words are visually hidden on
+ * purpose (the same in every language), which reads as text outside the button.
+ */
 async function nothingSpills(page: Page, where: string) {
   const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(sideways, `${where}: page scrolls sideways`).toBeLessThanOrEqual(0);
   const spilled = await main(page).evaluate((root) =>
     [...root.querySelectorAll("button")]
-      .filter((b) => b.offsetParent !== null && (b.scrollHeight > b.clientHeight + 1 || b.scrollWidth > b.clientWidth + 1))
+      .filter((b) => b.offsetParent !== null && !b.classList.contains("oaf-panel-tab") && (b.scrollHeight > b.clientHeight + 1 || b.scrollWidth > b.clientWidth + 1))
       .map((b) => b.textContent?.trim()),
   );
   expect(spilled, `${where}: button text outside its button`).toEqual([]);
 }
 
-/** Every chat bubble ends inside the chat pane. */
-async function bubblesInside(page: Page, where: string) {
-  const chat = pane(page, "chat");
-  const edge = (await chat.boundingBox())!;
-  const rights = await chat.locator("ol > li p").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().right));
-  expect(rights.length, `${where}: no bubbles drawn`).toBeGreaterThan(0);
-  for (const right of rights) expect(right, `${where}: a bubble is cut off`).toBeLessThanOrEqual(edge.x + edge.width);
-}
-
-/** Wide: three panes side by side and no tab row. Narrow: one pane, the tab row, an icon rail. */
-async function panesFor(page: Page, width: number) {
-  const nav = page.getByRole("navigation", { name: "Main" });
-  const tabs = main(page).getByTestId("split-tabs");
-  if (width >= 1280) {
-    await expect(tabs).toBeHidden();
-    for (const name of ["chat", "log", "main"] as const) await expect(pane(page, name)).toBeVisible();
-    expect((await nav.boundingBox())!.width).toBeGreaterThan(200);
-  } else {
-    await expect(tabs).toBeVisible();
-    await expect(pane(page, "chat")).toBeVisible();
-    await expect(pane(page, "log")).toBeHidden();
-    await expect(pane(page, "main")).toBeHidden();
-    expect((await nav.boundingBox())!.width).toBeLessThanOrEqual(64);
-    // The rail still names every entry.
-    await expect(nav.getByRole("link", { name: "Workflows" })).toBeVisible();
-  }
-}
-
-async function startBuild(page: Page, kind: "agent" | "workflow") {
-  const at = kind === "agent" ? "/agents/build" : "/workflows/build";
-  await page.goto(`${HARNESS}?screens&assistant=ready&onboarded&${kind}_builder&theme=light&at=${encodeURIComponent(at)}`);
-  await main(page).getByLabel(kind === "agent" ? "What should the agent do?" : "Describe the workflow in one sentence").fill(kind === "agent" ? AGENT : WORKFLOW);
-  await main(page).getByRole("button", { name: "Start building" }).click();
-  await expect(main(page).getByTestId("split-panes")).toBeVisible();
+async function startBuild(page: Page, kind: "workflow") {
+  await page.goto(`${HARNESS}?screens&assistant=ready&onboarded&${kind}_builder&theme=light&at=${encodeURIComponent("/workflows/build")}`);
+  await startWorkflowBuild(page, WORKFLOW);
+  await expect(page.getByTestId("builder-canvas")).toBeVisible();
   // The build's first request is on screen: the moment a card is easiest to miss.
-  await expect(pane(page, "main").getByTestId("approval-card")).toHaveCount(1, { timeout: 15_000 });
+  await expect(builderPanel(page).getByTestId("approval-card")).toHaveCount(1, { timeout: 15_000 });
 }
 
-async function showMain(page: Page, width: number): Promise<Locator> {
-  if (width < 1280) {
-    const tab = main(page).getByRole("tab", { name: /The (agent|workflow)/ });
-    await expect(tab.getByTestId("split-tab-badge").locator("[aria-hidden]")).toHaveText("1");
-    await expect(tab).toHaveAccessibleName(/1 request waiting for you/);
-    await tab.click();
-    await expect(pane(page, "main")).toBeVisible();
-  }
-  return pane(page, "main");
-}
-
-test("agent builder: panes, chat and actions fit at 1920, 1366 and 1024", async ({ page }, info) => {
+test("agent builder: the diagram, the panel, the chat and its card fit at 1920, 1366 and 1024", async ({ page }, info) => {
   test.setTimeout(90_000);
-  await startBuild(page, "agent");
+  // The agent builder is a canvas page (redesign C4b): the draft's diagram beside one right panel.
+  await visitNewAgent(page);
+  await startAgentBuild(page, AGENT);
+  const panel = builderPanel(page);
+  await expect(panel.getByTestId("approval-card")).toHaveCount(1, { timeout: 15_000 });
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 800 });
-    if (width < 1280) await main(page).getByRole("tab", { name: "Conversation" }).click();
-    await panesFor(page, width);
-    await bubblesInside(page, `agent ${width}`);
-    await nothingSpills(page, `agent chat ${width}`);
+    await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Menu" })).toBeVisible();
+    await expect(panel).toHaveAttribute("data-state", "open");
+    // The diagram's stage ends where the panel starts: nothing of it sits under the panel.
+    const [stage, side] = [(await page.locator(".oaf-agent-page__stage").boundingBox())!, (await panel.boundingBox())!];
+    expect(stage.x + stage.width, `stage under the panel at ${width}`).toBeLessThanOrEqual(side.x + 1);
+    await expect(page.getByTestId("builder-canvas").getByRole("region", { name: /diagram/i })).toBeVisible();
+    // Every chat bubble ends inside the panel.
+    const rights = await builderChat(page).locator("ol > li p").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().right));
+    expect(rights.length, `agent ${width}: no bubbles drawn`).toBeGreaterThan(0);
+    for (const right of rights) expect(right, `agent ${width}: a bubble is cut off`).toBeLessThanOrEqual(side.x + side.width);
+    const approve = panel.getByTestId("approval-card").getByRole("button", { name: "Approve" });
+    await approve.scrollIntoViewIfNeeded();
+    await expect(approve).toBeInViewport();
+    await nothingSpills(page, `agent ${width}`);
     await shot(page, info, `agent-builder-${width}`);
-    const card = (await showMain(page, width)).getByTestId("approval-card");
-    await expect(card.getByRole("button", { name: "Approve" })).toBeInViewport();
-    await nothingSpills(page, `agent main ${width}`);
-    if (width < 1280) await shot(page, info, `agent-builder-${width}-agent-tab`);
   }
 });
 
-test("workflow builder: the diagram is readable at 1920, 1366 and 1024", async ({ page }, info) => {
+test("workflow builder: the canvas, the panel, the chat and its card fit at 1920, 1366 and 1024", async ({ page }, info) => {
   test.setTimeout(90_000);
+  // The workflow builder is the workflow page's canvas with one right panel (oaf-ui#120), like the agent's.
   await startBuild(page, "workflow");
+  const panel = builderPanel(page);
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 800 });
-    if (width < 1280) await main(page).getByRole("tab", { name: "Conversation" }).click();
-    await panesFor(page, width);
-    await bubblesInside(page, `workflow ${width}`);
-    const panel = await showMain(page, width);
-    // Fitted again at the new size, as the person would with the canvas's own button.
-    // (Dispatched: the panel is held under its busy cover while the card waits, #624.)
-    await panel.getByRole("button", { name: "Fit the workflow on screen" }).dispatchEvent("click");
-    const viewport = panel.locator(".react-flow__viewport");
-    await expect(viewport).toBeVisible();
-    await expect(panel.locator(".react-flow__node").first()).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Menu" })).toBeVisible();
+    await expect(panel).toHaveAttribute("data-state", "open");
+    await expect(page.getByTestId("split-panes")).toHaveCount(0);
+    // The canvas's stage ends where the panel starts: nothing of it sits under the panel.
+    const [stage, side] = [(await page.locator(".oaf-wf-page__stage").boundingBox())!, (await panel.boundingBox())!];
+    expect(stage.x + stage.width, `stage under the panel at ${width}`).toBeLessThanOrEqual(side.x + 1);
+    // Fitted again at the new size, as the person would with the canvas's own button: readable.
+    await page.getByRole("button", { name: "Fit the workflow on screen" }).click();
+    const viewport = page.locator(".oaf-wf-page__stage .react-flow__viewport");
+    await expect(page.locator(".oaf-wf-page__stage .react-flow__node").first()).toBeVisible();
     const zoom = await viewport.evaluate((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).a);
     expect(zoom, `zoom at ${width}`).toBeGreaterThanOrEqual(0.6);
-    // The diagram has most of the panel: no empty column beside it (a palette, where there is room).
-    const [canvas, box] = [(await panel.locator(".oaf-canvas").boundingBox())!, (await panel.boundingBox())!];
-    expect(canvas.width, `canvas width at ${width}`).toBeGreaterThan(box.width * 0.65);
+    // Every chat bubble ends inside the panel, and the card's Approve can be reached.
+    const rights = await builderChat(page).locator("ol > li p").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().right));
+    expect(rights.length, `workflow ${width}: no bubbles drawn`).toBeGreaterThan(0);
+    for (const right of rights) expect(right, `workflow ${width}: a bubble is cut off`).toBeLessThanOrEqual(side.x + side.width);
+    const approve = panel.getByTestId("approval-card").getByRole("button", { name: "Approve" });
+    await approve.scrollIntoViewIfNeeded();
+    await expect(approve).toBeInViewport();
     await nothingSpills(page, `workflow ${width}`);
     await shot(page, info, `workflow-builder-${width}`);
   }
 });
 
-test("agent page in Spanish: the action row wraps as groups, Delete never alone on its line", async ({ page }, info) => {
+test("agent page in Spanish: the panel head and the action row fit the panel, and Delete is in the ⋯ menu", async ({ page }, info) => {
   for (const width of [1854, 1366, 1024]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto(`${HARNESS}?screens&path=${encodeURIComponent("/agents/agt_1")}&theme=light&chat_agent&lang=es`);
-    const row = main(page).getByRole("group", { name: "Acciones del agente" });
-    const remove = row.getByRole("button", { name: "Eliminar" });
+    const panel = page.getByRole("region", { name: "Panel del agente" });
+    await expect(panel).toBeVisible();
+    const box = (await panel.boundingBox())!;
+    // Every control of the head (⋯, wide, close) is whole inside the panel, whatever the words' length.
+    // "Wide" is left out by the panel itself when the screen is narrow, so it is checked where it is drawn.
+    for (const name of ["Más acciones", "Panel ancho", "Cerrar panel"]) {
+      const control = panel.getByRole("button", { name });
+      if (name === "Panel ancho" && !(await control.isVisible())) continue;
+      await expect(control, `${name} at ${width}`).toBeVisible();
+      const at = (await control.boundingBox())!;
+      expect(at.x, `${name} left at ${width}`).toBeGreaterThanOrEqual(box.x - 1);
+      expect(at.x + at.width, `${name} right at ${width}`).toBeLessThanOrEqual(box.x + box.width + 1);
+    }
+    // Delete is no longer a button of the action row: it is the ⋯ menu's, and the menu fits the viewport.
+    await panel.getByRole("button", { name: "Más acciones" }).click();
+    const remove = page.getByRole("menuitem", { name: "Eliminar" });
     await expect(remove).toBeVisible();
-    const rows = await row.evaluate((el) => {
-      const buttons = [...el.querySelectorAll("button")].filter((b) => b.offsetParent !== null);
-      const top = (b: Element) => Math.round(b.getBoundingClientRect().top);
-      const remove = buttons.find((b) => b.textContent?.trim() === "Eliminar")!;
-      return { tops: buttons.map(top), sharing: buttons.filter((b) => Math.abs(top(b) - top(remove)) < 8).length };
-    });
-    expect(rows.sharing, `Delete alone at ${width}: ${rows.tops}`).toBeGreaterThan(1);
+    const at = (await remove.boundingBox())!;
+    expect(at.x + at.width, `menu right at ${width}`).toBeLessThanOrEqual(width);
+    await page.keyboard.press("Escape");
+    // The Edit tab's action row stays inside the panel.
+    await panel.getByRole("tab", { name: "Editar", exact: true }).click();
+    const row = panel.getByRole("group", { name: "Acciones del agente" });
+    await expect(row).toBeVisible();
+    await expect(row.getByRole("button", { name: "Eliminar" })).toHaveCount(0);
+    const spill = await row.evaluate((el, edge) => [...el.querySelectorAll("button")].filter((b) => b.offsetParent !== null).map((b) => b.getBoundingClientRect().right - edge), box.x + box.width);
+    expect(Math.max(...spill), `action row spills at ${width}`).toBeLessThanOrEqual(1);
     await nothingSpills(page, `agent page ${width}`);
     await shot(page, info, `agent-page-es-${width}`);
   }

@@ -11,11 +11,14 @@
  * (oaf-ui#13 ruling 3). After the import each tool is listed with the effect it was given, so a
  * wrong guess is visible at once.
  *
+ * Each server is a row (oaf-ui#132): its name, its address and how many tools it brought, its import
+ * state, Refresh and Remove… in its ⋯ (removing asks first), and its tools folded under it.
+ *
  * A refused address, a DNS failure and a timeout are all `mcp_server.unreachable` (the endpoint is
  * no oracle for what the platform can reach), so this screen says only that.
  */
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { CircleAlert, CircleCheck, CircleDashed, Eye, PencilLine, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleDashed, Eye, MoreHorizontal, PencilLine, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Suspense, useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useMyActions } from "../../api/react";
@@ -23,13 +26,16 @@ import { Button } from "../../ds/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../../ds/components/dialog";
 import { Field, Form } from "../../ds/components/form";
 import { Input, Textarea } from "../../ds/components/input";
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "../../ds/components/menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
+import { Disclosure } from "../../ds/patterns/Disclosure";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import mcpWords from "../../i18n/lazy/mcpServers.json";
+import { ConfirmRemove, ConnectionList, ConnectionRow, RowWhen, hostOf } from "../connections/ConnectionList";
 import { CONNECTIONS_KEY, MCP_KEY, MCP_TOOLS_KEY, PAGE, readAll, useConnections, type McpServer } from "./data";
 
 // Its words load with this (lazily loaded) section, not with the first load (OpenAgenticFramework#598).
@@ -48,6 +54,7 @@ export default function McpServers() {
     queryFn: () => readAll((cursor) => client.GET("/v1/mcp-servers", { params: { query: { limit: PAGE, cursor } } })),
   }).data;
   const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState<McpServer | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const mayManage = actions.has(MANAGE);
@@ -68,62 +75,85 @@ export default function McpServers() {
   };
 
   const remove = async (server: McpServer) => {
-    setError(null);
-    setNotice("");
-    try {
-      const { response, error: refused } = await client.DELETE("/v1/mcp-servers/{mcp_server_id}", { params: { path: { mcp_server_id: server.id } } });
-      if (!response.ok) throw refused;
-      await reload();
-      setNotice(t("connections.mcp.removed", { name: server.name }));
-    } catch (thrown) {
-      setError(asErrorBody(thrown));
-    }
+    const { response, error: refused } = await client.DELETE("/v1/mcp-servers/{mcp_server_id}", { params: { path: { mcp_server_id: server.id } } });
+    if (!response.ok) throw refused;
+    setRemoving(null);
+    await reload();
+    setNotice(t("connections.mcp.removed", { name: server.name }));
   };
+
+  const add = mayManage ? (
+    <Button onClick={() => setAdding(true)}>
+      <Plus aria-hidden />
+      {t("connections.mcp.add")}
+    </Button>
+  ) : null;
 
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="mr-auto text-base font-semibold text-fg">{t("connections.section.mcp")}</h2>
-        {mayManage && (
-          <Button onClick={() => setAdding(true)}>
-            <Plus aria-hidden />
-            {t("connections.mcp.add")}
-          </Button>
-        )}
+        {/* One primary: the section's Add, in the empty state while there is nothing to list. */}
+        {servers.length > 0 && add}
       </div>
       <p role="status" className="text-sm text-fg-muted empty:hidden">
         {notice}
       </p>
       {error && <ApiErrorMessage error={error} />}
       {servers.length === 0 ? (
-        <EmptyState titleKey="connections.mcp.empty_title" bodyKey="connections.mcp.empty_body" offerAssistant />
+        <EmptyState titleKey="connections.mcp.empty_title" bodyKey="connections.mcp.empty_body" offerAssistant action={add} />
       ) : (
-        <ul className="grid gap-3">
+        <ConnectionList label={t("connections.section.mcp")}>
           {servers.map((s) => (
-            <li key={s.id} className="grid gap-2 rounded-lg border border-border bg-surface p-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="mr-auto font-medium text-fg">{s.name}</h3>
-                <ServerStatus status={s.status} />
-              </div>
-              <p className="font-mono text-xs break-all text-fg-muted">{s.url}</p>
-              <Suspense fallback={null}>
-                <ImportedTools server={s} />
-              </Suspense>
-              {mayManage && (
-                <div className="flex flex-wrap gap-2">
-                  <Button size="sm" variant="secondary" onClick={() => void refresh(s)}>
-                    <RefreshCw aria-hidden />
-                    {t("connections.mcp.refresh", { name: s.name })}
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => void remove(s)}>
-                    <Trash2 aria-hidden />
-                    {t("connections.mcp.remove", { name: s.name })}
-                  </Button>
-                </div>
-              )}
-            </li>
+            <ConnectionRow
+              key={s.id}
+              title={s.name}
+              meta={t("connections.list.mcp_meta", { host: hostOf(s.url), count: s.tool_count })}
+              state={<ServerStatus status={s.status} />}
+              when={<RowWhen at={s.updated_at} doneKey="connections.list.imported" neverKey="connections.list.never_used" />}
+              side={
+                mayManage && (
+                  <Menu>
+                    <MenuTrigger asChild>
+                      <Button variant="ghost" size="icon" aria-label={t("connections.list.actions", { name: s.name })}>
+                        <MoreHorizontal aria-hidden />
+                      </Button>
+                    </MenuTrigger>
+                    <MenuContent align="end">
+                      <MenuItem onSelect={() => void refresh(s)}>
+                        <RefreshCw aria-hidden />
+                        {t("connections.list.refresh")}
+                      </MenuItem>
+                      <MenuSeparator />
+                      <MenuItem onSelect={() => setRemoving(s)}>
+                        <Trash2 aria-hidden />
+                        {t("connections.list.remove")}
+                      </MenuItem>
+                    </MenuContent>
+                  </Menu>
+                )
+              }
+              below={
+                // What it brought, each tool with the effect it was given, folded: a wrong guess is one
+                // click away rather than a wall of chips on every row.
+                <Disclosure bare className="text-sm" summary={t("connections.mcp.tools_of", { name: s.name })}>
+                  <Suspense fallback={null}>
+                    <ImportedTools server={s} />
+                  </Suspense>
+                </Disclosure>
+              }
+            />
           ))}
-        </ul>
+        </ConnectionList>
+      )}
+      {removing && (
+        <ConfirmRemove
+          title={t("connections.list.remove_title", { name: removing.name })}
+          body={t("connections.list.mcp_remove_body")}
+          submit={t("connections.list.mcp_remove_submit")}
+          onConfirm={() => remove(removing)}
+          onClose={() => setRemoving(null)}
+        />
       )}
       {adding && (
         <Dialog open onOpenChange={(o) => !o && setAdding(false)}>

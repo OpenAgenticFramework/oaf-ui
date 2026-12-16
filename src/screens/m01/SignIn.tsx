@@ -24,7 +24,9 @@ import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
-import { leaveOrigin, Link, navigate } from "../../shell/router";
+import { leaveOrigin, Link } from "../../shell/router";
+import { leaveSignIn, rememberReturnPath } from "./returnTo";
+import { lastSignUp } from "./signUpOutcome";
 import SecondFactor from "./SecondFactor";
 import { asErrorBody, SignedOutFrame } from "./signed-out";
 
@@ -63,12 +65,29 @@ export function useSignInOptions() {
   });
 }
 
+/**
+ * `auth.email_not_verified` in this screen's own words (oaf-ui#143, A5). The service's sentence says
+ * a link was sent, which is false on a server that sends no email, and nothing a signed-out page may
+ * read says which kind of server this is. So: what the sign-up on this page was told, when there was
+ * one (`signUpOutcome`), and otherwise a sentence that is true on both kinds. The code and the
+ * request id stay the service's.
+ */
+function inOwnWords(body: ApiErrorBody): ApiErrorBody {
+  const told = lastSignUp()?.verification;
+  if (told === "sent") return body;
+  const key = told === "not_configured" ? "auth.sign_in.not_confirmed_no_email" : "auth.sign_in.not_confirmed";
+  return { ...body, error: { ...body.error, message_key: key } };
+}
+
 export default function SignIn({ notice }: { notice?: ApiErrorBody }) {
   const t = useT();
   const client = useApi();
   const session = useSessionHolder();
   const options = useSignInOptions();
-  const [email, setEmail] = useState("");
+  // Just signed up on this page: the address is the one the account was made with.
+  const [email, setEmail] = useState(() => lastSignUp()?.email ?? "");
+  /** Read once: the focus starts on the first field left to fill. */
+  const [prefilled] = useState(() => email !== "");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
@@ -96,17 +115,17 @@ export default function SignIn({ notice }: { notice?: ApiErrorBody }) {
       // The password is not kept for a retry: the one in hand succeeded or is wrong.
       setPassword("");
       if (result === "second_factor") setSecondFactor(true);
-      // Only an attempt that actually holds the session navigates. A superseded one belongs to a
-      // form that has been left behind, and sending it home would pull the person off whatever
-      // they went to instead.
-      else if (result === "signed_in") navigate("/");
+      // Only an attempt that actually holds the session moves on. A superseded one belongs to a
+      // form that has been left behind, and moving it would pull the person off whatever they went
+      // to instead. A sign-in on a deep link stays on it (`leaveSignIn`, oaf-ui#143).
+      else if (result === "signed_in") leaveSignIn();
     } catch (thrown) {
       const body = asErrorBody(thrown);
       const notConfirmed = body.error.code === "auth.email_not_verified";
       // Kept only for the code step, which checks it again with the code.
       if (!notConfirmed) setPassword("");
       setUnconfirmed(notConfirmed);
-      setError(body);
+      setError(notConfirmed ? inOwnWords(body) : body);
     } finally {
       setBusy(false);
     }
@@ -132,7 +151,7 @@ export default function SignIn({ notice }: { notice?: ApiErrorBody }) {
       setPassword("");
       const result = await signingIn;
       if (result === "second_factor") setSecondFactor(true);
-      else if (result === "signed_in") navigate("/");
+      else if (result === "signed_in") leaveSignIn();
     } catch (thrown) {
       setError(asErrorBody(thrown));
     } finally {
@@ -146,7 +165,9 @@ export default function SignIn({ notice }: { notice?: ApiErrorBody }) {
     setError(null);
     try {
       // `busy` is deliberately left set on the way out: this document is about to be replaced by
-      // the provider's, and there is nothing here to put back into a usable state.
+      // the provider's, and there is nothing here to put back into a usable state. The page asked
+      // for is kept for the way back through the callback.
+      rememberReturnPath();
       leaveOrigin(await session.beginRedirectLogin(provider));
     } catch (thrown) {
       setError(asErrorBody(thrown));
@@ -157,7 +178,7 @@ export default function SignIn({ notice }: { notice?: ApiErrorBody }) {
   // The challenge replaces this screen rather than appearing beside it: the credentials are
   // accepted, and the only thing left to do is the code.
   if (secondFactor)
-    return <SecondFactor onSignedIn={() => navigate("/")} onStartAgain={() => setSecondFactor(false)} />;
+    return <SecondFactor onSignedIn={leaveSignIn} onStartAgain={() => setSecondFactor(false)} />;
 
   return (
     <SignedOutFrame title={t("auth.sign_in.title")}>
@@ -189,7 +210,7 @@ export default function SignIn({ notice }: { notice?: ApiErrorBody }) {
               {...p}
               type="email"
               autoComplete="username"
-              autoFocus
+              autoFocus={!prefilled}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
@@ -201,6 +222,7 @@ export default function SignIn({ notice }: { notice?: ApiErrorBody }) {
               {...p}
               type="password"
               autoComplete="current-password"
+              autoFocus={prefilled}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />

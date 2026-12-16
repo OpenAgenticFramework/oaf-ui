@@ -10,7 +10,7 @@
  * screen told in advance which one to be.
  */
 import { expect, test, type Page } from "@playwright/test";
-import { AXE_SWEEP_BUDGET_MS, axe, inTheme, settled } from "./helpers";
+import { AXE_SWEEP_BUDGET_MS, axe, inTheme, inThemeBeforeSignIn, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
 const CODE = "123456";
@@ -51,7 +51,7 @@ test("a workspace that requires it says so instead of offering a removal that is
 });
 
 test("an owner turns the workspace setting on, and an admin sees it without a switch", async ({ page }) => {
-  await screen(page, "/settings", "&role=owner");
+  await screen(page, "/settings/security", "&role=owner");
   const toggle = page.getByTestId("require-two-factor");
   await expect(toggle).not.toBeChecked();
   await expect(page.getByText(/Nobody is signed out when you turn this on/)).toBeVisible();
@@ -60,7 +60,7 @@ test("an owner turns the workspace setting on, and an admin sees it without a sw
   await toggle.click();
   await expect(toggle).toBeChecked();
 
-  await screen(page, "/settings", "&role=admin&require_two_factor");
+  await screen(page, "/settings/security", "&role=admin&require_two_factor");
   await expect(page.getByText("Only an owner can change this.")).toBeVisible();
   await expect(page.getByText("Required")).toBeVisible();
   await expect(page.getByTestId("require-two-factor")).toHaveCount(0);
@@ -112,7 +112,7 @@ for (const theme of ["light", "dark"] as const) {
 
     await page.goto(`${HARNESS}?enrolment_required&theme=${theme}`);
     await expect(page.getByRole("heading", { name: "Set up two-factor verification" })).toBeVisible();
-    await inTheme(page, theme);
+    await inThemeBeforeSignIn(page, theme);
     await settled(page);
     expect(await axe(page), `${theme} the enrolment a workspace requires`).toEqual([]);
   });

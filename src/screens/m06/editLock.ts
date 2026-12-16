@@ -78,7 +78,18 @@ const holderOf = (error: ApiErrorBody): string | null => {
 export function useEditLock(
   agentId: string,
   agent: Agent | undefined,
-  opts: { etag: string | null; store(agent: Agent, etag: string | null): void; renewMs?: number; pollMs?: number },
+  opts: {
+    etag: string | null;
+    store(agent: Agent, etag: string | null): void;
+    renewMs?: number;
+    pollMs?: number;
+    /**
+     * Writes what is still pending before the lock is given back (autosave, slice C3b): the release
+     * waits for it, so leaving the page right after typing does not lose the last change to a
+     * `agent.lock_not_held` refusal.
+     */
+    beforeRelease?: () => Promise<void>;
+  },
 ): EditLock {
   const client = useApi();
   const me = useMe().user_id;
@@ -102,6 +113,10 @@ export function useEditLock(
   const state: LockState = !loaded ? { kind: "opening" } : opened;
   const [takeOverError, setTakeOverError] = useState<ApiErrorBody | null>(null);
   const etagRef = useRef<string | null>(opts.etag);
+  const beforeRelease = useRef(opts.beforeRelease);
+  useEffect(() => {
+    beforeRelease.current = opts.beforeRelease;
+  });
   // The lock as last seen, for "try again when its lease ends".
   const seenLock = useRef<Lock | null>(null);
   // A lock lost without a holder named (a renewal refused `agent.lock_not_held`) is read in full
@@ -148,10 +163,18 @@ export function useEditLock(
   // While editing: renew every 30 s; release on close (unmount, or the agent stops being a draft).
   useEffect(() => {
     if (!editing) return;
+    // A renewal still out when the lock is given back must not bring the editing state back.
+    let live = true;
     const timer = setInterval(() => {
       void (async () => {
-        const { data, error } = await client.PUT("/v1/agents/{agent_id}/lock", { params: { path: { agent_id: agentId } } });
-        if (data) setState({ kind: "editing", lock: data });
+        // No answer at all (offline, slice C3b) is a blip too: the lease outlasts it, and autosave
+        // says the page is offline.
+        const answer = await client.PUT("/v1/agents/{agent_id}/lock", { params: { path: { agent_id: agentId } } }).catch(() => null);
+        if (!answer || !live) return;
+        const { data, error } = answer;
+        // Only a lock still held is refreshed: one given back meanwhile (in the same batch as this
+        // answer) stays given back.
+        if (data) setState((s) => (s?.kind === "editing" ? { kind: "editing", lock: data } : s));
         else {
           const body = asErrorBody(error);
           // A network blip is not a lost lock: the next renewal is well inside the 120 s lease.
@@ -163,8 +186,13 @@ export function useEditLock(
       })();
     }, renewMs);
     return () => {
+      live = false;
       clearInterval(timer);
-      void client.DELETE("/v1/agents/{agent_id}/lock", { params: { path: { agent_id: agentId } } }).catch(() => undefined);
+      const pending = beforeRelease.current?.() ?? Promise.resolve();
+      void pending
+        .catch(() => undefined)
+        .then(() => client.DELETE("/v1/agents/{agent_id}/lock", { params: { path: { agent_id: agentId } } }))
+        .catch(() => undefined);
     };
   }, [editing, client, agentId, renewMs]);
 
@@ -195,6 +223,8 @@ export function useEditLock(
           setState((s) =>
             s?.kind === "read_only" ? { ...s, holder: held ? held.holder : s.holder, free: held === null, viewing: held === null && s.viewing } : s,
           );
+        } catch {
+          // No answer (offline): the next poll asks again.
         } finally {
           busy = false;
         }

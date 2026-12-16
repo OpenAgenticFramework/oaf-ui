@@ -28,8 +28,8 @@ import { Button } from "../../ds/components/button";
 import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
-import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
-import { Page, PageHeader } from "../../ds/patterns/Page";
+import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { OperatorFrame } from "./OperatorFrame";
 import { useT } from "../../i18n";
 
 export type TelemetrySettings = components["schemas"]["TelemetrySettings"];
@@ -67,16 +67,15 @@ export default function Telemetry() {
     },
   });
   return (
-    <Page className="gap-6">
-      <PageHeader title={t("operator.telemetry.title")} />
+    <OperatorFrame current="telemetry">
       {query.isPending ? (
         <p className="text-sm text-fg-muted">{t("shell.loading")}</p>
       ) : query.isError ? (
-        <ApiErrorMessage error={asErrorBody(query.error)} />
+        <ApiErrorBanner error={asErrorBody(query.error)} onRetry={() => void query.refetch()} />
       ) : (
         <TelemetryForm stored={query.data} />
       )}
-    </Page>
+    </OperatorFrame>
   );
 }
 

@@ -1,0 +1,304 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * **"Needs you", answered where the run is** (oaf-ui#108; proposal v1 section 4.3, decisions 9 and 20).
+ *
+ * One approval, form or connection request, and its answer, drawn the same way wherever it is shown:
+ * in the run's turn in Chat (`LiveRunCard`, and the published chat's turn in flight), on the run's page
+ * (`RunPage`'s waiting line), and on `/runs/pending/<id>`, which stays as the inbox for links from email
+ * and for requests without a run. So a person never has to leave Chat to answer what its run asks.
+ *
+ * - `PendingActionInline` is the card inside a run's card: what is asked (subject, description, the
+ *   change), and the answer — Approve / Reject, the form (`FormAnswer`), or the connection to make
+ *   (`InlineConnectionSetup`) — or, once answered, who answered and how. The action's own page
+ *   (`PendingActionPage`) draws the same request with the same answer (`useAnswer`).
+ * - **Approve and Reject answer at once** (oaf-ui#137, a product decision): no dialog asks again, here,
+ *   on the action's page or in the approval dock. The optional comment sits in a closed "Add a comment"
+ *   under the question, as in the dock. A form's Submit is the answer itself, as before.
+ * - `RunNeedsYou` finds what a run waits on (`useOpenAction`, the same cached read the run page and the
+ *   runs list use, asked again on each `run.pending_action.*` event) and draws it. Once the person has
+ *   answered it here, the answer stays in the card ("Approved by you.") while the run goes on, rather
+ *   than vanishing with the wait.
+ * - **People by name.** Who created or answered a request reads by the member's name
+ *   (`useMemberNames`, one cached `listMembers`); an id stays only when the name cannot be read.
+ */
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, Hand, X } from "lucide-react";
+import { Suspense, useId, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { asErrorBody, isApiErrorBody, type ApiErrorBody } from "../../api/errors";
+import { useApi, useMe, type Me } from "../../api/react";
+import type { RunStatus } from "../../api/runs";
+import { Button } from "../../ds/components/button";
+import { Field } from "../../ds/components/form";
+import { Textarea } from "../../ds/components/input";
+import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Disclosure } from "../../ds/patterns/Disclosure";
+import { StatusBadge } from "../../ds/patterns/StatusBadge";
+import { useT, type Translate } from "../../i18n";
+import { lazyRoute } from "../../lazyRoute";
+import { useMemberNames } from "../m06/catalogue";
+import { useActionSubject } from "./approvalSubject";
+import { connectionKindOf } from "./connectionForm";
+import { FormAnswer } from "./FormAnswer";
+import { PENDING_KEY, isOwnAction, type PendingAction } from "./PendingActionShared";
+import { useOpenAction } from "./conversationRun";
+
+const InlineConnectionSetup = lazyRoute(() => import("../m15/InlineConnectionSetup"));
+
+/** A member's name by user id, or the id when the name cannot be read (a role that may not list members). */
+export function usePersonName(): (userId: string) => string {
+  const names = useMemberNames(true);
+  return (userId) => names.data?.get(userId) ?? userId;
+}
+
+/** Who answered: the deadline, you, or the person by name (an API key or a link's recipient by its id). */
+export function answererText(action: PendingAction, me: Pick<Me, "user_id">, t: Translate, nameOf: (userId: string) => string): string {
+  if (action.answered_by_kind === "deadline") return t("runs.pending.by_deadline");
+  const by = action.answered_by;
+  if (!by) return "";
+  if (by.kind === "user") return by.id === me.user_id ? t("runs.pending.created_by_you") : nameOf(by.id);
+  return by.id;
+}
+
+/** The one action, read once and shared by every place that shows it (`[...PENDING_KEY, "one", id]`). */
+export function usePendingAction(actionId: string | null) {
+  const client = useApi();
+  return useQuery({
+    queryKey: [...PENDING_KEY, "one", actionId],
+    enabled: actionId !== null,
+    queryFn: async () => {
+      const { data, error } = await client.GET("/v1/pending-actions/{action_id}", { params: { path: { action_id: actionId! } } });
+      if (!data) throw error;
+      return data;
+    },
+  });
+}
+
+export type Done = "approved" | "rejected" | "submitted";
+
+/** Codes after which what is on screen is out of date: the action is read again to show why. */
+const STALE_CODES = new Set(["pending_action.already_answered", "pending_action.expired", "pending_action.not_found"]);
+
+/**
+ * Approve or reject `action`, once, with an optional comment. While the answer is on its way both
+ * buttons are off (`busy`), so a double click sends one answer. A refusal stays in `error`; one that
+ * means the screen is out of date (somebody else answered, the deadline passed) reads the action
+ * again, so the page then shows who answered and how.
+ */
+export function useAnswer(action: PendingAction, onAnswered: (answered: PendingAction) => void) {
+  const client = useApi();
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState<"approve" | "reject" | null>(null);
+  const [error, setError] = useState<ApiErrorBody | null>(null);
+
+  const decide = async (decision: "approve" | "reject", comment: string) => {
+    if (busy) return;
+    setBusy(decision);
+    setError(null);
+    try {
+      const options = { params: { path: { action_id: action.id } }, body: { comment: comment.trim() === "" ? null : comment } };
+      const { data, error: refused } =
+        decision === "approve"
+          ? await client.POST("/v1/pending-actions/{action_id}/approve", options)
+          : await client.POST("/v1/pending-actions/{action_id}/reject", options);
+      if (!data) throw refused;
+      queryClient.setQueryData([...PENDING_KEY, "one", action.id], data);
+      void queryClient.invalidateQueries({ queryKey: PENDING_KEY });
+      // The run it held moves on (or fails): any run on screen is out of date.
+      void queryClient.invalidateQueries({ queryKey: ["runs"] });
+      void queryClient.invalidateQueries({ queryKey: ["pending-action-run"] });
+      onAnswered(data);
+    } catch (thrown) {
+      const body = asErrorBody(thrown);
+      setError(body);
+      if (isApiErrorBody(thrown) && STALE_CODES.has(body.error.code)) void queryClient.invalidateQueries({ queryKey: PENDING_KEY });
+    } finally {
+      setBusy(null);
+    }
+  };
+  return { decide, busy, error };
+}
+
+/** The optional comment, folded under "Add a comment" as in the approval dock. */
+export function CommentDisclosure({ value, onChange, disabled, bare }: { value: string; onChange(next: string): void; disabled?: boolean; bare?: boolean }) {
+  const t = useT();
+  return (
+    <Disclosure bare={bare} summary={t("runs.pending.comment_add")} data-testid="pending-comment-field">
+      <Field label={t("runs.pending.comment_label")}>{(p) => <Textarea {...p} rows={2} value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled} />}</Field>
+    </Disclosure>
+  );
+}
+
+/**
+ * What is asked, in a run's card, and its answer. `onAnswered` hears the answer given here (the run card
+ * keeps showing it while the run goes on).
+ */
+export function PendingActionInline({ action, onAnswered }: { action: PendingAction; onAnswered?(answered: PendingAction): void }) {
+  const t = useT();
+  const me = useMe();
+  const id = useId();
+  const subjectOf = useActionSubject();
+  const nameOf = usePersonName();
+  const queryClient = useQueryClient();
+  const [done, setDone] = useState<Done | null>(null);
+  const [comment, setComment] = useState("");
+  const own = isOwnAction(action, me);
+  const open = action.status === "open";
+
+  const answered = (next: PendingAction, how: Done) => {
+    queryClient.setQueryData([...PENDING_KEY, "one", next.id], next);
+    setDone(how);
+    onAnswered?.(next);
+  };
+  const { decide, busy, error } = useAnswer(action, (next) => answered(next, next.status === "approved" ? "approved" : "rejected"));
+
+  const selfNote = own && (
+    <p className="text-sm text-fg-muted" data-testid="pending-self-note">
+      {t("runs.pending.self_note")}
+    </p>
+  );
+
+  const answer = !open ? (
+    <Answered action={action} done={done} nameOf={nameOf} />
+  ) : connectionKindOf(action) !== null ? (
+    <Suspense>
+      <InlineConnectionSetup action={action} />
+    </Suspense>
+  ) : action.kind === "form" ? (
+    <>
+      {selfNote}
+      <FormAnswer action={action} disabled={own} framed={false} onAnswered={(next) => answered(next, "submitted")} />
+    </>
+  ) : (
+    <div className="grid gap-2" role="group" aria-label={t("runs.pending.answered")}>
+      {selfNote}
+      {!own && <CommentDisclosure bare value={comment} onChange={setComment} disabled={busy !== null} />}
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" onClick={() => void decide("approve", comment)} disabled={own || busy !== null} aria-busy={busy === "approve" || undefined}>
+          <Check aria-hidden />
+          {t("runs.pending.approve")}
+        </Button>
+        <Button size="sm" variant="secondary" onClick={() => void decide("reject", comment)} disabled={own || busy !== null} aria-busy={busy === "reject" || undefined}>
+          <X aria-hidden />
+          {t("runs.pending.reject")}
+        </Button>
+      </div>
+    </div>
+  );
+
+  return (
+    <section
+      aria-labelledby={`${id}-subject`}
+      data-testid="pending-inline"
+      data-action={action.id}
+      data-pending-status={action.status}
+      className={open ? "grid gap-2 rounded-md border-2 border-status-waiting_for_person bg-surface p-3" : "grid gap-2 rounded-md border border-border bg-surface p-3"}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        {open && <StatusBadge state="waiting_for_person" icon={Hand} label={t("runs.pending.status.open")} />}
+        <h3 id={`${id}-subject`} className="min-w-0 text-sm font-semibold text-fg">
+          {subjectOf(action)}
+        </h3>
+      </div>
+      {action.description && <p className="text-sm whitespace-pre-wrap text-fg">{action.description}</p>}
+      {action.change_diff && <ChangeDiff diff={action.change_diff} level={4} />}
+      {open && action.deadline && <InlineDeadline action={action} />}
+      {error && <ApiErrorMessage error={error} />}
+      {answer}
+    </section>
+  );
+}
+
+/** The platform-rendered change an `assistant_change` asks about, shown before it is answered. */
+export function ChangeDiff({ diff, level }: { diff: string; level: 2 | 3 | 4 }) {
+  const t = useT();
+  const Heading = level === 2 ? "h2" : level === 3 ? "h3" : "h4";
+  return (
+    <div className="grid gap-1.5">
+      <Heading className={level === 4 ? "text-xs font-semibold text-fg" : "text-sm font-semibold text-fg"}>{t("runs.pending.change")}</Heading>
+      <pre data-testid="pending-diff" className="max-h-64 overflow-auto rounded-md border border-border bg-surface-muted p-3 font-mono text-xs whitespace-pre text-fg">
+        {diff}
+      </pre>
+    </div>
+  );
+}
+
+/** "Answer by Nov 30, 5:00 PM, then rejected." — one line in a card. */
+function InlineDeadline({ action }: { action: PendingAction }) {
+  const t = useT();
+  const { i18n } = useTranslation();
+  const when = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(new Date(action.deadline!));
+  const outcome = action.deadline_outcome ? t(`runs.pending.outcome.${action.deadline_outcome}`) : null;
+  return (
+    <p className="text-sm text-fg-muted" data-testid="pending-deadline">
+      {outcome ? t("runs.pending.inline_deadline", { when, outcome }) : when}
+    </p>
+  );
+}
+
+/** What was said once answered here: "Approved. The run it was holding goes on." */
+export function AnsweredHere({ done }: { done: Done }) {
+  const t = useT();
+  return (
+    <p role="status" className="text-sm text-fg">
+      {t(done === "submitted" ? "runs.form.done" : done === "approved" ? "runs.pending.done_approved" : "runs.pending.done_rejected")}
+    </p>
+  );
+}
+
+/** "Approved by Bruno Díaz." — who answered and how, in one line; nothing for a state with no answer. */
+export function answeredLine(action: PendingAction, me: Pick<Me, "user_id">, t: Translate, nameOf: (userId: string) => string): string | null {
+  const by = action.answered_by?.kind === "user" && action.answered_by.id === me.user_id ? t("runs.pending.inline_you") : answererText(action, me, t, nameOf);
+  if (action.status === "approved" || action.status === "rejected")
+    return by ? t(`runs.pending.inline_answered_${action.status}`, { name: by }) : t(`runs.pending.status.${action.status}`);
+  if (action.status === "expired" || action.status === "cancelled") return t(`runs.pending.inline_answered_${action.status}`);
+  return null;
+}
+
+/** An answered request in a card: one line and the comment. */
+function Answered({ action, done, nameOf }: { action: PendingAction; done: Done | null; nameOf(userId: string): string }) {
+  const t = useT();
+  const me = useMe();
+  const line = answeredLine(action, me, t, nameOf);
+  return (
+    <div className="grid gap-1" data-testid="pending-answer">
+      {done && <AnsweredHere done={done} />}
+      {line && !done && <p className="text-sm text-fg-muted">{line}</p>}
+      {action.comment && (
+        <p data-testid="pending-comment" className="text-sm whitespace-pre-wrap text-fg-muted">
+          {action.comment}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** One action by id, in a card: read, then drawn; a refused read says why. */
+export function PendingActionById({ actionId, onAnswered }: { actionId: string; onAnswered?(answered: PendingAction): void }) {
+  const t = useT();
+  const action = usePendingAction(actionId);
+  if (action.isError) return <ApiErrorMessage error={asErrorBody(action.error)} />;
+  if (!action.data) return <p className="text-sm text-fg-muted">{t("shell.loading")}</p>;
+  return <PendingActionInline action={action.data} onAnswered={onAnswered} />;
+}
+
+/**
+ * What a run waits on, answered in place: its open request while it is `waiting`, and the one the person
+ * answered here after that. `seen` is how many `run.pending_action.*` events the run has had, so a request
+ * raised or answered while the run stays `waiting` is read again at once. Nothing while there is nothing
+ * to answer (a run waiting on something else, or before the service has said).
+ */
+export function RunNeedsYou({ runId, status, seen }: { runId: string; status: RunStatus; seen: number }) {
+  const waiting = status === "waiting";
+  const open = useOpenAction(runId, status, waiting, seen);
+  const [answeredHere, setAnsweredHere] = useState<string | null>(null);
+  const shown = waiting && typeof open === "string" ? open : answeredHere;
+  if (shown === null) return null;
+  return (
+    <div className="grid gap-1.5" data-testid="run-needs-you" data-action={shown}>
+      <PendingActionById key={shown} actionId={shown} onAnswered={(answered) => setAnsweredHere(answered.id)} />
+    </div>
+  );
+}

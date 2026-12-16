@@ -1,0 +1,523 @@
+# Layout primitives
+
+For people and LLMs building pages, the app shell and the agent page in `oaf-ui`. The components live in
+[`components/`](./components/) and are exported from `src/ds/components`; their CSS is
+[`components/layout.css`](./components/layout.css) (tokens only). The design they implement: the mockups'
+`COMPONENTS.md` (Right panel, Ribbon, Identity, App shell, Menu ribbon, Canvas page), `PATTERNS.md` (Agent page,
+Motion) and decisions 15, 17, 18 and 19 of the proposal (`docs/design/ux-redesign/`). A live preview:
+`ds-gallery.html?layout` (`?layout=closed` starts closed) in the dev server.
+
+| Component | Use it for | Not for |
+|---|---|---|
+| `RightPanel` + `PanelHeader` | The ONE right panel of an immersive view (agent page: Chat · Edit · Runs · Versions; builder: Assistant · Edit). Its head is the page header. Also beside an ordinary page for what must be read with the page in view (the run page's Explain: a fixed full-height host, `PanelHeader level={2}`). Below 600 px it becomes a `BottomSheet` by itself | A second panel; a settings drawer on an ordinary page; a modal |
+| `Ribbon` | The tab on a screen edge that reopens a container. `RightPanel` and `NavDrawer` render theirs; use it directly only for a new edge container | A floating icon button; a toolbar button |
+| `NavDrawer` | The main navigation: docked from 1024 px on ordinary pages, overlay (modal) below that and in every immersive view, opened by the Menu ribbon | Page actions; anything but navigation |
+| `BottomSheet` | A phone (< 600 px) container that folds to a peek of its head. `RightPanel` already uses it | Desktop layouts; a modal task (use `Dialog`) |
+
+## Page widths (ordinary pages)
+
+Every ordinary page is a `Page` (`src/ds/patterns/Page.tsx`) and **picks a width, never writes one** (decision 25,
+the mockups' CONTRIBUTING-SCREENS §1). All share the left edge; only the right edge moves.
+
+| `width` | Max | For |
+|---|---|---|
+| `form` | 640 (`max-w-form`) | One-screen forms and step flows: account, password, a policy, sign-up, import/export |
+| `content` | 760 (`max-w-content`, the default) | Reading and detail pages, the conversation, a run, settings sections that are forms, Needs you (its inbox and one request, as its mockup draws them) |
+| `list` | 1040 (`max-w-list`) | Collection pages whose list or table is the main component: agents, workflows, runs, connections, people |
+| `full` | the work area | Only a diagram beside the assistant (the builders' split views): decision 25 leaves those as they were, like the canvas pages |
+
+```tsx
+<Page width="list">
+  <PageHeader title={t("runs.title")} />
+  <RunsTable />
+</Page>
+```
+
+**The shell's gutter.** The shell pads `#main` (the work area every ordinary page sits in) with the `gutter` token on
+both sides (32 px; 16 on phones and touch), `stack-lg` (24) on top and `stack-2xl` (48) at the bottom, as the
+mockups' `.oaf-page`. A page adds no padding of its own around itself; the canvas pages (`data-canvas-page`, immersive)
+take none and stay edge to edge.
+
+Don't put `max-w-*` on a `Page` (pass `width`), and don't use `Page` for a canvas page (agent, workflow): those are
+full bleed (`data-canvas-page`) with the right panel. A page with sections of different kinds (Settings) picks per
+section.
+
+**`PageHeader` is as tall as a control** (`min-h-control-md`: 36, 44 on phones and touch) whether or not it has an
+`action`, so what comes after it sits at the same height on every section of a frame. Don't wrap it to reserve
+that height.
+
+## A page's sections: SectionLinks
+
+One page whose sections each have their own address (Settings, Connections, Server): the route tabs of the mockups
+(`nav.oaf-tabs > a.oaf-tab[aria-current="page"]`, COMPONENTS.md "Tabs"), under the `PageHeader`. Shown in the
+gallery ("Section links").
+
+```tsx
+<Page width={LIST_WIDTH.has(current) ? "list" : "content"} className="gap-6">
+  <PageHeader title={t("operator.frame.title")} action={action} />
+  <SectionLinks
+    label={t("operator.frame.sections")}
+    current={current}
+    links={OPERATOR_SECTIONS.map((s) => ({ id: s.id, href: s.path, label: t(`operator.frame.section.${s.id}`) }))}
+  />
+  {children}
+</Page>
+```
+
+Props: `label` (the `nav`'s name) · `links` (`{ id, href, label }`) · `current` (the open section's `id`) ·
+`overflow` (`wrap`, the default, or `scroll`) · `layout` (`row`, the default, or `side`) · any `nav` prop (`className`,
+`data-testid`). Links, not tab buttons: history, a new tab, a bookmark and a reload land on the same
+section, and `aria-current="page"` marks the open one (fg text and a 2 px accent bar on the bottom rule). They
+**wrap instead of scrolling** by default, so at 390 px none is cut off or hidden in any language; every row has its own rule
+under it (each item draws it, the last stretches to the row's end), so a wrapped row's accent bar sits on a line.
+**They may be more than five**: the mockups' five-tab limit (COMPONENTS.md, "Tabs") is for in-page tabs; a page's
+sections (Settings' eight, Server's nine) may exceed it. A section a person may not use
+is left out, never disabled. Each link is a `control-md` target. Not for in-page views without an address (Radix
+`Tabs`, the right panel's tabs) nor for a choice among two or three (`Segmented`).
+
+**`overflow="scroll"`** keeps them on one row that scrolls sideways (the rule under the whole row; the open link is
+scrolled into view when the section opens, and Tab scrolls each link into view). **`layout="side"`** makes them a
+list of sections beside the page from 960 px (`desktop`): one link per line on a rule at the start edge, the open one
+with the accent bar on it, sticky while the section scrolls; below 960 px it is the row `overflow` names. Put the
+list and the section in `SECTION_LINKS_SIDE_FRAME` (one column, then a 12rem column beside the section). Settings
+uses both (oaf-ui#135): eight sections are a side list on a desktop and one scrolling row on a tablet or a phone.
+
+## Tables on phones
+
+`Table stack` turns each row into a card when the table's **own box** is under 600 px (a container query: a phone,
+or the right panel's 440 / 336 px). The card: the `title` cell, the `status` cell at the end of the same line, one
+line per `meta` cell after its `label`, then the `actions`. The header row stays for assistive tech, out of sight;
+the parts take explicit table roles so a card row is still announced as a row of cells.
+
+```tsx
+<Table stack aria-label={t("runs.list.title")}>
+  <TableHeader>…</TableHeader>
+  <TableBody>
+    <TableRow>
+      <TableCell slot="title"><Link href={…}>{title}</Link></TableCell>
+      <TableCell slot="status"><StatusBadge state={run.state} /></TableCell>
+      <TableCell label={t("runs.list.started")}><time>…</time></TableCell>
+      <TableCell slot="actions"><Button size="sm">…</Button></TableCell>
+    </TableRow>
+  </TableBody>
+</Table>
+```
+
+`TableCell` props: `slot` (`title` once per row · `status` · `meta`, the default · `actions`) · `label` (the column's
+name, shown before the value only in a card; pass the same words as the header). Use `stack` for any list people
+read on a phone (runs, Needs you, connections, usage, people, versions); leave it off for a matrix compared across
+columns (the roles table), which scrolls sideways in its box instead.
+
+Every container is **controlled or uncontrolled**: pass `open` + `onOpenChange` (or `value`, `wide`, `expanded` with
+their `on…Change`) to own the state, or `defaultOpen` etc. to let the component keep it. **No text inside**: every
+label is a prop (`labels`, `label`, `title`, tab labels), translated by the caller with `useT()`.
+
+## Where they go
+
+The right panel, the ribbons and the sheet are `position: absolute` against the nearest positioned ancestor: put
+them in a `relative` host that fills the view (the immersive canvas page, `h-dvh`). The overlay drawer is portalled
+and `fixed`. Everything that opens and its × share `--oaf-shell-ribbon-top`, in a `control-md` row: the Menu ribbon
+and the drawer's ×, the panel's ribbon and the panel's ×, all on one line.
+
+## RightPanel
+
+```tsx
+const t = useT();
+const [tab, setTab] = useState("chat");
+const tabs: PanelTab[] = [
+  { value: "chat", label: t("agent.tab.chat"), icon: MessageSquare, shortcut: "C", content: <Chat /> },
+  { value: "edit", label: t("agent.tab.edit"), icon: Pencil, shortcut: "E", content: <EditForm /> },
+];
+const tabLabel = tabs.find((x) => x.value === tab)!.label;
+
+<div className="relative h-dvh">
+  <RightPanel
+    label={t("agent.panel")}
+    tabs={tabs}
+    value={tab}
+    onValueChange={setTab}
+    labels={{ close: t("agent.close_panel"), wide: t("agent.wide_panel"), tabList: t("agent.views"), expand: t("agent.open_tab", { tab: tabLabel }) }}
+    ribbon={{ flags: hasDraft ? [{ id: "draft", icon: Pencil, label: t("agent.flag.unpublished"), description: t("agent.flag.unpublished_long"), tone: "warning" }] : [] }}
+    returnFocus={() => lastNodeRef.current}
+    header={
+      <PanelHeader
+        title={agent.name}
+        badges={<Badge>{t("agent.published", { v: 3 })}</Badge>}
+        actions={<AgentMenu />}
+        below={hasDraft ? <><SaveState /><Button className="ms-auto">{t("agent.publish")}</Button></> : undefined}
+      />
+    }
+  />
+  <Diagram />
+</div>
+```
+
+Props: `label` (region name) · `header` (a `PanelHeader`) · `tabs` (`{ value, label, icon?, shortcut?, count?, content }`)
+· `value` / `defaultValue` / `onValueChange` · `open` / `defaultOpen` (**true**) / `onOpenChange` · `wide` /
+`defaultWide` / `onWideChange` · `labels` (`close`, `wide`, `tabList`, `expand`) · `ribbon` (`label?` and `icon?`
+default to the selected tab's, `flags?`) · `returnFocus?` · `initialFocus?` · `peekOnEntry` (true) ·
+`onPeekHeightChange?` · `id?`.
+
+`PanelHeader` props: `title` (full name) · `level?` (1, the page header; 2 beside an ordinary page with its own h1) · `badges?` · `actions?` (⋯ menu; the panel appends wide and × itself) ·
+`below?` (row 2: save state, the one primary; only pass it when there is something to show) · `titleId?`.
+
+- **Widths:** 440 (narrow) / 640 (`wide`) / one 336 between 960 and 1279 px (no wide toggle there; tabs and the ribbon go
+  icon-only with a tooltip, the label stays the accessible name). It lies over the host; the host's main component
+  pads its end by the panel's width while it is open: read `[data-state="open"]` and `[data-wide]` on the panel
+  (`:has()`), or keep `open` / `wide` in state.
+- **Phone (< 600 px):** a `BottomSheet` with the header as its peek and the tabs and content when expanded; no ribbon,
+  no wide toggle. Uncontrolled, it starts as the peek (`peekOnEntry`); `open` means expanded.
+- **Tabs** are Radix tabs: ←/→ wrap, Home/End, roving tabindex, automatic activation. Every tab's content stays mounted
+  (state kept) and scrolls on its own. A tab a person may not use is **left out** of `tabs`, never disabled.
+  `shortcut: "E"` binds Alt+Shift+E (matched on `e.code`, so Option+Shift on a Mac): it opens the panel on that tab and
+  focuses it; never from a text field or while a modal is open; announced with `aria-keyshortcuts`.
+
+## Ribbon
+
+```tsx
+<Ribbon side="right" label="Chat" icon={MessageSquare} expanded={open} controls="agent-panel"
+        flags={[{ id: "draft", icon: Pencil, label: "Unpublished", description: "Unpublished changes", tone: "warning" }]}
+        onClick={() => setOpen(true)} />
+```
+
+Props: `side` (`left` | `right`) · `label` · `icon?` · `flags?` (`{ id, icon, label, description?, tone? }`, tones
+`neutral` `info` `warning` `danger`) · `expanded` · `controls` (the container's id) · `keyshortcuts?` · `ref` and any
+button prop. Its name is the label then each flag's `description`: "Chat (Unpublished changes)". Each flag shows an icon
+and a short word (never colour alone). While `expanded` it is `inert` and slides away with its container.
+
+## NavDrawer
+
+```tsx
+<NavDrawer immersive label={t("shell.nav")} labels={{ close: t("shell.close_nav") }} ribbon={{ label: t("shell.menu") }} header={<Brand />}>
+  <MainNav />
+</NavDrawer>
+```
+
+Props: `label` · `header?` · `children` · `open` / `defaultOpen` (false) / `onOpenChange` · `immersive` · `labels.close`
+· `ribbon?` (`label`, `icon?`; omit it and bring your own trigger with `aria-controls={id}` and `returnFocus`) ·
+`returnFocus?` · `id?`.
+
+- **Docked** (≥ 1024 px and not `immersive`): an `<aside>` landmark in the page flow, 232 px (`w-sidebar`); place it in
+  the shell's grid. No ×, no ribbon. The rail (56 px) and the collapse toggle are the shell's (C2).
+- **Overlay** (below 1024 px, or `immersive`): a modal dialog named `label`. Opening focuses its ×, Tab is trapped, the
+  rest is hidden from assistive tech, Esc / the scrim / × close it, focus returns to the ribbon (or `returnFocus`).
+
+## BottomSheet
+
+```tsx
+<BottomSheet label="Agent panel" peek={<PanelHeader title={name} />} labels={{ expand: "Open Chat", collapse: "Close panel" }}>
+  <Tabs />
+</BottomSheet>
+```
+
+Props: `label` · `peek` · `children` · `expanded` / `defaultExpanded` (false) / `onExpandedChange` · `labels`
+(`expand`, `collapse`) · `onPeekHeightChange?` (keep that much room at the bottom of the page) · `id?`. The peek's height
+is measured with a `ResizeObserver` (`--oaf-sheet-peek`; the header height until measured).
+
+## Pieces for the panel and the canvas
+
+What the agent and workflow pages need around the right panel, and the answer they show. Each shows in the ds gallery (`ds-gallery.html`;
+the canvas's one click in `ds-gallery.html?canvas=click`).
+
+### Segmented
+
+One choice among two or three, side by side: the Chat target and the workflow's Run target ("Published v3 | Draft").
+
+```tsx
+<Segmented
+  label={t("agent_page.chat.target_group")}
+  value={target}
+  onValueChange={pick}
+  options={[
+    { value: "published", label: t("agent_page.chat.target_published", { version }), icon: CircleCheck },
+    { value: "draft", label: t("agent_page.chat.target_draft"), icon: FilePen },
+  ]}
+/>
+```
+
+Props: `label` (the group's name) · `options` (`{ value, label, icon? }`) · `value` · `onValueChange` · `name?` · any `div`
+prop (`data-testid`, `className`). A `radiogroup` of native radios: arrows move and pick, the label is what is seen; the
+checked segment has the surface fill, a strong edge, semibold and an accent icon (never colour alone); full width below
+600 px. Controlled only: the caller owns and remembers the choice. Not for actions, not for more than three, not for
+views with their own address (those are links, `aria-current`).
+
+### LockLine
+
+Somebody else's edit lock in row 2 of a panel head (decision 23): a lock icon and "Luis Romero is editing", Take over
+at the end of the row.
+
+```tsx
+<PanelHeader title={name} below={<LockLine message={t("workflowCanvas.lock_holder", { name })}
+  takeOver={mayTakeOver ? { label: t("workflowCanvas.take_over"), onClick: takeOver } : undefined} />} />
+```
+
+Props: `message` · `takeOver?` (`label`, `onClick`, `disabled?`; leave it out for a person who may not) · any `p` prop
+(`data-testid`, on the line). A fragment of two row items (the `status` line and the button, `ms-auto`), so it lays out
+with the rest of the row. On an ordinary page use the taller `EditLockBanner`.
+
+### Badge tones and props
+
+`Badge` tones: `neutral` · `ok` · `warning` (paused, waits for something; the timed-out triple) · `danger`, always with
+an icon and a word. Any other prop goes to the chip (`data-testid`, `title`, `aria-*`): no wrapping `span`.
+`StatusBadge` stays the one for run and node states.
+
+**Unpublished changes are always `warning`** with the `PencilLine` icon ("Unpublished", "Unpublished changes"), the
+tone and icon of the ribbon's Unpublished flag: on the agents list, the agent page and the workflow page. Draft is
+`neutral` (`FilePen`); Published vN is `ok`.
+
+### Canvas: one click and the selected step
+
+```tsx
+<Canvas graph={graph} kinds={kinds} mode={editable ? "edit" : "readonly"} label={name}
+  onNodeClick={(id) => open({ type: "node", id })}
+  onEdgeClick={editable ? (index) => open({ type: "edge", index }) : undefined}
+  selected={openStepId}
+  onOpen={open} />
+```
+
+- `onNodeClick(id)`: one click on a step, **in every mode** (decision 14: one click opens a step). React Flow sends no
+  click after a drag, and a click on a control inside the step (its "+", a link, a port) stays that control's. Given,
+  it replaces the read-only one-click `onOpen`; a double click still calls `onOpen`.
+- `onEdgeClick(index)`: the same for a connection.
+- `selected`: the step drawn as selected, the one open in the panel. A new value replaces the selection (the person's
+  clicks still select in between); `null` clears it; left out, the canvas keeps its own.
+
+- `ref` (`CanvasHandle`): `focusNode(id)` focuses a drawn step (React Flow pans to it) and returns its element, `null`
+  when it is not drawn (list view, a removed step). It is what a panel's `returnFocus` calls to give focus back to the
+  step that opened it:
+
+```tsx
+const canvas = useRef<CanvasHandle>(null);
+<Canvas ref={canvas} … />
+<RightPanel returnFocus={() => (lastStep.current ? canvas.current?.focusNode(lastStep.current) ?? null : null)} … />
+```
+
+Don't find steps in the canvas's DOM (`.react-flow__node[data-id]`) to open or focus them: use these.
+
+### Diagram edges: the flow is always shown
+
+The rule for **every** diagram (the workflow canvas in each mode: the workflow page, the builder, a run; and the
+agent diagram, `src/screens/m06/AgentDiagram.tsx`): each edge always shows the direction the data goes, from its
+source to its target, not only during a run.
+
+- **The flow.** Dashes with short gaps travel along the line towards the target: `--oaf-diagram-edge-flow-calm-dash`
+  (12) / `-gap` (4), one cycle every `--oaf-diagram-edge-flow-calm-duration` (1600 ms), linear, looping. It is calm on
+  purpose: it reads as direction, not as activity. `Canvas` gives every edge the class `oaf-edge-flow` (`canvas.css`);
+  the agent diagram does it on `.oaf-ad__line` (`agentPage.css`).
+- **An arrowhead** at the target of every edge (`MarkerType.ArrowClosed` in the line's colour on the canvas, the
+  `-head` markers on the agent diagram).
+- **A run on top of it** (canvas `mode="run"` with `states`): an edge items have passed along takes the done colour,
+  2.5 px (`oaf-edge-passed`); one feeding a working step (or one waiting for a person) takes the accent, 3 px, and the
+  faster `--oaf-diagram-edge-flow-duration` (900 ms) (`oaf-edge-running`); each with its own arrowhead colour. The
+  agent diagram keeps its run marks (taken, live with its own fast dashes on a solid line, failed in red). Colour is
+  never the only sign: the steps' badges say their state in words.
+- **Reduced motion** (`prefers-reduced-motion: reduce`): the lines are solid and still (no dashes, no animation) and
+  the arrowheads alone show the direction; the run colours and widths stay.
+
+A new diagram keeps this: draw each edge as one path from its source to its target, give it the calm dashes and
+animation from these tokens and an arrowhead, and stop both under reduced motion. Checked by
+`src/ds/canvas/edgeFlow.test.ts` and `e2e/diagram-flow.spec.ts`; shown in the gallery (`ds-gallery.html`, "Diagram
+edges", and `?canvas`, `?canvas=run`).
+
+## Create modals and choice cards
+
+The short form that makes something (New agent, New workflow): mockup `.oaf-sheet` and `.oaf-choice` (COMPONENTS.md,
+"Dialog and Sheet", "Fields", "Create agent modal"). Decision 20: a modal only for a short form or a confirmation,
+never for runs, traces or anything that needs the diagram. Shown in the gallery ("Choice cards and the create modal").
+
+### CreateDialog
+
+```tsx
+<CreateDialog
+  title={t("agents.new_agent.title")}
+  description={t("agents.new_agent.body")}
+  bodyLabel={t("agents.new_agent.title")}
+  bodyRef={bodyRef}
+  busy={busy}
+  status={busy ? submitLabel : ""}
+  onClose={close}
+  onSubmit={() => void submit()}
+  footer={<><Button variant="secondary" onClick={close} disabled={busy}>{t("ds.cancel")}</Button>
+          <Button type="submit" aria-busy={busy} disabled={busy}>{submitLabel}</Button></>}
+>
+  <Field label={t("agents.new_agent.name")} mark={t("agents.new_agent.required")}>{(p) => <Input {...p} autoFocus />}</Field>
+  <fieldset>…ChoiceCards…</fieldset>
+</CreateDialog>
+```
+
+Props: `title` · `description?` · `bodyLabel` (the body region's name: the title's words) · `onClose` · `onSubmit`
+(Enter or the submit button; the event's default is prevented) · `footer` (Cancel, then the one primary, `type="submit"`)
+· `children` (the body) · `busy?` (Esc and a click outside do not close it; disable the buttons yourself) · `status?`
+(a polite live region, mounted empty) · `bodyRef?` (scroll an error into view) · `bodyTestId?`.
+
+- **Fixed header and footer, one scrolling body**: the primary is always in view. The body is reachable from the
+  keyboard (`tabIndex=0`) and a region named as the modal is.
+- **Desktop**: hung `stack-2xl` from the top, at the sheet width (640). **Below 600 px a bottom sheet** (the ds's one
+  phone breakpoint, as the mockup's `.oaf-sheet`: `max-tablet:` in classes, `MOBILE_QUERY` in code; never `sm`):
+  full width, the footer above the safe-area inset, the buttons stacked with the primary on top. `DialogFooter`
+  stacks below the same 600 px in every dialog.
+- Mount it while open (it is always `open`); give focus back to the opener in `onClose` when the opener is not a
+  Radix trigger. For a confirmation keep `Dialog` + `DialogContent`.
+
+`Field`'s `mark` puts "(required)" / "(optional)" after the label, muted and regular (COMPONENTS.md, Fields); it is
+part of the label's accessible name.
+
+### ChoiceCard
+
+```tsx
+<fieldset className="grid gap-2">
+  <legend className="mb-1.5 text-sm font-medium text-fg">{t("agents.new_agent.how")}</legend>
+  <div className="grid gap-2 sm:grid-cols-2">
+    {WAYS.map((way) => (
+      <ChoiceCard key={way} name={`${ids}-way`} checked={picked === way} onChange={() => pick(way)}
+        disabled={busy || why[way] !== null}
+        title={t(`agents.new_agent.${way}`)} description={why[way] ?? t(`agents.new_agent.${way}_body`)} />
+    ))}
+  </div>
+</fieldset>
+```
+
+Props: `name` (the group's) · `checked` · `title` (the accessible name) · `description` (its description; for a
+disabled card, **the reason**, never disabled without one) · `onChange` · `disabled?` · `side?` (a trailing badge or
+icon) · `value?` · `className?`. A native radio inside a label: the whole card is the hit area, arrows move and pick
+within the group. Checked: accent edge, selected fill, filled radio. One per option of a "pick one, then confirm"
+group (how to start, a template, an agent to copy); not for actions or navigation (links), not for two or three short
+options side by side (`Segmented`).
+
+## Feedback and detail patterns
+
+From `src/ds/patterns` (mockup `components.css`: `oaf-banner`, `oaf-disclosure`, `oaf-activity`; COMPONENTS.md). Shown
+in the gallery (`ds-gallery.html`, "Banner"; `&technical_level=technical` opens the technical layer).
+
+### Banner: the two-layer error
+
+A situation that affects the whole surface and may need a decision: a page that failed, offline, a conflict, a lock
+lost, no model available. Its failure form is **the two-layer error** of proposal §4.6: the message once, as the
+title; the next step as the body and its actions; the operator's detail folded under "Show technical details", open
+by default at the technical level ("Technical details").
+
+```tsx
+<Banner tone="danger" urgent title={t("errors.provider.unreachable")}
+  actions={<><Button size="sm" variant="secondary" onClick={retry}>{t("ds.retry")}</Button></>}
+  technical={<pre className="…bg-inset font-mono text-caption">{report}</pre>}>
+  <p>{t("run.failed.next_step")}</p>
+</Banner>
+
+// A page that could not load or do what it is for, from the API's error:
+<ApiErrorBanner error={error} actions={<Button size="sm" onClick={retry}>{t("ds.retry")}</Button>} />
+```
+
+`Banner` props: `tone` (`info`, the default · `success` · `warning` · `danger`) · `title` (bold, the message) ·
+`children` (the body: the next step) · `actions` (small buttons) · `technical?` (the operator's layer; leave it out for
+someone who has nothing to do with it) · `urgent` (`role="alert"` when work is blocked or lost; else `role="status"`)
+· `page` (full bleed under a page header) · `icon?` · any `div` prop. Icon and title per tone, never colour alone; one
+banner per surface at a time.
+
+`ApiErrorBanner` props: `error` (an `ApiErrorBody`) · `nextStep?` (else "Try again. If it keeps failing, tell whoever
+runs OAF and give them the report.") · `actions?` (yours first; Copy report is always last) · `technical?` (more of
+the operator's layer, after the code and the reference) · `children` (what you know beyond the code, in the body) ·
+`page?`. **Use it for a page-level failure** (the page could not load what it shows, or start what it runs); keep
+`ApiErrorMessage` for a refusal inside a form, a dialog or a row, where the person fixes it in place.
+`onRetry` (a query's `refetch`) puts Try again first. Used today by the pages whose main read failed: agents, an
+agent, a workflow and its editor, runs, Needs you (list and one action), a connection, templates, people, run
+settings, alert rules, spend limits, notification channels, the chat adapters, and the operator pages. The run page
+adopts it in a follow-up (oaf-ui#122). In the gallery, `?screens&down=/v1/agents&at=/agents` shows one (`?down=`
+fails every GET of a path until `window.__oafUp()`).
+
+### Disclosure
+
+A native `<details>` with a chevron that turns (mockup `oaf-disclosure`): "Technical details", "More options", a change
+log, a raw value. Closed by default; `technical` opens it by default at the technical level, also when the level
+arrives after it mounted; once the reader opens or closes it, their choice wins.
+
+```tsx
+<Disclosure technical summary={t("ds.banner.technical_details")}>
+  <pre className="m-0 rounded-md border border-border bg-inset px-inset-md py-inset-sm font-mono text-caption">{raw}</pre>
+</Disclosure>
+<Disclosure bare summary={t("builder.change_log")}>…</Disclosure>
+```
+
+Props: `summary` (the control's name) · `children` · `defaultOpen?` · `technical?` · `bare?` (no rule above: inside a
+banner, a card, a step; `oaf-disclosure--bare`) · `onOpenChange?` · any `details` prop. The summary is the button
+(`<summary>` brings its name, state and keyboard); the chevron is decoration and turns in `duration-fast`. Raw
+technical text goes in an inset mono block as above. `Banner`'s technical layer and `StructuredValue`'s JSON use it.
+Not for navigation, not for content most people need (that stays visible), not for a step's settings (the panel).
+
+### ActivityList
+
+A run's human milestones as one list (mockup `oaf-activity`): Starting · Thinking · Used *files.list* · Answered.
+
+```tsx
+<ActivityList aria-label={t("run.activity")} items={[
+  { id: "start", state: "done", label: t("run.starting"), time: "10:32", dateTime: run.started_at },
+  { id: "tool", state: "current", label: t("run.used_tool", { tool }) },
+  { id: "answer", state: "pending", label: t("run.answer") },
+]} />
+```
+
+Props: `items` (`{ id, state, label, time?, dateTime? }`; states `done` (success check) · `current` (accent spinner,
+`aria-current="step"`, still under reduced motion) · `pending` (subtle circle) · `failed` (danger)) · `inline` (one
+wrapping row, inside a run card) · any `ol` prop (give it an `aria-label`). Each item's state is also said in words to
+assistive technology. The caller picks the milestones: internal events ("sealed box", "engine") never appear. It is
+not a live region; the card or page holding it announces changes.
+
+### Markdown
+
+An agent's answer as markdown, the same on the run page and in Chat's run card (the mockups' `.oaf-markdown`;
+oaf-ui#116, #122): headings, paragraphs, lists, tables, quotes, code blocks, code spans, bold, italic, strikethrough,
+rules, links and bare `http(s)` addresses.
+
+```tsx
+<h2>{t("runs.run.answer")}</h2>
+<Markdown source={answer} />                 {/* run page: the answer's # is an h3 */}
+
+<h3>{t("runs.live.answer")}</h3>
+<Markdown source={answer} headingFrom={4} />  {/* Chat's run card: under the card's h3 */}
+```
+
+Props: `source` · `headingFrom?` (`2 | 3 | 4`, default 3: the level of the source's `#`; the levels above belong to the
+page) · `testId?`. Import it from `src/ds/patterns/Markdown` (or the patterns index), never `MarkdownBody`.
+
+- **Safe by construction.** Every piece is a React text node: no `innerHTML`, raw HTML stays its characters, and a link
+  is a link only when it is an absolute `http:`/`https:` address, opened in a new tab with `rel="noopener noreferrer"`
+  (`javascript:`, `data:` and relative links read as their words).
+- **Lazy.** The renderer (`MarkdownBody.tsx`) is its own chunk, so the first load carries only the wrapper. Until it is
+  in, the source shows as plain text, line breaks kept, in the same box (`data-markdown="loading"`, then `"ready"`), so
+  the answer never jumps from empty to full. A screen that knows an answer is coming calls `preloadMarkdown()` early
+  (Chat's run card does it when it mounts).
+- **Look**, from token utilities only: reading width (`max-w-prose`), UI text size with relaxed lines, `stack-md`
+  between blocks, headings semibold (title size for `#`/`##`, body below), code spans on `bg-subtle` with a border,
+  code blocks inset (`bg-inset`, `p-inset-md`) and scrolling sideways, tables and long words never widening the page.
+- A subset on purpose: no HTML blocks, footnotes, images or reference links; what it does not know stays readable as
+  text. In the ds gallery under "Markdown".
+
+## Accessibility contract (WCAG 2.2 AA)
+
+- **Focus.** Opening the panel moves focus to the selected tab (or `initialFocus`); closing it (×, Esc) moves focus to
+  `returnFocus` (the diagram node that opened it), else its ribbon, and only if focus was inside the panel. The sheet:
+  expanding focuses its content, folding (×, Esc) focuses the expand button. The overlay drawer: see above.
+- **Esc** closes the panel / folds the sheet only when focus is inside, no inner layer handled it (Radix menus,
+  selects and popovers call `preventDefault`), and not from a text field; a field may opt in with `data-esc-closes`
+  (the field a node opened). Each close button says `aria-keyshortcuts="Escape"`.
+- **Names and state.** Panel and sheet are named regions; the drawer is a named dialog or landmark; ribbons have
+  `aria-expanded` + `aria-controls`; the wide toggle is `aria-pressed` with a fixed name; the sheet's expand button has
+  `aria-expanded`. Closed, the panel's h1 stays in the accessibility tree (visually hidden), so the page keeps its
+  heading; everything else in it is `inert`.
+- **Targets** ≥ 24 px (`min-w-target`), 44 px on phones and touch (the `control-md` token grows there). Focus is the
+  global `:focus-visible` ring; nothing removes it.
+- **Motion** (decision 17): the panel enters from the right moving left and leaves moving right; its ribbon travels with
+  it (leaves moving left as the panel arrives, comes back moving right after half the exit). The drawer enters from
+  the left; the Menu ribbon mirrors it. The sheet rises from and falls to its peek. `duration-enter` / `duration-exit`,
+  `ease-out` / `ease-in`, only `translate` and `opacity`. Under `prefers-reduced-motion` nothing moves.
+
+## Don't
+
+- Nest a `RightPanel` in another container, render two, or make it modal.
+- Disable a tab instead of leaving it out; put the primary action anywhere but the `PanelHeader`.
+- Write literal strings in these components or pass untranslated labels.
+- Move a ribbon off its `--oaf-shell-ribbon-top` line, hide its word (except the 960–1279 icon-only rule, which keeps
+  it as the name), or show a flag by colour alone.
+- Put the right panel or the ribbons in a host that is not `relative` and as tall as the view (the × and the ribbon
+  would no longer line up), or anything under a ribbon (keep `--oaf-shell-ribbon-room` / `--oaf-canvas-ribbon-room`
+  clear).
+- Animate width or height, or add motion that ignores reduced motion.

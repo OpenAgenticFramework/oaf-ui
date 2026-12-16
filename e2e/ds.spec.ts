@@ -8,7 +8,8 @@ const GALLERY = "/ds-gallery.html";
 
 async function open(page: Page, query = "") {
   await page.goto(`${GALLERY}${query}`);
-  await expect(page.getByRole("combobox", { name: "Workspace" })).toBeVisible();
+  // The shell is up: its drawer is docked (wide) or its menu button is there (narrow). No top bar.
+  await expect(page.getByRole("button", { name: /your account$/ }).or(page.getByRole("button", { name: "Open menu" }))).toBeVisible();
 }
 
 for (const theme of ["light", "dark"] as const) {
@@ -87,6 +88,9 @@ test("test_every_component_keyboard_walk", async ({ page }) => {
   await expect(page.getByText("Popover content.")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByText("Popover content.")).toBeHidden();
+  // Focus goes back to the trigger a moment after the content hides: wait for it, or it lands after the
+  // next step's focus and closes that step's tooltip.
+  await expect(popButton).toBeFocused();
 
   // Tooltip shows on keyboard focus.
   await page.getByRole("button", { name: "Hover me" }).focus();
@@ -122,11 +126,13 @@ test("test_every_component_keyboard_walk", async ({ page }) => {
   // Radix also copies the text into a live region for screen readers; check the visible toast.
   await expect(page.getByRole("listitem").filter({ hasText: "Your changes are live." })).toBeVisible();
 
-  // The shell's own menus and the workspace switcher are keyboard-operable too.
-  await page.getByRole("button", { name: "Theme" }).focus();
+  // The shell's own menu (the account, with theme and language, at the drawer's foot) is keyboard-operable too.
+  const account = page.getByRole("button", { name: /your account$/ });
+  await account.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("menuitemradio", { name: "Dark" })).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(account).toBeFocused();
 });
 
 test("test_animation_off_under_prefers_reduced_motion", async ({ page }) => {
@@ -146,7 +152,8 @@ test("test_animation_off_under_prefers_reduced_motion", async ({ page }) => {
 test("shell_usable_on_tablet_and_readable_on_phone", async ({ page }) => {
   const noSideScroll = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
-  await page.setViewportSize({ width: 768, height: 1024 });
+  // From 1024 px the drawer is docked, with the workspace switcher in it.
+  await page.setViewportSize({ width: 1024, height: 768 });
   await open(page);
   const sidebar = page.getByRole("navigation", { name: "Main" });
   await expect(sidebar).toBeVisible();
@@ -154,6 +161,17 @@ test("shell_usable_on_tablet_and_readable_on_phone", async ({ page }) => {
   await expect(page.getByRole("combobox", { name: "Workspace" })).toBeVisible();
   expect(await noSideScroll()).toBe(true);
   expect(await axe(page)).toEqual([]);
+
+  // A tablet: the drawer is an overlay behind the one menu button, and holds the switcher.
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await open(page);
+  await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
+  expect(await noSideScroll()).toBe(true);
+  expect(await axe(page)).toEqual([]);
+  await page.getByRole("button", { name: "Open menu" }).click();
+  await expect(page.getByRole("dialog", { name: "Main navigation" }).getByRole("combobox", { name: "Workspace" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Open menu" })).toBeFocused();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page);

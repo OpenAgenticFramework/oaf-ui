@@ -1,0 +1,64 @@
+/*
+ * The app shell (AppShell.tsx; COMPONENTS.md "App shell"): no top bar. Tokens only (TOKENS.md rule 2).
+ *
+ * `--oaf-shell-offset` is the inline room the first row of the page keeps for what opens the drawer when
+ * it is not docked: the floating menu button (overlay, below 1024 px) or the left Menu ribbon (immersive).
+ * Docked, it is zero. A page drawn with `Page` gets it on its first row, so its header starts beside the
+ * button, level with it; anything else starts below the button instead, so nothing is ever under it.
+ */
+.oaf-shell { --oaf-shell-offset: 0px; }
+.oaf-shell[data-shell="overlay"] { --oaf-shell-offset: calc(var(--oaf-size-control-md) + var(--oaf-space-inline-sm)); }
+.oaf-shell[data-shell="immersive"] { --oaf-shell-offset: var(--oaf-shell-ribbon-room); }
+
+.oaf-shell:is([data-shell="overlay"], [data-shell="immersive"]) .oaf-shell-main > [data-page]:first-child > :first-child {
+  padding-inline-start: var(--oaf-shell-offset);
+  min-height: var(--oaf-size-control-md);
+}
+.oaf-shell:is([data-shell="overlay"], [data-shell="immersive"]) .oaf-shell-main:not(:has(> [data-page]:first-child)) {
+  padding-block-start: calc(var(--oaf-shell-ribbon-top) + var(--oaf-size-control-md) + var(--oaf-space-stack-md));
+}
+
+/* the one floating menu button of an ordinary page below 1024 px, on the Menu ribbon's line */
+.oaf-shell-float {
+  position: fixed;
+  z-index: var(--oaf-z-header);
+  inset-block-start: var(--oaf-shell-float-inset);
+  inset-inline-start: var(--oaf-shell-float-inset);
+}
+.oaf-shell-float > button { box-shadow: var(--oaf-shadow-popover); }
+
+/* the rail: 56 px of icons; each label stays the accessible name and shows as a tooltip */
+.oaf-shell[data-shell="rail"] { --oaf-shell-drawer-width: var(--oaf-shell-rail-width); }
+.oaf-shell[data-shell="rail"] .oaf-navdrawer__head { justify-content: center; padding-inline: var(--oaf-space-inline-xs); }
+.oaf-shell[data-shell="rail"] .oaf-navdrawer__body { padding-inline: var(--oaf-space-inline-xs); }
+
+/* the rail's tips (AppShell `RailTip`): fixed, beside the rail, on the line of the control they name, shown
+   on hover and keyboard focus; clipped rather than removed, so a label stays the control's accessible name */
+.oaf-rail-tip {
+  position: fixed;
+  z-index: var(--oaf-z-popover);
+  inset-inline-start: calc(var(--oaf-shell-rail-width) + var(--oaf-shell-tooltip-gap));
+  inset-block-start: var(--oaf-rail-tip-y, 0);
+  translate: 0 -50%;
+  max-width: none !important;
+  overflow: visible !important;
+  white-space: nowrap;
+  padding: var(--oaf-space-stack-xs) var(--oaf-space-inline-sm);
+  border-radius: var(--oaf-radius-md);
+  background: var(--oaf-color-fg);
+  color: var(--oaf-color-bg-page);
+  box-shadow: var(--oaf-shadow-popover);
+  font-size: var(--oaf-text-caption-size);
+  line-height: var(--oaf-text-caption-line);
+  font-weight: var(--oaf-font-weight-medium);
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+[data-rail-item]:is(:hover, :focus-visible) > .oaf-rail-tip { clip-path: none; }
+[data-tips="hidden"] .oaf-rail-tip { clip-path: inset(50%) !important; }
+
+/* an immersive canvas page (the agent page, `data-canvas-page`) is full bleed: no padding around it, so it is
+   exactly one viewport tall and its right panel and ribbons sit on the screen's edges (LAYOUT.md) */
+.oaf-shell.oaf-shell[data-shell="immersive"] .oaf-shell-main:has(> [data-canvas-page]:first-child) {
+  padding: 0;
+}

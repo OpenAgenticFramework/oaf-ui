@@ -100,7 +100,7 @@ test("an operator finds their own role and what it allows from the account menu"
   const user = userEvent.setup();
 
   expect(await screen.findByRole("link", { name: "Your role: Operator" }, { timeout: 8_000 })).toBeVisible();
-  await user.click(screen.getByRole("button", { name: "Account" }));
+  await user.click(screen.getByRole("button", { name: /your account$/ }));
   await user.click(await screen.findByRole("menuitem", { name: "Your role: Operator" }));
 
   const mine = await screen.findByRole("region", { name: /^You are Operator in ./ });

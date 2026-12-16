@@ -14,7 +14,13 @@ import { provideQueryClient, renderSignedIn } from "../harness";
 import { AgentRunsTab } from "./AgentRunsTab";
 import { exampleBody } from "./ApiExample";
 import { McpNameRow } from "./McpNameRow";
-import { TRIGGERS_TAB, TriggersAndApiTab } from "./TriggersAndApiTab";
+import { TriggersAndApiTab } from "./TriggersAndApi";
+import { TRIGGERS_TAB } from "./TriggersAndApiTab";
+
+/** A runs row's way in, by the run it opens: its words are the run's title, not its id. */
+function runLinkIn(container: HTMLElement, runId: string): HTMLElement | null {
+  return container.querySelector<HTMLElement>(`a[href="/runs/${encodeURIComponent(runId)}"]`);
+}
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
@@ -196,8 +202,8 @@ test("runs_tab_lists_only_this_agent", async () => {
   const theirs = fake.plantRun({ agentId: other.id });
   await renderSignedIn(fake, () => <AgentRunsTab agent={{ id: agent.id }} />);
   const table = await screen.findByRole("table", { name: "Runs" });
-  await waitFor(() => expect(within(table).getByRole("link", { name: mine })).toHaveAttribute("href", `/runs/${mine}`));
-  expect(within(table).queryByRole("link", { name: theirs })).toBeNull();
+  await waitFor(() => expect(runLinkIn(table, mine)).toHaveAttribute("href", `/runs/${mine}`));
+  expect(runLinkIn(table, theirs)).toBeNull();
   expect(fake.requestsTo("/v1/runs", "GET").at(-1)!.query.get("agent_id")).toBe(agent.id);
 });
 

@@ -65,19 +65,24 @@ test("a request the run makes shows without a reload, though no tool call comple
   );
   const conversation = (await opened.json()) as { id: string; run_id: string };
   await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={10} pendingPollMs={20} />);
-  expect(await screen.findByText("The agent appears here as soon as the assistant creates it.")).toBeVisible();
+  expect(await screen.findByText("Its diagram appears as soon as the assistant creates the agent, and grows while it works.")).toBeVisible();
   expect(screen.queryByTestId("approval-card")).toBeNull();
 
   fake.plantPendingAction({ run_id: conversation.run_id, created_by_run: conversation.run_id, subject: "Create the agent Invoice reader", tool_id: "agents.create" });
   const card = await screen.findByTestId("approval-card", {}, { timeout: 2_000 });
   expect(within(card).getByText("Create the agent Invoice reader")).toBeVisible();
+  // On a desktop too the card is docked above the box, out of the conversation's scroll, as the workflow
+  // builder's (oaf-ui#134); the conversation says what waits.
+  expect(within(screen.getByTestId("builder-requests")).getByTestId("approval-card")).toBe(card);
+  expect(within(screen.getByTestId("sticky-scroll")).queryByTestId("approval-card")).toBeNull();
+  expect(screen.getByTestId("waiting-for-you")).toBeInTheDocument();
 });
 
-test("an Approve pressed while the open requests are read again is one press, and one answer (oaf-ui#121)", async () => {
+test("an Approve pressed while the open requests are read again is one press, and one answer, on the card (oaf-ui#121, #128)", async () => {
   // The open requests are read again every few seconds while the run goes on, and the card is drawn
   // again from each read. A press that starts before such a read and ends after it is still one
-  // press: it opens the answer dialog, which a read does not close, and the dialog's own Approve sends
-  // exactly one answer.
+  // press, and it answers on the card in one step (decision 8): no second confirm dialog, exactly one
+  // answer, and the card goes.
   const fake = new FakeApi();
   fake.makeAssistantReady();
   fake.enableAgentAssistant();
@@ -108,18 +113,9 @@ test("an Approve pressed while the open requests are read again is one press, an
   await readAgain();
   expect(await within(card).findByText("Read again while the button was held")).toBeVisible();
   await user.pointer({ keys: "[/MouseLeft]", target: approve });
-  const dialog = await screen.findByRole("dialog", { name: "Approve this?" });
-  expect(answers()).toBe(0);
-  // The dialog outlives the reads that follow.
-  await readAgain();
-  expect(screen.getByRole("dialog", { name: "Approve this?" })).toBe(dialog);
-
-  // The same on the dialog's Approve: one press, one answer, and the card goes.
-  const confirm = within(dialog).getByRole("button", { name: "Approve" });
-  await user.pointer({ keys: "[MouseLeft>]", target: confirm });
-  await readAgain();
-  await user.pointer({ keys: "[/MouseLeft]", target: confirm });
   await waitFor(() => expect(screen.queryByTestId("approval-card")).toBeNull(), { timeout: 2_000 });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await readAgain();
   expect(answers()).toBe(1);
 });
 

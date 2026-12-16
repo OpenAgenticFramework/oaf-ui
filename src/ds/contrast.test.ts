@@ -3,7 +3,7 @@
 
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { checkContrast, contrastRatio, NON_TEXT_PAIRS, parseTokens, RUN_NODE_STATES, TEXT_PAIRS } from "./contrast";
+import { checkContrast, contrastRatio, mixSrgb, NODE_STATE_RUN_STATUS, NON_TEXT_PAIRS, parseTokens, RUN_NODE_STATES, RUN_STATUSES, TEXT_PAIRS } from "./contrast";
 
 const tokens = parseTokens(readFileSync("src/ds/tokens.css", "utf8"));
 const results = checkContrast(tokens);
@@ -22,11 +22,22 @@ test("test_text_token_pairs_meet_wcag_aa_in_both_themes", () => {
 test("test_non_text_pairs_meet_3_to_1_in_both_themes", () => {
   for (const theme of ["light", "dark"] as const)
     for (const [fg, bg] of NON_TEXT_PAIRS) expect(contrast(theme, fg, bg), `${theme} ${fg} on ${bg}`).toBeGreaterThanOrEqual(3);
-  // Every one of the six state borders is covered, against the page and the canvas.
-  for (const s of RUN_NODE_STATES)
-    for (const bg of ["page", "canvas"])
-      expect(NON_TEXT_PAIRS.some(([f, b]) => f === `status-${s}` && b === bg)).toBe(true);
+  // Every run status icon (and so every node state's line) is covered, against the page and the canvas.
+  for (const s of RUN_STATUSES)
+    for (const bg of ["color-bg-page", "color-bg-canvas"])
+      expect(NON_TEXT_PAIRS.some(([f, b]) => f === `run-status-${s}-icon` && b === bg)).toBe(true);
+  for (const s of RUN_NODE_STATES) expect(RUN_STATUSES).toContain(NODE_STATE_RUN_STATUS[s]);
   expect(results.filter((r) => !r.ok)).toEqual([]);
+});
+
+test("the node states' Tailwind colours are the run-status tokens the check measures", () => {
+  const css = readFileSync("src/index.css", "utf8");
+  for (const s of RUN_NODE_STATES) {
+    const run = NODE_STATE_RUN_STATUS[s];
+    expect(css).toContain(`--color-status-${s}: var(--oaf-run-status-${run}-icon);`);
+    expect(css).toContain(`--color-status-${s}-bg: var(--oaf-run-status-${run}-bg);`);
+    expect(css).toContain(`--color-status-${s}-fg: var(--oaf-run-status-${run}-fg);`);
+  }
 });
 
 test("the edit canvas's line colours are the ones the contrast check measures against the canvas", () => {
@@ -37,16 +48,28 @@ test("the edit canvas's line colours are the ones the contrast check measures ag
   for (const variable of ["--xy-edge-stroke", "--xy-edge-stroke-selected", "--xy-handle-border-color", "--xy-connectionline-stroke"]) {
     const token = tokenOf(variable);
     expect(token, variable).toBeTruthy();
-    expect(NON_TEXT_PAIRS.some(([f, b]) => f === token && b === "canvas"), `${variable} → ${token} on canvas`).toBe(true);
+    expect(NON_TEXT_PAIRS.some(([f, b]) => f === token && b === "color-bg-canvas"), `${variable} → ${token} on canvas`).toBe(true);
   }
   // Node borders (border-strong; danger with a problem) and the selection ring (accent).
-  for (const token of ["border-strong", "danger", "accent"]) expect(NON_TEXT_PAIRS.some(([f, b]) => f === token && b === "canvas"), token).toBe(true);
+  for (const token of ["color-border-strong", "color-danger", "color-accent"])
+    expect(NON_TEXT_PAIRS.some(([f, b]) => f === token && b === "color-bg-canvas"), token).toBe(true);
 });
 
-test("the dark theme sets its own value for every light colour token", () => {
+test("the dark theme sets its own value for every themed colour", () => {
   const css = readFileSync("src/ds/tokens.css", "utf8");
-  const dark = /\n\.dark\s*\{([^}]*)\}/.exec(css)![1];
-  const darkNames = new Set([...dark.matchAll(/--oaf-([\w-]+)\s*:/g)].map((m) => m[1]));
-  const colours = Object.entries(tokens.light).filter(([, v]) => v.startsWith("#")).map(([k]) => k);
-  expect(colours.filter((k) => !darkNames.has(k))).toEqual([]);
+  const block = (selector: string) => new RegExp(`\\n${selector}\\s*\\{([^}]*)\\}`).exec(css)![1];
+  const names = (body: string) => new Set([...body.matchAll(/--oaf-([\w-]+)\s*:/g)].map((m) => m[1]));
+  const light = names(block(":root(?=\\s*\\{\\s*color-scheme: light)"));
+  const dark = names(block("\\.dark"));
+  expect([...light].filter((k) => !dark.has(k))).toEqual([]);
+  expect([...dark].filter((k) => !light.has(k))).toEqual([]);
+});
+
+test("derived colours are computed like the browser's color-mix and match the mockups", () => {
+  expect(mixSrgb("#2c4a9e", "#1b1b1b", 0.8)).toBe("#294184");
+  expect(tokens.light["color-accent-hover"]).toBe("#294184");
+  expect(tokens.dark["color-bg-selected"]).toBe("#252931");
+  // Dark is a full set: the root's light values are overridden, not left behind.
+  expect(tokens.dark["color-bg-page"]).toBe("#111111");
+  expect(tokens.light["color-bg-page"]).toBe("#fafafa");
 });

@@ -1,0 +1,266 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * **What the agent diagram shows** (proposal v1 section 4.7, slice C3a): the agent read left to right
+ * as four stages — what starts it, the agent itself, what it can use, what it gives back — built from
+ * the values the page already holds (the draft or the live version on screen, the triggers, the tool
+ * catalogue, the knowledge read). Pure, so the stages are tested without a browser.
+ *
+ * Every node names the place in the Edit tab that changes it (`target`): a section of the form and,
+ * where there is one, the label of its field. The diagram is the same anatomy as the form, never a
+ * model of its own.
+ */
+import type { Translate as TFunction } from "../../i18n";
+import type { Agent } from "./agents";
+import type { DraftValues } from "./draft";
+import type { Trigger } from "./entryPoints";
+import type { AgentKnowledge } from "./KnowledgeSection";
+import type { ToolSummary } from "./catalogue";
+
+/** The Edit tab's sections, by the ids of the profile's tabs they were. */
+export type EditSection = "configuration" | "ai_tools" | "memory" | "triggers_api" | "tests";
+
+export interface NodeTarget {
+  section: EditSection;
+  /** The text of the field's label, or of its section's heading, to focus inside that section. */
+  find?: string;
+}
+
+export type NodeIcon =
+  | "conversation"
+  | "api"
+  | "webhook"
+  | "schedule"
+  | "watcher"
+  | "email"
+  | "agent"
+  | "instructions"
+  | "model"
+  | "memory"
+  | "limits"
+  | "tool"
+  | "knowledge"
+  | "child"
+  | "hosts"
+  | "output_text"
+  | "output_structured"
+  | "reply";
+
+/** `off`: shown but not working (a draft's entry points, a switched-off trigger). `problem`: needs fixing. */
+export type NodeStatus = "off" | "problem";
+
+export interface DiagramNode {
+  id: string;
+  icon: NodeIcon;
+  /** The node's name: its button's text. */
+  title: string;
+  /** Whether the title is code (a tool id): drawn in the mono face. */
+  code?: boolean;
+  /** The kind line under the name ("Tool · read-only"). */
+  kind: string;
+  /** Short words below, each its own line ("Turns on when published"). */
+  notes: string[];
+  /** A badge for what must not be missed ("Needs approval"), icon and word. */
+  badge?: string;
+  status?: NodeStatus;
+  target: NodeTarget;
+}
+
+export interface AgentFacet {
+  id: "instructions" | "model" | "memory" | "limits";
+  icon: NodeIcon;
+  label: string;
+  value: string;
+  status?: NodeStatus;
+  target: NodeTarget;
+}
+
+export interface AgentDiagramData {
+  inputs: DiagramNode[];
+  agent: { id: "agent"; title: string; kind: string; facets: AgentFacet[]; target: NodeTarget };
+  capabilities: DiagramNode[];
+  outputs: DiagramNode[];
+}
+
+export interface DiagramInput {
+  agent: Agent;
+  values: DraftValues;
+  /** The agent's triggers, when this person may read them; `undefined` while unknown. */
+  triggers?: readonly Trigger[];
+  tools?: readonly ToolSummary[];
+  knowledge?: AgentKnowledge;
+  /** Published agents by id, for the names of the sub-agents. */
+  agentNames?: ReadonlyMap<string, string>;
+}
+
+const firstLine = (text: string, max = 80): string => {
+  const line = text.trim().split("\n").find((l) => l.trim() !== "")?.trim() ?? "";
+  return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line;
+};
+
+/** The rules an agent was given: the non-empty lines of its guidelines. */
+export function ruleCount(guidelines: string): number {
+  return guidelines.split("\n").filter((l) => l.trim() !== "").length;
+}
+
+/** The fields a structured output declares (its top-level properties). */
+export function outputFieldCount(schema: DraftValues["outputSchema"]): number {
+  const properties = (schema as { properties?: unknown } | null)?.properties;
+  return properties && typeof properties === "object" ? Object.keys(properties).length : 0;
+}
+
+export function agentDiagram(input: DiagramInput, t: TFunction): AgentDiagramData {
+  const { agent, values } = input;
+  const published = agent.state === "published";
+  const offNote = published ? [] : [t("agent_page.node.off_until_published")];
+  const entry: NodeTarget = { section: "triggers_api" };
+
+  const inputs: DiagramNode[] = [
+    { id: "in-conversation", icon: "conversation", title: t("agent_page.node.conversation"), kind: t("agent_page.node.conversation_kind"), notes: offNote, status: published ? undefined : "off", target: entry },
+    { id: "in-api", icon: "api", title: t("agent_page.node.api"), kind: t("agent_page.node.api_kind"), notes: offNote, status: published ? undefined : "off", target: entry },
+  ];
+  for (const trigger of input.triggers ?? []) {
+    const working = published && trigger.enabled;
+    inputs.push({
+      id: `in-trigger-${trigger.id}`,
+      icon: trigger.kind,
+      title: triggerTitle(trigger, t),
+      kind: trigger.kind === "schedule" ? scheduleKind(trigger, t) : t(`agent_page.node.trigger_${trigger.kind}`),
+      notes: !published ? offNote : trigger.enabled ? [] : [t("agent_page.node.trigger_off")],
+      status: working ? undefined : "off",
+      target: entry,
+    });
+  }
+
+  const rules = ruleCount(values.guidelines);
+  const summary = firstLine(values.prompt);
+  const instructions = summary === "" ? t("agent_page.node.instructions_empty") : summary;
+  const limits = [
+    values.maxRunTimeMinutes.trim() && t("agent_page.node.limit_minutes", { count: Number(values.maxRunTimeMinutes) }),
+    values.maxSteps.trim() && t("agent_page.node.limit_steps", { count: Number(values.maxSteps) }),
+    values.maxSpend.trim() && t("agent_page.node.limit_spend", { amount: values.maxSpend.trim() }),
+  ].filter(Boolean) as string[];
+  const memory = [values.conversationMemory && t("agent_page.node.memory_conversation"), values.notesMemory && t("agent_page.node.memory_notes")].filter(Boolean) as string[];
+
+  const facets: AgentFacet[] = [
+    {
+      id: "instructions",
+      icon: "instructions",
+      label: t("agent_page.node.instructions"),
+      value: rules > 0 ? `${instructions} · ${t("agent_page.node.rules", { count: rules })}` : instructions,
+      target: { section: "configuration", find: t("agents.profile.prompt") },
+    },
+    {
+      id: "model",
+      icon: "model",
+      label: t("agent_page.node.model"),
+      value: values.model ? values.model.model_name : t("agent_page.node.model_none"),
+      status: values.model ? undefined : "problem",
+      target: { section: "ai_tools", find: t("agents.profile.model") },
+    },
+    {
+      id: "memory",
+      icon: "memory",
+      label: t("agent_page.node.memory"),
+      value: memory.length > 0 ? memory.join(" · ") : t("agent_page.node.memory_none"),
+      target: { section: "ai_tools", find: t("agents.profile.run_settings") },
+    },
+    {
+      id: "limits",
+      icon: "limits",
+      label: t("agent_page.node.limits"),
+      value: limits.length > 0 ? limits.join(" · ") : t("agent_page.node.limits_workspace"),
+      target: { section: "ai_tools", find: t("agents.profile.limits") },
+    },
+  ];
+
+  const toolIndex = new Map((input.tools ?? []).map((tool) => [tool.tool_id, tool]));
+  const capabilities: DiagramNode[] = values.tools.map((choice) => {
+    const known = toolIndex.get(choice.tool_id);
+    const acts = known?.effect === "write_act";
+    return {
+      id: `cap-tool-${choice.tool_id}`,
+      icon: "tool",
+      title: choice.tool_id,
+      code: true,
+      kind: t(acts ? "agent_page.node.tool_kind_acts" : known ? "agent_page.node.tool_kind_read" : "agent_page.node.tool_kind"),
+      notes: [],
+      badge: acts && !choice.approval_off ? t("agent_page.node.needs_approval") : undefined,
+      target: { section: "ai_tools", find: t("agents.profile.tools") },
+    };
+  });
+  const sources = input.knowledge?.sources.length ?? 0;
+  if (sources > 0) {
+    capabilities.push({
+      id: "cap-knowledge",
+      icon: "knowledge",
+      title: t("agent_page.node.knowledge"),
+      kind: t("agent_page.node.knowledge_kind", { count: sources }),
+      notes: input.knowledge?.status === "failed" ? [t("agent_page.node.knowledge_failed")] : [],
+      status: input.knowledge?.status === "failed" ? "problem" : undefined,
+      target: { section: "configuration", find: t("agents.knowledge.title") },
+    });
+  }
+  for (const child of values.childAgents) {
+    capabilities.push({
+      id: `cap-child-${child}`,
+      icon: "child",
+      title: input.agentNames?.get(child) ?? child,
+      kind: t("agent_page.node.child_kind"),
+      notes: [],
+      target: { section: "ai_tools", find: t("agents.profile.child_agents") },
+    });
+  }
+  if (values.allowedHosts.length > 0) {
+    capabilities.push({
+      id: "cap-hosts",
+      icon: "hosts",
+      title: t("agent_page.node.hosts"),
+      kind: t("agent_page.node.hosts_kind", { count: values.allowedHosts.length }),
+      notes: [],
+      target: { section: "ai_tools" },
+    });
+  }
+
+  const fields = outputFieldCount(values.outputSchema);
+  const outputs: DiagramNode[] = [
+    values.outputSchema
+      ? { id: "out-format", icon: "output_structured", title: t("agent_page.node.output_structured"), kind: t("agent_page.node.output_structured_kind", { count: fields }), notes: [], target: { section: "configuration", find: t("agents.output.title") } }
+      : { id: "out-format", icon: "output_text", title: t("agent_page.node.output_text"), kind: t("agent_page.node.output_text_kind"), notes: [], target: { section: "configuration", find: t("agents.output.title") } },
+    { id: "out-reply", icon: "reply", title: t("agent_page.node.output_reply"), kind: t("agent_page.node.output_reply_kind"), notes: [], target: { section: "configuration", find: t("agents.output.title") } },
+  ];
+
+  return {
+    inputs,
+    agent: {
+      id: "agent",
+      title: values.name.trim() || agent.name,
+      kind: published && agent.current_version ? t("agent_page.node.agent_kind_version", { version: agent.current_version }) : t("agent_page.node.agent_kind_draft"),
+      facets,
+      target: { section: "configuration", find: t("agents.profile.name") },
+    },
+    capabilities,
+    outputs,
+  };
+}
+
+function triggerTitle(trigger: Trigger, t: TFunction): string {
+  if (trigger.kind === "schedule") {
+    const spec = trigger.spec_view as { daily_at?: unknown; every_minutes?: unknown; cron?: unknown };
+    if (typeof spec.daily_at === "string" && spec.daily_at) return t("agent_page.node.schedule_daily", { time: spec.daily_at });
+    if (typeof spec.every_minutes === "number") return t("agent_page.node.schedule_every", { count: spec.every_minutes });
+    if (typeof spec.cron === "string" && spec.cron) return spec.cron;
+  }
+  return t(`agent_page.node.trigger_${trigger.kind}`);
+}
+
+function scheduleKind(trigger: Trigger, t: TFunction): string {
+  const zone = (trigger.spec_view as { time_zone?: unknown }).time_zone;
+  return typeof zone === "string" && zone ? `${t("agent_page.node.trigger_schedule")} · ${zone}` : t("agent_page.node.trigger_schedule");
+}
+
+/** Every node of the diagram, in reading order (the list view, focus return). */
+export function allNodeIds(data: AgentDiagramData): string[] {
+  return [...data.inputs.map((n) => n.id), data.agent.id, ...data.agent.facets.map((f) => `facet-${f.id}`), ...data.capabilities.map((n) => n.id), ...data.outputs.map((n) => n.id)];
+}

@@ -23,7 +23,7 @@ import type { NavItem } from "./nav";
 export function PlaceholderPage({ id }: { id: NavItem["id"] }) {
   const t = useT();
   return (
-    <Page>
+    <Page width="content">
       <PageHeader title={t(`nav.${id}`)} />
       <EmptyState
         titleKey={`pages.${id}.title`}

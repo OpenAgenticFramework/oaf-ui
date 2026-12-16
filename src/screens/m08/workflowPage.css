@@ -1,0 +1,119 @@
+/*
+ * The workflow page as a canvas page (oaf-ui#114; proposal v1 section 4.8, decisions 21–24; LAYOUT.md "Where
+ * they go"): the graph fills the view and the ONE right panel lies beside it. Tokens only (TOKENS.md rule 2),
+ * the same `--oaf-canvas-*` widths the agent page reads, so both pages end their stage at the panel's edge.
+ */
+
+/* ---------- the host: one viewport tall, `relative` for the right panel and its ribbon */
+.oaf-wf-page {
+  position: relative;
+  height: 100dvh;
+  overflow: hidden;
+  background-color: var(--oaf-color-bg-canvas);
+}
+
+/*
+ * The stage: the canvas, or the list of steps. It never sits under the open panel (its box ends at the panel's
+ * edge, read from the panel's own `data-state` / `data-wide`), and starts below the ribbons' line so nothing is
+ * drawn under the Menu ribbon. Below 600 px the sheet's peek is kept clear at the bottom.
+ */
+.oaf-wf-page__stage {
+  position: absolute;
+  inset: 0;
+  padding-block-start: calc(var(--oaf-shell-ribbon-top) + var(--oaf-size-control-md) + var(--oaf-space-stack-sm));
+  padding-block-end: var(--oaf-wf-peek, 0px);
+  display: flex;
+  flex-direction: column;
+}
+@media (min-width: 960px) {
+  .oaf-wf-page:has(.oaf-rpanel[data-state="open"]) .oaf-wf-page__stage { inset-inline-end: var(--oaf-canvas-drawer-width); }
+  .oaf-wf-page:has(.oaf-rpanel[data-state="open"][data-wide]) .oaf-wf-page__stage { inset-inline-end: var(--oaf-canvas-drawer-width-wide); }
+}
+@media (min-width: 960px) and (max-width: 1279px) {
+  .oaf-wf-page:has(.oaf-rpanel[data-state="open"]) .oaf-wf-page__stage,
+  .oaf-wf-page:has(.oaf-rpanel[data-state="open"][data-wide]) .oaf-wf-page__stage { inset-inline-end: var(--oaf-canvas-panel-width-tight); }
+}
+.oaf-wf-page__canvas { position: relative; flex: 1; min-height: 0; }
+/* The canvas fills the stage: no box of its own around it (the page is the box). */
+.oaf-wf-page__canvas > .oaf-canvas,
+.oaf-wf-page__canvas .oaf-canvas {
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+/* React Flow's zoom controls go to the end, so the start keeps the page's own toolbar */
+.oaf-wf-page__canvas .react-flow__controls { inset-inline-start: auto; inset-inline-end: var(--oaf-space-inline-sm); left: auto; bottom: var(--oaf-size-control-md); }
+/* …above the attribution (kept visible, ADR 0008 point 8), whose link is a full 24 px target (WCAG 2.5.8) */
+.oaf-wf-page__canvas .react-flow__attribution a { display: inline-block; min-height: 24px; line-height: 24px; }
+
+/* the list of steps ("View as list", and the first view on a phone): it scrolls inside the stage */
+.oaf-wf-page__list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--oaf-space-stack-md) var(--oaf-space-inline-lg) calc(var(--oaf-space-stack-xl) + var(--oaf-size-control-md) * 2);
+}
+.oaf-wf-page__list > * { max-width: 760px; margin-inline: auto; }
+
+/* ---------- the floating island at the bottom start: Add step and View as list */
+.oaf-wf-page__tools {
+  position: absolute;
+  z-index: var(--oaf-z-raised);
+  inset-block-end: calc(var(--oaf-space-stack-md) + var(--oaf-wf-peek, 0px));
+  inset-inline-start: var(--oaf-space-inline-lg);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--oaf-space-inline-sm);
+  padding: var(--oaf-space-stack-xs) var(--oaf-space-inline-sm);
+  background: var(--oaf-color-bg-surface);
+  border: var(--oaf-border-width) solid var(--oaf-color-border);
+  border-radius: var(--oaf-radius-md);
+  box-shadow: var(--oaf-shadow-popover);
+}
+/* on a phone the island sits at the top of the list, in the flow, so it never covers a step */
+@media (max-width: 599px) {
+  .oaf-wf-page__tools {
+    position: static;
+    margin: 0 var(--oaf-space-inline-lg) var(--oaf-space-stack-sm);
+    margin-inline-start: calc(var(--oaf-canvas-ribbon-room) - var(--oaf-space-inline-lg));
+    box-shadow: none;
+    width: fit-content;
+  }
+  .oaf-wf-page__stage { padding-block-start: var(--oaf-shell-ribbon-top); }
+}
+
+/* a part of the workflow shown as a view of the Edit tab: the panel is its box, so its own card goes */
+.oaf-wf-bare > section {
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+}
+
+/* ---------- Run (decision 21): the target, the run cards, and the form at the bottom */
+.oaf-wf-run {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+  min-height: 0;
+}
+.oaf-wf-run__runs { overflow: auto; min-height: 0; padding: var(--oaf-space-stack-sm) var(--oaf-space-inset-md); display: grid; align-content: start; gap: var(--oaf-space-stack-md); }
+.oaf-wf-run__head { padding: var(--oaf-space-stack-md) var(--oaf-space-inset-md) 0; display: grid; gap: var(--oaf-space-stack-sm); }
+.oaf-wf-run__form { padding: var(--oaf-space-stack-sm) var(--oaf-space-inset-md) var(--oaf-space-stack-md); }
+/* the form, framed like Chat's composer: the draft's frame is its own (and says "To: Draft", never colour alone) */
+.oaf-wf-runform {
+  display: grid;
+  gap: var(--oaf-space-stack-sm);
+  padding: var(--oaf-space-inset-sm);
+  border: 1px solid var(--oaf-input-border);
+  border-radius: var(--oaf-composer-radius);
+  background: var(--oaf-color-bg-surface);
+  max-height: 50dvh;
+  overflow: auto;
+}
+.oaf-wf-runform[data-target="draft"] { border: 2px dashed var(--oaf-composer-border-draft); }
+.oaf-wf-runform__bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--oaf-space-inline-sm); }
+.oaf-wf-runform__context { font-size: var(--oaf-text-caption-size); color: var(--oaf-color-fg-muted); }

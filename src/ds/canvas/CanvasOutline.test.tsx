@@ -15,7 +15,7 @@ import { flowLabels } from "./Canvas";
 import { DraftSaveError, InMemoryDraft, useWorkflowDraft } from "./draft";
 import { CATALOGUE_V1, sampleDraft } from "./fixtures";
 import { edgeKey, type CanvasTarget, type GraphProblem, type WorkflowGraph } from "./graph";
-import type { CanvasMode } from "./types";
+import type { CanvasMode, CanvasNodeContentProps } from "./types";
 
 function Host({ initial, mode = "edit", problems, onOpen, seen }: { initial: WorkflowGraph; mode?: CanvasMode; problems?: GraphProblem[]; onOpen?: (t: CanvasTarget) => void; seen?: WorkflowGraph[] }) {
   const [graph, setGraph] = useState(initial);
@@ -289,4 +289,32 @@ test("a problem naming a step the graph does not hold goes in the general list",
   const text = screen.getByText("This connection points to a step or port that does not exist.");
   expect(text.closest("li[data-node]")).toBeNull();
   expect(text.closest("section")).not.toBeNull();
+});
+
+test("each step's meta is on the side of its row, from the same component as the drawn node's, and an unused step's title is muted (oaf-ui#134)", async () => {
+  const graph = sampleDraft();
+  const [first, second] = graph.nodes;
+  const seen: string[] = [];
+  // A host's meta: says something about the first step only, and nothing about the others.
+  function Meta(props: CanvasNodeContentProps) {
+    seen.push(props.node.id);
+    return props.node.id === first.id ? <span>Paused</span> : null;
+  }
+  const { container } = renderIn(<CanvasOutline graph={graph} kinds={CATALOGUE_V1} mode="readonly" label="Flow" nodeMeta={Meta} unused={new Set([first.id])} />);
+  const row = (id: string) => container.querySelector<HTMLElement>(`li[data-node="${id}"]`)!;
+  expect(within(row(first.id)).getByTestId("outline-meta")).toHaveTextContent("Paused");
+  expect(row(first.id)).toHaveAttribute("data-status", "unused");
+  expect(within(row(first.id)).getByRole("heading", { level: 3 })).toHaveClass("text-fg-muted");
+  // Nothing to say, nothing drawn: the slot hides when empty, and the title keeps its weight.
+  expect(within(row(second.id)).getByTestId("outline-meta")).toBeEmptyDOMElement();
+  expect(row(second.id)).not.toHaveAttribute("data-status");
+  expect(within(row(second.id)).getByRole("heading", { level: 3 })).toHaveClass("font-semibold");
+  expect(new Set(seen)).toEqual(new Set(graph.nodes.map((n) => n.id)));
+});
+
+test("a run's state wins over unused in the outline", () => {
+  const graph = sampleDraft();
+  const [first] = graph.nodes;
+  const { container } = renderIn(<CanvasOutline graph={graph} kinds={CATALOGUE_V1} mode="run" label="Flow" states={{ [first.id]: "running" }} unused={new Set([first.id])} />);
+  expect(container.querySelector(`li[data-node="${first.id}"]`)).not.toHaveAttribute("data-status");
 });

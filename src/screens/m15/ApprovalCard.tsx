@@ -4,7 +4,7 @@
 /**
  * **A request the assistant is waiting on** (M15 rule 5; M09 `assistant_change`), shown inline in the
  * builder: what it asks, and the **platform-rendered diff** as the service gave it, never one the
- * screen made up, laid out in words (`ChangeDiff`, oaf-ui#117). A person approves or rejects it, once, through M09's answer dialog; the
+ * screen made up, laid out in words (`ChangeDiff`, oaf-ui#117). A person approves or rejects it, once, on the card; the
  * assistant cannot (a `run` credential answers nothing, ruling R12), and until somebody does, the
  * run waits — the card says so.
  *
@@ -23,22 +23,38 @@
  * "Latest test run" line, which read as if it were enough, and says that rejecting the request and
  * asking the assistant to test is the way out that does not override the check
  * (OpenAgenticFramework#779).
+ *
+ * **Answered in one step** (both builders, oaf-ui#120 and #128, decision 8): publishing asks once, on this
+ * card. Approve and Reject answer at once, with no second confirm dialog; the optional comment and why it
+ * asks are folded inside the card, and the change is one click away under its disclosure. The card lists the
+ * **external effects** it would let loose, one per line (`effects`, "Will be able to send messages through
+ * Acme mail"). M09's answer dialog is the Runs page's, not the card's (oaf-ui#134 dropped it from here).
  */
 import { Check, Hourglass, RefreshCw, Rocket, TriangleAlert, X } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
-import { useMe } from "../../api/react";
+import { useApi, useMe } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { Field } from "../../ds/components/form";
 import { Textarea } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Disclosure } from "../../ds/patterns/Disclosure";
 import { Link } from "../../shell/router";
 import { useT } from "../../i18n";
 import { useTranslation } from "react-i18next";
 import { ChangeDiff, fieldLabel } from "./ChangeDiff";
 import { useCardTitle, useTargetName } from "./cardTitle";
 import { readChangeRisk, withoutDigest, type ChangeRisk } from "./changeRisk";
-import { AnswerDialog, isOwnAction, type PendingAction } from "../m09/PendingActions";
+import { isOwnAction, PENDING_KEY, type PendingAction } from "../m09/PendingActions";
+import { RunStatusBadge } from "../m09/runStatus";
+import { relativeTime } from "../m09/runTitle";
+import type { RunStatus } from "../../api/runs";
+import { addCatalogue } from "../../i18n/lazy";
+import builderWords from "../../i18n/lazy/builderWords.json";
+
+// The card's words are the builders' (it is only drawn by them).
+addCatalogue(builderWords);
 
 export function ApprovalCard({
   action,
@@ -48,23 +64,29 @@ export function ApprovalCard({
   warning,
   gate,
   onPublishAnyway,
+  stickyActions = false,
+  effects,
 }: {
   action: PendingAction;
   /** Something the person should know before approving (OpenAgenticFramework#573: no model). */
   warning?: string;
   /** The draft moved since this was asked. */
   stale?: boolean;
-  onAnswered(): void;
+  /** Hears the answer given on the card (a builder shows "Publishing…" after an approved publish). */
+  onAnswered(decision?: "approve" | "reject"): void;
   /** Tells the assistant to ask again; offered only when `stale`. */
   onAskAgain?(): Promise<void>;
   /** The draft a publish request is about has no passing latest test (#628). */
   gate?: { reason: "last_test_failed" | "no_passing_test"; runId?: string } | null;
   /** The person's own publish with a reason; offered only with `gate`. */
   onPublishAnyway?(reason: string): Promise<number | null | void>;
+  /** Approve and Reject stay at the bottom of a scrolling dock (the builders' cards docked above the box). */
+  stickyActions?: boolean;
+  /** What it would let the workflow do outside the draft, one line each ("Will be able to…"). */
+  effects?: readonly string[];
 }) {
   const t = useT();
   const me = useMe();
-  const [deciding, setDeciding] = useState<"approve" | "reject" | null>(null);
   const [asking, setAsking] = useState(false);
   const own = isOwnAction(action, me);
   const [reason, setReason] = useState("");
@@ -73,6 +95,7 @@ export function ApprovalCard({
   const [refused, setRefused] = useState<ApiErrorBody | null>(null);
   const [publishedAs, setPublishedAs] = useState<number | null>(null);
   const titleId = `approval-${action.id}`;
+  const answer = useAnswer(action, onAnswered);
   const title = useCardTitle(action);
   // A change-risk card in words (#646): the target by name, its fields by their labels.
   const risk = readChangeRisk(action.subject, action.description ?? "");
@@ -80,7 +103,11 @@ export function ApprovalCard({
   // With a gate, the assistant's "Latest test run: …, succeeded" line is what it read when it asked,
   // not what the platform decides publish on: shown beside "No passing test", it read as if it were
   // enough (#779). The platform's own text stays behind details.
-  const description = gate ? withoutTestLine(withoutDigest(action.description ?? "")) : withoutDigest(action.description ?? "");
+  const plain = withoutDigest(action.description ?? "");
+  // Without a gate the line is the card's own news, in words (oaf-ui#141, A7): its status, how long ago
+  // it ended and a link to the run, never the raw id and ISO date (those stay behind details).
+  const latestTest = gate ? null : readLatestTest(plain);
+  const description = gate || latestTest ? withoutTestLine(plain) : plain;
   return (
     <section aria-labelledby={titleId} data-testid="approval-card" data-action={action.id} tabIndex={-1} className="grid gap-2 rounded-md border-2 border-status-waiting_for_person bg-surface p-3">
       {risk ? (
@@ -95,17 +122,24 @@ export function ApprovalCard({
         {t("assistant.workflow_builder.waiting_for_you")}
       </p>
       {!risk && description && <p className="text-sm text-fg">{description}</p>}
+      {!risk && latestTest && <LatestTest test={latestTest} />}
       {!risk && description !== (action.description ?? "").trim() && (
-        <details className="text-xs text-fg-muted">
-          <summary className="cursor-pointer">{t("builder_words.details")}</summary>
-          <p className="mt-1 whitespace-pre-wrap break-all">{action.description}</p>
-        </details>
+        <Disclosure technical bare summary={t("builder_words.details")} className="text-xs">
+          <pre className="m-0 rounded-md border border-border bg-inset px-inset-md py-inset-sm font-mono text-caption whitespace-pre-wrap break-all">{action.description}</pre>
+        </Disclosure>
       )}
       {action.change_diff && (
-        <>
-          <h4 className="text-xs font-semibold text-fg">{t("runs.pending.change")}</h4>
+        // Above the box the card stays short (the mockup's approval dock): the change is one click away.
+        <Disclosure bare summary={t("runs.pending.change")} data-testid="approval-change" className="text-sm">
           <ChangeDiff diff={action.change_diff} label={t("runs.pending.change")} />
-        </>
+        </Disclosure>
+      )}
+      {effects && effects.length > 0 && (
+        <ul data-testid="approval-effects" aria-label={t("builder_words.effects")} className="grid list-disc gap-1 ps-5 text-sm text-fg">
+          {effects.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
       )}
       {warning && (
         <p role="status" data-testid="approval-warning" className="inline-flex items-start gap-1.5 text-sm text-fg">
@@ -169,7 +203,12 @@ export function ApprovalCard({
           )}
         </div>
       )}
-      <div className="flex flex-wrap gap-2">
+      <Disclosure bare summary={t("builder_words.why_and_comment")} data-testid="approval-why" className="text-sm">
+        <p className="text-fg-muted">{t("builder_words.why_it_asks")}</p>
+        <Field label={t("runs.pending.comment_label")}>{(p) => <Textarea {...p} rows={2} maxLength={2_000} value={answer.comment} onChange={(e) => answer.setComment(e.target.value)} />}</Field>
+      </Disclosure>
+      {answer.error && <ApiErrorMessage error={answer.error} />}
+      <div className={stickyActions ? "sticky -bottom-3 -mx-3 -mb-3 flex flex-wrap gap-2 rounded-b-md border-t border-border bg-surface p-3" : "flex flex-wrap gap-2"}>
         {stale && onAskAgain && (
           <Button
             size="sm"
@@ -183,27 +222,97 @@ export function ApprovalCard({
             {t("assistant.workflow_builder.ask_again")}
           </Button>
         )}
-        <Button size="sm" variant={stale ? "secondary" : "primary"} onClick={() => setDeciding("approve")} disabled={own || stale || Boolean(gate)}>
+        <Button
+          size="sm"
+          variant={stale ? "secondary" : "primary"}
+          onClick={() => void answer.send("approve")}
+          disabled={own || stale || Boolean(gate) || answer.busy !== false}
+          aria-busy={answer.busy === "approve" || undefined}
+        >
           <Check aria-hidden />
           {t("runs.pending.approve")}
         </Button>
-        <Button size="sm" variant="secondary" onClick={() => setDeciding("reject")} disabled={own}>
+        <Button size="sm" variant="secondary" onClick={() => void answer.send("reject")} disabled={own || answer.busy !== false} aria-busy={answer.busy === "reject" || undefined}>
           <X aria-hidden />
           {t("runs.pending.reject")}
         </Button>
       </div>
-      {deciding && (
-        <AnswerDialog
-          action={action}
-          decision={deciding}
-          onClose={() => setDeciding(null)}
-          onAnswered={() => {
-            setDeciding(null);
-            onAnswered();
-          }}
-        />
-      )}
     </section>
+  );
+}
+
+/** Answers already answered, expired or gone: the list is read again, so the card leaves. */
+const STALE_CODES = new Set(["pending_action.already_answered", "pending_action.expired", "pending_action.not_found"]);
+
+/**
+ * The card's own answer: the same calls as M09's answer dialog, from the card itself. A refusal
+ * stays on the card, and a request answered elsewhere meanwhile is read again so the card goes.
+ */
+function useAnswer(action: PendingAction, onAnswered: (decision: "approve" | "reject") => void) {
+  const client = useApi();
+  const queryClient = useQueryClient();
+  const [comment, setComment] = useState("");
+  const [busy, setBusy] = useState<"approve" | "reject" | false>(false);
+  const [error, setError] = useState<ApiErrorBody | null>(null);
+  const send = async (decision: "approve" | "reject") => {
+    setBusy(decision);
+    setError(null);
+    try {
+      const options = { params: { path: { action_id: action.id } }, body: { comment: comment.trim() === "" ? null : comment } };
+      const { data, error: refused } =
+        decision === "approve" ? await client.POST("/v1/pending-actions/{action_id}/approve", options) : await client.POST("/v1/pending-actions/{action_id}/reject", options);
+      if (!data) throw refused;
+      queryClient.setQueryData([...PENDING_KEY, "one", action.id], data);
+      void queryClient.invalidateQueries({ queryKey: PENDING_KEY });
+      void queryClient.invalidateQueries({ queryKey: ["runs"] });
+      onAnswered(decision);
+    } catch (thrown) {
+      const body = asErrorBody(thrown);
+      setError(body);
+      if (STALE_CODES.has(body.error.code)) void queryClient.invalidateQueries({ queryKey: PENDING_KEY });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { comment, setComment, busy, error, send };
+}
+
+interface LatestTestLine {
+  runId: string;
+  status: RunStatus;
+  endedAt: string;
+}
+
+const RUN_STATUSES: readonly RunStatus[] = ["queued", "starting", "running", "waiting", "succeeded", "failed", "cancelled", "timed_out"];
+const TEST_LINE = /^Latest test run: (run_[0-9A-Za-z]+), ([a-z_]+), ended (\S+?)\.?$/m;
+
+/** The assistant's "Latest test run: <run id>, <status>, ended <ISO time>." line, if `text` has one in that form. */
+export function readLatestTest(text: string): LatestTestLine | null {
+  const match = TEST_LINE.exec(text);
+  if (!match) return null;
+  const [, runId, status, endedAt] = match;
+  if (!RUN_STATUSES.includes(status as RunStatus) || Number.isNaN(Date.parse(endedAt))) return null;
+  return { runId, status: status as RunStatus, endedAt };
+}
+
+/** "Latest test run, ended 5 min ago: Done · Open the test run", the full date in the time's title. */
+function LatestTest({ test }: { test: LatestTestLine }) {
+  const t = useT();
+  const { i18n } = useTranslation();
+  const when = relativeTime(test.endedAt, i18n.language);
+  const full = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(new Date(test.endedAt));
+  return (
+    <p data-testid="approval-latest-test" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-fg">
+      <span>
+        <time dateTime={test.endedAt} title={full}>
+          {t("builder_words.latest_test", { when })}
+        </time>
+      </span>
+      <RunStatusBadge status={test.status} />
+      <Link href={`/runs/${encodeURIComponent(test.runId)}`} className="font-medium text-accent underline underline-offset-4">
+        {t("builder_words.latest_test_open")}
+      </Link>
+    </p>
   );
 }
 
@@ -235,10 +344,9 @@ function RiskWords({ risk, titleId, platformText }: { risk: ChangeRisk; titleId:
         {t("builder_words.change_title", { name })}
       </h3>
       <p className="text-sm text-fg">{t("builder_words.change_body", { fields })}</p>
-      <details className="text-xs text-fg-muted">
-        <summary className="cursor-pointer">{t("builder_words.details")}</summary>
-        <p className="mt-1 whitespace-pre-wrap">{platformText}</p>
-      </details>
+      <Disclosure technical bare summary={t("builder_words.details")} className="text-xs">
+        <pre className="m-0 rounded-md border border-border bg-inset px-inset-md py-inset-sm font-mono text-caption whitespace-pre-wrap">{platformText}</pre>
+      </Disclosure>
     </>
   );
 }

@@ -8,6 +8,7 @@ import { FakeApi } from "../../api/fake";
 import { e1Script, plantE1Run } from "../../api/fake.workflowRuns";
 import { renderSignedIn } from "../harness";
 import RunPage from "./RunPage";
+import { openRunDetails } from "./runPage.testing";
 
 const POLL = 5;
 /** Under a loaded runner the canvas takes a while to draw: every wait gets the same wider budget. */
@@ -39,6 +40,8 @@ function watchFrames(): { seen: string[]; stop(): void } {
 }
 
 async function openStep(user: ReturnType<typeof userEvent.setup>, name: string) {
+  // The timeline is in the page's folded Details (oaf-ui#116).
+  await openRunDetails();
   await user.click(within(screen.getByTestId("workflow-timeline")).getAllByRole("button", { name: `Open step ${name}` })[0]);
   return screen.findByRole("region", { name: `Step ${name}` }, WAIT);
 }
@@ -190,17 +193,29 @@ test("a failed test run of a draft is drawn from its snapshot, the failed step r
   // The banner names the step and the run's own words, not only "Something went wrong".
   expect(screen.getByTestId("run-failed-step")).toHaveTextContent("It failed at step triage.");
   expect(screen.getByTestId("run-failure-cause")).toHaveTextContent("broker.request_form_refused");
+  // The two layers of proposal §4.6 (oaf-ui#129): the run's own words in the banner's body, for everyone;
+  // the step it failed at under the folded technical details; Copy report among the actions.
+  const banner = screen.getByTestId("run-failure");
+  expect(within(banner).getByTestId("run-failure-cause")).toBeVisible();
+  const technical = within(banner).getByTestId("banner-technical");
+  expect(technical).not.toHaveAttribute("open");
+  expect(within(technical).getByTestId("run-failed-step")).toBeInTheDocument();
+  expect(within(banner).getByRole("button", { name: "Copy report" })).toBeVisible();
 
   // The timeline shows the log line and labels the box stopping, with its reason.
   const timeline = screen.getByTestId("workflow-timeline");
   expect(timeline).toHaveTextContent("oaf-box: stopping with exit 70");
-  expect(timeline).toHaveTextContent("The sealed box stopped");
+  expect(timeline).toHaveTextContent("The run's workspace stopped");
   expect(timeline).not.toHaveTextContent("run.box.exited");
 
   const user = userEvent.setup();
   const intake = await openStep(user, "intake");
   await user.click(within(intake).getByText("Input"));
   expect(within(intake).getByTestId("node-input")).toHaveTextContent('"subject": "Refund now"');
+  // The payload scrolls (`max-h-64 overflow-auto`), so a keyboard reaches it and it has a name.
+  const inputBox = within(within(intake).getByTestId("node-input")).getByRole("group", { name: "Input" });
+  expect(inputBox.tagName).toBe("PRE");
+  expect(inputBox).toHaveAttribute("tabindex", "0");
   await user.click(within(intake).getByText("Output"));
   // A credential-named field is masked, on screen and in what Copy copies.
   expect(within(intake).getByTestId("node-output")).not.toHaveTextContent("sk-live-123");
@@ -272,4 +287,62 @@ test("a failed listRunSteps shows an error with a retry, not an empty list", { t
   await user.click(within(failure).getByRole("button", { name: "Try again" }));
   await waitFor(() => expect(within(panel).queryByTestId("node-steps-error")).toBeNull(), WAIT);
   expect(within(panel).getAllByText("Output").length).toBeGreaterThan(0);
+});
+
+test("a run of a template whose steps overlap is laid out, one step beside the next (oaf-ui#142, A10)", async () => {
+  // "Website to CSV" saves its five steps 220 px apart, narrower than a 224 px step.
+  const nodes = ["start", "pages", "read", "table", "save"].map((id, i) => ({ id, kind: { slug: "code.run", version: 1 }, settings: {}, position: { x: i * 220, y: 0 }, mode: "all_items" }));
+  const edges = nodes.slice(1).map((n, i) => ({ from_node: nodes[i].id, from_port: "main", to_node: n.id, to_port: "main" }));
+  const { runGraphOf } = await import("./WorkflowRunView");
+  const { overlappingNodes } = await import("../m15/placement");
+  const drawn = runGraphOf({ nodes, edges } as never);
+  expect(overlappingNodes(drawn).size).toBe(0);
+  const xs = drawn.nodes.map((n) => n.position.x);
+  expect([...xs].sort((a, b) => a - b)).toEqual(xs);
+});
+
+test("a workflow run that kept a file and gave no answer does not say it ended without one (oaf-ui#142, A10)", { timeout: 30_000 }, async () => {
+  const fake = new FakeApi();
+  const { runId } = plantE1Run(fake, { advance: true });
+  // Its output is items, not an answer; what it made is the file.
+  const state = fake.runs.get(runId)!;
+  for (const entry of state.script) for (const e of entry.events) if (e.type === "run.output.produced") e.payload = { items: [{ rows: 3 }] };
+  (state.run as { output: unknown }).output = { items: [{ rows: 3 }] };
+  fake.plantRunFile(runId, { name: "table.csv", size: 200 });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={5} />);
+  await waitFor(() => expect(screen.getByTestId("run-answer-files")).toHaveTextContent("table.csv"));
+  expect(screen.queryByText("This run ended without an answer.")).toBeNull();
+});
+
+test("a step whose agent is not published names the cause and the fix in the banner's title (oaf-ui#144, A3)", { timeout: 30_000 }, async () => {
+  const fake = new FakeApi();
+  const { workflowId } = plantE1Run(fake, { advance: true });
+  const words = "The agent this step calls has no published version this run can use. Publish it, or choose an agent that is published, then run the test again.";
+  // The events of the real run (second login pass): the step's own code is the run's `status_reason`.
+  const runId = fake.plantWorkflowRun({
+    workflowId,
+    version: 1,
+    advance: true,
+    script: [
+      {
+        status: "running",
+        events: [
+          { type: "run.step.started", payload: { step_id: "s1", node_id: "intake", attempt: 1 } },
+          { type: "run.step.succeeded", payload: { step_id: "s1", output: { main: [{}] } } },
+          { type: "run.step.started", payload: { step_id: "s2", node_id: "triage", attempt: 1 } },
+          { type: "run.step.failed", payload: { step_id: "s2", attempt: 1, will_retry: false, error: { code: "agent_not_pinned", message: words } } },
+          { type: "run.engine.failed", payload: { code: "agent_not_pinned", step_id: "s2" } },
+        ],
+      },
+      { status: "failed", events: [{ type: "run.run.failed", payload: { reason: "agent_not_pinned", step_id: "s2" } }] },
+    ],
+  });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  const banner = await screen.findByTestId("run-failure", {}, WAIT);
+  expect(within(banner).getByText("This step's agent is not published. Publish it, then run again.")).toBeVisible();
+  expect(banner).not.toHaveTextContent("Something went wrong");
+  // What to do is the step's own words, not "tell whoever runs OAF", and they are said once.
+  expect(banner).not.toHaveTextContent("tell whoever runs OAF");
+  expect(within(banner).getAllByText(words)).toHaveLength(1);
+  expect(within(banner).getByTestId("banner-technical")).toHaveTextContent("agent_not_pinned");
 });

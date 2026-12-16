@@ -10,6 +10,7 @@
  * by address (the harness rebuilds the same fake, with the same ids, on every load).
  */
 import { expect, test, type Page } from "@playwright/test";
+import { openRunDetails, openSteps } from "./run-page-helpers";
 import { axe, AXE_SWEEP_BUDGET_MS, inTheme, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
@@ -23,7 +24,10 @@ async function ids(page: Page): Promise<Ids> {
 
 async function openRun(page: Page, runId: string, query = "&theme=light") {
   await page.goto(`${HARNESS}?screens&providers&agent_trace${query}&at=${encodeURIComponent(`/runs/${runId}`)}`);
-  await expect(page.getByRole("heading", { name: "Steps" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Steps", exact: true })).toBeVisible();
+  // The calls are folded under their steps (oaf-ui#116): opened here, as a person would.
+  await expect(page.getByTestId("run-step").first()).toBeVisible();
+  await openSteps(page);
 }
 
 test("trace_shows_answered_model_when_it_differs", async ({ page }) => {
@@ -50,7 +54,8 @@ test("child_run_visible_inside_parent", async ({ page }) => {
   await expect(row).toContainText("Child run (waited for)");
   await expect(row.getByTestId("run-agent")).toHaveText("Lookup helper");
   await row.getByRole("link", { name: `Open ${child}` }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toContainText(child);
+  await expect(page).toHaveURL(new RegExp(`/runs/${child}`));
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
 test("limit_named_on_timed_out_run", async ({ page }) => {
@@ -68,6 +73,7 @@ test("tool_calls_usage_and_the_approval_by_tool", async ({ page }) => {
   await fetchRow.getByRole("button", { name: "Show details" }).click();
   await expect(fetchRow.locator("pre")).toContainText("Refunds within 30 days.");
   await expect(page.getByTestId("trace-text-only")).toBeVisible();
+  await openRunDetails(page);
   await expect(page.getByTestId("run-usage-own")).toHaveText("120 tokens in, 30 out");
   await expect(page.getByTestId("run-usage-tree")).toContainText("160 tokens in, 38 out");
 

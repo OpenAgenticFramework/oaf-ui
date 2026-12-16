@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-/** The workflows list (oaf-ui#24) over `FakeApi`. */
+/** The workflows list (oaf-ui#24, oaf-ui#121) over `FakeApi`. */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test } from "vitest";
@@ -12,37 +12,62 @@ import WorkflowList from "./WorkflowList";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
-test("no workflows at all is the teaching empty state, offering the builder and New workflow", async () => {
+test("no workflows at all is the teaching empty state; its Ask the assistant opens New workflow on the assistant", async () => {
+  const user = userEvent.setup();
   const fake = new FakeApi();
+  fake.makeAssistantReady();
   await renderSignedIn(fake, () => <WorkflowList />);
   expect(await screen.findByRole("heading", { name: "No workflows yet" }, { timeout: 5_000 })).toBeVisible();
-  // Both choices above it: the assistant's builder and by hand.
-  expect(screen.getByRole("link", { name: "Build with the assistant" })).toHaveAttribute("href", "/workflows/build");
+  // One way in (decision 27): New workflow, and no separate builder link.
   expect(screen.getByRole("button", { name: "New workflow" })).toBeVisible();
-  // And the general offer every empty area makes (amendment A5a).
-  expect(screen.getByRole("button", { name: "Ask the assistant" })).toBeVisible();
+  expect(screen.queryByRole("link", { name: "Build with the assistant" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Ask the assistant" }));
+  const dialog = await screen.findByRole("dialog", { name: "New workflow" });
+  await waitFor(() => expect(within(dialog).getByRole("radio", { name: "With the assistant" })).toBeChecked());
 });
 
-test("Build with the assistant goes to the workflow builder (OpenAgenticFramework#606)", async () => {
+test("the header keeps New workflow as its one button; Export and Import are in the ⋯ menu", async () => {
   const user = userEvent.setup();
   const fake = new FakeApi();
   fake.workflows.draft("Support intake");
   await renderSignedIn(fake, () => <WorkflowList />);
   await screen.findByRole("table", { name: "Workflows" }, { timeout: 5_000 });
-  await user.click(screen.getByRole("link", { name: "Build with the assistant" }));
-  await waitFor(() => expect(window.location.pathname).toBe("/workflows/build"));
+  expect(screen.queryByRole("link", { name: "Export" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Import" })).toBeNull();
+  await user.click(await screen.findByRole("button", { name: "More actions" }));
+  const menu = await screen.findByRole("menu");
+  expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Export", "Import"]);
+  await user.click(within(menu).getByRole("menuitem", { name: "Import" }));
+  expect(window.location.pathname).toBe("/workflows/import");
 });
 
-test("a role with workflow.edit and no assistant.converse gets New workflow only, and the general offer", async () => {
+test("New workflow opens the modal over the list, and ?new=1 opens it once and leaves the address", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  fake.workflows.draft("Support intake");
+  window.history.pushState(null, "", "/workflows?new=1");
+  await renderSignedIn(fake, () => <WorkflowList />);
+  expect(await screen.findByRole("dialog", { name: "New workflow" }, { timeout: 5_000 })).toBeVisible();
+  expect(window.location.search).toBe("");
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await user.click(screen.getByRole("button", { name: "New workflow" }));
+  expect(await screen.findByRole("dialog", { name: "New workflow" })).toBeVisible();
+});
+
+test("a role with workflow.edit and no assistant.converse is offered New workflow, with the assistant disabled in it", async () => {
+  const user = userEvent.setup();
   const fake = new FakeApi();
   const client = createQueryClient();
   client.setQueryData(ROLES_KEY, [{ role: fake.me.role, actions: ["workflow.read", "workflow.edit"] }]);
   provideQueryClient(fake, client);
   await renderSignedIn(fake, () => <WorkflowList />);
   expect(await screen.findByRole("heading", { name: "No workflows yet" }, { timeout: 5_000 })).toBeVisible();
-  expect(screen.getByRole("button", { name: "New workflow" })).toBeVisible();
-  expect(screen.queryByRole("link", { name: "Build with the assistant" })).toBeNull();
   expect(screen.getByRole("button", { name: "Ask the assistant" })).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "New workflow" }));
+  const dialog = await screen.findByRole("dialog", { name: "New workflow" });
+  expect(within(dialog).getByRole("radio", { name: "With the assistant" })).toBeDisabled();
+  expect(within(dialog).getByRole("radio", { name: "Blank" })).toBeChecked();
 });
 
 test("lists workflows with their state, and the search is the service's", async () => {
@@ -61,17 +86,25 @@ test("lists workflows with their state, and the search is the service's", async 
   await waitFor(() => expect(within(screen.getByRole("table", { name: "Workflows" })).queryByRole("link", { name: "Support intake" })).toBeNull());
 });
 
-test("New workflow creates a draft, holds its lock, and opens it", async () => {
-  const user = userEvent.setup();
+test("each row shows its last run, read once with a page of one, linking to the workflow's Runs tab", async () => {
   const fake = new FakeApi();
+  const ran = fake.workflows.draft("Order sync");
+  const intake = fake.workflows.draft("Support intake");
+  fake.plantWorkflowRun({ workflowId: ran.id, version: null, script: [{ status: "failed", events: [{ type: "run.run.failed", payload: {} }] }], advance: true });
   await renderSignedIn(fake, () => <WorkflowList />);
-  await user.click(await screen.findByRole("button", { name: "New workflow" }, { timeout: 5_000 }));
-  await user.type(screen.getByLabelText("Name"), "Lead router");
-  await user.click(screen.getByRole("button", { name: "Create" }));
-  await waitFor(() => expect(window.location.pathname).toMatch(/^\/workflows\/wf_/));
-  const id = decodeURIComponent(window.location.pathname.split("/")[2]);
-  expect(fake.workflows.row(id)?.name).toBe("Lead router");
-  expect(fake.workflows.locks.get(id)?.holder).toBe(fake.me.user_id);
+  const table = await screen.findByRole("table", { name: "Workflows" }, { timeout: 5_000 });
+  expect(within(table).getByRole("columnheader", { name: "Last run" })).toBeInTheDocument();
+  const link = await within(table).findByRole("link", { name: /Runs of Order sync$/ });
+  expect(link).toHaveAttribute("href", `/workflows/${ran.id}?tab=runs`);
+  const row = link.closest("tr")!;
+  expect(within(row).getByText("Failed")).toBeVisible();
+  const other = within(table).getByRole("link", { name: "Support intake" }).closest("tr")!;
+  expect(await within(other).findByText("No runs yet")).toBeVisible();
+  // One read a row, a page of one, filtered by the workflow: never the whole run list.
+  const reads = fake.requestsTo("/v1/runs", "GET");
+  expect(reads).toHaveLength(2);
+  expect(reads.map((r) => r.query.get("limit"))).toEqual(["1", "1"]);
+  expect(reads.map((r) => r.query.get("workflow_id")).sort()).toEqual([ran.id, intake.id].sort());
 });
 
 test("a role without workflow.edit is not offered New workflow", async () => {
@@ -81,5 +114,5 @@ test("a role without workflow.edit is not offered New workflow", async () => {
   await renderSignedIn(fake, () => <WorkflowList />);
   await screen.findByRole("table", { name: "Workflows" }, { timeout: 5_000 });
   expect(screen.queryByRole("button", { name: "New workflow" })).toBeNull();
-  expect(screen.queryByRole("link", { name: "Build with the assistant" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
 });

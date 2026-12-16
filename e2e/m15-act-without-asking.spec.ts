@@ -13,6 +13,8 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 import { axe, settled } from "./helpers";
+import { startWorkflowBuild } from "./newWorkflow";
+import { startAgentBuild } from "./builder-helpers";
 
 const HARNESS = "/ds-gallery.html";
 
@@ -53,7 +55,7 @@ async function turnOnInSettings(page: Page, confirm: string) {
 }
 
 test("an admin turns it on, builds and publishes an agent and a workflow with no card, turns it off, and cards come back", async ({ page }) => {
-  await visit(page, "role=admin", "/settings");
+  await visit(page, "role=admin", "/settings/security");
   await turnOnInSettings(page, "Turn on");
 
   // Home: the banner, naming who, with the admin's Turn off.
@@ -64,14 +66,9 @@ test("an admin turns it on, builds and publishes an agent and a workflow with no
   await expect(banner.getByTestId("yolo-turn-off")).toBeVisible();
 
   // The agent builder: the banner, the switch's own value with the line beside it, and a build
-  // that tests and publishes with nobody asked.
-  // The banner is the builder's (the split view), not the start form's; the line beside the switch
-  // is on both.
+  // that tests and publishes with nobody asked. A build starts in the New agent modal (redesign C4b).
   await go(page, "/agents/build");
-  await expect(main(page).getByTestId("build-switch-workspace-on")).toHaveText(EN.switchNote);
-  await main(page).getByLabel("What should the agent do?").fill("Answer questions about our refund policy.");
-  await main(page).getByRole("button", { name: "Start building" }).click();
-  await expect(main(page).getByTestId("split-panes")).toBeVisible();
+  await startAgentBuild(page, "Answer questions about our refund policy.");
   await expect.poll(async () => (await ops(page, "__oafAgentAssistantCalls")).filter((o) => o === "publishAgent").length).toBe(1);
   await expect(cards(page)).toHaveCount(0);
   await expect(main(page).getByTestId("build-switch")).not.toBeChecked();
@@ -80,9 +77,8 @@ test("an admin turns it on, builds and publishes an agent and a workflow with no
 
   // The workflow builder: the same.
   await go(page, "/workflows/build");
-  await main(page).getByLabel("Describe the workflow in one sentence").fill("Answer open support tickets that arrive on a webhook.");
-  await main(page).getByRole("button", { name: "Start building" }).click();
-  await expect(main(page).getByTestId("split-panes")).toBeVisible();
+  await startWorkflowBuild(page, "Answer open support tickets that arrive on a webhook.");
+  await expect(page.getByTestId("builder-canvas")).toBeVisible();
   await expect.poll(async () => (await ops(page, "__oafAssistantCalls")).filter((o) => o === "publishWorkflow").length).toBe(1);
   await expect(cards(page)).toHaveCount(0);
   await expect(main(page).getByTestId("yolo-banner")).toBeVisible();
@@ -96,22 +92,22 @@ test("an admin turns it on, builds and publishes an agent and a workflow with no
   await go(page, "/");
   await expect(main(page).getByTestId("yolo-banner")).toHaveCount(0);
   await go(page, "/workflows/build");
-  await main(page).getByLabel("Describe the workflow in one sentence").fill("Sort incoming orders by size.");
-  await main(page).getByRole("button", { name: "Start building" }).click();
+  await startWorkflowBuild(page, "Sort incoming orders by size.");
   await expect(cards(page)).toHaveCount(1);
   await expect(cards(page)).toContainText("Test");
   expect((await ops(page, "__oafAssistantCalls")).filter((o) => o === "publishWorkflow")).toHaveLength(1);
 });
 
 test("in Spanish: the confirmation, the banner and the line beside the switch", async ({ page }) => {
-  await visit(page, "role=admin&lang=es", "/settings");
+  await visit(page, "role=admin&lang=es", "/settings/security");
   await turnOnInSettings(page, "Activar");
   await go(page, "/");
   const banner = main(page).getByTestId("yolo-banner");
   await expect(banner.locator("p").first()).toHaveText(ES.banner);
   await expect(banner.getByTestId("yolo-turn-off")).toHaveText("Desactivar");
-  await go(page, "/agents/build");
-  await expect(main(page).getByTestId("build-switch-workspace-on")).toHaveText(ES.switchNote);
+  // `/workflows/build` opens New workflow (oaf-ui#121): the switch sits under the sentence there.
+  await go(page, "/workflows/build");
+  await expect(page.getByRole("dialog", { name: "Nuevo flujo de trabajo" }).getByTestId("build-switch-workspace-on")).toHaveText(ES.switchNote);
 });
 
 test("a builder sees the banner, is told to ask an admin, and has no toggle", async ({ page }) => {
@@ -120,7 +116,7 @@ test("a builder sees the banner, is told to ask an admin, and has no toggle", as
   await expect(banner).toBeVisible();
   await expect(banner).toContainText("Ask an admin to turn it off.");
   await expect(banner.getByTestId("yolo-turn-off")).toHaveCount(0);
-  await go(page, "/settings");
+  await go(page, "/settings/security");
   await expect(page.getByRole("heading", { name: "Workspace settings" })).toBeVisible();
   await expect(main(page).getByTestId("yolo-toggle")).toHaveCount(0);
   // The server is the control, not the hidden toggle: the builder's own PUT is refused.
@@ -134,7 +130,7 @@ test("a builder sees the banner, is told to ask an admin, and has no toggle", as
 // ---- It switches itself off after 24 hours (amended 2026-12-02, OpenAgenticFramework#572) -------
 
 test("the banner says until when, and 24 hours after it was turned on it is gone and cards are back", async ({ page }) => {
-  await visit(page, "role=admin", "/settings");
+  await visit(page, "role=admin", "/settings/security");
   await expect(main(page).getByText("It switches itself off 24 hours after it is turned on.")).toBeVisible();
   await turnOnInSettings(page, "Turn on");
   await go(page, "/");
@@ -143,25 +139,24 @@ test("the banner says until when, and 24 hours after it was turned on it is gone
 
   // A minute short of the 24 hours: still on.
   await page.evaluate(() => (window as unknown as { __oafAdvanceClock(ms: number): void }).__oafAdvanceClock(24 * 60 * 60 * 1000 - 60_000));
-  await go(page, "/settings");
+  await go(page, "/settings/security");
   await go(page, "/");
   await expect(main(page).getByTestId("yolo-banner")).toBeVisible();
 
   // The 24 hours are over: the banner is gone, the toggle reads off, and a build asks again.
   await page.evaluate(() => (window as unknown as { __oafAdvanceClock(ms: number): void }).__oafAdvanceClock(60_000));
-  await go(page, "/settings");
+  await go(page, "/settings/security");
   await expect(main(page).getByTestId("yolo-toggle")).not.toBeChecked();
   await go(page, "/");
   await expect(main(page).getByTestId("yolo-banner")).toHaveCount(0);
   await go(page, "/workflows/build");
-  await main(page).getByLabel("Describe the workflow in one sentence").fill("Sort incoming orders by size.");
-  await main(page).getByRole("button", { name: "Start building" }).click();
+  await startWorkflowBuild(page, "Sort incoming orders by size.");
   await expect(cards(page)).toHaveCount(1);
   await expect(cards(page)).toContainText("Test");
 });
 
 test("in Spanish the banner says hasta when", async ({ page }) => {
-  await visit(page, "role=admin&lang=es", "/settings");
+  await visit(page, "role=admin&lang=es", "/settings/security");
   await expect(main(page).getByText("Se desactiva sola 24 horas después de activarla.")).toBeVisible();
   await turnOnInSettings(page, "Activar");
   await go(page, "/");

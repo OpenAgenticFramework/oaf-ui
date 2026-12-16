@@ -8,7 +8,7 @@ export function Input({ className, ...props }: ComponentProps<"input">) {
   return (
     <input
       className={cn(
-        "h-9 w-full rounded-md border border-border-strong bg-surface px-3 text-sm text-fg placeholder:text-fg-muted disabled:opacity-60 aria-invalid:border-danger",
+        "h-control-md w-full rounded-md border border-border-strong bg-surface px-inline-md text-sm text-fg placeholder:text-fg-subtle disabled:opacity-60 aria-invalid:border-danger",
         className,
       )}
       {...props}

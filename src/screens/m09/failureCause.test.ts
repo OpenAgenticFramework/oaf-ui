@@ -53,3 +53,20 @@ test.each([
   ]);
   expect(cause).toEqual({ node: "pages", code: "step.code_error", text });
 });
+
+test("a run whose step failed and said why leads with that, not with an unknown code (oaf-ui#142, A3)", async () => {
+  const { failureOf, STEP_FAILED } = await import("./runStatus");
+  const run = { id: "run_1", status: "failed", status_reason: "step_failed", limit_hit: null } as never;
+  const events = [
+    ev("run.step.started", { step_id: "s1", node_id: "read" }),
+    ev("run.step.failed", { step_id: "s1", error: { code: "step.agent_not_published", message: "The agent this step calls has no published version this run can use." } }),
+    ev("run.run.failed", { reason: "step_failed" }),
+  ];
+  const failure = failureOf(run, events)!;
+  expect(failure.error.code).toBe(STEP_FAILED);
+  expect(failure.error.message_key).toBe("runs.failure.step_failed");
+  expect(failure.error.request_id).toBe("run_1");
+  // A box that stopped keeps its own code; so does a step that failed without a word.
+  expect(failureOf({ ...(run as object), status_reason: "box_exited" } as never, events)!.error.code).toBe("box_exited");
+  expect(failureOf(run, [ev("run.run.failed", { reason: "step_failed" })])!.error.code).toBe("step_failed");
+});

@@ -41,31 +41,46 @@
  *   was given, and whether it worked. No message with no text is ever drawn (`chatEntries`).
  * - **A JSON answer reads as structured** (`StructuredValue`, shared with the run page, #601): a
  *   reply that is a JSON object or list shows as fields or a table, with the JSON one click away.
+ * - **Any other answer reads as markdown** (`ds/patterns/Markdown`, oaf-ui#116, #128), as on the run
+ *   page and in the run card: headings, lists, tables, code and links, as text nodes only. The renderer
+ *   is loaded when the chat mounts (`preloadMarkdown`); until it is in, the answer is its plain text.
+ * - **A question is answered at once** (proposal v1 section 4.2): the moment it is sent, the person's
+ *   bubble and the starting card (`RunStarting`) appear, while `startRun` is still out; once the run
+ *   has an id, its turn shows the live status and what the agent is doing, read from the event stream
+ *   with the poll as the fallback (`useLiveRun`).
+ * - **The draft's conversations are not listed here** (slice C3b): a message to the draft (`DraftChat`)
+ *   that remembers earlier messages names its thread `draft.<uuid>`, so this list, the published
+ *   version's conversations, leaves those out.
+ * - **A run that needs you is answered in its turn** (oaf-ui#108): the approval or form it waits on is
+ *   drawn under the turn's status (`NeedsYouInCard`), so nobody leaves the chat to answer it.
  * - **Somebody else's thread is read-only.** A workspace admin may read every thread of an agent but
  *   write into none but their own (M06 section 2), so the ask box is not offered on one; sending its
  *   key would start a different thread, the admin's own, under the same name.
  */
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, MessageSquarePlus, Send } from "lucide-react";
+import { ExternalLink, MessageSquarePlus } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { newId } from "../../api/ids";
 import { walkPages } from "../../api/paging";
-import { RUN_POLL_MS, usePolledRun } from "../../api/poll";
+import { RUN_POLL_MS, useLiveRun } from "../../api/poll";
 import { isRunOver, topLevelRun, type RunStatus } from "../../api/runs";
 import { useApi, useMe } from "../../api/react";
 import type { Run, Thread, ThreadMessage, ThreadPage } from "../../api/runs";
 import { Button } from "../../ds/components/button";
-import { Field, Form } from "../../ds/components/form";
-import { Textarea } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Markdown, preloadMarkdown } from "../../ds/patterns/Markdown";
 import { StructuredValue } from "../../ds/patterns/StructuredValue";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
+import { NeedsYouInCard, RunActivity, RunStarting } from "../m09/LiveRun";
 import { RunStatusBadge, failureOf } from "../m09/runStatus";
 import type { Agent } from "./agents";
+import type { RunTraceStore } from "./runTrace";
+import { Composer } from "./Composer";
+import { useFollowLatest } from "./followLatest";
 import { RUN_INPUT_FIELD } from "./runInput";
 import { TURNS_WAIT, holdsAnswerOf, useTurnsWait, writeHistory, type TurnsWait } from "./turnsWait";
 
@@ -89,6 +104,9 @@ const MAX_REPOLL_DELAY_MS = 30_000;
 /** How many pages of conversations are read looking for one the address names (`?thread=`). */
 const MAX_SEEK_PAGES = 10;
 
+/** The key a draft conversation's thread starts with (`DraftChat`): not a conversation with the published version. */
+export const DRAFT_THREAD_PREFIX = "draft.";
+
 /** The picker's value for a conversation that has no thread yet. Thread ids are `thr_…`, so it cannot collide. */
 const UNSAVED = "new";
 
@@ -107,16 +125,22 @@ function InFlightTurn({
   checking,
   onEnd,
   onLost,
+  trace,
 }: {
   runId: string;
   pollMs: number;
   checking: boolean;
+  /** The agent page's diagram follows the latest run (oaf-ui#141, A9). */
+  trace?: RunTraceStore;
   onEnd: (run: Run) => void;
   onLost: (error: ApiErrorBody | null) => void;
 }) {
   const t = useT();
-  const { run, error, stopped, retrying } = usePolledRun(runId, { intervalMs: pollMs });
+  const { run, events, error, stopped, retrying } = useLiveRun(runId, { intervalMs: pollMs });
   const settled = useRef(false);
+  useEffect(() => {
+    if (run) trace?.set({ run, events });
+  }, [trace, run, events]);
   useEffect(() => {
     if (!stopped || settled.current) return;
     settled.current = true;
@@ -124,13 +148,18 @@ function InFlightTurn({
     else onLost(error);
   }, [stopped, run, error, onEnd, onLost]);
   return (
-    <li data-testid="chat-in-flight" className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
-      <span role="status">{checking || retrying ? t("agents.chat.still_checking") : t("agents.chat.working")}</span>
-      {run && <RunStatusBadge status={run.status} />}
-      <Link href={`/runs/${encodeURIComponent(runId)}`} className="inline-flex items-center gap-1 text-accent underline-offset-4 hover:underline">
-        {t("agents.chat.open_run")}
-        <ExternalLink aria-hidden className="size-3.5" />
-      </Link>
+    <li data-testid="chat-in-flight" className="grid gap-2">
+      <div className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
+        <span role="status">{checking || retrying ? t("agents.chat.still_checking") : t("agents.chat.working")}</span>
+        {run && <RunStatusBadge status={run.status} />}
+        {run && !checking && !retrying && <RunActivity run={run} events={events} />}
+        <Link href={`/runs/${encodeURIComponent(runId)}`} className="inline-flex items-center gap-1 text-accent underline-offset-4 hover:underline">
+          {t("agents.chat.open_run")}
+          <ExternalLink aria-hidden className="size-3.5" />
+        </Link>
+      </div>
+      {/* What the run asks of a person, answered here rather than on another page (oaf-ui#108). */}
+      <NeedsYouInCard run={run} events={events} />
     </li>
   );
 }
@@ -260,16 +289,11 @@ function Turn({ role, text }: { role: ThreadMessage["role"]; text: string }) {
         <div className="max-w-full rounded-lg border border-border px-3 py-2">
           <StructuredValue value={structured} label={t("agents.chat.agent")} />
         </div>
+      ) : role === "user" ? (
+        <p className="max-w-[85%] rounded-lg bg-surface-muted px-3 py-2 text-sm whitespace-pre-wrap text-fg">{text}</p>
       ) : (
-        <p
-          className={
-            role === "user"
-              ? "max-w-[85%] rounded-lg bg-surface-muted px-3 py-2 text-sm whitespace-pre-wrap text-fg"
-              : "max-w-[85%] rounded-lg border border-border px-3 py-2 text-sm whitespace-pre-wrap text-fg"
-          }
-        >
-          {text}
-        </p>
+        // No bubble for the answer (COMPONENTS.md "User message / Answer"): markdown at reading width.
+        <Markdown source={text} testId="chat-answer-markdown" />
       )}
     </li>
   );
@@ -280,17 +304,25 @@ export function Chat({
   pollMs = RUN_POLL_MS,
   openThreadId = null,
   turnsWait = TURNS_WAIT,
+  context,
+  trace,
 }: {
   agent: Agent;
   pollMs?: number;
   openThreadId?: string | null;
   turnsWait?: TurnsWait;
+  /** Where the latest run is, for the agent page's diagram. */
+  trace?: RunTraceStore;
+  /** Where a message goes ("To: Published v3"), when the panel offers more than one target. */
+  context?: string;
 }) {
   const t = useT();
   const { i18n } = useTranslation();
   const client = useApi();
   const queryClient = useQueryClient();
   const me = useMe();
+  // The answers' renderer, fetched as the panel opens so the history arrives already drawn.
+  useEffect(preloadMarkdown, []);
 
   const threads = useInfiniteQuery({
     queryKey: threadsKey(agent.id),
@@ -304,7 +336,7 @@ export function Chat({
       return data;
     },
   });
-  const threadList: Thread[] = threads.data?.pages.flatMap((p) => p.items) ?? [];
+  const threadList: Thread[] = threads.data?.pages.flatMap((p) => p.items).filter((th) => !th.thread_key.startsWith(DRAFT_THREAD_PREFIX)) ?? [];
 
   /**
    * `null` until the person chooses. Then the conversation the address names (`?thread=`, from the
@@ -377,6 +409,8 @@ export function Chat({
 
   const [question, setQuestion] = useState("");
   const [sending, setSending] = useState(false);
+  /** What is being sent while `startRun` is out: shown as the person's bubble at once. */
+  const [outgoing, setOutgoing] = useState<string | null>(null);
   /** The turn being worked on; `attempt` restarts its poll, `checking` says a poll was lost. */
   const [inFlight, setInFlight] = useState<{ runId: string; question: string; threadKey: string; attempt: number; checking: boolean } | null>(null);
   const [error, setError] = useState<ApiErrorBody | null>(null);
@@ -407,6 +441,9 @@ export function Chat({
   const version = agent.current_version ?? null;
   const canAsk = version !== null && !readOnly && decided;
   const busy = sending || inFlight !== null;
+  // The conversation keeps its latest answer in view while the person is at its end (N4).
+  const conversationBox = useRef<HTMLDivElement>(null);
+  const { follow } = useFollowLatest(conversationBox);
 
   const choose = (next: Selection) => {
     // The picker is disabled while a turn is in flight, so this clears nothing today; if that ever
@@ -421,7 +458,10 @@ export function Chat({
 
   const send = async () => {
     if (!canAsk || busy || question.trim() === "") return;
+    // Sending is a choice to see the reply: the view goes to the end and follows it (N4).
+    follow();
     setSending(true);
+    setOutgoing(question);
     setError(null);
     setTurnEnd(null);
     setUnconfirmed(null);
@@ -451,10 +491,12 @@ export function Chat({
       setInFlight({ runId: run.id, question, threadKey, attempt: 0, checking: false });
       // The run opened the thread; read the list so the new conversation can be found by its key.
       void queryClient.invalidateQueries({ queryKey: threadsKey(agent.id) });
+      void queryClient.invalidateQueries({ queryKey: ["runs"] });
     } catch (thrown) {
       setError(asErrorBody(thrown));
     } finally {
       setSending(false);
+      setOutgoing(null);
     }
   };
 
@@ -562,12 +604,20 @@ export function Chat({
         </p>
       )}
 
-      <div className="rounded-lg border border-border bg-surface p-4">
-        {history.length === 0 && inFlight === null ? (
+      <div ref={conversationBox} className="rounded-lg border border-border bg-surface p-4">
+        {history.length === 0 && inFlight === null && outgoing === null ? (
           <p className="text-sm text-fg-muted">{t("agents.chat.empty")}</p>
         ) : (
           <ol aria-label={t("agents.chat.history")} className="grid gap-3">
             {chatEntries(history).map((entry) => (entry.kind === "steps" ? <StepsLine key={entry.key} steps={entry.steps} /> : <Turn key={entry.key} role={entry.role} text={entry.text} />))}
+            {outgoing !== null && inFlight === null && (
+              <>
+                <Turn role="user" text={outgoing} />
+                <li>
+                  <RunStarting />
+                </li>
+              </>
+            )}
             {inFlight && (
               <>
                 <Turn role="user" text={inFlight.question} />
@@ -578,6 +628,7 @@ export function Chat({
                   checking={inFlight.checking}
                   onEnd={(run) => void onEnd(run)}
                   onLost={onLost}
+                  trace={trace}
                 />
               </>
             )}
@@ -617,20 +668,16 @@ export function Chat({
       ) : readOnly ? (
         <p className="text-sm text-fg-muted">{t("agents.chat.read_only")}</p>
       ) : (
-        <Form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void send();
-          }}
-        >
-          <Field label={t("agents.chat.message")}>
-            {(p) => <Textarea {...p} value={question} disabled={!decided} onChange={(e) => setQuestion(e.target.value)} />}
-          </Field>
-          <Button type="submit" className="w-fit" disabled={!decided || busy || question.trim() === ""}>
-            <Send aria-hidden />
-            {sending ? t("agents.chat.sending") : t("agents.chat.send")}
-          </Button>
-        </Form>
+        <Composer
+          label={t("agent_page.chat.composer_label", { name: agent.name })}
+          value={question}
+          onChange={setQuestion}
+          onSend={() => void send()}
+          disabled={!decided}
+          busy={busy}
+          sending={sending}
+          context={context}
+        />
       )}
     </section>
   );

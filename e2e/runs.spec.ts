@@ -2,8 +2,10 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * The thin slice in a real browser (oaf-ui#50; the form is at `/agents/new` since S37): publish an agent from a provider and a model, ask it
- * something, and watch its run answer — against `FakeApi` through the development harness.
+ * The thin slice in a real browser (oaf-ui#50): run a published agent, and watch its run answer —
+ * against `FakeApi` through the development harness. It started from Try an agent (`/agents/new`),
+ * which the New agent modal retired (redesign C4a, `new-agent.spec.ts`); the run now starts from the
+ * agent's own Run, whose live card shows the same states.
  *
  * **Why the fake and not the stack.** A run against `docker compose up` needs a live provider
  * credential and outbound reach to it, and a suite whose result depends on somebody's paid key
@@ -12,10 +14,11 @@
  * against the stack is the slice's own demo (S9).
  *
  * **`at=` and not `path=`**: `path=` pins the harness to one screen, and half of what this file
- * measures is the move from the form to the run page.
+ * measures is the move from the agent to the run page.
  */
 import { expect, test, type Page } from "@playwright/test";
 import { axe, inTheme, settled } from "./helpers";
+import { openRunDetails, openSteps, openTimeline } from "./run-page-helpers";
 
 const HARNESS = "/ds-gallery.html";
 const ANSWER = "Lima is the capital of Peru.";
@@ -24,11 +27,6 @@ const QUESTION = "What is the capital of Peru?";
 async function visit(page: Page, at: string, query = "") {
   await page.goto(`${HARNESS}?screens&providers&at=${encodeURIComponent(at)}${query}`);
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
-}
-
-async function pick(page: Page, field: string, option: string) {
-  await page.getByRole("combobox", { name: field }).click();
-  await page.getByRole("option", { name: option, exact: true }).click();
 }
 
 /**
@@ -59,20 +57,25 @@ const runStates = (page: Page) => page.evaluate(() => (window as unknown as { __
 test("ask_agent_and_see_answer_live", async ({ page }) => {
   // The run advances a state a second, as it will against the stack.
   test.setTimeout(90_000);
-  await visit(page, "/agents/new", "&theme=light");
-  await expect(page.getByRole("heading", { name: "Try an agent" })).toBeVisible();
-
-  await pick(page, "Provider", "Anthropic prod");
-  await pick(page, "Model", "model-1");
-  await page.getByRole("button", { name: "Create and publish" }).click();
-  await expect(page.getByRole("status")).toContainText("Trial agent is published as version 1.");
+  await visit(page, "/agents", "&run&theme=light");
+  await page.locator("#main").getByRole("link", { name: "Digest bot" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Digest bot" })).toBeVisible();
 
   await watchRunStates(page);
-  await page.getByLabel("Your question").fill(QUESTION);
-  await page.getByRole("button", { name: "Ask" }).click();
+  // No input form: the agent is asked from its Chat, one message one run (slice C3b).
+  const chat = page.getByTestId("chat-published");
+  await chat.getByLabel("Your message").fill(QUESTION);
+  await chat.getByRole("button", { name: "Send" }).click();
+  // The live card says each state as it comes, recorded by a watcher a reload would have erased.
+  const turn = chat.getByTestId("chat-turn");
+  await expect(turn.getByTestId("live-run").getByText("Done", { exact: true })).toBeVisible({ timeout: 60_000 });
+  // The answer arrives one read before the status does: in between the run is finishing (oaf-ui#144, A9).
+  expect(await runStates(page)).toEqual(["queued/Queued", "running/Working", "running/Finishing", "succeeded/Done"]);
+  await turn.getByRole("link", { name: "Open the run" }).click();
 
   // The run page, reached without leaving the document.
-  await expect(page.getByRole("heading", { name: /^Run run_/ })).toBeVisible();
+  // Headed by what was asked, never by the run's id (oaf-ui#116).
+  await expect(page.getByRole("heading", { level: 1, name: `Run: “${QUESTION}”` })).toBeVisible();
   // That the answer appears *before* the run ends is not asserted here: whichever of the two arrives
   // first, this assertion passes, so it would hold with the event-based answer removed entirely. The
   // claim is measured where it can be held still, in `RunPage.test.tsx` against a run that stops at
@@ -81,15 +84,17 @@ test("ask_agent_and_see_answer_live", async ({ page }) => {
   await expect(answer).toContainText(ANSWER, { timeout: 60_000 });
   await expect(page.getByTestId("run-status")).toHaveAttribute("data-run-status", "succeeded", { timeout: 60_000 });
 
-  // Every state the run passed through, in order, recorded by a watcher a reload would have erased.
-  expect(await runStates(page)).toEqual(["queued/Waiting", "running/Running", "succeeded/Done"]);
+  // Reached without a reload: the watcher started on the agent's page is still there.
+  expect(await runStates(page)).toEqual(["queued/Queued", "running/Working", "running/Finishing", "succeeded/Done"]);
 
-  // And the timeline kept each step rather than only the last.
-  const timeline = page.getByRole("list", { name: "What happened" });
+  // The Steps list tells it in a person's words; the full timeline, folded, kept each event.
+  await expect(page.getByTestId("run-step")).toHaveText([/Preparing/, /Answered/]);
+  const timeline = await openTimeline(page);
   await expect(timeline.getByRole("listitem")).toHaveCount(7);
   await expect(timeline).toContainText("Queued");
-  await expect(timeline).toContainText("Running in a sealed box");
+  await expect(timeline).toContainText("Running");
   await expect(timeline).toContainText("Finished");
+  await expect(page.locator("#main")).not.toContainText(/sealed box|engine/i);
 });
 
 test("run_failure_shows_reason", async ({ page }) => {
@@ -104,7 +109,10 @@ test("run_failure_shows_reason", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText("The provider could not be reached.");
   await expect(page.getByRole("alert")).toContainText("egress allowlist");
   await expect(page.getByRole("region", { name: "Answer" })).toHaveCount(0);
-  await expect(page.getByRole("list", { name: "What happened" })).toContainText("The engine stopped");
+  // The step it stopped at, and the primary action: try again with the same input.
+  await expect(page.getByTestId("run-step").last()).toContainText("stopped here");
+  await expect(page.getByRole("button", { name: "Try again with the same input" })).toBeVisible();
+  await expect(await openTimeline(page)).toContainText("Stopped working");
 });
 
 test("run_shows_tool_rows_and_pr_link", async ({ page }) => {
@@ -113,7 +121,7 @@ test("run_shows_tool_rows_and_pr_link", async ({ page }) => {
   await visit(page, "/runs/run_1", "&run_tools&planted_run&theme=light");
   await expect(page.getByTestId("run-status")).toHaveAttribute("data-run-status", "succeeded", { timeout: 60_000 });
 
-  const timeline = page.getByRole("list", { name: "What happened" });
+  const timeline = await openTimeline(page);
   const toolRows = timeline.getByRole("listitem").filter({ has: page.getByTestId("tool-name") });
   await expect(toolRows).toHaveCount(4);
   await expect(toolRows.getByTestId("tool-name")).toHaveText(["files.list", "files.read", "files.write", "git.open_pull_request"]);
@@ -147,11 +155,14 @@ test("past_run_opens_read_only", async ({ page }) => {
   // While it runs it can be cancelled; once it has ended the same view has nothing to press.
   await expect(page.getByTestId("run-status")).toHaveAttribute("data-run-status", "succeeded", { timeout: 60_000 });
   await expect(page.getByTestId("run-cancel")).toHaveCount(0);
+  await openRunDetails(page);
   const details = page.getByRole("region", { name: "About this run" });
   // The agent by name, linked to its page (OpenAgenticFramework#643).
   await expect(details.getByTestId("run-definition")).toHaveText("Agent Trial agent, version 1");
   await expect(details.getByTestId("run-definition").getByRole("link")).toHaveAttribute("href", "/agents/agt_1");
-  await expect(details.getByTestId("run-attempt")).toHaveText("1");
+  // A first attempt is not said (oaf-ui#116); the id is, to quote.
+  await expect(details.getByTestId("run-attempt")).toHaveCount(0);
+  await expect(details.getByTestId("run-id")).toHaveText("run_1");
   await expect(details.getByTestId("run-duration")).toBeVisible();
 });
 
@@ -165,7 +176,7 @@ test("cancel_a_run_from_the_keyboard", async ({ page }) => {
   await dialog.getByRole("button", { name: "Cancel run" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("run-status")).toHaveAttribute("data-run-status", "cancelled");
-  await expect(page.getByRole("list", { name: "What happened" })).toContainText("Cancelled");
+  await expect(page.getByTestId("run-step").last()).toContainText("Cancelled");
   await expect(page.getByTestId("run-cancel")).toHaveCount(0);
 });
 
@@ -182,6 +193,7 @@ test("download_artifact_from_run_view", async ({ page, browserName }) => {
     });
   });
   await visit(page, "/runs/run_1", "&planted_run&run_files&theme=light");
+  await openRunDetails(page);
   const files = page.getByRole("region", { name: "Files" });
   await expect(files.getByText("report.md")).toBeVisible();
   await expect(files.getByText("Still uploading")).toBeVisible();
@@ -197,53 +209,14 @@ test("download_artifact_from_run_view", async ({ page, browserName }) => {
   await expect.poll(() => fetched.length).toBe(1);
   expect(fetched[0]).toMatch(/^http:\/\/api\.test\/v1\/files\/fil_1\/content\?link=/);
   // Still on the run page.
-  await expect(page.getByRole("heading", { name: "Run run_1" })).toBeVisible();
+  await expect(page).toHaveURL(/\/runs\/run_1$/);
+  await expect(page.getByTestId("run-heading")).toBeVisible();
 });
 
-test("the form is usable from the keyboard alone", async ({ page }) => {
-  await visit(page, "/agents/new");
-  await page.getByRole("combobox", { name: "Provider" }).focus();
-  await page.keyboard.press("Enter");
-  await page.getByRole("option", { name: "Anthropic prod", exact: true }).press("Enter");
-  await expect(page.getByRole("combobox", { name: "Provider" })).toContainText("Anthropic prod");
-
-  await page.getByRole("combobox", { name: "Model" }).focus();
-  await page.keyboard.press("Enter");
-  await page.getByRole("option", { name: "model-1", exact: true }).press("Enter");
-  await page.getByRole("button", { name: "Create and publish" }).focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByLabel("Your question")).toBeFocused();
-});
-
-test("with no provider configured, the agents area says so and offers the way on", async ({ page }) => {
-  // Without `&providers` the workspace has none, which is the state a fresh install is in.
-  await page.goto(`${HARNESS}?screens&at=${encodeURIComponent("/agents/new")}`);
-  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
-  await expect(page.locator("#main").getByRole("heading", { name: "No AI providers yet" })).toBeVisible();
-  await page.locator("#main").getByRole("button", { name: "Add a provider" }).click();
-  expect(new URL(page.url()).pathname).toBe("/connections");
-  await expect(page.getByRole("heading", { name: "AI providers", exact: true })).toBeVisible();
-});
-
-test("test_every_screen_passes_axe (try an agent, and a run)", async ({ page }) => {
-  // Two themes, and in each: the form twice, three ended runs, an in-flight run with its dialog and a
-  // summary-only run. Firefox needs more than two minutes for that on a loaded runner.
+test("test_every_screen_passes_axe (a run)", async ({ page }) => {
+  // Two themes, and in each: three ended runs, an in-flight run with its dialog and a summary-only run. Firefox needs more than two minutes for that on a loaded runner.
   test.setTimeout(240_000);
   for (const theme of ["light", "dark"] as const) {
-    await visit(page, "/agents/new", `&theme=${theme}`);
-    await expect(page.getByRole("heading", { name: "Try an agent" })).toBeVisible();
-    await inTheme(page, theme);
-    await settled(page);
-    expect(await axe(page), `${theme} /agents/new`).toEqual([]);
-
-    // The same screen with the question box open, which is a different screen to scan.
-    await pick(page, "Provider", "Anthropic prod");
-    await pick(page, "Model", "model-1");
-    await page.getByRole("button", { name: "Create and publish" }).click();
-    await expect(page.getByLabel("Your question")).toBeVisible();
-    await settled(page);
-    expect(await axe(page), `${theme} /agents/new published`).toEqual([]);
-
     // A run that ended well, and one that did not: the answer panel and the error are both scanned.
     // And slice 2's run, with its tool rows (one failed) and the pull request link.
     for (const outcome of ["", "&run_fails", "&run_tools"] as const) {
@@ -251,6 +224,9 @@ test("test_every_screen_passes_axe (try an agent, and a run)", async ({ page }) 
       await expect(page.getByTestId("run-status")).toBeVisible();
       await expect(page.getByTestId("run-status")).toHaveAttribute("data-run-status", outcome === "&run_fails" ? "failed" : "succeeded", { timeout: 60_000 });
       await inTheme(page, theme);
+      // Scanned with everything unfolded: Details, the full timeline and each step's calls.
+      await openTimeline(page);
+      await openSteps(page);
       await settled(page);
       expect(await axe(page), `${theme} /runs/run_1${outcome}`).toEqual([]);
     }
@@ -268,6 +244,7 @@ test("test_every_screen_passes_axe (try an agent, and a run)", async ({ page }) 
 
     // A run with files, one downloadable and one still uploading.
     await visit(page, "/runs/run_1", `&planted_run&run_files&theme=${theme}`);
+    await openRunDetails(page);
     await expect(page.getByRole("region", { name: "Files" }).getByText("report.md")).toBeVisible();
     await inTheme(page, theme);
     await settled(page);

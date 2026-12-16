@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * **A short chat run still moves along the diagram** (oaf-ui#141, real-login pass A9), over `FakeApi`: a
+ * message to the published version, answered at once, shows the live flow along the edge in, in the
+ * flow's direction, then the path it took; under reduced motion the live edge is drawn without motion.
+ */
+import { expect, test, type Page } from "@playwright/test";
+
+const HARNESS = "/ds-gallery.html";
+
+async function openAgent(page: Page, name: string) {
+  await page.goto(`${HARNESS}?screens&providers&profile&at=${encodeURIComponent("/agents")}`);
+  await page.locator("#main").getByRole("link", { name }).click();
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+}
+
+async function sendOne(page: Page) {
+  const form = page.getByRole("form", { name: "Message Triage bot" });
+  await form.getByLabel("Your message").fill("Where is my order?");
+  await form.getByRole("button", { name: "Send" }).click();
+}
+
+test("agent_live_edge_shows_for_a_short_published_chat_run_in_the_flows_direction", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openAgent(page, "Triage bot");
+  await expect(page.getByTestId("edge-flow")).toHaveCount(0);
+  await sendOne(page);
+  // Live: the edge into the agent carries the flow, its dash moving from source to target.
+  const flow = page.getByTestId("edge-flow");
+  await expect(flow).toHaveCount(1, { timeout: 5000 });
+  await expect(page.locator('.oaf-ad__line[data-run="live"]')).toHaveCount(1);
+  const animation = await flow.evaluate((el) => getComputedStyle(el).animationName);
+  expect(animation).toContain("oaf-ad-edge-flow");
+  // Then the path it took, nothing live.
+  await expect(flow).toHaveCount(0, { timeout: 10_000 });
+  expect(await page.locator('.oaf-ad__line[data-run="run"]').count()).toBeGreaterThanOrEqual(2);
+});
+
+test("agent_live_edge_under_reduced_motion_keeps_its_direction_without_motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openAgent(page, "Triage bot");
+  await sendOne(page);
+  const line = page.locator('.oaf-ad__line[data-run="live"]');
+  await expect(line).toHaveCount(1, { timeout: 5000 });
+  // No motion: the moving overlay is not drawn and the line is still; the arrowhead says which way it goes.
+  await expect(page.getByTestId("edge-flow")).toBeHidden();
+  expect(await line.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
+  expect(await line.getAttribute("marker-end")).toMatch(/^url\(#.+-head-active\)$/);
+});

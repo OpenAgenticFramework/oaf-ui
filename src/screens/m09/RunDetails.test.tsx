@@ -10,6 +10,7 @@ import { i18n } from "../../i18n";
 import { renderSignedIn } from "../harness";
 import { attemptOf, formatDuration } from "./RunDetails";
 import RunPage from "./RunPage";
+import { openRunDetails, openTimeline } from "./runPage.testing";
 
 const POLL = 5;
 
@@ -58,9 +59,12 @@ test("test_run_view_shows_definition_trigger_attempt_and_timing", async () => {
   await waitFor(() => expect(within(details).getByTestId("run-definition")).toHaveTextContent("Agent Trial agent, version 1"));
   expect(within(within(details).getByTestId("run-definition")).getByRole("link")).toHaveAttribute("href", "/agents/agt_1");
   await waitFor(() => expect(within(details).getByTestId("run-trigger")).toHaveTextContent("Ana Pérez"));
-  expect(within(details).getByTestId("run-attempt")).toHaveTextContent("1");
+  // A first attempt is every run's: it is not said (oaf-ui#116); the id, the reference to quote, is.
+  expect(within(details).queryByTestId("run-attempt")).toBeNull();
+  expect(within(details).getByTestId("run-id")).toHaveTextContent(runId);
   expect(within(details).getByTestId("run-started").querySelector("time")).not.toBeNull();
   expect(within(details).getByTestId("run-ended").querySelector("time")).not.toBeNull();
+  await openRunDetails();
   expect(within(details).getByTestId("run-duration")).toBeVisible();
   // A run that kept its data says nothing about not keeping it.
   expect(screen.queryByTestId("run-data-not-kept")).toBeNull();
@@ -141,6 +145,7 @@ test("summary-only and the details read in Spanish", async () => {
     const runId = fake.plantRun({ summaryOnly: true });
     await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
     await waitFor(() => expect(screen.getByTestId("run-ended").querySelector("time")).not.toBeNull());
+    await openRunDetails();
     expect(screen.getByRole("region", { name: "Sobre esta ejecución" })).toBeVisible();
     await waitFor(() => expect(screen.getByTestId("run-definition")).toHaveTextContent("Agente Trial agent, versión 1"));
     expect(screen.getByTestId("run-data-not-kept")).toHaveTextContent("no se guardaron");
@@ -164,7 +169,10 @@ test("test_cancel_a_run_that_has_not_ended", async () => {
 
   // The page shows what the service now says: the badge, and the event on the timeline.
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveAttribute("data-run-status", "cancelled"));
-  await waitFor(() => expect(within(screen.getByRole("list", { name: "What happened" })).getByText("Cancelled")).toBeVisible());
+  const timeline = await openTimeline();
+  await waitFor(() => expect(within(timeline).getByText("Cancelled")).toBeVisible());
+  // And the Steps list ends on it.
+  expect(screen.getAllByTestId("run-step").at(-1)).toHaveAttribute("data-kind", "cancelled");
   expect(screen.queryByRole("dialog")).toBeNull();
   // Ended, so there is nothing left to cancel, and the cancel was sent exactly once.
   expect(screen.queryByTestId("run-cancel")).toBeNull();
@@ -241,9 +249,10 @@ test("past_run_opens_read_only", async () => {
 
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Failed"));
   expect(screen.queryByTestId("run-cancel")).toBeNull();
-  // The same view, read-only: the details and the timeline are still there.
+  // The same view, read-only: the details and the timeline are still there, folded.
+  const timeline = await openTimeline();
   expect(screen.getByRole("region", { name: "About this run" })).toBeVisible();
-  expect(screen.getByRole("list", { name: "What happened" })).toBeVisible();
+  expect(timeline).toBeVisible();
 });
 
 test.each([

@@ -12,14 +12,16 @@
  * `model_name` on the service), and `window.__oafAgentModel(name)` an agent's own model.
  */
 import { expect, test, type Page } from "@playwright/test";
-import { axe, settled } from "./helpers";
+import { axe, openSection, settled } from "./helpers";
+import { startAgentBuild } from "./builder-helpers";
 
 const HARNESS = "/ds-gallery.html";
 const MODEL = (n: number) => `model-${n} (Anthropic)`;
 const ref = (n: number) => expect.objectContaining({ model_name: `model-${n}` });
 
-async function visit(page: Page, query = "", theme: "light" | "dark" = "light") {
-  await page.goto(`${HARNESS}?screens&assistant=ready&onboarded&agent_builder&model_defaults&theme=${theme}${query}&at=${encodeURIComponent("/settings")}`);
+/** Settings → Models, the one place the assistant's model is changed (oaf-ui#109). */
+async function visit(page: Page, query = "", theme: "light" | "dark" = "light", path = "/settings/models") {
+  await page.goto(`${HARNESS}?screens&assistant=ready&onboarded&agent_builder&model_defaults&theme=${theme}${query}&at=${encodeURIComponent(path)}`);
   await expect(models(page)).toBeVisible();
 }
 
@@ -32,9 +34,10 @@ async function choose(page: Page, label: string, option: string) {
   await page.getByRole("option", { name: option, exact: true }).click();
 }
 
-async function save(page: Page) {
-  await models(page).getByRole("button", { name: "Save models" }).click();
-  await expect(models(page).getByRole("status")).toHaveText("Saved.");
+/** Each field saves as it is chosen (oaf-ui#135): the section's status says so, and there is no Save button. */
+async function saved(page: Page) {
+  await expect(models(page).getByRole("status")).toHaveText("Saved");
+  await expect(models(page).getByRole("button", { name: /save/i })).toHaveCount(0);
 }
 
 /**
@@ -48,13 +51,10 @@ async function goInApp(page: Page, path: string) {
   }, path);
 }
 
-/** Starts the agent builder from its own page, as a person would after changing the settings. */
+/** Starts the agent builder in the New agent modal (`/agents/build` opens it), as a person would after changing the settings. */
 async function build(page: Page) {
   await goInApp(page, "/agents/build");
-  const main = page.locator("#main");
-  await main.getByLabel("What should the agent do?").fill("Answer questions about our refund policy.");
-  await main.getByRole("button", { name: "Start building" }).click();
-  await expect(main.getByTestId("split-panes")).toBeVisible();
+  await startAgentBuild(page, "Answer questions about our refund policy.");
 }
 
 test("an owner changes the assistant's model, and the next assistant run uses it", async ({ page }) => {
@@ -63,19 +63,32 @@ test("an owner changes the assistant's model, and the next assistant run uses it
   await models(page).getByRole("combobox", { name: "The assistant's model" }).click();
   await expect(page.getByRole("option")).toHaveText([MODEL(1), MODEL(2)]);
   await page.getByRole("option", { name: MODEL(2) }).click();
-  await save(page);
+  await saved(page);
 
   await build(page);
   await expect.poll(() => runModel(page)).toEqual(ref(2));
 });
 
+test("Home names the assistant's model, and Change model leads to Settings, Models", async ({ page }) => {
+  await page.goto(`${HARNESS}?screens&assistant=ready&onboarded&agent_builder&model_defaults&theme=light&at=%2F`);
+  const change = page.locator("#main").getByRole("link", { name: "Change model" });
+  await expect(change).toHaveAttribute("href", "/settings/models");
+  // No second picker on Home once the assistant can work.
+  await expect(page.locator("#main").getByRole("combobox")).toHaveCount(0);
+  await change.click();
+  await expect(models(page)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Models", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(models(page).getByRole("combobox", { name: "The assistant's model" })).toBeVisible();
+});
+
 test("an owner changes the new-agent model, and an agent the assistant creates carries it", async ({ page }) => {
   await visit(page);
-  await choose(page, "The model for new agents", MODEL(3));
-  await save(page);
+  await choose(page, "New agents use", MODEL(3));
+  await saved(page);
 
   await build(page);
-  await expect.poll(() => agentModel(page, "Answer questions about our refund policy")).toEqual(ref(3));
+  // The fake names the agent after the first message, which the New agent modal writes from the name and the description.
+  await expect.poll(() => agentModel(page, "Build an agent called “Refund answers”.\n\nAnswer questions about our refund policy".slice(0, 60))).toEqual(ref(3));
 });
 
 test("a member without provider.manage sees the values and no controls", async ({ page }) => {
@@ -92,17 +105,20 @@ test("a member without provider.manage sees the values and no controls", async (
 
 test("the agent's own model on AI & Tools is unchanged by any of this", async ({ page }) => {
   await visit(page);
-  await choose(page, "The assistant's model", MODEL(1));
-  await choose(page, "The model for new agents", MODEL(3));
-  await models(page).getByRole("button", { name: `Remove ${MODEL(2)} from the fallback order` }).click();
-  await save(page);
+  await choose(page, "The assistant's model", MODEL(2));
+  await saved(page);
+  await choose(page, "New agents use", MODEL(3));
+  await saved(page);
+  await models(page).getByRole("button", { name: `Remove ${MODEL(2)} from the fallbacks` }).click();
+  await expect(models(page).getByText("No fallbacks yet.")).toBeVisible();
+  await saved(page);
   expect(await agentModel(page, "Pinned bot")).toEqual(ref(2));
 
   // And the agent's own page still shows its own model on AI & Tools.
   await goInApp(page, "/agents");
   await page.locator("#main").getByRole("link", { name: "Pinned bot" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Pinned bot" })).toBeVisible();
-  await page.getByRole("tab", { name: "AI & Tools" }).click();
+  await openSection(page, "AI & Tools");
   await expect(page.locator("#main").getByText("model-2").first()).toBeVisible();
 });
 

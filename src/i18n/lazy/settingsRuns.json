@@ -1,0 +1,36 @@
+{
+  "en": {
+    "settings": {
+      "runs": {
+        "retention": "Keep ended runs for (days)",
+        "retention_help": "From 1 to 365 days. After that, a run and its files are deleted, unless a file is pinned. A shorter time asks first, because older runs go at once.",
+        "saved": "Saved. Ended runs are kept for {days} days.",
+        "confirm_title": "Keep runs for less time?",
+        "confirm_body": "Ended runs older than {days} days will be deleted with their files. Deleted runs cannot be brought back.",
+        "confirm": "Keep for {days} days",
+        "keep": "Go back",
+        "saving": "Saving…",
+        "failed": "Couldn't save",
+        "not_number": "Type a whole number of days. Not saved: the last saved value ({days} days) still applies.",
+        "not_saved": "Not saved: the last saved value ({days} days) still applies."
+      }
+    }
+  },
+  "es": {
+    "settings": {
+      "runs": {
+        "retention": "Guardar ejecuciones terminadas durante (días)",
+        "retention_help": "De 1 a 365 días. Después, se eliminan la ejecución y sus archivos, salvo los archivos fijados. Un tiempo más corto pregunta antes, porque las ejecuciones más antiguas se eliminan de inmediato.",
+        "saved": "Guardado. Las ejecuciones terminadas se guardan durante {days} días.",
+        "confirm_title": "¿Guardar las ejecuciones menos tiempo?",
+        "confirm_body": "Las ejecuciones terminadas con más de {days} días se eliminarán junto con sus archivos. Una ejecución eliminada no se puede recuperar.",
+        "confirm": "Guardar durante {days} días",
+        "keep": "Volver",
+        "saving": "Guardando…",
+        "failed": "No se pudo guardar",
+        "not_number": "Escribe un número entero de días. No se guardó: sigue valiendo el último valor guardado ({days} días).",
+        "not_saved": "No se guardó: sigue valiendo el último valor guardado ({days} días)."
+      }
+    }
+  }
+}

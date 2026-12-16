@@ -95,7 +95,7 @@ export function ThreadsPanel({
       {threads.isPending && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
       {threads.isSuccess && rows.length === 0 && <p className="text-sm text-fg-muted">{t("agents.threads.empty")}</p>}
       {rows.length > 0 && (
-        <Table aria-label={t("agents.threads.title")}>
+        <Table stack aria-label={t("agents.threads.title")}>
           <TableHeader>
             <TableRow>
               <TableHead>{t("agents.threads.key")}</TableHead>
@@ -114,17 +114,17 @@ export function ThreadsPanel({
               const started = date.format(new Date(thread.created_at));
               return (
                 <TableRow key={thread.id} data-testid="thread-row">
-                  <TableCell className="max-w-56 break-all font-mono text-xs">{thread.thread_key}</TableCell>
-                  <TableCell>
+                  <TableCell slot="title" className="max-w-56 break-all font-mono text-xs">{thread.thread_key}</TableCell>
+                  <TableCell label={t("agents.threads.owner")}>
                     <span className="inline-flex items-center gap-1.5">
                       <Icon aria-hidden className="size-4 text-fg-muted" />
                       {who.text}
                     </span>
                   </TableCell>
-                  <TableCell>
+                  <TableCell label={t("agents.threads.started")}>
                     <time dateTime={thread.created_at}>{started}</time>
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell slot="actions" className="text-right">
                     {own && (
                       <Button
                         variant="ghost"

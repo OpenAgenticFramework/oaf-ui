@@ -22,6 +22,9 @@
  * report that lacks (say) the failing module leaves `{module}` in the catalogue's sentence. Every
  * placeholder the template names is filled — with the param, or with nothing — and the hole that
  * leaves (`()`, a double space, a space before a full stop) is closed.
+ *
+ * **The isolation check is on Platform health only** (oaf-ui#109, audit W9: one place for each
+ * thing), beside the failing boxes it explains. Maintenance says where it is and links there.
  */
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, XCircle } from "lucide-react";
@@ -32,12 +35,15 @@ import { useApi } from "../../api/react";
 import type { components } from "../../api/schema";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
-import { Page, PageHeader } from "../../ds/patterns/Page";
+import { OperatorFrame } from "./OperatorFrame";
 import { useT, type Translate } from "../../i18n";
-import { RunnerCheck } from "./RunnerCheck";
+import { Link } from "../../shell/router";
 
 export type LastUpgradeCheck = components["schemas"]["LastUpgradeCheck"];
 export type UpgradeCheckProblem = components["schemas"]["UpgradeCheckProblem"];
+
+/** Platform health, where the isolation check is run. */
+const HEALTH_PATH = "/operator/health";
 
 export const UPGRADE_CHECK_KEY = ["operator", "upgrade-check"] as const;
 
@@ -91,11 +97,18 @@ export function problemText(problem: UpgradeCheckProblem, t: Translate, i18n: I1
 export default function Maintenance() {
   const t = useT();
   return (
-    <Page className="gap-6">
-      <PageHeader title={t("operator.maintenance.title")} />
+    <OperatorFrame current="maintenance">
       <UpgradeCheck />
-      <RunnerCheck />
-    </Page>
+      <section className="grid gap-1 rounded-lg border border-border bg-surface p-4" aria-labelledby="maintenance-isolation">
+        <h2 id="maintenance-isolation" className="text-base font-semibold text-fg">
+          {t("operator.runner_check.title")}
+        </h2>
+        <p className="text-sm text-fg-muted">{t("operator.maintenance.isolation_body")}</p>
+        <Link href={HEALTH_PATH} className="w-fit text-sm text-accent underline-offset-4 hover:underline">
+          {t("operator.maintenance.isolation_link")}
+        </Link>
+      </section>
+    </OperatorFrame>
   );
 }
 

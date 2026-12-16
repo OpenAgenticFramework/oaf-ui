@@ -1,0 +1,114 @@
+{
+  "en": {
+    "run_page": {
+      "back": "Runs",
+      "heading_prefix": "Run: ",
+      "quoted": "“{text}”",
+      "untitled": "{name} · {source}",
+      "loading": "Loading the run…",
+      "meta": {
+        "label": "About this run",
+        "version": "Published v{version}",
+        "draft": "Draft",
+        "test": "Test",
+        "duration": "Took {duration}"
+      },
+      "actions": {
+        "continue": "Continue in conversation",
+        "try_again": "Try again",
+        "try_again_same": "Try again with the same input",
+        "starting": "Starting…"
+      },
+      "answer": {
+        "copy": "Copy",
+        "copy_label": "Copy the answer",
+        "copied": "Copied"
+      },
+      "steps": {
+        "title": "Steps",
+        "none": "Nothing to show yet.",
+        "preparing": "Preparing",
+        "thinking": "Thinking",
+        "used": "Used {tool}",
+        "times_one": "{count} time",
+        "times_other": "{count} times",
+        "failed_one": "{count} failed",
+        "failed_other": "{count} failed",
+        "child": "Started another run",
+        "approval": "Asked for an approval",
+        "untrusted": "Read outside content",
+        "answered": "Answered",
+        "finished": "Finished",
+        "cancelled": "Cancelled",
+        "waiting": "Needs you",
+        "stopped_here": "stopped here"
+      },
+      "details": {
+        "title": "Details",
+        "run": "Run",
+        "id": "ID",
+        "timeline": "Full timeline"
+      },
+      "unread": "Run {id}",
+      "files": {
+        "more": "More files in Details"
+      }
+    }
+  },
+  "es": {
+    "run_page": {
+      "back": "Ejecuciones",
+      "heading_prefix": "Ejecución: ",
+      "quoted": "«{text}»",
+      "untitled": "{name} · {source}",
+      "loading": "Cargando la ejecución…",
+      "meta": {
+        "label": "Sobre esta ejecución",
+        "version": "Publicado v{version}",
+        "draft": "Borrador",
+        "test": "Prueba",
+        "duration": "Tardó {duration}"
+      },
+      "actions": {
+        "continue": "Continuar en la conversación",
+        "try_again": "Reintentar",
+        "try_again_same": "Reintentar con la misma entrada",
+        "starting": "Iniciando…"
+      },
+      "answer": {
+        "copy": "Copiar",
+        "copy_label": "Copiar la respuesta",
+        "copied": "Copiado"
+      },
+      "steps": {
+        "title": "Pasos",
+        "none": "Todavía no hay nada que mostrar.",
+        "preparing": "Preparando",
+        "thinking": "Pensando",
+        "used": "Usó {tool}",
+        "times_one": "{count} vez",
+        "times_other": "{count} veces",
+        "failed_one": "{count} falló",
+        "failed_other": "{count} fallaron",
+        "child": "Inició otra ejecución",
+        "approval": "Pidió una aprobación",
+        "untrusted": "Leyó contenido externo",
+        "answered": "Respondió",
+        "finished": "Terminó",
+        "cancelled": "Cancelada",
+        "waiting": "Te necesita",
+        "stopped_here": "se detuvo aquí"
+      },
+      "details": {
+        "title": "Detalles",
+        "run": "Ejecución",
+        "id": "ID",
+        "timeline": "Línea de tiempo completa"
+      },
+      "unread": "Ejecución {id}",
+      "files": {
+        "more": "Más archivos en Detalles"
+      }
+    }
+  }
+}

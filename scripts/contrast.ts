@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-/** `pnpm check:contrast`: every token pair of src/ds/contrast.ts, in both themes (ADR 0007 point 7). */
+/** `pnpm check:contrast`: every token pair of src/ds/contrast.ts (the allowed pairings, src/ds/TOKENS.md), in both themes (ADR 0007 point 7). */
 import { readFileSync } from "node:fs";
 import { checkContrast, parseTokens } from "../src/ds/contrast.ts";
 

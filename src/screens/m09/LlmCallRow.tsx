@@ -15,7 +15,7 @@ export function LlmCallRow({ call }: { call: LlmCall }) {
   const differs = call.requested !== null && call.answered !== null && call.requested !== call.answered;
   return (
     <div className="grid gap-1" data-testid="trace-llm">
-      <p className="flex flex-wrap items-center gap-2 text-sm">
+      <p className="flex flex-wrap items-center gap-2 text-sm wrap-anywhere">
         <Bot aria-hidden className="size-4 text-fg-muted" />
         <span className="font-medium">{t("runs.trace.llm_call")}</span>
         {call.answered !== null && (

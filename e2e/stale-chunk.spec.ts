@@ -14,10 +14,11 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 const HARNESS = "/ds-gallery.html";
-const BUILD_START = `${HARNESS}?screens&assistant=ready&onboarded&workflow_builder&theme=light&path=${encodeURIComponent("/workflows/build")}`;
+// The workflows list: a lazy screen of its own (the builder's start page it used was retired, oaf-ui#121).
+const LIST = `${HARNESS}?screens&theme=light&path=${encodeURIComponent("/workflows")}`;
 // The development server's module, or the production build's hashed chunk (the CSP run serves a
 // build: playwright.csp.config.ts).
-const CHUNK = /\/(src\/screens\/m15\/WorkflowBuilder\.tsx|assets\/WorkflowBuilder-[\w-]+\.js)(\?.*)?$/;
+const CHUNK = /\/(src\/screens\/m08\/WorkflowList\.tsx|assets\/WorkflowList-[\w-]+\.js)(\?.*)?$/;
 const INDEX_HTML = '<!doctype html><html><head><script type="module" src="/src/main.tsx"></script></head><body><div id="root"></div></body></html>';
 
 /** Serves the chunk as `index.html` for the first `stale` requests, then lets it through. */
@@ -42,9 +43,8 @@ async function upgradeUnder(page: Page, stale: number): Promise<{ served: () => 
 
 test("a lazy screen whose chunk vanished in an upgrade reloads once and lands on the screen (oaf-ui#126)", async ({ page }) => {
   const upgrade = await upgradeUnder(page, 1);
-  await page.goto(BUILD_START);
-  const main = page.locator("#main");
-  await expect(main.getByLabel("Describe the workflow in one sentence")).toBeVisible({ timeout: 15_000 });
+  await page.goto(LIST);
+  await expect(page.getByRole("heading", { level: 1, name: "Workflows" })).toBeVisible({ timeout: 15_000 });
   expect(upgrade.served()).toBe(1);
   // One reload: the first document, then the one the recovery loaded.
   expect(upgrade.loads()).toBe(2);
@@ -53,7 +53,7 @@ test("a lazy screen whose chunk vanished in an upgrade reloads once and lands on
 
 test("a chunk still missing after that reload shows the error, and does not reload again (oaf-ui#126)", async ({ page }) => {
   const upgrade = await upgradeUnder(page, Infinity);
-  await page.goto(BUILD_START);
+  await page.goto(LIST);
   await expect(page.getByText("Something went wrong")).toBeVisible({ timeout: 15_000 });
   expect(upgrade.loads()).toBe(2);
   // Settled, not between reloads: it stays at two documents.

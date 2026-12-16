@@ -6,13 +6,17 @@
  * `FakeApi` through the development harness.
  *
  * `?run` plants "Digest bot" (declares no input) and "Feed reader" (asks for a required topic, an
- * optional whole-number count and a yes/no switch). An agent with no declared input offers a free-text
- * Message, sent as `input.message`, and sends no input when it is left empty; a declared input opens a
- * form built from it that refuses to start until the required field is filled. A viewer, whose role
- * cannot run agents, is offered no Run button.
+ * optional whole-number count and a yes/no switch). An agent with no declared input has no Run button
+ * (slice C3b): its Chat is the way to run it, one message one run, sent as `input.message`; a declared
+ * input keeps "Run with the input form", a form built from it that refuses to start until the required
+ * field is filled. A viewer, whose role cannot run agents, is offered no Run button.
+ *
+ * The dialog is only the form (decision 20): once the run has an id it closes, and the run is a turn of
+ * the published version in Chat, live with its steps and the way to its page, the diagram following it.
+ * `&run_step_ms=N` slows each step of a run so it is seen working.
  */
 import { expect, test, type Page } from "@playwright/test";
-import { axe, inTheme } from "./helpers";
+import { axe, inTheme, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
 
@@ -25,24 +29,30 @@ async function openAgent(page: Page, name: string, query = "") {
 
 const starts = (page: Page) => page.evaluate(() => (window as unknown as { __oafRunStarts(): Record<string, unknown>[] }).__oafRunStarts());
 
-test("an_agent_with_no_declared_input_offers_a_message_and_links_to_the_run", async ({ page }) => {
+test("an_agent_with_no_declared_input_is_run_from_its_chat_and_links_to_the_run", async ({ page }) => {
   await openAgent(page, "Digest bot");
-  await page.getByRole("button", { name: "Run", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Run Digest bot" });
-  await expect(dialog.getByText("Empty, the agent runs with no input.")).toBeVisible();
-  await dialog.getByLabel("Message").fill("Today's top stories");
-  await dialog.getByRole("button", { name: "Start the run" }).click();
-  await expect(page.getByTestId("run-started")).toContainText("The run has started.");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Run/ })).toHaveCount(0);
+  // Its version doesn't remember the conversation: each message is a run of its own.
+  const chat = page.getByTestId("chat-published");
+  await expect(chat.getByTestId("chat-memory")).toBeVisible();
+  const box = chat.getByLabel("Your message");
+  await box.fill("Today's top stories");
+  await box.press("ControlOrMeta+Enter");
+  const turn = chat.getByTestId("chat-turn");
+  await expect(turn).toContainText("Today's top stories");
+  const live = turn.getByTestId("live-run");
+  await expect(live).toBeVisible();
+  await expect(live.getByText(/^(Queued|Working|Done)$/)).toBeVisible();
   const [sent] = await starts(page);
   expect(sent).toMatchObject({ definition: { kind: "agent", version: 1 }, input: { message: "Today's top stories" }, test: false });
-  await page.getByRole("link", { name: "Open the run" }).click();
+  expect(sent).not.toHaveProperty("thread_key");
+  await turn.getByRole("link", { name: "Open the run" }).click();
   await expect(page).toHaveURL(/\/runs\/run_/);
 });
 
 test("a_declared_input_is_a_form_that_refuses_to_start_until_the_required_field_is_filled", async ({ page }) => {
-  await openAgent(page, "Feed reader");
-  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await openAgent(page, "Feed reader", "&run_step_ms=600");
+  await page.getByRole("button", { name: "Run with the input form", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Run Feed reader" });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByLabel("Topic (required)")).toBeVisible();
@@ -61,24 +71,48 @@ test("a_declared_input_is_a_form_that_refuses_to_start_until_the_required_field_
   await dialog.getByLabel("How many items").fill("3");
   await dialog.getByLabel("Include the sources").check();
   await dialog.getByRole("button", { name: "Start the run" }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByTestId("run-started")).toBeVisible();
+  // The dialog closes: the run is a turn of the published version in Chat, what was sent by field.
+  await expect(dialog).toBeHidden();
+  const chat = page.getByTestId("chat-published");
+  const turn = chat.getByTestId("form-run-turn");
+  await expect(turn).toContainText("You, with the input form");
+  await expect(turn).toContainText("Topic: Open-source licensing");
+  await expect(turn).toContainText("How many items: 3");
+  const live = turn.getByTestId("live-run");
+  await expect(live).toBeVisible();
+  // While it works the diagram marks the agent and the edge in flows; done, the path stays.
+  await expect(page.locator('.oaf-ad__node[data-run="live"]')).toHaveCount(1);
+  await expect(live).toHaveAttribute("aria-busy", "false", { timeout: 30_000 });
+  await expect(page.locator('.oaf-ad__node[data-run="live"]')).toHaveCount(0);
+  expect(await page.locator('.oaf-ad__line[data-run="run"]').count()).toBeGreaterThanOrEqual(2);
+  await expect(page.getByTestId("run-started")).toHaveCount(0);
   const [sent] = await starts(page);
   expect(sent).toMatchObject({ input: { topic: "Open-source licensing", count: 3, include_sources: true } });
+  await turn.getByRole("link", { name: "Open the run" }).click();
+  await expect(page).toHaveURL(/\/runs\/run_/);
 });
 
 test("a_viewer_is_offered_no_run_button", async ({ page }) => {
   await openAgent(page, "Digest bot", "&role=viewer");
-  await expect(page.getByRole("button", { name: "Run", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Run/ })).toHaveCount(0);
 });
 
 for (const theme of ["light", "dark"] as const) {
-  test(`axe on the run form and the started notice (${theme})`, async ({ page }) => {
+  test(`axe on the run form and the run in Chat (${theme})`, async ({ page }) => {
     await openAgent(page, "Feed reader", `&theme=${theme}`);
     await inTheme(page, theme);
-    await page.getByRole("button", { name: "Run", exact: true }).click();
+    await page.getByRole("button", { name: "Run with the input form", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Start the run" }).click();
     await expect(page.getByText("Fill this in to start.")).toBeVisible();
     expect(await axe(page, "[role=dialog]"), `${theme} run form`).toEqual([]);
+
+    // The run once it has an id: the dialog closes and the run is a turn in Chat (decision 20).
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Topic (required)").fill("Open-source licensing");
+    await dialog.getByRole("button", { name: "Start the run" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByTestId("form-run-turn").getByTestId("live-run")).toHaveAttribute("aria-busy", "false", { timeout: 30_000 });
+    await settled(page);
+    expect(await axe(page), `${theme} the run in Chat`).toEqual([]);
   });
 }

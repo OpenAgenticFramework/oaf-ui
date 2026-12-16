@@ -1,0 +1,128 @@
+{
+  "en": {
+    "agents": {
+      "entry": {
+        "publish_first": "Publish this agent to start it from a webhook or a schedule. Its triggers stay off while it is a draft.",
+        "webhooks": "Webhooks",
+        "webhooks_body": "Another system starts this agent by sending a request to the address below, signed with the webhook's secret.",
+        "no_webhooks": "No webhooks yet.",
+        "add_webhook": "Add a webhook",
+        "copy_url": "Copy the address",
+        "on": "On",
+        "off": "Off",
+        "test_message": "Test message",
+        "test_default": "This is a test from the agent's profile.",
+        "test": "Test",
+        "test_started": "The test run started.",
+        "open_run": "Open it",
+        "rotate": "New secret",
+        "delete_trigger": "Delete this {kind}",
+        "delete_title": "Delete this trigger?",
+        "delete_body": "Nothing will start this agent from it any more.",
+        "delete": "Delete",
+        "schedules": "Schedules",
+        "no_schedules": "No schedules yet.",
+        "new_schedule": "Add a schedule",
+        "add_schedule": "Add the schedule",
+        "schedule_how": "Run it",
+        "every_label": "Every how many minutes",
+        "every_invalid": "Enter a whole number of minutes, from 1 to 10080.",
+        "daily_label": "At what time",
+        "cron_label": "Cron expression",
+        "cron_hint": "Five fields: minute, hour, day of month, month, day of week.",
+        "time_zone": "Time zone",
+        "missed_label": "If a run is missed",
+        "every_minutes": "Every {count} minutes ({zone})",
+        "daily_at": "Every day at {time} ({zone})",
+        "cron": "On cron {cron} ({zone})",
+        "api_title": "Run it from code",
+        "api_body": "Send this request with an API key of this workspace. Leaving the version out runs the version that is live at the time.",
+        "copy_example": "Copy the example",
+        "api_key_note": "$OAF_API_KEY stands for your key: set it in your environment. Never paste a key into shared code.",
+        "example_message": "What can you help me with?",
+        "mcp_name": "MCP tool name",
+        "no_runs_title": "No runs yet",
+        "no_runs_body": "Chat with it, test a webhook or call it from code, and its runs appear here.",
+        "kind": {
+          "webhook": "webhook",
+          "schedule": "schedule",
+          "watcher": "watcher",
+          "email": "email trigger"
+        },
+        "mode": {
+          "every": "Every few minutes",
+          "daily": "Every day at a time",
+          "cron": "On a cron expression"
+        },
+        "missed": {
+          "run_once": "Run it once when back",
+          "skip": "Skip it"
+        },
+        "time_zone_hint": "An IANA zone, such as America/Santiago or Europe/Madrid."
+      }
+    }
+  },
+  "es": {
+    "agents": {
+      "entry": {
+        "publish_first": "Publica este agente para iniciarlo desde un webhook o una programación. Sus disparadores quedan apagados mientras sea un borrador.",
+        "webhooks": "Webhooks",
+        "webhooks_body": "Otro sistema inicia este agente enviando una solicitud a la dirección de abajo, firmada con el secreto del webhook.",
+        "no_webhooks": "Aún no hay webhooks.",
+        "add_webhook": "Agregar un webhook",
+        "copy_url": "Copiar la dirección",
+        "on": "Encendido",
+        "off": "Apagado",
+        "test_message": "Mensaje de prueba",
+        "test_default": "Esta es una prueba desde el perfil del agente.",
+        "test": "Probar",
+        "test_started": "La ejecución de prueba empezó.",
+        "open_run": "Ábrela",
+        "rotate": "Nuevo secreto",
+        "delete_trigger": "Eliminar este {kind}",
+        "delete_title": "¿Eliminar este disparador?",
+        "delete_body": "Ya nada iniciará este agente desde aquí.",
+        "delete": "Eliminar",
+        "schedules": "Programaciones",
+        "no_schedules": "Aún no hay programaciones.",
+        "new_schedule": "Agregar una programación",
+        "add_schedule": "Agregar la programación",
+        "schedule_how": "Ejecutarlo",
+        "every_label": "Cada cuántos minutos",
+        "every_invalid": "Escribe un número entero de minutos, de 1 a 10080.",
+        "daily_label": "A qué hora",
+        "cron_label": "Expresión cron",
+        "cron_hint": "Cinco campos: minuto, hora, día del mes, mes, día de la semana.",
+        "time_zone": "Zona horaria",
+        "missed_label": "Si se pierde una ejecución",
+        "every_minutes": "Cada {count} minutos ({zone})",
+        "daily_at": "Todos los días a las {time} ({zone})",
+        "cron": "Según cron {cron} ({zone})",
+        "api_title": "Ejecútalo desde código",
+        "api_body": "Envía esta solicitud con una clave de API de este espacio de trabajo. Si omites la versión, se ejecuta la versión publicada en ese momento.",
+        "copy_example": "Copiar el ejemplo",
+        "api_key_note": "$OAF_API_KEY representa tu clave: defínela en tu entorno. Nunca pegues una clave en código compartido.",
+        "example_message": "¿En qué me puedes ayudar?",
+        "mcp_name": "Nombre de herramienta MCP",
+        "no_runs_title": "Aún no hay ejecuciones",
+        "no_runs_body": "Chatea con él, prueba un webhook o llámalo desde código, y sus ejecuciones aparecen aquí.",
+        "kind": {
+          "webhook": "webhook",
+          "schedule": "programación",
+          "watcher": "vigilante",
+          "email": "disparador por correo"
+        },
+        "mode": {
+          "every": "Cada cierta cantidad de minutos",
+          "daily": "Todos los días a una hora",
+          "cron": "Según una expresión cron"
+        },
+        "missed": {
+          "run_once": "Ejecutarla una vez al volver",
+          "skip": "Omitirla"
+        },
+        "time_zone_hint": "Una zona IANA, como America/Santiago o Europe/Madrid."
+      }
+    }
+  }
+}

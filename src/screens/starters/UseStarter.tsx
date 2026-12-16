@@ -2,12 +2,16 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * **One template's form** (`/templates/:slug`, oaf-ui#68), drawn from the fields the API describes.
- * The service checks every value; a refusal is shown under the field it names.
+ * **One template's form** (`/templates/:slug`, oaf-ui#68; mockup `templates.html?state=use`, oaf-ui#136),
+ * drawn from the fields the API describes: a way back to Templates, the template's name, kind and one
+ * sentence, then "Make it yours" with its fields and one primary. The service checks every value; a
+ * refusal is shown under the field it names.
  *
- * The page ends on what was made and the step that is left (`MadeStarter`).
+ * The page ends on what was made and the step that is left (`MadeStarter`). `?name=` fills the name
+ * in: New agent and New workflow send a template here with the name they were given.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, LayoutTemplate } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -16,14 +20,15 @@ import { Button } from "../../ds/components/button";
 import { Field, Form, type FieldControlProps } from "../../ds/components/form";
 import { Input, Textarea } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
-import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Badge } from "../../ds/patterns/Badge";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { connectionsQuery } from "../m05/data";
 import { KeyEntry } from "./KeyEntry";
 import { MadeStarter } from "./MadeStarter";
-import { firstDraft, isComplete, isList, local, refusalOf, startersQuery, TEMPLATES_PATH, valuesOf, type Draft, type Starter, type StarterField, type UsedStarter, useMayUse } from "./starters";
+import { firstDraft, isComplete, isList, KIND_ICON, local, refusalOf, startersQuery, TEMPLATES_PATH, valuesOf, type Draft, type Starter, type StarterField, type UsedStarter, useMayUse } from "./starters";
 
 const LINK = "text-accent underline underline-offset-4";
 
@@ -34,14 +39,22 @@ export function UseStarter({ slug }: { slug: string }) {
   const starter = starters.data?.find((s) => s.slug === slug);
   const mayUse = useMayUse();
   return (
-    <Page>
-      <PageHeader title={starter ? local(starter.title, i18n.language) : t("nav.templates")} />
-      <Link href={TEMPLATES_PATH} className={`w-fit text-sm ${LINK}`}>
-        {t("starters.all")}
-      </Link>
-      {starters.isError && <ApiErrorMessage error={asErrorBody(starters.error)} />}
+    <Page width="form">
+      <div className="grid gap-1">
+        <Link href={TEMPLATES_PATH} className="inline-flex w-fit items-center gap-1 text-sm text-fg-muted underline-offset-4 hover:text-fg hover:underline">
+          <ArrowLeft aria-hidden className="size-4" />
+          {t("nav.templates")}
+        </Link>
+        <PageHeader title={starter ? local(starter.title, i18n.language) : t("nav.templates")}>
+          {starter && (
+            <Badge icon={KIND_ICON[starter.kind]}>{t(starter.kind === "agent" ? "starters.agent_template" : "starters.workflow_template")}</Badge>
+          )}
+        </PageHeader>
+        {starter && <p className="text-sm text-fg-muted">{local(starter.summary, i18n.language)}</p>}
+      </div>
+      {starters.isError && <ApiErrorBanner error={asErrorBody(starters.error)} onRetry={() => void starters.refetch()} />}
       {starters.data && !starter && <p className="text-sm text-fg-muted">{t("starters.not_found")}</p>}
-      {starter && (mayUse ? <StarterForm key={starter.slug} starter={starter} /> : <p className="text-sm text-fg-muted">{t("starters.read_only")}</p>)}
+      {starter && (mayUse ? <StarterForm key={starter.slug} starter={starter} /> : <p className="text-sm text-fg-muted">{t("starters.read_only")}.</p>)}
     </Page>
   );
 }
@@ -51,11 +64,12 @@ function StarterForm({ starter }: { starter: Starter }) {
   const { i18n } = useTranslation();
   const client = useApi();
   const queryClient = useQueryClient();
-  const [draft, setDraft] = useState<Draft>(() => firstDraft(starter, i18n.language));
+  // The New agent modal opens a template's form with the name it was given (`?name=`).
+  const [draft, setDraft] = useState<Draft>(() => withName(firstDraft(starter, i18n.language), starter, new URLSearchParams(window.location.search).get("name")));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const [made, setMade] = useState<UsedStarter | null>(null);
-  if (made) return <MadeStarter made={made} starter={starter} />;
+  if (made) return <MadeStarter made={made} starter={starter} name={typeof draft.name === "string" && draft.name.trim() !== "" ? draft.name.trim() : local(starter.title, i18n.language)} />;
 
   const refusal = error && refusalOf(error);
   const onField = refusal && starter.fields.some((f) => f.name === refusal.field);
@@ -80,16 +94,20 @@ function StarterForm({ starter }: { starter: Starter }) {
     }
   };
 
+  const title = t("starters.form_title");
   return (
     <Form
-      className="max-w-2xl"
-      aria-label={local(starter.title, i18n.language)}
+      className="mt-2"
+      aria-label={title}
       onSubmit={(e) => {
         e.preventDefault();
         if (!busy && isComplete(starter, draft)) void create();
       }}
     >
-      <p className="text-sm text-fg-muted">{local(starter.summary, i18n.language)}</p>
+      <div className="grid gap-1">
+        <h2 className="text-lg font-semibold text-fg">{title}</h2>
+        <p className="text-sm text-fg-muted">{t("starters.form_body")}</p>
+      </div>
       {starter.fields.map((field) => (
         <StarterControl
           key={field.name}
@@ -103,11 +121,23 @@ function StarterForm({ starter }: { starter: Starter }) {
         />
       ))}
       {error && !onField && (refusal?.field === "model" ? <NoModel /> : <ApiErrorMessage error={error} />)}
-      <Button type="submit" className="w-fit" disabled={busy || !isComplete(starter, draft)}>
-        {t("starters.create")}
-      </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="submit" disabled={busy || !isComplete(starter, draft)}>
+          <LayoutTemplate aria-hidden />
+          {t(busy ? "starters.creating" : starter.kind === "agent" ? "starters.create_agent" : "starters.create_workflow")}
+        </Button>
+        <Button variant="ghost" asChild>
+          <Link href={TEMPLATES_PATH}>{t("ds.cancel")}</Link>
+        </Button>
+      </div>
     </Form>
   );
+}
+
+/** The draft with the name the address carries, for a template that has a name field. */
+function withName(draft: Draft, starter: Starter, name: string | null): Draft {
+  const given = name?.trim().slice(0, 120);
+  return given && starter.fields.some((f) => f.name === "name" && f.kind === "text") ? { ...draft, name: given } : draft;
 }
 
 function NoModel() {
@@ -130,6 +160,7 @@ interface ControlProps {
 }
 
 function StarterControl({ field, value, error, onChange }: ControlProps) {
+  const t = useT();
   const { i18n } = useTranslation();
   const id = useId();
   const label = local(field.label, i18n.language);
@@ -140,6 +171,7 @@ function StarterControl({ field, value, error, onChange }: ControlProps) {
         <label className="flex items-center gap-2 text-sm font-medium text-fg">
           <input type="checkbox" role="switch" className="size-4 accent-accent" aria-describedby={[help && `${id}-help`, error && `${id}-err`].filter(Boolean).join(" ") || undefined} aria-invalid={error ? true : undefined} checked={value === true} onChange={(e) => onChange(e.target.checked)} />
           {label}
+          {field.required && <span className="font-normal text-fg-muted">{t("starters.required")}</span>}
         </label>
         {help && (
           <p id={`${id}-help`} className="text-sm text-fg-muted">
@@ -155,7 +187,7 @@ function StarterControl({ field, value, error, onChange }: ControlProps) {
     );
   const text = String(value);
   return (
-    <Field label={label} description={help} error={error}>
+    <Field label={label} mark={field.required ? t("starters.required") : undefined} description={help} error={error}>
       {(p) => {
         if (field.kind === "connection") return <ConnectionPicker control={p} field={field} value={text} onChange={onChange} />;
         if (isList(field)) return <Textarea {...p} rows={4} spellCheck={field.kind === "text_list"} value={text} onChange={(e) => onChange(e.target.value)} />;

@@ -12,6 +12,7 @@ import { afterEach, expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
+import { openSection } from "./agentPageTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
@@ -27,7 +28,7 @@ function seed(fake: FakeApi) {
 async function openMemory(fake: FakeApi, agentId: string) {
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <AgentProfile agentId={agentId} {...FAST} />);
-  await user.click(await screen.findByRole("tab", { name: "Memory" }));
+  await openSection(user, "Memory");
   return user;
 }
 
@@ -64,8 +65,10 @@ test("delete_is_offered_only_to_roles_with_note_delete_and_a_refusal_is_shown", 
   const a = seed(viewer);
   viewer.plantNote(a.id, "Kept fact.");
   const { unmount } = await renderSignedIn(viewer, () => <AgentProfile agentId={a.id} {...FAST} />);
-  await userEvent.setup().click(await screen.findByRole("tab", { name: "Memory" }));
-  expect(await screen.findByText("Kept fact.")).toBeVisible();
+  // A viewer sees Chat and Runs only (decision 15): the notes, under Edit, are not offered at all.
+  await screen.findByRole("tab", { name: "Chat" });
+  expect(screen.queryByRole("tab", { name: "Edit" })).toBeNull();
+  expect(screen.queryByText("Kept fact.")).toBeNull();
   expect(screen.queryByRole("button", { name: /Delete/ })).toBeNull();
   unmount();
 
