@@ -455,8 +455,8 @@ export default function AgentProfile({
   const needsYou = useNeedsYou(agentId, canvas);
 
   const back = (
-    <Link href="/agents" className="inline-flex w-fit items-center gap-1.5 text-sm text-accent underline-offset-4 hover:underline">
-      <ArrowLeft aria-hidden className="size-4" />
+    <Link href="/agents" className="inline-flex w-fit items-center gap-inline-xs text-sm text-fg-muted underline-offset-4 hover:text-fg hover:underline">
+      <ArrowLeft aria-hidden className="size-icon-sm" />
       {t("agents.page.back")}
     </Link>
   );
