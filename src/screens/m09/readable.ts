@@ -39,14 +39,14 @@ export interface Readable {
 
 type Named = { id: string; name: string; current_version?: number | null };
 
-async function readAll(client: ApiClient, path: "/v1/agents" | "/v1/workflows", unpublished?: Set<string>): Promise<Map<string, string>> {
+type NamedPage = { items: Named[]; next_cursor?: string | null };
+
+async function readAll(page: (cursor: string | undefined) => Promise<NamedPage>, unpublished?: Set<string>): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   let cursor: string | undefined;
-  for (let page = 0; page < READABLE_PAGES; page += 1) {
-    const query = { limit: READABLE_PAGE, cursor };
-    const { data, error } = path === "/v1/agents" ? await client.GET(path, { params: { query } }) : await client.GET(path, { params: { query } });
-    if (!data) throw error;
-    for (const item of data.items as Named[]) {
+  for (let n = 0; n < READABLE_PAGES; n += 1) {
+    const data = await page(cursor);
+    for (const item of data.items) {
       out.set(item.id, item.name);
       if (unpublished && item.current_version == null) unpublished.add(item.id);
     }
@@ -56,6 +56,18 @@ async function readAll(client: ApiClient, path: "/v1/agents" | "/v1/workflows", 
     cursor = data.next_cursor;
   }
   return out;
+}
+
+async function agentsPage(client: ApiClient, cursor: string | undefined): Promise<NamedPage> {
+  const { data, error } = await client.GET("/v1/agents", { params: { query: { limit: READABLE_PAGE, cursor } } });
+  if (!data) throw error;
+  return data as NamedPage;
+}
+
+async function workflowsPage(client: ApiClient, cursor: string | undefined): Promise<NamedPage> {
+  const { data, error } = await client.GET("/v1/workflows", { params: { query: { limit: READABLE_PAGE, cursor } } });
+  if (!data) throw error;
+  return data as NamedPage;
 }
 
 /** The agents and workflows the person may open, by id with their names; see the module's notes. */
@@ -69,7 +81,7 @@ export function useReadable(): Readable | null | undefined {
     retryOnMount: false,
     queryFn: async (): Promise<Readable> => {
       const unpublishedAgents = new Set<string>();
-      const [agents, workflows] = await Promise.all([readAll(client, "/v1/agents", unpublishedAgents), readAll(client, "/v1/workflows")]);
+      const [agents, workflows] = await Promise.all([readAll((c) => agentsPage(client, c), unpublishedAgents), readAll((c) => workflowsPage(client, c))]);
       return { agents, workflows, unpublishedAgents };
     },
   });
