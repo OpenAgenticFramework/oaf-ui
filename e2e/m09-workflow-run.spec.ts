@@ -192,8 +192,10 @@ test("the run's steps are drawn at a readable size, in bands that use the stage'
     await page.setViewportSize({ width, height });
     await openRun(page, past);
     for (const node of NODES) expect((await frame(page, node).boundingBox())!.width, `${node} at ${width}`).toBeGreaterThanOrEqual(zoom * 224 - 1);
-    // And every step is on the stage, none panned out of it.
+    // And every step is on the stage, none panned out of it, and the drawing stays inside the Steps card.
     const stage = (await page.getByTestId("run-canvas").boundingBox())!;
+    const drawing = (await page.getByTestId("run-canvas").locator("section").first().boundingBox())!;
+    expect(drawing.y + drawing.height, `drawing inside its stage at ${width}`).toBeLessThanOrEqual(stage.y + stage.height + 1);
     for (const node of NODES) {
       const box = (await frame(page, node).boundingBox())!;
       expect(box.x >= stage.x && box.x + box.width <= stage.x + stage.width, `${node} inside at ${width}`).toBe(true);

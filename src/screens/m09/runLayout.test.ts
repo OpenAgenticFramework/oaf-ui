@@ -3,7 +3,7 @@
 
 import { expect, test } from "vitest";
 import { NODE_HEIGHT, NODE_WIDTH, type WorkflowGraph } from "../../ds/canvas";
-import { bandedGraph, columnsFor, columnsOf, MAX_STAGE, READABLE, stageHeightFor } from "./runLayout";
+import { bandedGraph, columnsFor, columnsOf, MAX_STAGE, MIN_STAGE, READABLE, stageHeightFor } from "./runLayout";
 
 /** "Website to CSV" as the run page draws it: five steps in one row, 296 px apart. */
 function chain(n = 5): WorkflowGraph {
@@ -28,6 +28,9 @@ test("five steps on the 1440 run page are drawn at a readable size, in bands tha
   const drawn = bandedGraph(chain(), columnsFor(width));
   const height = stageHeightFor(drawn, width);
   expect(fitZoom(drawn, width, height)).toBeGreaterThanOrEqual(READABLE);
+  // Never shorter than the canvas's own least height (384 px), so it stays inside the Steps card.
+  expect(height).toBeGreaterThanOrEqual(MIN_STAGE);
+  expect(MIN_STAGE).toBeGreaterThanOrEqual(384);
   // Three steps to a band, the next two under them, each band left to right in the flow's order.
   expect(columnsFor(width)).toBe(3);
   const at = Object.fromEntries(drawn.nodes.map((n) => [n.id, n.position]));

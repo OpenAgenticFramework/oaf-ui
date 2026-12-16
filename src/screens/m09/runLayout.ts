@@ -25,8 +25,11 @@ const FIT_SHARE = 0.8;
 export const COLUMN_GAP = 72;
 export const ROW_GAP = 40;
 export const BAND_GAP = 88;
-/** The stage's height: never shorter than a drawing needs to breathe, never taller than a screen can hold. */
-export const MIN_STAGE = 360;
+/**
+ * The stage's height: never shorter than the canvas itself (its `min-h-96`, 384 px; a shorter stage let it
+ * spill past the Steps card), never taller than a screen can hold.
+ */
+export const MIN_STAGE = 384;
 export const MAX_STAGE = 720;
 
 /** How many columns of steps a stage `width` px wide holds at a readable zoom; at least one. */
