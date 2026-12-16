@@ -491,6 +491,7 @@ export function PublishWithTests({
   sync,
   ready,
   problems = (workflow.problems ?? []) as GraphProblem[],
+  testing = false,
   className = "border-t border-border pt-4",
 }: {
   workflow: Workflow;
@@ -501,6 +502,11 @@ export function PublishWithTests({
    * says why (oaf-ui#107): the service would refuse it (`workflow.graph_invalid`).
    */
   problems?: readonly GraphProblem[];
+  /**
+   * A test of the draft is running now (the Run tab's): the gate says so instead of the last test's
+   * outcome, which the new one is about to replace (oaf-ui#142, A11).
+   */
+  testing?: boolean;
   className?: string;
 }) {
   const t = useT();
@@ -559,7 +565,13 @@ export function PublishWithTests({
         </p>
       )}
       {error && <WorkflowRefusal error={error} />}
-      {gate && (
+      {gate && testing && (
+        <p role="status" data-testid="publish-test-gate" data-testing="" className="inline-flex items-center gap-1.5 text-sm font-medium text-fg">
+          <LoaderCircle aria-hidden className="size-4 text-fg-muted motion-safe:animate-spin" />
+          {t("workflows.tests.gate_testing")}
+        </p>
+      )}
+      {gate && !testing && (
         <div role="status" data-testid="publish-test-gate" className="grid gap-1 text-sm text-fg">
           <p className="inline-flex items-center gap-1.5 font-medium">
             <XCircle aria-hidden className="size-4 text-danger" />
