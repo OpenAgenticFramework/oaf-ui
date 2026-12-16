@@ -145,10 +145,11 @@ function FileRow({ file, status, over, compact = false }: { file: FileMeta; stat
  * own cadence (`pollMs`), and once more when it ends; after that it is still. More pages follow
  * `next_cursor`. Every caller with the same run shares one query (`["run-files", runId]`).
  */
-function useRunFiles(runId: string, over: boolean, pollMs: number) {
+function useRunFiles(runId: string, over: boolean, pollMs: number, enabled = true) {
   const client = useApi();
   const files = useInfiniteQuery({
     queryKey: ["run-files", runId],
+    enabled,
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last: FilePage) => last.next_cursor ?? undefined,
     refetchInterval: over ? false : pollMs,
@@ -163,9 +164,19 @@ function useRunFiles(runId: string, over: boolean, pollMs: number) {
   // The read at the end: what the run wrote in its last moments, after the last interval's read.
   const { refetch } = files;
   useEffect(() => {
-    if (over) void refetch();
-  }, [over, refetch]);
+    if (over && enabled) void refetch();
+  }, [over, enabled, refetch]);
   return files;
+}
+
+/**
+ * How many files the run kept (a deleted one aside), from the same shared read; `undefined` while it is
+ * read or when it cannot be. A run that made a file made something (oaf-ui#142, A10).
+ */
+export function useKeptFileCount(runId: string | null, over: boolean, pollMs: number = RUN_POLL_MS): number | undefined {
+  const files = useRunFiles(runId ?? "", over, pollMs, runId !== null);
+  if (!files.isSuccess) return undefined;
+  return files.data.pages.flatMap((page) => page.items).filter((file) => file.state !== "tombstoned").length;
 }
 
 /** How many files show beside the answer; the rest are in Details. */

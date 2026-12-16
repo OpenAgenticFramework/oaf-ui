@@ -22,7 +22,7 @@ import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { useQuery } from "@tanstack/react-query";
 import { useApi } from "../../api/react";
-import { useAgent } from "../m06/agents";
+import { readableName, useReadable } from "./readable";
 import { useMemberNames } from "../m06/catalogue";
 
 /** The attempt the latest `run.run.starting` names, or `null` before one has been seen. */
@@ -132,10 +132,10 @@ export function RunDetails({ run, events }: { run: Run; events: readonly RunEven
   const { definition } = run;
   const kindKey = `runs.details.kind.${definition.kind}`;
   // Names, not ids (#643): the agent it ran (linked) and the person who started it, when readable.
-  const agentName = useAgent(definition.kind === "agent" ? definition.id : null).data?.name;
-  // A workflow run names its workflow the same way (#646).
-  const workflowName = useWorkflowName(definition.kind === "workflow" ? definition.id : null);
-  const named = agentName ?? workflowName;
+  // A workflow run names its workflow the same way (#646). Both from the lists of what the person may
+  // read (`readable.ts`, oaf-ui#142), so nothing is read by id and refused.
+  const named = readableName(useReadable(), definition);
+  const agentName = definition.kind === "agent" ? named : undefined;
   const page = agentName ? "agents" : "workflows";
   const starter = useStarterLabel(run);
   const kindWord = i18n.exists(kindKey) ? t(kindKey) : definition.kind;

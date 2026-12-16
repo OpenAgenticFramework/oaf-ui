@@ -14,7 +14,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { axe, AXE_SWEEP_BUDGET_MS, inTheme, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
-type Ids = { live: string; past: string; summary: string; waiting: string; waitingAction: string };
+type Ids = { live: string; past: string; summary: string; waiting: string; waitingAction: string; stepWait: string };
 const NODES = ["intake", "triage", "urgent", "sign_off", "notify", "reply"];
 
 async function ids(page: Page): Promise<Ids> {
@@ -147,3 +147,50 @@ for (const theme of ["light", "dark"] as const) {
     }
   });
 }
+
+test("a workflow run waiting for its agent step reads Working, not Needs you (oaf-ui#142, A2)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { stepWait, waiting } = await ids(page);
+  await openRun(page, stepWait);
+  const status = page.getByTestId("run-status");
+  await expect(status).toHaveAttribute("data-waiting-on", "step");
+  await expect(status).toContainText("Working");
+  await expect(status).not.toContainText("Needs you");
+  // The one at its approval still needs a person.
+  await openRun(page, waiting);
+  await expect(page.getByTestId("run-status")).toContainText("Needs you");
+  // And the runs list says the same, row by row.
+  await page.goto(`${HARNESS}?screens&workflow_run&theme=light&at=${encodeURIComponent("/runs")}`);
+  const row = page.locator(`tr[data-run-id="${stepWait}"]`);
+  await expect(row.locator("[data-waiting-on]")).toHaveAttribute("data-waiting-on", "step");
+  await expect(row).toContainText("Working");
+});
+
+test("the run's drawing has the page's width until a step is open, and its steps stay readable (oaf-ui#142, A10)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { past } = await ids(page);
+  await openRun(page, past);
+  const canvas = page.getByTestId("run-canvas");
+  const main = await page.locator("#main").boundingBox();
+  const box = await canvas.boundingBox();
+  // No empty 22rem column beside it: the drawing takes (nearly) the work area's width.
+  expect(box!.width).toBeGreaterThan(main!.width * 0.8);
+  // Fitted no smaller than 0.6: a 224 px step is at least ~134 px wide on screen.
+  const step = await frame(page, "triage").boundingBox();
+  expect(step!.width).toBeGreaterThanOrEqual(130);
+  // Opening a step brings its panel beside the drawing.
+  await frame(page, "triage").click();
+  await expect(panel(page, "triage")).toBeVisible();
+});
+
+test("a running step stays at full strength: only its ring pulses (oaf-ui#142, A11)", async ({ page }) => {
+  const { live } = await ids(page);
+  await openRun(page, live);
+  const running = page.getByTestId("run-canvas").locator('[data-node][data-state="running"]').first();
+  await expect(running).toBeVisible({ timeout: 15_000 });
+  await expect(running.getByTestId("running-halo")).toHaveCount(1);
+  for (let i = 0; i < 2; i += 1) {
+    expect(await running.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+    await page.waitForTimeout(250);
+  }
+});

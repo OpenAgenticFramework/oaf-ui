@@ -32,6 +32,7 @@ import { indexKinds, kindOf, type WorkflowGraph } from "../../ds/canvas";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
 import { listAllNodeKinds, NODE_KINDS_KEY } from "../m08/workflows";
+import { Placement } from "../m15/placement";
 import { NodeRunPanel } from "./NodeRunPanel";
 import { RunCanvas } from "./RunCanvas";
 import { RunTimeline } from "./RunTimeline";
@@ -54,6 +55,11 @@ async function listAllRunSteps(client: ApiClient, runId: string): Promise<StepRo
     cursor = data.next_cursor;
   }
   return out;
+}
+
+/** The pinned graph as the run view draws it: laid out when its saved positions overlap (`Placement`). */
+export function runGraphOf(frozen: Pick<FrozenWorkflow, "nodes" | "edges">): WorkflowGraph {
+  return new Placement().draw({ nodes: frozen.nodes, edges: frozen.edges } as unknown as WorkflowGraph);
 }
 
 export default function WorkflowRunView({
@@ -112,9 +118,12 @@ export default function WorkflowRunView({
       return data;
     },
   });
+  // Drawn as the workflow page draws it (`Placement`): a graph whose saved positions put steps on top
+  // of each other (a template's, 220 px apart for 224 px steps) is laid out, left to right, so the run
+  // does not squeeze its steps into one unreadable row (oaf-ui#142, A10). Nothing here is saved.
   const graph = useMemo<WorkflowGraph | null>(() => {
     const frozen = pinned.data;
-    return frozen ? ({ nodes: frozen.nodes, edges: frozen.edges } as unknown as WorkflowGraph) : null;
+    return frozen ? runGraphOf(frozen) : null;
   }, [pinned.data]);
   const nodeIds = useMemo(() => graph?.nodes.map((n) => n.id) ?? [...model.nodes.keys()], [graph, model]);
   const actionStepId = action.data && action.data.id === wait?.actionId ? (action.data.step_id ?? null) : null;
@@ -146,13 +155,16 @@ export default function WorkflowRunView({
         {!drawable && <p className="text-sm text-fg-muted">{t("runs.workflow.no_drawing")}</p>}
         {(pinned.isError || kinds.isError) && <ApiErrorMessage error={asErrorBody(pinned.error ?? kinds.error)} />}
         {drawable && !pinned.isError && !kinds.isError && (!graph || !kinds.data) && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        {/* The step's panel takes a column beside the drawing only while a step is open: until then the
+            drawing has the page's whole width, and the hint is a line above it. */}
+        {graph && opened === null && <p className="text-sm text-fg-muted">{t("runs.workflow.open_hint")}</p>}
+        <div className={opened !== null ? "grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]" : "grid gap-4"}>
           {graph && kinds.data && (
             <div className="min-w-0">
               <RunCanvas graph={graph} kinds={kinds.data} states={states} progress={progress} label={t("runs.workflow.canvas_label", { name: pinned.data?.name ?? workflowId })} over={over} onOpenNode={setOpened} />
             </div>
           )}
-          {opened !== null ? (
+          {opened !== null && (
             <NodeRunPanel
               key={opened}
               nodeId={opened}
@@ -166,8 +178,6 @@ export default function WorkflowRunView({
               over={over}
               onClose={() => setOpened(null)}
             />
-          ) : (
-            graph && <p className="text-sm text-fg-muted">{t("runs.workflow.open_hint")}</p>
           )}
         </div>
       </section>

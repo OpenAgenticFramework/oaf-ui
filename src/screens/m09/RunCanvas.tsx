@@ -110,7 +110,8 @@ export function RunCanvas(props: {
       </div>
       {view === "drawing" ? (
         <div className="h-[480px]" data-testid="run-canvas">
-          <Canvas {...shared} />
+          {/* Never fitted smaller than a step can be read at (oaf-ui#142, A10): a long run is panned, not shrunk. */}
+          <Canvas {...shared} readableZoom />
         </div>
       ) : (
         <CanvasOutline {...shared} />

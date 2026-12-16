@@ -44,7 +44,8 @@
         "go_to_agents": "Go to Agents",
         "what_ran_label": "What ran: {value}",
         "status_label": "Status: {value}",
-        "started_label": "Started: {value}"
+        "started_label": "Started: {value}",
+        "page_none_yours": "None of the runs on this page are ones you can open. Try the next page."
       }
     }
   },
@@ -93,7 +94,8 @@
         "go_to_agents": "Ir a Agentes",
         "what_ran_label": "Qué se ejecutó: {value}",
         "status_label": "Estado: {value}",
-        "started_label": "Iniciada: {value}"
+        "started_label": "Iniciada: {value}",
+        "page_none_yours": "En esta página no hay ejecuciones que puedas abrir. Prueba la página siguiente."
       }
     }
   }

@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * **A workflow step's agent that is not published yet, said before the run** (oaf-ui#142, A3).
+ *
+ * A step that calls an agent (`settings.agent_id`) runs that agent's published version, so a draft run of
+ * a workflow whose agent was never published starts and then fails at that step. The Run tab says so
+ * first, above the form, and offers what fixes it: **Publish** the agent here (whoever may publish
+ * agents), or its page to do it there. The run is still possible: the warning is a warning.
+ *
+ * Which agents are unpublished comes from the list of agents the person may read (`readable.ts`, one
+ * cached read the runs list shares), so nothing is asked by id. An agent the person may not read is not
+ * claimed either way.
+ */
+import { useQueryClient } from "@tanstack/react-query";
+import { Rocket, TriangleAlert } from "lucide-react";
+import { useState } from "react";
+import { asErrorBody, type ApiErrorBody } from "../../api/errors";
+import { useApi, useMyActions } from "../../api/react";
+import { Button } from "../../ds/components/button";
+import type { WorkflowGraph } from "../../ds/canvas/graph";
+import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Banner } from "../../ds/patterns/Banner";
+import { useT } from "../../i18n";
+import { Link } from "../../shell/router";
+import { agentKey } from "../m06/agents";
+import { AGENT_PUBLISH } from "../m06/VersionsPanel";
+import { READABLE_KEY, useReadable } from "../m09/readable";
+
+/** The agent ids a graph's steps call, in step order, each once. */
+export function agentIdsOf(graph: WorkflowGraph): string[] {
+  const out: string[] = [];
+  for (const node of graph.nodes) {
+    const id = (node.settings as { agent_id?: unknown } | undefined)?.agent_id;
+    if (typeof id === "string" && id !== "" && !out.includes(id)) out.push(id);
+  }
+  return out;
+}
+
+export function UnpublishedAgents({ graph }: { graph: WorkflowGraph }) {
+  const t = useT();
+  const client = useApi();
+  const queryClient = useQueryClient();
+  const readable = useReadable();
+  const mayPublish = useMyActions().has(AGENT_PUBLISH);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiErrorBody | null>(null);
+  if (!readable) return null;
+  const drafts = agentIdsOf(graph).filter((id) => readable.unpublishedAgents.has(id));
+  if (drafts.length === 0) return null;
+  const name = readable.agents.get(drafts[0]) ?? "";
+
+  // As the template page publishes an agent: hold its lock, publish what is saved, let go.
+  const publish = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      for (const id of drafts) {
+        const at = { params: { path: { agent_id: id } } };
+        const lock = await client.POST("/v1/agents/{agent_id}/lock", at);
+        if (!lock.data) throw lock.error;
+        try {
+          const draft = await client.GET("/v1/agents/{agent_id}", at);
+          if (!draft.data) throw draft.error;
+          const { data, error: refused } = await client.POST("/v1/agents/{agent_id}/publish", {
+            params: { ...at.params, header: { "if-match": draft.response.headers.get("etag") ?? "" } },
+          });
+          if (!data) throw refused;
+        } finally {
+          await client.DELETE("/v1/agents/{agent_id}/lock", at).catch(() => undefined);
+        }
+        void queryClient.invalidateQueries({ queryKey: agentKey(id) });
+      }
+      await Promise.all([queryClient.invalidateQueries({ queryKey: READABLE_KEY }), queryClient.invalidateQueries({ queryKey: ["agents"] })]);
+    } catch (thrown) {
+      setError(asErrorBody(thrown));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Banner
+      tone="warning"
+      icon={TriangleAlert}
+      data-testid="run-agent-unpublished"
+      title={drafts.length === 1 ? t("workflowCanvas.run.agent_unpublished_one", { name }) : t("workflowCanvas.run.agent_unpublished_many", { count: drafts.length })}
+      actions={
+        mayPublish ? (
+          <Button size="sm" variant="secondary" onClick={() => void publish()} disabled={busy}>
+            <Rocket aria-hidden />
+            {t(drafts.length === 1 ? "workflowCanvas.run.agent_publish_one" : "workflowCanvas.run.agent_publish_many")}
+          </Button>
+        ) : (
+          <Link href={`/agents/${encodeURIComponent(drafts[0])}`} className="text-sm font-medium text-accent underline-offset-4 hover:underline">
+            {t("workflowCanvas.run.agent_open")}
+          </Link>
+        )
+      }
+    >
+      <p>{t(mayPublish ? "workflowCanvas.run.agent_unpublished_body" : "workflowCanvas.run.agent_unpublished_body_ask")}</p>
+      {error && <ApiErrorMessage error={error} />}
+    </Banner>
+  );
+}

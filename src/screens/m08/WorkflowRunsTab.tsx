@@ -25,7 +25,7 @@ import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import workflowPageWords from "../../i18n/lazy/workflowPage.json";
 import { Link } from "../../shell/router";
-import { RunStatusBadge } from "../m09/runStatus";
+import { RunStatusCell } from "../m09/conversationRun";
 import { PagerControls, usePager } from "../shared/Pager";
 import type { Workflow } from "./workflows";
 
@@ -92,7 +92,7 @@ export function WorkflowRunsTab({ workflow, refreshMs = WORKFLOW_RUNS_REFRESH_MS
                   </Link>
                 </TableCell>
                 <TableCell slot="status">
-                  <RunStatusBadge status={run.status} />
+                  <RunStatusCell run={run} />
                 </TableCell>
                 <TableCell label={t("workflowPage.runs.kind")}>{run.test ? <Badge>{t("workflowPage.runs.test")}</Badge> : <span className="text-fg-muted">{t("workflowPage.runs.real")}</span>}</TableCell>
                 <TableCell label={t("runs.list.started")}>

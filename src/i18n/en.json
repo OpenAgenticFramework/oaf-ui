@@ -1695,7 +1695,9 @@
       "open": "Open the conversation"
     },
     "failure": {
-      "at_step": "It failed at step {name}."
+      "at_step": "It failed at step {name}.",
+      "step_failed": "A step of this run failed.",
+      "fix_then_again": "Change what it says, then run it again."
     }
   },
   "operator": {
@@ -2591,6 +2593,7 @@
       "publish_anyway": "Publish anyway",
       "gate_failed": "Last test failed.",
       "gate_none": "No passing test of this version yet.",
+      "gate_testing": "Testing the draft…",
       "gate_hint": "Publishing needs a passing test of what is on screen. Test it, or give a reason to publish anyway.",
       "gate_hint_card": "Publishing needs a passing test of what is on screen. To have the assistant test it first, reject this request and ask it to. Or give a reason to publish anyway.",
       "see_run": "See the test run",

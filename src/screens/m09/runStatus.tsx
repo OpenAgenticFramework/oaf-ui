@@ -7,7 +7,8 @@
  */
 import { CheckCircle2, Clock, Hand, LoaderCircle, OctagonX, TimerOff, XCircle, type LucideIcon } from "lucide-react";
 import type { ApiErrorBody } from "../../api/errors";
-import type { Run, RunStatus } from "../../api/runs";
+import type { Run, RunEvent, RunStatus } from "../../api/runs";
+import { failureCause } from "./failureCause";
 import { StatusBadge, type RunNodeState } from "../../ds/patterns/StatusBadge";
 import { useT } from "../../i18n";
 
@@ -71,8 +72,20 @@ export function RunStatusBadge({ status }: { status: RunStatus }) {
 export function failureOf(run: Run, events: readonly { type: string; payload?: unknown }[] = []): ApiErrorBody | null {
   if (run.status !== "failed" && run.status !== "timed_out") return null;
   const code = run.status_reason ?? run.limit_hit ?? "run.failed";
+  // A step that failed and said why (`failureCause`): the cause leads, under its own title, rather than
+  // "Something went wrong" over it (oaf-ui#142, A3). `step_failed` says only how the run
+  // ended; a reason with words of its own keeps them. A box that stopped (`box_exited`) keeps the
+  // operator's wording: its last log line is not a cause a person acts on.
+  if (run.status === "failed" && GENERIC_REASONS.has(code) && failureCause(events as RunEvent[])?.text) {
+    return { error: { code: STEP_FAILED, message: code, message_key: "runs.failure.step_failed", details: failedDetails(events), request_id: run.id } };
+  }
   return { error: { code, message: code, message_key: `errors.${code}`, details: failedDetails(events), request_id: run.id } };
 }
+
+/** The failure code `failureOf` gives a run whose failed step said why: its words are the cause's. */
+export const STEP_FAILED = "run.step_failed";
+/** `status_reason`s that say how a run ended, not why. */
+const GENERIC_REASONS = new Set(["step_failed", "run.failed"]);
 
 /**
  * The `details` the run's `run.run.failed` event carries, written only when there are any: a run

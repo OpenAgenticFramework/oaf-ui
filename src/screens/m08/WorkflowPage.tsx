@@ -26,6 +26,7 @@ import { CheckCircle2, FilePen, Pause, PencilLine, TriangleAlert } from "lucide-
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { hasUnpublishedChanges } from "../../api/liveVersion";
+import { isRunOver } from "../../api/runs";
 import { useApi, useMe, useMyActions } from "../../api/react";
 import { MOBILE_QUERY } from "../../ds/components/layoutShared";
 import type { RibbonFlag } from "../../ds/components/ribbon";
@@ -162,6 +163,14 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
   // The latest run started from Run, drawn on the canvas while Run is the tab (decision 21).
   const [trace, setTrace] = useState<RunTrace | null>(null);
   const [addTestFrom, setAddTestFrom] = useState<{ runId: string; at: number } | undefined>(undefined);
+  // A test of the draft started from Run and not ended yet: the publish gate says it is testing rather
+  // than "Last test failed" about the one before (oaf-ui#142, A11). Its end changes the workflow's
+  // `last_test`, so the workflow is read again then.
+  const testing = trace !== null && trace.run.test && !isRunOver(trace.run);
+  const testEnded = trace !== null && trace.run.test && isRunOver(trace.run) ? trace.run.id : null;
+  useEffect(() => {
+    if (testEnded !== null) void queryClient.invalidateQueries({ queryKey: workflowKey(workflowId) });
+  }, [testEnded, queryClient, workflowId]);
 
   // Losing the lock with changes the API has not accepted drops them: say so once the view is read-only.
   const isEditing = lock.state.kind === "editing";
@@ -356,7 +365,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
         {published && !unpublished && !dirty && <span className="text-sm text-fg-muted">{t("workflowCanvas.editing_next")}</span>}
         {canEdit && somethingToPublish && (
           <span className="ms-auto">
-            <PublishWithTests workflow={workflow} sync={live.sync} ready problems={live.problems} className="" />
+            <PublishWithTests workflow={workflow} sync={live.sync} ready problems={live.problems} testing={testing} className="" />
           </span>
         )}
       </>

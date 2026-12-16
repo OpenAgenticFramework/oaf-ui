@@ -50,20 +50,21 @@ import { addCatalogue } from "../../i18n/lazy";
 import runPageWords from "../../i18n/lazy/runPage.json";
 import { lazyRoute } from "../../lazyRoute";
 import { Link, navigate } from "../../shell/router";
-import { useAgent } from "../m06/agents";
 import { RUN_INPUT_FIELD } from "../m06/runInput";
 import { ExplainButton, ExplainSidePanel, useExplainSession } from "../m15/ExplainPanel";
 import { AgentTrace } from "./AgentTrace";
 import { answerOf, structuredOf } from "./answer";
 import { CancelRun } from "./CancelRun";
-import { conversationPath, isConversationRun, pendingEventsOf, useConversationOf, useOpenAction } from "./conversationRun";
+import { conversationPath, isConversationRun, pendingEventsOf, useConversationOf, useOpenAction, useWaitOn, WaitAwareBadge } from "./conversationRun";
 import { ranEmpty } from "./emptyOutput";
 import { pullRequestOf } from "./events";
 import { RunNeedsYou } from "./PendingActionInline";
 import { RawTimeline } from "./RawTimeline";
-import { RunAnswerFiles, RunArtifacts } from "./RunArtifacts";
-import { DataNotKept, RunDetails, useStarterLabel, useWorkflowName } from "./RunDetails";
-import { failureOf, RunStatusBadge } from "./runStatus";
+import { RunAnswerFiles, RunArtifacts, useKeptFileCount } from "./RunArtifacts";
+import { DataNotKept, RunDetails, useStarterLabel } from "./RunDetails";
+import { mayOpen, readableName, useReadable } from "./readable";
+import { failureOf, STEP_FAILED } from "./runStatus";
+import { failureCause } from "./failureCause";
 import { relativeTime, runSourceOf } from "./runTitle";
 import { shortDuration } from "./runSteps";
 import { UsageTotals } from "./UsageTotals";
@@ -146,15 +147,17 @@ function useTryAgain(run: Run | undefined) {
   return { busy, error, start };
 }
 
-/** What ran, by name: the agent's or workflow's, or the neutral words for its kind. */
+/**
+ * What ran, by name: the agent's or workflow's from the lists of what the person may read (`readable.ts`,
+ * oaf-ui#142; never a read by id that could be refused), or the neutral words for its kind.
+ */
 function useRanName(run: Run | undefined): string | undefined {
   const t = useT();
+  const listed = readableName(useReadable(), run?.definition ?? { kind: "", id: "" });
   const kind = run?.definition.kind;
-  const agent = useAgent(kind === "agent" ? run!.definition.id : null).data?.name;
-  const workflow = useWorkflowName(kind === "workflow" ? run!.definition.id : null);
   if (!run || !kind) return undefined;
-  if (kind === "agent") return agent ?? t("runs.list.untitled.agent");
-  if (kind === "workflow") return workflow ?? t("runs.list.untitled.workflow");
+  if (kind === "agent") return listed ?? t("runs.list.untitled.agent");
+  if (kind === "workflow") return listed ?? t("runs.list.untitled.workflow");
   return t(`runs.details.kind.${kind}`);
 }
 
@@ -172,7 +175,9 @@ function RunMeta({ run, name }: { run: Run; name: string | undefined }) {
   const { i18n } = useTranslation();
   const starter = useStarterLabel(run);
   const { kind, id, version } = run.definition;
-  const href = kind === "agent" ? `/agents/${encodeURIComponent(id)}` : kind === "workflow" ? `/workflows/${encodeURIComponent(id)}` : null;
+  // A link only to what the person may open: an agent they cannot read would answer its page with a refusal.
+  const open = mayOpen(useReadable(), run.definition) === true;
+  const href = !open ? null : kind === "agent" ? `/agents/${encodeURIComponent(id)}` : kind === "workflow" ? `/workflows/${encodeURIComponent(id)}` : null;
   const full = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "medium" });
   const items: ReactNode[] = [];
   items.push(
@@ -304,10 +309,12 @@ function AnswerSection({ run, events, stopped, pollMs, onShowAllFiles }: { run: 
   const structured = answer === null && !empty ? structuredOf(run, events) : undefined;
   const pullRequest = pullRequestOf(run, events);
   const files = (level: 2 | 3) => run && <RunAnswerFiles runId={run.id} over={isRunOver(run)} status={run.status} pollMs={pollMs} level={level} onShowAll={onShowAllFiles} />;
+  // A run that kept files made something: "ended without an answer" would say otherwise (oaf-ui#142, A10).
+  const keptFiles = useKeptFileCount(run?.id ?? null, run !== undefined && isRunOver(run), pollMs);
   if (answer === null && pullRequest === null && structured === undefined) {
     return (
       <>
-        {!empty && stopped && run?.status === "succeeded" && <p className="text-sm text-fg-muted">{t("runs.run.no_answer")}</p>}
+        {!empty && stopped && run?.status === "succeeded" && keptFiles === 0 && <p className="text-sm text-fg-muted">{t("runs.run.no_answer")}</p>}
         {files(2)}
       </>
     );
@@ -346,12 +353,16 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
   // polling rather than a copy of it, and neither can wait a second a tick.
   const { run, events, error, stopped, retrying } = useLiveRun(runId, { intervalMs: pollMs });
   const failure = run ? failureOf(run, events) : null;
+  const stepCause = failure?.error.code === STEP_FAILED ? (failureCause(events)?.text ?? null) : null;
   const empty = run !== undefined && stopped && ranEmpty(run);
   // A waiting run's open pending action, asked of the service whenever the status changes: it is what
   // tells a conversation between messages from a run waiting on a person (OpenAgenticFramework#594).
   const actionEvents = pendingEventsOf(events);
   const openAction = useOpenAction(runId, run?.status ?? "queued", run?.status === "waiting", actionEvents);
   const idleConversation = run !== undefined && isConversationRun(run) && run.status === "waiting" && openAction === null;
+  // "Needs you" only when a person has something to answer: a workflow waiting for its agent step reads
+  // as working (oaf-ui#142, A2).
+  const waitOn = useWaitOn(run, events);
   const [explain, explainButton] = useExplain(runId);
   const tryAgain = useTryAgain(run);
   const name = useRanName(run);
@@ -405,8 +416,8 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
                 {heading ?? (error ? t("run_page.unread", { id: runId }) : t("run_page.loading"))}
               </h1>
               {run && (
-                <span data-testid="run-status" data-run-status={run.status} data-conversation={idleConversation ? "idle" : undefined} className="flex items-center gap-2">
-                  {idleConversation ? <StatusBadge state="waiting" icon={MessageCircle} label={t("runs.conversation.badge")} /> : <RunStatusBadge status={run.status} />}
+                <span data-testid="run-status" data-run-status={run.status} data-conversation={idleConversation ? "idle" : undefined} data-waiting-on={waitOn === "step" ? "step" : undefined} className="flex items-center gap-2">
+                  <WaitAwareBadge status={run.status} waitOn={idleConversation ? "conversation" : waitOn} />
                   {empty && (
                     <span data-testid="run-empty-output">
                       <StatusBadge state="skipped" icon={CircleSlash} label={t("runs.run.empty_output")} />
@@ -440,6 +451,9 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
         <ApiErrorBanner
           error={failure}
           data-testid="run-failure"
+          // A step that said why: its words are the next thing to read, and what to do is to change
+          // that, not to "tell whoever runs OAF" (oaf-ui#142, A3).
+          nextStep={stepCause ?? undefined}
           actions={run?.status === "failed" && <ExplainButton ref={explainButton} onOpen={explain.open} expanded={explain.openedAt !== null} controls={explain.id} />}
           technical={
             <Suspense fallback={null}>
@@ -447,9 +461,13 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
             </Suspense>
           }
         >
-          <Suspense fallback={null}>
-            <RunFailureCause events={events} part="words" />
-          </Suspense>
+          {stepCause !== null ? (
+            <p data-testid="run-failure-next">{t("runs.failure.fix_then_again")}</p>
+          ) : (
+            <Suspense fallback={null}>
+              <RunFailureCause events={events} part="words" />
+            </Suspense>
+          )}
         </ApiErrorBanner>
       )}
       {run && <WaitingOn run={run} openAction={openAction} seen={actionEvents} />}

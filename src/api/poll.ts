@@ -551,8 +551,10 @@ export function usePolledRun(runId: string, opts: RunReadOptions = {}): PolledRu
         // behind the position held is a row already on screen (the backlog a reconnect replays).
         if (event === null || (held.at !== null && !isAfter(event, held.at))) return;
         accept([event], false);
-        // A state change is the run's to say: read it now rather than at the next net.
-        if (event.type.startsWith("run.run.")) void readStatus();
+        // A state change is the run's to say: read it now rather than at the next net. So is an
+        // answer: the run ends right after it, and the page should not show the answer under
+        // "Working" with Cancel until the next net (oaf-ui#142, A9).
+        if (event.type.startsWith("run.run.") || event.type === "run.output.produced") void readStatus();
       };
       opened.onReset = () => {
         if (cancelled || reader !== opened) return;

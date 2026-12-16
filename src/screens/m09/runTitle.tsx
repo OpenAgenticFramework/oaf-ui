@@ -5,10 +5,10 @@
  * **A run's title** in a list (oaf-ui#108): what ran, how it started, and when, from what the row
  * already has, so a page of runs costs no extra request. "Triage bot · Chat · 5 min ago".
  *
- * - **What ran.** An agent by its name, read once per distinct id and cached (`useAgent`, as the list
- *   did already). A workflow by a name some other read on the page has already cached (the workflow
- *   filter's list, or a run page's own read); nothing is asked for it. A name that cannot be read
- *   says "Agent run" or "Workflow run": a raw id is never the headline, it is the row's second line.
+ * - **What ran.** An agent or a workflow by its name from the lists of what the person may open
+ *   (`readable.ts`, oaf-ui#142), else by a name some other read on the page has already cached; nothing
+ *   is ever read by id, so a run of something the person may not read costs no refused request. A
+ *   name that cannot be known says "Agent run" or "Workflow run": a raw id is never the headline.
  * - **How it started.** `RunSummary` says it: a test of a draft, a step of a workflow run
  *   (`parent_run_id`), a trigger (`trigger_id`), the assistant's Chat; anything else a person started.
  * - **When.** Relative to now ("5 min ago"), in the reader's language.
@@ -18,8 +18,8 @@ import { useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import type { RunSummary } from "../../api/runs";
 import { useT } from "../../i18n";
-import { useAgent } from "../m06/agents";
 import { isConversationRun } from "./conversationRun";
+import { readableName, useReadable } from "./readable";
 
 export type RunSource = "test" | "workflow" | "trigger" | "chat" | "person";
 
@@ -76,10 +76,10 @@ function useCachedWorkflowName(workflowId: string | null): string | undefined {
 export function RunName({ run }: { run: Pick<RunSummary, "definition"> }) {
   const t = useT();
   const { kind, id } = run.definition;
-  const agent = useAgent(kind === "agent" ? id : null);
+  const listed = readableName(useReadable(), run.definition);
   const workflow = useCachedWorkflowName(kind === "workflow" ? id : null);
-  if (kind === "agent") return <span data-testid="run-agent">{agent.data?.name ?? t("runs.list.untitled.agent")}</span>;
-  if (kind === "workflow") return <span data-testid="run-workflow">{workflow ?? t("runs.list.untitled.workflow")}</span>;
+  if (kind === "agent") return <span data-testid="run-agent">{listed ?? t("runs.list.untitled.agent")}</span>;
+  if (kind === "workflow") return <span data-testid="run-workflow">{listed ?? workflow ?? t("runs.list.untitled.workflow")}</span>;
   return <span>{t(`runs.details.kind.${kind}`)}</span>;
 }
 

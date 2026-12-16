@@ -1695,7 +1695,9 @@
       "open": "Abrir la conversación"
     },
     "failure": {
-      "at_step": "Falló en el paso {name}."
+      "at_step": "Falló en el paso {name}.",
+      "step_failed": "Falló un paso de esta ejecución.",
+      "fix_then_again": "Cambia lo que indica y vuelve a ejecutarla."
     }
   },
   "operator": {
@@ -2591,6 +2593,7 @@
       "publish_anyway": "Publicar de todos modos",
       "gate_failed": "La última prueba falló.",
       "gate_none": "Aún no hay una prueba aprobada de esta versión.",
+      "gate_testing": "Probando el borrador…",
       "gate_hint": "Para publicar hace falta una prueba aprobada de lo que ves. Pruébalo, o da un motivo para publicar de todos modos.",
       "gate_hint_card": "Para publicar hace falta una prueba aprobada de lo que ves. Para que el asistente lo pruebe antes, rechaza esta solicitud y pídeselo. O da un motivo para publicar de todos modos.",
       "see_run": "Ver la ejecución de prueba",

@@ -14,7 +14,8 @@ import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import RunPage from "./RunPage";
 import RunsList from "./RunsList";
-import { conversationPath } from "./conversationRun";
+import { conversationPath, waitHintOf } from "./conversationRun";
+import { e1Script, plantE1Run } from "../../api/fake.workflowRuns";
 
 const POLL = 5;
 
@@ -138,9 +139,9 @@ test("the runs list labels idle assistant conversations as conversations, and ke
   // An assistant run with an open card, and an agent run waiting on an approval, both wait on a person.
   await waitFor(() => expect(fake.requestsTo("/v1/pending-actions", "GET").some((r) => r.query.get("run_id") === asking.runId)).toBe(true));
   expect(within(row(asking.runId)).getByText("Needs you")).toBeVisible();
+  // Every waiting run is asked (oaf-ui#142, A2): "Needs you" only with a request open for a person.
+  await waitFor(() => expect(fake.requestsTo("/v1/pending-actions", "GET").some((r) => r.query.get("run_id") === waiting.runId)).toBe(true));
   expect(within(row(waiting.runId)).getByText("Needs you")).toBeVisible();
-  // The agent run is not asked about: only a waiting assistant run needs the answer.
-  expect(fake.requestsTo("/v1/pending-actions", "GET").some((r) => r.query.get("run_id") === waiting.runId)).toBe(false);
 
   await userEvent.setup().click(row(idle.runId).querySelector<HTMLElement>(`a[href="/runs/${idle.runId}"]`)!);
   expect(window.location.pathname).toBe(`/runs/${idle.runId}`);
@@ -154,4 +155,33 @@ test("each conversation mode leads to where it is carried on", () => {
   expect(conversationPath({ id: "asc_1", mode: "onboarding" })).toBe("/");
   expect(conversationPath({ id: "asc_1", mode: "explain" })).toBeNull();
   expect(conversationPath({ id: "a/b", mode: "build_agent" })).toBe("/agents/build/a%2Fb");
+});
+
+test("a workflow run waiting for its step reads Working, and Needs you only with a request open for a person (oaf-ui#142, A2)", async () => {
+  const fake = new FakeApi();
+  const { workflowId } = plantE1Run(fake, { until: "waiting", advance: true });
+  const step = fake.plantWorkflowRun({
+    workflowId,
+    version: 1,
+    script: [...e1Script("pact_none").slice(0, 4), { status: "waiting", events: [{ type: "run.run.waiting", payload: { wait_kind: "child" } }] }],
+    advance: true,
+  });
+  await renderSignedIn(fake, () => <RunsList />);
+  await waitFor(() => expect(rows()).toHaveLength(2));
+  const row = (id: string) => rows().find((r) => r.getAttribute("data-run-id") === id)!;
+  await waitFor(() => expect(row(step).querySelector("[data-waiting-on]")).toHaveAttribute("data-waiting-on", "step"));
+  expect(within(row(step)).getByText("Working")).toBeVisible();
+  expect(within(row(step)).queryByText("Needs you")).toBeNull();
+  // Its waiting steps' runs were asked too: an approval a step asks for belongs to the step's run.
+  expect(fake.requestsTo("/v1/runs", "GET").some((r) => r.query.get("parent_run_id") === step && r.query.get("status") === "waiting")).toBe(true);
+  // The E1 run at its approval keeps "Needs you".
+  const other = rows().find((r) => r.getAttribute("data-run-id") !== step)!;
+  await waitFor(() => expect(within(other).getByText("Needs you")).toBeVisible());
+});
+
+test("the wait hint reads the run's own waiting event", () => {
+  expect(waitHintOf([{ type: "run.run.waiting", payload: { wait_kind: "child" } }])).toBe("step");
+  expect(waitHintOf([{ type: "run.run.waiting", payload: { wait_kind: "pending_action", pending_action_id: "pact_1" } }])).toBe("person");
+  expect(waitHintOf([{ type: "run.run.waiting", payload: { pending_action_id: "pact_1" } }])).toBe("person");
+  expect(waitHintOf([{ type: "run.run.started", payload: {} }])).toBeUndefined();
 });

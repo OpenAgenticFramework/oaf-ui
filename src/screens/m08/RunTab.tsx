@@ -47,6 +47,7 @@ import { entryTrigger, parseObject, startMode, type StartMode } from "./runNowMo
 import type { DraftSync } from "./samples";
 import { SELECT_CLASS } from "./selectClass";
 import { workflowTriggersQuery } from "./WorkflowWebhook";
+import { UnpublishedAgents } from "./UnpublishedAgents";
 import { WorkflowRefusal } from "./WorkflowRefusal";
 import { WORKFLOW_EDIT, type Workflow } from "./workflows";
 
@@ -60,6 +61,42 @@ interface Started {
   nodeId: string | null;
   input: Record<string, unknown> | undefined;
   at: number;
+  /** Read back from the tab's storage after a reload: its input is the run's own, once read. */
+  restored?: boolean;
+}
+
+/**
+ * The runs started here are kept for the tab (`sessionStorage`, per workflow), so a reload right after a
+ * start does not say "No runs from here yet" while the run goes on (oaf-ui#142, A12). Only what finds
+ * the run again is kept (its id, target, start and when); **never its input**, which the run itself
+ * gives back once read. The newest `KEPT_RUNS`.
+ */
+export const KEPT_RUNS = 10;
+const keptKey = (workflowId: string) => `oaf.workflow-run-tab.${workflowId}`;
+
+type Kept = Pick<Started, "key" | "runId" | "target" | "nodeId" | "at">;
+
+export function readKept(workflowId: string): Started[] {
+  try {
+    const raw = sessionStorage.getItem(keptKey(workflowId));
+    const list: unknown = raw === null ? [] : JSON.parse(raw);
+    if (!Array.isArray(list)) return [];
+    return list
+      .filter((k): k is Kept => typeof k?.key === "string" && typeof k?.runId === "string" && (k?.target === "published" || k?.target === "draft") && typeof k?.at === "number")
+      .slice(-KEPT_RUNS)
+      .map((k) => ({ key: k.key, runId: k.runId, target: k.target, nodeId: typeof k.nodeId === "string" ? k.nodeId : null, at: k.at, input: undefined, restored: true }));
+  } catch {
+    return [];
+  }
+}
+
+function writeKept(workflowId: string, runs: readonly Started[]): void {
+  try {
+    const kept: Kept[] = runs.slice(-KEPT_RUNS).map(({ key, runId, target, nodeId, at }) => ({ key, runId, target, nodeId, at }));
+    sessionStorage.setItem(keptKey(workflowId), JSON.stringify(kept));
+  } catch {
+    // Storage refused (full, or off): the tab simply forgets on reload, as before.
+  }
 }
 
 /** The latest run started here, for the canvas. */
@@ -202,8 +239,12 @@ export function RunTab(props: RunTabProps) {
   }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
-  const [runs, setRuns] = useState<Started[]>([]);
-  const [folded, setFolded] = useState(false);
+  const [runs, setRuns] = useState<Started[]>(() => readKept(workflow.id));
+  const [folded, setFolded] = useState(() => runs.length > 0);
+  useEffect(() => writeKept(workflow.id, runs), [workflow.id, runs]);
+  // A restored run's input, as the run gives it back (its bubble, and Run again).
+  const [inputs, setInputs] = useState<Record<string, Record<string, unknown> | undefined>>({});
+  const inputOf = (s: Started) => (s.restored ? inputs[s.runId] : s.input);
   const attempt = useRef<{ body: string; key: string } | null>(null);
   const keyFor = (body: unknown) => {
     const text = JSON.stringify(body ?? null);
@@ -286,7 +327,8 @@ export function RunTab(props: RunTabProps) {
   const last = runs.at(-1);
   const again = (s: Started) => {
     const n = s.target === "published" ? (triggersOf(liveGraph).find((x) => x.id === s.nodeId) ?? entry) : entry;
-    void startNow({ target: s.target, node: n, input: s.input, given: s.input !== undefined });
+    const input = inputOf(s);
+    void startNow({ target: s.target, node: n, input, given: input !== undefined });
   };
 
   // The newest card's run is what the canvas shows.
@@ -298,6 +340,8 @@ export function RunTab(props: RunTabProps) {
   const progress = useCallback(
     (runId: string, run: Run, events: readonly RunEvent[]) => {
       if (runId === lastIdRef.current) onTrace({ run, events });
+      const given = run.input ?? undefined;
+      setInputs((now) => (runId in now ? now : { ...now, [runId]: given }));
     },
     [onTrace],
   );
@@ -315,6 +359,8 @@ export function RunTab(props: RunTabProps) {
     <div className="oaf-wf-run" data-testid="workflow-run-tab">
       <div className="oaf-wf-run__head">
         {props.top}
+        {/* A step's agent never published: said before the run that would fail on it (oaf-ui#142, A3). */}
+        {target === "draft" && <UnpublishedAgents graph={graph} />}
         {targets.length > 1 && target && (
           <Segmented
             label={t("workflowCanvas.run.target_group")}
@@ -337,7 +383,7 @@ export function RunTab(props: RunTabProps) {
         {runs.map((s) => (
           <div key={s.key} className="grid gap-2">
             <div className="grid justify-items-end gap-1">
-              <p className="max-w-[85%] rounded-lg bg-surface-muted px-3 py-2 text-sm text-fg wrap-anywhere">{inputLine(t, s.input)}</p>
+              <p className="max-w-[85%] rounded-lg bg-surface-muted px-3 py-2 text-sm text-fg wrap-anywhere">{inputLine(t, inputOf(s))}</p>
               <p className="text-xs text-fg-muted">{t("workflowCanvas.run.you_started", { target: targetLabel(s.target), time: date.format(s.at) })}</p>
             </div>
             <RunCard
@@ -371,7 +417,7 @@ export function RunTab(props: RunTabProps) {
             {folded && last ? (
               <p className="text-sm text-fg-muted wrap-anywhere">
                 <span className="font-medium text-fg">{t("workflowCanvas.run.next_run")}</span> {node ? `${kindName(node)} · ` : ""}
-                {inputLine(t, last.input)}
+                {inputLine(t, inputOf(last))}
               </p>
             ) : (
               <>

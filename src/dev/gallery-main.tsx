@@ -15,7 +15,7 @@ import { Gallery } from "./Gallery";
 import { TechnicalLevelProvider } from "../screens/m15/TechnicalLevelProvider";
 import { LayoutDemo } from "./LayoutDemo";
 import type { WorkflowGraph } from "../ds/canvas/graph";
-import { plantE1Run } from "../api/fake.workflowRuns";
+import { e1Script, plantE1Run } from "../api/fake.workflowRuns";
 import { plantLeadRouting } from "../api/fake.workflowSamples";
 import { SAMPLE_ANSWER } from "./sampleAnswer";
 
@@ -137,6 +137,11 @@ if (params.has("chat_agent")) {
   fake.draftAgent("Draft helper");
   fake.plantRun({ agentId: agent.id });
   fake.threadAnswer = (question, history) => `Re: ${question} (${history.length} earlier turns)`;
+}
+// `?unreadable_run` (oaf-ui#142, A8): a run of somebody else's agent, which this person's `listAgents`
+// does not answer and whose `getAgent` is refused, as a Builder sees another member's runs.
+if (params.has("unreadable_run")) {
+  fake.plantRun({ agentId: "agt_somebody_elses" });
 }
 // `?chat_tools` (OpenAgenticFramework#608, with `?chat_agent`): a question naming an org makes the
 // run read four web pages before it answers, and the answer is JSON, as the tester's star checker did.
@@ -330,7 +335,16 @@ if (params.has("workflow_run")) {
   const past = plantE1Run(fake, { advance: true, workflowId: live.workflowId });
   const summary = plantE1Run(fake, { advance: true, summaryOnly: true, workflowId: live.workflowId });
   const waiting = plantE1Run(fake, { until: "waiting", advance: true, workflowId: live.workflowId });
+  // `stepWait` (oaf-ui#142, A2): waiting while its agent step's run works (`wait_kind: "child"`), with
+  // nothing open for a person.
+  const stepWait = fake.plantWorkflowRun({
+    workflowId: live.workflowId,
+    version: 1,
+    script: [...e1Script("pact_none").slice(0, 4), { status: "waiting", events: [{ type: "run.run.waiting", payload: { wait_kind: "child" } }] }],
+    advance: true,
+  });
   (window as unknown as { __oafWorkflowRuns: Record<string, string> }).__oafWorkflowRuns = {
+    stepWait,
     live: live.runId,
     past: past.runId,
     summary: summary.runId,
@@ -353,6 +367,18 @@ if (params.has("mapping")) {
     tests: fake.workflowSamples.tests,
     override: fake.workflowSamples.lastOverride,
     graph: fake.workflows.row(planted.leads)!.graph,
+  });
+}
+// `?unpublished_agent` (oaf-ui#142, A3): the draft workflow "Website to CSV", whose `read` step calls the
+// agent "Page reader", never published.
+if (params.has("unpublished_agent")) {
+  const reader = fake.draftAgent("Page reader");
+  fake.workflows.draft("Website to CSV", {
+    nodes: [
+      { id: "start", kind: { slug: "trigger.manual", version: 1 }, settings: {}, position: { x: 0, y: 0 }, mode: "all_items" },
+      { id: "read", kind: { slug: "agent.published", version: 1 }, settings: { agent_id: reader.id }, position: { x: 300, y: 0 }, mode: "per_item" },
+    ],
+    edges: [{ from_node: "start", from_port: "main", to_node: "read", to_port: "main" }],
   });
 }
 // ---- the agent run view (oaf-ui#16) -----------------------------------------------------------

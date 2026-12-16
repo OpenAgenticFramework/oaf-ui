@@ -31,7 +31,7 @@ async function pickWhatRan(user: ReturnType<typeof userEvent.setup>, option: str
   await user.click(await screen.findByRole("option", { name: option }));
 }
 
-test("test_runs_list_shows_status_agent_and_start_resolving_each_agent_once", async () => {
+test("test_runs_list_shows_status_agent_and_start_naming_agents_from_the_list_never_by_id", async () => {
   const fake = new FakeApi();
   const support = fake.publishAgent({ name: "Support bot" });
   const billing = fake.publishAgent({ name: "Billing helper" });
@@ -42,11 +42,11 @@ test("test_runs_list_shows_status_agent_and_start_resolving_each_agent_once", as
   await renderSignedIn(fake, () => <RunsList />);
 
   await waitFor(() => expect(rows()).toHaveLength(4));
-  // Newest first, and each agent by its name once `getAgent` has answered.
+  // Newest first, and each agent by its name from the list of agents the person may read.
   await waitFor(() => expect(screen.getAllByTestId("run-agent").map((c) => c.textContent)).toEqual(["Support bot", "Support bot", "Billing helper", "Support bot"]));
-  // One read per distinct agent, however many runs name it (StrictMode mounts twice; the cache holds).
-  expect(fake.requestsTo(`/v1/agents/${support.id}`, "GET")).toHaveLength(1);
-  expect(fake.requestsTo(`/v1/agents/${billing.id}`, "GET")).toHaveLength(1);
+  // No agent is read by id (oaf-ui#142): one that may not be read would answer 403.
+  expect(fake.requestsTo(`/v1/agents/${support.id}`, "GET")).toHaveLength(0);
+  expect(fake.requestsTo(`/v1/agents/${billing.id}`, "GET")).toHaveLength(0);
 
   const last = rows()[3];
   expect(runLinkIn(last, first)).toBeVisible();
@@ -238,7 +238,8 @@ test("a_name_that_cannot_be_read_says_agent_run_or_workflow_run_never_the_id", a
   const { runId: flowRun } = plantE1Run(fake);
   const refused = (code: string, status: number) => async () =>
     new Response(JSON.stringify({ error: { code, message: "no", message_key: `errors.${code}`, details: {}, request_id: "r" } }), { status });
-  fake.on("GET", `/v1/agents/${agent.id}`, refused("agent.not_found", 404), 10);
+  // The lists of what the person may read cannot be had: nothing is hidden on a guess, nothing is
+  // read by id instead, and the rows say what kind of run they are.
   fake.on("GET", "/v1/workflows", refused("auth.forbidden", 403), 10);
   await renderSignedIn(fake, () => <RunsList />);
   await waitFor(() => expect(rows()).toHaveLength(2));
@@ -247,6 +248,25 @@ test("a_name_that_cannot_be_read_says_agent_run_or_workflow_run_never_the_id", a
   await waitFor(() => expect(within(row(runId)).getByTestId("run-agent")).toHaveTextContent("Agent run"));
   expect(within(row(flowRun)).getByTestId("run-workflow")).toHaveTextContent("Workflow run");
   expect(within(row(runId)).getByTestId("run-title")).not.toHaveTextContent(runId);
+  expect(fake.requestsTo(`/v1/agents/${agent.id}`, "GET")).toHaveLength(0);
+  // A refusal is asked once, not once per row (StrictMode mounts twice).
+  expect(fake.requests.filter((r) => r.path === "/v1/workflows" && r.query.get("limit") === "200").length).toBeLessThanOrEqual(2);
+});
+
+test("runs_list_shows_only_runs_the_person_may_open_and_reads_no_agent_by_id", async () => {
+  // oaf-ui#142 (A8): a Builder sees other members' runs of agents they may not read. `listAgents`
+  // answers only what they may read, so those runs are left out without asking for each agent.
+  const fake = new FakeApi();
+  const mine = fake.publishAgent({ name: "My bot" });
+  const kept = fake.plantRun({ agentId: mine.id });
+  // Somebody else's agent, which this person's `listAgents` does not answer.
+  const hidden = fake.plantRun({ agentId: "agt_somebody_elses" });
+  await renderSignedIn(fake, () => <RunsList />);
+  await waitFor(() => expect(rows()).toHaveLength(1));
+  expect(rows()[0].getAttribute("data-run-id")).toBe(kept);
+  expect(document.querySelector(`[data-run-id="${hidden}"]`)).toBeNull();
+  expect(within(rows()[0]).getByTestId("run-agent")).toHaveTextContent("My bot");
+  expect(fake.requests.filter((r) => r.method === "GET" && /^\/v1\/agents\/[^/]+$/.test(r.path))).toHaveLength(0);
 });
 
 test("runs_list_filters_by_agent", async () => {

@@ -39,10 +39,11 @@ import { Link } from "../../shell/router";
 import { answerOf, structuredOf } from "./answer";
 import { closedToolStarts, toolRowOf } from "./events";
 import { formatDuration } from "./RunDetails";
-import { failureOf, RunStatusBadge } from "./runStatus";
+import { failureOf, STEP_FAILED } from "./runStatus";
+import { failureCause } from "./failureCause";
 import { addCatalogue } from "../../i18n/lazy";
 import liveRunWords from "../../i18n/lazy/liveRun.json";
-import { pendingEventsOf } from "./conversationRun";
+import { pendingEventsOf, useWaitOn, WaitAwareBadge, type WaitOn } from "./conversationRun";
 import { RunNeedsYou } from "./PendingActionInline";
 
 addCatalogue(liveRunWords);
@@ -156,11 +157,14 @@ function currentActivity(events: readonly RunEvent[]): { kind: "tool"; tool: str
 }
 
 /** The line under a run's status (proposal section 2, supporting text). */
-export function RunActivity({ run, events }: { run: Run; events: readonly RunEvent[] }) {
+export function RunActivity({ run, events, waitOn }: { run: Run; events: readonly RunEvent[]; waitOn?: WaitOn }) {
   const t = useT();
   const { i18n } = useTranslation();
   let text: string;
-  if (run.status === "running") {
+  if (run.status === "waiting" && waitOn === "step") {
+    // Waiting for one of its steps, not for a person (oaf-ui#142, A2).
+    text = t("runs.live.supporting.waiting_step");
+  } else if (run.status === "running") {
     const now = currentActivity(events);
     text = now?.kind === "tool" ? t("runs.live.using_tool", { tool: now.tool }) : now?.kind === "thinking" ? t("runs.live.thinking") : t("runs.live.supporting.running");
   } else if (run.status === "succeeded") {
@@ -203,10 +207,11 @@ export function RunAnswer({ run, events, focusOnArrival = false }: { run: Run; e
  * What a screen reader hears about a run: each status it reaches, once, then "Answer ready".
  * Events in between are not announced (section 4.2: state changes only).
  */
-function RunAnnouncer({ run, answered }: { run: Run | undefined; answered: boolean }) {
+function RunAnnouncer({ run, answered, waitOn }: { run: Run | undefined; answered: boolean; waitOn: WaitOn | undefined }) {
   const t = useT();
   if (!run) return null;
-  const text = answered && run.status === "succeeded" ? t("runs.live.answer_ready") : t("runs.live.status_now", { status: t(`runs.status.${run.status}`) });
+  const status = run.status === "waiting" && waitOn === "step" ? "running" : run.status;
+  const text = answered && run.status === "succeeded" ? t("runs.live.answer_ready") : t("runs.live.status_now", { status: t(`runs.status.${status}`) });
   return <Announce text={text} />;
 }
 
@@ -238,8 +243,12 @@ export function LiveRunCard({
   const { run, events, error, stopped, retrying } = useLiveRun(runId, { intervalMs: pollMs });
   const over = run !== undefined && isRunOver(run);
   // A run that waits on a person says since when, not a clock that counts hours (oaf-ui#108).
-  const waitingSince = run?.status === "waiting" ? waitingSinceOf(events) : null;
-  const startedAt = run?.started_at && !over && run.status !== "waiting" ? Date.parse(run.started_at) : null;
+  // "Needs you" only when a person has something to answer (oaf-ui#142, A2); a run waiting for a step
+  // keeps its clock, as any working run does.
+  const waitOn = useWaitOn(run, events);
+  const waitingOnStep = run?.status === "waiting" && waitOn === "step";
+  const waitingSince = run?.status === "waiting" && !waitingOnStep ? waitingSinceOf(events) : null;
+  const startedAt = run?.started_at && !over && (run.status !== "waiting" || waitingOnStep) ? Date.parse(run.started_at) : null;
   const seconds = useElapsed(startedAt !== null && !Number.isNaN(startedAt) ? startedAt : null);
   const failure = run ? failureOf(run, events) : null;
   const answered = run !== undefined && answerOf(run, events) !== null;
@@ -257,8 +266,8 @@ export function LiveRunCard({
   return (
     <div data-testid="live-run" data-run-id={runId} aria-busy={!over} className="grid gap-2 rounded-lg border border-border bg-surface p-3">
       <div className="flex flex-wrap items-center gap-2">
-        {run ? <RunStatusBadge status={run.status} /> : <StatusBadge state="running" icon={LoaderCircle} label={t("runs.live.starting")} />}
-        {run && <RunActivity run={run} events={events} />}
+        {run ? <WaitAwareBadge status={run.status} waitOn={waitOn} /> : <StatusBadge state="running" icon={LoaderCircle} label={t("runs.live.starting")} />}
+        {run && <RunActivity run={run} events={events} waitOn={waitOn} />}
         {startedAt !== null && <span className="font-mono text-xs text-fg-muted tabular-nums">{t("runs.live.elapsed", { seconds })}</span>}
         {waitingSince !== null && <WaitingSince at={waitingSince} />}
         <Link href={`/runs/${encodeURIComponent(runId)}`} className="ml-auto text-sm font-medium text-accent underline-offset-4 hover:underline">
@@ -268,11 +277,17 @@ export function LiveRunCard({
       {retrying && <p className="text-sm text-fg-muted">{t("runs.run.reconnecting")}</p>}
       {error && <ApiErrorMessage error={error} />}
       {failure && <ApiErrorMessage error={failure} />}
+      {/* A step that said why: the cause, right under "A step of this run failed." (oaf-ui#142, A3). */}
+      {failure?.error.code === STEP_FAILED && (
+        <p data-testid="run-failure-cause" className="text-sm text-fg wrap-anywhere whitespace-pre-wrap">
+          {failureCause(events)?.text}
+        </p>
+      )}
       {run && steps?.(run, events)}
       <NeedsYouInCard run={run} events={events} />
       {run && <RunAnswer run={run} events={events} />}
       {actions}
-      <RunAnnouncer run={run} answered={answered} />
+      <RunAnnouncer run={run} answered={answered} waitOn={waitOn} />
     </div>
   );
 }
