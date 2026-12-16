@@ -2,7 +2,7 @@
   "en": {
     "agents": {
       "publish_step": {
-        "title": "Publish {name}?",
+        "title": "Publish {name}",
         "first": "This makes version 1. It starts answering conversations, its triggers and the API.",
         "next": "This makes a new version. Published v{version} keeps serving until you confirm.",
         "changes": "Changes since Published v{version}",
@@ -21,7 +21,7 @@
   "es": {
     "agents": {
       "publish_step": {
-        "title": "¿Publicar {name}?",
+        "title": "Publicar {name}",
         "first": "Esto crea la versión 1. Empieza a responder conversaciones, sus disparadores y la API.",
         "next": "Esto crea una versión nueva. Publicado v{version} sigue en servicio hasta que confirmes.",
         "changes": "Cambios desde Publicado v{version}",

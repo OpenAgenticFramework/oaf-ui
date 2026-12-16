@@ -36,7 +36,7 @@ test("publish on the agent page opens one step with the changes since the live v
   const user = userEvent.setup();
 
   await user.click(await screen.findByRole("button", { name: "Publish" }));
-  const step = await screen.findByRole("dialog", { name: "Publish Triage bot?" });
+  const step = await screen.findByRole("dialog", { name: "Publish Triage bot" });
   expect(within(step).getByText("This makes a new version. Published v1 keeps serving until you confirm.")).toBeVisible();
   const changes = await within(step).findByTestId("publish-changes");
   expect(within(changes).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Instructions", "Tools"]);
@@ -54,7 +54,7 @@ test("publish on the agent page opens one step with the changes since the live v
 
   // Confirmed once: one publish, no second dialog.
   await user.click(screen.getByRole("button", { name: "Publish" }));
-  const again = await screen.findByRole("dialog", { name: "Publish Triage bot?" });
+  const again = await screen.findByRole("dialog", { name: "Publish Triage bot" });
   await user.click(within(again).getByRole("button", { name: "Publish" }));
   await waitFor(() => expect(agent.current_version).toBe(2));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -74,7 +74,7 @@ test("the first publish says it makes version 1 and lists no changes, and a tool
   const user = userEvent.setup();
 
   await user.click(await screen.findByRole("button", { name: "Publish" }));
-  const step = await screen.findByRole("dialog", { name: "Publish Invoice reader?" });
+  const step = await screen.findByRole("dialog", { name: "Publish Invoice reader" });
   expect(within(step).getByText("This makes version 1. It starts answering conversations, its triggers and the API.")).toBeVisible();
   expect(within(step).queryByTestId("publish-changes")).toBeNull();
   const rows = within(within(step).getByTestId("publish-tools")).getAllByRole("listitem");
@@ -92,7 +92,7 @@ test("a draft changed by someone else while the step is open is not published un
   const user = userEvent.setup();
 
   await user.click(await screen.findByRole("button", { name: "Publish" }));
-  const step = await screen.findByRole("dialog", { name: "Publish Triage bot?" });
+  const step = await screen.findByRole("dialog", { name: "Publish Triage bot" });
   await within(step).findByTestId("publish-changes");
   // Somebody else saves a new limit meanwhile.
   agent.max_steps = 12;
