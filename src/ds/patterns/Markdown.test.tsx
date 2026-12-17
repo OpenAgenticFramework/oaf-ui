@@ -4,7 +4,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { Markdown } from "./Markdown";
-import { parseBlocks } from "./MarkdownBody";
+import { inline, parseBlocks } from "./MarkdownBody";
 
 /** Renders `source` and waits for the lazily loaded renderer to replace the plain-text fallback. */
 async function renderMarkdown(source: string, headingFrom?: 2 | 3 | 4) {
@@ -119,4 +119,17 @@ test("a list keeps its markers and an item's inline pieces stay on one line", as
   for (const li of items) expect(li.className).not.toMatch(/\bgrid\b/);
   expect(items[0].children).toHaveLength(1);
   expect(items[0].firstElementChild?.tagName).toBe("SPAN");
+});
+
+test("inline text full of markers that never close is read in one pass, not one pass per marker", () => {
+  const N = 50_000;
+  const inputs = ["_a".repeat(N / 2), "[".repeat(N), "[a](".repeat(N / 4), "[a](<".repeat(N / 5), "`a``".repeat(N / 4), "~~a".repeat(N / 3), "a" + " ".repeat(N) + "b", "*_~[`".repeat(N / 5)];
+  for (const text of inputs) {
+    const started = performance.now();
+    const nodes = inline(text);
+    const took = performance.now() - started;
+    expect(nodes.length).toBeGreaterThan(0);
+    // Linear work is a few milliseconds here; the regex it replaced took minutes on the first input.
+    expect(took, JSON.stringify(text.slice(0, 12))).toBeLessThan(1000);
+  }
 });
