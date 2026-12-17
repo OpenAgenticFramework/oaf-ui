@@ -124,7 +124,7 @@ test("Back to the current version, and the Viewing button, draw the current grap
   // The row's own button toggles it as well.
   await user.click(screen.getByRole("button", { name: "View version 1" }));
   await screen.findByTestId("version-banner", {}, SLOW);
-  await user.click(screen.getByRole("button", { name: "View version 1", pressed: true }));
+  await user.click(screen.getByRole("button", { name: /^Viewing version 1/ }));
   await waitFor(() => expect(screen.queryByTestId("version-banner")).toBeNull());
 });
 
@@ -208,9 +208,7 @@ test("the row's button says it is pressed while its version is open", async () =
   await openTab(user, "Versions");
   expect(await screen.findByRole("button", { name: "View version 1" }, SLOW)).toHaveAttribute("aria-pressed", "false");
   await user.click(screen.getByRole("button", { name: "View version 1" }));
-  // A toggle keeps its name; pressed says it is open (the visible word says "Viewing").
-  const pressed = await screen.findByRole("button", { name: "View version 1", pressed: true }, SLOW);
-  expect(pressed).toHaveTextContent("Viewing");
+  expect(await screen.findByRole("button", { name: "Viewing version 1" }, SLOW)).toHaveAttribute("aria-pressed", "true");
 });
 
 test("while an older version is read the head says so, with a way back, and offers nothing for the draft", async () => {

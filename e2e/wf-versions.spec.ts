@@ -84,7 +84,7 @@ test("by keyboard alone: View opens the version, Back closes it and focus return
   await expect(page.getByRole("heading", { level: 1, name: "Support intake" })).toBeVisible({ timeout: FIRST_PAINT_MS });
   await page.getByRole("tab", { name: "Versions" }).focus();
   await page.keyboard.press("Enter");
-  const view = page.getByRole("button", { name: "View version 1" });
+  const view = page.getByTestId("version-view-1");
   await view.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("version-banner")).toBeVisible({ timeout: FIRST_PAINT_MS });

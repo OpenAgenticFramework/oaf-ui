@@ -127,8 +127,7 @@ export function WorkflowVersions({
         <Button
           size="sm"
           variant="secondary"
-          // One name, pressed or not (a toggle keeps its name): "View version N", pressed while it is read.
-          aria-label={t("versions.view_label", { version })}
+          aria-label={t(viewing === version ? "versions.viewing_label" : "versions.view_label", { version })}
           aria-pressed={viewing === version}
           onClick={() => onView(viewing === version ? null : version)}
           data-testid={`version-view-${version}`}
