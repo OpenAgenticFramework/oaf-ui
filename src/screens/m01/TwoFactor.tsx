@@ -6,7 +6,8 @@
  *
  * Enrolment is the wizard's own `TwoFactorStep` (`startTwoFactorEnrollment` then
  * `confirmTwoFactorEnrollment`), with its "this step cannot be skipped" line replaced: that sentence
- * is about the installation operator, and here enrolment is usually a choice.
+ * is about the installation operator, and here enrolment is usually a choice. It begins when the
+ * person presses **Set up**, not when the page opens (see `Add`).
  *
  * **Removal says why before it refuses.** `removeTwoFactor` is answered
  * `auth.two_factor_required_for_role` while something requires the enrolment — the workspace's own
@@ -71,9 +72,23 @@ export default function TwoFactor() {
   );
 }
 
+/**
+ * **Visiting this page starts nothing.** `startTwoFactorEnrollment` hands out a secret and the
+ * service keeps one pending secret per person, so every start replaces the one before it: a page
+ * that started on arrival made a new enrolment for every visit, and invalidated the secret in the
+ * authenticator of somebody who had only come back to look. The contract has no call to read or
+ * cancel a pending enrolment, so the only way to not create one is not to ask. The page therefore
+ * states where things stand, and `TwoFactorStep` (which starts on mount) is not drawn until the
+ * button is pressed.
+ *
+ * Pressing it again after leaving is answered from the session holder, which keeps the secret in
+ * memory for a few minutes and shares it between tabs, so the same secret comes back rather than a
+ * new one. After a reload that memory is gone and the press starts a new one, replacing the old.
+ */
 function Add({ onAdded }: { onAdded(): void }) {
   const t = useT();
   const queryClient = useQueryClient();
+  const [starting, setStarting] = useState(false);
   const enrolled = () => {
     // The profile is what every other screen reads `two_factor_enrolled` from, so it says so in the
     // same step as this screen does rather than one read later.
@@ -87,7 +102,13 @@ function Add({ onAdded }: { onAdded(): void }) {
         {t("two_factor.add")}
       </h2>
       <p className="text-sm text-fg-muted">{t("two_factor.add_body")}</p>
-      <TwoFactorStep onEnrolled={enrolled} note={<p className="text-sm text-fg-muted">{t("two_factor.required.other_sessions")}</p>} />
+      {starting ? (
+        <TwoFactorStep onEnrolled={enrolled} note={<p className="text-sm text-fg-muted">{t("two_factor.required.other_sessions")}</p>} />
+      ) : (
+        <Button type="button" className="w-fit" onClick={() => setStarting(true)}>
+          {t("two_factor.set_up")}
+        </Button>
+      )}
     </section>
   );
 }

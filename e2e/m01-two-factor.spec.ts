@@ -23,6 +23,9 @@ test("a person sets two-factor up from their account and the page says it is on"
   await screen(page, "/account/two-factor", "&not_enrolled");
 
   await expect(page.getByText("Two-factor verification is off for your account.")).toBeVisible();
+  // Visiting starts nothing: the secret appears only once the person asks for it.
+  await expect(page.getByRole("img", { name: "QR code for your authenticator app" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Set up" }).click();
   // The QR code and the typed key both: a picture of squares is no use on a screen reader.
   await expect(page.getByRole("img", { name: "QR code for your authenticator app" })).toBeVisible();
   await expect(page.getByText("JBSWY3DPEHPK3PXP")).toBeVisible();
@@ -99,8 +102,13 @@ for (const theme of ["light", "dark"] as const) {
     test.setTimeout(AXE_SWEEP_BUDGET_MS);
 
     await screen(page, "/account/two-factor", `&theme=${theme}&not_enrolled`);
-    await expect(page.getByRole("img", { name: "QR code for your authenticator app" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Set up" })).toBeVisible();
     await inTheme(page, theme);
+    await settled(page);
+    expect(await axe(page), `${theme} /account/two-factor (before Set up)`).toEqual([]);
+
+    await page.getByRole("button", { name: "Set up" }).click();
+    await expect(page.getByRole("img", { name: "QR code for your authenticator app" })).toBeVisible();
     await settled(page);
     expect(await axe(page), `${theme} /account/two-factor (enrolling)`).toEqual([]);
 

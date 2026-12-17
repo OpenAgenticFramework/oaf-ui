@@ -171,7 +171,9 @@ test("a refused switch leaves the person in the workspace they are in, and says 
   // The notice takes clicks once the menu has closed and its own area has drawn, a moment later.
   await waitFor(() => user.click(link), { timeout: 5_000 });
   expect(window.location.pathname).toBe("/account/two-factor");
-  // The screen loads with its address, so a busy machine gets longer than the default second.
+  // The screen loads with its address, so a busy machine gets longer than the default second. It
+  // starts nothing on arrival: the secret is there once the person has pressed Set up.
+  await user.click(await screen.findByRole("button", { name: "Set up" }, { timeout: 8_000 }));
   await screen.findByText("JBSWY3DPEHPK3PXP", undefined, { timeout: 8_000 });
 }, 15_000);
 
