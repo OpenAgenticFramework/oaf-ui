@@ -455,7 +455,7 @@ function BuildHero({
   const agentBody = useId();
   const workflowBody = useId();
   return (
-    <section aria-labelledby="build-choice-title" className="mx-auto grid w-full max-w-4xl gap-10 py-6">
+    <section aria-labelledby="build-choice-title" className="mx-auto grid w-full max-w-4xl gap-stack-xl py-stack-lg">
       <div className="flex flex-col items-center gap-6 text-center sm:flex-row sm:justify-center sm:text-left">
         <div aria-hidden className="relative grid size-28 shrink-0 place-items-center">
           <div className="absolute inset-0 rounded-full bg-accent-subtle blur-xl" />
@@ -493,7 +493,7 @@ function ChoiceCard({ icon, label, body, bodyId, disabled, onClick }: { icon: Re
       aria-describedby={bodyId}
       disabled={disabled}
       onClick={onClick}
-      className="group flex items-center gap-4 rounded-lg border border-border bg-surface p-5 text-left transition-colors hover:border-accent hover:bg-accent-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60"
+      className="group flex items-center gap-4 rounded-lg border border-border bg-surface p-inset-md text-left transition-colors hover:border-accent hover:bg-accent-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60"
     >
       <span className="grid size-12 shrink-0 place-items-center rounded-md bg-accent-subtle text-accent">{icon}</span>
       <span className="grid gap-1">
