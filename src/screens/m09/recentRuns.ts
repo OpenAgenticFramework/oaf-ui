@@ -8,7 +8,8 @@
  * - `useRecentRuns`: the ten most recent runs of one workflow or agent (`listRuns?workflow_id=` or
  *   `?agent_id=`, limit 10), read again every 5 s while one of them has not ended.
  * - `useRunForCanvas`: one run and its events as they arrive (`useLiveRun`, the stream with the poll as
- *   its fallback), read into the run page's own model (`workflowRun.ts`), so the page gets each node's
+ *   its fallback), read into the run page's own model (`workflowRun.ts`, with the request it waits on
+ *   from `getPendingAction` when the event does not name its step), so the page gets each node's
  *   state and timing in the same words as the run page. The clock ticks each second while the run goes on,
  *   so a working step's time moves.
  * - `usePinnedGraph`: the graph the run ran (its version, or the test snapshot of the draft), with the
@@ -144,6 +145,22 @@ export function useRunForCanvas(runId: string): CanvasRun {
   const over = run !== undefined && isRunOver(run);
   const now = useNow(run !== undefined && !over);
   const model = useMemo(() => workflowRunModel(events), [events]);
+  // The request the run waits on, read when the waiting event does not name its step (as the run page
+  // does), so only the step that owns it reads "Needs you".
+  const client = useApi();
+  const wait = model.waiting;
+  const action = useQuery({
+    queryKey: ["pending-action", wait?.actionId ?? ""],
+    enabled: wait !== null && wait.nodeId === null && wait.stepId === null,
+    staleTime: Infinity,
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await client.GET("/v1/pending-actions/{action_id}", { params: { path: { action_id: wait!.actionId } } });
+      if (!data) throw error;
+      return data;
+    },
+  });
+  const actionStepId = action.data && action.data.id === wait?.actionId ? (action.data.step_id ?? null) : null;
   const views = useMemo(
     () =>
       resolveNodes(model, {
@@ -151,9 +168,9 @@ export function useRunForCanvas(runId: string): CanvasRun {
         edges: graph?.edges ?? [],
         steps: undefined,
         runSucceeded: run?.status === "succeeded",
-        actionStepId: null,
+        actionStepId,
       }),
-    [model, graph, run?.status],
+    [model, graph, run?.status, actionStepId],
   );
   const states = useMemo(() => nodeStates(views), [views]);
   const timing = useMemo(() => {

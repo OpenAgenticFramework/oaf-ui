@@ -19,6 +19,12 @@
  * - **A step on the canvas opens its place**: for an editor, the step's settings (a connection: its mapping) as
  *   a view of Edit; for whoever only uses it, its read-only settings at the top of Run. The step keeps the
  *   focus it had, and closing the panel gives the focus back to it.
+ * - **A run on the same canvas** (canvas design note, section 3): the run picker on the tools island (first)
+ *   names the run drawn, kept in the address (`?run=`; a run named with no tab opens Runs). By default: the
+ *   run the address names; with Runs open and none named, the latest; otherwise none (Run's own latest run
+ *   still marks its path while Run is the tab). A picked run draws the graph it ran, read-only (`RunOverlay`);
+ *   "No run" draws the editable graph again. The edit lock and the draft are never touched by it; picking a
+ *   run from Edit moves the panel to Runs, and choosing Edit again puts the run away.
  * - **Below 600 px** the panel is the bottom sheet starting as its peek, and the steps show as a list first.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -26,7 +32,7 @@ import { CheckCircle2, FilePen, Pause, PencilLine, TriangleAlert } from "lucide-
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { hasUnpublishedChanges } from "../../api/liveVersion";
-import { isRunOver } from "../../api/runs";
+import { isRunOver, type Run } from "../../api/runs";
 import { useApi, useMe, useMyActions } from "../../api/react";
 import { MOBILE_QUERY } from "../../ds/components/layoutShared";
 import type { RibbonFlag } from "../../ds/components/ribbon";
@@ -37,10 +43,12 @@ import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessa
 import { Page } from "../../ds/patterns/Page";
 import { Badge } from "../../ds/patterns/Badge";
 import { LockLine } from "../../ds/patterns/LockLine";
+import { RunPicker } from "../../ds/patterns/RunPicker";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/workflowCanvas.json";
 import { useMemberNames } from "../m06/catalogue";
+import { pickerItems, runFromUrl, runPickerLabels, useRecentRuns, writeRunToUrl } from "../m09/recentRuns";
 import { ASSISTANT_CONVERSE } from "../m15/assistant";
 import { Placement } from "../m15/placement";
 import { AddAfterContext, AddStepMenu, StepMeta, StepWithAdd, offTriggers } from "./AddStepMenu";
@@ -48,7 +56,8 @@ import { EDIT_ROOT, EditTab, type EditView } from "./EditTab";
 import { LOCK_CODES, useWorkflowEditLock } from "./editLock";
 import { EmptyCanvas } from "./EmptyCanvas";
 import { NodePanel } from "./NodePanel";
-import { PausedNotice, RunTab, traceStates, type RunTrace } from "./RunTab";
+import { notReached, PausedNotice, RunTab, traceStates, type RunTrace } from "./RunTab";
+import { RunOverlay } from "./RunOverlay";
 import type { DraftSync } from "./samples";
 import { SaveStatus } from "./SaveStatus";
 import { PublishWithTests } from "./TestsPanel";
@@ -162,6 +171,11 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
   const canvasRef = useRef<CanvasHandle>(null);
   // The latest run started from Run, drawn on the canvas while Run is the tab (decision 21).
   const [trace, setTrace] = useState<RunTrace | null>(null);
+  // The run drawn on the canvas: `undefined` follows the default (the address's, else Runs' latest), `null`
+  // is "No run" chosen, a string is a run picked.
+  const [picked, setPicked] = useState<string | null | undefined>(() => runFromUrl(window.location.search) ?? undefined);
+  const recent = useRecentRuns({ workflowId });
+  const [drawnRun, setDrawnRun] = useState<Run | undefined>(undefined);
   const [addTestFrom, setAddTestFrom] = useState<{ runId: string; at: number } | undefined>(undefined);
   // A test of the draft started from Run and not ended yet: the publish gate says it is testing rather
   // than "Last test failed" about the one before (oaf-ui#142, A11). Its end changes the workflow's
@@ -231,6 +245,25 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     url.searchParams.set("tab", next);
     window.history.replaceState(window.history.state, "", url);
   };
+  // The run drawn: the one picked, else Runs' latest while Runs is the tab, else none.
+  const shownRun: string | null = picked !== undefined ? picked : tab === "runs" ? (recent.data?.[0]?.id ?? null) : null;
+  /** Picks the run drawn (or none); from Edit, the panel moves to Runs, since a run is not edited. */
+  const pickRun = (runId: string | null) => {
+    setPicked(runId);
+    writeRunToUrl(runId);
+    if (runId !== null && tab === "edit") changeTab("runs");
+  };
+  /** A tab chosen in the panel: leaving Edit writes what is pending; choosing Edit puts a picked run away. */
+  const changeTab = (next: WorkflowTab) => {
+    setTab(next);
+    if (next !== "edit") setEditView(EDIT_ROOT);
+    // Leaving Edit writes what is pending (section 3.4: on leaving).
+    if (next !== "edit") void live?.flush();
+    if (next === "edit" && picked) {
+      setPicked(undefined);
+      writeRunToUrl(null);
+    }
+  };
 
   // Opening Edit takes the lock silently (decision 23): a published workflow's next version, when nobody
   // holds it. Once per visit to the tab, so a refusal is not asked again in a loop.
@@ -261,7 +294,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
   const openTarget = (target: CanvasTarget) => {
     if (target.type === "node") lastNode.current = target.id;
     if (canEdit) {
-      setTab("edit");
+      changeTab("edit");
       setEditView(target.type === "node" ? { kind: "node", id: target.id } : { kind: "edge", index: target.index });
     } else if (target.type === "node") {
       setTab("run");
@@ -322,7 +355,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     if (live) add(kind);
     else {
       pendingAdd.current = kind;
-      setTab("edit");
+      changeTab("edit");
     }
   };
   const draftHere = live !== null;
@@ -465,7 +498,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
       onSaveAsTest={(runId) => {
         setAddTestFrom({ runId, at: Date.now() });
         setEditView({ kind: "section", section: "tests" });
-        setTab("edit");
+        changeTab("edit");
       }}
       top={
         <>
@@ -501,6 +534,9 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
   // The step open in the panel: Edit's step, or Run's read-only details of one.
   const openStep = tab === "edit" && editView.kind === "node" ? editView.id : tab === "run" ? details : null;
   const triggerStates = published ? triggerStatesByNode(liveTriggers) : undefined;
+  const traceShown = tab === "run" && trace ? traceStates(graph, trace) : undefined;
+  // A step that run never reached, once it is over, reads "Not reached" (oaf-ui#175), as on the run page.
+  const unreached = traceShown && trace ? notReached(traceShown, isRunOver(trace.run)) : undefined;
   const shared = {
     graph,
     kinds: kindList,
@@ -510,18 +546,21 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     onOpen: openTarget,
     label: workflow.name,
     // Run's latest run marks its path on the canvas while Run is the tab.
-    states: tab === "run" && trace ? traceStates(graph, trace) : undefined,
+    states: traceShown,
     nodeComponent: StepWithAdd,
     // A trigger's Paused or Stopped, in the node and on its outline row alike; an off trigger starts nothing.
     nodeMeta: StepMeta,
     unused: offTriggers(triggerStates),
   };
   // Around both views: the step's meta reads the triggers from it in the outline too (oaf-ui#134).
-  const stage = (
-    <AddAfterContext.Provider value={{ editable, graph, kinds: kindList, onAddAfter: add, triggers: triggerStates, paused }}>
+  const stage = shownRun ? (
+    <RunOverlay key={shownRun} runId={shownRun} workflow={workflow} kinds={kindList} listView={listView} canvasRef={canvasRef} onRun={setDrawnRun} />
+  ) : (
+    <AddAfterContext.Provider value={{ editable, graph, kinds: kindList, onAddAfter: add, triggers: triggerStates, paused, notReached: unreached }}>
       {listView ? (
         <div className="oaf-wf-page__list">
-          <CanvasOutline {...shared} />
+          {/* "Not reached" is the step's meta here; the outline's own badge would say "Waiting". */}
+          <CanvasOutline {...shared} states={traceShown && unreached?.size ? Object.fromEntries(Object.entries(traceShown).filter(([id]) => !unreached.has(id))) : traceShown} />
         </div>
       ) : (
         <div className="oaf-wf-page__canvas" onKeyDown={openFromKey}>
@@ -539,9 +578,23 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
       )}
     </AddAfterContext.Provider>
   );
+  const drawn = drawnRun?.id === shownRun ? drawnRun : undefined;
   const tools = (
     <>
-      {canEdit && !heldByOther && <AddStepMenu kinds={kindList} onAdd={addOrTake} disabled={!editable && !freeToTake} />}
+      <RunPicker
+        className="oaf-wf-page__picker"
+        runs={pickerItems(recent.data, drawn)}
+        value={shownRun}
+        onChange={pickRun}
+        onAllRuns={() => {
+          changeTab("runs");
+          setOpen(true);
+        }}
+        labels={runPickerLabels(t, "workflowCanvas.run_picker")}
+        loading={recent.isPending}
+      />
+      {/* A run is drawn instead of the graph being edited: Add step comes back with "No run". */}
+      {canEdit && !heldByOther && !shownRun && <AddStepMenu kinds={kindList} onAdd={addOrTake} disabled={!editable && !freeToTake} />}
       <label className="flex min-h-target cursor-pointer items-center gap-2 text-sm text-fg">
         <input type="checkbox" role="switch" className="size-4 accent-accent" checked={listView} onChange={(e) => setListView(e.target.checked)} />
         {t("workflowCanvas.view_as_list")}
@@ -557,12 +610,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
         name={workflow.name}
         canEdit={canEdit}
         tab={tab}
-        onTabChange={(next) => {
-          setTab(next);
-          if (next !== "edit") setEditView(EDIT_ROOT);
-          // Leaving Edit writes what is pending (section 3.4: on leaving).
-          if (next !== "edit") void live?.flush();
-        }}
+        onTabChange={changeTab}
         open={open}
         onOpenChange={(next) => {
           setOpen(next);
@@ -576,7 +624,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
         edit={edit}
         runs={
           <div className="oaf-wf-bare">
-            <WorkflowRunsTab workflow={workflow} />
+            <WorkflowRunsTab workflow={workflow} shownRun={shownRun} onShow={pickRun} />
           </div>
         }
         versions={
