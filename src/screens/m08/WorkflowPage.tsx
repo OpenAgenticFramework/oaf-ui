@@ -40,6 +40,7 @@ import { Canvas, CanvasOutline, addNode, connect, kindOf, indexKinds, portsOf, p
 import type { CanvasTarget, GraphProblem, WorkflowGraph } from "../../ds/canvas/graph";
 import type { NodeKind } from "../../ds/canvas/nodeKinds";
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { useToast } from "../../ds/components/toast";
 import { Page } from "../../ds/patterns/Page";
 import { Badge } from "../../ds/patterns/Badge";
 import { LockLine } from "../../ds/patterns/LockLine";
@@ -59,6 +60,7 @@ import { EmptyCanvas } from "./EmptyCanvas";
 import { NodePanel } from "./NodePanel";
 import { notReached, PausedNotice, RunTab, traceStates, type RunTrace } from "./RunTab";
 import { RunOverlay } from "./RunOverlay";
+import { removedSteps, restoreSteps, type RemovedSteps } from "./stepUndo";
 import type { DraftSync } from "./samples";
 import { SaveStatus } from "./SaveStatus";
 import { PublishWithTests } from "./TestsPanel";
@@ -315,7 +317,47 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
   const graph = useMemo(() => (raw ? placement.draw(raw) : null), [placement, raw]);
   const problems = (live ? live.problems : ((workflow?.problems ?? []) as GraphProblem[])) as readonly GraphProblem[];
   const change = live?.change;
-  const onChange = useMemo(() => (change && graph && raw ? (next: WorkflowGraph) => change(undisplay(next, graph, raw)) : undefined), [change, graph, raw]);
+  // Remove step goes through at once and offers Undo (WF-10): one change from the canvas or the outline, and the
+  // toast keeps what it took. Undo reads the draft as it is then, through these refs, so later edits stay.
+  const toast = useToast();
+  const latest = useRef({ raw, change });
+  useEffect(() => {
+    latest.current = { raw, change };
+  });
+  const offerUndo = useCallback(
+    (gone: RemovedSteps) => {
+      const one = gone.nodes.length === 1 ? gone.nodes[0].node.id : null;
+      toast({
+        title: one ? t("workflowCanvas.undo.removed_one", { name: one }) : t("workflowCanvas.undo.removed_other", { count: gone.nodes.length }),
+        body: gone.edges.length > 0 ? t("workflowCanvas.undo.removed_body") : undefined,
+        action: {
+          label: t("workflowCanvas.undo.undo"),
+          altText: one ? t("workflowCanvas.undo.undo_named", { name: one }) : t("workflowCanvas.undo.undo_many", { count: gone.nodes.length }),
+          onPress: () => {
+            const { raw: now, change: apply } = latest.current;
+            if (!now || !apply) return toast({ title: t("workflowCanvas.undo.closed"), tone: "danger" });
+            const back = restoreSteps(now, gone);
+            if (!back.ok) return toast({ title: t("workflowCanvas.undo.taken", { names: back.taken.join(", ") }), tone: "danger" });
+            apply(back.graph);
+            toast({ title: one ? t("workflowCanvas.undo.restored_one", { name: one }) : t("workflowCanvas.undo.restored_other", { count: gone.nodes.length }) });
+          },
+        },
+      });
+    },
+    [toast, t],
+  );
+  const onChange = useMemo(
+    () =>
+      change && graph && raw
+        ? (next: WorkflowGraph) => {
+            const edited = undisplay(next, graph, raw);
+            change(edited);
+            const gone = removedSteps(raw, edited);
+            if (gone) offerUndo(gone);
+          }
+        : undefined,
+    [change, graph, raw, offerUndo],
+  );
   const editable = live !== null;
 
   const openTarget = (target: CanvasTarget) => {

@@ -151,6 +151,18 @@
         "other_workflow": "This run is of another workflow.",
         "not_found": "Run not found.",
         "reading": "Reading the run…"
+      },
+      "undo": {
+        "removed_one": "Removed step {name}",
+        "removed_other": "Removed {count} steps",
+        "removed_body": "Its connections went with it.",
+        "undo": "Undo",
+        "undo_named": "Undo removing {name}",
+        "undo_many": "Undo removing {count} steps",
+        "restored_one": "Step {name} is back, with its connections.",
+        "restored_other": "{count} steps are back, with their connections.",
+        "taken": "Could not bring back {names}: another step has that name now.",
+        "closed": "Could not bring back the step: the draft is no longer open for editing."
       }
     }
   },
@@ -306,6 +318,18 @@
         "other_workflow": "Esta ejecución es de otro workflow.",
         "not_found": "No se encontró la ejecución.",
         "reading": "Leyendo la ejecución…"
+      },
+      "undo": {
+        "removed_one": "Se quitó el paso {name}",
+        "removed_other": "Se quitaron {count} pasos",
+        "removed_body": "Sus conexiones se fueron con él.",
+        "undo": "Deshacer",
+        "undo_named": "Deshacer quitar {name}",
+        "undo_many": "Deshacer quitar {count} pasos",
+        "restored_one": "El paso {name} volvió, con sus conexiones.",
+        "restored_other": "Volvieron {count} pasos, con sus conexiones.",
+        "taken": "No se pudo recuperar {names}: otro paso tiene ese nombre ahora.",
+        "closed": "No se pudo recuperar el paso: el borrador ya no está abierto para editar."
       }
     }
   }
