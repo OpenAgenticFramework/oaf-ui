@@ -40,6 +40,8 @@ const PAGES = [
   { path: "/runs/run_1", seed: "&planted_run", ready: "ol li", max: 760 },
   // A run that is not there: the shared "can't open" page, which never prints the id from the address.
   { path: `/runs/${LONG_RUN_ID}`, seed: "", ready: "[data-testid=definition-unavailable]", max: 760 },
+  // A request that is not there or not yours: the same page, and its address is not printed either.
+  { path: `/runs/pending/${LONG_RUN_ID}`, seed: "", ready: "[data-testid=definition-unavailable]", max: 760 },
   { path: "/connections", seed: "", ready: "role=heading[name='No AI providers yet']", max: 1040 },
   { path: "/connections", seed: "&providers", ready: "role=list[name='AI providers']", max: 1040 },
   { path: "/templates", seed: "", ready: "role=heading[name='Newsletter']" },
@@ -68,21 +70,26 @@ test("no signed-in page scrolls sideways at phone width", async ({ page }) => {
   }
 });
 
-test("a long run id in the address leaves the can't-open page inside a phone, beside the menu button", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await visit(page, `/runs/${LONG_RUN_ID}`, "", "[data-testid=definition-unavailable]");
-  const heading = page.getByRole("heading", { level: 1 });
-  await expect(heading).toHaveText("We can't find this run, or you can't open it");
-  await expect(page.locator("#main")).not.toContainText(LONG_RUN_ID);
-  const box = (await heading.boundingBox())!;
-  expect(box.x + box.width).toBeLessThanOrEqual(390);
-  // There is no top bar: the one menu button is on screen, and the heading does not sit under it (the back
-  // link takes the first row beside the button, the heading the row below).
-  const menu = (await page.getByRole("button", { name: "Open menu" }).boundingBox())!;
-  expect(menu.x).toBeGreaterThanOrEqual(0);
-  const apart = menu.x + menu.width <= box.x || menu.y + menu.height <= box.y || box.x + box.width <= menu.x || box.y + box.height <= menu.y;
-  expect(apart, `menu ${JSON.stringify(menu)} heading ${JSON.stringify(box)}`).toBe(true);
-});
+for (const [name, path, title] of [
+  ["run", `/runs/${LONG_RUN_ID}`, "We can't find this run, or you can't open it"],
+  ["request", `/runs/pending/${LONG_RUN_ID}`, "We can't find this request, or you can't open it"],
+] as const) {
+  test(`a long ${name} id in the address leaves the can't-open page inside a phone, beside the menu button`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await visit(page, path, "", "[data-testid=definition-unavailable]");
+    const heading = page.getByRole("heading", { level: 1 });
+    await expect(heading).toHaveText(title);
+    await expect(page.locator("#main")).not.toContainText(LONG_RUN_ID);
+    const box = (await heading.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+    // There is no top bar: the one menu button is on screen, and the heading does not sit under it (the back
+    // link takes the first row beside the button, the heading the row below).
+    const menu = (await page.getByRole("button", { name: "Open menu" }).boundingBox())!;
+    expect(menu.x).toBeGreaterThanOrEqual(0);
+    const apart = menu.x + menu.width <= box.x || menu.y + menu.height <= box.y || box.x + box.width <= menu.x || box.y + box.height <= menu.y;
+    expect(apart, `menu ${JSON.stringify(menu)} heading ${JSON.stringify(box)}`).toBe(true);
+  });
+}
 
 test("on a phone a page header's actions take their own row, from the page's left edge", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

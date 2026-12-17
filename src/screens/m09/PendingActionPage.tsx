@@ -34,6 +34,7 @@ import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { lazyRoute } from "../../lazyRoute";
 import { Link } from "../../shell/router";
+import { DefinitionUnavailable, isUnavailable } from "../shared/DefinitionUnavailable";
 import { addCatalogue } from "../../i18n/lazy";
 import needsYouWords from "../../i18n/lazy/needsYou.json";
 import { useActionSubject } from "./approvalSubject";
@@ -61,6 +62,8 @@ export function PendingActionPage({ actionId }: { actionId: string }) {
     </Link>
   );
   if (query.isPending) return <p className="text-sm text-fg-muted">{t("shell.loading")}</p>;
+  // A request that is not there or that this person may not open: one page for both, with no code or id.
+  if (query.isError && isUnavailable("pending_action", query.error)) return <DefinitionUnavailable kind="pending_action" />;
   if (query.isError)
     return (
       <Page width="content">
