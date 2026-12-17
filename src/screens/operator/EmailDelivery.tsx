@@ -26,6 +26,7 @@ import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Banner } from "../../ds/patterns/Banner";
 import { OperatorFrame } from "./OperatorFrame";
 import { useT } from "../../i18n";
 import words from "../../i18n/lazy/emailDelivery.json";
@@ -124,7 +125,7 @@ function Status({ view }: { view: EmailDeliveryView }) {
         <p className="text-sm">{t("email_delivery.off")}</p>
       )}
       {failed > 0 && (
-        <div role="alert" className="grid gap-1 rounded-md border border-danger px-3 py-2 text-sm text-danger">
+        <Banner tone="danger" urgent>
           <p>{t("email_delivery.failed_count", { count: failed })}</p>
           {last && (
             <p>
@@ -135,7 +136,7 @@ function Status({ view }: { view: EmailDeliveryView }) {
               })}
             </p>
           )}
-        </div>
+        </Banner>
       )}
     </section>
   );

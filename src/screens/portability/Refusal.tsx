@@ -16,10 +16,10 @@
  * `ApiErrorMessage`, including anything unforeseen, which must keep its reference rather than be
  * dressed up as a problem we recognise.
  */
-import { CircleAlert } from "lucide-react";
 import { useState } from "react";
 import type { ApiErrorBody } from "../../api/errors";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Banner } from "../../ds/patterns/Banner";
 import { useT } from "../../i18n";
 import { refusalOf, type FileProblem } from "./portability";
 
@@ -30,20 +30,17 @@ export function Refusal({ error }: { error: ApiErrorBody }) {
   if (!said) return <ApiErrorMessage error={error} />;
   const requestId = error.error.request_id;
   return (
-    <div role="alert" className="flex items-start gap-2 rounded-md border border-danger bg-surface px-3 py-2 text-sm text-danger">
-      <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-      <div className="grid gap-1">
-        <p>{t(said.key, said.vars)}</p>
-        {requestId &&
-          (showRef ? (
-            <p className="font-mono text-xs text-fg-muted">{t("ds.error.reference", { request_id: requestId })}</p>
-          ) : (
-            <button type="button" className="w-fit text-xs text-accent underline-offset-4 hover:underline" onClick={() => setShowRef(true)}>
-              {t("ds.error.show_reference")}
-            </button>
-          ))}
-      </div>
-    </div>
+    <Banner tone="danger" urgent>
+      <p>{t(said.key, said.vars)}</p>
+      {requestId &&
+        (showRef ? (
+          <p className="font-mono text-xs text-fg-muted">{t("ds.error.reference", { request_id: requestId })}</p>
+        ) : (
+          <button type="button" className="w-fit text-xs text-fg underline underline-offset-4" onClick={() => setShowRef(true)}>
+            {t("ds.error.show_reference")}
+          </button>
+        ))}
+    </Banner>
   );
 }
 
@@ -51,9 +48,8 @@ export function Refusal({ error }: { error: ApiErrorBody }) {
 export function FileProblemMessage({ problem }: { problem: FileProblem }) {
   const t = useT();
   return (
-    <div role="alert" className="flex items-start gap-2 rounded-md border border-danger bg-surface px-3 py-2 text-sm text-danger">
-      <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+    <Banner tone="danger" urgent>
       <p>{t(`portability.${problem}`)}</p>
-    </div>
+    </Banner>
   );
 }
