@@ -145,9 +145,7 @@ export function RunPicker({ runs, value, onChange, onAllRuns, labels, loading = 
           data-testid="run-picker-trigger"
           data-run={value ?? undefined}
         >
-          <SelectValue asChild>
-            <span id={`${id}-value`}>{triggerText}</span>
-          </SelectValue>
+          <SelectValue id={`${id}-value`}>{triggerText}</SelectValue>
         </SelectTrigger>
         <SelectContent aria-label={labels.picker}>
           <SelectGroup>
