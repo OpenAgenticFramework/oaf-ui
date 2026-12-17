@@ -40,7 +40,7 @@ import { Canvas, CanvasOutline, addNode, connect, kindOf, indexKinds, portsOf, p
 import type { CanvasTarget, GraphProblem, WorkflowGraph } from "../../ds/canvas/graph";
 import type { NodeKind } from "../../ds/canvas/nodeKinds";
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
-import { useToast } from "../../ds/components/toast";
+import { useDismissToast, useToast } from "../../ds/components/toast";
 import { Page } from "../../ds/patterns/Page";
 import { Badge } from "../../ds/patterns/Badge";
 import { LockLine } from "../../ds/patterns/LockLine";
@@ -320,14 +320,25 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
   // Remove step goes through at once and offers Undo (WF-10): one change from the canvas or the outline, and the
   // toast keeps what it took. Undo reads the draft as it is then, through these refs, so later edits stay.
   const toast = useToast();
+  const dismissToast = useDismissToast();
   const latest = useRef({ raw, change });
   useEffect(() => {
     latest.current = { raw, change };
   });
+  // An Undo notice belongs to this workflow's page: it goes when the page closes or shows another workflow, so
+  // its button never saves into a draft that is gone and then claims the step is back.
+  const offers = useRef(new Set<number>());
+  useEffect(
+    () => () => {
+      for (const id of offers.current) dismissToast(id);
+      offers.current.clear();
+    },
+    [workflowId, dismissToast],
+  );
   const offerUndo = useCallback(
     (gone: RemovedSteps) => {
       const one = gone.nodes.length === 1 ? gone.nodes[0].node.id : null;
-      toast({
+      const id = toast({
         title: one ? t("workflowCanvas.undo.removed_one", { name: one }) : t("workflowCanvas.undo.removed_other", { count: gone.nodes.length }),
         body: gone.edges.length > 0 ? t("workflowCanvas.undo.removed_body") : undefined,
         action: {
@@ -343,6 +354,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
           },
         },
       });
+      offers.current.add(id);
     },
     [toast, t],
   );

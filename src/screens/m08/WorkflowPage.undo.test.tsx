@@ -8,6 +8,7 @@
  */
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { FakeApi } from "../../api/fake";
 import type { WorkflowGraph } from "../../ds/canvas/graph";
@@ -27,11 +28,22 @@ const flow: WorkflowGraph = {
 };
 const lastSave = (fake: FakeApi, id: string) => fake.workflows.saves.get(id)?.at(-1);
 
+/** The page, with a button standing in for leaving it (the app's notices stay mounted). */
+function Host({ workflowId }: { workflowId: string }) {
+  const [here, setHere] = useState(true);
+  return (
+    <>
+      {here && <WorkflowPage workflowId={workflowId} {...FAST} />}
+      <button onClick={() => setHere(false)}>Leave page</button>
+    </>
+  );
+}
+
 async function open() {
   const user = userEvent.setup();
   const fake = new FakeApi();
   const wf = fake.workflows.draft("Intake", flow);
-  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await renderSignedIn(fake, () => <Host workflowId={wf.id} />);
   await waitFor(() => expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "saved"), { timeout: 5_000 });
   await user.click(screen.getByRole("switch", { name: "View as list" }));
   await screen.findByRole("region", { name: "Outline of Intake" });
@@ -66,4 +78,21 @@ test("Undo is reachable by keyboard: F8 goes to the notices, Tab reaches the but
   expect(screen.getByRole("button", { name: "Undo" })).toHaveFocus();
   await user.keyboard("{Enter}");
   await waitFor(() => expect(lastSave(fake, wf.id)).toEqual(flow));
+});
+
+test("Leaving the page while the notice is open closes it: no Undo is left to press, and nothing is saved or claimed", async () => {
+  const { user, fake, wf } = await open();
+  await user.click(screen.getByRole("button", { name: "Remove step notify" }));
+  await screen.findByText("Removed step notify");
+  await waitFor(() => expect(lastSave(fake, wf.id)?.nodes.map((n) => n.id)).toEqual(["start"]));
+  const saves = fake.workflows.saves.get(wf.id)?.length;
+
+  await user.click(screen.getByRole("button", { name: "Leave page" }));
+
+  await waitFor(() => expect(screen.queryByText("Removed step notify")).toBeNull());
+  expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+  // Nothing says the step is back, and no save was queued after the page closed.
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(screen.queryByText(/is back|are back/i)).toBeNull();
+  expect(fake.workflows.saves.get(wf.id)?.length).toBe(saves);
 });

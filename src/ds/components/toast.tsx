@@ -26,13 +26,22 @@ interface ToastItem {
 /** Long enough to find an Undo button and press it by keyboard (F8 puts focus in the toast area). */
 const ACTION_DURATION_MS = 8000;
 
-const ToastContext = createContext<((t: Omit<ToastItem, "id">) => void) | null>(null);
+interface ToastApi {
+  show(t: Omit<ToastItem, "id">): number;
+  dismiss(id: number): void;
+}
+const ToastContext = createContext<ToastApi | null>(null);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const t = useT();
   const [items, setItems] = useState<ToastItem[]>([]);
-  const show = useCallback((item: Omit<ToastItem, "id">) => setItems((xs) => [...xs, { ...item, id: Date.now() + Math.random() }]), []);
-  const value = useMemo(() => show, [show]);
+  const show = useCallback((item: Omit<ToastItem, "id">) => {
+    const id = Date.now() + Math.random();
+    setItems((xs) => [...xs, { ...item, id }]);
+    return id;
+  }, []);
+  const dismiss = useCallback((id: number) => setItems((xs) => xs.filter((x) => x.id !== id)), []);
+  const value = useMemo(() => ({ show, dismiss }), [show, dismiss]);
   return (
     <ToastContext.Provider value={value}>
       <ToastPrimitive.Provider swipeDirection="right" label={t("ds.close")}>
@@ -69,8 +78,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function useToast(): (t: Omit<ToastItem, "id">) => void {
+/** Shows a toast and returns its id (for `useDismissToast`). */
+export function useToast(): (t: Omit<ToastItem, "id">) => number {
   const ctx = useContext(ToastContext);
   if (!ctx) throw new Error("useToast needs a <ToastProvider>");
-  return ctx;
+  return ctx.show;
+}
+
+/** Closes a toast by the id `useToast` returned (a toast that is already gone is ignored). */
+export function useDismissToast(): (id: number) => void {
+  const ctx = useContext(ToastContext);
+  if (!ctx) throw new Error("useDismissToast needs a <ToastProvider>");
+  return ctx.dismiss;
 }
