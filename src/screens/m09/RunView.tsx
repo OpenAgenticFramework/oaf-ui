@@ -458,7 +458,8 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
             </Link>
           )}
         </div>
-        <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
+        {/* `data-page-header`: on a phone the actions take their own row from the page's edge, as every page header's (page.css, shell.css). */}
+        <div data-page-header="" className="flex flex-wrap items-start gap-x-4 gap-y-3">
           <div className="grid min-w-0 flex-1 basis-64 gap-1.5">
             <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
               <h1 className="min-w-0 text-2xl font-semibold wrap-anywhere text-fg" data-testid="run-heading">
@@ -480,8 +481,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
             {run && <RunMeta run={run} name={name} />}
           </div>
           {run && (
-            // On a phone the actions take their own row under the title, as a page header's do (page.css).
-            <div className="flex flex-wrap items-center gap-2 max-[599px]:basis-full" data-testid="run-actions">
+            <div className="flex flex-wrap items-center gap-2" data-testid="run-actions">
               <HeaderActions run={run} tryAgain={tryAgain} />
             </div>
           )}
