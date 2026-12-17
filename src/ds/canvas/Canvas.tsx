@@ -105,22 +105,28 @@ export function DefaultNodeContent({ node, kind, state, unused }: CanvasNodeCont
   );
 }
 
-/** The node's size in layout pixels (zoom does not change it), for where its ports sit on its outline. */
+/**
+ * The node's size in layout pixels (zoom does not change it), for where its ports sit on its outline.
+ * `measured` is false while the box has no layout (not drawn yet, or a test DOM without layout), when the
+ * size is the fallback.
+ */
 function useBoxSize(ref: RefObject<HTMLElement | null>, fallback: { width: number; height: number }) {
-  const [size, setSize] = useState(fallback);
+  const [size, setSize] = useState({ ...fallback, measured: false });
+  const { width: fallbackWidth, height: fallbackHeight } = fallback;
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const measure = () => {
-      const next = { width: el.clientWidth || fallback.width, height: el.clientHeight || fallback.height };
-      setSize((old) => (old.width === next.width && old.height === next.height ? old : next));
+      const measured = el.clientWidth > 0 && el.clientHeight > 0;
+      const next = measured ? { width: el.clientWidth, height: el.clientHeight, measured } : { width: fallbackWidth, height: fallbackHeight, measured };
+      setSize((old) => (old.width === next.width && old.height === next.height && old.measured === next.measured ? old : next));
     };
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [ref, fallback.width, fallback.height]);
+  }, [ref, fallbackWidth, fallbackHeight]);
   return size;
 }
 
@@ -196,14 +202,17 @@ const FrameNode = memo(function FrameNode({ id, data, selected }: NodeProps<Flow
   const minHeight = Math.max(96, rows * 22 + 24);
   const box = useRef<HTMLDivElement>(null);
   const size = useBoxSize(box, { width: 224, height: minHeight });
-  // The handles moved with the outline: React Flow reads their places again, so the edges meet them. Not on
-  // mount: React Flow measures a new node itself, after this layout.
+  // The handles moved with the outline: React Flow reads their places again, so the edges meet them. Only
+  // when a real, laid-out size changed from the last one: React Flow measures a new node itself, and
+  // without layout (a test DOM) there is nothing to re-read (its reading needs the browser's geometry).
   const updateInternals = useUpdateNodeInternals();
-  const mounted = useRef(false);
+  const placed = useRef<string | null>(null);
   useEffect(() => {
-    if (mounted.current) updateInternals(id);
-    mounted.current = true;
-  }, [updateInternals, id, size.width, size.height, role]);
+    if (!size.measured) return;
+    const key = `${role}:${size.width}x${size.height}`;
+    if (placed.current !== null && placed.current !== key) updateInternals(id);
+    placed.current = key;
+  }, [updateInternals, id, size.width, size.height, size.measured, role]);
   // px-4 is 16 px; the labelled ports' own room (pl-10, pr-14) is inside the content.
   return (
     <div
