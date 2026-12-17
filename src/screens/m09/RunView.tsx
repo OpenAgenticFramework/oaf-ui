@@ -253,10 +253,9 @@ function OnDiagramLink({ run }: { run: Run }) {
   const href = useDefinitionLinks(run).diagram;
   if (href === null) return null;
   const workflow = run.definition.kind === "workflow";
-  // Never the primary; `data-variant` is read from the same constant the Button's variant is.
-  const variant = "secondary";
+  // Never the primary.
   return (
-    <Button asChild variant={variant} data-variant={variant}>
+    <Button asChild variant="secondary">
       <Link href={href} data-testid="run-open-diagram">
         {workflow ? <Workflow aria-hidden /> : <Network aria-hidden />}
         {t(workflow ? "run_page.actions.open_canvas" : "run_page.actions.show_diagram")}
@@ -280,13 +279,13 @@ function HeaderActions({ run, tryAgain }: { run: Run; tryAgain: ReturnType<typeo
   const again = canTryAgain(run);
   const conversation = run.definition.kind === "agent";
   const tryButton = again && (
-    <Button key="again" variant={done ? "secondary" : "primary"} data-variant={done ? "secondary" : "primary"} disabled={tryAgain.busy} onClick={() => void tryAgain.start()} data-testid="run-try-again">
+    <Button key="again" variant={done ? "secondary" : "primary"} disabled={tryAgain.busy} onClick={() => void tryAgain.start()} data-testid="run-try-again">
       <RotateCcw aria-hidden />
       {tryAgain.busy ? t("run_page.actions.starting") : done ? t("run_page.actions.try_again") : t("run_page.actions.try_again_same")}
     </Button>
   );
   const continueButton = conversation && (
-    <Button key="continue" asChild variant={done ? "primary" : "secondary"} data-variant={done ? "primary" : "secondary"}>
+    <Button key="continue" asChild variant={done ? "primary" : "secondary"}>
       <Link href={askAgainPath(run)} data-testid="run-continue">
         <MessageSquare aria-hidden />
         {t("run_page.actions.continue")}
@@ -477,6 +476,8 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
           {definitionPage !== null && name && (
             <Link href={definitionPage} data-testid="run-back-definition" className="inline-flex min-w-0 items-center gap-1 text-fg-muted underline-offset-4 hover:text-fg hover:underline">
               <ArrowLeft aria-hidden className="size-4 shrink-0" />
+              {/* The arrow says "back" to the eye; the words say it in a list of links. */}
+              <span className="sr-only">{t("run_page.back_to")}</span>{" "}
               <span className="wrap-anywhere">{name}</span>
             </Link>
           )}

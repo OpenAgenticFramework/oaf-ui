@@ -311,3 +311,15 @@ test("?run= naming a run this person may not open says the same as an unknown on
   expect(notice).toHaveTextContent("We can't find this run, or you can't open it.");
   expect(notice).not.toHaveTextContent("permission");
 });
+
+test("?run= refused for another reason (two-factor needed) says so, not that the run is unknown", async () => {
+  const fake = new FakeApi();
+  const { workflowId } = plantE1Run(fake, { advance: true });
+  const body = { error: { code: "auth.two_factor_required", message: "x", message_key: "errors.auth.two_factor_required", details: {}, request_id: "req_1" } };
+  fake.on("GET", "/v1/runs/run_guarded", () => new Response(JSON.stringify(body), { status: 403, headers: { "content-type": "application/json" } }), Infinity);
+  window.history.pushState(null, "", `/workflows/${workflowId}?run=run_guarded`);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={workflowId} {...FAST} />);
+  const notice = await screen.findByTestId("canvas-run-refused", {}, SLOW);
+  expect(notice).toHaveAttribute("data-reason", "error");
+  expect(notice).not.toHaveTextContent("We can't find this run");
+});

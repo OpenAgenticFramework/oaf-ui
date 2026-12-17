@@ -11,6 +11,7 @@ import { TechnicalLevelContext } from "../../ds/technicalLevel";
 import { i18n } from "../../i18n";
 import { renderSignedIn } from "../harness";
 import RunPage from "./RunPage";
+import { heldRunLink, runOnDiagramPath } from "./PendingActionShared";
 import { useReadable } from "./readable";
 import { openSteps, openTimeline } from "./runPage.testing";
 
@@ -461,6 +462,8 @@ test("an agent run links back to its agent and to its diagram, as a secondary ac
   const back = await screen.findByTestId("run-back-definition");
   expect(back).toHaveAttribute("href", `/agents/${agent.id}`);
   expect(back).toHaveTextContent("Support bot");
+  // The arrow says "back" to the eye; the name says it in a list of links.
+  expect(back).toHaveAccessibleName("Back to Support bot");
   // The list stays one link away, and the meta line keeps its link.
   expect(screen.getByRole("link", { name: "Runs" })).toHaveAttribute("href", "/runs");
   expect(screen.getByTestId("run-agent-link")).toHaveAttribute("href", `/agents/${agent.id}`);
@@ -557,11 +560,37 @@ test("when the lists cannot be read the new links wait for a known yes; the meta
   expect(screen.getByTestId("run-agent-link")).toHaveAttribute("href", `/agents/${agent.id}`);
 });
 
+test("only an agent or a workflow run has a way back to what ran or onto its diagram", () => {
+  const run = (kind: string) => ({ id: "run_1", definition: { kind, id: "def 1", version: 1 } }) as never;
+  expect(runOnDiagramPath(run("agent"))).toBe("/agents/def%201?tab=runs&run=run_1");
+  expect(runOnDiagramPath(run("workflow"))).toBe("/workflows/def%201?tab=runs&run=run_1");
+  for (const kind of ["assistant", "quick_agent", "diagnostic", "system", "something_new"]) {
+    expect(runOnDiagramPath(run(kind))).toBeNull();
+    // Needs you falls back to the run's own page.
+    expect(heldRunLink(run(kind), "run_1", true)).toEqual({ href: "/runs/run_1", canvas: false });
+  }
+});
+
+for (const kind of ["assistant", "quick_agent"] as const) {
+  test(`a run of kind ${kind} shows no way back to a definition and no diagram action`, async () => {
+    const fake = new FakeApi();
+    const agent = fake.publishAgent({ name: "Support bot" });
+    const runId = fake.plantRun({ agentId: agent.id });
+    fake.runs.get(runId)!.run.definition = { kind, id: agent.id, version: 1 };
+    await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+    await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
+    expect(screen.queryByTestId("run-back-definition")).toBeNull();
+    expect(screen.queryByTestId("run-open-diagram")).toBeNull();
+    expect(screen.getByRole("link", { name: "Runs" })).toHaveAttribute("href", "/runs");
+  });
+}
+
 test("a run with nothing to offer leaves its actions container empty, and hidden by its own class", async () => {
   const fake = new FakeApi();
   const runId = fake.plantRun({ diagnostic: true });
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
+  expect(screen.queryByTestId("run-back-definition")).toBeNull();
   const actions = screen.getByTestId("run-actions");
   expect(actions).toBeEmptyDOMElement();
   expect(actions).toHaveClass("empty:hidden");
@@ -741,8 +770,8 @@ test("a done run: Continue in conversation is the primary, Try again beside it",
   const actions = screen.getByTestId("run-actions");
   const names = within(actions).getAllByRole("link").concat(within(actions).getAllByRole("button")).map((el) => el.textContent);
   expect(names.sort()).toEqual(["Continue in conversation", "Try again"]);
-  expect(screen.getByTestId("run-continue")).toHaveAttribute("data-variant", "primary");
-  expect(screen.getByTestId("run-try-again")).toHaveAttribute("data-variant", "secondary");
+  expect(screen.getByTestId("run-continue")).toHaveClass(...buttonVariants({ variant: "primary" }).split(" "));
+  expect(screen.getByTestId("run-try-again")).toHaveClass(...buttonVariants({ variant: "secondary" }).split(" "));
   expect(screen.queryByTestId("run-cancel")).toBeNull();
 });
 
@@ -755,8 +784,8 @@ test("a failed run: Try again with the same input is the primary, starts the sam
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Failed"));
 
   const again = screen.getByRole("button", { name: "Try again with the same input" });
-  expect(again).toHaveAttribute("data-variant", "primary");
-  expect(screen.getByTestId("run-continue")).toHaveAttribute("data-variant", "secondary");
+  expect(again).toHaveClass(...buttonVariants({ variant: "primary" }).split(" "));
+  expect(screen.getByTestId("run-continue")).toHaveClass(...buttonVariants({ variant: "secondary" }).split(" "));
   // The step it stopped at says so; why is the alert's to say, once.
   expect(screen.getAllByTestId("run-step").at(-1)).toHaveAttribute("data-state", "failed");
   expect(screen.getAllByTestId("run-step").at(-1)).toHaveTextContent("stopped here");
