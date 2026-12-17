@@ -149,7 +149,12 @@
     "switch_needs_two_factor": "That workspace asks every member to use two-factor verification.",
     "set_up_two_factor": "Set it up, then switch again",
     "create_workspace": "Create workspace…",
-    "account_suffix": ", your account"
+    "account_suffix": ", your account",
+    "unavailable": {
+      "agent": "We can't find this agent, or you can't open it",
+      "workflow": "We can't find this workflow, or you can't open it",
+      "hint": "Check the link, or ask the person who shared it with you."
+    }
   },
   "pages": {
     "home": {
@@ -920,6 +925,9 @@
     "trust": {
       "root_not_found": "That trusted root is not pinned on this installation.",
       "root_already_pinned": "That root is already pinned."
+    },
+    "engine": {
+      "llm_error": "The model provider returned an error. Try again, or check the model's connection."
     }
   },
   "ds": {
@@ -1707,10 +1715,12 @@
     "failure": {
       "at_step": "It failed at step {name}.",
       "step_failed": "A step of this run failed.",
-      "fix_then_again": "Change what it says, then run it again.",
+      "fix_then_again": "Fix that step, then run it again.",
       "reason": {
         "agent_not_pinned": "This step's agent is not published. Publish it, then run again."
-      }
+      },
+      "step_code": "Error code: {code}",
+      "cause_unknown": "The run hit an error that has no description here yet."
     }
   },
   "operator": {

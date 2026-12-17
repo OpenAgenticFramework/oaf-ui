@@ -73,11 +73,11 @@ export function RunStatusBadge({ status }: { status: RunStatus }) {
 export function failureOf(run: Run, events: readonly { type: string; payload?: unknown }[] = []): ApiErrorBody | null {
   if (run.status !== "failed" && run.status !== "timed_out") return null;
   const code = run.status_reason ?? run.limit_hit ?? "run.failed";
-  // A step that failed and said why (`failureCause`): the cause leads, under its own title, rather than
-  // "Something went wrong" over it (oaf-ui#142, A3). `step_failed` says only how the run
+  // A step that failed with an error code (`failureCause`): the cause leads, under its own title, rather
+  // than "Something went wrong" over it (oaf-ui#142, A3). `step_failed` says only how the run
   // ended; a reason with words of its own keeps them. A box that stopped (`box_exited`) keeps the
-  // operator's wording: its last log line is not a cause a person acts on.
-  if (run.status === "failed" && GENERIC_REASONS.has(code) && failureCause(events as RunEvent[])?.text) {
+  // operator's wording.
+  if (run.status === "failed" && GENERIC_REASONS.has(code) && failureCause(events as RunEvent[])?.code) {
     return { error: { code: STEP_FAILED, message: code, message_key: "runs.failure.step_failed", details: failedDetails(events), request_id: run.id } };
   }
   return { error: { code, message: code, message_key: reasonKey(code), details: failedDetails(events), request_id: run.id } };
@@ -89,24 +89,24 @@ export const STEP_FAILED = "run.step_failed";
 const GENERIC_REASONS = new Set(["step_failed", "run.failed"]);
 
 /**
- * The run's own words for a failure, when they say what to do: the banner's next step in place of "Try
- * again. If it keeps failing, tell whoever runs OAF" (oaf-ui#144, A3).
+ * The failed step's error code, when it says what to do: its catalogued words are the banner's next
+ * step in place of "Try again. If it keeps failing, tell whoever runs OAF" (oaf-ui#144, A3). Only the
+ * code is read; its words come from the catalogue (`causeKey`), never from the event's free text.
  *
  * - `step`: `failureOf` read a generic reason through the failed step (`STEP_FAILED`); its title is "A
- *   step of this run failed." and the words follow it.
+ *   step of this run failed." and the code's words follow it.
  * - `reason`: the run's `status_reason` is the failed step's own error code (`agent_not_pinned`: the
- *   step's agent has no published version). The code names the cause in the title (`errors.<code>`);
- *   the step's words say what to change, so nobody is sent to whoever runs OAF over it.
+ *   step's agent has no published version). The code names the cause in the title (`errors.<code>`),
+ *   so nobody is sent to whoever runs OAF over it.
  *
- * `null` for any other failure (a box that stopped, a limit): its words, if any, stay the cause under
- * the generic next step.
+ * `null` for any other failure (a box that stopped, a limit).
  */
-export function ownWordsOf(failure: ApiErrorBody | null, events: readonly RunEvent[]): { text: string; from: "step" | "reason" } | null {
+export function ownWordsOf(failure: ApiErrorBody | null, events: readonly RunEvent[]): { code: string; from: "step" | "reason" } | null {
   if (!failure) return null;
-  const cause = failureCause(events);
-  if (!cause?.text) return null;
-  if (failure.error.code === STEP_FAILED) return { text: cause.text, from: "step" };
-  if (cause.code !== null && cause.code === failure.error.code) return { text: cause.text, from: "reason" };
+  const code = failureCause(events)?.code;
+  if (!code) return null;
+  if (failure.error.code === STEP_FAILED) return { code, from: "step" };
+  if (code === failure.error.code) return { code, from: "reason" };
   return null;
 }
 

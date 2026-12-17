@@ -66,6 +66,7 @@ import { runOnDiagramPath } from "./PendingActionShared";
 import { RawTimeline } from "./RawTimeline";
 import { RunAnswerFiles, RunArtifacts, useKeptFileCount } from "./RunArtifacts";
 import { DataNotKept, RunDetails, useStarterLabel } from "./RunDetails";
+import { causeKey } from "./failureCause";
 import { mayOpen, readableName, useReadable } from "./readable";
 import { failureOf, ownWordsOf } from "./runStatus";
 import { relativeTime, runSourceOf } from "./runTitle";
@@ -399,6 +400,7 @@ function AnswerSection({ run, events, stopped, pollMs, onShowAllFiles }: { run: 
 
 export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string; pollMs?: number }) {
   const t = useT();
+  const { i18n } = useTranslation();
   // `pollMs` is the harness's seam: a browser check and a unit test should exercise this screen's own
   // polling rather than a copy of it, and neither can wait a second a tick.
   const { run, events, error, stopped, retrying } = useLiveRun(runId, { intervalMs: pollMs });
@@ -516,9 +518,9 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
         <ApiErrorBanner
           error={failure}
           data-testid="run-failure"
-          // A step that said why: its words are the next thing to read, and what to do is to change
-          // that, not to "tell whoever runs OAF" (oaf-ui#142 and #144, A3).
-          nextStep={ownWords?.text}
+          // A step that failed with a code: its catalogued words are the next thing to read, and what to
+          // do is to fix that step, not to "tell whoever runs OAF" (oaf-ui#142 and #144, A3).
+          nextStep={ownWords && (ownWords.from === "step" ? t(causeKey(ownWords.code, (key) => i18n.exists(key))) : t("runs.failure.fix_then_again"))}
           actions={run?.status === "failed" && <ExplainButton ref={explainButton} onOpen={explain.open} expanded={explain.openedAt !== null} controls={explain.id} />}
           technical={
             <Suspense fallback={null}>
@@ -526,13 +528,13 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
             </Suspense>
           }
         >
-          {/* A reason with its own title (`agent_not_pinned`) needs no more: the step's words already say
+          {/* A reason with its own title (`agent_not_pinned`) needs no more: its title already says
               what to change. */}
           {ownWords?.from === "step" ? (
             <p data-testid="run-failure-next">{t("runs.failure.fix_then_again")}</p>
           ) : ownWords?.from === "reason" ? null : (
             <Suspense fallback={null}>
-              <RunFailureCause events={events} part="words" />
+              <RunFailureCause events={events} part="words" titleCode={failure.error.code} />
             </Suspense>
           )}
         </ApiErrorBanner>

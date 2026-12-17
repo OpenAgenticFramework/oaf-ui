@@ -190,13 +190,13 @@ test("a failed test run of a draft is drawn from its snapshot, the failed step r
   const urgent = document.querySelector('[data-node="urgent"][data-state]') as HTMLElement;
   expect(within(urgent).getByText("Not reached")).toBeInTheDocument();
 
-  // The banner names the step and the run's own words, not only "Something went wrong".
+  // The banner names the step; the box's own log line is never its words (only catalogued words are).
   expect(screen.getByTestId("run-failed-step")).toHaveTextContent("It failed at step triage.");
-  expect(screen.getByTestId("run-failure-cause")).toHaveTextContent("broker.request_form_refused");
-  // The two layers of proposal §4.6 (oaf-ui#129): the run's own words in the banner's body, for everyone;
+  // The two layers of proposal §4.6 (oaf-ui#129): catalogued words in the banner's body, for everyone;
   // the step it failed at under the folded technical details; Copy report among the actions.
   const banner = screen.getByTestId("run-failure");
-  expect(within(banner).getByTestId("run-failure-cause")).toBeVisible();
+  expect(banner).not.toHaveTextContent("broker.request_form_refused");
+  expect(within(banner).queryByTestId("run-failure-cause")).toBeNull();
   const technical = within(banner).getByTestId("banner-technical");
   expect(technical).not.toHaveAttribute("open");
   expect(within(technical).getByTestId("run-failed-step")).toBeInTheDocument();
@@ -341,8 +341,38 @@ test("a step whose agent is not published names the cause and the fix in the ban
   const banner = await screen.findByTestId("run-failure", {}, WAIT);
   expect(within(banner).getByText("This step's agent is not published. Publish it, then run again.")).toBeVisible();
   expect(banner).not.toHaveTextContent("Something went wrong");
-  // What to do is the step's own words, not "tell whoever runs OAF", and they are said once.
+  // What to do is in the catalogue's words, not "tell whoever runs OAF"; the step's free text is never shown.
   expect(banner).not.toHaveTextContent("tell whoever runs OAF");
-  expect(within(banner).getAllByText(words)).toHaveLength(1);
+  expect(within(banner).getByText("Fix that step, then run it again.")).toBeVisible();
+  expect(banner).not.toHaveTextContent(words);
   expect(within(banner).getByTestId("banner-technical")).toHaveTextContent("agent_not_pinned");
+});
+
+test("a step the model provider failed reads the catalogue's words, with its code for support, never the provider's text", { timeout: 30_000 }, async () => {
+  const fake = new FakeApi();
+  const { workflowId } = plantE1Run(fake, { advance: true });
+  const raw = "upstream 401: invalid api key sk-live-999";
+  const runId = fake.plantWorkflowRun({
+    workflowId,
+    version: 1,
+    advance: true,
+    script: [
+      {
+        status: "running",
+        events: [
+          { type: "run.step.started", payload: { step_id: "s1", node_id: "intake", attempt: 1 } },
+          { type: "run.step.failed", payload: { step_id: "s1", attempt: 1, will_retry: false, error: { code: "engine.llm_error", message: raw } } },
+          { type: "run.box.exited", payload: { reason: raw } },
+        ],
+      },
+      { status: "failed", events: [{ type: "run.run.failed", payload: { reason: "step_failed" } }] },
+    ],
+  });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  const banner = await screen.findByTestId("run-failure", {}, WAIT);
+  await waitFor(() => expect(within(banner).getByText("The model provider returned an error. Try again, or check the model's connection.")).toBeVisible(), WAIT);
+  await waitFor(() => expect(within(banner).getByTestId("run-failure-code")).toHaveTextContent("engine.llm_error"), WAIT);
+  expect(banner).not.toHaveTextContent("sk-live-999");
+  // A box's reason that is not a code is not shown as it came on the timeline either.
+  expect(screen.getByTestId("workflow-timeline")).not.toHaveTextContent("sk-live-999");
 });

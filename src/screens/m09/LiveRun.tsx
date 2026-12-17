@@ -41,7 +41,7 @@ import { closedToolStarts, toolRowOf } from "./events";
 import { formatDuration } from "./RunDetails";
 import { failureOf, STEP_FAILED } from "./runStatus";
 import { answeredBeforeOver } from "./runSteps";
-import { failureCause } from "./failureCause";
+import { causeKey, failureCause } from "./failureCause";
 import { addCatalogue } from "../../i18n/lazy";
 import liveRunWords from "../../i18n/lazy/liveRun.json";
 import { pendingEventsOf, useWaitOn, WaitAwareBadge, type WaitOn } from "./conversationRun";
@@ -281,17 +281,26 @@ export function LiveRunCard({
       {retrying && <p className="text-sm text-fg-muted">{t("runs.run.reconnecting")}</p>}
       {error && <ApiErrorMessage error={error} />}
       {failure && <ApiErrorMessage error={failure} />}
-      {/* A step that said why: the cause, right under "A step of this run failed." (oaf-ui#142, A3). */}
-      {failure?.error.code === STEP_FAILED && (
-        <p data-testid="run-failure-cause" className="text-sm text-fg wrap-anywhere whitespace-pre-wrap">
-          {failureCause(events)?.text}
-        </p>
-      )}
+      {/* A step that failed with a code: its catalogued words, right under "A step of this run failed." (oaf-ui#142, A3). */}
+      {failure?.error.code === STEP_FAILED && <StepCause events={events} />}
       {run && steps?.(run, events)}
       <NeedsYouInCard run={run} events={events} />
       {run && <RunAnswer run={run} events={events} />}
       {actions}
       <RunAnnouncer run={run} answered={answered} waitOn={waitOn} />
     </div>
+  );
+}
+
+/** The failed step's error code in the catalogue's words; never the event's free text. */
+function StepCause({ events }: { events: readonly RunEvent[] }) {
+  const t = useT();
+  const { i18n } = useTranslation();
+  const code = failureCause(events)?.code;
+  if (!code) return null;
+  return (
+    <p data-testid="run-failure-cause" className="text-sm text-fg">
+      {t(causeKey(code, (key) => i18n.exists(key)))}
+    </p>
   );
 }

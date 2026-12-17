@@ -291,8 +291,28 @@ test("test_agent_page_unknown_agent_says_so", async () => {
   const fake = new FakeApi();
   await renderSignedIn(fake, () => <AgentPage agentId="agt_missing" pollMs={POLL} />);
   await renderFully(fake);
-  expect(await screen.findByRole("alert")).toHaveTextContent("The agent was not found.");
+  expect(await screen.findByRole("heading", { level: 1, name: "We can't find this agent, or you can't open it" })).toBeVisible();
   await act(async () => {});
+});
+
+test("an agent this person may not open reads exactly as one that does not exist", async () => {
+  const screens: string[] = [];
+  for (const [status, code] of [
+    [404, "agent.not_found"],
+    [403, "auth.forbidden"],
+  ] as const) {
+    const fake = new FakeApi();
+    fake.on("GET", "/v1/agents/agt_x", () => jsonResponse({ error: { code, message: "x", message_key: `errors.${code}`, details: {}, request_id: "req_1" } }, status), Infinity);
+    const view = await renderSignedIn(fake, () => <AgentPage agentId="agt_x" pollMs={POLL} />);
+    await renderFully(fake);
+    const page = await screen.findByTestId("definition-unavailable");
+    expect(within(page).getByRole("heading", { level: 1 })).toHaveTextContent("We can't find this agent, or you can't open it");
+    expect(screen.getByRole("link", { name: "All agents" })).toHaveAttribute("href", "/agents");
+    expect(screen.queryByRole("alert")).toBeNull();
+    screens.push(view.container.innerHTML);
+    view.unmount();
+  }
+  expect(screens[1]).toBe(screens[0]);
 });
 
 function jsonResponse(body: unknown, status = 200) {

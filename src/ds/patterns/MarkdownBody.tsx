@@ -138,37 +138,231 @@ export function parseBlocks(source: string): Block[] {
   return blocks;
 }
 
-const INLINE = /(`+)([\s\S]*?[^`])\1(?!`)|\*\*([\s\S]+?)\*\*|__([\s\S]+?)__|\*([^\s*][\s\S]*?)\*|(?<![\w])_([^\s_][\s\S]*?)_(?![\w])|~~([\s\S]+?)~~|\[([^\]]+)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])|( {2,}|\\)\n/;
+const isSpace = (c: string | undefined) => c !== undefined && /\s/.test(c);
+const isWord = (c: string | undefined) => c !== undefined && /\w/.test(c);
+/** What may not end a bare address: it is the sentence's, not the address's. */
+const URL_TAIL = new Set([".", ",", ";", ":", "!", "?", "'", '"']);
+const URL_STOP = new Set(["<", ">", "(", ")"]);
+
+/**
+ * The next index at or after `from` where `test` holds, for `from`s that only grow: each call resumes
+ * where the last one stopped, so all the calls of one pass read the text once together. `-1`: none.
+ */
+function finder(text: string, test: (at: number) => boolean): (from: number) => number {
+  let found = -2; // -2: not looked yet; -1: none from `scanned` on
+  let scanned = 0;
+  return (from) => {
+    if (from < scanned) {
+      // Not met in a pass, but kept correct: a plain look, leaving the pass's place alone.
+      for (let at = from; at < text.length; at++) if (test(at)) return at;
+      return -1;
+    }
+    if (found === -1) return -1;
+    if (found >= from) return found;
+    for (let at = from; at < text.length; at++) {
+      if (test(at)) {
+        scanned = from;
+        found = at;
+        return at;
+      }
+    }
+    scanned = from;
+    found = -1;
+    return -1;
+  };
+}
+
+type Run =
+  | { end: number; kind: "code"; text: string }
+  | { end: number; kind: "strong" | "em" | "strike"; text: string }
+  | { end: number; kind: "link"; text: string; href: string }
+  | { end: number; kind: "bare"; href: string }
+  | { end: number; kind: "break" };
+
+/**
+ * The inline runs of `text`, read left to right in one pass: at each position the first run that
+ * opens there and closes later wins, in the order code, strong, emphasis, strike, link, bare address,
+ * hard break. Every closer is found with a `finder`, so a text full of openers that never close (a
+ * thousand `_a`) costs one read, not one read per opener. A run's content is read again for the runs
+ * inside it; a run closes at the first closer of its own kind, so runs nest only across kinds, a few
+ * levels deep at most.
+ */
+function inlineRuns(text: string): (string | Run)[] {
+  const n = text.length;
+  const at = (k: number) => text.charAt(k);
+  const pair = (c: string) => finder(text, (k) => text[k] === c && text[k + 1] === c);
+  const nextStars = pair("*");
+  const nextUnders = pair("_");
+  const nextTildes = pair("~");
+  const nextStar = finder(text, (k) => text[k] === "*");
+  const nextUnderEnd = finder(text, (k) => text[k] === "_" && !isWord(text[k + 1]));
+  const nextBracket = finder(text, (k) => text[k] === "]");
+  const nextQuote = finder(text, (k) => text[k] === '"');
+  // A code span closes on a run of exactly as many backticks as opened it: the runs, by length.
+  const ticks = new Map<number, number[]>();
+  for (let k = 0; k < n; ) {
+    if (text[k] !== "`") {
+      k++;
+      continue;
+    }
+    let e = k;
+    while (text[e] === "`") e++;
+    const list = ticks.get(e - k) ?? [];
+    list.push(k);
+    ticks.set(e - k, list);
+    k = e;
+  }
+  const tickCursor = new Map<number, number>();
+  /** The first run of exactly `len` backticks starting after `from`, for `from`s that only grow. */
+  const nextTicks = (len: number, from: number) => {
+    const list = ticks.get(len);
+    if (!list) return -1;
+    let c = tickCursor.get(len) ?? 0;
+    while (c < list.length && list[c] < from) c++;
+    tickCursor.set(len, c);
+    return c < list.length ? list[c] : -1;
+  };
+
+  // For a link's target, read from right to left once: where the spaces from an index end, and where
+  // an address from an index ends (a space, `)` or `>`). Many `[a](` share these reads.
+  const spacesEnd = new Int32Array(n + 1).fill(n);
+  const addressEnd = new Int32Array(n + 1).fill(n);
+  for (let k = n - 1; k >= 0; k--) {
+    const space = isSpace(text[k]);
+    spacesEnd[k] = space ? spacesEnd[k + 1] : k;
+    addressEnd[k] = space || text[k] === ")" || text[k] === ">" ? k : addressEnd[k + 1];
+  }
+  const skipSpaces = (k: number) => spacesEnd[Math.min(k, n)];
+  const targets = new Map<number, { href: string; end: number } | null>();
+  /** `(url)` or `(url "title")` from `k`, just after `]`; the address and the index after `)`. Once per `]`. */
+  function target(k: number): { href: string; end: number } | null {
+    if (!targets.has(k)) targets.set(k, readTarget(k));
+    return targets.get(k)!;
+  }
+  function readTarget(k: number): { href: string; end: number } | null {
+    if (text[k] !== "(") return null;
+    const open = skipSpaces(k + 1);
+    for (const angled of text[open] === "<" ? [true, false] : [false]) {
+      const from = angled ? open + 1 : open;
+      let u = addressEnd[from];
+      if (u === from) continue;
+      const href = text.slice(from, u);
+      if (text[u] === ">") u++;
+      const afterSpace = skipSpaces(u);
+      if (afterSpace > u && text[afterSpace] === '"') {
+        const close = nextQuote(afterSpace + 1);
+        if (close !== -1) {
+          const end = skipSpaces(close + 1);
+          if (text[end] === ")") return { href, end: end + 1 };
+        }
+      }
+      if (text[afterSpace] === ")") return { href, end: afterSpace + 1 };
+    }
+    return null;
+  }
+
+  function runAt(k: number): Run | null {
+    const c = at(k);
+    if (c === "`") {
+      let e = k;
+      while (text[e] === "`") e++;
+      // Longest opener first, as a backtracking match would; a shorter one may still close.
+      for (let len = e - k; len >= 1; len--) {
+        if (!ticks.has(len)) continue;
+        const close = nextTicks(len, k + len + 1);
+        if (close !== -1) return { end: close + len, kind: "code", text: text.slice(k + len, close) };
+      }
+      return null;
+    }
+    if (c === "*" && text[k + 1] === "*") {
+      const close = nextStars(k + 3);
+      if (close !== -1) return { end: close + 2, kind: "strong", text: text.slice(k + 2, close) };
+    }
+    if (c === "_" && text[k + 1] === "_") {
+      const close = nextUnders(k + 3);
+      if (close !== -1) return { end: close + 2, kind: "strong", text: text.slice(k + 2, close) };
+    }
+    if (c === "*" && text[k + 1] !== undefined && !isSpace(text[k + 1]) && text[k + 1] !== "*") {
+      const close = nextStar(k + 2);
+      if (close !== -1) return { end: close + 1, kind: "em", text: text.slice(k + 1, close) };
+    }
+    if (c === "_" && !isWord(text[k - 1]) && text[k + 1] !== undefined && !isSpace(text[k + 1]) && text[k + 1] !== "_") {
+      const close = nextUnderEnd(k + 2);
+      if (close !== -1) return { end: close + 1, kind: "em", text: text.slice(k + 1, close) };
+    }
+    if (c === "~" && text[k + 1] === "~") {
+      const close = nextTildes(k + 3);
+      if (close !== -1) return { end: close + 2, kind: "strike", text: text.slice(k + 2, close) };
+    }
+    if (c === "[") {
+      const close = nextBracket(k + 1);
+      const link = close > k + 1 ? target(close + 1) : null;
+      if (link) return { end: link.end, kind: "link", text: text.slice(k + 1, close), href: link.href };
+    }
+    if (c === "h" && (text.startsWith("http://", k) || text.startsWith("https://", k))) {
+      const from = k + (text[k + 4] === "s" ? 8 : 7);
+      let e = from;
+      while (e < n && !isSpace(text[e]) && !URL_STOP.has(text[e])) e++;
+      while (e > from + 1 && URL_TAIL.has(text[e - 1])) e--;
+      if (e > from + 1) return { end: e, kind: "bare", href: text.slice(k, e) };
+    }
+    if (c === "\\" && text[k + 1] === "\n") return { end: k + 2, kind: "break" };
+    if (c === " " && text[k + 1] === " ") {
+      let e = k;
+      while (text[e] === " ") e++;
+      if (text[e] === "\n") return { end: e + 1, kind: "break" };
+    }
+    return null;
+  }
+
+  const out: (string | Run)[] = [];
+  let plain = 0;
+  for (let k = 0; k < n; ) {
+    const run = runAt(k);
+    if (run) {
+      if (k > plain) out.push(text.slice(plain, k));
+      out.push(run);
+      k = run.end;
+      plain = k;
+      continue;
+    }
+    // A run of backticks or spaces that opened nothing here opens nothing further in: skip it whole.
+    const c = text[k];
+    if (c === "`" || c === " ") {
+      while (text[k] === c) k++;
+    } else k++;
+  }
+  if (plain < n) out.push(text.slice(plain));
+  return out;
+}
 
 /** `text`'s inline runs as React nodes: code, strong, emphasis, strike, links and hard breaks. */
 export function inline(text: string, key = "i"): ReactNode[] {
-  const out: ReactNode[] = [];
-  let rest = text;
   let n = 0;
-  while (rest.length > 0) {
-    const match = INLINE.exec(rest);
-    if (!match) {
-      out.push(rest);
-      break;
-    }
-    if (match.index > 0) out.push(rest.slice(0, match.index));
+  return inlineRuns(text).map((run) => {
+    if (typeof run === "string") return run;
     const k = `${key}.${n++}`;
-    const [whole, , code, strong1, strong2, em1, em2, strike, label, href, bare] = match;
-    if (code !== undefined)
-      out.push(
-        <code key={k} className="rounded-sm border border-border bg-subtle px-inline-xs font-mono text-ui">
-          {code.trim()}
-        </code>,
-      );
-    else if (strong1 !== undefined || strong2 !== undefined) out.push(<strong key={k} className="font-semibold">{inline(strong1 ?? strong2, k)}</strong>);
-    else if (em1 !== undefined || em2 !== undefined) out.push(<em key={k}>{inline(em1 ?? em2, k)}</em>);
-    else if (strike !== undefined) out.push(<s key={k}>{inline(strike, k)}</s>);
-    else if (label !== undefined) out.push(<Anchor key={k} href={href}>{inline(label, k)}</Anchor>);
-    else if (bare !== undefined) out.push(<Anchor key={k} href={bare}>{bare}</Anchor>);
-    else out.push(<br key={k} />);
-    rest = rest.slice(match.index + whole.length);
-  }
-  return out;
+    switch (run.kind) {
+      case "code":
+        return (
+          <code key={k} className="rounded-sm border border-border bg-subtle px-inline-xs font-mono text-ui">
+            {run.text.trim()}
+          </code>
+        );
+      case "strong":
+        return <strong key={k} className="font-semibold">{inline(run.text, k)}</strong>;
+      case "em":
+        return <em key={k}>{inline(run.text, k)}</em>;
+      case "strike":
+        return <s key={k}>{inline(run.text, k)}</s>;
+      case "link":
+        return <Anchor key={k} href={run.href}>{inline(run.text, k)}</Anchor>;
+      case "bare":
+        return <Anchor key={k} href={run.href}>{run.href}</Anchor>;
+      case "break":
+        return <br key={k} />;
+    }
+  });
 }
 
 function Anchor({ href, children }: { href: string; children: ReactNode }) {

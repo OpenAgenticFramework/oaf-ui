@@ -260,3 +260,23 @@ test("Edit › Settings saves field by field: a field on leaving it, a choice at
   await waitFor(() => expect(patches()).toHaveLength(2));
   expect((patches()[1].body as { settings: { summary_only: boolean } }).settings.summary_only).toBe(true);
 });
+
+test("a workflow this person may not open reads exactly as one that does not exist", async () => {
+  const screens: string[] = [];
+  for (const [status, code] of [
+    [404, "workflow.not_found"],
+    [403, "auth.forbidden"],
+  ] as const) {
+    const fake = new FakeApi();
+    const body = { error: { code, message: "x", message_key: `errors.${code}`, details: {}, request_id: "req_1" } };
+    fake.on("GET", "/v1/workflows/wf_x", () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }), Infinity);
+    const view = await renderSignedIn(fake, () => <WorkflowPage workflowId="wf_x" {...FAST} />);
+    const page = await screen.findByTestId("definition-unavailable");
+    expect(within(page).getByRole("heading", { level: 1 })).toHaveTextContent("We can't find this workflow, or you can't open it");
+    expect(screen.getByRole("link", { name: "All workflows" })).toHaveAttribute("href", "/workflows");
+    expect(screen.queryByRole("alert")).toBeNull();
+    screens.push(view.container.innerHTML);
+    view.unmount();
+  }
+  expect(screens[1]).toBe(screens[0]);
+});
