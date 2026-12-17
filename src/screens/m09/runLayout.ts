@@ -12,6 +12,15 @@
  * before. The edges are the graph's own, so the direction of the flow (the moving edges, the
  * arrowheads) still reads from each step to the next, and the stage grows to the bands' height.
  *
+ * **The bands snake** (oaf-ui#176): every other band runs right to left, so the edge from the end of one
+ * band to the start of the next goes straight down rather than across the whole stage, and every edge
+ * stays between neighbours. The run page draws those edges from the side or the bottom of a step that
+ * faces the next one (`RunCanvas`), so a band that runs right to left, or a single column, has no loops.
+ * **At one column per band** (a phone) the steps form a single top-to-bottom column.
+ *
+ * **The zoom controls keep their room**: the columns are counted so that the drawing, centred by the
+ * canvas's fit, leaves `CONTROLS_ROOM` clear on each side, where React Flow puts its zoom controls.
+ *
  * Only what is drawn on the run page changes: nothing here is saved, and a graph whose columns
  * already fit is drawn as it is.
  */
@@ -31,10 +40,12 @@ export const BAND_GAP = 88;
  */
 export const MIN_STAGE = 384;
 export const MAX_STAGE = 720;
+/** Kept clear at each side of the drawing: React Flow's zoom controls (26 px wide, 15 px in) and a gap. */
+export const CONTROLS_ROOM = 56;
 
-/** How many columns of steps a stage `width` px wide holds at a readable zoom; at least one. */
+/** How many columns of steps a stage `width` px wide holds at a readable zoom, its sides kept clear; at least one. */
 export function columnsFor(width: number): number {
-  const usable = (width * FIT_SHARE) / READABLE;
+  const usable = Math.min(width * FIT_SHARE, width - 2 * CONTROLS_ROOM) / READABLE;
   return Math.max(1, Math.floor((usable + COLUMN_GAP) / (NODE_WIDTH + COLUMN_GAP)));
 }
 
@@ -57,15 +68,21 @@ export function columnsOf(graph: WorkflowGraph): string[][] {
 /**
  * `graph` drawn in bands of at most `perBand` columns, or `graph` itself when its columns already fit.
  * Each band's columns are `COLUMN_GAP` apart, its steps `ROW_GAP` apart, and the bands `BAND_GAP` apart.
+ * With `snake` (the default) every other band runs right to left, starting under the end of the band
+ * above it; at one column per band that is one column, top to bottom.
  */
-export function bandedGraph(graph: WorkflowGraph, perBand: number): WorkflowGraph {
+export function bandedGraph(graph: WorkflowGraph, perBand: number, { snake = true }: { snake?: boolean } = {}): WorkflowGraph {
   const columns = columnsOf(graph);
   if (columns.length <= perBand) return graph;
   const at = new Map<string, { x: number; y: number }>();
   let top = 0;
-  for (let first = 0; first < columns.length; first += perBand) {
+  for (let first = 0, index = 0; first < columns.length; first += perBand, index++) {
     const band = columns.slice(first, first + perBand);
-    band.forEach((column, i) => column.forEach((id, row) => at.set(id, { x: i * (NODE_WIDTH + COLUMN_GAP), y: top + row * (NODE_HEIGHT + ROW_GAP) })));
+    const back = snake && index % 2 === 1;
+    band.forEach((column, i) => {
+      const slot = back ? perBand - 1 - i : i;
+      column.forEach((id, row) => at.set(id, { x: slot * (NODE_WIDTH + COLUMN_GAP), y: top + row * (NODE_HEIGHT + ROW_GAP) }));
+    });
     const tallest = Math.max(...band.map((c) => c.length));
     top += tallest * NODE_HEIGHT + (tallest - 1) * ROW_GAP + BAND_GAP;
   }

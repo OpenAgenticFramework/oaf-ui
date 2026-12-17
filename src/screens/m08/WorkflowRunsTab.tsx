@@ -8,9 +8,9 @@
  * and when it started; here also whether it was a test run. The page on screen is read again while any
  * run on it has not ended, so a run started a moment ago moves on without a reload.
  *
- * A section today, under the canvas; it becomes the workflow page's **Runs** tab when the page turns
- * into a canvas page with one right panel (Run · Edit · Runs · Versions), so it takes only the
- * workflow and draws no page chrome of its own beyond its heading.
+ * The workflow page's **Runs** tab, so it takes only the workflow and draws no page chrome of its own
+ * beyond its heading. Each row has **Show on canvas** (canvas design note, section 3): it draws that run on
+ * the page's canvas and keeps the panel open; the row drawn says so (`aria-pressed`).
  */
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useId } from "react";
@@ -19,17 +19,20 @@ import { asErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
 import { isRunOver } from "../../api/runs";
 import { Badge } from "../../ds/patterns/Badge";
+import { Button } from "../../ds/components/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import workflowPageWords from "../../i18n/lazy/workflowPage.json";
+import workflowCanvasWords from "../../i18n/lazy/workflowCanvas.json";
 import { Link } from "../../shell/router";
 import { RunStatusCell } from "../m09/conversationRun";
 import { PagerControls, usePager } from "../shared/Pager";
 import type { Workflow } from "./workflows";
 
 addCatalogue(workflowPageWords);
+addCatalogue(workflowCanvasWords);
 
 /** A screenful, as on the runs screen; `listRuns` allows 1..200. */
 export const WORKFLOW_RUNS_PAGE = 25;
@@ -38,7 +41,19 @@ export const WORKFLOW_RUNS_REFRESH_MS = 5000;
 
 export const workflowRunsKey = (workflowId: string) => ["runs", { workflowId }] as const;
 
-export function WorkflowRunsTab({ workflow, refreshMs = WORKFLOW_RUNS_REFRESH_MS }: { workflow: Pick<Workflow, "id">; refreshMs?: number }) {
+export function WorkflowRunsTab({
+  workflow,
+  refreshMs = WORKFLOW_RUNS_REFRESH_MS,
+  shownRun = null,
+  onShow,
+}: {
+  workflow: Pick<Workflow, "id">;
+  refreshMs?: number;
+  /** The run drawn on the page's canvas, if any. */
+  shownRun?: string | null;
+  /** "Show on canvas": draws this run on the page's canvas. Left out, the rows have no such button. */
+  onShow?(runId: string): void;
+}) {
   const t = useT();
   const id = useId();
   const { i18n } = useTranslation();
@@ -80,6 +95,11 @@ export function WorkflowRunsTab({ workflow, refreshMs = WORKFLOW_RUNS_REFRESH_MS
               <TableHead>{t("runs.list.status")}</TableHead>
               <TableHead>{t("workflowPage.runs.kind")}</TableHead>
               <TableHead>{t("runs.list.started")}</TableHead>
+              {onShow && (
+                <TableHead>
+                  <span className="sr-only">{t("workflowCanvas.run_picker.shown_on_canvas")}</span>
+                </TableHead>
+              )}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -87,7 +107,7 @@ export function WorkflowRunsTab({ workflow, refreshMs = WORKFLOW_RUNS_REFRESH_MS
               <TableRow key={run.id} data-run-id={run.id}>
                 <TableCell slot="title">
                   {/* A real link: it opens from the keyboard and in a new tab. */}
-                  <Link href={`/runs/${encodeURIComponent(run.id)}`} className="font-mono text-xs text-accent underline-offset-4 hover:underline">
+                  <Link id={`${id}-run-${run.id}`} href={`/runs/${encodeURIComponent(run.id)}`} className="font-mono text-xs text-accent underline-offset-4 hover:underline">
                     {run.id}
                   </Link>
                 </TableCell>
@@ -104,6 +124,22 @@ export function WorkflowRunsTab({ workflow, refreshMs = WORKFLOW_RUNS_REFRESH_MS
                     <span className="text-fg-muted">{t("runs.list.not_started")}</span>
                   )}
                 </TableCell>
+                {onShow && (
+                  <TableCell slot="actions">
+                    {/* Named by the run it shows, read after the button's words. */}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={shownRun === run.id ? "secondary" : "ghost"}
+                      aria-pressed={shownRun === run.id}
+                      aria-describedby={`${id}-run-${run.id}`}
+                      data-testid="show-on-canvas"
+                      onClick={() => onShow(run.id)}
+                    >
+                      {t("workflowCanvas.run_picker.show_on_canvas")}
+                    </Button>
+                  </TableCell>
+                )}
               </TableRow>
             ))}
           </TableBody>

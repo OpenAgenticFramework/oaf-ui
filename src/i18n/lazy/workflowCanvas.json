@@ -125,6 +125,32 @@
         "paused_note": "Won’t start runs until triggers start again.",
         "stopped": "Stopped",
         "stopped_note": "Won’t start runs until it is started again in Triggers."
+      },
+      "run_picker": {
+        "picker": "Run on the canvas",
+        "recent": "Recent runs",
+        "none": "No run (design)",
+        "none_shown": "Run: none",
+        "shown": "Run: {status} · {when}",
+        "version": "v{version}",
+        "test": "Test",
+        "not_started": "not started",
+        "all_runs": "All runs",
+        "loading": "Reading runs…",
+        "ran_on": "Ran on v{ran} · current is v{current}",
+        "ran_on_test": "Ran on a test of the draft",
+        "open_run": "Open the run page",
+        "show_on_canvas": "Show on canvas",
+        "shown_on_canvas": "On the canvas",
+        "node_timing": "{state} · {time}",
+        "answer": "Answer it",
+        "failed_because": "Failed: {reason}",
+        "canvas_label": "{name}, a run",
+        "line": "The run on the canvas",
+        "no_drawing": "The graph this run ran could not be read. Its steps are on the run page.",
+        "other_workflow": "This run is of another workflow.",
+        "not_found": "Run not found.",
+        "reading": "Reading the run…"
       }
     }
   },
@@ -254,6 +280,32 @@
         "paused_note": "No iniciará ejecuciones hasta que los activadores vuelvan a iniciarse.",
         "stopped": "Detenido",
         "stopped_note": "No iniciará ejecuciones hasta que vuelva a iniciarse en Activadores."
+      },
+      "run_picker": {
+        "picker": "Ejecución en el lienzo",
+        "recent": "Ejecuciones recientes",
+        "none": "Sin ejecución (diseño)",
+        "none_shown": "Ejecución: ninguna",
+        "shown": "Ejecución: {status} · {when}",
+        "version": "v{version}",
+        "test": "Prueba",
+        "not_started": "sin iniciar",
+        "all_runs": "Todas las ejecuciones",
+        "loading": "Leyendo ejecuciones…",
+        "ran_on": "Se ejecutó en v{ran} · la actual es v{current}",
+        "ran_on_test": "Se ejecutó en una prueba del borrador",
+        "open_run": "Abrir la página de la ejecución",
+        "show_on_canvas": "Mostrar en el lienzo",
+        "shown_on_canvas": "En el lienzo",
+        "node_timing": "{state} · {time}",
+        "answer": "Responder",
+        "failed_because": "Falló: {reason}",
+        "canvas_label": "{name}, una ejecución",
+        "line": "La ejecución en el lienzo",
+        "no_drawing": "No se pudo leer el grafo que ejecutó. Sus pasos están en la página de la ejecución.",
+        "other_workflow": "Esta ejecución es de otro workflow.",
+        "not_found": "No se encontró la ejecución.",
+        "reading": "Leyendo la ejecución…"
       }
     }
   }

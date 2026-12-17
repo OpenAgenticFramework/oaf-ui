@@ -57,7 +57,18 @@
 }
 .oaf-wf-page__list > * { max-width: 760px; margin-inline: auto; }
 
-/* ---------- the floating island at the bottom start: Add step and View as list */
+/* ---------- a run drawn on the canvas (canvas design note, section 3): one line above it */
+.oaf-wf-page__runline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--oaf-space-stack-xs) var(--oaf-space-inline-md);
+  padding: var(--oaf-space-stack-xs) var(--oaf-space-inline-lg);
+  font-size: var(--oaf-text-ui-size);
+  color: var(--oaf-color-fg-muted);
+}
+
+/* ---------- the floating island at the bottom start: the run picker, Add step and View as list */
 .oaf-wf-page__tools {
   position: absolute;
   z-index: var(--oaf-z-raised);
@@ -82,6 +93,9 @@
     box-shadow: none;
     width: fit-content;
   }
+  /* the run picker comes first, on a row of its own across the island */
+  .oaf-wf-page__tools:has(.oaf-wf-page__picker) { width: auto; margin-inline-end: var(--oaf-space-inline-lg); }
+  .oaf-wf-page__picker { flex-basis: 100%; }
   .oaf-wf-page__stage { padding-block-start: var(--oaf-shell-ribbon-top); }
 }
 

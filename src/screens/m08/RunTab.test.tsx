@@ -7,13 +7,14 @@
  * Run now and Test run had: a manual start's fields, a feed fired once, a webhook's payload, an email that cannot
  * be started by hand, the live version's trigger only, the draft's own sample or the input it asks for.
  */
-import { screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { FakeApi } from "../../api/fake";
 import type { WorkflowGraph } from "../../ds/canvas/graph";
 import { renderSignedIn } from "../harness";
-import { traceStates } from "./RunTab";
+import { AddAfterContext, StepMeta, StepWithAdd } from "./AddStepMenu";
+import { notReached, traceStates } from "./RunTab";
 import WorkflowPage from "./WorkflowPage";
 
 afterEach(() => window.history.pushState(null, "", "/"));
@@ -217,7 +218,7 @@ test("the target Published | Draft switches what Run starts and the form's frame
   expect(fake.triggerTests).toHaveLength(0);
 });
 
-test("the canvas marks a run's path: done steps, the one it is on, and what it never reached once it is over", () => {
+test("the canvas marks a run's path: done steps, and what it never reached stays waiting, read as Not reached once over (oaf-ui#175)", () => {
   const graph = graphWith("trigger.manual");
   const at = "2026-12-14T10:00:00Z";
   const events = [
@@ -226,8 +227,39 @@ test("the canvas marks a run's path: done steps, the one it is on, and what it n
   ] as never;
   const running = traceStates(graph, { run: { status: "running" } as never, events });
   expect(running).toEqual({ start: "done", notify: "waiting" });
+  expect([...notReached(running, false)]).toEqual([]);
+  // Over: never "Skipped" for a step it did not reach; the page says "Not reached", as the run page does.
   const over = traceStates(graph, { run: { status: "failed" } as never, events });
-  expect(over).toEqual({ start: "done", notify: "skipped" });
+  expect(over).toEqual({ start: "done", notify: "waiting" });
+  expect([...notReached(over, true)]).toEqual(["notify"]);
+});
+
+test("Skipped is only a step the run skipped (run.step.skipped)", () => {
+  const graph = graphWith("trigger.manual");
+  const at = "2026-12-14T10:00:00Z";
+  const events = [
+    { seq: 1, type: "run.step.started", time: at, payload: { node_id: "start", step_id: "s1" } },
+    { seq: 2, type: "run.step.succeeded", time: at, payload: { step_id: "s1" } },
+    { seq: 3, type: "run.step.skipped", time: at, payload: { node_id: "notify", reason: "branch_not_taken" } },
+  ] as never;
+  const states = traceStates(graph, { run: { status: "succeeded" } as never, events });
+  expect(states).toEqual({ start: "done", notify: "skipped" });
+  expect([...notReached(states, true)]).toEqual([]);
+});
+
+test("the step meta says Not reached for a step the run on the canvas never reached, in the node and in the list", () => {
+  const graph = graphWith("trigger.manual");
+  const node = graph.nodes.find((n) => n.id === "notify")!;
+  const api = { editable: false, graph, kinds: [], onAddAfter: () => undefined, notReached: new Set(["notify"]) };
+  render(
+    <AddAfterContext.Provider value={api}>
+      <StepWithAdd node={node} kind={undefined} problems={[]} state="waiting" mode="readonly" />
+      <StepMeta node={node} kind={undefined} problems={[]} state="waiting" mode="readonly" />
+    </AddAfterContext.Provider>,
+  );
+  // One badge, the meta's: the state's own "Waiting" gives way to it.
+  expect(screen.getByText("Not reached")).toBeInTheDocument();
+  expect(screen.queryByText("Waiting")).toBeNull();
 });
 
 test("a reload keeps the runs started here, without their input in storage (oaf-ui#142, A12)", async () => {

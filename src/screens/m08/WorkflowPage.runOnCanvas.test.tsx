@@ -1,0 +1,236 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * A run on the workflow page's canvas (canvas design note, section 3) over `FakeApi`: `?run=` opens Runs and
+ * draws the graph that run ran, read-only, each step in its state and in the run's words; the picker switches
+ * runs and "No run" brings back the editable graph with the lock and the draft untouched; picking a run from
+ * Edit moves the panel to Runs; the Runs tab's "Show on canvas"; and "Not reached" for what a run never reached.
+ * Review round 1: another workflow's run or an unknown id draws nothing and says so; a run in the address wins
+ * over Edit; the page follows the address when history moves it.
+ */
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, expect, test, vi } from "vitest";
+import { FakeApi } from "../../api/fake";
+import { e1Script, E1_GRAPH, plantE1Run } from "../../api/fake.workflowRuns";
+import { navigate } from "../../shell/router";
+import { renderSignedIn } from "../harness";
+import { tabFromUrl } from "./WorkflowCanvasPage";
+import WorkflowPage from "./WorkflowPage";
+
+afterEach(() => window.history.pushState(null, "", "/"));
+vi.setConfig({ testTimeout: 30_000 });
+
+const FAST = { lockRenewMs: 40, lockPollMs: 25, saveDelayMs: 5 };
+const SLOW = { timeout: 8_000 };
+
+/** The run's steps as the list view says them: each step's state from its meta. */
+function stepStates(): Record<string, string | null> {
+  const out: Record<string, string | null> = {};
+  for (const row of screen.getByTestId("canvas-run-list").querySelectorAll<HTMLElement>("[data-node]")) out[row.dataset.node!] = row.querySelector('[data-testid="run-step"]')?.getAttribute("data-state") ?? null;
+  return out;
+}
+
+async function asList(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole("switch", { name: "View as list" }, SLOW));
+}
+
+/** "Support intake" published twice: v1 is E1, v2 adds an `archive` step. Its runs ran on v1. */
+function twoVersions(fake: FakeApi) {
+  const past = plantE1Run(fake, { advance: true });
+  const row = fake.workflows.row(past.workflowId)!;
+  row.graph = {
+    nodes: [...E1_GRAPH.nodes, { id: "archive", kind: { slug: "output.message", version: 1 }, settings: {}, position: { x: 1500, y: 0 }, mode: "per_item" }],
+    edges: [...E1_GRAPH.edges, { from_node: "notify", from_port: "main", to_node: "archive", to_port: "main" }],
+  } as never;
+  fake.workflows.publishAsSomebody(past.workflowId);
+  return past;
+}
+
+test("?run= opens Runs and draws the graph that run ran, each step in its state, with the version line and the run page", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const { workflowId, runId } = twoVersions(fake);
+  window.history.pushState(null, "", `/workflows/${workflowId}?run=${runId}`);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={workflowId} {...FAST} />);
+  await waitFor(() => expect(screen.getByRole("tab", { name: "Runs" })).toHaveAttribute("aria-selected", "true"), SLOW);
+  const line = await screen.findByTestId("canvas-run-line", {}, SLOW);
+  await waitFor(() => expect(within(line).getByTestId("canvas-run-version")).toHaveTextContent("Ran on v1 · current is v2"), SLOW);
+  expect(within(line).getByRole("link", { name: "Open the run page" })).toHaveAttribute("href", `/runs/${runId}`);
+  await asList(user);
+  await screen.findByTestId("canvas-run-list", {}, SLOW);
+  // The pinned v1 graph: no `archive`, which only v2 has.
+  await waitFor(() => expect(stepStates()).toEqual({ intake: "done", triage: "done", urgent: "done", sign_off: "done", notify: "done", reply: "skipped" }), SLOW);
+  const intake = screen.getByTestId("canvas-run-list").querySelector('[data-node="intake"]') as HTMLElement;
+  expect(within(intake).getByText(/^Done · /)).toBeInTheDocument();
+  expect(within(screen.getByTestId("canvas-run-list").querySelector('[data-node="reply"]') as HTMLElement).getByText("Skipped")).toBeInTheDocument();
+  // The picker names it.
+  expect(screen.getByRole("combobox", { name: /^Run on the canvas Run: Done · / })).toHaveAttribute("data-run", runId);
+  // Read-only: nothing to add a step with while a run is drawn.
+  expect(screen.queryByRole("button", { name: "Add step" })).toBeNull();
+});
+
+test("a run that ended early: what it never reached reads Not reached, never Skipped (oaf-ui#175), and its failure once", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const { workflowId } = plantE1Run(fake, { advance: true });
+  const failed = fake.plantWorkflowRun({
+    workflowId,
+    version: 1,
+    script: [...e1Script("pact_none").slice(0, 3), { status: "failed", events: [{ type: "run.step.failed", payload: { step_id: "stp_intake", error: { code: "step.timeout", message: "The webhook body never arrived." } } }, { type: "run.run.failed", payload: { reason: "run.step_failed" } }] }],
+    advance: true,
+  });
+  window.history.pushState(null, "", `/workflows/${workflowId}?tab=run&run=${failed}`);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={workflowId} {...FAST} />);
+  await asList(user);
+  await screen.findByTestId("canvas-run-list", {}, SLOW);
+  await waitFor(() => expect(stepStates()).toEqual({ intake: "failed", triage: "waiting", urgent: "waiting", sign_off: "waiting", notify: "waiting", reply: "waiting" }), SLOW);
+  const triage = screen.getByTestId("canvas-run-list").querySelector('[data-node="triage"]') as HTMLElement;
+  expect(within(triage).getByText("Not reached")).toBeInTheDocument();
+  expect(screen.queryByText("Skipped")).toBeNull();
+  expect(screen.getByTestId("canvas-run-failure")).toHaveTextContent("Failed: The webhook body never arrived.");
+  // A run named with a tab keeps that tab.
+  expect(screen.getByRole("tab", { name: "Run" })).toHaveAttribute("aria-selected", "true");
+});
+
+test("the picker switches runs, and No run brings back the editable graph with the lock and the draft untouched", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const { workflowId, runId: first } = plantE1Run(fake, { advance: true });
+  const { runId: waiting } = plantE1Run(fake, { advance: true, until: "waiting", workflowId });
+  window.history.pushState(null, "", `/workflows/${workflowId}?tab=edit`);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={workflowId} {...FAST} />);
+  // Editing: Edit takes the next version's lock silently.
+  await waitFor(() => expect(fake.workflows.locks.get(workflowId)?.holder).toBe(fake.me.user_id), SLOW);
+  await screen.findByRole("button", { name: "Add step" }, SLOW);
+  const revision = fake.workflows.row(workflowId)!.revision;
+
+  // Picking a run from Edit moves the panel to Runs, and the address names it.
+  await user.click(screen.getByRole("combobox", { name: /^Run on the canvas/ }));
+  await user.click(await screen.findByRole("option", { name: /Done/ }, SLOW));
+  await waitFor(() => expect(screen.getByRole("tab", { name: "Runs" })).toHaveAttribute("aria-selected", "true"));
+  expect(new URLSearchParams(window.location.search).get("run")).toBe(first);
+  expect(await screen.findByTestId("canvas-run-line", {}, SLOW)).toHaveAttribute("data-run", first);
+
+  // Another run.
+  await user.click(screen.getByRole("combobox", { name: /^Run on the canvas/ }));
+  await user.click(await screen.findByRole("option", { name: /Needs you/ }, SLOW));
+  await waitFor(() => expect(screen.getByTestId("canvas-run-line")).toHaveAttribute("data-run", waiting));
+  expect(new URLSearchParams(window.location.search).get("run")).toBe(waiting);
+  await asList(user);
+  await waitFor(() => expect(stepStates().sign_off).toBe("waiting_for_person"), SLOW);
+  const signOff = screen.getByTestId("canvas-run-list").querySelector('[data-node="sign_off"]') as HTMLElement;
+  expect(within(signOff).getByText(/^Needs you/)).toBeInTheDocument();
+  expect(within(signOff).getByRole("link", { name: "Answer it" })).toHaveAttribute("href", expect.stringMatching(/^\/runs\/pending\//));
+
+  // No run: the editable graph, the lock still held and the draft not written by any of it.
+  await user.click(screen.getByRole("combobox", { name: /^Run on the canvas/ }));
+  await user.click(await screen.findByRole("option", { name: "No run (design)" }, SLOW));
+  await waitFor(() => expect(screen.queryByTestId("canvas-run-line")).toBeNull());
+  expect(new URLSearchParams(window.location.search).get("run")).toBeNull();
+  expect(screen.getByRole("combobox", { name: "Run on the canvas Run: none" })).toBeInTheDocument();
+  const tools = screen.getByRole("group", { name: "Canvas tools" });
+  expect(await within(tools).findByRole("button", { name: "Add step" }, SLOW)).toBeEnabled();
+  expect(fake.workflows.locks.get(workflowId)?.holder).toBe(fake.me.user_id);
+  expect(fake.workflows.row(workflowId)!.revision).toBe(revision);
+});
+
+test("Runs opened with no run named draws the latest; a row's Show on canvas draws that one and keeps the panel open", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const { workflowId, runId: older } = plantE1Run(fake, { advance: true });
+  const { runId: latest } = plantE1Run(fake, { advance: true, until: "waiting", workflowId });
+  // The newest first: the fake orders by start, so the later one is moved a little later.
+  fake.runs.get(latest)!.run.started_at = new Date(Date.now() + 1000).toISOString();
+  window.history.pushState(null, "", `/workflows/${workflowId}?tab=runs`);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={workflowId} {...FAST} />);
+  await waitFor(() => expect(screen.getByTestId("canvas-run-line")).toHaveAttribute("data-run", latest), SLOW);
+  // The default is not written into the address: only a run picked is.
+  expect(new URLSearchParams(window.location.search).get("run")).toBeNull();
+
+  const runs = await screen.findByTestId("workflow-runs", {}, SLOW);
+  const row = await waitFor(() => {
+    const found = runs.querySelector<HTMLElement>(`[data-run-id="${older}"]`);
+    expect(found).not.toBeNull();
+    return found!;
+  }, SLOW);
+  const show = within(row).getByRole("button", { name: "Show on canvas" });
+  expect(show).toHaveAttribute("aria-pressed", "false");
+  await user.click(show);
+  await waitFor(() => expect(screen.getByTestId("canvas-run-line")).toHaveAttribute("data-run", older));
+  expect(show).toHaveAttribute("aria-pressed", "true");
+  expect(new URLSearchParams(window.location.search).get("run")).toBe(older);
+  expect(screen.getByRole("tab", { name: "Runs" })).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByTestId("workflow-runs")).toBeVisible();
+
+  // Leaving Runs keeps a run picked; Run with none picked would draw none.
+  await user.click(screen.getByRole("tab", { name: "Run" }));
+  expect(screen.getByTestId("canvas-run-line")).toHaveAttribute("data-run", older);
+});
+
+test("with no run named and Run open, nothing is drawn: the graph as it is, and All runs opens Runs", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const { workflowId, runId } = plantE1Run(fake, { advance: true });
+  window.history.pushState(null, "", `/workflows/${workflowId}?tab=run`);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={workflowId} {...FAST} />);
+  await screen.findByRole("combobox", { name: "Run on the canvas Run: none" }, SLOW);
+  expect(screen.queryByTestId("canvas-run-line")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "All runs" }));
+  await waitFor(() => expect(screen.getByRole("tab", { name: "Runs" })).toHaveAttribute("aria-selected", "true"));
+  await waitFor(() => expect(screen.getByTestId("canvas-run-line")).toHaveAttribute("data-run", runId), SLOW);
+});
+
+for (const what of ["another workflow's run", "an unknown run"] as const) {
+  test(`?run= naming ${what} draws nothing, says so, keeps the picker on none and Add step there`, async () => {
+    const user = userEvent.setup();
+    const fake = new FakeApi();
+    const { workflowId } = plantE1Run(fake, { advance: true });
+    const other = plantE1Run(fake, { advance: true }).runId;
+    const runId = what === "an unknown run" ? "run_nope" : other;
+    window.history.pushState(null, "", `/workflows/${workflowId}?run=${runId}`);
+    await renderSignedIn(fake, () => <WorkflowPage workflowId={workflowId} {...FAST} />);
+    const notice = await screen.findByTestId("canvas-run-refused", {}, SLOW);
+    if (runId === other) {
+      expect(notice).toHaveTextContent("This run is of another workflow.");
+      expect(within(notice).getByRole("link", { name: "Open the run page" })).toHaveAttribute("href", `/runs/${other}`);
+    } else expect(notice).toHaveTextContent("Run not found.");
+    expect(screen.queryByTestId("canvas-run-line")).toBeNull();
+    expect(screen.queryByTestId("canvas-run")).toBeNull();
+    const picker = screen.getByRole("combobox", { name: "Run on the canvas Run: none" });
+    const tools = screen.getByRole("group", { name: "Canvas tools" });
+    expect(await within(tools).findByRole("button", { name: "Add step" }, SLOW)).toBeInTheDocument();
+    // Not offered in the list: this workflow's own run and No run.
+    await user.click(picker);
+    await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(2), SLOW);
+    expect(document.querySelector(`[role="option"][data-run="${runId}"]`)).toBeNull();
+  });
+}
+
+test("a run in the address wins over Edit: ?tab=edit&run= opens Runs with the run drawn", async () => {
+  expect(tabFromUrl("?tab=edit&run=run_1")).toBe("runs");
+  expect(tabFromUrl("?run=run_1")).toBe("runs");
+  expect(tabFromUrl("?tab=run&run=run_1")).toBe("run");
+  expect(tabFromUrl("?tab=edit")).toBe("edit");
+  const fake = new FakeApi();
+  const { workflowId, runId } = plantE1Run(fake, { advance: true });
+  window.history.pushState(null, "", `/workflows/${workflowId}?tab=edit&run=${runId}`);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={workflowId} {...FAST} />);
+  await waitFor(() => expect(screen.getByTestId("canvas-run-line")).toHaveAttribute("data-run", runId), SLOW);
+  expect(screen.getByRole("tab", { name: "Runs" })).toHaveAttribute("aria-selected", "true");
+});
+
+test("the page follows the address when history moves it: a link to another run, then back", async () => {
+  const fake = new FakeApi();
+  const { workflowId, runId } = plantE1Run(fake, { advance: true });
+  window.history.pushState(null, "", `/workflows/${workflowId}?tab=run`);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={workflowId} {...FAST} />);
+  await screen.findByRole("combobox", { name: "Run on the canvas Run: none" }, SLOW);
+  act(() => navigate(`/workflows/${workflowId}?tab=runs&run=${runId}`));
+  await waitFor(() => expect(screen.getByTestId("canvas-run-line")).toHaveAttribute("data-run", runId), SLOW);
+  expect(screen.getByRole("tab", { name: "Runs" })).toHaveAttribute("aria-selected", "true");
+  act(() => window.history.back());
+  await waitFor(() => expect(screen.queryByTestId("canvas-run-line")).toBeNull(), SLOW);
+  expect(screen.getByRole("tab", { name: "Run" })).toHaveAttribute("aria-selected", "true");
+});

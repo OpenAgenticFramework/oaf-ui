@@ -23,9 +23,15 @@ import "./workflowPage.css";
 export type WorkflowTab = "run" | "edit" | "runs" | "versions";
 export const WORKFLOW_TABS: readonly WorkflowTab[] = ["run", "edit", "runs", "versions"];
 
-/** The tab the address names (`?tab=edit`), if any. */
+/**
+ * The tab the address names (`?tab=edit`), if any. A run named (`?run=`) with no tab opens Runs, and so does a
+ * run named with Edit: a run is not edited, and the run in the address wins (as picking one from Edit does).
+ */
 export function tabFromUrl(search: string): WorkflowTab | null {
-  const tab = new URLSearchParams(search).get("tab");
+  const params = new URLSearchParams(search);
+  const tab = params.get("tab");
+  const run = params.get("run");
+  if (run && (tab === "edit" || !WORKFLOW_TABS.includes(tab as WorkflowTab))) return "runs";
   return WORKFLOW_TABS.includes(tab as WorkflowTab) ? (tab as WorkflowTab) : null;
 }
 
@@ -53,7 +59,7 @@ export interface WorkflowCanvasPageProps {
   versions: ReactNode;
   /** The canvas or the list of steps. */
   stage: ReactNode;
-  /** The floating island over the stage: Add step and View as list. */
+  /** The floating island over the stage: the run picker, Add step and View as list. */
   tools: ReactNode;
   /** Where focus goes when the panel closes: the step that opened it. */
   returnFocus?(): HTMLElement | null;
