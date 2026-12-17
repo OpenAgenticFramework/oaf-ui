@@ -15,8 +15,9 @@ import { afterEach, expect, test, vi } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { e1Script, E1_GRAPH, plantE1Run } from "../../api/fake.workflowRuns";
 import { navigate } from "../../shell/router";
-import { renderSignedIn } from "../harness";
+import { queryClientOf, renderSignedIn } from "../harness";
 import { tabFromUrl } from "./WorkflowCanvasPage";
+import { recentRunsKey } from "../m09/recentRuns";
 import WorkflowPage from "./WorkflowPage";
 
 afterEach(() => window.history.pushState(null, "", "/"));
@@ -297,6 +298,63 @@ test("a run started from Run puts a picked run away, and No run hides Run's mark
   await user.click(await screen.findByRole("option", { name: "No run (design)" }));
   await waitFor(() => expect(listStates()).toEqual([]), SLOW);
   expect(screen.getByRole("combobox", { name: "Run on the canvas Run: none" })).not.toHaveAttribute("data-run");
+
+  // After "No run", a new run from Run is drawn again (decision 21: Run's latest run marks its path).
+  const before = screen.getAllByTestId("live-run").length;
+  await user.click(within(screen.getByTestId("run-form")).getByRole("button", { name: "Run" }));
+  await waitFor(() => expect(screen.getByRole("combobox", { name: /^Run on the canvas Run: / })).toHaveAttribute("data-run"), SLOW);
+  await waitFor(() => expect(listStates().length).toBeGreaterThan(0), SLOW);
+  expect(screen.getAllByTestId("live-run").length).toBeGreaterThanOrEqual(before);
+});
+
+test("a run picked while Run follows its own stays picked as Run's run moves on (same id: no new run)", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const { workflowId, runId: older } = plantE1Run(fake, { advance: true });
+  window.history.pushState(null, "", `/workflows/${workflowId}?tab=run`);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={workflowId} {...FAST} />);
+  const form = await screen.findByTestId("run-form", {}, SLOW);
+  await user.click(within(form).getByRole("button", { name: "Run" }));
+  await screen.findByTestId("live-run", {}, SLOW);
+  // Pick the older run while Run's own keeps going.
+  await user.click(screen.getByRole("combobox", { name: /^Run on the canvas/ }));
+  await user.click(await waitFor(() => {
+    const option = document.querySelector<HTMLElement>(`[role="option"][data-run="${older}"]`);
+    expect(option).not.toBeNull();
+    return option!;
+  }, SLOW));
+  await waitFor(() => expect(screen.getByTestId("canvas-run-line")).toHaveAttribute("data-run", older), SLOW);
+  // Run's run moves on (more reads of the same run): the pick and the address stay.
+  const live = screen.getByTestId("live-run");
+  await waitFor(() => expect(live.querySelector("[data-run-status]")?.getAttribute("data-run-status")).not.toBe("queued"), SLOW);
+  await act(() => new Promise((done) => setTimeout(done, 200)));
+  expect(screen.getByTestId("canvas-run-line")).toHaveAttribute("data-run", older);
+  expect(new URLSearchParams(window.location.search).get("run")).toBe(older);
+});
+
+test("Runs with nothing picked: a newer run keeps the one drawn on the canvas while it is read, then draws it", async () => {
+  const fake = new FakeApi();
+  const { workflowId, runId: first } = plantE1Run(fake, { advance: true });
+  window.history.pushState(null, "", `/workflows/${workflowId}?tab=runs`);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={workflowId} {...FAST} />);
+  await waitFor(() => expect(screen.getByTestId("canvas-run-line")).toHaveAttribute("data-run", first), SLOW);
+
+  // A newer run of the workflow, whose own read is held for a while.
+  const { runId: newer } = plantE1Run(fake, { advance: true, workflowId });
+  fake.runs.get(newer)!.run.started_at = new Date(Date.now() + 1000).toISOString();
+  let release!: () => void;
+  const gate = new Promise<void>((go) => (release = go));
+  fake.on("GET", `/v1/runs/${newer}`, async (req) => {
+    await gate;
+    return fake.answerUnheld(req);
+  }, 10);
+  await act(() => queryClientOf(fake).invalidateQueries({ queryKey: recentRunsKey({ workflowId }) }));
+  await waitFor(() => expect(screen.getByRole("combobox", { name: /^Run on the canvas/ })).toHaveAttribute("data-run", newer), SLOW);
+  // Still the first run on the canvas, never "Reading the run…".
+  expect(screen.queryByText("Reading the run…")).toBeNull();
+  expect(screen.getByTestId("canvas-run-line")).toHaveAttribute("data-run", first);
+  release();
+  await waitFor(() => expect(screen.getByTestId("canvas-run-line")).toHaveAttribute("data-run", newer), SLOW);
 });
 
 test("?run= naming a run this person may not open says the same as an unknown one", async () => {

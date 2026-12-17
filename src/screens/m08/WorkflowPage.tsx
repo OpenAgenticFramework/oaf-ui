@@ -288,7 +288,12 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
   }, [traceId]);
   const shownRun: string | null = picked !== undefined ? picked : tab === "runs" ? (recent.data?.[0]?.id ?? null) : null;
   const check = useRunCheck(shownRun, { kind: "workflow", id: workflowId });
-  const drawnId = check.state === "ok" ? shownRun : null;
+  // While Runs' latest (nothing picked) is a new run still being read, the run drawn so far stays on the canvas
+  // instead of the canvas going to "Reading the run…" and mounting again, which lost the zoom and the pan.
+  const [lastDrawn, setLastDrawn] = useState<string | null>(null);
+  if (check.state === "ok" && shownRun !== lastDrawn) setLastDrawn(shownRun);
+  const holding = check.state === "pending" && picked === undefined && shownRun !== null && lastDrawn !== null;
+  const drawnId = check.state === "ok" ? shownRun : holding ? lastDrawn : null;
   const pickerValue = check.state === "ok" || check.state === "pending" ? shownRun : null;
   const refusedRun = shownRun !== null && (check.state === "foreign" || check.state === "missing" || check.state === "error");
   /** Picks the run drawn (or none); from Edit, the panel moves to Runs, since a run is not edited. */
