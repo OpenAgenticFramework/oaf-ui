@@ -21,7 +21,7 @@
  * The whole drawing is `aria-hidden`: the node's words (its name and kind, and its state's badge) carry
  * the meaning, so the shape is never the only cue.
  */
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { RunNodeState } from "../patterns/StatusBadge";
 import { cn } from "../cn";
 import { shapeDetail, shapePath, type NodeRole } from "./shapes";
@@ -67,7 +67,8 @@ export function NodeShape({ role, state, problem = false, unused = false, select
     const host = svg?.parentElement;
     if (!svg || !host) return;
     const measure = () => {
-      const next = { width: host.offsetWidth || FALLBACK.width, height: host.offsetHeight || FALLBACK.height, ring: px(svg, "--oaf-focus-ring-offset", 2) };
+      // The padding box: where an absolutely placed child starts. A host that draws a shape has no border.
+      const next = { width: host.clientWidth || FALLBACK.width, height: host.clientHeight || FALLBACK.height, ring: px(svg, "--oaf-focus-ring-offset", 2) };
       setBox((old) => (old.width === next.width && old.height === next.height && old.ring === next.ring ? old : next));
     };
     measure();
@@ -84,11 +85,6 @@ export function NodeShape({ role, state, problem = false, unused = false, select
   // Rings sit outside the outline: their stroke's centre is the offset plus half of a 2 px ring.
   const ring = shapePath(role, width, height, -(box.ring + 1));
   const running = halo ?? (state === "running" && !problem);
-  const svg = (children: ReactNode, extra?: string) => (
-    <svg aria-hidden focusable="false" width={width} height={height} className={cn("oaf-shape__svg", extra)}>
-      {children}
-    </svg>
-  );
   return (
     <>
       <svg
@@ -109,7 +105,9 @@ export function NodeShape({ role, state, problem = false, unused = false, select
       </svg>
       {running && (
         <span aria-hidden data-testid="running-halo" className="oaf-shape__halo pointer-events-none absolute inset-0 motion-safe:animate-pulse">
-          {svg(<path d={shapePath(role, width, height, -2)} />)}
+          <svg aria-hidden focusable="false" width={width} height={height} className="oaf-shape__svg">
+            <path d={shapePath(role, width, height, -2)} />
+          </svg>
         </span>
       )}
     </>

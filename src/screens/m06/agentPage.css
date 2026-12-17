@@ -241,11 +241,13 @@
 /*
  * Nodes in their role's shape (src/ds/canvas/NodeShape.tsx, shape.css; LAYOUT.md "Canvas: node shapes and
  * legend"): the shape draws the outline, the fill, the selected ring and the focus ring, so the node's own box
- * draws none of them. Its border stays, transparent, so the layout does not move. The padding per role is inline.
+ * draws none of them. Its border's width moves into its padding, so the layout does not move (the shape is sized
+ * to the padding box). The inline padding per role is in the style attribute.
  */
 .oaf-ad .oaf-ad__node[data-shape] {
   isolation: isolate;
-  border-color: transparent;
+  border: 0;
+  padding-block: calc(var(--_pad) + var(--oaf-border-width));
   background: transparent;
   box-shadow: none;
   outline: none;

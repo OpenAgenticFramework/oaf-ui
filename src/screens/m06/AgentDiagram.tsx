@@ -127,10 +127,13 @@ function RunMark({ mark }: { mark: NodeRun }) {
 /** The legend's edge mark for each way a run took an edge. */
 const EDGE_MARK: Record<EdgeRun, LegendEdge> = { run: "passed", live: "running", failed: "failed" };
 
-/** Inline padding for a node's shape: its own padding plus what a slanted or pointed side needs. */
+/**
+ * Inline padding for a node's shape: its own padding, the border it no longer draws (the shape does) and what
+ * a slanted or pointed side needs.
+ */
 const shapePad = (role: NodeRole): CSSProperties => ({
-  paddingInlineStart: `calc(var(--_pad) + ${SHAPE_PADDING[role].start}px)`,
-  paddingInlineEnd: `calc(var(--_pad) + ${SHAPE_PADDING[role].end}px)`,
+  paddingInlineStart: `calc(var(--_pad) + var(--oaf-border-width) + ${SHAPE_PADDING[role].start}px)`,
+  paddingInlineEnd: `calc(var(--_pad) + var(--oaf-border-width) + ${SHAPE_PADDING[role].end}px)`,
 });
 
 /**
@@ -341,6 +344,7 @@ function AgentDiagramView({
       data-shape="agent"
       data-status={selected === "agent" ? "selected" : undefined}
       data-run={nodeRun("agent")}
+      style={shapePad("agent")}
       {...pointer("agent")}
     >
       {shapeOf("agent", "agent", undefined)}
@@ -467,7 +471,14 @@ function AgentDiagramView({
       )}
       <div className="oaf-ad__tools">
         {toolbar}
-        <CanvasLegend roles={legendRoles} states={run ? Object.values(run.nodes).map((m) => m.state) : undefined} edges={run ? Object.values(run.edges).map((e) => EDGE_MARK[e]) : undefined} align="start" />
+        <CanvasLegend
+          roles={legendRoles}
+          // A stopped node's badge says "Stopped", not its state's word: the legend lists the states as the nodes say them.
+          states={run ? Object.values(run.nodes).filter((m) => !m.stopped).map((m) => m.state) : undefined}
+          stateLabels={{ running: t("agent_page.run.working"), waiting_for_person: t("agent_page.run.needs_you") }}
+          edges={run ? Object.values(run.edges).map((e) => EDGE_MARK[e]) : undefined}
+          align="start"
+        />
       </div>
     </section>
   );

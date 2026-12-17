@@ -31,12 +31,14 @@ export interface CanvasLegendProps {
   states?: Iterable<RunNodeState>;
   /** Run mode: the edge marks shown. */
   edges?: Iterable<LegendEdge>;
+  /** The words a diagram's own badges use for a state, where they are not the state's word ("Working"). */
+  stateLabels?: Partial<Record<RunNodeState, string>>;
   /** Which side of the button the panel lines up with (`end` on the canvas's bottom-right corner). */
   align?: "start" | "end";
   className?: string;
 }
 
-export function CanvasLegend({ roles, states, edges, align = "end", className }: CanvasLegendProps) {
+export function CanvasLegend({ roles, states, edges, stateLabels, align = "end", className }: CanvasLegendProps) {
   const t = useT();
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -78,7 +80,7 @@ export function CanvasLegend({ roles, states, edges, align = "end", className }:
           <ul className="oaf-legend__list" aria-label={t("canvas.legend.states")} data-testid="legend-states">
             {shownStates.map((state) => (
               <li key={state}>
-                <StatusBadge state={state} />
+                <StatusBadge state={state} label={stateLabels?.[state]} />
               </li>
             ))}
           </ul>
