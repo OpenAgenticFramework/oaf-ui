@@ -101,6 +101,46 @@ test("legend_opens_inline_lists_what_is_drawn_and_esc_gives_focus_back", async (
   await expect(dock.locator(".oaf-legend__panel")).toBeHidden();
 });
 
+/** Whether two boxes overlap. */
+const overlap = (a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }) =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+test("legend_on_the_workflow_page_opens_down_from_the_top_right_clear_of_the_controls", async ({ page }) => {
+  await openWorkflow(page, "Lead routing");
+  const dock = page.locator(".react-flow__panel.oaf-legend-dock");
+  await expect(dock).toHaveClass(/top/);
+  await dock.getByRole("button", { name: "Legend" }).click();
+  const panel = (await dock.locator(".oaf-legend__panel").boundingBox())!;
+  const controls = (await page.locator(".react-flow__controls").boundingBox())!;
+  const button = (await dock.getByRole("button", { name: "Legend" }).boundingBox())!;
+  expect(overlap(panel, controls)).toBe(false);
+  // Below its button.
+  expect(panel.y).toBeGreaterThanOrEqual(button.y + button.height);
+});
+
+test("on_a_phone_the_list_view_has_the_legend_too", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/ds-gallery.html?canvas=run`);
+  const outline = page.locator("section[data-mode]").filter({ has: page.getByRole("heading", { name: /^Outline of / }) });
+  const legend = outline.locator(".oaf-legend");
+  await legend.getByRole("button", { name: "Legend" }).click();
+  await expect(legend.getByRole("list", { name: "Shapes" })).toBeVisible();
+  await expect(legend.getByRole("list", { name: "Run states" })).toBeVisible();
+});
+
+test("a_port_label_on_a_slanted_side_stays_inside_the_outline", async ({ page }) => {
+  await openCanvas(page, "readonly");
+  // The person's trapezoid narrows towards the bottom, where "rejected" sits.
+  const node = page.locator('[data-node="approve"]');
+  const label = (await node.locator('[data-port-label="rejected"]').boundingBox())!;
+  const box = (await node.boundingBox())!;
+  const zoom = box.width / 224;
+  // The outline's right edge at the label's height, in screen pixels: 12 px in at the bottom, scaled.
+  const share = (label.y + label.height / 2 - box.y) / box.height;
+  const edge = box.x + box.width - 12 * share * zoom;
+  expect(label.x + label.width).toBeLessThan(edge - 4 * zoom);
+});
+
 test("legend_on_the_agent_page_in_the_tools_island", async ({ page }) => {
   await openAgent(page, "Triage bot");
   const tools = page.locator(".oaf-ad__tools");
@@ -127,6 +167,10 @@ test("focus_ring_follows_the_shape_on_the_canvas_and_the_agent_diagram", async (
   expect(await focusDrawn(stepShape(page, "urgent"), step)).toEqual({ ring: "visible", outline: "none" });
   // The ring is the hexagon, outside the outline.
   await expect(stepShape(page, "urgent").locator(".oaf-shape__focus")).toHaveAttribute("d", /^M13,-3 /);
+  // Selected, focus is a second ring outside the selected one: tabbing onto it still shows a change.
+  await step.click();
+  await expect(stepShape(page, "urgent").locator(".oaf-shape__ring")).toHaveAttribute("d", /^M13,-3 /);
+  await expect(stepShape(page, "urgent").locator(".oaf-shape__focus")).toHaveAttribute("d", /^M9,-7 /);
 
   await openAgent(page, "Triage bot");
   const node = page.locator('.oaf-ad__node[data-node-id="in-conversation"]');
