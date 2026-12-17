@@ -109,6 +109,14 @@ export function runDuration(ms: number, t: Translate): string {
   return rest === 0 ? t("agent_page.run.minutes", { count: m }) : t("agent_page.run.minutes_seconds", { m, s: rest });
 }
 
+/** The word for a run's state in a node ("Working", "Done", "Stopped", "Needs you"). */
+function runWord(mark: NodeRun, t: Translate): string {
+  if (mark.stopped) return t("agent_page.run.stopped");
+  if (mark.state === "running") return t("agent_page.run.working");
+  if (mark.state === "waiting_for_person") return t("agent_page.run.needs_you");
+  return t(`status.${mark.state}`);
+}
+
 /** What a run did in a node: its state's badge, with the time it took or, while it works, ticking. */
 function RunMark({ mark }: { mark: NodeRun }) {
   const t = useT();
@@ -119,13 +127,7 @@ function RunMark({ mark }: { mark: NodeRun }) {
     return () => clearInterval(timer);
   }, [mark.since]);
   const ms = mark.since !== undefined ? Math.max(0, now - mark.since) : mark.ms;
-  const word = mark.stopped
-    ? t("agent_page.run.stopped")
-    : mark.state === "running"
-      ? t("agent_page.run.working")
-      : mark.state === "waiting_for_person"
-        ? t("agent_page.run.needs_you")
-        : t(`status.${mark.state}`);
+  const word = runWord(mark, t);
   const label = ms === null ? word : t("agent_page.run.with_time", { state: word, time: runDuration(ms, t) });
   return <StatusBadge state={mark.state} label={label} className="oaf-ad__run" />;
 }
@@ -269,11 +271,44 @@ function AgentDiagramView({
   const markOf = (id: string): NodeRun | undefined => run?.nodes[id];
   /** Once a run is over, a node it provably did not use: quiet, and it says so (`RunHighlight.unused`). */
   const notUsed = (id: string) => !!run?.unused.includes(id);
+  /**
+   * The run's state in words for the node's button (`aria-describedby`): only the word, never the ticking time, so
+   * a screen reader is not told a new description every second. `null` when the run says nothing about the node.
+   */
+  const runSays = (id: string): string | null => {
+    const mark = markOf(id);
+    if (mark) return runWord(mark, t);
+    return notUsed(id) ? t("agent_page.run.not_used") : null;
+  };
+  const describedBy = (id: string, kindId: string) => (runSays(id) === null ? kindId : `${kindId} ${nodeDomId(idPrefix, id)}-run`);
   const marks = (id: string) => {
     const mark = markOf(id);
-    // Keyed by its start, so a new start begins its own count rather than the last one's.
-    if (mark) return <RunMark key={mark.since ?? "over"} mark={mark} />;
-    if (notUsed(id)) return <span className="oaf-ad__not-used">{t("agent_page.run.not_used")}</span>;
+    const says = runSays(id);
+    const description = says !== null && (
+      <span id={`${nodeDomId(idPrefix, id)}-run`} className="sr-only">
+        {says}
+      </span>
+    );
+    // Keyed by its start, so a new start begins its own count rather than the last one's. The visible mark is
+    // hidden from assistive technology: the button's description says the same, without the seconds.
+    if (mark)
+      return (
+        <>
+          <span aria-hidden className="contents">
+            <RunMark key={mark.since ?? "over"} mark={mark} />
+          </span>
+          {description}
+        </>
+      );
+    if (says !== null)
+      return (
+        <>
+          <span aria-hidden className="oaf-ad__not-used">
+            {says}
+          </span>
+          {description}
+        </>
+      );
     return null;
   };
   const shapeOf = (id: string, role: NodeRole, status: DiagramNode["status"]) => {
@@ -319,7 +354,7 @@ function AgentDiagramView({
             id={nodeDomId(idPrefix, node.id)}
             className={cn("oaf-ad__open oaf-shape-focus-target", node.code && "font-mono")}
             aria-current={selected === node.id ? "true" : undefined}
-            aria-describedby={`${nodeDomId(idPrefix, node.id)}-kind`}
+            aria-describedby={describedBy(node.id, `${nodeDomId(idPrefix, node.id)}-kind`)}
             onClick={() => onOpen({ id: node.id, node })}
           >
             {node.title}
@@ -360,10 +395,19 @@ function AgentDiagramView({
           <Bot />
         </span>
         <div className="oaf-ad__body">
-          <button type="button" id={nodeDomId(idPrefix, "agent")} className="oaf-ad__open oaf-shape-focus-target" aria-current={selected === "agent" ? "true" : undefined} onClick={() => onOpen({ id: "agent", agent: true })}>
+          <button
+            type="button"
+            id={nodeDomId(idPrefix, "agent")}
+            className="oaf-ad__open oaf-shape-focus-target"
+            aria-current={selected === "agent" ? "true" : undefined}
+            aria-describedby={describedBy("agent", `${nodeDomId(idPrefix, "agent")}-kind`)}
+            onClick={() => onOpen({ id: "agent", agent: true })}
+          >
             {data.agent.title}
           </button>
-          <span className="oaf-ad__kind">{data.agent.kind}</span>
+          <span id={`${nodeDomId(idPrefix, "agent")}-kind`} className="oaf-ad__kind">
+            {data.agent.kind}
+          </span>
           {marks("agent")}
         </div>
       </div>

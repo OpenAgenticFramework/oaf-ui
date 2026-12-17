@@ -48,6 +48,9 @@ const shapeOf = (id: string) => nodeEl(id).querySelector(":scope > .oaf-shape");
 
 afterEach(() => vi.useRealTimers());
 
+/** The words on screen, not the run's description for assistive technology (`.sr-only`). */
+const VISIBLE = { ignore: "script, style, .sr-only" };
+
 describe("shapes", () => {
   test("each_node_draws_its_role_and_keeps_its_name_and_kind_in_words", () => {
     draw();
@@ -90,17 +93,22 @@ describe("a run's marks", () => {
     draw(runHighlight(DATA, { run, events }));
     expect(within(nodeEl("agent")).getByText("Done · 16 s")).toHaveAttribute("data-state", "done");
     expect(within(nodeEl("cap-tool-http.get")).getByText("Done · 3 s")).toBeInTheDocument();
-    expect(within(nodeEl("out-reply")).getByText("Done")).toBeInTheDocument();
-    expect(within(nodeEl("in-conversation")).getByText("Done")).toBeInTheDocument();
+    expect(within(nodeEl("out-reply")).getByText("Done", VISIBLE)).toBeInTheDocument();
+    expect(within(nodeEl("in-conversation")).getByText("Done", VISIBLE)).toBeInTheDocument();
     // Not used by this run, provably: quiet, and said in words.
     for (const id of ["cap-tool-email.send", "in-api"]) {
-      expect(within(nodeEl(id)).getByText("Not used")).toBeInTheDocument();
+      expect(within(nodeEl(id)).getByText("Not used", VISIBLE)).toBeInTheDocument();
       expect(shapeOf(id)).toHaveAttribute("data-tone", "unused");
     }
     // Knowledge without a knowledge search in the events: unmarked, not claimed unused.
     expect(within(nodeEl("cap-knowledge")).queryByText("Not used")).toBeNull();
     expect(shapeOf("cap-knowledge")).toHaveAttribute("data-tone", "idle");
     expect(shapeOf("cap-tool-http.get")).toHaveAttribute("data-tone", "done");
+    // A keyboard user hears the run's word with the node (its button's description), once, without the time.
+    expect(screen.getByRole("button", { name: "cap-tool-http.get" })).toHaveAccessibleDescription("cap-tool-http.get kind Done");
+    expect(screen.getByRole("button", { name: "cap-tool-email.send" })).toHaveAccessibleDescription("cap-tool-email.send kind Not used");
+    expect(screen.getByRole("button", { name: "Bot" })).toHaveAccessibleDescription("Agent · v1 Done");
+    expect(screen.getByRole("button", { name: "cap-knowledge" })).toHaveAccessibleDescription("cap-knowledge kind");
     // The legend adds the states and edge marks shown.
     const tools = document.querySelector<HTMLElement>(".oaf-ad__tools")!;
     await userEvent.click(within(tools).getByRole("button", { name: "Legend" }));
@@ -123,6 +131,8 @@ describe("a run's marks", () => {
       vi.advanceTimersByTime(3000);
     });
     expect(within(nodeEl("agent")).getByText("Working · 15 s")).toBeInTheDocument();
+    // The description says the state only: it does not change, so it is not announced again each second.
+    expect(screen.getByRole("button", { name: "Bot" })).toHaveAccessibleDescription("Agent · v1 Working");
   });
 });
 
