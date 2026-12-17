@@ -98,7 +98,7 @@ test("test_runs_list_names_who_started_each_run_by_kind", async () => {
 
   const who = (id: string) => within(rowOf(id)).getByTestId("run-started-by");
   await waitFor(() => expect(who(byUser)).toHaveTextContent("Nina Ruiz"));
-  expect(who(byUser)).toHaveTextContent("A member");
+  expect(who(byUser)).toHaveTextContent("Member");
   await waitFor(() => expect(who(byKey)).toHaveTextContent("ci-deploy"));
   expect(who(byKey)).toHaveTextContent("API key");
   await waitFor(() => expect(who(byRun)).toHaveTextContent("Another run"));

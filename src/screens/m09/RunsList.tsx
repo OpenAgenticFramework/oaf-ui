@@ -284,9 +284,11 @@ function RunRows({ items, language, boxed }: { items: RunSummary[]; language: st
                     href={href}
                     data-testid="run-definition-link"
                     aria-label={name ? t(`runs.list_v1.open_${type}_named`, { name }) : undefined}
-                    className="inline-flex items-center gap-inline-xs text-accent underline-offset-4 hover:underline"
+                    title={name ? t(`runs.list_v1.open_${type}_named`, { name }) : t(`runs.list_v1.open_${type}`)}
+                    className="inline-flex items-center justify-center gap-inline-xs text-accent underline-offset-4 hover:underline @min-[600px]:max-desktop:size-control-md"
                   >
-                    {t(`runs.list_v1.open_${type}`)}
+                    {/* A table too narrow for the word keeps the arrow, and the link its name. */}
+                    <span className="@min-[600px]:max-desktop:sr-only">{t(`runs.list_v1.open_${type}`)}</span>
                     <ArrowUpRight aria-hidden className="size-icon-sm" />
                   </Link>
                 )}

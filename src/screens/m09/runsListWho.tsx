@@ -141,7 +141,7 @@ export function StartedBy({ starter, names }: { starter: Starter; names: ActorNa
   if (starter.kind === "run") {
     return (
       <span data-testid="run-started-by" data-kind="run" className="grid">
-        <Link href={`/runs/${encodeURIComponent(starter.id)}`} className="w-fit text-accent underline-offset-4 hover:underline">
+        <Link href={`/runs/${encodeURIComponent(starter.id)}`} className="w-fit whitespace-nowrap text-accent underline-offset-4 hover:underline">
           {kind}
         </Link>
       </span>
@@ -149,8 +149,10 @@ export function StartedBy({ starter, names }: { starter: Starter; names: ActorNa
   }
   return (
     <span data-testid="run-started-by" data-kind={starter.kind} className="grid">
-      <span className="text-fg">{name ?? kind}</span>
-      {name && <span className="text-caption text-fg-muted">{kind}</span>}
+      <span className="max-w-48 truncate text-fg whitespace-nowrap max-tablet:max-w-full" title={name}>
+        {name ?? kind}
+      </span>
+      {name && <span className="whitespace-nowrap text-caption text-fg-muted">{starter.kind === "user" ? t("runs.list_v1.who.user_named") : kind}</span>}
     </span>
   );
 }

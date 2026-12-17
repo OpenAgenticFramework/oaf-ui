@@ -44,6 +44,24 @@ test("runs_list_wide_has_one_what_ran_picker_status_started_and_the_took_column"
   await expect(main(page).getByRole("button", { name: /^What ran: / })).toBeFocused();
 });
 
+test("runs_list_wide_is_a_devops_table_with_type_who_and_a_link_back_to_the_agent", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await visit(page, "light");
+  const table = main(page).getByRole("table", { name: "Runs" });
+  for (const name of ["Type", "Run", "Started by", "Started", "Status"]) await expect(table.getByRole("columnheader", { name, exact: true })).toBeVisible();
+  const row = table.getByRole("row").nth(1);
+  await expect(row.getByTestId("run-type")).toHaveText("Agent");
+  // Who started it is read with the run: a dash while it loads, then the person.
+  await expect(row.getByTestId("run-started-by")).toHaveAttribute("data-kind", "user");
+  const back = row.getByRole("link", { name: /^Open agent / });
+  await expect(back).toHaveAttribute("href", /^\/agents\/agt_/);
+  // The run link and the way back: two tab stops in the row, in reading order.
+  await expect(row.getByRole("link")).toHaveCount(2);
+  await row.getByRole("link").first().focus();
+  await page.keyboard.press("Tab");
+  await expect(back).toBeFocused();
+});
+
 async function m_open(page: Page) {
   await main(page).getByRole("button", { name: /^What ran: / }).click();
   await expect(page.getByRole("combobox", { name: "Find an agent or a workflow" })).toBeFocused();
@@ -56,6 +74,11 @@ test("runs_list_on_a_phone_folds_the_filters_into_one_menu_and_never_scrolls_sid
   await expect(m.getByTestId("phone-filters")).toHaveText("Filters");
   await expect(m.getByRole("button", { name: /^What ran: / })).toBeHidden();
   await expect(m.getByTestId("run-duration").first()).toBeHidden();
+  // A card says what kind of run it is, who started it and how to get back to its agent.
+  const card = m.getByRole("table", { name: "Runs" }).getByRole("row").nth(1);
+  await expect(card.getByTestId("run-type")).toHaveText("Agent");
+  await expect(card.getByTestId("run-started-by")).toBeVisible();
+  await expect(card.getByRole("link", { name: /^Open agent / })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
   await m.getByTestId("phone-filters").click();
