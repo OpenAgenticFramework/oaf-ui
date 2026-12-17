@@ -96,6 +96,38 @@ test("a run that ended early: what it never reached reads Not reached, never Ski
   expect(screen.getByRole("tab", { name: "Run" })).toHaveAttribute("aria-selected", "true");
 });
 
+test("a code step that raised: the run line says it in words, with the exception type only when the event has a valid one, and links to the step's timeline row", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const { workflowId } = plantE1Run(fake, { advance: true });
+  const plant = (error: Record<string, unknown>) =>
+    fake.plantWorkflowRun({
+      workflowId,
+      version: 1,
+      script: [...e1Script("pact_none").slice(0, 3), { status: "failed", events: [{ type: "run.step.failed", payload: { step_id: "stp_intake", error } }, { type: "run.run.failed", payload: { reason: "run.step_failed" } }] }],
+      advance: true,
+    });
+  const typed = plant({ code: "step.code_error", message: "KeyError: 'city'", details: { exception_type: "KeyError" } });
+  window.history.pushState(null, "", `/workflows/${workflowId}?tab=run&run=${typed}`);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={workflowId} {...FAST} />);
+  await asList(user);
+  const line = await screen.findByTestId("canvas-run-line", {}, SLOW);
+  await waitFor(() => expect(within(line).getByTestId("canvas-run-failure")).toHaveTextContent("Failed: The code in this step raised an error. Error type: KeyError"), SLOW);
+  expect(within(line).getByRole("link", { name: "Show in timeline" })).toHaveAttribute("href", `/runs/${typed}?step=stp_intake`);
+  // Without a structured type (only the free message names one): the words alone.
+  const plain = plant({ code: "step.code_error", message: "KeyError: 'city'" });
+  act(() => navigate(`/workflows/${workflowId}?tab=run&run=${plain}`));
+  await waitFor(() => expect(screen.getByTestId("canvas-run-line")).toHaveAttribute("data-run", plain), SLOW);
+  await waitFor(() => expect(screen.getByTestId("canvas-run-failure")).toHaveTextContent(/^Failed: The code in this step raised an error\.$/), SLOW);
+  expect(screen.getByRole("link", { name: "Show in timeline" })).toHaveAttribute("href", `/runs/${plain}?step=stp_intake`);
+  // Another kind of step failure has no link.
+  const timeout = plant({ code: "step.timeout", message: "slow" });
+  act(() => navigate(`/workflows/${workflowId}?tab=run&run=${timeout}`));
+  await waitFor(() => expect(screen.getByTestId("canvas-run-line")).toHaveAttribute("data-run", timeout), SLOW);
+  await waitFor(() => expect(screen.getByTestId("canvas-run-failure")).toHaveTextContent("Failed: The step took longer than its time limit."), SLOW);
+  expect(screen.queryByRole("link", { name: "Show in timeline" })).toBeNull();
+});
+
 test("the picker switches runs, and No run brings back the editable graph with the lock and the draft untouched", async () => {
   const user = userEvent.setup();
   const fake = new FakeApi();

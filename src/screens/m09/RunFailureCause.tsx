@@ -12,20 +12,22 @@
  *   a box sent beside the code.
  * - `where`: the step it failed at, and the error code itself for support, in the technical layer.
  */
-import { useTranslation } from "react-i18next";
 import type { RunEvent } from "../../api/runs";
 import { useT } from "../../i18n";
-import { causeKey, failureCause } from "./failureCause";
+import { CauseWords } from "./CauseWords";
+import { failureCause } from "./failureCause";
 import { quotableCode } from "./events";
 
 export default function RunFailureCause({ events, part, titleCode }: { events: readonly RunEvent[]; part: "words" | "where"; /** The banner's own code: its words are the title already. */ titleCode?: string }) {
   const t = useT();
-  const { i18n } = useTranslation();
   const cause = failureCause(events);
   if (!cause) return null;
-  const exists = (key: string) => i18n.exists(key);
   if (part === "words")
-    return cause.code && cause.code !== titleCode ? <p data-testid="run-failure-cause">{t(causeKey(cause.code, exists))}</p> : null;
+    return cause.code && cause.code !== titleCode ? (
+      <p data-testid="run-failure-cause">
+        <CauseWords code={cause.code} exceptionType={cause.exceptionType} />
+      </p>
+    ) : null;
   const code = cause.code && cause.code !== titleCode ? quotableCode(cause.code) : null;
   if (!cause.node && !code) return null;
   return (

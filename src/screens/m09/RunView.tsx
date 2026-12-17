@@ -66,10 +66,12 @@ import { runOnDiagramPath } from "./PendingActionShared";
 import { RawTimeline } from "./RawTimeline";
 import { RunAnswerFiles, RunArtifacts, useKeptFileCount } from "./RunArtifacts";
 import { DataNotKept, RunDetails, useStarterLabel } from "./RunDetails";
-import { causeKey } from "./failureCause";
+import { CauseWords, ShowInTimeline } from "./CauseWords";
+import { failureCause } from "./failureCause";
 import { mayOpen, readableName, useReadable } from "./readable";
 import { failureOf, ownWordsOf } from "./runStatus";
 import { relativeTime, runSourceOf } from "./runTitle";
+import { useStepReveal } from "./stepReveal";
 import { answeredBeforeOver, shortDuration } from "./runSteps";
 import { UsageTotals } from "./UsageTotals";
 
@@ -400,12 +402,14 @@ function AnswerSection({ run, events, stopped, pollMs, onShowAllFiles }: { run: 
 
 export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string; pollMs?: number }) {
   const t = useT();
-  const { i18n } = useTranslation();
   // `pollMs` is the harness's seam: a browser check and a unit test should exercise this screen's own
   // polling rather than a copy of it, and neither can wait a second a tick.
   const { run, events, error, stopped, retrying } = useLiveRun(runId, { intervalMs: pollMs });
   const failure = run ? failureOf(run, events) : null;
   const ownWords = ownWordsOf(failure, events);
+  // A code step's failure links to its rows in the timeline (below), where the full line stays.
+  const cause = failure ? failureCause(events) : null;
+  const [reveal, showStep] = useStepReveal(runId);
   const empty = run !== undefined && stopped && ranEmpty(run);
   // A waiting run's open pending action, asked of the service whenever the status changes: it is what
   // tells a conversation between messages from a run waiting on a person (OpenAgenticFramework#594).
@@ -520,7 +524,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
           data-testid="run-failure"
           // A step that failed with a code: its catalogued words are the next thing to read, and what to
           // do is to fix that step, not to "tell whoever runs OAF" (oaf-ui#142 and #144, A3).
-          nextStep={ownWords && (ownWords.from === "step" ? t(causeKey(ownWords.code, (key) => i18n.exists(key))) : t("runs.failure.fix_then_again"))}
+          nextStep={ownWords && (ownWords.from === "step" ? <CauseWords code={ownWords.code} exceptionType={cause?.exceptionType ?? null} /> : t("runs.failure.fix_then_again"))}
           actions={run?.status === "failed" && <ExplainButton ref={explainButton} onOpen={explain.open} expanded={explain.openedAt !== null} controls={explain.id} />}
           technical={
             <Suspense fallback={null}>
@@ -537,6 +541,8 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
               <RunFailureCause events={events} part="words" titleCode={failure.error.code} />
             </Suspense>
           )}
+          {/* Shows the step's rows in Details' timeline, in place: no dialog (decision 20). */}
+          <ShowInTimeline runId={runId} cause={cause} onShow={showStep} />
         </ApiErrorBanner>
       )}
       {run && <WaitingOn run={run} openAction={openAction} seen={actionEvents} />}
@@ -545,11 +551,11 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
       <AnswerSection run={run} events={events} stopped={stopped} pollMs={pollMs} onShowAllFiles={showAllFiles} />
 
       {run && !workflow && <AgentTrace run={run} events={events} pollMs={pollMs} conversationIdle={idleConversation} />}
-      {run && !workflow && details(<RawTimeline run={run} events={events} error={error !== null} />)}
+      {run && !workflow && details(<RawTimeline run={run} events={events} error={error !== null} reveal={reveal} />)}
 
       {run && workflow && (
         <Suspense fallback={<p className="text-sm text-fg-muted">{t("shell.loading")}</p>}>
-          <WorkflowRunView run={run} events={events} pollMs={pollMs} details={details} />
+          <WorkflowRunView run={run} events={events} pollMs={pollMs} details={details} reveal={reveal} />
         </Suspense>
       )}
 

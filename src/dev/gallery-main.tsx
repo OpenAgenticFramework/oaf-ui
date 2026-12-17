@@ -362,6 +362,35 @@ if (params.has("workflow_run")) {
     waitingAction: waiting.actionId,
   };
 }
+// ---- a workflow run whose code step raised (UX redesign: "Show in timeline") ---------------------
+// `?code_step_failure` plants a failed run of E1 whose `triage` step ran code that raised: the step logged
+// a traceback among many other lines, then failed with `step.code_error`. `window.__oafCodeStepRun` names
+// the run and the failed step; the failure banner links to that step's rows in the run's timeline.
+if (params.has("code_step_failure")) {
+  const { workflowId } = plantE1Run(fake, { advance: true });
+  const lines = Array.from({ length: 40 }, (_, i) => ({ type: "run.log.appended", payload: { step_id: "stp_triage", line: `fetching page ${i + 1}` } }));
+  const traceback = 'Traceback (most recent call last):\n  File "<code node>", line 3, in run\n    value = row["city"]\nKeyError: \'city\'\n';
+  const runId = fake.plantWorkflowRun({
+    workflowId,
+    version: 1,
+    advance: true,
+    script: [
+      {
+        status: "running",
+        events: [
+          { type: "run.step.started", payload: { step_id: "stp_intake", node_id: "intake", attempt: 1 } },
+          { type: "run.step.succeeded", payload: { step_id: "stp_intake", output: { main: [{}] } } },
+          { type: "run.step.started", payload: { step_id: "stp_triage", node_id: "triage", attempt: 1 } },
+          ...lines,
+          { type: "run.log.appended", payload: { step_id: "stp_triage", line: traceback } },
+          { type: "run.step.failed", payload: { step_id: "stp_triage", attempt: 1, will_retry: false, error: { code: "step.code_error", message: "KeyError: 'city'" } } },
+        ],
+      },
+      { status: "failed", events: [{ type: "run.run.failed", payload: { reason: "step_failed" } }] },
+    ],
+  });
+  (window as unknown as { __oafCodeStepRun: { runId: string; step: string } }).__oafCodeStepRun = { runId, step: "stp_triage" };
+}
 // ---- the mapping panel, pinned samples and workflow tests (oaf-ui#25) --------------------------
 // `?mapping` plants "Lead routing" (webhook `intake` → `notify`), whose connection maps
 // `email: {{ item.email }}`. `intake` has two pinned samples: an older one with `email`, and the

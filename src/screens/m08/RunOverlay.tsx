@@ -26,7 +26,8 @@ import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { formatDuration, useRunForCanvas, type CanvasRun } from "../m09/recentRuns";
 import { failureOf, ownWordsOf } from "../m09/runStatus";
-import { causeKey } from "../m09/failureCause";
+import { causeText, ShowInTimeline } from "../m09/CauseWords";
+import { failureCause } from "../m09/failureCause";
 import type { Workflow } from "./workflows";
 
 /** The run's words for each node state (`runs.status.*`, decision 9); `null`: the node state's own. */
@@ -82,12 +83,15 @@ export function RunStepMeta({ node }: CanvasNodeContentProps) {
   );
 }
 
-/** The run's failure in words, once: the failed step's error code in the catalogue's words, else the reason's when this build has words for it. */
+/**
+ * The run's failure in words, once: the failed step's error code in the catalogue's words (and the
+ * exception type when the event carries one), else the reason's when this build has words for it.
+ */
 function failureWords(run: Run, canvasRun: CanvasRun, t: ReturnType<typeof useT>, exists: (key: string) => boolean): string | null {
   const failure = failureOf(run, canvasRun.events);
   if (!failure) return null;
   const own = ownWordsOf(failure, canvasRun.events);
-  if (own) return t(causeKey(own.code, exists));
+  if (own) return causeText(t, exists, own.code, failureCause(canvasRun.events)?.exceptionType ?? null);
   const key = `errors.${failure.error.code}`;
   return exists(key) ? t(key) : null;
 }
@@ -132,6 +136,8 @@ export function RunOverlay({ runId, workflow, kinds, listView, canvasRef, onRun 
             {t("workflowCanvas.run_picker.failed_because", { reason: failed })}
           </span>
         )}
+        {/* A code step's failure: the run page, opened on that step's rows in its timeline (no dialog, decision 20). */}
+        {run?.status === "failed" && <ShowInTimeline runId={runId} cause={failureCause(canvasRun.events)} />}
         <Link href={`/runs/${encodeURIComponent(runId)}`} className="text-accent underline underline-offset-4" data-testid="canvas-run-open">
           {t("workflowCanvas.run_picker.open_run")}
         </Link>
