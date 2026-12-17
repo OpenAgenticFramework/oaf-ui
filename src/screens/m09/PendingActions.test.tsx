@@ -221,7 +221,7 @@ test("second_answer_shows_already_answered", async () => {
   expect(screen.queryByRole("button", { name: "Reject" })).toBeNull();
 });
 
-test("a form is answered with its values, not a yes or no, and a failed read is shown", async () => {
+test("a form is answered with its values, not a yes or no", async () => {
   const fake = new FakeApi();
   const id = fake.plantPendingAction({ kind: "form", subject: "Fill this in", form_schema: { type: "object", properties: { note: { type: "string", title: "Note" } }, required: ["note"] } });
   await renderSignedIn(fake, () => <PendingActionPage actionId={id} />);
@@ -234,8 +234,61 @@ test("a form is answered with its values, not a yes or no, and a failed read is 
   expect(await screen.findByRole("status")).toHaveTextContent("Sent. The workflow it was holding goes on.");
   expect(fake.formSubmissions).toEqual([{ actionId: id, values: { note: "All good" } }]);
   expect(fake.requestsTo(`/v1/pending-actions/${id}/submit`, "POST")).toHaveLength(1);
+});
 
-  const missing = new FakeApi();
-  await renderSignedIn(missing, () => <PendingActionPage actionId="pact_nope" />);
-  expect(await screen.findByText("Pending action not found.")).toBeVisible();
+test("a request that is not there says it in the shared words, not with the service's message", async () => {
+  await renderSignedIn(new FakeApi(), () => <PendingActionPage actionId="pact_nope" />);
+  expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("We can't find this request, or you can't open it");
+  expect(screen.queryByText("Pending action not found.")).toBeNull();
+});
+
+test("a request this person may not open reads exactly as one that does not exist", async () => {
+  const pages: string[] = [];
+  const titles: string[] = [];
+  for (const [status, code] of [
+    [404, "pending_action.not_found"],
+    [403, "auth.forbidden"],
+  ] as const) {
+    const fake = new FakeApi();
+    fake.on(
+      "GET",
+      "/v1/pending-actions/pact_x",
+      () => new Response(JSON.stringify({ error: { code, message: "x", message_key: `errors.${code}`, details: {}, request_id: "req_1" } }), { status, headers: { "content-type": "application/json" } }),
+      Infinity,
+    );
+    const view = await renderSignedIn(fake, () => <PendingActionPage actionId="pact_x" />);
+    const page = await screen.findByTestId("definition-unavailable");
+    expect(within(page).getByRole("heading", { level: 1 })).toHaveTextContent("We can't find this request, or you can't open it");
+    expect(screen.getByRole("link", { name: "Needs you" })).toHaveAttribute("href", "/runs/pending");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(view.container).not.toHaveTextContent("pact_x");
+    pages.push(view.container.innerHTML);
+    titles.push(document.title);
+    view.unmount();
+  }
+  expect(pages[1]).toBe(pages[0]);
+  expect(titles[1]).toBe(titles[0]);
+  expect(titles[0]).toBe("We can't find this request, or you can't open it - OpenAgenticFramework");
+});
+
+test("a request page in Spanish says the same in Spanish, whichever refusal came", async () => {
+  await i18n.changeLanguage("es");
+  try {
+    const fake = new FakeApi();
+    fake.failNext("GET", "/v1/pending-actions/pact_y", 404, "pending_action.not_found");
+    await renderSignedIn(fake, () => <PendingActionPage actionId="pact_y" />);
+    const page = await screen.findByTestId("definition-unavailable");
+    expect(within(page).getByRole("heading", { level: 1 })).toHaveTextContent("No encontramos esta solicitud, o no puedes abrirla");
+    expect(screen.getByRole("link", { name: "Te necesita" })).toHaveAttribute("href", "/runs/pending");
+  } finally {
+    await i18n.changeLanguage("en");
+  }
+});
+
+test("a refusal that says nothing about existence still shows its message on the request page", async () => {
+  const fake = new FakeApi();
+  fake.failNext("GET", "/v1/pending-actions/pact_z", 500, "platform.internal");
+  await renderSignedIn(fake, () => <PendingActionPage actionId="pact_z" />);
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  expect(screen.queryByTestId("definition-unavailable")).toBeNull();
 });

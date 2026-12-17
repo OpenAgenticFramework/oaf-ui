@@ -154,6 +154,7 @@
       "agent": "No encontramos este agente, o no puedes abrirlo",
       "workflow": "No encontramos este flujo de trabajo, o no puedes abrirlo",
       "run": "No encontramos esta ejecución, o no puedes abrirla",
+      "pending_action": "No encontramos esta solicitud, o no puedes abrirla",
       "hint": "Revisa el enlace o pregunta a quien te lo compartió."
     }
   },
@@ -1367,6 +1368,9 @@
     }
   },
   "runs": {
+    "page": {
+      "back": "Todas las ejecuciones"
+    },
     "run": {
       "waiting_for_events": "Esperando los primeros eventos…",
       "reconnecting": "Reconectando…",

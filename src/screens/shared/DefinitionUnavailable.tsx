@@ -2,7 +2,7 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * **An agent, a workflow or a run this person cannot open**, whether its id does not exist or they may
+ * **An agent, a workflow, a run or a request this person cannot open**, whether its id does not exist or they may
  * not see it: one screen for both, with the same heading, words and layout, so the page never tells
  * which of the two it is. The read's code is not shown either; a support request quotes the address.
  */
@@ -12,9 +12,9 @@ import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 
-export type UnavailableKind = "agent" | "workflow" | "run";
+export type UnavailableKind = "agent" | "workflow" | "run" | "pending_action";
 
-/** Whether a failed read of one agent, workflow or run means "not there, or not yours to open". */
+/** Whether a failed read of one agent, workflow, run or request means "not there, or not yours to open". */
 export function isUnavailable(kind: UnavailableKind, error: unknown): boolean {
   if (!isApiErrorBody(error)) return false;
   const { code } = error.error;
@@ -24,7 +24,8 @@ export function isUnavailable(kind: UnavailableKind, error: unknown): boolean {
 const LIST = {
   agent: { href: "/agents", back: "agents.page.back" },
   workflow: { href: "/workflows", back: "workflows.editor.back" },
-  run: { href: "/runs", back: "nav.runs" },
+  run: { href: "/runs", back: "runs.page.back" },
+  pending_action: { href: "/runs/pending", back: "runs.pending.back" },
 } as const;
 
 export function DefinitionUnavailable({ kind }: { kind: UnavailableKind }) {

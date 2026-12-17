@@ -147,7 +147,7 @@ test("a run this person may not open reads exactly as one that does not exist", 
     const view = await renderSignedIn(fake, () => <RunPage runId="run_x" pollMs={POLL} />);
     const page = await screen.findByTestId("definition-unavailable");
     expect(within(page).getByRole("heading", { level: 1 })).toHaveTextContent("We can't find this run, or you can't open it");
-    expect(screen.getByRole("link", { name: "Runs" })).toHaveAttribute("href", "/runs");
+    expect(screen.getByRole("link", { name: "All runs" })).toHaveAttribute("href", "/runs");
     expect(screen.queryByRole("alert")).toBeNull();
     pages.push(view.container.innerHTML);
     titles.push(document.title);

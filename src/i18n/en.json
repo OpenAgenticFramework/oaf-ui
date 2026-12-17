@@ -154,6 +154,7 @@
       "agent": "We can't find this agent, or you can't open it",
       "workflow": "We can't find this workflow, or you can't open it",
       "run": "We can't find this run, or you can't open it",
+      "pending_action": "We can't find this request, or you can't open it",
       "hint": "Check the link, or ask the person who shared it with you."
     }
   },
@@ -1367,6 +1368,9 @@
     }
   },
   "runs": {
+    "page": {
+      "back": "All runs"
+    },
     "run": {
       "waiting_for_events": "Waiting for the first events…",
       "reconnecting": "Reconnecting…",
