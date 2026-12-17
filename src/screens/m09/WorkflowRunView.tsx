@@ -36,6 +36,7 @@ import { Placement } from "../m15/placement";
 import { NodeRunPanel } from "./NodeRunPanel";
 import { RunCanvas } from "./RunCanvas";
 import { RunTimeline } from "./RunTimeline";
+import type { StepReveal } from "./stepReveal";
 import { nodeStates, resolveNodes, stepRowOf, workflowRunModel, type StepRow } from "./workflowRun";
 
 type FrozenWorkflow = components["schemas"]["FrozenWorkflow"];
@@ -67,12 +68,15 @@ export default function WorkflowRunView({
   events,
   pollMs,
   details,
+  reveal,
 }: {
   run: Run;
   events: readonly RunEvent[];
   pollMs: number;
   /** The run page's folded Details, given the timeline to hold (oaf-ui#116); the timeline on its own without it. */
   details?: (timeline: ReactNode) => ReactNode;
+  /** A step to show in the timeline (a failure's "Show in timeline"): its rows are marked and the page scrolls to them. */
+  reveal?: StepReveal | null;
 }) {
   const t = useT();
   const client = useApi();
@@ -181,7 +185,7 @@ export default function WorkflowRunView({
           )}
         </div>
       </section>
-      {details ? details(<RunTimeline events={events} model={model} onOpenNode={setOpened} />) : <RunTimeline events={events} model={model} onOpenNode={setOpened} />}
+      {details ? details(<RunTimeline events={events} model={model} onOpenNode={setOpened} reveal={reveal} />) : <RunTimeline events={events} model={model} onOpenNode={setOpened} reveal={reveal} />}
     </div>
   );
 }

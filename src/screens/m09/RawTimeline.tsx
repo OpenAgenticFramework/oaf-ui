@@ -16,12 +16,15 @@ import { isRunOver, type Run, type RunEvent } from "../../api/runs";
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { useT } from "../../i18n";
 import { closedToolStarts, detailText, eventDetail, eventKey, quotableCode, toolRowOf } from "./events";
+import { StepRow } from "./StepRow";
+import { revealRowOf, type StepReveal } from "./stepReveal";
 
-export function RawTimeline({ run, events, error }: { run: Run | undefined; events: readonly RunEvent[]; error: boolean }) {
+export function RawTimeline({ run, events, error, reveal }: { run: Run | undefined; events: readonly RunEvent[]; error: boolean; /** A step to show: its rows are marked and the page scrolls to its failure. */ reveal?: StepReveal | null }) {
   const t = useT();
   const { i18n } = useTranslation();
   const time = new Intl.DateTimeFormat(i18n.language, { timeStyle: "medium" });
   const closed = closedToolStarts(events);
+  const target = reveal ? revealRowOf(events, reveal.step) : null;
   if (events.length === 0)
     // Nothing to say about events when the read itself was refused: the alert above says why, and
     // "waiting for the first events" would be a claim that something is still coming.
@@ -33,7 +36,7 @@ export function RawTimeline({ run, events, error }: { run: Run | undefined; even
         const detail = eventDetail(event);
         const tool = toolRowOf(event);
         return (
-          <li key={event.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-border pb-1.5 wrap-anywhere last:border-0 last:pb-0">
+          <StepRow key={event.id} event={event} reveal={reveal} target={event.id === target}>
             <time dateTime={event.time} className="font-mono text-xs text-fg-muted">
               {time.format(new Date(event.time))}
             </time>
@@ -69,7 +72,7 @@ export function RawTimeline({ run, events, error }: { run: Run | undefined; even
               </>
             )}
             {detail && <span className={`text-sm text-fg-muted ${detail.kind === "text" ? "" : "wrap-break-word"}`}>{detailText(detail, t, (key) => i18n.exists(key))}</span>}
-          </li>
+          </StepRow>
         );
       })}
     </ol>

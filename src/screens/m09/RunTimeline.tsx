@@ -13,6 +13,8 @@ import type { RunEvent } from "../../api/runs";
 import { Button } from "../../ds/components/button";
 import { useT } from "../../i18n";
 import { detailText, eventDetail, eventKey } from "./events";
+import { StepRow } from "./StepRow";
+import { revealRowOf, type StepReveal } from "./stepReveal";
 import type { WorkflowRunModel } from "./workflowRun";
 
 function nodeOf(event: RunEvent, model: WorkflowRunModel): string | null {
@@ -22,10 +24,11 @@ function nodeOf(event: RunEvent, model: WorkflowRunModel): string | null {
   return null;
 }
 
-export function RunTimeline({ events, model, onOpenNode }: { events: readonly RunEvent[]; model: WorkflowRunModel; onOpenNode(nodeId: string): void }) {
+export function RunTimeline({ events, model, onOpenNode, reveal }: { events: readonly RunEvent[]; model: WorkflowRunModel; onOpenNode(nodeId: string): void; /** A step to show: its rows are marked and the page scrolls to its failure. */ reveal?: StepReveal | null }) {
   const t = useT();
   const { i18n } = useTranslation();
   const time = new Intl.DateTimeFormat(i18n.language, { timeStyle: "medium" });
+  const target = reveal ? revealRowOf(events, reveal.step) : null;
   return (
     <div className="grid gap-2">
       {events.length === 0 ? (
@@ -37,7 +40,7 @@ export function RunTimeline({ events, model, onOpenNode }: { events: readonly Ru
             const node = nodeOf(event, model);
             const detail = eventDetail(event);
             return (
-              <li key={event.id} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-border pb-1.5 wrap-anywhere last:border-0 last:pb-0">
+              <StepRow key={event.id} event={event} reveal={reveal} target={event.id === target}>
                 <time dateTime={event.time} className="font-mono text-xs text-fg-muted">
                   {time.format(new Date(event.time))}
                 </time>
@@ -55,7 +58,7 @@ export function RunTimeline({ events, model, onOpenNode }: { events: readonly Ru
                     {detailText(detail, t, (key) => i18n.exists(key))}
                   </span>
                 )}
-              </li>
+              </StepRow>
             );
           })}
         </ol>
