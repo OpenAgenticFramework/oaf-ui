@@ -153,7 +153,8 @@ export function RunOverlay({ runId, workflow, kinds, listView, canvasRef, onRun 
           </div>
         ) : (
           <div className="oaf-wf-page__canvas" data-testid="canvas-run">
-            <Canvas {...shared} states={states} ref={canvasRef} />
+            {/* Never fitted smaller than 0.6, so the steps' badges stay readable; a wider run is panned. */}
+            <Canvas {...shared} states={states} ref={canvasRef} readableZoom />
           </div>
         ))}
     </RunContext.Provider>
