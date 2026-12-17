@@ -447,13 +447,16 @@ The table is `src/ds/canvas/shapes.ts` and nowhere else.
 - **Padding**: add `SHAPE_PADDING[role]` to the node's inline padding on each side, so text never touches a
   slanted, pointed or round side.
 - **`ShapeGlyph`**: the 16 px glyph beside the icon in the outline view (`CanvasOutline` rows). Decorative.
-- **`CanvasLegend`**: a "Legend" disclosure button (`aria-expanded`, `aria-controls`) and an inline panel above it
-  (not a modal, not a popover, no focus trap; Esc closes it and focus returns to the button). It lists only the
-  roles present, glyph and word; in a run also the states shown (`StatusBadge`) and the edge marks ("Passed",
-  "Working now", "Failed here"). `Canvas` shows it by default in a React Flow panel at the bottom right, clear of
-  the zoom controls and above the attribution (`legend={false}` leaves it out); below 600 px it opens in the
-  canvas's full width. The agent diagram puts it in `.oaf-ad__tools` (`align="start"`; on a phone it opens below
-  the island, which sits at the top there).
+- **`CanvasLegend`**: a "Legend" disclosure button (`aria-expanded`, `aria-controls`) and a panel after it in the
+  DOM (not a modal, not a popover, no focus trap; Esc closes it and focus returns to the button). `placement`:
+  `down` (below the button), `up` (above it, by position only) or `inline` (in the flow). It lists only the roles
+  present, glyph and word; in a run also the states shown (`StatusBadge`, with `stateLabels` where the diagram's
+  badges use other words) and the edge marks ("Passed", "Working now", "Failed here"). `Canvas` shows it by default
+  in a React Flow panel at the **top right, opening downward**, so it never meets the zoom controls, a page's
+  bottom tools island or the attribution; below 600 px it opens in the canvas's full width. `CanvasOutline` shows
+  the same toggle at the top of the list (`inline`), so the list view (first on a phone) has it too. Both take
+  `legend` (default on; `legend={false}` leaves it out). The agent diagram puts it in `.oaf-ad__tools`
+  (`align="start"`, `up`; on a phone it opens below the island, which sits at the top there).
 
 Accessibility contract:
 
@@ -463,7 +466,11 @@ Accessibility contract:
 - **Focus follows the shape.** The focusable host has the class `oaf-shape-focus` (a canvas step's React Flow
   wrapper; an agent diagram node, whose button has `oaf-shape-focus-target`). On `:focus-visible` the shape draws a
   third path outside the outline by `--oaf-focus-ring-offset`, in `--oaf-color-focus` at `--oaf-focus-ring-width`,
-  and the host's rectangular outline is turned off. Only hosts that draw a shape turn it off.
+  and the host's rectangular outline is turned off. Only hosts that draw a shape turn it off. On a selected step
+  the focus ring is drawn outside the selected ring (one more offset and ring out), so focus always shows a
+  change (WCAG 2.4.7); selection never replaces a problem's or a run state's outline colour.
+- **Ports** sit on the outline at their height (`edgeInsetAt(role, width, height, y, side)`), and their labels
+  clear it by 8 px, on slanted and pointed sides too.
 - The stroke colours are the ones `check:contrast` already holds to 3:1 on `bg-canvas`; no new token.
 
 To add a kind: nothing to do if its group's role fits (a new `logic.*` is `control`, a new `output.*` is `end`).

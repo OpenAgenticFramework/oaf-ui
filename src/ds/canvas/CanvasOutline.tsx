@@ -17,12 +17,13 @@ import { useT } from "../../i18n";
 import { Button } from "../components/button";
 import { Input } from "../components/input";
 import { cn } from "../cn";
-import { StatusBadge } from "../patterns/StatusBadge";
+import { StatusBadge, type RunNodeState } from "../patterns/StatusBadge";
 import { portText } from "./portText";
 import { addNode, connect, disconnect, edgeKey, moveNode, outlineEntries, readingOrder, removeNode, type EditRefusal, type NodePosition, type OutlineEntry, type WorkflowGraph, type WorkflowNode } from "./graph";
 import { NodeKindIcon } from "./nodeIcon";
+import { CanvasLegend } from "./CanvasLegend";
 import { ShapeGlyph } from "./NodeShape";
-import { roleOf } from "./shapes";
+import { roleOf, type NodeRole } from "./shapes";
 import { NODE_KIND_GROUPS, addableKinds, indexKinds, kindOf, portsOf, type NodeKindIndex } from "./nodeKinds";
 import { ProblemList, generalProblems, problemsFor } from "./problems";
 import type { CanvasProps } from "./types";
@@ -80,12 +81,20 @@ export function CanvasOutline(props: CanvasProps) {
 
   // A problem no step owns goes above the list.
   const general = generalProblems(problems, graph);
+  // The legend: the shapes of the steps listed and, in a run, their states (the list draws no edges).
+  const legendRoles = useMemo(() => new Set<NodeRole>(graph.nodes.map((n) => roleOf(kindOf(kinds, n)))), [graph, kinds]);
+  const { states } = props;
+  const legendStates = useMemo(
+    () => (mode === "run" && states ? new Set(graph.nodes.map((n) => states[n.id]).filter((s): s is RunNodeState => s !== undefined)) : undefined),
+    [mode, states, graph],
+  );
 
   return (
     <section aria-labelledby={`${base}-title`} className="grid gap-4" data-mode={mode}>
       <h2 id={`${base}-title`} className="text-base font-semibold text-fg">
         {t("canvas.outline.title", { name: label })}
       </h2>
+      {(props.legend ?? true) && entries.length > 0 && <CanvasLegend roles={legendRoles} states={legendStates} align="start" placement="inline" />}
       <ProblemList problems={general} />
       {entries.length === 0 ? (
         <p className="text-sm text-fg-muted">{t("canvas.outline.empty")}</p>

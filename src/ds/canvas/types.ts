@@ -80,8 +80,9 @@ export interface CanvasProps {
    */
   readableZoom?: boolean;
   /**
-   * `Canvas` only: the "Legend" button and panel at the bottom right (`CanvasLegend`): the shapes of the
-   * roles drawn and, in run mode, the states and edge marks shown. On by default.
+   * The "Legend" button and panel (`CanvasLegend`): the shapes of the roles drawn and, in run mode, the
+   * states (and on the canvas the edge marks) shown. `Canvas` puts it at its top right, opening downward;
+   * `CanvasOutline` at the top of the list, opening in its flow. On by default.
    */
   legend?: boolean;
   /** `Canvas` only: the handle to focus a step (`CanvasHandle`). */

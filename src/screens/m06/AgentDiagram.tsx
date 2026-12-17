@@ -485,6 +485,7 @@ function AgentDiagramView({
           stateLabels={{ running: t("agent_page.run.working"), waiting_for_person: t("agent_page.run.needs_you") }}
           edges={run ? Object.values(run.edges).map((e) => EDGE_MARK[e]) : undefined}
           align="start"
+          placement="up"
         />
       </div>
     </section>

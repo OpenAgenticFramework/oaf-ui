@@ -36,10 +36,14 @@
   outline-offset: var(--oaf-focus-ring-offset);
 }
 
-/* Above the button, lined up with its end (or start); it scrolls on its own if the diagram is short. */
+/*
+ * Beside the button, lined up with its end (or start): below it (`down`, the canvas's top corner), above it
+ * (`up`, a bottom tools island) or in the flow (`inline`, a list). It comes after the button in the DOM; the
+ * position alone puts it above. It scrolls on its own if the diagram is short.
+ */
 .oaf-legend__panel {
   position: absolute;
-  inset-block-end: calc(100% + var(--oaf-space-stack-xs));
+  inset-block-start: calc(100% + var(--oaf-space-stack-xs));
   inset-inline-end: 0;
   z-index: var(--oaf-z-raised);
   display: grid;
@@ -58,6 +62,14 @@
   line-height: var(--oaf-text-caption-line);
 }
 .oaf-legend__panel[hidden] { display: none; }
+.oaf-legend[data-placement="up"] .oaf-legend__panel { inset-block: auto calc(100% + var(--oaf-space-stack-xs)); }
+.oaf-legend[data-placement="inline"] .oaf-legend__panel {
+  position: static;
+  margin-block-start: var(--oaf-space-stack-xs);
+  max-width: 100%;
+  max-height: none;
+  box-shadow: none;
+}
 .oaf-legend[data-align="start"] .oaf-legend__panel { inset-inline: 0 auto; }
 .oaf-legend__panel:focus-visible {
   outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus);
@@ -90,15 +102,12 @@
 .oaf-legend__edge path { fill: currentColor; }
 
 /*
- * On the canvas: the React Flow panel at the bottom right, clear of the zoom controls at the bottom left and
- * standing on the attribution line, which stays visible under it (ADR 0008 point 8).
+ * On the canvas: the React Flow panel at the top right, opening downward, so it never meets the zoom controls
+ * or a page's tools island at the bottom, nor the attribution.
  */
-.oaf-canvas .react-flow__panel.oaf-legend-dock {
-  margin: var(--oaf-space-stack-sm);
-  margin-block-end: calc(var(--oaf-text-caption-line) + var(--oaf-space-stack-sm));
-}
+.oaf-canvas .react-flow__panel.oaf-legend-dock { margin: var(--oaf-space-stack-sm); }
 
-/* A phone: the panel takes the diagram's full width, still opening upward. */
+/* A phone: the panel takes the diagram's full width, still opening downward. */
 @media (max-width: 599px) {
   /* Open, the dock spans the bottom edge; only its button and panel take the pointer (the zoom controls stay reachable). */
   .oaf-canvas .react-flow__panel.oaf-legend-dock:has(.oaf-legend[data-open]) { inset-inline-start: 0; pointer-events: none; }

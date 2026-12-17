@@ -9,6 +9,7 @@ import { describe, expect, test } from "vitest";
 import { createI18n } from "../../i18n";
 import { Canvas } from "./Canvas";
 import { CanvasLegend } from "./CanvasLegend";
+import { CanvasOutline } from "./CanvasOutline";
 import { CATALOGUE_V1, sampleDraft } from "./fixtures";
 
 const inEnglish = (ui: React.ReactNode) => render(<I18nextProvider i18n={createI18n("en")}>{ui}</I18nextProvider>);
@@ -64,12 +65,38 @@ describe("on the canvas", () => {
     );
     await act(async () => {});
     const dock = view.container.querySelector(".react-flow__panel.oaf-legend-dock")!;
-    expect(dock).toHaveClass("bottom", "right");
+    // Top right, opening downward: clear of the zoom controls and any bottom tools island.
+    expect(dock).toHaveClass("top", "right");
+    expect(dock.querySelector(".oaf-legend")).toHaveAttribute("data-placement", "down");
     await userEvent.click(within(dock as HTMLElement).getByRole("button", { name: "Legend" }));
     expect(within(dock as HTMLElement).getByRole("list", { name: "Shapes" }).querySelectorAll("li").length).toBeGreaterThan(1);
     expect(within(dock as HTMLElement).getByRole("list", { name: "Run states" })).toHaveTextContent(/Done/);
     expect(within(dock as HTMLElement).getByRole("list", { name: "Run states" }).querySelector('[data-state="running"]')).not.toBeNull();
     expect(within(dock as HTMLElement).getByRole("list", { name: "Connections" })).toHaveTextContent("Working now");
+  });
+
+  test("the_outline_has_the_same_legend_at_its_top_in_its_flow", async () => {
+    const view = inEnglish(<CanvasOutline graph={sampleDraft()} kinds={CATALOGUE_V1} mode="run" states={{ webhook: "done" }} label="Flow" />);
+    const legend = view.container.querySelector<HTMLElement>(".oaf-legend")!;
+    expect(legend).toHaveAttribute("data-placement", "inline");
+    // Before the steps.
+    expect(legend.compareDocumentPosition(screen.getByRole("list", { name: "Steps" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await userEvent.click(within(legend).getByRole("button", { name: "Legend" }));
+    expect(within(legend).getByRole("list", { name: "Shapes" }).querySelectorAll("li")).toHaveLength(5);
+    expect(within(legend).getByRole("list", { name: "Run states" })).toHaveTextContent("Done");
+    view.rerender(
+      <I18nextProvider i18n={createI18n("en")}>
+        <CanvasOutline graph={sampleDraft()} kinds={CATALOGUE_V1} mode="readonly" label="Flow" legend={false} />
+      </I18nextProvider>,
+    );
+    expect(view.container.querySelector(".oaf-legend")).toBeNull();
+  });
+
+  test("the_panel_comes_after_its_button", () => {
+    const { container } = inEnglish(<CanvasLegend roles={["data"]} />);
+    const [first, second] = container.querySelector(".oaf-legend")!.children;
+    expect(first).toHaveClass("oaf-legend__toggle");
+    expect(second).toHaveClass("oaf-legend__panel");
   });
 
   test("legend_false_leaves_it_out", async () => {

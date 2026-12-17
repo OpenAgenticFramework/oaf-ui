@@ -5,9 +5,10 @@
  * **The legend of a diagram** (canvas design note, section 2): what the shapes on this diagram mean and,
  * in a run, the run states and edge marks shown.
  *
- * A "Legend" disclosure button that opens an inline panel above it (below it where the island sits at
- * the top of the screen): not a modal and not a popover, so nothing traps focus and the diagram stays
- * usable beside it. Esc closes it and focus goes back to the button. It lists only the roles present,
+ * A "Legend" disclosure button that opens a panel beside it (`placement`: below it on the canvas's top
+ * corner, above it on a bottom tools island, or in the flow of a list): not a modal and not a popover,
+ * so nothing traps focus and the diagram stays usable beside it. The panel comes after the button in the
+ * reading order wherever it shows. Esc closes it and focus goes back to the button. It lists only the roles present,
  * each as its glyph and a word, so it never describes something the diagram does not show.
  */
 import { useId, useRef, useState, type KeyboardEvent } from "react";
@@ -33,12 +34,14 @@ export interface CanvasLegendProps {
   edges?: Iterable<LegendEdge>;
   /** The words a diagram's own badges use for a state, where they are not the state's word ("Working"). */
   stateLabels?: Partial<Record<RunNodeState, string>>;
-  /** Which side of the button the panel lines up with (`end` on the canvas's bottom-right corner). */
+  /** Which side of the button the panel lines up with (`end` on the canvas's top-right corner). */
   align?: "start" | "end";
+  /** Where the panel opens: `up` over the content, `down` over it, `inline` in the page's flow. */
+  placement?: "up" | "down" | "inline";
   className?: string;
 }
 
-export function CanvasLegend({ roles, states, edges, stateLabels, align = "end", className }: CanvasLegendProps) {
+export function CanvasLegend({ roles, states, edges, stateLabels, align = "end", placement = "up", className }: CanvasLegendProps) {
   const t = useT();
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -61,7 +64,17 @@ export function CanvasLegend({ roles, states, edges, stateLabels, align = "end",
   };
 
   return (
-    <div className={cn("oaf-legend", className)} data-align={align} data-open={open || undefined} onKeyDown={onKeyDown}>
+    <div className={cn("oaf-legend", className)} data-align={align} data-placement={placement} data-open={open || undefined} onKeyDown={onKeyDown}>
+      <button
+        ref={button}
+        type="button"
+        className="oaf-legend__toggle"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((o) => !o)}
+      >
+        {t("canvas.legend.button")}
+      </button>
       <div id={panelId} className="oaf-legend__panel" hidden={!open} role="group" aria-labelledby={headingId} tabIndex={-1}>
         <p id={headingId} className="oaf-legend__title">
           {t("canvas.legend.title")}
@@ -99,16 +112,6 @@ export function CanvasLegend({ roles, states, edges, stateLabels, align = "end",
           </ul>
         )}
       </div>
-      <button
-        ref={button}
-        type="button"
-        className="oaf-legend__toggle"
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpen((o) => !o)}
-      >
-        {t("canvas.legend.button")}
-      </button>
     </div>
   );
 }

@@ -591,8 +591,8 @@ export function Canvas({ ref, ...props }: CanvasProps) {
               <Background gap={24} size={1} />
               <Controls showInteractive={false} fitViewOptions={props.readableZoom ? FIT_VIEW_READABLE : FIT_VIEW} />
               {showLegend && graph.nodes.length > 0 && (
-                <Panel position="bottom-right" className="oaf-legend-dock">
-                  <CanvasLegend roles={legendRoles} states={legendStates} edges={legendEdges} />
+                <Panel position="top-right" className="oaf-legend-dock">
+                  <CanvasLegend roles={legendRoles} states={legendStates} edges={legendEdges} placement="down" />
                 </Panel>
               )}
             </ReactFlow>
