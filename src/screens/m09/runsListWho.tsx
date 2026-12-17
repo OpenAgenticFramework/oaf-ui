@@ -9,8 +9,9 @@
  *
  * - at most {@link STARTER_PARALLEL} reads go at once, however long the page: the rest wait their
  *   turn, and a read whose row has left the screen before its turn (a page gone on from) is never made;
- * - each answer is cached by run id for good: who started a run never changes, so going back to a
- *   page, or filtering and coming back, costs nothing;
+ * - each answer is cached by run id while the list is open and for 30 minutes after: who started a run
+ *   never changes, so going back to a page, or filtering and coming back, costs nothing. A run the person
+ *   may not read, or that is gone, is an answer too (no starter, a dash), so it is not asked again either;
  * - until a run's answer is in, and when it cannot be had, the cell is a dash: nothing moves.
  *
  * What an actor is called, from what the person may already read: a user by the workspace's members
@@ -21,6 +22,7 @@
 import { useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { ApiClient } from "../../api/client";
 import { useApi } from "../../api/react";
+import { isUnavailable } from "../shared/DefinitionUnavailable";
 import type { components } from "../../api/schema";
 import { useT } from "../../i18n";
 import { useMemberNames } from "../m06/catalogue";
@@ -65,6 +67,8 @@ async function readActor(api: ApiClient, client: QueryClient, runId: string): Pr
     () => !wanted(client, runId),
     async () => {
       const { data, error } = await api.GET("/v1/runs/{run_id}", { params: { path: { run_id: runId } } });
+      // Refused or gone stays so: kept as "no starter" rather than failed, which a row would ask again on mount.
+      if (!data && isUnavailable("run", error)) return null;
       if (!data) throw error;
       return data.started_by ?? null;
     },
@@ -94,7 +98,7 @@ export function useStarters(runIds: readonly string[]): ReadonlyMap<string, Star
 /** The names of API keys, by id: one cached read, only `enabled` when a row needs one. */
 export function useApiKeyNames(enabled: boolean): ReadonlyMap<string, string> | undefined {
   const client = useApi();
-  return useQuery({
+  const query = useQuery({
     queryKey: ["api-key-names"],
     enabled,
     staleTime: 60_000,
@@ -104,7 +108,9 @@ export function useApiKeyNames(enabled: boolean): ReadonlyMap<string, string> | 
       if (!data) throw error;
       return new Map(data.items.map((key) => [key.api_key_id, key.name] as const));
     },
-  }).data;
+  });
+  // A re-read refused (the role changed) hides the names read before: only what the person may read now shows.
+  return query.isError ? undefined : query.data;
 }
 
 /** The words for an actor kind, as `runs.list_v1.who.<kind>`; a kind this build does not know shows as sent. */
@@ -113,7 +119,9 @@ const KINDS: ReadonlySet<string> = new Set(["user", "api_key", "run", "publisher
 /** What a list's cells need to name actors, read once for the page. */
 export function useActorNames(starters: ReadonlyMap<string, Starter>) {
   const actors = [...starters.values()];
-  const members = useMemberNames(actors.some((a) => a?.kind === "user")).data;
+  const memberNames = useMemberNames(actors.some((a) => a?.kind === "user"));
+  // As for API keys: names read before a refused re-read are not shown.
+  const members = memberNames.isError ? undefined : memberNames.data;
   const keys = useApiKeyNames(actors.some((a) => a?.kind === "api_key"));
   return { members, keys };
 }
@@ -143,6 +151,8 @@ export function StartedBy({ starter, names }: { starter: Starter; names: ActorNa
       <span data-testid="run-started-by" data-kind="run" className="grid">
         <Link href={`/runs/${encodeURIComponent(starter.id)}`} className="w-fit whitespace-nowrap text-accent underline-offset-4 hover:underline">
           {kind}
+          {/* Every row's link reads "Another run": the run's id tells them apart in a list of links. */}
+          <span className="sr-only">{t("runs.list_v1.who.run_id", { id: starter.id })}</span>
         </Link>
       </span>
     );
