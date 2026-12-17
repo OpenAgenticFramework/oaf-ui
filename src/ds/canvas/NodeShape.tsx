@@ -11,9 +11,11 @@
  * - **Stroke and fill** follow the node's state (`data-tone`): idle `border-strong` on `surface`, a
  *   problem `danger`, unused a dashed `border` on `page`, a run state its `status-*` colour (skipped also
  *   dims the fill). The host's rectangle draws no border of its own.
- * - **Selected** adds a second path, the accent ring, outside the outline.
+ * - **Selected** adds a second path, the accent ring, outside the outline. It never replaces the outline's
+ *   colour, so a problem or a failed step stays red when selected.
  * - **Focus follows the shape.** A third path, outside the outline by `--oaf-focus-ring-offset`, in
- *   `--oaf-color-focus` at `--oaf-focus-ring-width`, shows when the host (class `oaf-shape-focus`) has
+ *   `--oaf-color-focus` at `--oaf-focus-ring-width` (outside the selected ring, by one more offset and ring,
+ *   when the step is selected, so focus always shows a change), shows when the host (class `oaf-shape-focus`) has
  *   `:focus-visible`, or holds an element with class `oaf-shape-focus-target` that has it. The host
  *   then turns its rectangular outline off; nothing else does.
  * - **Running** adds the pulsing halo in the same shape (motion-safe only; `halo`).
@@ -56,20 +58,33 @@ export function toneOf({ state, problem, unused }: Pick<NodeShapeProps, "state" 
 
 function px(el: Element, name: string, fallback: number): number {
   const value = parseFloat(window.getComputedStyle(el).getPropertyValue(name));
-  return Number.isFinite(value) ? value : fallback;
+  return Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
+/** The focus ring's tokens, read once from the first shape drawn (they do not change with the theme). */
+let ringTokens: { offset: number; width: number } | null = null;
+function rings(el: Element): { offset: number; width: number } {
+  ringTokens ??= { offset: px(el, "--oaf-focus-ring-offset", 2), width: px(el, "--oaf-focus-ring-width", 2) };
+  return ringTokens;
 }
 
 export function NodeShape({ role, state, problem = false, unused = false, selected = false, stroke = 2, halo, className }: NodeShapeProps) {
   const ref = useRef<SVGSVGElement>(null);
-  const [box, setBox] = useState({ ...FALLBACK, ring: 2 });
+  const [box, setBox] = useState(FALLBACK);
+  // Until the first measure, the tokens' defaults (2 px and 2 px).
+  const [ring, setRing] = useState<{ offset: number; width: number }>(ringTokens ?? { offset: 2, width: 2 });
   useLayoutEffect(() => {
     const svg = ref.current;
     const host = svg?.parentElement;
     if (!svg || !host) return;
+    setRing((old) => {
+      const read = rings(svg);
+      return old.offset === read.offset && old.width === read.width ? old : read;
+    });
     const measure = () => {
       // The padding box: where an absolutely placed child starts. A host that draws a shape has no border.
-      const next = { width: host.clientWidth || FALLBACK.width, height: host.clientHeight || FALLBACK.height, ring: px(svg, "--oaf-focus-ring-offset", 2) };
-      setBox((old) => (old.width === next.width && old.height === next.height && old.ring === next.ring ? old : next));
+      const next = { width: host.clientWidth || FALLBACK.width, height: host.clientHeight || FALLBACK.height };
+      setBox((old) => (old.width === next.width && old.height === next.height ? old : next));
     };
     measure();
     if (typeof ResizeObserver === "undefined") return;
@@ -82,8 +97,12 @@ export function NodeShape({ role, state, problem = false, unused = false, select
   const { width, height } = box;
   const outline = shapePath(role, width, height, stroke / 2);
   const detail = shapeDetail(role, width, height, stroke / 2);
-  // Rings sit outside the outline: their stroke's centre is the offset plus half of a 2 px ring.
-  const ring = shapePath(role, width, height, -(box.ring + 1));
+  // Rings sit outside the outline, their stroke's centre at the offset plus half the ring. The selected ring
+  // is the first; focus is drawn outside it, a gap and a ring further out, so tabbing onto the selected step
+  // still shows a change (WCAG 2.4.7). Without a selection, focus is the first ring.
+  const first = ring.offset + ring.width / 2;
+  const selectedRing = shapePath(role, width, height, -first);
+  const focusRing = shapePath(role, width, height, -(selected ? first + ring.offset + ring.width : first));
   const running = halo ?? (state === "running" && !problem);
   return (
     <>
@@ -100,8 +119,8 @@ export function NodeShape({ role, state, problem = false, unused = false, select
       >
         <path className="oaf-shape__outline" d={outline} strokeWidth={stroke} />
         {detail && <path className="oaf-shape__detail" d={detail} />}
-        {selected && <path className="oaf-shape__ring" d={ring} data-testid="shape-selected" />}
-        <path className="oaf-shape__focus" d={ring} data-testid="shape-focus" />
+        {selected && <path className="oaf-shape__ring" d={selectedRing} data-testid="shape-selected" />}
+        <path className="oaf-shape__focus" d={focusRing} data-testid="shape-focus" />
       </svg>
       {running && (
         <span aria-hidden data-testid="running-halo" className="oaf-shape__halo pointer-events-none absolute inset-0 motion-safe:animate-pulse">

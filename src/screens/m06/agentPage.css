@@ -146,7 +146,6 @@
   min-width: 0;
   transition: background-color var(--oaf-motion-duration-fast) var(--oaf-motion-ease-out);
 }
-.oaf-ad__node:not(.oaf-ad__node--agent):has(.oaf-ad__open:hover) { background: var(--oaf-color-bg-hover); }
 .oaf-ad__icon {
   flex: none;
   display: grid;
@@ -253,7 +252,10 @@
   outline: none;
 }
 .oaf-ad__node:not(.oaf-ad__node--agent):has(.oaf-ad__open:hover) > .oaf-shape { --_fill: var(--oaf-color-bg-hover); }
-.oaf-ad .oaf-ad__node[data-status="selected"] > .oaf-shape { --_fill: var(--oaf-color-bg-selected); color: var(--oaf-color-accent); }
+/* Hover and selection tint the shape's fill, never the node's rectangle. Selection's accent outline only on a
+   node with nothing to say: a problem or a run state keeps its own colour, and the selected ring is drawn around it. */
+.oaf-ad .oaf-ad__node[data-status="selected"] > .oaf-shape { --_fill: var(--oaf-color-bg-selected); }
+.oaf-ad .oaf-ad__node[data-status="selected"] > .oaf-shape:is([data-tone="idle"], [data-tone="unused"]) { color: var(--oaf-color-accent); }
 .oaf-ad__node.oaf-shape-focus .oaf-ad__open:focus-visible,
 .oaf-ad__node.oaf-shape-focus .oaf-ad__open:focus-visible::after { outline: none; }
 /* A run's marks: the state's badge and timing; a node the run did not use says so, quietly. */

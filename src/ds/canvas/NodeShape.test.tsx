@@ -45,6 +45,19 @@ describe("NodeShape", () => {
     expect(container.querySelector(".oaf-shape")).toHaveAttribute("data-selected", "true");
   });
 
+  test("focus_on_a_selected_node_is_a_second_ring_outside_the_selected_one", () => {
+    const { container } = render(<NodeShape role="tool" selected />);
+    expect(container.querySelector('[data-testid="shape-selected"]')).toHaveAttribute("d", shapePath("tool", 224, 96, -3));
+    // One more offset and ring out: focus shows a change on the selected step (WCAG 2.4.7).
+    expect(container.querySelector('[data-testid="shape-focus"]')).toHaveAttribute("d", shapePath("tool", 224, 96, -7));
+  });
+
+  test("selection_keeps_a_problems_red_outline", () => {
+    const { container } = render(<NodeShape role="data" problem state="failed" selected />);
+    expect(container.querySelector(".oaf-shape")).toHaveAttribute("data-tone", "problem");
+    expect(container.querySelector('[data-testid="shape-selected"]')).not.toBeNull();
+  });
+
   test("the_tone_a_problem_then_a_run_state_then_unused", () => {
     expect(toneOf({})).toBe("idle");
     expect(toneOf({ unused: true })).toBe("unused");
