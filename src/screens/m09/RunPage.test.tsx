@@ -510,6 +510,16 @@ test("when the lists cannot be read the new links wait for a known yes; the meta
   expect(screen.getByTestId("run-agent-link")).toHaveAttribute("href", `/agents/${agent.id}`);
 });
 
+test("a run with nothing to offer leaves its actions container empty, and hidden by its own class", async () => {
+  const fake = new FakeApi();
+  const runId = fake.plantRun({ diagnostic: true });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
+  const actions = screen.getByTestId("run-actions");
+  expect(actions).toBeEmptyDOMElement();
+  expect(actions).toHaveClass("empty:hidden");
+});
+
 test("a run in progress offers the diagram link beside Cancel", async () => {
   const fake = new FakeApi();
   const agent = fake.publishAgent({ name: "Support bot" });

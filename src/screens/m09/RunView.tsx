@@ -490,7 +490,9 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
             {run && <RunMeta run={run} name={name} />}
           </div>
           {run && (
-            <div className="flex flex-wrap items-center gap-2" data-testid="run-actions">
+            // `empty:hidden`: a run with nothing to offer (an ended diagnostic run, say) leaves no empty row of its own
+            // under the title on a phone. Not unmounted, so Cancel's open confirmation survives the run ending.
+            <div className="flex flex-wrap items-center gap-2 empty:hidden" data-testid="run-actions">
               <HeaderActions run={run} tryAgain={tryAgain} />
             </div>
           )}

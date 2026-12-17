@@ -113,6 +113,19 @@ test("on a phone the header's actions take their own row, from the page's edge",
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
+test("an actions row with nothing in it takes no room on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await agentRun(page);
+  const header = page.getByTestId("run-heading").locator("xpath=ancestor::header");
+  const actions = page.getByTestId("run-actions");
+  const before = (await header.boundingBox())!.height;
+  // The same container as a run with nothing to offer (an ended diagnostic run) leaves it: empty.
+  await actions.evaluate((el) => el.replaceChildren());
+  await expect(actions).toBeHidden();
+  expect(await actions.evaluate((el) => getComputedStyle(el).display)).toBe("none");
+  expect((await header.boundingBox())!.height).toBeLessThan(before - 40);
+});
+
 for (const theme of ["light", "dark"] as const) {
   test(`axe: the run page with its links, ${theme}`, async ({ page }) => {
     await workflowRun(page, `&theme=${theme}`);
