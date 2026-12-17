@@ -8,7 +8,8 @@
  *
  * - Opening on the failed run shows the failed step at the reading size, however far along the flow it is.
  * - A live run follows its step as it changes, gliding (and jumping under reduced motion).
- * - Once the person pans, the canvas leaves the view alone.
+ * - Once the person pans, the canvas leaves the view alone, for that run: a pan made while editing, before
+ *   any run is shown, does not count for the run on the Run tab.
  * - Keyboard focus is never moved.
  */
 import { expect, test, type Page } from "@playwright/test";
@@ -49,6 +50,7 @@ async function stepsInView(page: Page): Promise<string[]> {
 }
 
 const state = (page: Page, node: string) => page.locator(`.react-flow__node[data-id="${node}"] [data-node][data-state]`).getAttribute("data-state");
+const advanceStarted = (page: Page) => page.evaluate(() => (window as unknown as { __oafLongRun: { advanceStarted(): void } }).__oafLongRun.advanceStarted());
 const advance = (page: Page) => page.evaluate(() => (window as unknown as { __oafLongRun: { advance(): void } }).__oafLongRun.advance());
 
 /** The canvas's pan, from its viewport's transform. */
@@ -128,5 +130,26 @@ test.describe("at 1440", () => {
     await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 900)));
     expect(await pan(page)).toBe(before);
     expect(await stepsInView(page)).not.toContain("notify");
+  });
+
+  test("a pan made while editing does not stop the Run tab from following its run", async ({ page }) => {
+    const long = await planted(page);
+    await openAt(page, `/workflows/${long.workflowId}`, "start");
+    await page.getByRole("tab", { name: "Edit", exact: true }).click();
+    await expect(page.getByRole("tab", { name: "Edit", exact: true })).toHaveAttribute("aria-selected", "true");
+    // Pan while editing: no run is drawn, so this is no run's.
+    const view = (await page.locator(".react-flow__pane").boundingBox())!;
+    await page.mouse.move(view.x + view.width / 2, view.y + view.height - 40);
+    await page.mouse.down();
+    await page.mouse.move(view.x + view.width / 2 + 30, view.y + view.height - 40, { steps: 5 });
+    await page.mouse.up();
+    await page.getByRole("tab", { name: "Run", exact: true }).click();
+    // A run started from the Run tab is drawn on this same canvas.
+    await page.getByTestId("run-form").getByRole("button", { name: "Run", exact: true }).click();
+    await expect(page.getByTestId("live-run")).toBeVisible();
+    await expect.poll(() => state(page, "start"), { timeout: FIRST_PAINT_MS }).toBe("running");
+    for (let i = 0; i < 5; i += 1) await advanceStarted(page);
+    await expect.poll(() => state(page, "notify"), { timeout: FIRST_PAINT_MS }).toBe("failed");
+    await expect.poll(() => stepsInView(page), { timeout: FIRST_PAINT_MS }).toContain("notify");
   });
 });

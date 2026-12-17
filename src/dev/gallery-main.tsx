@@ -316,7 +316,8 @@ if (params.has("workflows")) {
   // `?long_run` (UX: a run opens on the step that needs attention) publishes "Long run", the same six steps in
   // a row as "Long pipeline", wider than the canvas at 1440, and plants two runs of it: `failed` (it failed at
   // its last step, `notify`) and `live` (working at its first step). `window.__oafLongRun` names them and
-  // `advance()` moves `live` on to its next step, one more each time, the last of them failing.
+  // `advance()` moves `live` on to its next step, one more each time, the last of them failing; a run started
+  // from the Run tab plays the same line, and `advanceStarted()` moves it on the same way.
   if (params.has("long_run")) {
     const slugs = ["trigger.manual", "data.set", "data.set", "data.set", "data.set", "output.message"];
     const ids = ["start", "clean", "enrich", "score", "route", "notify"];
@@ -329,10 +330,26 @@ if (params.has("workflows")) {
     const failed = fake.plantWorkflowRun({ workflowId: long.id, version: 1, script: lineScript(ids, { to: last, end: "failed" }), steps: lineRows(ids, { to: last, failed: true }), advance: true });
     const live = fake.plantWorkflowRun({ workflowId: long.id, version: 1, script: lineScript(ids, { to: 0 }), steps: [] });
     let at = 0;
+    // A run started from the Run tab plays the same line, and `advanceStarted()` moves the latest of them on.
+    const start = fake.startWorkflowRun.bind(fake);
+    let started: { id: string; at: number } | null = null;
+    fake.startWorkflowRun = (definition, input, trigger) => {
+      const id = start(definition, input, trigger);
+      if (definition.id === long.id) {
+        fake.replaceRunScript(id, lineScript(ids, { to: 0 }));
+        started = { id, at: 0 };
+      }
+      return id;
+    };
     (window as unknown as { __oafLongRun: unknown }).__oafLongRun = {
       workflowId: long.id,
       failed,
       live,
+      advanceStarted: () => {
+        if (!started || started.at >= last) return;
+        started.at += 1;
+        fake.continueRun(started.id, lineScript(ids, { from: started.at - 1, to: started.at, end: started.at === last ? "failed" : undefined }));
+      },
       advance: () => {
         if (at >= last) return;
         at += 1;
