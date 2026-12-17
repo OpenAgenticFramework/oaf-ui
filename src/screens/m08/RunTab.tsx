@@ -21,7 +21,7 @@
  *   again with the same input**. After a run the form folds to "Next run: … · Change input".
  * - Each attempt carries one `Idempotency-Key` per distinct input, so a double click starts one run.
  */
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, CircleCheck, CircleDashed, FilePen, Hand, ListChecks, LoaderCircle, Minus, Pause, Pencil, Play, RotateCcw, XCircle } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -186,6 +186,7 @@ export function RunTab(props: RunTabProps) {
   const { i18n } = useTranslation();
   const id = useId();
   const client = useApi();
+  const queryClient = useQueryClient();
   const actions = useMyActions();
   const index = indexKinds(props.kinds);
   const live = workflow.state === "published" && workflow.published_version != null;
@@ -300,6 +301,8 @@ export function RunTab(props: RunTabProps) {
         }
       }
       attempt.current = null;
+      // The run lists (the picker's recent runs, the Runs tab) read again, so the new run is in them at once.
+      void queryClient.invalidateQueries({ queryKey: ["runs"] });
       setRuns((list) => [...list, { key: newId(), runId, target: how.target, nodeId: how.node?.id ?? null, input: how.input, at: Date.now() }]);
       setFolded(true);
       setAskJson(false);

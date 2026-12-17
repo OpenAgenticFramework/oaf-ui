@@ -36,20 +36,27 @@ type DefinitionRef = components["schemas"]["DefinitionRef"];
 export const RECENT_RUNS = 10;
 /** How often the list is read again while one of its runs has not ended. */
 export const RECENT_RUNS_REFRESH_MS = 5000;
+/** How often it is read again while every run on it has ended: a run started elsewhere still appears. */
+export const RECENT_RUNS_IDLE_MS = 15_000;
 
 /** Whose runs: one workflow's or one agent's. */
 export type RunOwner = { workflowId: string; agentId?: undefined } | { agentId: string; workflowId?: undefined };
 
 export const recentRunsKey = (owner: RunOwner) => ["runs", "recent", owner.workflowId !== undefined ? { workflowId: owner.workflowId } : { agentId: owner.agentId }] as const;
 
-/** The ten most recent runs of `owner`, newest first; read again while one of them goes on. */
-export function useRecentRuns(owner: RunOwner, opts: { refreshMs?: number; enabled?: boolean } = {}) {
+/**
+ * The ten most recent runs of `owner`, newest first: read again every 5 s while one of them goes on, every
+ * 15 s otherwise (a run started by a trigger or from another tab), and when the window gets focus.
+ */
+export function useRecentRuns(owner: RunOwner, opts: { refreshMs?: number; idleMs?: number; enabled?: boolean } = {}) {
   const client = useApi();
   const refreshMs = opts.refreshMs ?? RECENT_RUNS_REFRESH_MS;
+  const idleMs = opts.idleMs ?? RECENT_RUNS_IDLE_MS;
   return useQuery({
     queryKey: recentRunsKey(owner),
     enabled: opts.enabled ?? true,
-    refetchInterval: (query) => (query.state.data?.some((run) => !isRunOver(run)) ? refreshMs : false),
+    refetchOnWindowFocus: true,
+    refetchInterval: (query) => (query.state.data?.some((run) => !isRunOver(run)) ? refreshMs : idleMs),
     queryFn: async (): Promise<RunSummary[]> => {
       const query = owner.workflowId !== undefined ? { limit: RECENT_RUNS, workflow_id: owner.workflowId } : { limit: RECENT_RUNS, agent_id: owner.agentId };
       const { data, error } = await client.GET("/v1/runs", { params: { query } });
