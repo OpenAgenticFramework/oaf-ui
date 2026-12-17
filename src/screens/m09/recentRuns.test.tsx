@@ -42,9 +42,9 @@ test("the list is read again while one of its runs goes on, and no longer once a
   await screen.findByText(runId);
   const before = fake.requestsTo("/v1/runs", "GET").length;
   await waitFor(() => expect(fake.requestsTo("/v1/runs", "GET").length).toBeGreaterThan(before + 1));
-  // The run moves to its end (the fake plays one step per read of its events).
+  // The run plays to its end.
   const state = fake.runs.get(runId)!;
-  fake.advanceRun(state, Infinity);
+  state.position = state.script.length;
   await waitFor(() => expect(screen.getByText(runId)).toHaveAttribute("data-status", "succeeded"));
   const settled = fake.requestsTo("/v1/runs", "GET").length;
   await new Promise((r) => setTimeout(r, 150));
