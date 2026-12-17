@@ -24,7 +24,8 @@
  *   sub-agents agent, tools and hosts tool, knowledge data, outputs end), and the "Legend" in the tools
  *   island says what each shape means. Keyboard focus follows the shape.
  * - **A run's marks in each node** (`run.nodes`): its state's badge and timing ("Done · 16 s", "Working · 12 s"
- *   ticking each second); once the run is over, a node it did not use reads "Not used" and is drawn quiet.
+ *   ticking each second); once the run is over, a node it provably did not use reads "Not used" and is drawn
+ *   quiet. A node the events cannot speak for (a sub-agent, the hosts) stays unmarked.
  * - **Below 960 px** the stages stack top to bottom without lines; below 600 px the list is first.
  */
 import {
@@ -266,11 +267,12 @@ function AgentDiagramView({
   const runOf = (edge: Edge) => run?.edges[edgeKey(edge.from, edge.to)];
   const nodeRun = (id: string) => (run?.live === id ? "live" : run?.failed === id ? "failed" : undefined);
   const markOf = (id: string): NodeRun | undefined => run?.nodes[id];
-  /** Once a run is over, a node it did not use: quiet, and it says so. */
-  const notUsed = (id: string) => !!run?.over && !run.nodes[id];
+  /** Once a run is over, a node it provably did not use: quiet, and it says so (`RunHighlight.unused`). */
+  const notUsed = (id: string) => !!run?.unused.includes(id);
   const marks = (id: string) => {
     const mark = markOf(id);
-    if (mark) return <RunMark mark={mark} />;
+    // Keyed by its start, so a new start begins its own count rather than the last one's.
+    if (mark) return <RunMark key={mark.since ?? "over"} mark={mark} />;
     if (notUsed(id)) return <span className="oaf-ad__not-used">{t("agent_page.run.not_used")}</span>;
     return null;
   };

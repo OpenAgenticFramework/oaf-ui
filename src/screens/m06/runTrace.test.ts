@@ -33,6 +33,7 @@ describe("runHighlight", () => {
       live: "agent",
       failed: null,
       nodes: { "in-conversation": { state: "done", ms: null }, agent: { state: "running", ms: null } },
+      unused: [],
       over: false,
     });
   });
@@ -44,6 +45,7 @@ describe("runHighlight", () => {
       live: "cap-tool-http.get",
       failed: null,
       nodes: { "in-conversation": { state: "done", ms: null }, "cap-tool-http.get": { state: "running", ms: null }, agent: { state: "running", ms: null } },
+      unused: [],
       over: false,
     });
   });
@@ -61,6 +63,7 @@ describe("runHighlight", () => {
         "out-format": { state: "done", ms: null },
         "out-reply": { state: "done", ms: null },
       },
+      unused: ["in-api", "cap-tool-email.send"],
       over: true,
     });
   });
@@ -71,6 +74,7 @@ describe("runHighlight", () => {
       live: null,
       failed: "cap-tool-email.send",
       nodes: { "in-conversation": { state: "done", ms: null }, "cap-tool-email.send": { state: "failed", ms: null }, agent: { state: "failed", ms: null } },
+      unused: ["in-api", "cap-tool-http.get", "out-format", "out-reply"],
       over: true,
     });
     // A later call of the same tool that worked clears it: the run failed in the agent.
@@ -79,6 +83,7 @@ describe("runHighlight", () => {
       live: null,
       failed: "agent",
       nodes: { "in-conversation": { state: "done", ms: null }, "cap-tool-http.get": { state: "done", ms: null }, agent: { state: "failed", ms: null } },
+      unused: ["in-api", "cap-tool-email.send", "out-format", "out-reply"],
       over: true,
     });
   });
@@ -89,6 +94,7 @@ describe("runHighlight", () => {
       live: null,
       failed: null,
       nodes: { "in-conversation": { state: "done", ms: null }, "cap-tool-http.get": { state: "done", ms: null }, agent: { state: "skipped", ms: null, stopped: true } },
+      unused: ["in-api", "cap-tool-email.send", "out-format", "out-reply"],
       over: true,
     });
   });
@@ -125,6 +131,45 @@ describe("runHighlight", () => {
     expect(h.nodes["cap-tool-http.get"]).toEqual({ state: "running", ms: null, since: Date.parse("2026-12-16T10:00:03Z") });
     expect(h.nodes.agent).toEqual({ state: "running", ms: null, since: Date.parse("2026-12-16T10:00:00Z") });
     expect(h.over).toBe(false);
+  });
+
+  test("a_knowledge_search_marks_knowledge_and_a_child_run_its_sub_agent", () => {
+    const data: AgentDiagramData = {
+      ...DATA,
+      capabilities: [...DATA.capabilities, node("cap-knowledge"), node("cap-child-agt_2"), node("cap-hosts")],
+    };
+    const t = (type: string, payload: Record<string, unknown>, time: string) => ({ ...event(type, payload), time }) as RunEvent;
+    const h = runHighlight(data, {
+      run: run("succeeded"),
+      events: [
+        t("run.tool_call.completed", { tool_id: "knowledge.search", output: {} }, "2026-12-16T10:00:01Z"),
+        t("run.child.started", { child_run_id: "run_c" }, "2026-12-16T10:00:02Z"),
+        t("run.child.resolved", { child_run_id: "run_c", outcome: "succeeded" }, "2026-12-16T10:00:06Z"),
+      ],
+    })!;
+    expect(h.nodes["cap-knowledge"]).toEqual({ state: "done", ms: null });
+    expect(h.edges["agent>cap-knowledge"]).toBe("run");
+    // The only sub-agent: the child run is its.
+    expect(h.nodes["cap-child-agt_2"]).toEqual({ state: "done", ms: 4000 });
+    // Hosts cannot be told from the events: unmarked, never "Not used".
+    expect(h.nodes["cap-hosts"]).toBeUndefined();
+    expect(h.unused).not.toContain("cap-hosts");
+    expect(h.unused).toEqual(["in-api", "cap-tool-http.get", "cap-tool-email.send"]);
+  });
+
+  test("with_two_sub_agents_a_child_run_names_its_agent_or_marks_none", () => {
+    const data: AgentDiagramData = { ...DATA, capabilities: [node("cap-child-a"), node("cap-child-b")] };
+    const named = runHighlight(data, { run: run("running"), events: [event("run.child.started", { child_run_id: "r1", child_agent_id: "b" })] })!;
+    expect(named.nodes["cap-child-b"]?.state).toBe("running");
+    expect(named.edges["agent>cap-child-b"]).toBe("live");
+    const unnamed = runHighlight(data, { run: run("succeeded"), events: [event("run.child.started", { child_run_id: "r1" })] })!;
+    expect(unnamed.nodes["cap-child-a"]).toBeUndefined();
+    expect(unnamed.nodes["cap-child-b"]).toBeUndefined();
+    expect(unnamed.unused).not.toContain("cap-child-a");
+  });
+
+  test("a_waiting_run_is_a_persons_turn_before_the_approval_event", () => {
+    expect(runHighlight(DATA, { run: run("waiting"), events: [] })!.nodes.agent.state).toBe("waiting_for_person");
   });
 
   test("a_call_the_run_ended_under_is_stopped_and_an_open_approval_waits_for_a_person", () => {
@@ -195,4 +240,31 @@ describe("every run is seen live for a moment (oaf-ui#141, A9)", () => {
       vi.useRealTimers();
     }
   });
+});
+
+test("the_store_measures_the_clock_offset_from_events_that_arrive_new_never_from_history", () => {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  try {
+    const store = createRunTraceStore(0);
+    const at = (time: string) => ({ ...started("http.get"), time }) as RunEvent;
+    const live = { ...run("running"), started_at: "2026-12-16T10:00:00Z" } as Run;
+    // This browser is 30 s ahead of the service. The first read is history: nothing measured.
+    vi.setSystemTime(new Date("2026-12-16T10:01:00Z"));
+    const first = [at("2026-12-16T10:00:10Z")];
+    store.set({ run: live, events: first });
+    expect(store.get()?.clockOffsetMs).toBeUndefined();
+    // A new event arrives 1 s after the service wrote it: offset 31 s (30 skew + 1 delay).
+    vi.setSystemTime(new Date("2026-12-16T10:01:01Z"));
+    store.set({ run: live, events: [...first, at("2026-12-16T10:00:30Z")] });
+    expect(store.get()?.clockOffsetMs).toBe(31_000);
+    // A quicker one wins: the smallest reading is the closest to the skew.
+    vi.setSystemTime(new Date("2026-12-16T10:01:10.200Z"));
+    store.set({ run: live, events: [...first, at("2026-12-16T10:00:40Z")] });
+    expect(store.get()?.clockOffsetMs).toBe(30_200);
+    // And the timers read on this clock.
+    const h = runHighlight(DATA, store.get())!;
+    expect(h.nodes.agent.since).toBe(Date.parse("2026-12-16T10:00:00Z") + 30_200);
+  } finally {
+    vi.useRealTimers();
+  }
 });

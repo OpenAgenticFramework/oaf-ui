@@ -92,11 +92,14 @@ describe("a run's marks", () => {
     expect(within(nodeEl("cap-tool-http.get")).getByText("Done · 3 s")).toBeInTheDocument();
     expect(within(nodeEl("out-reply")).getByText("Done")).toBeInTheDocument();
     expect(within(nodeEl("in-conversation")).getByText("Done")).toBeInTheDocument();
-    // Not used by this run: quiet, and said in words.
-    for (const id of ["cap-tool-email.send", "cap-knowledge", "in-api"]) {
+    // Not used by this run, provably: quiet, and said in words.
+    for (const id of ["cap-tool-email.send", "in-api"]) {
       expect(within(nodeEl(id)).getByText("Not used")).toBeInTheDocument();
       expect(shapeOf(id)).toHaveAttribute("data-tone", "unused");
     }
+    // Knowledge without a knowledge search in the events: unmarked, not claimed unused.
+    expect(within(nodeEl("cap-knowledge")).queryByText("Not used")).toBeNull();
+    expect(shapeOf("cap-knowledge")).toHaveAttribute("data-tone", "idle");
     expect(shapeOf("cap-tool-http.get")).toHaveAttribute("data-tone", "done");
     // The legend adds the states and edge marks shown.
     const tools = document.querySelector<HTMLElement>(".oaf-ad__tools")!;
