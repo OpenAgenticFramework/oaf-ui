@@ -445,8 +445,9 @@ export function AgentCanvasPage(props: CanvasPageProps) {
   // has not run since; else Chat's own store, which "No run" leaves as it is.
   const store = drawnId ? pickedTrace : picked !== undefined && !chatMoved ? NO_TRACE : props.runTrace;
   const drawn = chatShown !== null ? (chatTrace ?? undefined) : drawnId !== null && drawnRun?.id === drawnId ? drawnRun : undefined;
+  const refusedRun = shownRun !== null && (check.state === "foreign" || check.state === "missing" || check.state === "error");
   const runNotice =
-    shownRun && (check.state === "foreign" || check.state === "missing" || check.state === "error") ? (
+    refusedRun ? (
       <p role="status" className="flex flex-wrap items-center gap-x-3 px-2 text-sm text-fg" data-testid="canvas-run-refused" data-reason={check.state}>
         {check.state === "foreign" && (
           <>
@@ -464,6 +465,8 @@ export function AgentCanvasPage(props: CanvasPageProps) {
     className: "basis-full tablet:basis-auto",
     runs: pickerItems(recent.data, drawn),
     value: pickerValue,
+    // A refused run is named: "No run" puts the notice away.
+    refused: refusedRun,
     onChange: pickRun,
     onAllRuns: () => {
       setTab("runs");

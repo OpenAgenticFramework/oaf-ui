@@ -310,4 +310,11 @@ test("?run= naming a run this person may not open says the same as an unknown on
   expect(notice).toHaveAttribute("data-reason", "missing");
   expect(notice).toHaveTextContent("We can't find this run, or you can't open it.");
   expect(notice).not.toHaveTextContent("permission");
+
+  // The picker says "No run", and choosing it is still heard: the notice goes, and so does ?run=.
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("combobox", { name: /^Run on the canvas/ }));
+  await user.click(await screen.findByRole("option", { name: "No run (design)" }));
+  await waitFor(() => expect(screen.queryByTestId("canvas-run-refused")).toBeNull(), SLOW);
+  expect(new URL(window.location.href).searchParams.get("run")).toBeNull();
 });

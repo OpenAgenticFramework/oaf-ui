@@ -290,6 +290,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
   const check = useRunCheck(shownRun, { kind: "workflow", id: workflowId });
   const drawnId = check.state === "ok" ? shownRun : null;
   const pickerValue = check.state === "ok" || check.state === "pending" ? shownRun : null;
+  const refusedRun = shownRun !== null && (check.state === "foreign" || check.state === "missing" || check.state === "error");
   /** Picks the run drawn (or none); from Edit, the panel moves to Runs, since a run is not edited. */
   const pickRun = (runId: string | null) => {
     // A run is drawn on the current graph, so picking one (or "No run") leaves the version being read.
@@ -689,7 +690,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
   // Around both views: the step's meta reads the triggers from it in the outline too (oaf-ui#134).
   // A run named that is not drawn: another workflow's, unknown, or not readable. One line, above the graph.
   const runNotice =
-    shownRun && (check.state === "foreign" || check.state === "missing" || check.state === "error") ? (
+    refusedRun ? (
       <div className="oaf-wf-page__runline" role="status" data-testid="canvas-run-refused" data-reason={check.state}>
         {check.state === "foreign" && (
           <>
@@ -758,6 +759,8 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
         className="oaf-wf-page__picker"
         runs={pickerItems(recent.data, drawn ?? runTabShown)}
         value={pickerValue ?? runTabShown?.id ?? null}
+        // A refused run is named: "No run" puts the notice away.
+        refused={refusedRun}
         onChange={pickRun}
         onAllRuns={() => {
           changeTab("runs");

@@ -11,7 +11,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { FakeApi } from "../../api/fake";
+import { errorResponse, FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
 import { AUTOSAVE, fillIn } from "./agentPageTest";
@@ -111,6 +111,27 @@ for (const [what, runOf, words] of [
     expect(document.querySelector(`[role="option"][data-run="${runId}"]`)).toBeNull();
   });
 }
+
+test("?run= naming a run this person may not open says the same as an unknown one, and No run puts it away", async () => {
+  const fake = new FakeApi();
+  const planted = plant(fake);
+  fake.on("GET", "/v1/runs/run_hidden", () => errorResponse(403, "auth.forbidden"), Infinity);
+  window.history.pushState(null, "", `/agents/${planted.agent.id}?run=run_hidden`);
+  await renderSignedIn(fake, () => <AgentProfile agentId={planted.agent.id} {...FAST} />);
+  await screen.findByRole("heading", { level: 1, name: "Triage bot" }, SLOW);
+  const notice = await screen.findByTestId("canvas-run-refused", {}, SLOW);
+  expect(notice).toHaveAttribute("data-reason", "missing");
+  expect(notice).toHaveTextContent("We can't find this run, or you can't open it.");
+  expect(notice).not.toHaveTextContent("permission");
+  expect(document.title).toContain("Triage bot");
+
+  // The picker says "No run", and choosing it is still heard: the notice goes, and so does ?run=.
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("combobox", { name: /^Run on the diagram/ }));
+  await user.click(await screen.findByRole("option", { name: /^No run/ }, SLOW));
+  await waitFor(() => expect(screen.queryByTestId("canvas-run-refused")).toBeNull(), SLOW);
+  expect(new URL(window.location.href).searchParams.get("run")).toBeNull();
+});
 
 async function sendInChat(user: ReturnType<typeof userEvent.setup>, text: string) {
   const form = await screen.findByRole("form", { name: /^Message Triage bot$/ }, SLOW);

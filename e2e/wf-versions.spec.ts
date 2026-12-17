@@ -52,7 +52,7 @@ for (const theme of ["light", "dark"] as const) {
       expect(f.marker).toMatch(/^url\(/);
     }
     await settled(page);
-    await axe(page);
+    expect(await axe(page)).toEqual([]);
     await page.screenshot({ path: test.info().outputPath(`version-${theme}.png`) });
 
     await banner.getByRole("button", { name: "Back to the current version" }).click();
