@@ -11,12 +11,14 @@
  * as the bands. The bands snake, and at one column per band the steps form one column (oaf-ui#176): each
  * edge of a banded drawing leaves its step on the side that faces the next one (`FacingEdge`), the right
  * in a band that runs left to right, the left in one that runs back, the bottom when the next step is
- * below, so no edge loops round a step. The list view keeps the graph as it is.
+ * below, so no edge loops round a step. A downward edge with other steps between its two (parallel branches
+ * in one column) takes a lane beside the column instead (`downRoute`), so it never reads as a path through
+ * them. The list view keeps the graph as it is.
  *
  * The canvas redraws only the nodes whose state changed (`Canvas`' node cache), so a run that sends
  * tens of events a second over hundreds of nodes keeps its frame time (`measurements/canvas-large-graph.md`).
  */
-import { BaseEdge, getBezierPath, Position, useInternalNode, type EdgeProps } from "@xyflow/react";
+import { BaseEdge, getBezierPath, Position, useInternalNode, useStore, type EdgeProps, type ReactFlowState } from "@xyflow/react";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Canvas, CanvasOutline, DefaultNodeContent, NODE_HEIGHT, NODE_WIDTH, type CanvasNodeContentProps, type CanvasTarget, type NodeKind, type WorkflowGraph } from "../../ds/canvas";
 import { StatusBadge, type RunNodeState } from "../../ds/patterns/StatusBadge";
@@ -103,9 +105,47 @@ export function facingSides(from: Box, to: Box): "down" | "back" | "ahead" {
   return "ahead";
 }
 
+/** How far right of the column a lane runs, and the radius of its corners. */
+export const LANE_OFFSET = 28;
+const CORNER = 8;
+
+/**
+ * How a downward edge goes (canvas review round 1): `straight` from the bottom of `from` to the top of `to`
+ * when no other step lies across the line between them; else `lane`, out of `from`'s right side, down a lane
+ * beside the column, and into `to`'s right side, so the line never crosses a sibling step.
+ */
+export function downRoute(from: Box, to: Box, others: readonly Box[]): "straight" | "lane" {
+  const fromX = from.x + from.width / 2;
+  const toX = to.x + to.width / 2;
+  const left = Math.min(fromX, toX);
+  const right = Math.max(fromX, toX);
+  const top = from.y + from.height;
+  const bottom = to.y;
+  const between = others.some((b) => b.x <= right && left <= b.x + b.width && b.y < bottom && top < b.y + b.height);
+  return between ? "lane" : "straight";
+}
+
+/** The lane path: right from `from`'s side to the lane, down it, and left into `to`'s side, corners rounded. */
+export function lanePath(from: Box, to: Box, sourceY: number): string {
+  const laneX = Math.max(from.x + from.width, to.x + to.width) + LANE_OFFSET;
+  const sx = from.x + from.width;
+  const tx = to.x + to.width;
+  const ty = to.y + to.height / 2;
+  return [
+    `M ${sx} ${sourceY}`,
+    `L ${laneX - CORNER} ${sourceY}`,
+    `Q ${laneX} ${sourceY} ${laneX} ${sourceY + CORNER}`,
+    `L ${laneX} ${ty - CORNER}`,
+    `Q ${laneX} ${ty} ${laneX - CORNER} ${ty}`,
+    `L ${tx} ${ty}`,
+  ].join(" ");
+}
+
+const boxesOf = (state: ReactFlowState) => state.nodeLookup;
+
 /**
  * An edge of the banded run drawing: one path from its source to its target, on the sides that face each
- * other (`facingSides`). It keeps the canvas's class (the calm flow towards the target, `oaf-edge-flow`,
+ * other (`facingSides`), or down a lane beside the column when other steps lie between (`downRoute`). It keeps the canvas's class (the calm flow towards the target, `oaf-edge-flow`,
  * set on the edge by `Canvas`) and its arrowhead, so the direction reads with and without motion.
  */
 export function FacingEdge(props: EdgeProps) {
@@ -116,12 +156,18 @@ export function FacingEdge(props: EdgeProps) {
   const from = boxOf(source);
   const to = boxOf(target);
   const sides = from && to ? facingSides(from, to) : "ahead";
+  const lookup = useStore(boxesOf);
+  const others: Box[] = [];
+  if (sides === "down") for (const [id, node] of lookup) if (id !== props.source && id !== props.target) others.push(boxOf(node)!);
+  const route = sides === "down" && from && to ? downRoute(from, to, others) : null;
   const [path] =
-    sides === "down" && from && to
-      ? getBezierPath({ sourceX: from.x + from.width / 2, sourceY: from.y + from.height, sourcePosition: Position.Bottom, targetX: to.x + to.width / 2, targetY: to.y, targetPosition: Position.Top })
-      : sides === "back" && from && to
-        ? getBezierPath({ sourceX: from.x, sourceY: props.sourceY, sourcePosition: Position.Left, targetX: to.x + to.width, targetY: props.targetY, targetPosition: Position.Right })
-        : getBezierPath({ sourceX: props.sourceX, sourceY: props.sourceY, sourcePosition: props.sourcePosition, targetX: props.targetX, targetY: props.targetY, targetPosition: props.targetPosition });
+    route === "lane" && from && to
+      ? [lanePath(from, to, props.sourceY)]
+      : route === "straight" && from && to
+        ? getBezierPath({ sourceX: from.x + from.width / 2, sourceY: from.y + from.height, sourcePosition: Position.Bottom, targetX: to.x + to.width / 2, targetY: to.y, targetPosition: Position.Top })
+        : sides === "back" && from && to
+          ? getBezierPath({ sourceX: from.x, sourceY: props.sourceY, sourcePosition: Position.Left, targetX: to.x + to.width, targetY: props.targetY, targetPosition: Position.Right })
+          : getBezierPath({ sourceX: props.sourceX, sourceY: props.sourceY, sourcePosition: props.sourcePosition, targetX: props.targetX, targetY: props.targetY, targetPosition: props.targetPosition });
   return <BaseEdge id={props.id} path={path} markerEnd={props.markerEnd} style={props.style} interactionWidth={props.interactionWidth} />;
 }
 

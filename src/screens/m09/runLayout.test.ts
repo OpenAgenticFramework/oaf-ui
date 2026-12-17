@@ -3,7 +3,7 @@
 
 import { expect, test } from "vitest";
 import { NODE_HEIGHT, NODE_WIDTH, type WorkflowGraph } from "../../ds/canvas";
-import { facingSides } from "./RunCanvas";
+import { downRoute, facingSides, lanePath, LANE_OFFSET } from "./RunCanvas";
 import { bandedGraph, columnsFor, columnsOf, CONTROLS_ROOM, MAX_STAGE, MIN_STAGE, READABLE, stageHeightFor } from "./runLayout";
 
 /** "Website to CSV" as the run page draws it: five steps in one row, 296 px apart. */
@@ -94,6 +94,28 @@ test("each edge of a banded drawing leaves by the side facing the next step: ahe
   expect(facingSides(box(592, 0), box(592, 200))).toBe("down");
   // A branch a little lower in the next column is still ahead, not down.
   expect(facingSides(box(0, 0), box(296, 140))).toBe("ahead");
+});
+
+test("a downward edge goes straight between adjacent rows, and down a lane past parallel siblings", () => {
+  // One column per band of a fan-out: a, then b and c side by side in the graph (rows of one band), then d.
+  const at = { a: [0, 0], b: [296, 0], c: [296, 150], d: [592, 0] } as const;
+  const nodes = Object.entries(at).map(([id, [x, y]]) => ({ id, kind: { slug: "code.run", version: 1 }, settings: {}, position: { x, y }, mode: "all_items" }));
+  const link = (from: string, to: string) => ({ from_node: from, from_port: "main", to_node: to, to_port: "main" });
+  const graph = { nodes, edges: [link("a", "b"), link("a", "c"), link("b", "d"), link("c", "d")] } as unknown as WorkflowGraph;
+  const drawn = bandedGraph(graph, 1);
+  const box = (id: string) => ({ ...drawn.nodes.find((n) => n.id === id)!.position, width: NODE_WIDTH, height: NODE_HEIGHT });
+  const othersOf = (...ids: string[]) => drawn.nodes.filter((n) => !ids.includes(n.id)).map((n) => box(n.id));
+  // b sits right under a: nothing between, a straight line.
+  expect(downRoute(box("a"), box("b"), othersOf("a", "b"))).toBe("straight");
+  // c is under b: the line from a would cross b, so it takes the lane; so does b's edge to d past c.
+  expect(downRoute(box("a"), box("c"), othersOf("a", "c"))).toBe("lane");
+  expect(downRoute(box("b"), box("d"), othersOf("b", "d"))).toBe("lane");
+  expect(downRoute(box("c"), box("d"), othersOf("c", "d"))).toBe("straight");
+  // The lane runs beside the column, right of every step, and ends on the target's right side.
+  const path = lanePath(box("a"), box("c"), box("a").y + NODE_HEIGHT / 2);
+  const laneX = NODE_WIDTH + LANE_OFFSET;
+  expect(path).toContain(`L ${laneX} `);
+  expect(path.endsWith(`L ${NODE_WIDTH} ${box("c").y + NODE_HEIGHT / 2}`)).toBe(true);
 });
 
 test("the columns leave the zoom controls their room on narrow stages", () => {
