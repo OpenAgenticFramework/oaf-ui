@@ -102,8 +102,13 @@ for (const theme of ["light", "dark"] as const) {
     test.setTimeout(AXE_SWEEP_BUDGET_MS);
 
     await screen(page, "/account/two-factor", `&theme=${theme}&not_enrolled`);
-    await expect(page.getByRole("img", { name: "QR code for your authenticator app" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Set up" })).toBeVisible();
     await inTheme(page, theme);
+    await settled(page);
+    expect(await axe(page), `${theme} /account/two-factor (before Set up)`).toEqual([]);
+
+    await page.getByRole("button", { name: "Set up" }).click();
+    await expect(page.getByRole("img", { name: "QR code for your authenticator app" })).toBeVisible();
     await settled(page);
     expect(await axe(page), `${theme} /account/two-factor (enrolling)`).toEqual([]);
 
