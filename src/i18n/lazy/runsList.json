@@ -52,7 +52,7 @@
         "type": {
           "agent": "Agent",
           "workflow": "Workflow",
-          "builder": "Builder",
+          "builder": "Assistant",
           "system": "System"
         },
         "open_agent": "Open agent",
@@ -67,7 +67,7 @@
           "run": "Another run",
           "publisher": "Publisher",
           "system": "System",
-          "assistant": "Builder",
+          "assistant": "Assistant",
           "job": "Schedule",
           "user_named": "Member"
         }
@@ -127,7 +127,7 @@
         "type": {
           "agent": "Agente",
           "workflow": "Flujo de trabajo",
-          "builder": "Constructor",
+          "builder": "Asistente",
           "system": "Sistema"
         },
         "open_agent": "Abrir agente",
@@ -142,7 +142,7 @@
           "run": "Otra ejecución",
           "publisher": "Editor",
           "system": "Sistema",
-          "assistant": "Constructor",
+          "assistant": "Asistente",
           "job": "Programación",
           "user_named": "Miembro"
         }

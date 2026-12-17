@@ -5,9 +5,9 @@
  * **What kind of run a row is, and the way back to what ran** (the runs list as a DevOps view).
  *
  * The type is read from `definition.kind`: an agent (a quick agent, a step's inline agent, is an agent
- * too), a workflow, the Builder (the assistant's conversation runs), or a system run (the built-in
+ * too), a workflow, the Assistant (the assistant's conversation runs), or a system run (the built-in
  * diagnostic and platform tasks). The way back is the agent's page or the workflow's canvas; the
- * Builder and system runs have none, and the cell is left empty.
+ * Assistant and system runs have none, and the cell is left empty.
  */
 import { Bot, Cog, Hammer, Workflow, type LucideIcon } from "lucide-react";
 import type { RunSummary } from "../../api/runs";
