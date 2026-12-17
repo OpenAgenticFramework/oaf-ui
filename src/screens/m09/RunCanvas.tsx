@@ -237,7 +237,7 @@ export function RunCanvas(props: {
         <div ref={stage} style={{ height }} data-testid="run-canvas" data-bands={Number.isFinite(perBand) && drawn !== props.graph ? "" : undefined}>
           {/* Never fitted smaller than a step can be read at (oaf-ui#142, A10): a run too wide for the stage
               is drawn in bands (oaf-ui#145, A10). A new band count draws afresh, so the fit is redone. */}
-          {width !== null && <Canvas key={String(perBand)} {...shared} graph={drawn} readableZoom edgeComponent={drawn !== props.graph ? FacingEdge : undefined} />}
+          {width !== null && <Canvas key={String(perBand)} {...shared} graph={drawn} readableZoom attend edgeComponent={drawn !== props.graph ? FacingEdge : undefined} />}
         </div>
       ) : (
         <CanvasOutline {...shared} />

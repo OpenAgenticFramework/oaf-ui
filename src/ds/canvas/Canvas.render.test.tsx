@@ -119,3 +119,26 @@ test("`startReadable` adds the control back to the reading size next to Fit, and
   await act(async () => {});
   expect(plain.queryByRole("button", { name: "Back to the reading size" })).toBeNull();
 });
+
+test("`attend` draws a run as usual and never takes keyboard focus (the view is moved by `ViewportStart`, which needs layout)", async () => {
+  const i18n = createI18n("en");
+  const states = { ...allWaiting(), n0: "done" as const, n1: "done" as const, n2: "failed" as const };
+  const draw = (attend: boolean) => (
+    <I18nextProvider i18n={i18n}>
+      <button type="button">Elsewhere</button>
+      <div style={{ width: 800, height: 600 }}>
+        <Canvas graph={GRAPH} kinds={CATALOGUE_V1} mode="run" states={states} label="Run" startReadable attend={attend} />
+      </div>
+    </I18nextProvider>
+  );
+  const view = render(draw(true));
+  const elsewhere = view.getByRole("button", { name: "Elsewhere" });
+  elsewhere.focus();
+  await act(async () => {});
+  expect(view.container.querySelector('[data-node="n2"]')).toHaveAttribute("data-state", "failed");
+  expect(elsewhere).toHaveFocus();
+  // A new poll with the step moved on changes nothing about focus either.
+  view.rerender(draw(true));
+  await act(async () => {});
+  expect(elsewhere).toHaveFocus();
+});
