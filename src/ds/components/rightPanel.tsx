@@ -275,7 +275,8 @@ export function PanelHeader({ title, titleId, level = 1, badges, actions, below,
     <header className={cn("oaf-panel-head", className)}>
       <div className="oaf-panel-head__row">
         <div className="oaf-panel-head__heading">
-          <Heading id={titleId} className="oaf-panel-head__title" title={title}>
+          {/* tabIndex -1: a page can put focus on its heading when the control that had it goes away. */}
+          <Heading id={titleId} className="oaf-panel-head__title" title={title} tabIndex={-1}>
             {title}
           </Heading>
         </div>

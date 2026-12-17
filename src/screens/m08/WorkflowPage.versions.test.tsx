@@ -112,8 +112,10 @@ test("Back to the current version, and the Viewing button, draw the current grap
   await user.click(await screen.findByRole("button", { name: "View version 1" }, SLOW));
   await screen.findByTestId("version-banner", {}, SLOW);
 
-  await user.click(screen.getByRole("button", { name: "Back to the current version" }));
+  await user.click(screen.getByTestId("version-back"));
   await waitFor(() => expect(screen.queryByTestId("version-banner")).toBeNull());
+  // The button pressed went away: focus is on that version's View, in the panel still open.
+  await waitFor(() => expect(screen.getByTestId("version-view-1")).toHaveFocus());
   expect(screen.queryByTestId("version-details")).toBeNull();
   expect(new URLSearchParams(window.location.search).has("version")).toBe(false);
   // The current graph has `archive`.
@@ -122,7 +124,7 @@ test("Back to the current version, and the Viewing button, draw the current grap
   // The row's own button toggles it as well.
   await user.click(screen.getByRole("button", { name: "View version 1" }));
   await screen.findByTestId("version-banner", {}, SLOW);
-  await user.click(screen.getByRole("button", { name: /^Viewing version 1/ }));
+  await user.click(screen.getByRole("button", { name: "View version 1", pressed: true }));
   await waitFor(() => expect(screen.queryByTestId("version-banner")).toBeNull());
 });
 
@@ -206,7 +208,9 @@ test("the row's button says it is pressed while its version is open", async () =
   await openTab(user, "Versions");
   expect(await screen.findByRole("button", { name: "View version 1" }, SLOW)).toHaveAttribute("aria-pressed", "false");
   await user.click(screen.getByRole("button", { name: "View version 1" }));
-  expect(await screen.findByRole("button", { name: "Viewing version 1" }, SLOW)).toHaveAttribute("aria-pressed", "true");
+  // A toggle keeps its name; pressed says it is open (the visible word says "Viewing").
+  const pressed = await screen.findByRole("button", { name: "View version 1", pressed: true }, SLOW);
+  expect(pressed).toHaveTextContent("Viewing");
 });
 
 test("while an older version is read the head says so, with a way back, and offers nothing for the draft", async () => {
@@ -235,12 +239,12 @@ test("while an older version is read the head says so, with a way back, and offe
   expect(screen.queryByTestId("publish-with-tests")).toBeNull();
   expect(screen.queryByTestId("save-status")).toBeNull();
   expect(fake.workflows.locks.get(workflowId)?.holder).toBe(fake.me.user_id);
-  // The menu drops what acts on the draft; what is about the workflow stays.
+  // The menu drops what acts on the draft, and Copy, which copies the current version or the draft, not the one read.
   await user.click(screen.getByRole("button", { name: "More actions" }));
   const items = (await screen.findAllByRole("menuitem")).map((i) => i.textContent);
   expect(items).not.toContain("Export");
   expect(items).not.toContain("Change with the assistant");
-  expect(items).toContain("Copy");
+  expect(items).not.toContain("Copy");
   await user.keyboard("{Escape}");
 
   await user.click(screen.getByTestId("version-header-back"));
@@ -263,9 +267,30 @@ test("with no draft being edited the head still names the version read and has t
   const line = await screen.findByTestId("version-header-line", {}, SLOW);
   expect(line).toHaveTextContent("Reading version 1");
   const back = screen.getByTestId("version-header-back");
-  expect(back).toHaveAccessibleName("Back to current");
+  // The same name as the banner's button, which does the same.
+  expect(back).toHaveAccessibleName("Back to the current version");
+  expect(screen.getByTestId("version-back")).toHaveAccessibleName("Back to the current version");
   expect(screen.queryByTestId("publish-with-tests")).toBeNull();
   await user.click(back);
   await waitFor(() => expect(screen.queryByTestId("version-banner")).toBeNull());
   expect(screen.queryByTestId("version-header-back")).toBeNull();
+});
+
+test("a save of the draft that failed still says so while a version is read", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const workflowId = twoVersions(fake);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={workflowId} {...FAST} />);
+  await user.click(await screen.findByRole("tab", { name: "Edit" }, SLOW));
+  await waitFor(() => expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "saved"), SLOW);
+  fake.failNext("PATCH", `/v1/workflows/${workflowId}`, 500, "platform.unavailable");
+  await user.click(screen.getByTestId("add-step"));
+  await user.click(within(await screen.findByTestId("add-step-list")).getByRole("button", { name: "Add Approval" }));
+  await waitFor(() => expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "error"), SLOW);
+
+  await openTab(user, "Versions");
+  await user.click(await screen.findByRole("button", { name: "View version 1" }, SLOW));
+  await screen.findByTestId("version-header-line", {}, SLOW);
+  expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "error");
+  expect(screen.queryByTestId("publish-with-tests")).toBeNull();
 });

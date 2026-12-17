@@ -96,3 +96,44 @@ test("Leaving the page while the notice is open closes it: no Undo is left to pr
   expect(screen.queryByText(/is back|are back/i)).toBeNull();
   expect(fake.workflows.saves.get(wf.id)?.length).toBe(saves);
 });
+
+test("Undo after the draft stopped being the person's to edit (the lock went to someone else) says it could not, and saves nothing", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const wf = fake.workflows.draft("Intake", flow);
+  // The lock is renewed often here, so its loss is seen at once.
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} lockRenewMs={40} lockPollMs={25} saveDelayMs={5} />);
+  await waitFor(() => expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "saved"), { timeout: 5_000 });
+  await user.click(screen.getByRole("switch", { name: "View as list" }));
+  await user.click(await screen.findByRole("button", { name: "Remove step notify" }));
+  await screen.findByText("Removed step notify");
+  await waitFor(() => expect(lastSave(fake, wf.id)?.nodes.map((n) => n.id)).toEqual(["start"]));
+  const saves = fake.workflows.saves.get(wf.id)?.length;
+
+  fake.workflows.plantLock(wf.id, "usr_other");
+  await waitFor(() => expect(screen.queryByTestId("save-status")).toBeNull(), { timeout: 5_000 });
+  await user.click(within(screen.getByText("Removed step notify").closest("li")!).getByRole("button", { name: "Undo" }));
+
+  expect(await screen.findByText("Could not bring back the step: the draft is no longer open for editing.")).toBeVisible();
+  expect(fake.workflows.saves.get(wf.id)?.length).toBe(saves);
+});
+
+test("Undo on the canvas gives focus to the step that came back", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const wf = fake.workflows.draft("Intake", flow);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await waitFor(() => expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "saved"), { timeout: 5_000 });
+  // On the canvas (not the list): the step is removed with the Delete key, as a person at the canvas does.
+  const step = await waitFor(() => {
+    const el = document.querySelector<HTMLElement>('.react-flow__node[data-id="notify"]');
+    expect(el).not.toBeNull();
+    return el!;
+  });
+  step.focus();
+  fireEvent.click(step);
+  await user.keyboard("{Delete}");
+  await screen.findByText("Removed step notify");
+  await user.click(within(screen.getByText("Removed step notify").closest("li")!).getByRole("button", { name: "Undo" }));
+  await waitFor(() => expect(document.querySelector('.react-flow__node[data-id="notify"]')).toHaveFocus());
+});

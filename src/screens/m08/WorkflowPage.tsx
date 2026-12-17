@@ -316,8 +316,25 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     setPicked(undefined);
     writeRunToUrl(null);
     setTab("versions");
-    // On a phone the sheet would cover the graph: the banner has the way back.
-    if (phone) setOpen(false);
+    // On a phone the sheet would cover the graph: the banner has the way back, and focus goes to it, since the
+    // View pressed goes away with the sheet.
+    if (phone) {
+      setOpen(false);
+      window.setTimeout(() => document.querySelector<HTMLElement>('[data-testid="version-back"]')?.focus(), 150);
+    }
+  }
+  /**
+   * Back to the current version from the header's or the banner's button. The button pressed goes away with the
+   * version, so focus goes where the person can carry on: that version's View in the open panel, else the h1.
+   */
+  function backToCurrent() {
+    const was = viewing;
+    const panelShowsIt = open && tab === "versions";
+    openVersion(null);
+    window.setTimeout(() => {
+      const view = panelShowsIt && was !== null ? document.querySelector<HTMLElement>(`[data-testid="version-view-${was}"]`) : null;
+      (view ?? document.querySelector<HTMLElement>(".oaf-panel-head__title"))?.focus();
+    }, 0);
   }
   /** A tab chosen in the panel: leaving Edit writes what is pending; choosing Edit puts a picked run away. */
   const changeTab = (next: WorkflowTab) => {
@@ -374,6 +391,14 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     },
     [workflowId, dismissToast],
   );
+  /** Focuses step `id` on the canvas once it is drawn (a few short tries); nothing in the list view. */
+  const focusWhenDrawn = useCallback((id: string) => {
+    const attempt = (tries: number) =>
+      window.setTimeout(() => {
+        if (!canvasRef.current?.focusNode(id) && tries > 1) attempt(tries - 1);
+      }, 50);
+    attempt(5);
+  }, []);
   const offerUndo = useCallback(
     (gone: RemovedSteps) => {
       const one = gone.nodes.length === 1 ? gone.nodes[0].node.id : null;
@@ -390,12 +415,14 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
             if (!back.ok) return toast({ title: t("workflowCanvas.undo.taken", { names: back.taken.join(", ") }), tone: "danger" });
             apply(back.graph);
             toast({ title: one ? t("workflowCanvas.undo.restored_one", { name: one }) : t("workflowCanvas.undo.restored_other", { count: gone.nodes.length }) });
+            // Focus goes to the step that came back (one step; on the canvas), once it is drawn again.
+            if (one) focusWhenDrawn(one);
           },
         },
       });
       offers.current.add(id);
     },
-    [toast, t],
+    [toast, t, focusWhenDrawn],
   );
   const onChange = useMemo(
     () =>
@@ -551,9 +578,11 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
             {t("versions.header_reading", { version: viewing })}
           </span>
         )}
-        <Button size="sm" variant="secondary" className="ms-auto" onClick={() => openVersion(null)} data-testid="version-header-back">
+        {/* The draft still saves in the background while a version is read: a save that failed says so here too. */}
+        {live?.status === "error" && <SaveStatus status={live.status} error={live.error} onReload={() => setAttempt((n) => n + 1)} />}
+        <Button size="sm" variant="secondary" className="ms-auto" onClick={backToCurrent} data-testid="version-header-back">
           <Undo2 aria-hidden />
-          {t("versions.header_back")}
+          {t("versions.back_to_current")}
         </Button>
       </>
     );
@@ -594,7 +623,8 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
         assistant: canEdit && viewing === null && actions.has(ASSISTANT_CONVERSE),
         // Export needs the edit action, as the list's own Export does: a file carries what people typed.
         export: canEdit && viewing === null,
-        copy: canEdit,
+        // A copy is made of the current version or the draft, never of the version read: not offered while reading.
+        copy: canEdit && viewing === null,
         triggers: published && liveTriggers.length > 0 && actions.has("trigger.edit") ? (paused ? "start" : "pause") : null,
         unpublish: published && actions.has(WORKFLOW_PUBLISH),
         delete: actions.has(WORKFLOW_DELETE) && !heldByOther,
@@ -721,7 +751,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
         setVersionStep(id);
         setOpen(true);
       }}
-      onBack={() => openVersion(null)}
+      onBack={backToCurrent}
     />
   ) : drawnId ? (
     <RunOverlay key={drawnId} runId={drawnId} workflow={workflow} kinds={kindList} listView={listView} canvasRef={canvasRef} onRun={setDrawnRun} />

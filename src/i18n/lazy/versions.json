@@ -29,7 +29,6 @@
       "view": "View",
       "view_label": "View version {version}",
       "viewing": "Viewing",
-      "viewing_label": "Viewing version {version}",
       "canvas_label": "{name}, version {version}, read-only",
       "reading": "Version being read",
       "reading_n": "Version {version}, read-only",
@@ -39,7 +38,6 @@
       "read_only_line": "Read-only",
       "back_to_current": "Back to the current version",
       "header_reading": "Reading version {version}",
-      "header_back": "Back to current",
       "settings_read_only": "These are the settings version {version} was published with. They cannot be changed here."
     }
   },
@@ -73,7 +71,6 @@
       "view": "Ver",
       "view_label": "Ver la versión {version}",
       "viewing": "Viendo",
-      "viewing_label": "Viendo la versión {version}",
       "canvas_label": "{name}, versión {version}, solo lectura",
       "reading": "Versión que se está leyendo",
       "reading_n": "Versión {version}, solo lectura",
@@ -83,7 +80,6 @@
       "read_only_line": "Solo lectura",
       "back_to_current": "Volver a la versión actual",
       "header_reading": "Leyendo la versión {version}",
-      "header_back": "Volver a la actual",
       "settings_read_only": "Estos son los ajustes con los que se publicó la versión {version}. No se pueden cambiar aquí."
     }
   }
