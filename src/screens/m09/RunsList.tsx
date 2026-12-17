@@ -162,7 +162,7 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
   };
 
   return (
-    <section className="grid gap-stack-sm" aria-labelledby={`runs-list-title-${agentId ?? "all"}`}>
+    <section className="grid gap-stack-md" aria-labelledby={`runs-list-title-${agentId ?? "all"}`}>
       <h2 id={`runs-list-title-${agentId ?? "all"}`} className="sr-only text-fg">
         {t("runs.list_v1.list_title")}
       </h2>

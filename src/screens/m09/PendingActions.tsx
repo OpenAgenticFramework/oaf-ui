@@ -237,7 +237,7 @@ export default function PendingActions() {
           </p>
         )}
       </div>
-      <section className="grid gap-3" aria-labelledby="pending-list-title">
+      <section className="grid gap-stack-md" aria-labelledby="pending-list-title">
         <h2 id="pending-list-title" className="sr-only text-fg">
           {t("runs.pending.requests")}
         </h2>
