@@ -268,10 +268,10 @@ function ModelsForm({ defaults, any, save, onSave }: { defaults: Defaults; any: 
   };
 
   return (
-    <div className="grid gap-5">
+    <div className="grid gap-stack-md">
       {/* A list that failed to load says so, rather than offering only what is set. */}
       {(tools.error ?? embeddings.error) && <ApiErrorMessage error={asErrorBody(tools.error ?? embeddings.error)} />}
-      <fieldset disabled={busy} className="grid min-w-0 gap-5">
+      <fieldset disabled={busy} className="grid min-w-0 gap-stack-md">
         <ModelField label={t("settings.models.assistant")} description={t("settings.models.assistant_help")} after={<BuilderModelWarning model={values.assistant?.model_name} />} refusal={refusal("assistant")}>
           {(p) => (
             <ModelSelect
