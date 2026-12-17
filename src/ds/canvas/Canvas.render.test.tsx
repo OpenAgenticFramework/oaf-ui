@@ -98,3 +98,24 @@ test("a running step is never faded: only its ring pulses, its words stay at ful
   expect(halo.className).toMatch(/motion-safe:animate-pulse/);
   expect(view.container.querySelector('[data-node="n0"] [data-testid="running-halo"]')).toBeNull();
 });
+
+test("`startReadable` adds the control back to the reading size next to Fit, and only then (WF-5)", async () => {
+  const i18n = createI18n("en");
+  const draw = (startReadable?: boolean) => (
+    <I18nextProvider i18n={i18n}>
+      <div style={{ width: 800, height: 600 }}>
+        <Canvas graph={GRAPH} kinds={CATALOGUE_V1} mode="readonly" label="Flow" startReadable={startReadable} />
+      </div>
+    </I18nextProvider>
+  );
+  const view = render(draw(true));
+  await act(async () => {});
+  const back = view.getByRole("button", { name: "Back to the reading size" });
+  expect(view.getByRole("button", { name: "Fit the workflow on screen" })).toBeTruthy();
+  await act(async () => back.click());
+  view.unmount();
+
+  const plain = render(draw());
+  await act(async () => {});
+  expect(plain.queryByRole("button", { name: "Back to the reading size" })).toBeNull();
+});

@@ -619,6 +619,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
             onEdgeClick={editable ? (index) => openTarget({ type: "edge", index }) : undefined}
             selected={open ? openStep : null}
             ref={canvasRef}
+            startReadable
           />
           {graph.nodes.length === 0 && <EmptyCanvas kinds={kindList} onAdd={editable ? add : undefined} />}
         </div>

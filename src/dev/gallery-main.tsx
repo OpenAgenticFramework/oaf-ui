@@ -303,6 +303,16 @@ if (params.has("workflows")) {
       edges: [{ from_node: "start", from_port: "main", to_node: "fetch", to_port: "main" }],
     });
   }
+  // `?long_workflow` (WF-5) adds "Long pipeline", a draft of six steps in a row, wider than the canvas at
+  // 1440 at the reading size: it opens at its start and is panned, and "Fit" shows all of it.
+  if (params.has("long_workflow")) {
+    const slugs = ["trigger.manual", "data.set", "data.set", "data.set", "data.set", "output.message"];
+    const ids = ["start", "clean", "enrich", "score", "route", "notify"];
+    fake.workflows.draft("Long pipeline", {
+      nodes: ids.map((id, i) => ({ id, kind: { slug: slugs[i], version: 1 }, settings: {}, position: { x: i * 300, y: 0 }, mode: i === 0 ? ("all_items" as const) : ("per_item" as const) })),
+      edges: ids.slice(1).map((id, i) => ({ from_node: ids[i], from_port: "main", to_node: id, to_port: "main" })),
+    });
+  }
   w.__oafWorkflows = () => ({ open: open.id, published: published.id, locked: locked.id, saves: Object.fromEntries(fake.workflows.saves) });
 }
 // ---- the tests panel and publish with tests (oaf-ui#18) ----------------------------------------

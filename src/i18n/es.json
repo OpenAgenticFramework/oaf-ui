@@ -1942,6 +1942,7 @@
       "zoom_in": "Acercar",
       "zoom_out": "Alejar",
       "fit_view": "Ajustar el flujo a la pantalla",
+      "readable_view": "Volver al tamaño de lectura",
       "interactive": "Activar o desactivar la edición",
       "minimap": "Vista general del flujo",
       "handle": "Puerto"

@@ -80,6 +80,13 @@ export interface CanvasProps {
    */
   readableZoom?: boolean;
   /**
+   * The canvas opens at the reading size (zoom 0.9 to 1, `readableViewport`) instead of fitting the whole
+   * graph: a graph that does not fit opens at its start and is panned, and a wider screen shows more of
+   * it at the same size (WF-5). "Fit the workflow on screen" still shows all of it, and a control next to
+   * it goes back to the reading size. `Canvas` only; `readableZoom` is then left unused.
+   */
+  startReadable?: boolean;
+  /**
    * The "Legend" button and panel (`CanvasLegend`): the shapes of the roles drawn and, in run mode, the
    * states (and on the canvas the edge marks) shown. `Canvas` puts it at its top right, opening downward;
    * `CanvasOutline` at the top of the list, opening in its flow. On by default.

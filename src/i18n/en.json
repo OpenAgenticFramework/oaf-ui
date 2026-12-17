@@ -1942,6 +1942,7 @@
       "zoom_in": "Zoom in",
       "zoom_out": "Zoom out",
       "fit_view": "Fit the workflow on screen",
+      "readable_view": "Back to the reading size",
       "interactive": "Turn editing on or off",
       "minimap": "Workflow overview",
       "handle": "Port"
