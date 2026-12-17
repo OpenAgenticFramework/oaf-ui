@@ -39,14 +39,21 @@ export function takePending(): Promise<unknown>[] {
  */
 export async function settleLazyLoads(): Promise<void> {
   if (pending.size === 0) return;
-  const globals = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
-  const before = globals.IS_REACT_ACT_ENVIRONMENT;
-  globals.IS_REACT_ACT_ENVIRONMENT = false;
-  try {
+  await outsideAct(async () => {
     for (let loading = takePending(); loading.length > 0; loading = takePending()) {
       await Promise.allSettled(loading);
       await turn();
     }
+  });
+}
+
+/** Runs `work` with React told it is not in a test, as Testing Library's own waits do. */
+export async function outsideAct(work: () => Promise<void>): Promise<void> {
+  const globals = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const before = globals.IS_REACT_ACT_ENVIRONMENT;
+  globals.IS_REACT_ACT_ENVIRONMENT = false;
+  try {
+    await work();
   } finally {
     globals.IS_REACT_ACT_ENVIRONMENT = before;
   }
