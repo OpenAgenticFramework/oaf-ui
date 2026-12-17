@@ -408,6 +408,70 @@ animation from these tokens and an arrowhead, and stop both under reduced motion
 `src/ds/canvas/edgeFlow.test.ts` and `e2e/diagram-flow.spec.ts`; shown in the gallery (`ds-gallery.html`, "Diagram
 edges", and `?canvas`, `?canvas=run`).
 
+### Canvas: node shapes and legend
+
+The shape of a step says what it does (canvas design note, section 1). Every diagram draws it: the workflow canvas
+(`Canvas` in each mode, so the builder and the run page too) and the agent diagram (`src/screens/m06/AgentDiagram.tsx`).
+The table is `src/ds/canvas/shapes.ts` and nowhere else.
+
+| Role | Shape (outline) | Workflow kinds | Agent diagram nodes |
+|---|---|---|---|
+| `start` | Left end fully rounded, right corners square | `trigger.*` | Conversation, API, every trigger |
+| `agent` | Rounded rectangle with an inner frame line | `agent.*` | The agent, sub-agents |
+| `tool` | Rectangle with a bar inside each side | `tool.call`, `logic.subworkflow` | Tools, allowed hosts |
+| `decision` | Hexagon, pointed left and right | `logic.if`, `logic.switch` | none |
+| `control` | Octagon (cut corners) | `logic.loop`, `logic.merge`, `logic.wait` | none |
+| `data` | Parallelogram (sides slanted 12 px) | `data.*` | Knowledge |
+| `human` | Trapezoid, wider at the top | `human.*` | none |
+| `end` | Right end fully rounded, left corners square | `output.*`, `logic.stop_error` | Output format, reply |
+| `step` | Rounded rectangle | a kind that is not installed | none |
+
+```tsx
+// Inside any node box that is `position: relative`: the outline behind its content.
+<div className="relative oaf-shape-focus" tabIndex={0} style={{ paddingInlineStart: 16 + SHAPE_PADDING[role].start }}>
+  <NodeShape role={roleOf(kind)} state={state} problem={problems.length > 0} unused={unused} selected={selected} />
+  …name, kind, badge…
+</div>
+<CanvasLegend roles={rolesDrawn} states={statesShown} edges={edgeMarksShown} />
+```
+
+- **`roleOf(kind)`**: by slug, then by group (`trigger` start, `agent` agent, `tool` tool, `logic` control, `data`
+  data, `human` human, `output` end); `undefined` (not installed) is `step`. `shapePath(role, width, height, inset)`
+  gives the outline as one closed path; `shapeDetail` the agent's inner frame and the tool's bars.
+- **`NodeShape`** draws the outline as an SVG behind the content, sized to its parent with a `ResizeObserver`
+  (layout sizes, so zoom does not distort it), `vector-effect: non-scaling-stroke`. Tones (`data-tone`): idle
+  `border-strong` on `surface`; problem `danger`; unused dashed `border` on `page`; each `RunNodeState` its
+  `status-*` colour (skipped also on its dimmed fill). `selected` adds the accent ring as a second path; a running
+  node gets the pulsing halo in its shape (motion-safe only). `stroke` is 2 on the canvas, 1 on the agent diagram.
+  The host's own box draws no border, background or rectangular ring.
+- **Padding**: add `SHAPE_PADDING[role]` to the node's inline padding on each side, so text never touches a
+  slanted, pointed or round side.
+- **`ShapeGlyph`**: the 16 px glyph beside the icon in the outline view (`CanvasOutline` rows). Decorative.
+- **`CanvasLegend`**: a "Legend" disclosure button (`aria-expanded`, `aria-controls`) and an inline panel above it
+  (not a modal, not a popover, no focus trap; Esc closes it and focus returns to the button). It lists only the
+  roles present, glyph and word; in a run also the states shown (`StatusBadge`) and the edge marks ("Passed",
+  "Working now", "Failed here"). `Canvas` shows it by default in a React Flow panel at the bottom right, clear of
+  the zoom controls and above the attribution (`legend={false}` leaves it out); below 600 px it opens in the
+  canvas's full width. The agent diagram puts it in `.oaf-ad__tools` (`align="start"`; on a phone it opens below
+  the island, which sits at the top there).
+
+Accessibility contract:
+
+- The shape is never the only cue. Every node writes its kind in words, and a canvas step's accessible name is
+  "name, kind" (`canvas.node_label`); an agent diagram node's button is described by its kind line. The shape and
+  the glyph are `aria-hidden` and add no ARIA.
+- **Focus follows the shape.** The focusable host has the class `oaf-shape-focus` (a canvas step's React Flow
+  wrapper; an agent diagram node, whose button has `oaf-shape-focus-target`). On `:focus-visible` the shape draws a
+  third path outside the outline by `--oaf-focus-ring-offset`, in `--oaf-color-focus` at `--oaf-focus-ring-width`,
+  and the host's rectangular outline is turned off. Only hosts that draw a shape turn it off.
+- The stroke colours are the ones `check:contrast` already holds to 3:1 on `bg-canvas`; no new token.
+
+To add a kind: nothing to do if its group's role fits (a new `logic.*` is `control`, a new `output.*` is `end`).
+Otherwise add its slug to `BY_SLUG` in `shapes.ts`, then the row in the table above; `shapes.test.ts` checks that
+every kind the service serves (`src/api/fake.nodeKinds.json`) has a role other than `step`. A new role needs its
+path in `shapePath`, its padding in `SHAPE_PADDING`, its word in `canvas.shape.*` (en and es) and a row here.
+Shown in the gallery (`ds-gallery.html`, "Node shapes"; `?canvas=run` for the legend in a run).
+
 ## Create modals and choice cards
 
 The short form that makes something (New agent, New workflow): mockup `.oaf-sheet` and `.oaf-choice` (COMPONENTS.md,

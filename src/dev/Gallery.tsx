@@ -9,7 +9,7 @@
 import { CircleAlert, CircleCheck, CircleDashed, FilePen, Pause, PencilLine } from "lucide-react";
 import { useState } from "react";
 import { uiError } from "../api/errors";
-import { Canvas, type WorkflowGraph } from "../ds/canvas";
+import { Canvas, CanvasLegend, NODE_ROLES, NodeShape, SHAPE_PADDING, ShapeGlyph, type NodeRole, type NodeShapeProps, type WorkflowGraph } from "../ds/canvas";
 import { CATALOGUE_V1, sampleDraft } from "../ds/canvas/fixtures";
 import { RUN_NODE_STATES } from "../ds/contrast";
 import {
@@ -67,6 +67,36 @@ const FLOW_GRAPH: WorkflowGraph = (() => {
   };
 })();
 const FLOW_STATES = { webhook: "done", triage: "done", urgent: "running" } as const;
+
+const ROLE_WORD: Record<NodeRole, string> = {
+  start: "Start",
+  agent: "Agent",
+  tool: "Tool or connection",
+  decision: "Decision",
+  control: "Flow control",
+  data: "Data",
+  human: "Person",
+  end: "End",
+  step: "Other step",
+};
+
+/** One node drawn in a role's shape: a button, so its focus ring (in the shape) can be seen from the keyboard. */
+function ShapeSample({ role, label, ...shape }: Omit<NodeShapeProps, "role"> & { role: NodeRole; label: string }) {
+  return (
+    <button
+      type="button"
+      className="oaf-shape-focus relative isolate grid min-h-24 w-56 content-start gap-1 border-0 bg-transparent py-3 text-start text-sm text-fg outline-none"
+      style={{ paddingInlineStart: 16 + SHAPE_PADDING[role].start, paddingInlineEnd: 16 + SHAPE_PADDING[role].end }}
+    >
+      <NodeShape role={role} {...shape} />
+      <span className="flex items-center gap-2 font-medium">
+        <ShapeGlyph role={role} />
+        {ROLE_WORD[role]}
+      </span>
+      <span className="text-xs text-fg-muted">{label}</span>
+    </button>
+  );
+}
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -128,6 +158,28 @@ export function Gallery() {
         </p>
         <div className="h-96" data-testid="diagram-edges">
           <Canvas graph={FLOW_GRAPH} kinds={CATALOGUE_V1} mode="run" states={FLOW_STATES} label="Diagram edges sample" />
+        </div>
+      </Section>
+      <Section title="Node shapes">
+        <p className="text-sm text-fg-muted">
+          One shape per role (LAYOUT.md "Canvas: node shapes and legend"), with the 16 px glyph beside the word. Tab onto a node: the focus ring follows its
+          shape. Then one role in each tone: selected, a problem, unused, and the run states.
+        </p>
+        <div className="flex flex-wrap gap-6 p-2" data-testid="node-shapes">
+          {NODE_ROLES.map((role) => (
+            <ShapeSample key={role} role={role} label={role} />
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-6 p-2" data-testid="node-shape-tones">
+          <ShapeSample role="decision" label="Selected" selected />
+          <ShapeSample role="decision" label="Problem" problem />
+          <ShapeSample role="decision" label="Unused" unused />
+          {RUN_NODE_STATES.map((state) => (
+            <ShapeSample key={state} role="decision" label={state} state={state} />
+          ))}
+        </div>
+        <div className="flex justify-start p-2" data-testid="node-shape-legend">
+          <CanvasLegend roles={NODE_ROLES} states={RUN_NODE_STATES} edges={["passed", "running", "failed"]} align="start" />
         </div>
       </Section>
       <Section title="Banner">
