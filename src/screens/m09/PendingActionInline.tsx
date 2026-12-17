@@ -39,6 +39,7 @@ import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { useT, type Translate } from "../../i18n";
 import { lazyRoute } from "../../lazyRoute";
 import { useMemberNames } from "../m06/catalogue";
+import { isUnavailable } from "../shared/DefinitionUnavailable";
 import { useActionSubject } from "./approvalSubject";
 import { connectionKindOf } from "./connectionForm";
 import { FormAnswer } from "./FormAnswer";
@@ -275,10 +276,20 @@ function Answered({ action, done, nameOf }: { action: PendingAction; done: Done 
   );
 }
 
-/** One action by id, in a card: read, then drawn; a refused read says why. */
+/**
+ * One action by id, in a card: read, then drawn. A request that is gone or not this person's says so in
+ * the same words either way (as its own page does), never which; any other failed read says why.
+ */
 export function PendingActionById({ actionId, onAnswered }: { actionId: string; onAnswered?(answered: PendingAction): void }) {
   const t = useT();
   const action = usePendingAction(actionId);
+  if (action.isError && isUnavailable("pending_action", action.error)) {
+    return (
+      <p data-testid="pending-unavailable" className="text-sm text-fg-muted">
+        {t("shell.unavailable.pending_action")}
+      </p>
+    );
+  }
   if (action.isError) return <ApiErrorMessage error={asErrorBody(action.error)} />;
   if (!action.data) return <p className="text-sm text-fg-muted">{t("shell.loading")}</p>;
   return <PendingActionInline action={action.data} onAnswered={onAnswered} />;
