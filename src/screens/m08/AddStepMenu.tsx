@@ -20,6 +20,7 @@ import { Button } from "../../ds/components/button";
 import { Input } from "../../ds/components/input";
 import { Popover, PopoverContent, PopoverTrigger } from "../../ds/components/popover";
 import { Badge } from "../../ds/patterns/Badge";
+import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { useT } from "../../i18n";
 
 export interface AddStepListProps {
@@ -121,6 +122,8 @@ export interface AddAfterApi {
   triggers?: ReadonlyMap<string, boolean>;
   /** Every live trigger is off: the workflow is Paused, as its head and ribbon say. */
   paused?: boolean;
+  /** The steps the run on the canvas never reached, once it is over (oaf-ui#175): they read "Not reached". */
+  notReached?: ReadonlySet<string>;
 }
 export const AddAfterContext = createContext<AddAfterApi | null>(null);
 
@@ -152,13 +155,23 @@ export function offTriggers(triggers: ReadonlyMap<string, boolean> | undefined):
 }
 
 /**
- * A step's meta on the workflow page (`CanvasProps.nodeMeta`, oaf-ui#134): a trigger's state when it is off.
+ * A step's meta on the workflow page (`CanvasProps.nodeMeta`, oaf-ui#134): a trigger's state when it is off,
+ * and "Not reached" for a step the run on the canvas never reached once it is over (oaf-ui#175).
  * The canvas draws it in the node and the outline on the side of the step's row, so both say the same.
  */
 export function StepMeta({ node }: CanvasNodeContentProps) {
+  const t = useT();
   const api = useContext(AddAfterContext);
-  if (!api?.triggers || !node.kind.slug.startsWith("trigger.")) return null;
-  return <TriggerFlag running={api.triggers.get(node.id)} paused={api.paused === true} />;
+  // A run that is over and never reached this step says so in the run page's words, not "Waiting".
+  const unreached = api?.notReached?.has(node.id) === true;
+  const trigger = api?.triggers && node.kind.slug.startsWith("trigger.") ? <TriggerFlag running={api.triggers.get(node.id)} paused={api.paused === true} /> : null;
+  if (!unreached) return trigger;
+  return (
+    <>
+      <StatusBadge state="waiting" label={t("runs.workflow.not_reached")} />
+      {trigger}
+    </>
+  );
 }
 
 /**
@@ -172,9 +185,11 @@ export function StepWithAdd(props: CanvasNodeContentProps) {
   const [openPort, setOpenPort] = useState<string | null>(null);
   const { node, kind } = props;
   const open = api && api.editable && kind && props.mode === "edit" ? portsOf(kind, node).outputs.filter((port) => !api.graph.edges.some((e) => e.from_node === node.id && e.from_port === port)) : [];
+  // Not reached: the state's own badge ("Waiting") gives way to the meta's "Not reached" (`StepMeta`).
+  const unreached = api?.notReached?.has(node.id) === true;
   return (
     <>
-      <DefaultNodeContent {...props} />
+      <DefaultNodeContent {...props} state={unreached ? undefined : props.state} />
       {open.length > 0 && (
         <div className="nodrag nopan mt-2 flex flex-wrap gap-1">
           {open.map((port) => (

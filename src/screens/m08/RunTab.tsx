@@ -28,7 +28,7 @@ import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { newId } from "../../api/ids";
 import { useApi, useMyActions } from "../../api/react";
-import { isRunOver, topLevelRun, type Run, type RunEvent } from "../../api/runs";
+import { topLevelRun, type Run, type RunEvent } from "../../api/runs";
 import { Button } from "../../ds/components/button";
 import { Field, Form } from "../../ds/components/form";
 import { Textarea } from "../../ds/components/input";
@@ -106,13 +106,20 @@ export interface RunTrace {
   events: readonly RunEvent[];
 }
 
-/** Each step's state on the canvas from a run's events: what it did not reach is "skipped" once it is over. */
+/**
+ * Each step's state on the canvas from a run's events (oaf-ui#175). A step the run did not reach stays
+ * `waiting`, which the page says as "Not reached" once the run is over (`notReached`), as the run page does;
+ * "Skipped" is only a step the run skipped (`run.step.skipped`).
+ */
 export function traceStates(graph: WorkflowGraph, trace: RunTrace): Record<string, RunNodeState> {
   const model = workflowRunModel(trace.events);
   const views = resolveNodes(model, { nodeIds: graph.nodes.map((n) => n.id), edges: graph.edges, steps: undefined, runSucceeded: trace.run.status === "succeeded", actionStepId: null });
-  const states = nodeStates(views);
-  if (isRunOver(trace.run)) for (const [id, state] of Object.entries(states)) if (state === "waiting") states[id] = "skipped";
-  return states;
+  return nodeStates(views);
+}
+
+/** The steps a run that is over never reached: `waiting` in `states`, said as "Not reached". */
+export function notReached(states: Readonly<Record<string, RunNodeState>>, over: boolean): ReadonlySet<string> {
+  return new Set(over ? Object.keys(states).filter((id) => states[id] === "waiting") : []);
 }
 
 const STATE_ICON: Record<RunNodeState, typeof CheckCircle2> = {
