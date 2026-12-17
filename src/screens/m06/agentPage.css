@@ -56,13 +56,15 @@
 /*
  * When the four columns do not fit the stage's free width, the diagram compresses first, by steps read from
  * the stage's own width (not the viewport's: the open panel takes part of it). The thresholds are the tokens'
- * sums, since a container query cannot read a custom property: four 160 px nodes plus three gaps of
- * 64 px (link-gap) = 832, of 48 px (compact) = 784, of 24 px (tight) = 712. Below 712 the nodes may narrow to
- * 112 px (node-width-min-tight). Past that the graph keeps its min-content width and the stage scrolls.
+ * sums, since a container query cannot read a custom property: four 160 px nodes, plus the room the shapes add
+ * inside a row of columns (a start's round end 16, a data node's slanted sides 2 x 12, an end's round end 16:
+ * 56, `SHAPE_PADDING`), plus three gaps of 64 px (link-gap) = 888, of 48 px (compact) = 840, of 24 px (tight) =
+ * 768. Below 768 the nodes may narrow to 112 px (node-width-min-tight). Past that the graph keeps its min-content
+ * width and the stage scrolls. Without the shapes' room a slightly wider font overflowed into the ribbon's room.
  */
-@container agent-stage (width < 832px) { .oaf-ad { --_gap: var(--oaf-diagram-link-gap-compact); } }
-@container agent-stage (width < 784px) { .oaf-ad { --_gap: var(--oaf-diagram-link-gap-tight); --_pad: var(--oaf-space-inset-sm); } }
-@container agent-stage (width < 712px) { .oaf-ad { --_min: var(--oaf-diagram-node-width-min-tight); } }
+@container agent-stage (width < 888px) { .oaf-ad { --_gap: var(--oaf-diagram-link-gap-compact); } }
+@container agent-stage (width < 840px) { .oaf-ad { --_gap: var(--oaf-diagram-link-gap-tight); --_pad: var(--oaf-space-inset-sm); } }
+@container agent-stage (width < 768px) { .oaf-ad { --_min: var(--oaf-diagram-node-width-min-tight); } }
 /* min-width wins over max-width: a graph wider than the stage overflows its box, and the stage scrolls to it */
 .oaf-ad__graph { --oaf-ad-lines: draw; position: relative; margin: auto; min-width: min-content; max-width: 100%; }
 .oaf-ad__lines { position: absolute; inset-block-start: 0; inset-inline-start: 0; pointer-events: none; overflow: visible; }
