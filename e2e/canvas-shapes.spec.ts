@@ -150,6 +150,38 @@ test("legend_on_the_agent_page_in_the_tools_island", async ({ page }) => {
   await expect(tools.getByRole("button", { name: "Legend" })).toBeFocused();
 });
 
+test("on_a_phone_the_agent_tools_island_wraps_inside_the_screen", async ({ page }) => {
+  // Opened at phone size, as a phone does: the panel is the bottom sheet, the diagram's island is on top.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/ds-gallery.html?screens&providers&profile&at=${encodeURIComponent("/agents")}`);
+  await page.locator("#main").getByRole("link", { name: "Triage bot" }).click();
+  await expect(page.getByRole("region", { name: "Agent diagram" })).toBeVisible({ timeout: FIRST_PAINT_MS });
+  const tools = page.locator(".oaf-ad__tools");
+  await expect(tools.getByRole("button", { name: "Legend" })).toBeVisible();
+  const inside = () =>
+    tools.evaluate((el) =>
+      [...el.children].map((c) => {
+        const r = c.getBoundingClientRect();
+        return { left: r.left >= 0, right: r.right <= window.innerWidth };
+      }),
+    );
+  for (const child of await inside()) expect(child).toEqual({ left: true, right: true });
+  // A full-width item, as a run picker is, takes its own row and everything still fits.
+  await tools.evaluate((el) => {
+    const wide = document.createElement("div");
+    wide.style.flexBasis = "100%";
+    wide.textContent = "Run: Done · 3 min ago · v4";
+    el.prepend(wide);
+  });
+  for (const child of await inside()) expect(child).toEqual({ left: true, right: true });
+  // The legend still opens across the screen.
+  await tools.getByRole("button", { name: "Legend" }).click();
+  const panel = (await tools.locator(".oaf-legend__panel").boundingBox())!;
+  expect(panel.x).toBeGreaterThanOrEqual(0);
+  expect(panel.x + panel.width).toBeLessThanOrEqual(390);
+  expect(panel.width).toBeGreaterThan(300);
+});
+
 /** Whether the shape's focus path is drawn, and the host's rectangular outline is off. */
 async function focusDrawn(shape: Locator, host: Locator) {
   const ring = await shape.locator(".oaf-shape__focus").evaluate((p) => getComputedStyle(p).visibility);

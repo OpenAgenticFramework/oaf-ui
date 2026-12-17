@@ -286,14 +286,22 @@
 }
 /* The legend beside the switch: a passed edge on this diagram is drawn in the accent, so its sample is too. */
 .oaf-ad__tools .oaf-legend { --oaf-legend-edge-passed: var(--oaf-diagram-edge-color-active); }
-/* on a phone the switch sits beside the Menu ribbon, above the sheet's peek */
+/*
+ * On a phone the switch sits beside the Menu ribbon, above the sheet's peek. The island spans from there to the
+ * screen's end less the page's gutter and its items wrap onto more rows, so a full-width item (a run picker) and
+ * the Legend button are never cut at the edge.
+ */
 @media (max-width: 599px) {
   .oaf-ad__tools {
     inset-block: var(--oaf-shell-ribbon-top) auto;
-    inset-inline-start: var(--oaf-shell-ribbon-room);
+    inset-inline: var(--oaf-shell-ribbon-room) var(--oaf-space-inline-lg);
+    flex-wrap: wrap;
+    row-gap: var(--oaf-space-stack-xs);
+    min-width: 0;
     min-height: var(--oaf-size-control-md);
     box-shadow: none;
   }
+  .oaf-ad__tools > * { min-width: 0; max-width: 100%; }
   /*
    * The island is at the top here: the legend opens below it, across the screen's width (the island starts at the
    * ribbon's room from the screen's edge, so the panel moves back by that much less the page's margin).
