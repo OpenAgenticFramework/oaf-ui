@@ -42,11 +42,12 @@ export function runOnDiagramPath(run: Pick<Run, "id" | "definition"> | undefined
 }
 
 /**
- * Where "Open its run" goes (oaf-ui#139): a workflow run opens on the canvas of its workflow, which the
- * person may open; any other run opens the run page. `canvas` says which of the two words to show.
+ * Where "Open its run" goes (oaf-ui#139): a workflow run opens on the canvas of its workflow once it is
+ * known the person may open it (`mayOpenIt` is a known yes, never a guess); any other run opens the run
+ * page. `canvas` says which of the two words to show.
  */
-export function heldRunLink(run: Run | undefined, runId: string, mayOpenIt: boolean | undefined): { href: string; canvas: boolean } {
-  const onCanvas = run?.definition.kind === "workflow" && mayOpenIt === true ? runOnDiagramPath(run) : null;
+export function heldRunLink(run: Run | undefined, runId: string, mayOpenIt: boolean): { href: string; canvas: boolean } {
+  const onCanvas = run?.definition.kind === "workflow" && mayOpenIt ? runOnDiagramPath(run) : null;
   return onCanvas !== null ? { href: onCanvas, canvas: true } : { href: `/runs/${encodeURIComponent(runId)}`, canvas: false };
 }
 

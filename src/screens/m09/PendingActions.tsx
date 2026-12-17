@@ -45,7 +45,6 @@ import { useActionSubject } from "./approvalSubject";
 import { answeredLine, usePersonName } from "./PendingActionInline";
 import { PagerControls, usePager } from "../shared/Pager";
 import { PENDING_KEY, PENDING_PAGE, PendingStatusBadge, heldRunLink, isOwnAction, type PendingAction } from "./PendingActionShared";
-import { mayOpen, useReadable } from "./readable";
 
 // The inbox's and the action page's own words load with them (lazy routes, oaf-ui#137).
 addCatalogue(needsYouWords);
@@ -98,18 +97,19 @@ function useWorkflowNameOf(workflowId: string | null): string | undefined {
 
 /**
  * What a run ran, by name, and where it lives (the agent's or the workflow's page); while the name is
- * unknown, the neutral words for its kind. `null` for no run.
+ * unknown, the neutral words for its kind. `null` for no run. `readable` is true once the read of the
+ * agent or workflow itself succeeded: the person may open it (a refused read says they may not).
  */
-export function useWhatRan(run: Run | undefined): { name: string; href: string | null } | null {
+export function useWhatRan(run: Run | undefined): { name: string; href: string | null; readable: boolean } | null {
   const t = useT();
   const kind = run?.definition.kind;
   const id = run?.definition.id ?? null;
   const agent = useAgent(kind === "agent" ? id : null);
   const workflow = useWorkflowNameOf(kind === "workflow" ? id : null);
   if (!run || !id) return null;
-  if (kind === "agent") return { name: agent.data?.name ?? t("runs.list.untitled.agent"), href: `/agents/${encodeURIComponent(id)}` };
-  if (kind === "workflow") return { name: workflow ?? t("runs.list.untitled.workflow"), href: `/workflows/${encodeURIComponent(id)}` };
-  return { name: t(`runs.details.kind.${kind}`), href: null };
+  if (kind === "agent") return { name: agent.data?.name ?? t("runs.list.untitled.agent"), href: `/agents/${encodeURIComponent(id)}`, readable: agent.data !== undefined };
+  if (kind === "workflow") return { name: workflow ?? t("runs.list.untitled.workflow"), href: `/workflows/${encodeURIComponent(id)}`, readable: workflow !== undefined };
+  return { name: t(`runs.details.kind.${kind}`), href: null, readable: false };
 }
 
 /** Who asked, in the reader's words: "its run", you, an API key, or the person by name. */
@@ -144,7 +144,8 @@ function RequestRow({ action }: { action: PendingAction }) {
   const nameOf = usePersonName();
   const run = useHeldRun(action.run_id);
   const what = useWhatRan(run.data);
-  const link = heldRunLink(run.data, action.run_id ?? "", mayOpen(useReadable(), run.data?.definition ?? { kind: "", id: "" }));
+  // The canvas only once the workflow's own read succeeded: that read is the answer to "may they open it".
+  const link = heldRunLink(run.data, action.run_id ?? "", what?.readable === true);
   const subject = subjectOf(action);
   return (
     <TableRow data-pending-id={action.id}>
