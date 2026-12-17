@@ -93,11 +93,16 @@ interface Edge {
   d: string;
 }
 
-/** A duration as a person says it: under a second, seconds, then minutes and seconds. */
+/** A duration as a person says it: under a second, seconds, minutes and seconds, then hours and minutes. */
 export function runDuration(ms: number, t: Translate): string {
   if (ms < 1000) return t("agent_page.run.under_second");
   const seconds = Math.round(ms / 1000);
   if (seconds < 60) return t("agent_page.run.seconds", { count: seconds });
+  if (seconds >= 3600) {
+    const h = Math.floor(seconds / 3600);
+    const min = Math.floor((seconds % 3600) / 60);
+    return min === 0 ? t("agent_page.run.hours", { count: h }) : t("agent_page.run.hours_minutes", { h, m: min });
+  }
   const m = Math.floor(seconds / 60);
   const rest = seconds % 60;
   return rest === 0 ? t("agent_page.run.minutes", { count: m }) : t("agent_page.run.minutes_seconds", { m, s: rest });

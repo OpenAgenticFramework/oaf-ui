@@ -129,4 +129,6 @@ test("durations_are_said_as_a_person_would", () => {
   expect(runDuration(16_000, t)).toBe("16 s");
   expect(runDuration(120_000, t)).toBe("2 min");
   expect(runDuration(135_000, t)).toBe("2 min 15 s");
+  expect(runDuration(3_600_000, t)).toBe("1 h");
+  expect(runDuration(3_000_592_000, t)).toBe("833 h 29 min");
 });

@@ -292,12 +292,15 @@
     min-height: var(--oaf-size-control-md);
     box-shadow: none;
   }
-  /* The island is at the top here: the legend opens below it, across the screen's width. */
-  .oaf-ad__tools .oaf-legend__panel {
-    position: fixed;
-    inset-block: calc(var(--oaf-shell-ribbon-top) + var(--oaf-size-control-md) + var(--oaf-space-stack-sm)) auto;
-    inset-inline: var(--oaf-space-inline-lg);
-    width: auto;
+  /*
+   * The island is at the top here: the legend opens below it, across the screen's width (the island starts at the
+   * ribbon's room from the screen's edge, so the panel moves back by that much less the page's margin).
+   */
+  .oaf-ad__tools .oaf-legend[data-align] { position: static; }
+  .oaf-ad__tools .oaf-legend[data-align] .oaf-legend__panel {
+    inset-block: calc(100% + var(--oaf-space-stack-xs)) auto;
+    inset-inline: calc(var(--oaf-space-inline-lg) - var(--oaf-shell-ribbon-room)) auto;
+    width: calc(100vw - 2 * var(--oaf-space-inline-lg));
     max-width: none;
   }
 }

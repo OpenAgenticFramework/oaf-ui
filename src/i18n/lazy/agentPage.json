@@ -38,7 +38,9 @@
         "under_second": "under 1 s",
         "seconds": "{count} s",
         "minutes": "{count} min",
-        "minutes_seconds": "{m} min {s} s"
+        "minutes_seconds": "{m} min {s} s",
+        "hours": "{count} h",
+        "hours_minutes": "{h} h {m} min"
       },
       "node": {
         "conversation": "Conversation",
@@ -198,7 +200,9 @@
         "under_second": "menos de 1 s",
         "seconds": "{count} s",
         "minutes": "{count} min",
-        "minutes_seconds": "{m} min {s} s"
+        "minutes_seconds": "{m} min {s} s",
+        "hours": "{count} h",
+        "hours_minutes": "{h} h {m} min"
       },
       "node": {
         "conversation": "Conversación",
