@@ -759,7 +759,7 @@ function EmptyStage({ working, loading }: { working: boolean; loading: boolean }
   const t = useT();
   if (loading) return <p className="p-6 text-sm text-fg-muted">{t("shell.loading")}</p>;
   return (
-    <div data-testid="builder-empty" className="mx-auto grid max-w-md justify-items-center gap-2 px-4 pt-[12dvh] text-center">
+    <div data-testid="builder-empty" className="mx-auto grid max-w-md justify-items-center gap-stack-sm px-inset-md pt-stack-2xl text-center">
       {working ? <LoaderCircle aria-hidden className="size-8 text-fg-muted motion-safe:animate-spin" /> : <WorkflowIcon aria-hidden className="size-8 text-fg-muted" />}
       <h2 className="text-lg font-semibold text-fg">{t("workflow_builder_canvas.diagram_empty_title")}</h2>
       <p className="text-sm text-fg-muted">{t("workflow_builder_canvas.diagram_empty")}</p>

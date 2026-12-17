@@ -554,7 +554,7 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
 function EmptyStage({ working }: { working: boolean }) {
   const t = useT();
   return (
-    <div data-testid="builder-empty" className="mx-auto grid max-w-md justify-items-center gap-2 pt-[12dvh] text-center">
+    <div data-testid="builder-empty" className="mx-auto grid max-w-md justify-items-center gap-stack-sm px-inset-md pt-stack-2xl text-center">
       {working ? <LoaderCircle aria-hidden className="size-8 text-fg-muted motion-safe:animate-spin" /> : <Bot aria-hidden className="size-8 text-fg-muted" />}
       <h2 className="text-lg font-semibold text-fg">{t("builder_canvas.diagram_empty_title")}</h2>
       <p className="text-sm text-fg-muted">{t("builder_canvas.diagram_empty")}</p>
