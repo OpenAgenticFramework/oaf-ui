@@ -249,8 +249,10 @@ function OnDiagramLink({ run }: { run: Run }) {
   const href = useDefinitionLinks(run).diagram;
   if (href === null) return null;
   const workflow = run.definition.kind === "workflow";
+  // Never the primary; `data-variant` is read from the same constant the Button's variant is.
+  const variant = "secondary";
   return (
-    <Button asChild variant="secondary" data-variant="secondary">
+    <Button asChild variant={variant} data-variant={variant}>
       <Link href={href} data-testid="run-open-diagram">
         {workflow ? <Workflow aria-hidden /> : <Network aria-hidden />}
         {t(workflow ? "run_page.actions.open_canvas" : "run_page.actions.show_diagram")}

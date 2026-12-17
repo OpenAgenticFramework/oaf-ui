@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { FAKE_PULL_REQUEST, FAKE_RUN_ANSWER, FAKE_RUN_FAILURE_CODE, FAKE_TOOLS_ANSWER, FakeApi } from "../../api/fake";
 import { e1Script, e1StepRows, plantE1Run } from "../../api/fake.workflowRuns";
+import { buttonVariants } from "../../ds/components/button";
 import { TechnicalLevelContext } from "../../ds/technicalLevel";
 import { i18n } from "../../i18n";
 import { renderSignedIn } from "../harness";
@@ -424,10 +425,12 @@ test("an agent run links back to its agent and to its diagram, as a secondary ac
   const show = screen.getByTestId("run-open-diagram");
   expect(show).toHaveAttribute("href", `/agents/${agent.id}?tab=runs&run=${runId}`);
   expect(show).toHaveAccessibleName("Show on the diagram");
-  expect(show).toHaveAttribute("data-variant", "secondary");
+  // A secondary by the classes its variant produces, and never the primary.
+  expect(show).toHaveClass(...buttonVariants({ variant: "secondary" }).split(" "));
+  expect(show).not.toHaveClass("bg-accent");
   expect(show.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
   // The primary is still the run's own next step, and it stays last.
-  expect(screen.getByTestId("run-continue")).toHaveAttribute("data-variant", "primary");
+  expect(screen.getByTestId("run-continue")).toHaveClass(...buttonVariants({ variant: "primary" }).split(" "));
   const actions = within(screen.getByTestId("run-actions")).getAllByRole("link");
   expect(actions.at(-1)).toBe(screen.getByTestId("run-continue"));
 });
@@ -443,7 +446,8 @@ test("a workflow run links back to its workflow and opens on the canvas", async 
   const open = screen.getByTestId("run-open-diagram");
   expect(open).toHaveAttribute("href", `/workflows/${workflowId}?tab=runs&run=${runId}`);
   expect(open).toHaveAccessibleName("Open on the canvas");
-  expect(open).toHaveAttribute("data-variant", "secondary");
+  expect(open).toHaveClass(...buttonVariants({ variant: "secondary" }).split(" "));
+  expect(open).not.toHaveClass("bg-accent");
   expect(screen.getByTestId("run-workflow-link")).toHaveAttribute("href", `/workflows/${workflowId}`);
 });
 
@@ -536,6 +540,19 @@ test("the links read in Spanish", async () => {
   try {
     await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
     expect(await screen.findByRole("link", { name: "Abrir en el lienzo" })).toHaveAttribute("data-testid", "run-open-diagram");
+  } finally {
+    await i18n.changeLanguage("en");
+  }
+});
+
+test("the agent's link reads in Spanish: Mostrar en el diagrama", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot" });
+  const runId = fake.plantRun({ agentId: agent.id });
+  await i18n.changeLanguage("es");
+  try {
+    await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+    expect(await screen.findByRole("link", { name: "Mostrar en el diagrama" })).toHaveAttribute("href", `/agents/${agent.id}?tab=runs&run=${runId}`);
   } finally {
     await i18n.changeLanguage("en");
   }

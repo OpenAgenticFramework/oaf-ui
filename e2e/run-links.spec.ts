@@ -14,6 +14,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { axe, inTheme, settled } from "./helpers";
 
 const HARNESS = "/ds-gallery.html";
+/** What makes a ds Button a secondary or the primary: its classes (button.tsx), not an attribute somebody typed. */
+const SECONDARY = /(^|\s)border-border-strong(\s|$)/;
+const PRIMARY = /(^|\s)bg-accent(\s|$)/;
 
 async function workflowRun(page: Page, query = "&theme=light") {
   await page.goto(`${HARNESS}?screens&workflow_run&at=${encodeURIComponent("/runs")}`);
@@ -51,7 +54,8 @@ test("a workflow run page names its workflow twice and opens it on the canvas", 
 
   const open = page.getByTestId("run-open-diagram");
   await expect(open).toHaveText("Open on the canvas");
-  await expect(open).toHaveAttribute("data-variant", "secondary");
+  await expect(open).toHaveClass(SECONDARY);
+  await expect(open).not.toHaveClass(PRIMARY);
   await expect(open).toHaveAttribute("href", `${href}?tab=runs&run=${runId}`);
 
   await open.click();
@@ -68,10 +72,11 @@ test("an agent run page offers the way to the agent's diagram", async ({ page })
 
   const show = page.getByTestId("run-open-diagram");
   await expect(show).toHaveText("Show on the diagram");
-  await expect(show).toHaveAttribute("data-variant", "secondary");
+  await expect(show).toHaveClass(SECONDARY);
+  await expect(show).not.toHaveClass(PRIMARY);
   await expect(show).toHaveAttribute("href", `${href}?tab=runs&run=${runId}`);
   // The primary stays the run's own next step.
-  await expect(page.getByTestId("run-continue")).toHaveAttribute("data-variant", "primary");
+  await expect(page.getByTestId("run-continue")).toHaveClass(PRIMARY);
 
   await show.click();
   await expect(page.getByRole("heading", { level: 1, name: "Triage bot" })).toBeVisible();
