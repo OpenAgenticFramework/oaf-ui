@@ -147,7 +147,10 @@
         "failed_because": "Failed: {reason}",
         "canvas_label": "{name}, a run",
         "line": "The run on the canvas",
-        "no_drawing": "The graph this run ran could not be read. Its steps are on the run page."
+        "no_drawing": "The graph this run ran could not be read. Its steps are on the run page.",
+        "other_workflow": "This run is of another workflow.",
+        "not_found": "Run not found.",
+        "reading": "Reading the run…"
       }
     }
   },
@@ -299,7 +302,10 @@
         "failed_because": "Falló: {reason}",
         "canvas_label": "{name}, una ejecución",
         "line": "La ejecución en el lienzo",
-        "no_drawing": "No se pudo leer el grafo que ejecutó. Sus pasos están en la página de la ejecución."
+        "no_drawing": "No se pudo leer el grafo que ejecutó. Sus pasos están en la página de la ejecución.",
+        "other_workflow": "Esta ejecución es de otro workflow.",
+        "not_found": "No se encontró la ejecución.",
+        "reading": "Leyendo la ejecución…"
       }
     }
   }

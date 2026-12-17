@@ -17,7 +17,7 @@
  * - The address: `?run=<runId>` names the run drawn (`runFromUrl`, `writeRunToUrl`).
  */
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { components } from "../../api/schema";
 import { useLiveRun } from "../../api/poll";
 import { useApi } from "../../api/react";
@@ -78,6 +78,57 @@ export function writeRunToUrl(runId: string | null): void {
   if (runId) url.searchParams.set("run", runId);
   else url.searchParams.delete("run");
   window.history.replaceState(window.history.state, "", url);
+}
+
+/**
+ * Whether the run named for a page is one of that page's own (canvas review round 1): `ok` once read and of
+ * this workflow or agent; `foreign` of another one (nothing of it is drawn); `missing` for an id the service
+ * does not know (404); `pending` while it is read; `error` for any other refusal; `none` with no run named.
+ */
+export type RunCheckState = "none" | "pending" | "ok" | "foreign" | "missing" | "error";
+
+export function useRunCheck(runId: string | null, owner: { kind: "workflow" | "agent"; id: string }): { state: RunCheckState; error: unknown } {
+  const client = useApi();
+  const read = useQuery({
+    queryKey: ["run-owner", runId ?? ""],
+    enabled: runId !== null,
+    staleTime: Infinity,
+    retry: false,
+    queryFn: async (): Promise<Run | null> => {
+      const { data, error, response } = await client.GET("/v1/runs/{run_id}", { params: { path: { run_id: runId! } } });
+      if (data) return data;
+      if (response.status === 404) return null;
+      throw error;
+    },
+  });
+  if (runId === null) return { state: "none", error: null };
+  if (read.isError) return { state: "error", error: read.error };
+  if (read.data === undefined) return { state: "pending", error: null };
+  if (read.data === null) return { state: "missing", error: null };
+  const own = read.data.definition.kind === owner.kind && read.data.definition.id === owner.id;
+  return { state: own ? "ok" : "foreign", error: null };
+}
+
+/** Counts the browser's moves through history (`popstate`, which `navigate` also sends). */
+let moves = 0;
+const movers = new Set<() => void>();
+if (typeof window !== "undefined")
+  window.addEventListener("popstate", () => {
+    moves += 1;
+    for (const m of movers) m();
+  });
+function subscribeMoves(listener: () => void): () => void {
+  movers.add(listener);
+  return () => movers.delete(listener);
+}
+
+/**
+ * A number that changes each time the address is moved by history (back, forward, or a link to the same page
+ * with another `?run=` or `?tab=`), so a page reads its run and tab from the address again then. A page's
+ * own `replaceState` does not move it.
+ */
+export function useAddressMoves(): number {
+  return useSyncExternalStore(subscribeMoves, () => moves, () => 0);
 }
 
 /** Now, read again each `everyMs` while `active`; still otherwise (an ended run's times do not use it). */

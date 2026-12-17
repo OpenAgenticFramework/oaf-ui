@@ -48,7 +48,8 @@ import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/workflowCanvas.json";
 import { useMemberNames } from "../m06/catalogue";
-import { pickerItems, runFromUrl, runPickerLabels, useRecentRuns, writeRunToUrl } from "../m09/recentRuns";
+import { pickerItems, runFromUrl, runPickerLabels, useAddressMoves, useRecentRuns, useRunCheck, writeRunToUrl } from "../m09/recentRuns";
+import { Link } from "../../shell/router";
 import { ASSISTANT_CONVERSE } from "../m15/assistant";
 import { Placement } from "../m15/placement";
 import { AddAfterContext, AddStepMenu, StepMeta, StepWithAdd, offTriggers } from "./AddStepMenu";
@@ -176,6 +177,15 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
   const [picked, setPicked] = useState<string | null | undefined>(() => runFromUrl(window.location.search) ?? undefined);
   const recent = useRecentRuns({ workflowId });
   const [drawnRun, setDrawnRun] = useState<Run | undefined>(undefined);
+  // The address moved by history (back, forward, a link to this page with another run or tab): read the run
+  // and the tab from it again. The page's own `replaceState` does not count.
+  const moves = useAddressMoves();
+  const [movesSeen, setMovesSeen] = useState(moves);
+  if (moves !== movesSeen) {
+    setMovesSeen(moves);
+    setPicked(runFromUrl(window.location.search) ?? undefined);
+    setChosenTab(tabFromUrl(window.location.search));
+  }
   const [addTestFrom, setAddTestFrom] = useState<{ runId: string; at: number } | undefined>(undefined);
   // A test of the draft started from Run and not ended yet: the publish gate says it is testing rather
   // than "Last test failed" about the one before (oaf-ui#142, A11). Its end changes the workflow's
@@ -245,8 +255,13 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     url.searchParams.set("tab", next);
     window.history.replaceState(window.history.state, "", url);
   };
-  // The run drawn: the one picked, else Runs' latest while Runs is the tab, else none.
+  // The run named: the one picked, else Runs' latest while Runs is the tab, else none. It is drawn only once
+  // read and found to be this workflow's (`useRunCheck`): another workflow's run, or an id the service does
+  // not know, draws nothing and says so, and the picker stays on "No run".
   const shownRun: string | null = picked !== undefined ? picked : tab === "runs" ? (recent.data?.[0]?.id ?? null) : null;
+  const check = useRunCheck(shownRun, { kind: "workflow", id: workflowId });
+  const drawnId = check.state === "ok" ? shownRun : null;
+  const pickerValue = check.state === "ok" || check.state === "pending" ? shownRun : null;
   /** Picks the run drawn (or none); from Edit, the panel moves to Runs, since a run is not edited. */
   const pickRun = (runId: string | null) => {
     setPicked(runId);
@@ -553,10 +568,29 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     unused: offTriggers(triggerStates),
   };
   // Around both views: the step's meta reads the triggers from it in the outline too (oaf-ui#134).
-  const stage = shownRun ? (
-    <RunOverlay key={shownRun} runId={shownRun} workflow={workflow} kinds={kindList} listView={listView} canvasRef={canvasRef} onRun={setDrawnRun} />
+  // A run named that is not drawn: another workflow's, unknown, or not readable. One line, above the graph.
+  const runNotice =
+    shownRun && (check.state === "foreign" || check.state === "missing" || check.state === "error") ? (
+      <div className="oaf-wf-page__runline" role="status" data-testid="canvas-run-refused" data-reason={check.state}>
+        {check.state === "foreign" && (
+          <>
+            <span>{t("workflowCanvas.run_picker.other_workflow")}</span>
+            <Link href={`/runs/${encodeURIComponent(shownRun)}`} className="text-accent underline underline-offset-4">
+              {t("workflowCanvas.run_picker.open_run")}
+            </Link>
+          </>
+        )}
+        {check.state === "missing" && <span>{t("workflowCanvas.run_picker.not_found")}</span>}
+        {check.state === "error" && <ApiErrorMessage error={asErrorBody(check.error)} />}
+      </div>
+    ) : null;
+  const stage = drawnId ? (
+    <RunOverlay key={drawnId} runId={drawnId} workflow={workflow} kinds={kindList} listView={listView} canvasRef={canvasRef} onRun={setDrawnRun} />
+  ) : check.state === "pending" ? (
+    <p className="oaf-wf-page__list text-sm text-fg-muted">{t("workflowCanvas.run_picker.reading")}</p>
   ) : (
     <AddAfterContext.Provider value={{ editable, graph, kinds: kindList, onAddAfter: add, triggers: triggerStates, paused, notReached: unreached }}>
+      {runNotice}
       {listView ? (
         <div className="oaf-wf-page__list">
           {/* "Not reached" is the step's meta here; the outline's own badge would say "Waiting". */}
@@ -578,13 +612,13 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
       )}
     </AddAfterContext.Provider>
   );
-  const drawn = drawnRun?.id === shownRun ? drawnRun : undefined;
+  const drawn = drawnId !== null && drawnRun?.id === drawnId ? drawnRun : undefined;
   const tools = (
     <>
       <RunPicker
         className="oaf-wf-page__picker"
         runs={pickerItems(recent.data, drawn)}
-        value={shownRun}
+        value={pickerValue}
         onChange={pickRun}
         onAllRuns={() => {
           changeTab("runs");
@@ -594,7 +628,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
         loading={recent.isPending}
       />
       {/* A run is drawn instead of the graph being edited: Add step comes back with "No run". */}
-      {canEdit && !heldByOther && !shownRun && <AddStepMenu kinds={kindList} onAdd={addOrTake} disabled={!editable && !freeToTake} />}
+      {canEdit && !heldByOther && pickerValue === null && <AddStepMenu kinds={kindList} onAdd={addOrTake} disabled={!editable && !freeToTake} />}
       <label className="flex min-h-target cursor-pointer items-center gap-2 text-sm text-fg">
         <input type="checkbox" role="switch" className="size-4 accent-accent" checked={listView} onChange={(e) => setListView(e.target.checked)} />
         {t("workflowCanvas.view_as_list")}
@@ -624,7 +658,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
         edit={edit}
         runs={
           <div className="oaf-wf-bare">
-            <WorkflowRunsTab workflow={workflow} shownRun={shownRun} onShow={pickRun} />
+            <WorkflowRunsTab workflow={workflow} shownRun={drawnId} onShow={pickRun} />
           </div>
         }
         versions={

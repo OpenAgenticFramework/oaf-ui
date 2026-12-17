@@ -23,12 +23,16 @@ import "./workflowPage.css";
 export type WorkflowTab = "run" | "edit" | "runs" | "versions";
 export const WORKFLOW_TABS: readonly WorkflowTab[] = ["run", "edit", "runs", "versions"];
 
-/** The tab the address names (`?tab=edit`), if any; a run named with no tab (`?run=`) opens Runs. */
+/**
+ * The tab the address names (`?tab=edit`), if any. A run named (`?run=`) with no tab opens Runs, and so does a
+ * run named with Edit: a run is not edited, and the run in the address wins (as picking one from Edit does).
+ */
 export function tabFromUrl(search: string): WorkflowTab | null {
   const params = new URLSearchParams(search);
   const tab = params.get("tab");
-  if (WORKFLOW_TABS.includes(tab as WorkflowTab)) return tab as WorkflowTab;
-  return params.get("run") ? "runs" : null;
+  const run = params.get("run");
+  if (run && (tab === "edit" || !WORKFLOW_TABS.includes(tab as WorkflowTab))) return "runs";
+  return WORKFLOW_TABS.includes(tab as WorkflowTab) ? (tab as WorkflowTab) : null;
 }
 
 /** The tabs a person sees: Run and Runs for everyone, Edit and Versions for whoever may edit. */
