@@ -121,15 +121,41 @@ test("a failure reason with no translation says so in words, the run named in th
   expect(within(alert).getByTestId("banner-technical")).toHaveTextContent(new RegExp(`reference\\s+${runId}`));
 });
 
-test("a run that is not there is reported by its code, and nothing keeps polling", async () => {
+test("a run that is not there says it can't be found, and nothing keeps polling", async () => {
   const fake = new FakeApi();
   await renderSignedIn(fake, () => <RunPage runId="run_missing" pollMs={POLL} />);
 
-  const alert = await screen.findByRole("alert");
-  expect(within(alert).getByText("The run was not found.")).toBeVisible();
+  const page = await screen.findByTestId("definition-unavailable");
+  expect(within(page).getByRole("heading", { level: 1 })).toHaveTextContent("We can't find this run, or you can't open it");
+  expect(screen.queryByRole("alert")).toBeNull();
   const settled = fake.requestsTo("/v1/runs/run_missing/events").length;
   await new Promise((r) => setTimeout(r, POLL * 8));
   expect(fake.requestsTo("/v1/runs/run_missing/events").length).toBe(settled);
+});
+
+test("a run this person may not open reads exactly as one that does not exist", async () => {
+  const pages: string[] = [];
+  const titles: string[] = [];
+  for (const [status, code] of [
+    [404, "run.not_found"],
+    [403, "auth.forbidden"],
+  ] as const) {
+    const fake = new FakeApi();
+    const refuse = () => new Response(JSON.stringify({ error: { code, message: "x", message_key: `errors.${code}`, details: {}, request_id: "req_1" } }), { status, headers: { "content-type": "application/json" } });
+    fake.on("GET", "/v1/runs/run_x", refuse, Infinity);
+    fake.on("GET", "/v1/runs/run_x/events", refuse, Infinity);
+    const view = await renderSignedIn(fake, () => <RunPage runId="run_x" pollMs={POLL} />);
+    const page = await screen.findByTestId("definition-unavailable");
+    expect(within(page).getByRole("heading", { level: 1 })).toHaveTextContent("We can't find this run, or you can't open it");
+    expect(screen.getByRole("link", { name: "Runs" })).toHaveAttribute("href", "/runs");
+    expect(screen.queryByRole("alert")).toBeNull();
+    pages.push(view.container.innerHTML);
+    titles.push(document.title);
+    view.unmount();
+  }
+  expect(pages[1]).toBe(pages[0]);
+  expect(titles[1]).toBe(titles[0]);
+  expect(titles[0]).toBe("We can't find this run, or you can't open it - OpenAgenticFramework");
 });
 
 test("a page of events answered twice puts each event on the timeline once", async () => {
