@@ -21,7 +21,7 @@ async function failedRun() {
   fake.makeAssistantReady();
   fake.publishAgent({ name: "Trial agent" });
   fake.runOutcome = "failed";
-  const runId = fake.plantRun();
+  const runId = fake.plantRun({ ended: true });
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Failed"));
   return fake;
