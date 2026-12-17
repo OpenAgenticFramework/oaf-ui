@@ -457,6 +457,12 @@ The table is `src/ds/canvas/shapes.ts` and nowhere else.
   the same toggle at the top of the list (`inline`), so the list view (first on a phone) has it too. Both take
   `legend` (default on; `legend={false}` leaves it out). The agent diagram puts it in `.oaf-ad__tools`
   (`align="start"`, `up`; on a phone it opens below the island, which sits at the top there).
+- **Zoom** (WF-5): by default `Canvas` fits the whole graph (zoom 1 at most). With `startReadable` (the workflow
+  page's canvas and a run drawn on it) it opens at the reading size instead, zoom 0.9 to 1 (`readableViewport`,
+  `viewport.ts`): a graph that fits is centred, one that does not opens at its start (left, where the data flow
+  begins) and is panned, and a wider screen shows more of it at the same size. "Fit the workflow on screen" then
+  shows all of it however small, and the control after it ("Back to the reading size") returns to the reading size.
+  `readableZoom` (the run page) keeps fitting, never below 0.6.
 
 Accessibility contract:
 

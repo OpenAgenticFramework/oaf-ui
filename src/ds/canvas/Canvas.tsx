@@ -13,12 +13,16 @@ import "@xyflow/react/dist/style.css";
 import "./canvas.css";
 import {
   Background,
+  ControlButton,
   Controls,
   Handle,
   MarkerType,
   Panel,
   Position,
   ReactFlow,
+  useNodesInitialized,
+  useReactFlow,
+  useStore,
   useUpdateNodeInternals,
   type Connection,
   type Edge,
@@ -28,7 +32,7 @@ import {
   type NodeProps,
   type XYPosition,
 } from "@xyflow/react";
-import { TriangleAlert } from "lucide-react";
+import { ScanText, TriangleAlert } from "lucide-react";
 import {
   createContext,
   createElement,
@@ -60,6 +64,7 @@ import type { RunNodeState } from "../patterns/StatusBadge";
 import { CanvasLegend, type LegendEdge } from "./CanvasLegend";
 import { NodeShape } from "./NodeShape";
 import { SHAPE_PADDING, edgeInsetAt, roleOf, type NodeRole } from "./shapes";
+import { readableViewport } from "./viewport";
 
 type FlowNodeData = CanvasNodeContentProps & { inputs: string[]; outputs: string[] } & Record<string, unknown>;
 type FlowNode = Node<FlowNodeData, "oaf">;
@@ -249,6 +254,43 @@ const NODE_TYPES = { oaf: FrameNode };
 const FIT_VIEW = { maxZoom: 1 };
 /** The fit in a narrow panel: no smaller than a step can still be read at (`readableZoom`). */
 const FIT_VIEW_READABLE = { maxZoom: 1, minZoom: 0.6 };
+
+const viewWidth = (s: { width: number }) => s.width;
+const viewHeight = (s: { height: number }) => s.height;
+
+/**
+ * The canvas opens at the reading size (`CanvasProps.startReadable`, `readableViewport`): once its steps
+ * are measured and the view has a size, the first time there are steps. Without layout (a test DOM)
+ * nothing is measured, and the viewport is left as it is.
+ */
+function useReadableStart() {
+  const flow = useReactFlow();
+  const ready = useNodesInitialized();
+  const width = useStore(viewWidth);
+  const height = useStore(viewHeight);
+  const done = useRef(false);
+  const toReadable = useCallback(() => {
+    const nodes = flow.getNodes();
+    if (nodes.length === 0 || !width || !height) return false;
+    void flow.setViewport(readableViewport(flow.getNodesBounds(nodes), width, height));
+    return true;
+  }, [flow, width, height]);
+  useEffect(() => {
+    if (ready && !done.current) done.current = toReadable();
+  }, [ready, toReadable]);
+  return toReadable;
+}
+
+/** Opens the canvas at the reading size, and adds the control that goes back to it after "Fit". */
+function ReadableStart() {
+  const t = useT();
+  const toReadable = useReadableStart();
+  return (
+    <ControlButton onClick={() => toReadable()} aria-label={t("canvas.flow.readable_view")} title={t("canvas.flow.readable_view")} data-testid="canvas-readable-view">
+      <ScanText aria-hidden />
+    </ControlButton>
+  );
+}
 
 /** The fields a drawn node is made from: when none changed, the node object is the one drawn before. */
 interface NodeInputs {
@@ -554,6 +596,8 @@ export function Canvas({ ref, ...props }: CanvasProps) {
     [onEdgeClick],
   );
   const ariaLabels = useMemo(() => flowLabels(t), [t]);
+  const startReadable = props.startReadable ?? false;
+  const fitOptions = props.readableZoom ? FIT_VIEW_READABLE : FIT_VIEW;
   const rootRef = useRef<HTMLElement>(null);
   useImperativeHandle(
     ref,
@@ -593,12 +637,16 @@ export function Canvas({ ref, ...props }: CanvasProps) {
               onEdgeClick={onEdgeClick ? clickEdge : undefined}
               onEdgeDoubleClick={openEdge}
               ariaLabelConfig={ariaLabels}
-              fitView
-              fitViewOptions={props.readableZoom ? FIT_VIEW_READABLE : FIT_VIEW}
+              fitView={!startReadable}
+              fitViewOptions={fitOptions}
               minZoom={0.2}
             >
               <Background gap={24} size={1} />
-              <Controls showInteractive={false} fitViewOptions={props.readableZoom ? FIT_VIEW_READABLE : FIT_VIEW} />
+              {/* With `startReadable`, "Fit" shows the whole graph however small; the button after it goes
+                  back to the reading size. */}
+              <Controls showInteractive={false} fitViewOptions={startReadable ? FIT_VIEW : fitOptions}>
+                {startReadable && <ReadableStart />}
+              </Controls>
               {showLegend && graph.nodes.length > 0 && (
                 <Panel position="top-right" className="oaf-legend-dock">
                   <CanvasLegend roles={legendRoles} states={legendStates} edges={legendEdges} placement="down" />
