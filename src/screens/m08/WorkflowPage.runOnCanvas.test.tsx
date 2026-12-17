@@ -234,3 +234,33 @@ test("the page follows the address when history moves it: a link to another run,
   await waitFor(() => expect(screen.queryByTestId("canvas-run-line")).toBeNull(), SLOW);
   expect(screen.getByRole("tab", { name: "Run" })).toHaveAttribute("aria-selected", "true");
 });
+
+/** The run states the list view's rows show (`StatusBadge`s inside the steps). */
+const listStates = () => [...document.querySelectorAll<HTMLElement>("[data-node] [data-state]")].map((el) => el.getAttribute("data-state"));
+
+test("a run started from Run puts a picked run away, and No run hides Run's marks too (review-196 P2-1, P3-1)", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const { workflowId, runId } = plantE1Run(fake, { advance: true });
+  window.history.pushState(null, "", `/workflows/${workflowId}?run=${runId}`);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={workflowId} {...FAST} />);
+  await waitFor(() => expect(screen.getByTestId("canvas-run-line")).toHaveAttribute("data-run", runId), SLOW);
+  // Run starts a new run: the picked one is put away, in the page and in the address, and Run's run is drawn.
+  await user.click(screen.getByRole("tab", { name: "Run" }));
+  const form = await screen.findByTestId("run-form", {}, SLOW);
+  await user.click(within(form).getByRole("button", { name: "Run" }));
+  // (A webhook trigger's run starts through the trigger, not `POST /v1/runs`: wait for the live card.)
+  await screen.findByTestId("live-run", {}, SLOW);
+  await waitFor(() => expect(screen.queryByTestId("canvas-run-line")).toBeNull(), SLOW);
+  expect(new URLSearchParams(window.location.search).get("run")).toBeNull();
+  // The picker names Run's run, which is not the one picked before.
+  await waitFor(() => expect(screen.getByRole("combobox", { name: /^Run on the canvas Run: / })).not.toHaveAttribute("data-run", runId), SLOW);
+  expect(screen.getByRole("combobox", { name: /^Run on the canvas Run: / })).toHaveAttribute("data-run");
+  await asList(user);
+  await waitFor(() => expect(listStates().length).toBeGreaterThan(0), SLOW);
+  // "No run (design)": no run at all on the canvas, Run's own included.
+  await user.click(screen.getByRole("combobox", { name: /^Run on the canvas/ }));
+  await user.click(await screen.findByRole("option", { name: "No run (design)" }));
+  await waitFor(() => expect(listStates()).toEqual([]), SLOW);
+  expect(screen.getByRole("combobox", { name: "Run on the canvas Run: none" })).not.toHaveAttribute("data-run");
+});

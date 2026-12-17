@@ -141,7 +141,7 @@ export function RunPicker({ runs, value, onChange, onAllRuns, labels, loading = 
       <Select value={value ?? NONE} onValueChange={(next) => onChange(next === NONE ? null : next)}>
         <SelectTrigger
           aria-labelledby={`${id}-label ${id}-value`}
-          className="w-auto min-w-0 max-w-full flex-1 tablet:flex-none"
+          className="w-auto min-w-0 max-w-full basis-full tablet:basis-auto tablet:flex-none"
           data-testid="run-picker-trigger"
           data-run={value ?? undefined}
         >
