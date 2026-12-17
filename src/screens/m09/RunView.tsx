@@ -174,17 +174,23 @@ function useHeading(run: Run | undefined, name: string | undefined): string | un
 }
 
 /**
- * Where a run's agent or workflow lives: its page, and the same page opened on this run (`?tab=runs&run=`).
- * Both are null for a run of anything else and for an agent or workflow the person may not open: an agent
- * they cannot read would answer its page with a refusal, and nothing links to it (oaf-ui#142, A8).
+ * Where a run's agent or workflow lives. `meta` is the meta line's link, as it has always been: shown
+ * unless the lists say the person may not open it (so also when the lists could not be read). `back` and
+ * `diagram` are the new links (the back link and the header action, `?tab=runs&run=`): only on a known
+ * yes, never a guess, so nothing is offered that the page would then refuse (oaf-ui#142, A8). All are null
+ * for a run of anything else.
  */
-function useDefinitionLinks(run: Run | undefined): { page: string | null; diagram: string | null } {
+function useDefinitionLinks(run: Run | undefined): { meta: string | null; back: string | null; diagram: string | null } {
   const readable = useReadable();
-  if (!run) return { page: null, diagram: null };
+  if (!run) return { meta: null, back: null, diagram: null };
   const { kind, id } = run.definition;
-  const diagram = mayOpen(readable, run.definition) === true ? runOnDiagramPath(run) : null;
-  const page = diagram === null ? null : `/${kind === "agent" ? "agents" : "workflows"}/${encodeURIComponent(id)}`;
-  return { page, diagram };
+  const page = kind === "agent" ? `/agents/${encodeURIComponent(id)}` : kind === "workflow" ? `/workflows/${encodeURIComponent(id)}` : null;
+  const known = readable != null && mayOpen(readable, run.definition) === true;
+  return {
+    meta: mayOpen(readable, run.definition) === true ? page : null,
+    back: known ? page : null,
+    diagram: known ? runOnDiagramPath(run) : null,
+  };
 }
 
 function RunMeta({ run, name }: { run: Run; name: string | undefined }) {
@@ -192,7 +198,7 @@ function RunMeta({ run, name }: { run: Run; name: string | undefined }) {
   const { i18n } = useTranslation();
   const starter = useStarterLabel(run);
   const { kind, version } = run.definition;
-  const href = useDefinitionLinks(run).page;
+  const href = useDefinitionLinks(run).meta;
   const full = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "medium" });
   const items: ReactNode[] = [];
   items.push(
@@ -409,7 +415,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
   const tryAgain = useTryAgain(run);
   const name = useRanName(run);
   const heading = useHeading(run, name);
-  const definitionPage = useDefinitionLinks(run).page;
+  const definitionPage = useDefinitionLinks(run).back;
   // The document title is the h1 as a screen reader hears it, "Run: “give me today’s news”".
   usePageTitle(heading !== undefined ? `${t("run_page.heading_prefix")}${heading}` : error ? `${t("run_page.heading_prefix")}${t("run_page.unread", { id: runId })}` : undefined);
   const workflow = run?.definition.kind === "workflow";
