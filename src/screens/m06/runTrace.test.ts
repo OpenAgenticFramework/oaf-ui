@@ -17,7 +17,8 @@ const DATA: AgentDiagramData = {
 
 let seq = 0;
 const event = (type: string, payload: Record<string, unknown> = {}) => ({ id: `evt_${++seq}`, seq, type, payload }) as unknown as RunEvent;
-const run = (status: Run["status"]) => ({ id: "run_1", status }) as Run;
+// A person's run, as Chat's are: it came in by the conversation.
+const run = (status: Run["status"]) => ({ id: "run_1", status, started_by: { kind: "user", id: "usr_1" } }) as Run;
 const started = (tool: string) => event("run.tool_call.started", { tool_id: tool });
 const done = (tool: string) => event("run.tool_call.completed", { tool_id: tool, output: {} });
 const failed = (tool: string) => event("run.tool_call.completed", { tool_id: tool, error: { code: "tool.failed" } });
@@ -131,6 +132,61 @@ describe("runHighlight", () => {
     expect(h.nodes["cap-tool-http.get"]).toEqual({ state: "running", ms: null, since: Date.parse("2026-12-16T10:00:03Z") });
     expect(h.nodes.agent).toEqual({ state: "running", ms: null, since: Date.parse("2026-12-16T10:00:00Z") });
     expect(h.over).toBe(false);
+  });
+
+  test("a_tool_called_again_counts_on_from_its_finished_calls_while_the_new_one_runs", () => {
+    const t = (type: string, time: string) => ({ ...event(type, { tool_id: "http.get", ...(type.endsWith("completed") ? { output: {} } : {}) }), time }) as RunEvent;
+    const live = { ...run("running"), started_at: "2026-12-16T10:00:00Z" } as Run;
+    const h = runHighlight(DATA, {
+      run: live,
+      events: [t("run.tool_call.started", "2026-12-16T10:00:01Z"), t("run.tool_call.completed", "2026-12-16T10:00:04Z"), t("run.tool_call.started", "2026-12-16T10:00:10Z")],
+    })!;
+    // 3 s already taken: the counter reads 3 s as the second call starts, not 0, and goes on to the sum.
+    expect(h.nodes["cap-tool-http.get"]).toEqual({ state: "running", ms: null, since: Date.parse("2026-12-16T10:00:10Z") - 3000 });
+  });
+
+  test("the_knowledge_node_adds_up_the_time_of_every_knowledge_tool", () => {
+    const data: AgentDiagramData = { ...DATA, capabilities: [...DATA.capabilities, node("cap-knowledge")] };
+    const t = (type: string, tool: string, time: string) => ({ ...event(type, { tool_id: tool, ...(type.endsWith("completed") ? { output: {} } : {}) }), time }) as RunEvent;
+    const h = runHighlight(data, {
+      run: run("succeeded"),
+      events: [
+        t("run.tool_call.started", "knowledge.search", "2026-12-16T10:00:00Z"),
+        t("run.tool_call.completed", "knowledge.search", "2026-12-16T10:00:02Z"),
+        t("run.tool_call.started", "knowledge.read", "2026-12-16T10:00:03Z"),
+        t("run.tool_call.completed", "knowledge.read", "2026-12-16T10:00:08Z"),
+      ],
+    })!;
+    expect(h.nodes["cap-knowledge"]).toEqual({ state: "done", ms: 7000 });
+  });
+
+  test("the_input_a_run_came_in_by_is_read_from_the_run_and_unknown_marks_no_input_unused", () => {
+    const data: AgentDiagramData = { ...DATA, inputs: [...DATA.inputs, node("in-trigger-trg_1")] };
+    const over = (extra: Partial<Run>) => runHighlight(data, { run: { ...run("succeeded"), ...extra } as Run, events: [] })!;
+    const inputs = (h: ReturnType<typeof over>) => h.unused.filter((id) => id.startsWith("in-"));
+
+    // An API key's run came in by the API; the conversation is the one not used.
+    const byKey = over({ started_by: { kind: "api_key", id: "key_1" } });
+    expect(byKey.edges["in-api>agent"]).toBe("run");
+    expect(byKey.edges["in-conversation>agent"]).toBeUndefined();
+    expect(inputs(byKey)).toEqual(["in-conversation", "in-trigger-trg_1"]);
+
+    // A trigger's run, by that trigger.
+    const fired = over({ started_by: { kind: "job", id: "job_1" }, trigger: { kind: "schedule", id: "trg_1" } });
+    expect(fired.edges["in-trigger-trg_1>agent"]).toBe("run");
+    expect(inputs(fired)).toEqual(["in-conversation", "in-api"]);
+
+    // A thread's run, by the conversation.
+    expect(over({ started_by: { kind: "api_key", id: "key_1" }, thread_id: "thr_1" }).edges["in-conversation>agent"]).toBe("run");
+
+    // A trigger no longer drawn: no way in is drawn, and none of the others is called unused but by its run.
+    const gone = over({ started_by: { kind: "job", id: "job_1" }, trigger: { kind: "schedule", id: "trg_gone" } });
+    expect(Object.keys(gone.edges).filter((k) => k.endsWith(">agent"))).toEqual([]);
+
+    // A run that does not say how it came in: drawn by the conversation, but no input is "Not used".
+    const unknown = over({ started_by: { kind: "system", id: "system" } });
+    expect(unknown.edges["in-conversation>agent"]).toBe("run");
+    expect(inputs(unknown)).toEqual([]);
   });
 
   test("a_knowledge_search_marks_knowledge_and_a_child_run_its_sub_agent", () => {

@@ -325,8 +325,9 @@ function ViewportStart(props: { startReadable: boolean; target: string | null; f
       if (moveTo) void flow.setViewport(moveTo);
       return;
     }
-    const box = target && shouldReveal(follow.current, target) ? boxOf(target) : null;
-    const moveTo = box && revealViewport(flow.getViewport(), box, width, height, padding);
+    // A step not measured yet is not counted as shown: it is brought in once it is (`ready` again).
+    const box = target ? boxOf(target) : null;
+    const moveTo = box && target && shouldReveal(follow.current, target) ? revealViewport(flow.getViewport(), box, width, height, padding) : null;
     if (moveTo) void flow.setViewport(moveTo, { duration: reduced ? 0 : REVEAL_MS });
   }, [ready, width, height, target, run, startReadable, padding, readableView, flow, follow, reduced]);
   return null;

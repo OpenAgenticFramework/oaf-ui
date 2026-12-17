@@ -33,7 +33,7 @@
  * profile's (`AgentProfile`), handed in as slots: this component only arranges it.
  */
 import { Activity, History, MessageSquare, Pencil } from "lucide-react";
-import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { MOBILE_QUERY } from "../../ds/components/layoutShared";
 import { PanelHeader, RightPanel, type PanelTab } from "../../ds/components/rightPanel";
 import type { RibbonFlag } from "../../ds/components/ribbon";
@@ -178,7 +178,9 @@ function DiagramRunPicker() {
 /** The diagram with the latest draft run on it: only this re-renders as the run's events arrive. */
 function DiagramWithRun({ store, ...props }: Omit<Parameters<typeof AgentDiagram>[0], "run"> & { store?: RunTraceStore }) {
   const trace = useRunTrace(store);
-  return <AgentDiagram {...props} run={runHighlight(props.data, trace)} />;
+  // Worked out again only when the diagram or the run changes, not on every render of the page around it.
+  const run = useMemo(() => runHighlight(props.data, trace), [props.data, trace]);
+  return <AgentDiagram {...props} run={run} />;
 }
 
 export function AgentCanvasPage(props: CanvasPageProps) {

@@ -95,10 +95,11 @@ export interface CanvasProps {
    */
   attend?: boolean;
   /**
-   * The id of the run drawn, with `attend`. "The person moved the view" is kept per run: a run with an id the
-   * canvas has not followed yet is followed afresh, so a pan made on an earlier run (or while editing, with
-   * no run drawn, which counts for none) does not stop it. Without a key the canvas follows one run for its
-   * life, as the run page's does.
+   * The id of the run drawn, with `attend`. "The person moved the view" is kept per run: a run with another id
+   * than the one followed last is followed afresh, so a pan made on an earlier run (or while editing, with no
+   * run drawn, which counts for none) does not stop it. Only the last run is remembered: going back to a run
+   * followed before another one follows it afresh too. Without a key the canvas follows one run for its life,
+   * as the run page's does.
    */
   attendKey?: string;
   /**
