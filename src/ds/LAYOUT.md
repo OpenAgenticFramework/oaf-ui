@@ -83,6 +83,11 @@ section, and what belongs together is grouped in one child with a smaller step:
 `action`, so what comes after it sits at the same height on every section of a frame. Don't wrap it to reserve
 that height.
 
+**On a phone (below 600 px) its `action` takes a row of its own** under the title (`page.css`), starting at the
+page's left edge: the first row of a page keeps room beside the menu button, and `shell.css` gives that room back to
+the action's row, as the mockups' `.oaf-page-header__actions`. Pass the actions as one element (a `div` of buttons,
+or one button): that element is the row.
+
 ## A collection as cards: CardGrid
 
 A collection page whose items are things a person opens (a name, a status, a few facts) is a grid of cards
