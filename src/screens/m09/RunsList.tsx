@@ -22,7 +22,7 @@
  * one page of open ones is counted, and a fuller page reads "25+".
  */
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot, ChevronDown, Hand, ListFilter, Search, X } from "lucide-react";
+import { ArrowUpRight, Bot, ChevronDown, Hand, ListFilter, Search, X } from "lucide-react";
 import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
@@ -46,6 +46,8 @@ import { RunsPagerControls, useRunsPager } from "./RunsPager";
 import { ICON_OF } from "./runStatus";
 import { durationWords, runSeconds, startedWords } from "./runsListFormat";
 import { RunTitle } from "./runTitle";
+import { definitionHref, RunTypeLabel, runTypeOf } from "./runsListType";
+import { StartedBy, useActorNames, useStarters } from "./runsListWho";
 import { mayOpen, readableName, useReadable } from "./readable";
 import { usePrimeWorkflowNames, WhatRanPicker, type WhatRan } from "./WhatRanPicker";
 
@@ -203,21 +205,37 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
 function RunRows({ items, language, boxed }: { items: RunSummary[]; language: string; boxed: boolean }) {
   const t = useT();
   const now = new Date();
+  // Who started each run on this page: one `getRun` per row, a few at a time (`runsListWho.tsx`).
+  const starters = useStarters(items.map((run) => run.id));
+  const names = useActorNames(starters);
+  const readable = useReadable();
   const table = (
     <Table stack aria-label={t("runs.list.title")} className="[&>tbody>tr:last-child]:border-b-0">
-      <TableHeader className="sr-only">
-        <TableRow>
+      <TableHeader className="text-caption">
+        <TableRow className="hover:bg-transparent">
+          <TableHead>{t("runs.list_v1.type_col")}</TableHead>
           <TableHead>{t("runs.list.run")}</TableHead>
+          <TableHead>{t("runs.list_v1.started_by_col")}</TableHead>
           <TableHead>{t("runs.list.started")}</TableHead>
           <TableHead className="text-end max-desktop:!hidden">{t("runs.list_v1.duration")}</TableHead>
           <TableHead className="text-end">{t("runs.list.status")}</TableHead>
+          <TableHead>
+            <span className="sr-only">{t("runs.list_v1.open_col")}</span>
+          </TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {items.map((run) => {
           const seconds = runSeconds(run);
+          const type = runTypeOf(run);
+          const href = definitionHref(run);
+          const name = readableName(readable, run.definition);
           return (
             <TableRow key={run.id} data-run-id={run.id}>
+              {/* A column of its own; on a card the run and its status lead and the type is the first line under them. */}
+              <TableCell label={t("runs.list_v1.type_col")} className="whitespace-nowrap">
+                <RunTypeLabel type={type} />
+              </TableCell>
               {/* From 600 px of the table's own box the title takes what the other columns leave, as the
                   mockup's minmax(0, 1fr); a card keeps the stacked layout's own widths. */}
               <TableCell slot="title" className="@min-[600px]:w-full">
@@ -231,6 +249,9 @@ function RunRows({ items, language, boxed }: { items: RunSummary[]; language: st
                     {run.id}
                   </span>
                 </div>
+              </TableCell>
+              <TableCell label={t("runs.list_v1.started_by_col")}>
+                <StartedBy starter={starters.get(run.id)} names={names} />
               </TableCell>
               {/* No label on a card: "Today 10:41 AM" says what it is (the header names it for assistive tech). */}
               <TableCell className="whitespace-nowrap">
@@ -254,6 +275,21 @@ function RunRows({ items, language, boxed }: { items: RunSummary[]; language: st
               </TableCell>
               <TableCell slot="status" className="whitespace-nowrap text-end">
                 <RowStatus run={run} />
+              </TableCell>
+              {/* The way back to what ran: the agent's page, the workflow's canvas. Builder and system runs
+                  are of neither, so their cell is empty. */}
+              <TableCell slot="actions" className="whitespace-nowrap text-end">
+                {href && (
+                  <Link
+                    href={href}
+                    data-testid="run-definition-link"
+                    aria-label={name ? t(`runs.list_v1.open_${type}_named`, { name }) : undefined}
+                    className="inline-flex items-center gap-inline-xs text-accent underline-offset-4 hover:underline"
+                  >
+                    {t(`runs.list_v1.open_${type}`)}
+                    <ArrowUpRight aria-hidden className="size-icon-sm" />
+                  </Link>
+                )}
               </TableCell>
             </TableRow>
           );

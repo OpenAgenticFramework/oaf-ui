@@ -45,7 +45,31 @@
         "what_ran_label": "What ran: {value}",
         "status_label": "Status: {value}",
         "started_label": "Started: {value}",
-        "page_none_yours": "None of the runs on this page are ones you can open. Try the next page."
+        "page_none_yours": "None of the runs on this page are ones you can open. Try the next page.",
+        "type_col": "Type",
+        "started_by_col": "Started by",
+        "open_col": "Open the agent or workflow",
+        "type": {
+          "agent": "Agent",
+          "workflow": "Workflow",
+          "builder": "Builder",
+          "system": "System"
+        },
+        "open_agent": "Open agent",
+        "open_workflow": "Open workflow",
+        "open_agent_named": "Open agent {name}",
+        "open_workflow_named": "Open workflow {name}",
+        "who": {
+          "loading": "Reading who started it",
+          "unknown": "Not known",
+          "user": "A member",
+          "api_key": "API key",
+          "run": "Another run",
+          "publisher": "Publisher",
+          "system": "System",
+          "assistant": "Builder",
+          "job": "Schedule"
+        }
       }
     }
   },
@@ -95,7 +119,31 @@
         "what_ran_label": "Qué se ejecutó: {value}",
         "status_label": "Estado: {value}",
         "started_label": "Iniciada: {value}",
-        "page_none_yours": "En esta página no hay ejecuciones que puedas abrir. Prueba la página siguiente."
+        "page_none_yours": "En esta página no hay ejecuciones que puedas abrir. Prueba la página siguiente.",
+        "type_col": "Tipo",
+        "started_by_col": "Iniciada por",
+        "open_col": "Abrir el agente o el flujo de trabajo",
+        "type": {
+          "agent": "Agente",
+          "workflow": "Flujo de trabajo",
+          "builder": "Constructor",
+          "system": "Sistema"
+        },
+        "open_agent": "Abrir agente",
+        "open_workflow": "Abrir flujo de trabajo",
+        "open_agent_named": "Abrir agente {name}",
+        "open_workflow_named": "Abrir flujo de trabajo {name}",
+        "who": {
+          "loading": "Leyendo quién la inició",
+          "unknown": "No se sabe",
+          "user": "Un miembro",
+          "api_key": "Clave de API",
+          "run": "Otra ejecución",
+          "publisher": "Editor",
+          "system": "Sistema",
+          "assistant": "Constructor",
+          "job": "Programación"
+        }
       }
     }
   }
