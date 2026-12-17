@@ -118,3 +118,43 @@ export function plantE1Run(
   fake.plantPendingAction({ id: actionId, kind: "workflow_approval", run_id: runId, step_id: "stp_sign_off", created_by_run: runId, subject: "Approve the urgent ticket" });
   return { workflowId, runId, actionId };
 }
+
+const stepOf = (node: string) => `stp_${node}`;
+
+/**
+ * The events of a run down a straight line of steps `nodes`, poll by poll: the steps before `to` succeed
+ * one after the other and step `to` starts; with `end: "failed"` it then fails and so does the run.
+ * `from` continues a script that already ran up to step `from` (`FakeApi.continueRun`); left out, it starts
+ * the run.
+ */
+export function lineScript(nodes: readonly string[], opts: { to: number; from?: number; end?: "failed" }): ScriptEntry[] {
+  const from = opts.from ?? 0;
+  const out: ScriptEntry[] = [];
+  if (opts.from === undefined) {
+    out.push(
+      { status: "queued", events: [{ type: "run.run.queued", payload: {} }] },
+      { status: "starting", events: [{ type: "run.run.starting", payload: { attempt: 1 } }] },
+      { status: "running", events: [{ type: "run.run.started", payload: {} }, started(stepOf(nodes[0]), nodes[0])] },
+    );
+  }
+  for (let i = from; i < opts.to; i++) {
+    out.push({ status: "running", events: [succeeded(stepOf(nodes[i]), 20 + i), started(stepOf(nodes[i + 1]), nodes[i + 1])] });
+  }
+  if (opts.end === "failed") {
+    out.push({
+      status: "failed",
+      events: [
+        { type: "run.step.failed", payload: { step_id: stepOf(nodes[opts.to]), error: { code: "step.timeout" }, will_retry: false } },
+        { type: "run.run.failed", payload: { reason: "step_failed" } },
+      ],
+    });
+  }
+  return out;
+}
+
+/** `listRunSteps` rows for `lineScript(nodes, { to })`: the steps before `to` succeeded, step `to` failed when `failed`. */
+export function lineRows(nodes: readonly string[], opts: { to: number; failed?: boolean }): Record<string, unknown>[] {
+  const rows: Record<string, unknown>[] = nodes.slice(0, opts.to).map((node) => ({ step_id: stepOf(node), node_id: node, item_index: null, attempt: 1, status: "succeeded", input: [{ subject: "Refund now" }], output: [{ subject: "Refund now" }] }));
+  if (opts.failed) rows.push({ step_id: stepOf(nodes[opts.to]), node_id: nodes[opts.to], item_index: null, attempt: 1, status: "failed", input: [{ subject: "Refund now" }], output: null, error: { code: "step.timeout" } });
+  return rows;
+}

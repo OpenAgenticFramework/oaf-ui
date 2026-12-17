@@ -15,7 +15,7 @@ import { Gallery } from "./Gallery";
 import { TechnicalLevelProvider } from "../screens/m15/TechnicalLevelProvider";
 import { LayoutDemo } from "./LayoutDemo";
 import type { WorkflowGraph } from "../ds/canvas/graph";
-import { e1Script, plantE1Run } from "../api/fake.workflowRuns";
+import { e1Script, lineRows, lineScript, plantE1Run } from "../api/fake.workflowRuns";
 import { plantLeadRouting } from "../api/fake.workflowSamples";
 import { SAMPLE_ANSWER } from "./sampleAnswer";
 
@@ -312,6 +312,33 @@ if (params.has("workflows")) {
       nodes: ids.map((id, i) => ({ id, kind: { slug: slugs[i], version: 1 }, settings: {}, position: { x: i * 300, y: 0 }, mode: i === 0 ? ("all_items" as const) : ("per_item" as const) })),
       edges: ids.slice(1).map((id, i) => ({ from_node: ids[i], from_port: "main", to_node: id, to_port: "main" })),
     });
+  }
+  // `?long_run` (UX: a run opens on the step that needs attention) publishes "Long run", the same six steps in
+  // a row as "Long pipeline", wider than the canvas at 1440, and plants two runs of it: `failed` (it failed at
+  // its last step, `notify`) and `live` (working at its first step). `window.__oafLongRun` names them and
+  // `advance()` moves `live` on to its next step, one more each time, the last of them failing.
+  if (params.has("long_run")) {
+    const slugs = ["trigger.manual", "data.set", "data.set", "data.set", "data.set", "output.message"];
+    const ids = ["start", "clean", "enrich", "score", "route", "notify"];
+    const long = fake.workflows.draft("Long run", {
+      nodes: ids.map((id, i) => ({ id, kind: { slug: slugs[i], version: 1 }, settings: {}, position: { x: i * 300, y: 0 }, mode: i === 0 ? ("all_items" as const) : ("per_item" as const) })),
+      edges: ids.slice(1).map((id, i) => ({ from_node: ids[i], from_port: "main", to_node: id, to_port: "main" })),
+    });
+    fake.workflows.publishAsSomebody(long.id);
+    const last = ids.length - 1;
+    const failed = fake.plantWorkflowRun({ workflowId: long.id, version: 1, script: lineScript(ids, { to: last, end: "failed" }), steps: lineRows(ids, { to: last, failed: true }), advance: true });
+    const live = fake.plantWorkflowRun({ workflowId: long.id, version: 1, script: lineScript(ids, { to: 0 }), steps: [] });
+    let at = 0;
+    (window as unknown as { __oafLongRun: unknown }).__oafLongRun = {
+      workflowId: long.id,
+      failed,
+      live,
+      advance: () => {
+        if (at >= last) return;
+        at += 1;
+        fake.continueRun(live, lineScript(ids, { from: at - 1, to: at, end: at === last ? "failed" : undefined }));
+      },
+    };
   }
   w.__oafWorkflows = () => ({ open: open.id, published: published.id, locked: locked.id, saves: Object.fromEntries(fake.workflows.saves) });
 }
