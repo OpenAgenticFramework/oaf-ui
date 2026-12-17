@@ -11,6 +11,7 @@
  * where there is one, the label of its field. The diagram is the same anatomy as the form, never a
  * model of its own.
  */
+import type { NodeRole } from "../../ds/canvas/shapes";
 import type { Translate as TFunction } from "../../i18n";
 import type { Agent } from "./agents";
 import type { DraftValues } from "./draft";
@@ -53,6 +54,12 @@ export type NodeStatus = "off" | "problem";
 export interface DiagramNode {
   id: string;
   icon: NodeIcon;
+  /**
+   * The node's role, which draws its shape (the canvas's roles, src/ds/canvas/shapes.ts): every input a
+   * `start`, a tool or the allowed hosts a `tool`, the knowledge `data`, a sub-agent an `agent`, every
+   * output an `end`. The agent itself is always an `agent`.
+   */
+  role: NodeRole;
   /** The node's name: its button's text. */
   title: string;
   /** Whether the title is code (a tool id): drawn in the mono face. */
@@ -117,14 +124,15 @@ export function agentDiagram(input: DiagramInput, t: TFunction): AgentDiagramDat
   const entry: NodeTarget = { section: "triggers_api" };
 
   const inputs: DiagramNode[] = [
-    { id: "in-conversation", icon: "conversation", title: t("agent_page.node.conversation"), kind: t("agent_page.node.conversation_kind"), notes: offNote, status: published ? undefined : "off", target: entry },
-    { id: "in-api", icon: "api", title: t("agent_page.node.api"), kind: t("agent_page.node.api_kind"), notes: offNote, status: published ? undefined : "off", target: entry },
+    { id: "in-conversation", icon: "conversation", role: "start", title: t("agent_page.node.conversation"), kind: t("agent_page.node.conversation_kind"), notes: offNote, status: published ? undefined : "off", target: entry },
+    { id: "in-api", icon: "api", role: "start", title: t("agent_page.node.api"), kind: t("agent_page.node.api_kind"), notes: offNote, status: published ? undefined : "off", target: entry },
   ];
   for (const trigger of input.triggers ?? []) {
     const working = published && trigger.enabled;
     inputs.push({
       id: `in-trigger-${trigger.id}`,
       icon: trigger.kind,
+      role: "start",
       title: triggerTitle(trigger, t),
       kind: trigger.kind === "schedule" ? scheduleKind(trigger, t) : t(`agent_page.node.trigger_${trigger.kind}`),
       notes: !published ? offNote : trigger.enabled ? [] : [t("agent_page.node.trigger_off")],
@@ -182,6 +190,7 @@ export function agentDiagram(input: DiagramInput, t: TFunction): AgentDiagramDat
     return {
       id: `cap-tool-${choice.tool_id}`,
       icon: "tool",
+      role: "tool",
       title: choice.tool_id,
       code: true,
       kind: t(acts ? "agent_page.node.tool_kind_acts" : known ? "agent_page.node.tool_kind_read" : "agent_page.node.tool_kind"),
@@ -195,6 +204,7 @@ export function agentDiagram(input: DiagramInput, t: TFunction): AgentDiagramDat
     capabilities.push({
       id: "cap-knowledge",
       icon: "knowledge",
+      role: "data",
       title: t("agent_page.node.knowledge"),
       kind: t("agent_page.node.knowledge_kind", { count: sources }),
       notes: input.knowledge?.status === "failed" ? [t("agent_page.node.knowledge_failed")] : [],
@@ -206,6 +216,7 @@ export function agentDiagram(input: DiagramInput, t: TFunction): AgentDiagramDat
     capabilities.push({
       id: `cap-child-${child}`,
       icon: "child",
+      role: "agent",
       title: input.agentNames?.get(child) ?? child,
       kind: t("agent_page.node.child_kind"),
       notes: [],
@@ -216,6 +227,7 @@ export function agentDiagram(input: DiagramInput, t: TFunction): AgentDiagramDat
     capabilities.push({
       id: "cap-hosts",
       icon: "hosts",
+      role: "tool",
       title: t("agent_page.node.hosts"),
       kind: t("agent_page.node.hosts_kind", { count: values.allowedHosts.length }),
       notes: [],
@@ -226,9 +238,9 @@ export function agentDiagram(input: DiagramInput, t: TFunction): AgentDiagramDat
   const fields = outputFieldCount(values.outputSchema);
   const outputs: DiagramNode[] = [
     values.outputSchema
-      ? { id: "out-format", icon: "output_structured", title: t("agent_page.node.output_structured"), kind: t("agent_page.node.output_structured_kind", { count: fields }), notes: [], target: { section: "configuration", find: t("agents.output.title") } }
-      : { id: "out-format", icon: "output_text", title: t("agent_page.node.output_text"), kind: t("agent_page.node.output_text_kind"), notes: [], target: { section: "configuration", find: t("agents.output.title") } },
-    { id: "out-reply", icon: "reply", title: t("agent_page.node.output_reply"), kind: t("agent_page.node.output_reply_kind"), notes: [], target: { section: "configuration", find: t("agents.output.title") } },
+      ? { id: "out-format", icon: "output_structured", role: "end", title: t("agent_page.node.output_structured"), kind: t("agent_page.node.output_structured_kind", { count: fields }), notes: [], target: { section: "configuration", find: t("agents.output.title") } }
+      : { id: "out-format", icon: "output_text", role: "end", title: t("agent_page.node.output_text"), kind: t("agent_page.node.output_text_kind"), notes: [], target: { section: "configuration", find: t("agents.output.title") } },
+    { id: "out-reply", icon: "reply", role: "end", title: t("agent_page.node.output_reply"), kind: t("agent_page.node.output_reply_kind"), notes: [], target: { section: "configuration", find: t("agents.output.title") } },
   ];
 
   return {

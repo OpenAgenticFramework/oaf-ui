@@ -1,0 +1,132 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/** The agent diagram's nodes in their role's shape, its legend and a run's marks in each node. */
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { I18nextProvider } from "react-i18next";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import type { Run, RunEvent } from "../../api/runs";
+import { i18n, type Translate } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import words from "../../i18n/lazy/agentPage.json";
+import { AgentDiagram, runDuration } from "./AgentDiagram";
+import type { AgentDiagramData, DiagramNode } from "./agentDiagramModel";
+import { runHighlight, type RunHighlight } from "./runTrace";
+
+addCatalogue(words);
+const t = i18n.getFixedT("en") as unknown as Translate;
+
+const node = (id: string, role: DiagramNode["role"], extra: Partial<DiagramNode> = {}): DiagramNode => ({
+  id,
+  role,
+  icon: "tool",
+  title: id,
+  kind: `${id} kind`,
+  notes: [],
+  target: { section: "ai_tools" },
+  ...extra,
+});
+const DATA: AgentDiagramData = {
+  inputs: [node("in-conversation", "start", { icon: "conversation" }), node("in-api", "start", { icon: "api" })],
+  agent: { id: "agent", title: "Bot", kind: "Agent · v1", facets: [{ id: "model", icon: "model", label: "Model", value: "m-1", target: { section: "ai_tools" } }], target: { section: "configuration" } },
+  capabilities: [node("cap-tool-http.get", "tool"), node("cap-tool-email.send", "tool"), node("cap-knowledge", "data", { icon: "knowledge" })],
+  outputs: [node("out-format", "end", { icon: "output_text" }), node("out-reply", "end", { icon: "reply" })],
+};
+
+function draw(run: RunHighlight | null = null) {
+  i18n.changeLanguage("en");
+  return render(
+    <I18nextProvider i18n={i18n}>
+      <AgentDiagram data={DATA} idPrefix="ad" selected={null} listView={false} onOpen={() => undefined} toolbar={<span>switch</span>} run={run} />
+    </I18nextProvider>,
+  );
+}
+
+const nodeEl = (id: string) => document.querySelector<HTMLElement>(`.oaf-ad__node[data-node-id="${id}"]`)!;
+const shapeOf = (id: string) => nodeEl(id).querySelector(":scope > .oaf-shape");
+
+afterEach(() => vi.useRealTimers());
+
+describe("shapes", () => {
+  test("each_node_draws_its_role_and_keeps_its_name_and_kind_in_words", () => {
+    draw();
+    expect(shapeOf("in-conversation")).toHaveAttribute("data-shape", "start");
+    expect(shapeOf("agent")).toHaveAttribute("data-shape", "agent");
+    expect(shapeOf("cap-tool-http.get")).toHaveAttribute("data-shape", "tool");
+    expect(shapeOf("cap-knowledge")).toHaveAttribute("data-shape", "data");
+    expect(shapeOf("out-reply")).toHaveAttribute("data-shape", "end");
+    // The shape is decoration; the button's name and its description (the kind) carry the meaning.
+    expect(shapeOf("cap-knowledge")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByRole("button", { name: "cap-knowledge" })).toHaveAccessibleDescription("cap-knowledge kind");
+    // Focus follows the shape: the node is the focus host, its button the target.
+    expect(nodeEl("cap-knowledge")).toHaveClass("oaf-shape-focus");
+    expect(screen.getByRole("button", { name: "cap-knowledge" })).toHaveClass("oaf-shape-focus-target");
+    expect(shapeOf("cap-knowledge")!.querySelector(".oaf-shape__focus")).not.toBeNull();
+    // Facets stay rows inside the agent node.
+    expect(within(nodeEl("agent")).getByRole("button", { name: /Model/ })).toHaveClass("oaf-ad__facet");
+  });
+
+  test("the_legend_lists_the_roles_on_this_diagram", async () => {
+    draw();
+    const tools = document.querySelector<HTMLElement>(".oaf-ad__tools")!;
+    await userEvent.click(within(tools).getByRole("button", { name: "Legend" }));
+    const shapes = within(tools).getByRole("list", { name: "Shapes" });
+    expect(within(shapes).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Start", "Agent", "Tool or connection", "Data", "End"]);
+    expect(within(tools).queryByRole("list", { name: "Run states" })).toBeNull();
+  });
+});
+
+describe("a run's marks", () => {
+  let seq = 0;
+  const event = (type: string, payload: Record<string, unknown>, time: string) => ({ id: `e${++seq}`, seq, type, payload, time }) as unknown as RunEvent;
+
+  test("each_used_node_says_its_state_and_time_and_the_rest_not_used", async () => {
+    const run = { id: "run_1", status: "succeeded", started_at: "2026-12-16T10:00:00Z", ended_at: "2026-12-16T10:00:16Z" } as Run;
+    const events = [
+      event("run.tool_call.started", { tool_id: "http.get" }, "2026-12-16T10:00:01Z"),
+      event("run.tool_call.completed", { tool_id: "http.get", output: {} }, "2026-12-16T10:00:04Z"),
+    ];
+    draw(runHighlight(DATA, { run, events }));
+    expect(within(nodeEl("agent")).getByText("Done · 16 s")).toHaveAttribute("data-state", "done");
+    expect(within(nodeEl("cap-tool-http.get")).getByText("Done · 3 s")).toBeInTheDocument();
+    expect(within(nodeEl("out-reply")).getByText("Done")).toBeInTheDocument();
+    expect(within(nodeEl("in-conversation")).getByText("Done")).toBeInTheDocument();
+    // Not used by this run: quiet, and said in words.
+    for (const id of ["cap-tool-email.send", "cap-knowledge", "in-api"]) {
+      expect(within(nodeEl(id)).getByText("Not used")).toBeInTheDocument();
+      expect(shapeOf(id)).toHaveAttribute("data-tone", "unused");
+    }
+    expect(shapeOf("cap-tool-http.get")).toHaveAttribute("data-tone", "done");
+    // The legend adds the states and edge marks shown.
+    const tools = document.querySelector<HTMLElement>(".oaf-ad__tools")!;
+    await userEvent.click(within(tools).getByRole("button", { name: "Legend" }));
+    expect(within(tools).getByRole("list", { name: "Run states" })).toHaveTextContent("Done");
+    expect(within(tools).getByRole("list", { name: "Connections" })).toHaveTextContent("Passed");
+  });
+
+  test("a_working_node_ticks_each_second", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    vi.setSystemTime(new Date("2026-12-16T10:00:12Z"));
+    const run = { id: "run_1", status: "running", started_at: "2026-12-16T10:00:00Z", ended_at: null } as Run;
+    const events = [event("run.tool_call.started", { tool_id: "http.get" }, "2026-12-16T10:00:10Z")];
+    draw(runHighlight(DATA, { run, events }));
+    expect(within(nodeEl("agent")).getByText("Working · 12 s")).toHaveAttribute("data-state", "running");
+    expect(within(nodeEl("cap-tool-http.get")).getByText("Working · 2 s")).toBeInTheDocument();
+    expect(nodeEl("cap-tool-http.get").querySelector('[data-testid="running-halo"]')).not.toBeNull();
+    // While it works, nothing reads "Not used" yet.
+    expect(screen.queryByText("Not used")).toBeNull();
+    await act(async () => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(within(nodeEl("agent")).getByText("Working · 15 s")).toBeInTheDocument();
+  });
+});
+
+test("durations_are_said_as_a_person_would", () => {
+  i18n.changeLanguage("en");
+  expect(runDuration(400, t)).toBe("under 1 s");
+  expect(runDuration(16_000, t)).toBe("16 s");
+  expect(runDuration(120_000, t)).toBe("2 min");
+  expect(runDuration(135_000, t)).toBe("2 min 15 s");
+});

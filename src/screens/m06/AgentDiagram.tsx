@@ -20,6 +20,11 @@
  *   it is on now carries a faster flow, the node it works in is marked, and the edge into a failed node is
  *   red. Under reduced motion the live edge is a static 2 px stroke (agentPage.css). The words are
  *   Chat's (the run's status and what it is doing); the lines only show where.
+ * - **Each node is drawn in its role's shape** (`NodeShape`, the canvas's roles: inputs start, the agent and
+ *   sub-agents agent, tools and hosts tool, knowledge data, outputs end), and the "Legend" in the tools
+ *   island says what each shape means. Keyboard focus follows the shape.
+ * - **A run's marks in each node** (`run.nodes`): its state's badge and timing ("Done · 16 s", "Working · 12 s"
+ *   ticking each second); once the run is over, a node it did not use reads "Not used" and is drawn quiet.
  * - **Below 960 px** the stages stack top to bottom without lines; below 600 px the list is first.
  */
 import {
@@ -43,11 +48,15 @@ import {
   Cpu,
   type LucideIcon,
 } from "lucide-react";
-import { memo, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { CanvasLegend, type LegendEdge } from "../../ds/canvas/CanvasLegend";
+import { NodeShape } from "../../ds/canvas/NodeShape";
+import { SHAPE_PADDING, type NodeRole } from "../../ds/canvas/shapes";
 import { cn } from "../../ds/cn";
-import { useT } from "../../i18n";
+import { StatusBadge, type RunNodeState } from "../../ds/patterns/StatusBadge";
+import { useT, type Translate } from "../../i18n";
 import type { AgentDiagramData, AgentFacet, DiagramNode, NodeIcon } from "./agentDiagramModel";
-import { edgeKey, type RunHighlight } from "./runTrace";
+import { edgeKey, type EdgeRun, type NodeRun, type RunHighlight } from "./runTrace";
 import "./agentPage.css";
 
 const ICONS: Record<NodeIcon, LucideIcon> = {
@@ -83,6 +92,46 @@ interface Edge {
   to: string;
   d: string;
 }
+
+/** A duration as a person says it: under a second, seconds, then minutes and seconds. */
+export function runDuration(ms: number, t: Translate): string {
+  if (ms < 1000) return t("agent_page.run.under_second");
+  const seconds = Math.round(ms / 1000);
+  if (seconds < 60) return t("agent_page.run.seconds", { count: seconds });
+  const m = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  return rest === 0 ? t("agent_page.run.minutes", { count: m }) : t("agent_page.run.minutes_seconds", { m, s: rest });
+}
+
+/** What a run did in a node: its state's badge, with the time it took or, while it works, ticking. */
+function RunMark({ mark }: { mark: NodeRun }) {
+  const t = useT();
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (mark.since === undefined) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [mark.since]);
+  const ms = mark.since !== undefined ? Math.max(0, now - mark.since) : mark.ms;
+  const word = mark.stopped
+    ? t("agent_page.run.stopped")
+    : mark.state === "running"
+      ? t("agent_page.run.working")
+      : mark.state === "waiting_for_person"
+        ? t("agent_page.run.needs_you")
+        : t(`status.${mark.state}`);
+  const label = ms === null ? word : t("agent_page.run.with_time", { state: word, time: runDuration(ms, t) });
+  return <StatusBadge state={mark.state} label={label} className="oaf-ad__run" />;
+}
+
+/** The legend's edge mark for each way a run took an edge. */
+const EDGE_MARK: Record<EdgeRun, LegendEdge> = { run: "passed", live: "running", failed: "failed" };
+
+/** Inline padding for a node's shape: its own padding plus what a slanted or pointed side needs. */
+const shapePad = (role: NodeRole): CSSProperties => ({
+  paddingInlineStart: `calc(var(--_pad) + ${SHAPE_PADDING[role].start}px)`,
+  paddingInlineEnd: `calc(var(--_pad) + ${SHAPE_PADDING[role].end}px)`,
+});
 
 /**
  * Drawn again only when what it shows changes: typing in the Edit tab re-renders the page on every key,
@@ -208,6 +257,28 @@ function AgentDiagramView({
   const active = (edge: Edge) => hover !== null && (edge.from === hover || edge.to === hover || (hover.startsWith("facet-") && edge.from === "agent"));
   const runOf = (edge: Edge) => run?.edges[edgeKey(edge.from, edge.to)];
   const nodeRun = (id: string) => (run?.live === id ? "live" : run?.failed === id ? "failed" : undefined);
+  const markOf = (id: string): NodeRun | undefined => run?.nodes[id];
+  /** Once a run is over, a node it did not use: quiet, and it says so. */
+  const notUsed = (id: string) => !!run?.over && !run.nodes[id];
+  const marks = (id: string) => {
+    const mark = markOf(id);
+    if (mark) return <RunMark mark={mark} />;
+    if (notUsed(id)) return <span className="oaf-ad__not-used">{t("agent_page.run.not_used")}</span>;
+    return null;
+  };
+  const shapeOf = (id: string, role: NodeRole, status: DiagramNode["status"]) => {
+    const state: RunNodeState | undefined = markOf(id)?.state;
+    return (
+      <NodeShape
+        role={role}
+        stroke={state === "running" || state === "failed" ? 2 : 1}
+        state={state}
+        problem={status === "problem"}
+        unused={status === "off" || notUsed(id)}
+        selected={selected === id}
+      />
+    );
+  };
   const pointer = (id: string) => ({
     onPointerEnter: () => setHover(id),
     onPointerLeave: () => setHover((h) => (h === id ? null : h)),
@@ -218,7 +289,17 @@ function AgentDiagramView({
   const nodeView = (node: DiagramNode) => {
     const Icon = ICONS[node.icon];
     return (
-      <div className="oaf-ad__node" data-node-id={node.id} data-status={selected === node.id ? "selected" : node.status} data-run={nodeRun(node.id)} {...pointer(node.id)}>
+      <div
+        className="oaf-ad__node oaf-shape-focus"
+        data-node-id={node.id}
+        data-shape={node.role}
+        data-status={selected === node.id ? "selected" : node.status}
+        data-run={nodeRun(node.id)}
+        data-run-used={notUsed(node.id) ? "no" : undefined}
+        style={shapePad(node.role)}
+        {...pointer(node.id)}
+      >
+        {shapeOf(node.id, node.role, node.status)}
         <span className="oaf-ad__icon" aria-hidden>
           <Icon />
         </span>
@@ -226,7 +307,7 @@ function AgentDiagramView({
           <button
             type="button"
             id={nodeDomId(idPrefix, node.id)}
-            className={cn("oaf-ad__open", node.code && "font-mono")}
+            className={cn("oaf-ad__open oaf-shape-focus-target", node.code && "font-mono")}
             aria-current={selected === node.id ? "true" : undefined}
             aria-describedby={`${nodeDomId(idPrefix, node.id)}-kind`}
             onClick={() => onOpen({ id: node.id, node })}
@@ -247,22 +328,32 @@ function AgentDiagramView({
               {node.badge}
             </span>
           )}
+          {marks(node.id)}
         </div>
       </div>
     );
   };
 
   const agentView = (
-    <div className="oaf-ad__node oaf-ad__node--agent" data-node-id="agent" data-status={selected === "agent" ? "selected" : undefined} data-run={nodeRun("agent")} {...pointer("agent")}>
+    <div
+      className="oaf-ad__node oaf-ad__node--agent oaf-shape-focus"
+      data-node-id="agent"
+      data-shape="agent"
+      data-status={selected === "agent" ? "selected" : undefined}
+      data-run={nodeRun("agent")}
+      {...pointer("agent")}
+    >
+      {shapeOf("agent", "agent", undefined)}
       <div className="oaf-ad__head">
         <span className="oaf-ad__icon" aria-hidden>
           <Bot />
         </span>
         <div className="oaf-ad__body">
-          <button type="button" id={nodeDomId(idPrefix, "agent")} className="oaf-ad__open" aria-current={selected === "agent" ? "true" : undefined} onClick={() => onOpen({ id: "agent", agent: true })}>
+          <button type="button" id={nodeDomId(idPrefix, "agent")} className="oaf-ad__open oaf-shape-focus-target" aria-current={selected === "agent" ? "true" : undefined} onClick={() => onOpen({ id: "agent", agent: true })}>
             {data.agent.title}
           </button>
           <span className="oaf-ad__kind">{data.agent.kind}</span>
+          {marks("agent")}
         </div>
       </div>
       <ul className="oaf-ad__facets">
@@ -309,6 +400,8 @@ function AgentDiagramView({
     },
     { id: "output", title: t("agent_page.stage_output"), count: data.outputs.length, body: data.outputs.map((n) => <li key={n.id}>{nodeView(n)}</li>) },
   ];
+
+  const legendRoles: NodeRole[] = ["agent", ...data.inputs.map((n) => n.role), ...data.capabilities.map((n) => n.role), ...data.outputs.map((n) => n.role)];
 
   return (
     <section aria-label={t("agent_page.diagram")} className="oaf-ad" data-view={listView ? "list" : "diagram"}>
@@ -372,7 +465,10 @@ function AgentDiagramView({
           </ol>
         </div>
       )}
-      <div className="oaf-ad__tools">{toolbar}</div>
+      <div className="oaf-ad__tools">
+        {toolbar}
+        <CanvasLegend roles={legendRoles} states={run ? Object.values(run.nodes).map((m) => m.state) : undefined} edges={run ? Object.values(run.edges).map((e) => EDGE_MARK[e]) : undefined} align="start" />
+      </div>
     </section>
   );
 }

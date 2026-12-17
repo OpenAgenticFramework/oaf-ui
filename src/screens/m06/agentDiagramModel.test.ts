@@ -85,6 +85,10 @@ test("each part names the field of the Edit tab that changes it", () => {
     ["Web access", "1 allowed host", null],
   ]);
   expect(data.outputs[0]).toMatchObject({ title: "Structured answer", kind: "Format · 2 fields" });
+  // Each node's role draws its shape, as the workflow canvas's kinds do.
+  expect(data.inputs.map((n) => n.role)).toEqual(["start", "start", "start", "start"]);
+  expect(data.capabilities.map((n) => n.role)).toEqual(["tool", "tool", "tool", "data", "agent", "tool"]);
+  expect(data.outputs.map((n) => n.role)).toEqual(["end", "end"]);
 });
 
 test("rules are the guidelines' written lines and the output's fields its properties", () => {

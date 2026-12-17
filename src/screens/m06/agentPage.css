@@ -238,6 +238,27 @@
 .oaf-ad [data-status="problem"] { border-color: var(--oaf-color-danger); box-shadow: inset 0 0 0 var(--oaf-border-width) var(--oaf-color-danger); }
 .oaf-ad [data-status="selected"] { border-color: var(--oaf-color-accent); background: var(--oaf-color-bg-selected); box-shadow: inset 0 0 0 var(--oaf-border-width) var(--oaf-color-accent); }
 
+/*
+ * Nodes in their role's shape (src/ds/canvas/NodeShape.tsx, shape.css; LAYOUT.md "Canvas: node shapes and
+ * legend"): the shape draws the outline, the fill, the selected ring and the focus ring, so the node's own box
+ * draws none of them. Its border stays, transparent, so the layout does not move. The padding per role is inline.
+ */
+.oaf-ad .oaf-ad__node[data-shape] {
+  isolation: isolate;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+}
+.oaf-ad__node:not(.oaf-ad__node--agent):has(.oaf-ad__open:hover) > .oaf-shape { --_fill: var(--oaf-color-bg-hover); }
+.oaf-ad .oaf-ad__node[data-status="selected"] > .oaf-shape { --_fill: var(--oaf-color-bg-selected); color: var(--oaf-color-accent); }
+.oaf-ad__node.oaf-shape-focus .oaf-ad__open:focus-visible,
+.oaf-ad__node.oaf-shape-focus .oaf-ad__open:focus-visible::after { outline: none; }
+/* A run's marks: the state's badge and timing; a node the run did not use says so, quietly. */
+.oaf-ad__run { margin-block-start: var(--oaf-space-stack-xs); }
+.oaf-ad__not-used { color: var(--oaf-color-fg-muted); font-size: var(--oaf-text-caption-size); line-height: var(--oaf-text-caption-line); }
+.oaf-ad__node[data-run-used="no"] .oaf-ad__open { color: var(--oaf-color-fg-muted); font-weight: var(--oaf-font-weight-regular); }
+
 /* ---------- "View as list": the same nodes as four lists under headings */
 .oaf-ad__outline { display: grid; gap: var(--oaf-space-stack-lg); width: min(100%, 36rem); margin-inline: auto; }
 .oaf-ad__order { margin: 0; color: var(--oaf-color-fg-muted); font-size: var(--oaf-text-caption-size); line-height: var(--oaf-text-caption-line); }
@@ -259,6 +280,8 @@
   border-radius: var(--oaf-radius-md);
   box-shadow: var(--oaf-shadow-popover);
 }
+/* The legend beside the switch: a passed edge on this diagram is drawn in the accent, so its sample is too. */
+.oaf-ad__tools .oaf-legend { --oaf-legend-edge-passed: var(--oaf-diagram-edge-color-active); }
 /* on a phone the switch sits beside the Menu ribbon, above the sheet's peek */
 @media (max-width: 599px) {
   .oaf-ad__tools {
@@ -266,6 +289,14 @@
     inset-inline-start: var(--oaf-shell-ribbon-room);
     min-height: var(--oaf-size-control-md);
     box-shadow: none;
+  }
+  /* The island is at the top here: the legend opens below it, across the screen's width. */
+  .oaf-ad__tools .oaf-legend__panel {
+    position: fixed;
+    inset-block: calc(var(--oaf-shell-ribbon-top) + var(--oaf-size-control-md) + var(--oaf-space-stack-sm)) auto;
+    inset-inline: var(--oaf-space-inline-lg);
+    width: auto;
+    max-width: none;
   }
 }
 
