@@ -8,13 +8,17 @@
  *
  * Drawn at a size a person can read (oaf-ui#145, A10; `runLayout.ts`): the stage's width is measured,
  * the steps are drawn in as many bands as that width needs at a readable zoom, and the stage is as tall
- * as the bands. The list view keeps the graph as it is.
+ * as the bands. The bands snake, and at one column per band the steps form one column (oaf-ui#176): each
+ * edge of a banded drawing leaves its step on the side that faces the next one (`FacingEdge`), the right
+ * in a band that runs left to right, the left in one that runs back, the bottom when the next step is
+ * below, so no edge loops round a step. The list view keeps the graph as it is.
  *
  * The canvas redraws only the nodes whose state changed (`Canvas`' node cache), so a run that sends
  * tens of events a second over hundreds of nodes keeps its frame time (`measurements/canvas-large-graph.md`).
  */
+import { BaseEdge, getBezierPath, Position, useInternalNode, type EdgeProps } from "@xyflow/react";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Canvas, CanvasOutline, DefaultNodeContent, type CanvasNodeContentProps, type CanvasTarget, type NodeKind, type WorkflowGraph } from "../../ds/canvas";
+import { Canvas, CanvasOutline, DefaultNodeContent, NODE_HEIGHT, NODE_WIDTH, type CanvasNodeContentProps, type CanvasTarget, type NodeKind, type WorkflowGraph } from "../../ds/canvas";
 import { StatusBadge, type RunNodeState } from "../../ds/patterns/StatusBadge";
 import { Button } from "../../ds/components/button";
 import { useT } from "../../i18n";
@@ -77,6 +81,48 @@ function RunNodeContent(props: CanvasNodeContentProps) {
       )}
     </div>
   );
+}
+
+/** A step's box on the stage, for the side an edge leaves it by. */
+export interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Which sides an edge from `from` to `to` joins (oaf-ui#176): the bottom of `from` and the top of `to` when
+ * `to` is below and they overlap across; `from`'s left and `to`'s right when `to` lies wholly to the left
+ * (a band that runs back); otherwise the ports' own sides, right to left.
+ */
+export function facingSides(from: Box, to: Box): "down" | "back" | "ahead" {
+  const overlapAcross = to.x < from.x + from.width && from.x < to.x + to.width;
+  if (overlapAcross && to.y >= from.y + from.height) return "down";
+  if (to.x + to.width <= from.x) return "back";
+  return "ahead";
+}
+
+/**
+ * An edge of the banded run drawing: one path from its source to its target, on the sides that face each
+ * other (`facingSides`). It keeps the canvas's class (the calm flow towards the target, `oaf-edge-flow`,
+ * set on the edge by `Canvas`) and its arrowhead, so the direction reads with and without motion.
+ */
+export function FacingEdge(props: EdgeProps) {
+  const source = useInternalNode(props.source);
+  const target = useInternalNode(props.target);
+  const boxOf = (node: typeof source): Box | null =>
+    node ? { ...node.internals.positionAbsolute, width: node.measured.width ?? NODE_WIDTH, height: node.measured.height ?? NODE_HEIGHT } : null;
+  const from = boxOf(source);
+  const to = boxOf(target);
+  const sides = from && to ? facingSides(from, to) : "ahead";
+  const [path] =
+    sides === "down" && from && to
+      ? getBezierPath({ sourceX: from.x + from.width / 2, sourceY: from.y + from.height, sourcePosition: Position.Bottom, targetX: to.x + to.width / 2, targetY: to.y, targetPosition: Position.Top })
+      : sides === "back" && from && to
+        ? getBezierPath({ sourceX: from.x, sourceY: props.sourceY, sourcePosition: Position.Left, targetX: to.x + to.width, targetY: props.targetY, targetPosition: Position.Right })
+        : getBezierPath({ sourceX: props.sourceX, sourceY: props.sourceY, sourcePosition: props.sourcePosition, targetX: props.targetX, targetY: props.targetY, targetPosition: props.targetPosition });
+  return <BaseEdge id={props.id} path={path} markerEnd={props.markerEnd} style={props.style} interactionWidth={props.interactionWidth} />;
 }
 
 /** The stage's height before its width is known, and where nothing is laid out. */
@@ -145,7 +191,7 @@ export function RunCanvas(props: {
         <div ref={stage} style={{ height }} data-testid="run-canvas" data-bands={Number.isFinite(perBand) && drawn !== props.graph ? "" : undefined}>
           {/* Never fitted smaller than a step can be read at (oaf-ui#142, A10): a run too wide for the stage
               is drawn in bands (oaf-ui#145, A10). A new band count draws afresh, so the fit is redone. */}
-          {width !== null && <Canvas key={String(perBand)} {...shared} graph={drawn} readableZoom />}
+          {width !== null && <Canvas key={String(perBand)} {...shared} graph={drawn} readableZoom edgeComponent={drawn !== props.graph ? FacingEdge : undefined} />}
         </div>
       ) : (
         <CanvasOutline {...shared} />
