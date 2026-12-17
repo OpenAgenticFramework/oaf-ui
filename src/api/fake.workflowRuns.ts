@@ -123,11 +123,12 @@ const stepOf = (node: string) => `stp_${node}`;
 
 /**
  * The events of a run down a straight line of steps `nodes`, poll by poll: the steps before `to` succeed
- * one after the other and step `to` starts; with `end: "failed"` it then fails and so does the run.
+ * one after the other and step `to` starts; with `end: "failed"` it then fails and so does the run; with
+ * `end: "waiting"` the run then waits on the person's answer to `waitingOn` (a pending action planted for step `to`).
  * `from` continues a script that already ran up to step `from` (`FakeApi.continueRun`); left out, it starts
  * the run.
  */
-export function lineScript(nodes: readonly string[], opts: { to: number; from?: number; end?: "failed" }): ScriptEntry[] {
+export function lineScript(nodes: readonly string[], opts: { to: number; from?: number; end?: "failed" | "waiting"; waitingOn?: string }): ScriptEntry[] {
   const from = opts.from ?? 0;
   const out: ScriptEntry[] = [];
   if (opts.from === undefined) {
@@ -139,6 +140,9 @@ export function lineScript(nodes: readonly string[], opts: { to: number; from?: 
   }
   for (let i = from; i < opts.to; i++) {
     out.push({ status: "running", events: [succeeded(stepOf(nodes[i]), 20 + i), started(stepOf(nodes[i + 1]), nodes[i + 1])] });
+  }
+  if (opts.end === "waiting") {
+    out.push({ status: "waiting", events: [{ type: "run.run.waiting", payload: { wait_kind: "pending_action", pending_action_id: opts.waitingOn } }] });
   }
   if (opts.end === "failed") {
     out.push({
