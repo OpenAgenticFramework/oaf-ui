@@ -69,11 +69,16 @@ export function Page({ width = "content", children, className }: { width?: PageW
  * **As tall as a control whether or not it has an action** (`min-h-control-md`: 36, 44 on phones and
  * touch), so what follows it (a frame's section links) sits at the same height on every section, with
  * or without a button in the header, and no frame needs a wrapper for it.
+ *
+ * **On a phone (below 600 px) the action takes its own row** under the title, from the page's left edge
+ * (`page.css`; `shell.css` takes back the room the first row keeps for the menu button), as the mockups'
+ * `.oaf-page-header__actions` does: beside the title it wrapped one button per row in what the menu button
+ * leaves.
  */
 export function PageHeader({ title, action, children }: { title: ReactNode; action?: ReactNode; children?: ReactNode }) {
   usePageTitle(typeof title === "string" ? title : undefined);
   return (
-    <div className="flex min-h-control-md flex-wrap items-center gap-3">
+    <div data-page-header="" className="flex min-h-control-md flex-wrap items-center gap-3">
       <div className="mr-auto flex min-w-0 flex-wrap items-center gap-3">
         <h1 className="min-w-0 text-2xl font-semibold wrap-anywhere text-fg">{title}</h1>
         {children}
