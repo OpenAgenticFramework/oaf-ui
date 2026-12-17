@@ -920,6 +920,9 @@
     "trust": {
       "root_not_found": "Esa raíz de confianza no está fijada en esta instalación.",
       "root_already_pinned": "Esa raíz ya está fijada."
+    },
+    "engine": {
+      "llm_error": "El proveedor del modelo devolvió un error. Vuelve a intentarlo o revisa la conexión del modelo."
     }
   },
   "ds": {
@@ -1707,10 +1710,12 @@
     "failure": {
       "at_step": "Falló en el paso {name}.",
       "step_failed": "Falló un paso de esta ejecución.",
-      "fix_then_again": "Cambia lo que indica y vuelve a ejecutarla.",
+      "fix_then_again": "Corrige ese paso y vuelve a ejecutarlo.",
       "reason": {
         "agent_not_pinned": "El agente de este paso no está publicado. Publícalo y vuelve a ejecutar."
-      }
+      },
+      "step_code": "Código de error: {code}",
+      "cause_unknown": "La ejecución tuvo un error que aquí aún no tiene descripción."
     }
   },
   "operator": {

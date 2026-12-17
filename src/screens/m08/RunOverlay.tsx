@@ -26,6 +26,7 @@ import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { formatDuration, useRunForCanvas, type CanvasRun } from "../m09/recentRuns";
 import { failureOf, ownWordsOf } from "../m09/runStatus";
+import { causeKey } from "../m09/failureCause";
 import type { Workflow } from "./workflows";
 
 /** The run's words for each node state (`runs.status.*`, decision 9); `null`: the node state's own. */
@@ -81,12 +82,12 @@ export function RunStepMeta({ node }: CanvasNodeContentProps) {
   );
 }
 
-/** The run's failure in its own words, once: the step's cause, else the reason's text when this build has words for it. */
+/** The run's failure in words, once: the failed step's error code in the catalogue's words, else the reason's when this build has words for it. */
 function failureWords(run: Run, canvasRun: CanvasRun, t: ReturnType<typeof useT>, exists: (key: string) => boolean): string | null {
   const failure = failureOf(run, canvasRun.events);
   if (!failure) return null;
   const own = ownWordsOf(failure, canvasRun.events);
-  if (own) return own.text;
+  if (own) return t(causeKey(own.code, exists));
   const key = `errors.${failure.error.code}`;
   return exists(key) ? t(key) : null;
 }

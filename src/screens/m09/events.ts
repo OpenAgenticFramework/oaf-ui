@@ -137,7 +137,8 @@ export const M09_EVENT_TYPES: readonly M09EventType[] = Object.keys(EVENT_LABEL)
  * `run.engine.failed` carrying `{code, message}` put the service's free-text `message` on screen,
  * which is exactly what rule 10 forbids and exactly where a provider's reply can arrive with a
  * credential in it. The types whose text is *meant* to be read — a log line, a progress message and
- * the model a step used — say so here, and nothing else can reach a person by accident.
+ * the model a step used — say so here, and nothing else can reach a person by accident. Why a box
+ * stopped is a code too: the runner's reason is not text for a person.
  */
 const DETAIL_OF: Record<string, { field: string; kind: "code" | "text" }> = {
   "run.log.appended": { field: "line", kind: "text" },
@@ -149,9 +150,9 @@ const DETAIL_OF: Record<string, { field: string; kind: "code" | "text" }> = {
   "run.limit.reached": { field: "limit", kind: "code" },
   "run.run.timed_out": { field: "limit", kind: "code" },
   "run.run.cancelled": { field: "reason", kind: "code" },
-  // OpenAgenticFramework#652: why the sealed box stopped, as the runner reported it.
-  "run.box.exited": { field: "reason", kind: "text" },
-  "run.box.lost": { field: "reason", kind: "text" },
+  // OpenAgenticFramework#652: why the sealed box stopped, as the runner reported it (an exit status reads as one).
+  "run.box.exited": { field: "reason", kind: "code" },
+  "run.box.lost": { field: "reason", kind: "code" },
 };
 
 /** How a box's runner says it stopped with an exit status: `exit_70` (also `exit 70`). */
@@ -171,11 +172,19 @@ export function eventDetail(event: RunEvent): { value: string; kind: "code" | "t
   return { value, kind: detail.kind };
 }
 
-/** An event's detail in words, the same in both timelines: a code through the catalogue when it has words, an exit status as one. */
+/** A code as a code: what a service can send in a code field that is safe to show as it came. */
+const CODE_SHAPE = /^[A-Za-z0-9._-]{1,64}$/;
+
+/**
+ * An event's detail in words, the same in both timelines: a code through the catalogue when it has
+ * words, an exit status as one. A code with no words shows as itself only when it looks like a code;
+ * anything else in a code field (free text a service put there) reads as the generic words.
+ */
 export function detailText(detail: NonNullable<ReturnType<typeof eventDetail>>, t: (key: string, vars?: Record<string, unknown>) => string, exists: (key: string) => boolean): string {
   if (detail.kind === "exit") return t("runs.event.exit_code", { code: detail.value });
-  if (detail.kind === "code" && exists(reasonKey(detail.value))) return t(reasonKey(detail.value));
-  return detail.value;
+  if (detail.kind === "text") return detail.value;
+  if (exists(reasonKey(detail.value))) return t(reasonKey(detail.value));
+  return CODE_SHAPE.test(detail.value) ? detail.value : t("runs.failure.cause_unknown");
 }
 
 /**
