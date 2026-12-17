@@ -181,6 +181,8 @@ describe("design system", () => {
     expect(css).toMatch(/max-width: calc\(var\(--oaf-page-max\) \+ var\(--oaf-page-reserve, 0px\)\);/);
     for (const width of ["form", "list"] as const) expect(css).toContain(`[data-width="${width}"] { --oaf-page-max: var(${PAGE_WIDTH[width]}); }`);
     expect(css).toContain(`--oaf-page-max: var(${PAGE_WIDTH.content});`);
+    // A page inside a page starts at its container's edge (review of #180, N1): only the outer one centres.
+    expect(css).toMatch(/\[data-page\] \[data-page\] \{ margin-inline: 0; \}/);
   });
 
   test("a page's sections are stack-xl apart (stack-lg on a phone) and no screen sets its own gap (LAYOUT.md)", () => {

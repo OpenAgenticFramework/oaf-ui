@@ -90,3 +90,24 @@ test("beside Explain the run keeps its width and is centred in what the panel le
   // From the drawer's edge to the column, and from the column to the panel's edge: the same room.
   expect(Math.abs(m.left - m.right), JSON.stringify(m)).toBeLessThanOrEqual(1);
 });
+
+test("a page inside another page starts at its edge: only the outer page centres", async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem("oaf.shell", "expanded"));
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  await page.goto(`${HARNESS}?screens&path=${encodeURIComponent("/runs")}&theme=light&chat_agent`);
+  await expect(page.locator("#main [data-run-id]").first()).toBeVisible();
+  // No screen nests a page today; a frame that draws a page-sized section inside its own page must not move it.
+  const m = await page.locator("#main > [data-page]").evaluate((outer) => {
+    const inner = document.createElement("div");
+    inner.setAttribute("data-page", "");
+    inner.setAttribute("data-width", "form");
+    inner.textContent = "nested";
+    outer.append(inner);
+    const o = outer.getBoundingClientRect();
+    const i = inner.getBoundingClientRect();
+    inner.remove();
+    return { outerLeft: Math.round(o.left), innerLeft: Math.round(i.left), innerWidth: Math.round(i.width) };
+  });
+  expect(m.innerWidth).toBe(640);
+  expect(m.innerLeft).toBe(m.outerLeft);
+});
