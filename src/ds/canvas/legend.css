@@ -1,0 +1,118 @@
+/*
+ * The diagram legend (`CanvasLegend.tsx`; LAYOUT.md "Canvas: node shapes and legend"): a disclosure button and
+ * an inline panel that opens above it. Tokens only. The edge samples use the diagram's edge colours; a diagram
+ * that draws a mark in another colour sets the `--oaf-legend-edge-*` property on an ancestor (the agent
+ * diagram's passed edge is the accent).
+ */
+.oaf-legend {
+  --oaf-legend-edge-passed: var(--oaf-diagram-edge-color-passed);
+  --oaf-legend-edge-running: var(--oaf-diagram-edge-color-active);
+  --oaf-legend-edge-failed: var(--oaf-diagram-edge-color-failed);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.oaf-legend[data-align="start"] { align-items: flex-start; }
+
+.oaf-legend__toggle {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--oaf-size-control-sm);
+  padding-inline: var(--oaf-space-inline-md);
+  border: var(--oaf-border-width) solid var(--oaf-color-border-strong);
+  border-radius: var(--oaf-radius-md);
+  background: var(--oaf-color-bg-surface);
+  color: var(--oaf-color-fg);
+  font-size: var(--oaf-text-caption-size);
+  line-height: var(--oaf-text-caption-line);
+  font-weight: var(--oaf-font-weight-medium);
+  cursor: pointer;
+}
+.oaf-legend__toggle:hover { background: var(--oaf-color-bg-hover); }
+.oaf-legend__toggle[aria-expanded="true"] { background: var(--oaf-color-bg-selected); }
+.oaf-legend__toggle:focus-visible {
+  outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus);
+  outline-offset: var(--oaf-focus-ring-offset);
+}
+
+/*
+ * Beside the button, lined up with its end (or start): below it (`down`, the canvas's top corner), above it
+ * (`up`, a bottom tools island) or in the flow (`inline`, a list). It comes after the button in the DOM; the
+ * position alone puts it above. It scrolls on its own if the diagram is short.
+ */
+.oaf-legend__panel {
+  position: absolute;
+  inset-block-start: calc(100% + var(--oaf-space-stack-xs));
+  inset-inline-end: 0;
+  z-index: var(--oaf-z-raised);
+  display: grid;
+  gap: var(--oaf-space-stack-sm);
+  width: max-content;
+  max-width: min(20rem, calc(100vw - 2 * var(--oaf-space-inline-lg)));
+  max-height: 60vh;
+  overflow: auto;
+  padding: var(--oaf-space-inset-sm) var(--oaf-space-inset-md);
+  border: var(--oaf-border-width) solid var(--oaf-color-border);
+  border-radius: var(--oaf-radius-md);
+  background: var(--oaf-color-bg-surface);
+  box-shadow: var(--oaf-shadow-popover);
+  color: var(--oaf-color-fg);
+  font-size: var(--oaf-text-caption-size);
+  line-height: var(--oaf-text-caption-line);
+}
+.oaf-legend__panel[hidden] { display: none; }
+.oaf-legend[data-placement="up"] .oaf-legend__panel { inset-block: auto calc(100% + var(--oaf-space-stack-xs)); }
+.oaf-legend[data-placement="inline"] .oaf-legend__panel {
+  position: static;
+  margin-block-start: var(--oaf-space-stack-xs);
+  max-width: 100%;
+  max-height: none;
+  box-shadow: none;
+}
+.oaf-legend[data-align="start"] .oaf-legend__panel { inset-inline: 0 auto; }
+.oaf-legend__panel:focus-visible {
+  outline: var(--oaf-focus-ring-width) solid var(--oaf-color-focus);
+  outline-offset: var(--oaf-focus-ring-offset);
+}
+.oaf-legend__title { margin: 0; font-weight: var(--oaf-font-weight-semibold); }
+.oaf-legend__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--oaf-space-stack-xs);
+}
+.oaf-legend__list > li {
+  display: flex;
+  align-items: center;
+  gap: var(--oaf-space-inline-sm);
+}
+.oaf-legend__list + .oaf-legend__list {
+  padding-block-start: var(--oaf-space-stack-sm);
+  border-block-start: var(--oaf-border-width) solid var(--oaf-color-border);
+}
+
+.oaf-legend__edge { flex: none; }
+.oaf-legend__edge line { stroke-width: 2.5px; }
+.oaf-legend__edge[data-look="passed"] { color: var(--oaf-legend-edge-passed); }
+.oaf-legend__edge[data-look="running"] { color: var(--oaf-legend-edge-running); }
+.oaf-legend__edge[data-look="failed"] { color: var(--oaf-legend-edge-failed); }
+.oaf-legend__edge line { stroke: currentColor; }
+.oaf-legend__edge path { fill: currentColor; }
+
+/*
+ * On the canvas: the React Flow panel at the top right, opening downward, so it never meets the zoom controls
+ * or a page's tools island at the bottom, nor the attribution.
+ */
+.oaf-canvas .react-flow__panel.oaf-legend-dock { margin: var(--oaf-space-stack-sm); }
+
+/* A phone: the panel takes the diagram's full width, still opening downward. */
+@media (max-width: 599px) {
+  /* Open, the dock spans the bottom edge; only its button and panel take the pointer (the zoom controls stay reachable). */
+  .oaf-canvas .react-flow__panel.oaf-legend-dock:has(.oaf-legend[data-open]) { inset-inline-start: 0; pointer-events: none; }
+  .oaf-canvas .oaf-legend-dock .oaf-legend[data-open] { position: static; }
+  .oaf-canvas .oaf-legend-dock .oaf-legend__toggle,
+  .oaf-canvas .oaf-legend-dock .oaf-legend__panel { pointer-events: auto; }
+  .oaf-canvas .oaf-legend-dock .oaf-legend__panel { inset-inline: 0; width: auto; max-width: none; }
+}

@@ -1968,6 +1968,29 @@
     "problem_count_other": "{count} problemas",
     "node_label": "Paso {name}, {kind}",
     "edge_label": "{from} ({from_port}) a {to} ({to_port})",
+    "shape": {
+      "start": "Inicio",
+      "agent": "Agente",
+      "tool": "Herramienta o conexión",
+      "decision": "Decisión",
+      "control": "Control del flujo",
+      "data": "Datos",
+      "human": "Persona",
+      "end": "Fin",
+      "step": "Otro paso"
+    },
+    "legend": {
+      "button": "Leyenda",
+      "title": "Qué muestra el diagrama",
+      "shapes": "Formas",
+      "states": "Estados de la ejecución",
+      "edges": "Conexiones",
+      "edge": {
+        "passed": "Recorrida",
+        "running": "En curso",
+        "failed": "Falló aquí"
+      }
+    },
     "group": {
       "trigger": "Disparadores",
       "agent": "Agentes",

@@ -29,6 +29,19 @@
       "capabilities_empty": "No tools, knowledge or sub-agents yet.",
       "details_back": "Back to the conversation",
       "details_title": "About this part",
+      "run": {
+        "working": "Working",
+        "needs_you": "Needs you",
+        "stopped": "Stopped",
+        "not_used": "Not used",
+        "with_time": "{state} · {time}",
+        "under_second": "under 1 s",
+        "seconds": "{count} s",
+        "minutes": "{count} min",
+        "minutes_seconds": "{m} min {s} s",
+        "hours": "{count} h",
+        "hours_minutes": "{h} h {m} min"
+      },
       "node": {
         "conversation": "Conversation",
         "conversation_kind": "Chat · anyone allowed to use it",
@@ -194,6 +207,19 @@
       "capabilities_empty": "Aún sin herramientas, conocimiento ni subagentes.",
       "details_back": "Volver a la conversación",
       "details_title": "Sobre esta parte",
+      "run": {
+        "working": "Trabajando",
+        "needs_you": "Te necesita",
+        "stopped": "Detenido",
+        "not_used": "Sin usar",
+        "with_time": "{state} · {time}",
+        "under_second": "menos de 1 s",
+        "seconds": "{count} s",
+        "minutes": "{count} min",
+        "minutes_seconds": "{m} min {s} s",
+        "hours": "{count} h",
+        "hours_minutes": "{h} h {m} min"
+      },
       "node": {
         "conversation": "Conversación",
         "conversation_kind": "Chat · cualquiera con permiso para usarlo",

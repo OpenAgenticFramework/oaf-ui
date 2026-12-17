@@ -16,8 +16,10 @@ import {
   Controls,
   Handle,
   MarkerType,
+  Panel,
   Position,
   ReactFlow,
+  useUpdateNodeInternals,
   type Connection,
   type Edge,
   type EdgeChange,
@@ -27,7 +29,21 @@ import {
   type XYPosition,
 } from "@xyflow/react";
 import { TriangleAlert } from "lucide-react";
-import { createContext, createElement, memo, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import {
+  createContext,
+  createElement,
+  memo,
+  useCallback,
+  useContext,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type RefObject,
+} from "react";
 import { useT, type Translate } from "../../i18n";
 import { cn } from "../cn";
 import { StatusBadge } from "../patterns/StatusBadge";
@@ -41,6 +57,9 @@ import type { GraphProblem, WorkflowNode } from "./graph";
 import { NodeKindIcon } from "./nodeIcon";
 import type { NodeKind } from "./nodeKinds";
 import type { RunNodeState } from "../patterns/StatusBadge";
+import { CanvasLegend, type LegendEdge } from "./CanvasLegend";
+import { NodeShape } from "./NodeShape";
+import { SHAPE_PADDING, edgeInsetAt, roleOf, type NodeRole } from "./shapes";
 
 type FlowNodeData = CanvasNodeContentProps & { inputs: string[]; outputs: string[] } & Record<string, unknown>;
 type FlowNode = Node<FlowNodeData, "oaf">;
@@ -86,13 +105,48 @@ export function DefaultNodeContent({ node, kind, state, unused }: CanvasNodeCont
   );
 }
 
-function PortHandles({ ports, type }: { ports: string[]; type: "target" | "source" }) {
+/**
+ * The node's size in layout pixels (zoom does not change it), for where its ports sit on its outline.
+ * `measured` is false while the box has no layout (not drawn yet, or a test DOM without layout), when the
+ * size is the fallback.
+ */
+function useBoxSize(ref: RefObject<HTMLElement | null>, fallback: { width: number; height: number }) {
+  const [size, setSize] = useState({ ...fallback, measured: false });
+  const { width: fallbackWidth, height: fallbackHeight } = fallback;
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      const measured = el.clientWidth > 0 && el.clientHeight > 0;
+      const next = measured ? { width: el.clientWidth, height: el.clientHeight, measured } : { width: fallbackWidth, height: fallbackHeight, measured };
+      setSize((old) => (old.width === next.width && old.height === next.height && old.measured === next.measured ? old : next));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref, fallbackWidth, fallbackHeight]);
+  return size;
+}
+
+/** The gap between a port's handle and its label, inside the outline. */
+const PORT_LABEL_GAP = 8;
+
+/**
+ * The ports of one side, spread evenly down it. Each handle sits on the outline at its height (a slanted or
+ * pointed side comes in, `edgeInsetAt`) and its label clears the line by `PORT_LABEL_GAP`.
+ */
+function PortHandles({ ports, type, role, size }: { ports: string[]; type: "target" | "source"; role: NodeRole; size: { width: number; height: number } }) {
   const t = useT();
   const labelled = ports.length > 1 || ports.some((p) => p !== "main");
+  const side = type === "target" ? "left" : "right";
   return (
     <>
       {ports.map((port, i) => {
-        const top = `${((i + 1) * 100) / (ports.length + 1)}%`;
+        const share = (i + 1) / (ports.length + 1);
+        const top = `${share * 100}%`;
+        const inset = edgeInsetAt(role, size.width, size.height, share * size.height, side);
         const name = portText(t, port);
         return (
           <div key={port}>
@@ -100,7 +154,7 @@ function PortHandles({ ports, type }: { ports: string[]; type: "target" | "sourc
               type={type}
               id={port}
               position={type === "target" ? Position.Left : Position.Right}
-              style={{ top }}
+              style={{ top, [side]: inset }}
               className="oaf-canvas-handle"
               // A pointer affordance only: the outline is where ports are reached by keyboard and by ear.
               aria-hidden
@@ -109,8 +163,9 @@ function PortHandles({ ports, type }: { ports: string[]; type: "target" | "sourc
             {labelled && (
               <span
                 aria-hidden
-                className={cn("pointer-events-none absolute -translate-y-1/2 text-caption leading-none text-fg-muted", type === "target" ? "left-2" : "right-2")}
-                style={{ top }}
+                data-port-label={port}
+                className="pointer-events-none absolute -translate-y-1/2 text-caption leading-none text-fg-muted"
+                style={{ top, [side]: inset + PORT_LABEL_GAP }}
               >
                 {name}
               </span>
@@ -123,29 +178,17 @@ function PortHandles({ ports, type }: { ports: string[]; type: "target" | "sourc
 }
 
 /**
- * A run's node frame takes its state's colour (6.8: waiting grey, running orange, done green, failed
- * red, skipped dimmed with its border kept, waiting for a person blue). The colour is never the only
- * sign: the state's badge, with its icon and label, is inside every node in run mode.
+ * The node frame draws its outline in its role's shape (`NodeShape`; canvas design note, section 1). A
+ * run's state colours it (6.8: waiting grey, running orange, done green, failed red, skipped dimmed with
+ * its outline kept, waiting for a person blue); a running step is also ringed and the ring pulses
+ * (motion-safe only), so a live run reads at a glance which step is moving (OpenAgenticFramework#652).
+ * Only the ring: pulsing the whole node faded its words to half and it read as disabled (oaf-ui#142,
+ * A11). A step that starts nothing as things stand (`CanvasProps.unused`; mockup
+ * `[data-status="unused"]`) has a dashed outline in the quiet border on the page colour, its name muted,
+ * and its meta says why in words. Neither the colour nor the shape is ever the only sign: the state's
+ * badge, with its icon and label, is inside every node in run mode, and the kind is written in words.
  */
-const FRAME_STATE: Record<RunNodeState, string> = {
-  waiting: "border-status-waiting",
-  // A running node is also ringed, and the ring pulses (motion-safe only, `RunningHalo`), so a live run
-  // reads at a glance which step is moving (OpenAgenticFramework#652). Only the ring: pulsing the whole
-  // node faded its words to half and it read as disabled (oaf-ui#142, A11).
-  running: "border-status-running",
-  done: "border-status-done",
-  failed: "border-status-failed",
-  skipped: "border-status-skipped bg-status-skipped-bg",
-  waiting_for_person: "border-status-waiting_for_person",
-};
-
-/**
- * A step that starts nothing as things stand (`CanvasProps.unused`; mockup `[data-status="unused"]`): a
- * dashed frame in the quiet border on the page colour, its name muted. Its meta says why in words.
- */
-const FRAME_UNUSED = "border-dashed border-border bg-page";
-
-const FrameNode = memo(function FrameNode({ data, selected }: NodeProps<FlowNode>) {
+const FrameNode = memo(function FrameNode({ id, data, selected }: NodeProps<FlowNode>) {
   const t = useT();
   // The caller's component comes from context, so its identity is stable across renders.
   const contentComponent = useContext(ContentContext) ?? DefaultNodeContent;
@@ -154,24 +197,35 @@ const FrameNode = memo(function FrameNode({ data, selected }: NodeProps<FlowNode
   const { inputs, outputs, ...content } = data;
   const rows = Math.max(inputs.length, outputs.length, 1);
   const unused = content.unused && !content.state;
+  const role = roleOf(content.kind);
+  const pad = SHAPE_PADDING[role];
+  const minHeight = Math.max(96, rows * 22 + 24);
+  const box = useRef<HTMLDivElement>(null);
+  const size = useBoxSize(box, { width: 224, height: minHeight });
+  // The handles moved with the outline: React Flow reads their places again, so the edges meet them. Only
+  // when a real, laid-out size changed from the last one: React Flow measures a new node itself, and
+  // without layout (a test DOM) there is nothing to re-read (its reading needs the browser's geometry).
+  const updateInternals = useUpdateNodeInternals();
+  const placed = useRef<string | null>(null);
+  useEffect(() => {
+    if (!size.measured) return;
+    const key = `${role}:${size.width}x${size.height}`;
+    if (placed.current !== null && placed.current !== key) updateInternals(id);
+    placed.current = key;
+  }, [updateInternals, id, size.width, size.height, size.measured, role]);
+  // px-4 is 16 px; the labelled ports' own room (pl-10, pr-14) is inside the content.
   return (
     <div
+      ref={box}
       data-problems={content.problems.length || undefined}
       data-state={content.state}
       data-status={unused ? "unused" : undefined}
       data-node={content.node.id}
-      className={cn(
-        "relative w-56 rounded-lg border-2 bg-surface px-4 py-3 text-sm shadow-sm",
-        appear && "oaf-canvas-appear",
-        content.problems.length ? "border-danger" : content.state ? FRAME_STATE[content.state] : unused ? FRAME_UNUSED : "border-border-strong",
-        selected && "ring-2 ring-accent ring-offset-2 ring-offset-canvas",
-      )}
-      style={{ minHeight: `${Math.max(96, rows * 22 + 24)}px` }}
+      className={cn("relative isolate w-56 py-3 text-sm", appear && "oaf-canvas-appear")}
+      style={{ minHeight: `${minHeight}px`, paddingInlineStart: 16 + pad.start, paddingInlineEnd: 16 + pad.end }}
     >
-      {content.state === "running" && !content.problems.length && (
-        <span aria-hidden data-testid="running-halo" className="pointer-events-none absolute -inset-0.5 rounded-[inherit] ring-4 ring-status-running/30 motion-safe:animate-pulse" />
-      )}
-      <PortHandles ports={inputs} type="target" />
+      <NodeShape role={role} state={content.state} problem={content.problems.length > 0} unused={unused} selected={selected} size={size} />
+      <PortHandles ports={inputs} type="target" role={role} size={size} />
       <div className={cn(inputs.some((p) => p !== "main") && "pl-10", outputs.some((p) => p !== "main") && "pr-14")}>
         {createElement(contentComponent, content)}
         {metaComponent && (
@@ -186,7 +240,7 @@ const FrameNode = memo(function FrameNode({ data, selected }: NodeProps<FlowNode
           </span>
         )}
       </div>
-      <PortHandles ports={outputs} type="source" />
+      <PortHandles ports={outputs} type="source" role={role} size={size} />
     </div>
   );
 });
@@ -277,6 +331,8 @@ function toFlowNodes(
       position: inputs.position,
       measured: inputs.measured,
       selected: inputs.selected,
+      // The focus ring is the shape's (`NodeShape`), not the wrapper's rectangle (canvas.css).
+      className: "oaf-shape-focus",
       ariaLabel: t("canvas.node_label", { name: node.id, kind: kind ? t(kind.label_key) : node.kind.slug }),
       data: { node, kind, problems: inputs.problems, state: inputs.state, mode: inputs.mode, unused: inputs.unused, inputs: ports.inputs, outputs: ports.outputs },
     };
@@ -407,6 +463,20 @@ export function Canvas({ ref, ...props }: CanvasProps) {
   );
   const edgeTypes = useMemo(() => (edgeComponent ? { caller: edgeComponent } : undefined), [edgeComponent]);
 
+  // What the legend lists: the roles drawn and, in a run, the states and edge marks drawn.
+  const showLegend = props.legend ?? true;
+  const legendRoles = useMemo(() => new Set<NodeRole>(nodes.map((n) => roleOf(n.data.kind))), [nodes]);
+  const legendStates = useMemo(() => (mode === "run" && states ? new Set(nodes.map((n) => states[n.id]).filter((s): s is RunNodeState => s !== undefined)) : undefined), [mode, states, nodes]);
+  const legendEdges = useMemo(() => {
+    if (mode !== "run" || !states) return undefined;
+    const looks = new Set<LegendEdge>();
+    for (const e of graph.edges) {
+      const look = edgeLook(states, e.from_node, e.to_node);
+      if (look !== "idle") looks.add(look);
+    }
+    return looks;
+  }, [mode, states, graph]);
+
   const onNodesChange = useCallback(
     (changes: NodeChange<FlowNode>[]) => {
       const sizes: Record<string, { width: number; height: number }> = {};
@@ -529,6 +599,11 @@ export function Canvas({ ref, ...props }: CanvasProps) {
             >
               <Background gap={24} size={1} />
               <Controls showInteractive={false} fitViewOptions={props.readableZoom ? FIT_VIEW_READABLE : FIT_VIEW} />
+              {showLegend && graph.nodes.length > 0 && (
+                <Panel position="top-right" className="oaf-legend-dock">
+                  <CanvasLegend roles={legendRoles} states={legendStates} edges={legendEdges} placement="down" />
+                </Panel>
+              )}
             </ReactFlow>
           </MetaContext.Provider>
         </ContentContext.Provider>

@@ -1,0 +1,91 @@
+/*
+ * Node shapes (`NodeShape.tsx`; LAYOUT.md "Canvas: node shapes and legend"). The outline is an SVG behind the
+ * node's content: the host is `position: relative` and isolates its stacking, the SVG sits at z-index -1, so
+ * it paints above the host's (transparent) background and below its words. Stroke colours are the ones
+ * `check:contrast` holds to 3:1 on the canvas (`border-strong`, `danger`, the run status icons, `focus`).
+ */
+.oaf-shape,
+.oaf-shape__svg {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  z-index: -1;
+  overflow: visible;
+  pointer-events: none;
+}
+.oaf-shape {
+  --_fill: var(--oaf-color-bg-surface);
+  color: var(--oaf-color-border-strong);
+}
+.oaf-shape path {
+  vector-effect: non-scaling-stroke;
+}
+.oaf-shape__outline {
+  fill: var(--_fill);
+  stroke: currentColor;
+  stroke-linejoin: round;
+  transition: fill var(--oaf-motion-duration-fast) var(--oaf-motion-ease-out);
+}
+.oaf-shape__detail {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--oaf-border-width);
+}
+.oaf-shape__ring {
+  fill: none;
+  stroke: var(--oaf-color-accent);
+  stroke-width: var(--oaf-focus-ring-width);
+  stroke-linejoin: round;
+}
+.oaf-shape__focus {
+  fill: none;
+  stroke: var(--oaf-color-focus);
+  stroke-width: var(--oaf-focus-ring-width);
+  stroke-linejoin: round;
+  visibility: hidden;
+}
+/* Focus follows the shape: the host, or the control in it that stands for it, has keyboard focus. */
+.oaf-shape-focus:focus-visible > .oaf-shape .oaf-shape__focus,
+.oaf-shape-focus:focus-visible > * > .oaf-shape .oaf-shape__focus,
+.oaf-shape-focus:has(.oaf-shape-focus-target:focus-visible) > .oaf-shape .oaf-shape__focus {
+  visibility: visible;
+}
+
+.oaf-shape[data-tone="problem"] { color: var(--oaf-color-danger); }
+.oaf-shape[data-tone="unused"] { --_fill: var(--oaf-color-bg-page); color: var(--oaf-color-border); }
+.oaf-shape[data-tone="unused"] .oaf-shape__outline { stroke-dasharray: 6 4; }
+.oaf-shape[data-tone="waiting"] { color: var(--oaf-run-status-queued-icon); }
+.oaf-shape[data-tone="running"] { color: var(--oaf-run-status-running-icon); }
+.oaf-shape[data-tone="done"] { color: var(--oaf-run-status-succeeded-icon); }
+.oaf-shape[data-tone="failed"] { color: var(--oaf-run-status-failed-icon); }
+.oaf-shape[data-tone="skipped"] { --_fill: var(--oaf-run-status-skipped-bg); color: var(--oaf-run-status-skipped-icon); }
+.oaf-shape[data-tone="waiting_for_person"] { color: var(--oaf-run-status-waiting-icon); }
+
+/* The running halo: the same shape, wider and faint, pulsing (motion-safe only, from its class). */
+.oaf-shape__halo path {
+  fill: none;
+  stroke: var(--oaf-run-status-running-icon);
+  stroke-opacity: 0.3;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* The 16 px glyph beside an icon (outline view, list view, legend): the role's outline in the muted ink. */
+.oaf-shape-glyph {
+  flex: none;
+  color: var(--oaf-color-fg-muted);
+}
+.oaf-shape-glyph path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5px;
+  stroke-linejoin: round;
+}
+.oaf-shape-glyph .oaf-shape-glyph__detail {
+  stroke-width: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oaf-shape__outline { transition: none; }
+}

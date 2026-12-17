@@ -8,11 +8,14 @@
  * - `RunTraceStore` carries the latest draft run (its run and events) from Chat to the diagram without
  *   re-rendering the page between them: the page holds the store, Chat writes it, and only the diagram
  *   reads it (`useRunTrace`), so an event redraws the lines, not the whole profile.
- * - `runHighlight` reads the steps (`traceOf`, the run page's own reading) onto the diagram's edges:
+ * - `runHighlight` reads the steps (`traceOf`, the run page's own reading) onto the diagram's edges and nodes:
  *   the entry the message came in by (Conversation) is taken; each tool the agent called is an edge from
  *   the agent, "live" while the call is open, "run" once done, "failed" if it failed; while nothing else is
  *   open the agent itself is working (the edge in is live); a run that is done reaches the outputs; a run
- *   that failed outside a tool turns the edge into the agent red. Pure, so it is tested without a browser.
+ *   that failed outside a tool turns the edge into the agent red. Each node it used gets its state and timing
+ *   (`nodes`): a tool its latest call's state and all its calls' time (from the events' times), the agent
+ *   the run's own state and time, the way in and, once the run succeeded, the outputs done. Pure, so it is
+ *   tested without a browser.
  * - **Every run is seen live for a moment** (oaf-ui#141, real-login pass A9). A short chat run (a few
  *   seconds) could go from queued to done between two reads, so the diagram never marked a live edge. The
  *   store shows a new run as working for at least `MIN_LIVE_MS` from the first time it hears of it: a run
@@ -21,6 +24,7 @@
  *   conversation memory) and the input form's. The latest one is the diagram's.
  */
 import { useSyncExternalStore } from "react";
+import type { RunNodeState } from "../../ds/patterns/StatusBadge";
 import { isRunOver, type Run, type RunEvent } from "../../api/runs";
 import { traceOf } from "../m09/trace";
 import type { AgentDiagramData } from "./agentDiagramModel";
@@ -28,6 +32,21 @@ import type { AgentDiagramData } from "./agentDiagramModel";
 export interface LiveTrace {
   run: Run;
   events: readonly RunEvent[];
+  /**
+   * This browser's clock minus the service's, as the store measured it (`createRunTraceStore`): add it to a
+   * time the service wrote to read it on this clock. Unknown is 0.
+   */
+  clockOffsetMs?: number;
+}
+
+/** The newest event time in a read, on the service's clock. */
+function newestEvent(events: readonly RunEvent[]): number | null {
+  let newest: number | null = null;
+  for (const e of events) {
+    const at = Date.parse(e.time);
+    if (Number.isFinite(at) && (newest === null || at > newest)) newest = at;
+  }
+  return newest;
 }
 
 export interface RunTraceStore {
@@ -45,6 +64,13 @@ export function createRunTraceStore(minLiveMs = MIN_LIVE_MS): RunTraceStore {
   /** What the diagram is shown: `latest`, or a run that ended too soon still held as working. */
   let shown: LiveTrace | null = null;
   let seen: { runId: string; at: number } | null = null;
+  /**
+   * The clock offset for the run on show. An event that arrives new is about "now" on the service's clock,
+   * so the time it arrived here minus its own time is the offset plus the delay of the read; the smallest
+   * such reading is the best one. The first read is history (its newest event may be minutes old) and
+   * measures nothing.
+   */
+  let clock: { runId: string; newest: number | null; offset: number | null } | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   const listeners = new Set<() => void>();
   const publish = (next: LiveTrace | null) => {
@@ -60,7 +86,7 @@ export function createRunTraceStore(minLiveMs = MIN_LIVE_MS): RunTraceStore {
     const left = seen.at + minLiveMs - Date.now();
     if (left <= 0) return publish(trace);
     // Over before it was seen working long enough: working (its steps as they are) until the time is up.
-    if (shown === null || shown.run.id !== trace.run.id || isRunOver(shown.run)) publish({ run: { ...trace.run, status: "running" }, events: trace.events });
+    if (shown === null || shown.run.id !== trace.run.id || isRunOver(shown.run)) publish({ ...trace, run: { ...trace.run, status: "running" } });
     timer = setTimeout(show, left);
   };
   return {
@@ -68,6 +94,15 @@ export function createRunTraceStore(minLiveMs = MIN_LIVE_MS): RunTraceStore {
     set(next) {
       // The same read again (a re-render hears it twice) is not a change.
       if (next === latest || (next !== null && latest !== null && next.run === latest.run && next.events === latest.events)) return;
+      if (next !== null) {
+        const newest = newestEvent(next.events);
+        if (clock?.runId !== next.run.id) clock = { runId: next.run.id, newest, offset: null };
+        else if (newest !== null && (clock.newest === null || newest > clock.newest)) {
+          const reading = Date.now() - newest;
+          clock = { runId: clock.runId, newest, offset: clock.offset === null ? reading : Math.min(clock.offset, reading) };
+        }
+        if (clock.offset !== null) next = { ...next, clockOffsetMs: clock.offset };
+      }
       latest = next;
       if (next !== null && seen?.runId !== next.run.id) seen = { runId: next.run.id, at: Date.now() };
       show();
@@ -90,6 +125,20 @@ export function useRunTrace(store: RunTraceStore | undefined): LiveTrace | null 
 /** How a run took an edge: taken and over, on it now, or failed on it. */
 export type EdgeRun = "run" | "live" | "failed";
 
+/**
+ * What a run did in one node, said inside it as a badge with its timing (canvas design note, section 3):
+ * "Done · 16 s", "Working · 12 s" ticking from `since`.
+ */
+export interface NodeRun {
+  state: RunNodeState;
+  /** How long it took, when known and over; `null` while it works or when the events do not say. */
+  ms: number | null;
+  /** While it works: when it started (epoch ms), so the badge can tick each second. */
+  since?: number;
+  /** It never finished because the run ended under it (a tool call), or the run was stopped (the agent). */
+  stopped?: true;
+}
+
 export interface RunHighlight {
   /** By the diagram's edge key, `${from}>${to}`. */
   edges: Record<string, EdgeRun>;
@@ -97,9 +146,84 @@ export interface RunHighlight {
   live: string | null;
   /** The node the run failed in, if it failed. */
   failed: string | null;
+  /** By node id: what the run did there, where the events say so. */
+  nodes: Record<string, NodeRun>;
+  /**
+   * Once the run is over, the nodes it provably did not use, which read "Not used": a tool it never called,
+   * an input other than the one it came in by, the outputs of a run that did not succeed. A node the events
+   * cannot speak for (knowledge without a knowledge call, a sub-agent, the allowed hosts) is never here: it
+   * stays unmarked rather than claimed unused.
+   */
+  unused: string[];
+  over: boolean;
 }
 
 export const edgeKey = (from: string, to: string) => `${from}>${to}`;
+
+const time = (iso: string | null | undefined): number | null => {
+  const at = iso ? Date.parse(iso) : NaN;
+  return Number.isFinite(at) ? at : null;
+};
+
+/** The tool ids of a knowledge search (M06 knowledge: `knowledge.search`). */
+const KNOWLEDGE_TOOL = /^knowledge\./;
+
+/**
+ * Each child run from the events, by its id: when it started and was resolved, and the sub-agent it ran
+ * when the event names it (`child_agent_id`; today's events carry only `child_run_id`).
+ */
+function childRuns(events: readonly RunEvent[]): Map<string, { agentId: string | null; started: number | null; resolved: number | null }> {
+  const out = new Map<string, { agentId: string | null; started: number | null; resolved: number | null }>();
+  for (const event of events) {
+    if (event.type !== "run.child.started" && event.type !== "run.child.resolved") continue;
+    const p = event.payload as Record<string, unknown>;
+    const id = typeof p.child_run_id === "string" && p.child_run_id !== "" ? p.child_run_id : null;
+    if (id === null) continue;
+    const row = out.get(id) ?? { agentId: null, started: null, resolved: null };
+    if (typeof p.child_agent_id === "string" && p.child_agent_id !== "") row.agentId = p.child_agent_id;
+    if (event.type === "run.child.started") row.started = time(event.time);
+    else row.resolved = time(event.time);
+    out.set(id, row);
+  }
+  return out;
+}
+
+/**
+ * Each tool's calls from the events, by tool id: their summed time (finished calls) and the start of the one
+ * still open. A completion closes the open call with its `ledger_key`, else the last open call of its tool,
+ * as `traceOf` pairs them.
+ */
+function toolTimes(events: readonly RunEvent[]): Map<string, { ms: number | null; openSince: number | null }> {
+  const open = new Map<string, { key: string | null; at: number | null }[]>();
+  const out = new Map<string, { ms: number | null; openSince: number | null }>();
+  for (const event of events) {
+    if (event.type !== "run.tool_call.started" && event.type !== "run.tool_call.completed") continue;
+    const p = event.payload as Record<string, unknown>;
+    const toolId = typeof p.tool_id === "string" && p.tool_id !== "" ? p.tool_id : null;
+    if (toolId === null) continue;
+    const key = typeof p.ledger_key === "string" && p.ledger_key !== "" ? p.ledger_key : null;
+    const at = time(event.time);
+    const calls = open.get(toolId) ?? [];
+    open.set(toolId, calls);
+    const row = out.get(toolId) ?? { ms: null, openSince: null };
+    out.set(toolId, row);
+    if (event.type === "run.tool_call.started") {
+      calls.push({ key, at });
+    } else {
+      let i = -1;
+      for (let j = calls.length - 1; j >= 0; j--) {
+        if (key === null || calls[j].key === null || calls[j].key === key) {
+          i = j;
+          break;
+        }
+      }
+      const call = i >= 0 ? calls.splice(i, 1)[0] : null;
+      if (call?.at != null && at !== null) row.ms = (row.ms ?? 0) + Math.max(0, at - call.at);
+    }
+    row.openSince = calls.length > 0 ? calls[calls.length - 1].at : null;
+  }
+  return out;
+}
 
 export function runHighlight(data: AgentDiagramData, trace: LiveTrace | null): RunHighlight | null {
   if (!trace) return null;
@@ -109,38 +233,107 @@ export function runHighlight(data: AgentDiagramData, trace: LiveTrace | null): R
   const entry = data.inputs.find((n) => n.id === "in-conversation")?.id ?? data.inputs[0]?.id ?? null;
   const into = entry === null ? null : edgeKey(entry, "agent");
   const edges: Record<string, EdgeRun> = {};
+  const nodes: Record<string, NodeRun> = {};
   if (into) edges[into] = "run";
-  const tools = new Set(data.capabilities.map((n) => n.id));
+  if (entry) nodes[entry] = { state: "done", ms: null };
+  const caps = new Set(data.capabilities.map((n) => n.id));
+  // A tool call is its tool's node; a knowledge search, the Knowledge node when the tool has none of its own.
+  const nodeOfTool = (toolId: string): string | null => {
+    if (caps.has(`cap-tool-${toolId}`)) return `cap-tool-${toolId}`;
+    if (KNOWLEDGE_TOOL.test(toolId) && caps.has("cap-knowledge")) return "cap-knowledge";
+    return null;
+  };
+  const children = data.capabilities.filter((n) => n.id.startsWith("cap-child-")).map((n) => n.id);
+  const childInfo = childRuns(events);
+  // A child run is its sub-agent's node when the event names the agent, or when there is only one.
+  const nodeOfChild = (childRunId: string): string | null => {
+    const agentId = childInfo.get(childRunId)?.agentId;
+    if (agentId && caps.has(`cap-child-${agentId}`)) return `cap-child-${agentId}`;
+    return children.length === 1 ? children[0] : null;
+  };
+  const times = toolTimes(events);
+  // Client-clock times: the service's plus the measured offset.
+  const offset = trace.clockOffsetMs ?? 0;
+  const local = (at: number | null) => (at === null ? null : at + offset);
   let live: string | null = null;
   let failed: string | null = null;
+  let asking = false;
   for (const step of traceOf(events)) {
+    if (step.kind === "approval" && step.status === "open") asking = true;
+    if (step.kind === "child") {
+      const node = nodeOfChild(step.childRunId);
+      if (node === null) continue;
+      const info = childInfo.get(step.childRunId);
+      const open = step.outcome === null;
+      const ms = info?.started != null && info.resolved != null ? Math.max(0, info.resolved - info.started) : null;
+      if (open && !over) {
+        edges[edgeKey("agent", node)] = "live";
+        nodes[node] = { state: "running", ms: null, ...(info?.started != null ? { since: local(info.started)! } : {}) };
+      } else if (open || step.outcome === "cancelled") {
+        edges[edgeKey("agent", node)] = "run";
+        nodes[node] = { state: "skipped", ms, stopped: true };
+      } else if (step.outcome === "succeeded") {
+        edges[edgeKey("agent", node)] = "run";
+        nodes[node] = { state: "done", ms };
+      } else {
+        edges[edgeKey("agent", node)] = "failed";
+        nodes[node] = { state: "failed", ms };
+      }
+      continue;
+    }
     if (step.kind !== "tool") continue;
-    const node = `cap-tool-${step.toolId}`;
-    if (!tools.has(node)) continue;
+    const node = nodeOfTool(step.toolId);
+    if (node === null) continue;
     const state: EdgeRun = step.state === "running" && !over ? "live" : step.state === "failed" ? "failed" : "run";
     edges[edgeKey("agent", node)] = state;
     if (state === "live") live = node;
     // A later call of the same tool that went well clears an earlier failure of it.
     if (state === "failed") failed = node;
     else if (failed === node) failed = null;
+    // The node says how its latest call went, and how long all its calls took.
+    const took = times.get(step.toolId);
+    if (state === "live") nodes[node] = { state: "running", ms: null, ...(took?.openSince != null ? { since: local(took.openSince)! } : {}) };
+    else if (step.state === "running" || step.state === "stopped") nodes[node] = { state: "skipped", ms: took?.ms ?? null, stopped: true };
+    else nodes[node] = { state: step.state === "failed" ? "failed" : "done", ms: took?.ms ?? null };
   }
+  const started = time(run.started_at);
+  const ended = time(run.ended_at);
   if (!over) {
+    // Waiting is a person's turn, even before the approval's own event arrives.
+    const waiting = asking || run.status === "waiting";
+    nodes.agent = { state: waiting ? "waiting_for_person" : "running", ms: null, ...(started !== null ? { since: local(started)! } : {}) };
     if (live === null) {
       live = "agent";
       if (into) edges[into] = "live";
     }
-    return { edges, live, failed: null };
+    return { edges, live, failed: null, nodes, unused: [], over };
   }
+  // Over: what it provably did not use. Tools it never called, the inputs it did not come in by; the outputs
+  // join below unless it succeeded.
+  const unused = [
+    ...data.inputs.filter((n) => n.id !== entry).map((n) => n.id),
+    ...data.capabilities.filter((n) => n.id.startsWith("cap-tool-") && !nodes[n.id]).map((n) => n.id),
+  ];
+  const took = started !== null && ended !== null ? Math.max(0, ended - started) : null;
   if (run.status === "succeeded") {
-    for (const out of data.outputs) edges[edgeKey("agent", out.id)] = "run";
-    return { edges, live: null, failed: null };
+    nodes.agent = { state: "done", ms: took };
+    for (const out of data.outputs) {
+      edges[edgeKey("agent", out.id)] = "run";
+      nodes[out.id] = { state: "done", ms: null };
+    }
+    return { edges, live: null, failed: null, nodes, unused, over };
   }
+  unused.push(...data.outputs.map((n) => n.id));
   // Stopped by a person: nothing failed, the path it took stays.
-  if (run.status === "cancelled") return { edges, live: null, failed: null };
+  if (run.status === "cancelled") {
+    nodes.agent = { state: "skipped", ms: took, stopped: true };
+    return { edges, live: null, failed: null, nodes, unused, over };
+  }
   // Failed or timed out: in the tool that failed last, else in the agent.
+  nodes.agent = { state: "failed", ms: took };
   if (failed === null) {
     failed = "agent";
     if (into) edges[into] = "failed";
   }
-  return { edges, live: null, failed };
+  return { edges, live: null, failed, nodes, unused, over };
 }

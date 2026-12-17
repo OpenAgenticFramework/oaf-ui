@@ -56,13 +56,15 @@
 /*
  * When the four columns do not fit the stage's free width, the diagram compresses first, by steps read from
  * the stage's own width (not the viewport's: the open panel takes part of it). The thresholds are the tokens'
- * sums, since a container query cannot read a custom property: four 160 px nodes plus three gaps of
- * 64 px (link-gap) = 832, of 48 px (compact) = 784, of 24 px (tight) = 712. Below 712 the nodes may narrow to
- * 112 px (node-width-min-tight). Past that the graph keeps its min-content width and the stage scrolls.
+ * sums, since a container query cannot read a custom property: four 160 px nodes, plus the room the shapes add
+ * inside a row of columns (a start's round end 16, a data node's slanted sides 2 x 12, an end's round end 16:
+ * 56, `SHAPE_PADDING`), plus three gaps of 64 px (link-gap) = 888, of 48 px (compact) = 840, of 24 px (tight) =
+ * 768. Below 768 the nodes may narrow to 112 px (node-width-min-tight). Past that the graph keeps its min-content
+ * width and the stage scrolls. Without the shapes' room a slightly wider font overflowed into the ribbon's room.
  */
-@container agent-stage (width < 832px) { .oaf-ad { --_gap: var(--oaf-diagram-link-gap-compact); } }
-@container agent-stage (width < 784px) { .oaf-ad { --_gap: var(--oaf-diagram-link-gap-tight); --_pad: var(--oaf-space-inset-sm); } }
-@container agent-stage (width < 712px) { .oaf-ad { --_min: var(--oaf-diagram-node-width-min-tight); } }
+@container agent-stage (width < 888px) { .oaf-ad { --_gap: var(--oaf-diagram-link-gap-compact); } }
+@container agent-stage (width < 840px) { .oaf-ad { --_gap: var(--oaf-diagram-link-gap-tight); --_pad: var(--oaf-space-inset-sm); } }
+@container agent-stage (width < 768px) { .oaf-ad { --_min: var(--oaf-diagram-node-width-min-tight); } }
 /* min-width wins over max-width: a graph wider than the stage overflows its box, and the stage scrolls to it */
 .oaf-ad__graph { --oaf-ad-lines: draw; position: relative; margin: auto; min-width: min-content; max-width: 100%; }
 .oaf-ad__lines { position: absolute; inset-block-start: 0; inset-inline-start: 0; pointer-events: none; overflow: visible; }
@@ -146,7 +148,6 @@
   min-width: 0;
   transition: background-color var(--oaf-motion-duration-fast) var(--oaf-motion-ease-out);
 }
-.oaf-ad__node:not(.oaf-ad__node--agent):has(.oaf-ad__open:hover) { background: var(--oaf-color-bg-hover); }
 .oaf-ad__icon {
   flex: none;
   display: grid;
@@ -238,6 +239,32 @@
 .oaf-ad [data-status="problem"] { border-color: var(--oaf-color-danger); box-shadow: inset 0 0 0 var(--oaf-border-width) var(--oaf-color-danger); }
 .oaf-ad [data-status="selected"] { border-color: var(--oaf-color-accent); background: var(--oaf-color-bg-selected); box-shadow: inset 0 0 0 var(--oaf-border-width) var(--oaf-color-accent); }
 
+/*
+ * Nodes in their role's shape (src/ds/canvas/NodeShape.tsx, shape.css; LAYOUT.md "Canvas: node shapes and
+ * legend"): the shape draws the outline, the fill, the selected ring and the focus ring, so the node's own box
+ * draws none of them. Its border's width moves into its padding, so the layout does not move (the shape is sized
+ * to the padding box). The inline padding per role is in the style attribute.
+ */
+.oaf-ad .oaf-ad__node[data-shape] {
+  isolation: isolate;
+  border: 0;
+  padding-block: calc(var(--_pad) + var(--oaf-border-width));
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+}
+.oaf-ad__node:not(.oaf-ad__node--agent):has(.oaf-ad__open:hover) > .oaf-shape { --_fill: var(--oaf-color-bg-hover); }
+/* Hover and selection tint the shape's fill, never the node's rectangle. Selection's accent outline only on a
+   node with nothing to say: a problem or a run state keeps its own colour, and the selected ring is drawn around it. */
+.oaf-ad .oaf-ad__node[data-status="selected"] > .oaf-shape { --_fill: var(--oaf-color-bg-selected); }
+.oaf-ad .oaf-ad__node[data-status="selected"] > .oaf-shape:is([data-tone="idle"], [data-tone="unused"]) { color: var(--oaf-color-accent); }
+.oaf-ad__node.oaf-shape-focus .oaf-ad__open:focus-visible,
+.oaf-ad__node.oaf-shape-focus .oaf-ad__open:focus-visible::after { outline: none; }
+/* A run's marks: the state's badge and timing; a node the run did not use says so, quietly. */
+.oaf-ad__run { margin-block-start: var(--oaf-space-stack-xs); }
+.oaf-ad__not-used { color: var(--oaf-color-fg-muted); font-size: var(--oaf-text-caption-size); line-height: var(--oaf-text-caption-line); }
+.oaf-ad__node[data-run-used="no"] .oaf-ad__open { color: var(--oaf-color-fg-muted); font-weight: var(--oaf-font-weight-regular); }
+
 /* ---------- "View as list": the same nodes as four lists under headings */
 .oaf-ad__outline { display: grid; gap: var(--oaf-space-stack-lg); width: min(100%, 36rem); margin-inline: auto; }
 .oaf-ad__order { margin: 0; color: var(--oaf-color-fg-muted); font-size: var(--oaf-text-caption-size); line-height: var(--oaf-text-caption-line); }
@@ -259,13 +286,34 @@
   border-radius: var(--oaf-radius-md);
   box-shadow: var(--oaf-shadow-popover);
 }
-/* on a phone the switch sits beside the Menu ribbon, above the sheet's peek */
+/* The legend beside the switch: a passed edge on this diagram is drawn in the accent, so its sample is too. */
+.oaf-ad__tools .oaf-legend { --oaf-legend-edge-passed: var(--oaf-diagram-edge-color-active); }
+/*
+ * On a phone the switch sits beside the Menu ribbon, above the sheet's peek. The island spans from there to the
+ * screen's end less the page's gutter and its items wrap onto more rows, so a full-width item (a run picker) and
+ * the Legend button are never cut at the edge.
+ */
 @media (max-width: 599px) {
   .oaf-ad__tools {
     inset-block: var(--oaf-shell-ribbon-top) auto;
-    inset-inline-start: var(--oaf-shell-ribbon-room);
+    inset-inline: var(--oaf-shell-ribbon-room) var(--oaf-space-inline-lg);
+    flex-wrap: wrap;
+    row-gap: var(--oaf-space-stack-xs);
+    min-width: 0;
     min-height: var(--oaf-size-control-md);
     box-shadow: none;
+  }
+  .oaf-ad__tools > * { min-width: 0; max-width: 100%; }
+  /*
+   * The island is at the top here: the legend opens below it, across the screen's width (the island starts at the
+   * ribbon's room from the screen's edge, so the panel moves back by that much less the page's margin).
+   */
+  .oaf-ad__tools .oaf-legend[data-align] { position: static; }
+  .oaf-ad__tools .oaf-legend[data-align] .oaf-legend__panel {
+    inset-block: calc(100% + var(--oaf-space-stack-xs)) auto;
+    inset-inline: calc(var(--oaf-space-inline-lg) - var(--oaf-shell-ribbon-room)) auto;
+    width: calc(100vw - 2 * var(--oaf-space-inline-lg));
+    max-width: none;
   }
 }
 
