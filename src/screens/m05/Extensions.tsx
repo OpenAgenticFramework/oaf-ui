@@ -13,10 +13,12 @@ import { useApi } from "../../api/react";
 import { Wrench } from "lucide-react";
 import { Badge } from "../../ds/patterns/Badge";
 import { Disclosure } from "../../ds/patterns/Disclosure";
+import { CardGridEmpty } from "../../ds/patterns/CardGrid";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { useT } from "../../i18n";
 import { PACKAGES_KEY, PAGE, readAll } from "./data";
 import { ConnectionList, ConnectionRow, RowWhen } from "../connections/ConnectionList";
+import { SectionHead } from "../connections/SectionHead";
 
 export default function Extensions() {
   const t = useT();
@@ -27,10 +29,11 @@ export default function Extensions() {
   }).data;
   return (
     <>
-      <h2 className="text-base font-semibold text-fg">{t("connections.section.extensions")}</h2>
-      <p className="text-sm text-fg-muted">{t("connections.extensions.body")}</p>
+      <SectionHead title={t("connections.section.extensions")} intro={t("connections.extensions.body")} />
       {packages.length === 0 ? (
-        <EmptyState titleKey="connections.extensions.empty_title" bodyKey="connections.extensions.empty_body" />
+        <CardGridEmpty>
+          <EmptyState titleKey="connections.extensions.empty_title" bodyKey="connections.extensions.empty_body" />
+        </CardGridEmpty>
       ) : (
         <ConnectionList label={t("connections.section.extensions")}>
           {packages.map((p) => (

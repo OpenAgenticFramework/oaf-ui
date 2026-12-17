@@ -92,9 +92,9 @@ export function LinkCard({
 }
 
 /**
- * A card grid page's empty or no-match message, at reading width (`max-w-content`, 760) and centred in
- * the work area: the page has no cap, and a message stretched over 2000 px reads badly. Wrap the
- * page's `EmptyState` or "no match" box in it.
+ * An empty or no-match message, at reading width (`max-w-content`, 760) and centred in the work area:
+ * a card grid page has no cap, and a `list` page (Connections) is 1040 to 1280 wide, and a message stretched
+ * over that reads badly. Wrap the page's `EmptyState` or `NoMatch` in it, inside a grid.
  */
 export function CardGridEmpty({ children }: { children: ReactNode }) {
   return (

@@ -67,9 +67,9 @@ test("the page is named as its navigation entry is, with AI providers as a secti
 
   expect(await screen.findByRole("heading", { level: 1, name: "Connections" })).toBeVisible();
   const section = screen.getByRole("heading", { level: 2, name: "AI providers" });
-  expect(section).toBeVisible();
-  // Headed like every other section of a signed-in screen.
-  expect(section).toHaveClass("text-base", "font-semibold");
+  // The section's name is in the page's outline for a screen reader but not drawn: the link that opened
+  // it says it already (audit W24).
+  expect(section).toHaveClass("sr-only");
   expect(screen.queryByRole("heading", { level: 1, name: "AI providers" })).toBeNull();
 });
 
