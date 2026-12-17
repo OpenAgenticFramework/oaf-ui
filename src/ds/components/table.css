@@ -2,7 +2,8 @@
  * Table: the stacked-row layout (`Table stack`, table.tsx; LAYOUT.md "Tables on phones"). Tokens only (TOKENS.md
  * rule 2). Below 600 px of the table's own box (a container query: a phone, or a narrow panel) each body and footer
  * row is a card: the title cell and the status cell share the first line (whatever their place in the row), each
- * meta cell is a line of its own with its label, the actions come last. The header row stays in the accessibility tree, out of sight.
+ * meta cell is a line of its own with its label, the actions come last. A `when` cell (a time with no label) shares the
+ * last line before the actions with the status that follows it. The header row stays in the accessibility tree, out of sight.
  */
 .oaf-table-box[data-stack] { container-type: inline-size; }
 
@@ -49,6 +50,9 @@
     overflow-wrap: anywhere;
   }
   .oaf-table-box[data-stack] td[data-slot="status"] { flex: none; margin-inline-start: auto; }
+  /* a time that shares the status line: it takes what is left and the status follows it, after the other meta lines */
+  .oaf-table-box[data-stack] td[data-slot="when"] { flex: 1 1 0; order: 2; }
+  .oaf-table-box[data-stack] td[data-slot="when"] ~ td[data-slot="status"] { order: 2; }
   .oaf-table-box[data-stack] .oaf-table td[data-slot="meta"] {
     flex: 1 1 100%;
     display: flex;

@@ -41,6 +41,25 @@ describe("Table stack (rows as cards below 600 px)", () => {
     expect(started).toHaveTextContent(/^09:00$/);
   });
 
+  test("a time with no label can share the card's last line with the status that follows it", () => {
+    render(
+      <Table stack aria-label="Runs">
+        <TableBody>
+          <TableRow>
+            <TableCell slot="title">Daily news</TableCell>
+            <TableCell slot="when">09:00</TableCell>
+            <TableCell slot="status">Done</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>,
+    );
+    const [, when, status] = within(screen.getByRole("table", { name: "Runs" })).getAllByRole("cell");
+    expect(when).toHaveAttribute("data-slot", "when");
+    expect(status).toHaveAttribute("data-slot", "status");
+    const css = readFileSync("src/ds/components/table.css", "utf8");
+    expect(css).toMatch(/td\[data-slot="when"\] ~ td\[data-slot="status"\] \{ order: 2; \}/);
+  });
+
   test("its parts keep explicit table roles, so a card row is still a row of cells with headers", () => {
     render(<Runs stack />);
     const table = screen.getByRole("table", { name: "Runs" });

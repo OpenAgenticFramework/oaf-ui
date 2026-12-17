@@ -253,8 +253,8 @@ function RunRows({ items, language, boxed }: { items: RunSummary[]; language: st
               <TableCell label={t("runs.list_v1.started_by_col")}>
                 <StartedBy starter={starters.get(run.id)} names={names} />
               </TableCell>
-              {/* No label on a card: "Today 10:41 AM" says what it is (the header names it for assistive tech). */}
-              <TableCell className="whitespace-nowrap">
+              {/* No label on a card: "Today 10:41 AM" says what it is (the header names it for assistive tech). On a card it shares its line with the status. */}
+              <TableCell slot="when" className="whitespace-nowrap">
                 {run.started_at ? (
                   <time dateTime={run.started_at} className="text-fg-muted">
                     {startedWords(run.started_at, language, t, now)}
