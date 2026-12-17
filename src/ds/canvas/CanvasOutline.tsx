@@ -21,6 +21,8 @@ import { StatusBadge } from "../patterns/StatusBadge";
 import { portText } from "./portText";
 import { addNode, connect, disconnect, edgeKey, moveNode, outlineEntries, readingOrder, removeNode, type EditRefusal, type NodePosition, type OutlineEntry, type WorkflowGraph, type WorkflowNode } from "./graph";
 import { NodeKindIcon } from "./nodeIcon";
+import { ShapeGlyph } from "./NodeShape";
+import { roleOf } from "./shapes";
 import { NODE_KIND_GROUPS, addableKinds, indexKinds, kindOf, portsOf, type NodeKindIndex } from "./nodeKinds";
 import { ProblemList, generalProblems, problemsFor } from "./problems";
 import type { CanvasProps } from "./types";
@@ -201,6 +203,8 @@ function OutlineStep({ base, headingId: hid, entry, position, props, kinds, edit
       data-status={unused ? "unused" : undefined}
     >
       <div className="flex flex-wrap items-start gap-2">
+        {/* The role's shape beside the icon, as on the canvas; decorative, the heading names the kind. */}
+        <ShapeGlyph role={roleOf(kind)} className="mt-0.5" />
         <NodeKindIcon kind={kind} className="mt-0.5 size-4 shrink-0 text-fg-muted" />
         <h3 id={hid} tabIndex={-1} className={cn("text-sm", unused ? "font-normal text-fg-muted" : "font-semibold text-fg")}>
           {t("canvas.outline.step_heading", { n: position + 1, name: node.id, kind: kindName })}

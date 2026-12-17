@@ -11,3 +11,6 @@ export * from "./portText";
 export { Canvas, DefaultNodeContent, flowLabels } from "./Canvas";
 export { CanvasOutline } from "./CanvasOutline";
 export { OutlineDisclosure } from "./OutlineDisclosure";
+export * from "./shapes";
+export { NodeShape, ShapeGlyph, toneOf, type NodeShapeProps, type ShapeTone } from "./NodeShape";
+export { CanvasLegend, type CanvasLegendProps, type LegendEdge } from "./CanvasLegend";

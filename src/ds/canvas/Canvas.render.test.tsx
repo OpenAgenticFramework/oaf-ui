@@ -68,7 +68,7 @@ test("a step in `unused` is drawn in the dashed, muted frame with its meta under
   await act(async () => {});
   const frame = (id: string) => view.container.querySelector<HTMLElement>(`[data-node="${id}"]`)!;
   expect(frame("n0")).toHaveAttribute("data-status", "unused");
-  expect(frame("n0")).toHaveClass("border-dashed");
+  expect(frame("n0").querySelector(".oaf-shape")).toHaveAttribute("data-tone", "unused");
   expect(frame("n0").querySelector('[data-testid="node-meta"]')).toHaveTextContent("Paused");
   expect(frame("n1")).not.toHaveAttribute("data-status");
   expect(frame("n1").querySelector('[data-testid="node-meta"]')).toBeEmptyDOMElement();
@@ -76,7 +76,7 @@ test("a step in `unused` is drawn in the dashed, muted frame with its meta under
   view.rerender(draw({ n0: "running" }));
   await act(async () => {});
   expect(frame("n0")).not.toHaveAttribute("data-status");
-  expect(frame("n0")).not.toHaveClass("border-dashed");
+  expect(frame("n0").querySelector(".oaf-shape")).toHaveAttribute("data-tone", "running");
 });
 
 test("a running step is never faded: only its ring pulses, its words stay at full strength (oaf-ui#142, A11)", async () => {

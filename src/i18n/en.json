@@ -1968,6 +1968,29 @@
     "problem_count_other": "{count} problems",
     "node_label": "Step {name}, {kind}",
     "edge_label": "{from} ({from_port}) to {to} ({to_port})",
+    "shape": {
+      "start": "Start",
+      "agent": "Agent",
+      "tool": "Tool or connection",
+      "decision": "Decision",
+      "control": "Flow control",
+      "data": "Data",
+      "human": "Person",
+      "end": "End",
+      "step": "Other step"
+    },
+    "legend": {
+      "button": "Legend",
+      "title": "What the diagram shows",
+      "shapes": "Shapes",
+      "states": "Run states",
+      "edges": "Connections",
+      "edge": {
+        "passed": "Passed",
+        "running": "Working now",
+        "failed": "Failed here"
+      }
+    },
     "group": {
       "trigger": "Triggers",
       "agent": "Agents",

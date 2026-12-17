@@ -79,6 +79,11 @@ export interface CanvasProps {
    * (the builder's split view, OpenAgenticFramework#654); a wider graph is panned instead.
    */
   readableZoom?: boolean;
+  /**
+   * `Canvas` only: the "Legend" button and panel at the bottom right (`CanvasLegend`): the shapes of the
+   * roles drawn and, in run mode, the states and edge marks shown. On by default.
+   */
+  legend?: boolean;
   /** `Canvas` only: the handle to focus a step (`CanvasHandle`). */
   ref?: Ref<CanvasHandle>;
   /** Caller components for the inside of nodes and for edges. */
