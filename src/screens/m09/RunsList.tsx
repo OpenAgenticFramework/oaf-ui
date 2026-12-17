@@ -276,7 +276,7 @@ function RunRows({ items, language, boxed }: { items: RunSummary[]; language: st
               <TableCell slot="status" className="whitespace-nowrap text-end">
                 <RowStatus run={run} />
               </TableCell>
-              {/* The way back to what ran: the agent's page, the workflow's canvas. Builder and system runs
+              {/* The way back to what ran: the agent's page, the workflow's canvas. Assistant and system runs
                   are of neither, so their cell is empty. */}
               <TableCell slot="actions" className="whitespace-nowrap text-end">
                 {href && (

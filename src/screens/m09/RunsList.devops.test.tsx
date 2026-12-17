@@ -51,14 +51,14 @@ test("test_runs_list_shows_each_rows_type_and_links_back_to_its_agent_or_workflo
 
   expect(within(rowOf(agentRun)).getByTestId("run-type")).toHaveTextContent("Agent");
   expect(within(rowOf(flowRun)).getByTestId("run-type")).toHaveTextContent("Workflow");
-  expect(within(rowOf(builderRun)).getByTestId("run-type")).toHaveTextContent("Builder");
+  expect(within(rowOf(builderRun)).getByTestId("run-type")).toHaveTextContent("Assistant");
 
   // Agent: its page. Workflow: its canvas. Named for assistive tech, the visible words first.
   const toAgent = within(rowOf(agentRun)).getByRole("link", { name: "Open agent Triage bot" });
   expect(toAgent).toHaveAttribute("href", `/agents/${agent.id}`);
   expect(toAgent).toHaveTextContent("Open agent");
   await waitFor(() => expect(within(rowOf(flowRun)).getByRole("link", { name: "Open workflow Support intake" })).toHaveAttribute("href", `/workflows/${workflowId}`));
-  // A Builder run is of neither: no way back.
+  // An Assistant run is of neither: no way back.
   expect(within(rowOf(builderRun)).queryByTestId("run-definition-link")).toBeNull();
 
   // One link into the run, one back to what ran (Another-run links aside): a row is two tab stops.
@@ -104,7 +104,7 @@ test("test_runs_list_names_who_started_each_run_by_kind", async () => {
   await waitFor(() => expect(who(byRun)).toHaveTextContent("Another run"));
   expect(within(who(byRun)).getByRole("link", { name: "Another run" })).toHaveAttribute("href", "/runs/run_parent");
   await waitFor(() => expect(who(bySchedule)).toHaveTextContent("Schedule"));
-  await waitFor(() => expect(who(byAssistant)).toHaveTextContent("Builder"));
+  await waitFor(() => expect(who(byAssistant)).toHaveTextContent("Assistant"));
   await waitFor(() => expect(who(byPlatform)).toHaveTextContent("System"));
 });
 
