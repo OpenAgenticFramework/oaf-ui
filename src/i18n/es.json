@@ -153,6 +153,7 @@
     "unavailable": {
       "agent": "No encontramos este agente, o no puedes abrirlo",
       "workflow": "No encontramos este flujo de trabajo, o no puedes abrirlo",
+      "run": "No encontramos esta ejecución, o no puedes abrirla",
       "hint": "Revisa el enlace o pregunta a quien te lo compartió."
     }
   },

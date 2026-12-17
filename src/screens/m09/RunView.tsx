@@ -55,6 +55,7 @@ import { lazyRoute } from "../../lazyRoute";
 import { Link, navigate } from "../../shell/router";
 import { RUN_INPUT_FIELD } from "../m06/runInput";
 import { ExplainButton, ExplainSidePanel, useExplainSession } from "../m15/ExplainPanel";
+import { DefinitionUnavailable, isUnavailable } from "../shared/DefinitionUnavailable";
 import { AgentTrace } from "./AgentTrace";
 import { answerOf, structuredOf } from "./answer";
 import { CancelRun } from "./CancelRun";
@@ -421,7 +422,10 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
   const heading = useHeading(run, name);
   const definitionPage = useDefinitionLinks(run).back;
   // The document title is the h1 as a screen reader hears it, "Run: “give me today’s news”".
-  usePageTitle(heading !== undefined ? `${t("run_page.heading_prefix")}${heading}` : error ? `${t("run_page.heading_prefix")}${t("run_page.unread", { id: runId })}` : undefined);
+  // A run that is not there or that this person may not open: one page for both (`DefinitionUnavailable`), which
+  // sets its own title; a run already on the page keeps showing, with the refusal as a line.
+  const unavailable = run === undefined && error !== null && isUnavailable("run", error);
+  usePageTitle(unavailable ? undefined : heading !== undefined ? `${t("run_page.heading_prefix")}${heading}` : error ? `${t("run_page.heading_prefix")}${t("run_page.unread", { id: runId })}` : undefined);
   const workflow = run?.definition.kind === "workflow";
   const detailsId = `run-details-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   // "More files in Details": open Details and take the person to its files.
@@ -432,6 +436,8 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
     heading?.scrollIntoView({ block: "start" });
     heading?.focus();
   };
+
+  if (unavailable) return <DefinitionUnavailable kind="run" />;
 
   const details = (timeline: ReactNode) =>
     run && (

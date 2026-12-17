@@ -2,8 +2,8 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * **An agent or a workflow this person cannot open**, whether its id does not exist or they may not
- * see it: one screen for both, with the same heading, words and layout, so the page never tells
+ * **An agent, a workflow or a run this person cannot open**, whether its id does not exist or they may
+ * not see it: one screen for both, with the same heading, words and layout, so the page never tells
  * which of the two it is. The read's code is not shown either; a support request quotes the address.
  */
 import { ArrowLeft } from "lucide-react";
@@ -12,18 +12,22 @@ import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 
-export type DefinitionKind = "agent" | "workflow";
+export type UnavailableKind = "agent" | "workflow" | "run";
 
-/** Whether a failed read of one agent or workflow means "not there, or not yours to open". */
-export function isUnavailable(kind: DefinitionKind, error: unknown): boolean {
+/** Whether a failed read of one agent, workflow or run means "not there, or not yours to open". */
+export function isUnavailable(kind: UnavailableKind, error: unknown): boolean {
   if (!isApiErrorBody(error)) return false;
   const { code } = error.error;
   return code === `${kind}.not_found` || code === "request.not_found" || code === "auth.forbidden";
 }
 
-const LIST = { agent: { href: "/agents", back: "agents.page.back" }, workflow: { href: "/workflows", back: "workflows.editor.back" } } as const;
+const LIST = {
+  agent: { href: "/agents", back: "agents.page.back" },
+  workflow: { href: "/workflows", back: "workflows.editor.back" },
+  run: { href: "/runs", back: "nav.runs" },
+} as const;
 
-export function DefinitionUnavailable({ kind }: { kind: DefinitionKind }) {
+export function DefinitionUnavailable({ kind }: { kind: UnavailableKind }) {
   const t = useT();
   const list = LIST[kind];
   return (
