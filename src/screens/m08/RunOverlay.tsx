@@ -154,8 +154,9 @@ export function RunOverlay({ runId, workflow, kinds, listView, canvasRef, onRun 
           </div>
         ) : (
           <div className="oaf-wf-page__canvas" data-testid="canvas-run">
-            {/* Opens at the reading size, as the workflow's own canvas does; a wider run is panned. */}
-            <Canvas {...shared} states={states} ref={canvasRef} startReadable />
+            {/* Opens at the reading size, as the workflow's own canvas does; a wider run is panned, and the step that
+                needs attention (failed, waiting for a person, running) is brought into view. */}
+            <Canvas {...shared} states={states} ref={canvasRef} startReadable attend />
           </div>
         ))}
     </RunContext.Provider>

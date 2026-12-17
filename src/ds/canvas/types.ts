@@ -87,6 +87,14 @@ export interface CanvasProps {
    */
   startReadable?: boolean;
   /**
+   * With `states` (a run on the canvas), the canvas brings into view the step that needs attention: the one
+   * that failed, else the one waiting for a person, else the one running, else the last one finished
+   * (`attentionStep`). It does so when it opens (jumping) and whenever that step changes (gliding, or
+   * jumping under `prefers-reduced-motion`), unless the person has already moved the view: dragged,
+   * scrolled, pinched, used a zoom control, or tabbed to a step. It never moves keyboard focus. `Canvas` only.
+   */
+  attend?: boolean;
+  /**
    * The "Legend" button and panel (`CanvasLegend`): the shapes of the roles drawn and, in run mode, the
    * states (and on the canvas the edge marks) shown. `Canvas` puts it at its top right, opening downward;
    * `CanvasOutline` at the top of the list, opening in its flow. On by default.

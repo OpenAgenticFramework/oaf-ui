@@ -720,6 +720,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
             selected={open ? openStep : null}
             ref={canvasRef}
             startReadable
+            attend={traceShown !== undefined}
           />
           {graph.nodes.length === 0 && <EmptyCanvas kinds={kindList} onAdd={editable ? add : undefined} />}
         </div>
