@@ -742,6 +742,7 @@ export default function AgentProfile({
     };
     return (
       <AgentCanvasPage
+        agentId={agent.id}
         name={agent.name}
         diagram={diagram}
         canEdit={canEdit}

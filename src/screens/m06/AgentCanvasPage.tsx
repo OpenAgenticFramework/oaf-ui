@@ -23,23 +23,32 @@
  * - **A run in Chat moves along the diagram** (slice C3c, `runTrace`): the diagram alone reads the latest
  *   run of Chat (to the draft or to the published version, oaf-ui#141) and marks its path, live for a
  *   moment at least; a request for a tab (Edit › Tests → Chat) also opens the panel.
+ * - **Any run of the agent on the diagram** (canvas design note, section 3): the run picker, first in the
+ *   diagram's toolbar, lists the agent's recent runs; the run named in the address (`?run=`, which with no
+ *   tab opens Runs), else Runs' latest while Runs is the tab, else Chat's own latest as before. A picked run's
+ *   run and events go through a run trace store of the same kind (`createRunTraceStore`) and the diagram
+ *   marks its path as it marks Chat's runs; "No run" clears the page's store, which Chat's next run fills.
  *
  * Everything the page does with the agent (the lock, the save, publish, run, chat, the actions) is the
  * profile's (`AgentProfile`), handed in as slots: this component only arranges it.
  */
 import { Activity, History, MessageSquare, Pencil } from "lucide-react";
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { MOBILE_QUERY } from "../../ds/components/layoutShared";
 import { PanelHeader, RightPanel, type PanelTab } from "../../ds/components/rightPanel";
 import type { RibbonFlag } from "../../ds/components/ribbon";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../ds/components/tabs";
 import { Button } from "../../ds/components/button";
 import { usePageTitle } from "../../ds/patterns/Page";
+import { RunPicker, type RunPickerProps } from "../../ds/patterns/RunPicker";
+import { useLiveRun } from "../../api/poll";
+import type { Run } from "../../api/runs";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/agentPage.json";
+import { pickerItems, runFromUrl, runPickerLabels, useRecentRuns, writeRunToUrl } from "../m09/recentRuns";
 import { AgentDiagram, nodeDomId, type OpenNode } from "./AgentDiagram";
-import { runHighlight, useRunTrace, type RunTraceStore } from "./runTrace";
+import { createRunTraceStore, runHighlight, useRunTrace, type RunTraceStore } from "./runTrace";
 import type { AgentDiagramData, EditSection, NodeTarget } from "./agentDiagramModel";
 import type { ProfileTab, ProfileTabProps } from "./profile";
 
@@ -48,10 +57,12 @@ addCatalogue(words);
 export type PanelTabId = "chat" | "edit" | "runs" | "versions";
 const PANEL_TABS: readonly PanelTabId[] = ["chat", "edit", "runs", "versions"];
 
-/** The tab the address names (`?tab=edit`), if any. */
+/** The tab the address names (`?tab=edit`), if any; a run named with no tab (`?run=`) opens Runs. */
 export function tabFromUrl(search: string): PanelTabId | null {
-  const tab = new URLSearchParams(search).get("tab");
-  return PANEL_TABS.includes(tab as PanelTabId) ? (tab as PanelTabId) : null;
+  const params = new URLSearchParams(search);
+  const tab = params.get("tab");
+  if (PANEL_TABS.includes(tab as PanelTabId)) return tab as PanelTabId;
+  return params.get("run") ? "runs" : null;
 }
 
 const FOCUSABLE =
@@ -83,6 +94,8 @@ export function findField(root: ParentNode, text: string): HTMLElement | null {
 const focusOnMount = (el: HTMLElement | null) => el?.focus();
 
 export interface CanvasPageProps {
+  /** The agent: whose runs the picker lists. */
+  agentId: string;
   name: string;
   diagram: AgentDiagramData;
   /** Edit and Versions: whoever may edit the agent. */
@@ -112,6 +125,33 @@ export interface CanvasPageProps {
   runTrace?: RunTraceStore;
 }
 
+/**
+ * A picked run as it happens (`useLiveRun`), written into `store` for the diagram, and heard by the page for
+ * the picker's words. Its store is emptied when another run is picked or none.
+ */
+function PickedRunFeed({ runId, store, onRun }: { runId: string; store: RunTraceStore; onRun(run: Run): void }) {
+  const { run, events } = useLiveRun(runId);
+  useEffect(() => {
+    if (run) {
+      store.set({ run, events });
+      onRun(run);
+    }
+  }, [run, events, store, onRun]);
+  useEffect(() => () => store.set(null), [store]);
+  return null;
+}
+
+/**
+ * The picker in the diagram's toolbar reads what it shows from here: the diagram keeps its toolbar as it was
+ * drawn until the list view changes, so the picker's own props would never move on.
+ */
+const RunPickerContext = createContext<RunPickerProps | null>(null);
+
+function DiagramRunPicker() {
+  const props = useContext(RunPickerContext);
+  return props ? <RunPicker {...props} /> : null;
+}
+
 /** The diagram with the latest draft run on it: only this re-renders as the run's events arrive. */
 function DiagramWithRun({ store, ...props }: Omit<Parameters<typeof AgentDiagram>[0], "run"> & { store?: RunTraceStore }) {
   const trace = useRunTrace(store);
@@ -137,6 +177,13 @@ export function AgentCanvasPage(props: CanvasPageProps) {
   const [listView, setListView] = useState(phone);
   const [peek, setPeek] = useState(0);
   const [focusRequest, setFocusRequest] = useState<{ target: NodeTarget; at: number } | null>(null);
+  // The run picked for the diagram: `undefined` follows the default, `null` is "No run" chosen. A picked
+  // run has a store of its own, shown at once (no "working for a moment" hold: it is not a new chat run),
+  // and Chat's runs keep writing the page's store meanwhile.
+  const [picked, setPicked] = useState<string | null | undefined>(() => runFromUrl(window.location.search) ?? undefined);
+  const recent = useRecentRuns({ agentId: props.agentId });
+  const [pickedTrace] = useState(() => createRunTraceStore(0));
+  const [drawnRun, setDrawnRun] = useState<Run | undefined>(undefined);
   const lastNode = useRef<string | null>(null);
   const panelId = `${prefix}-panel`;
   // A tab's content mounts the first time it is shown and then stays mounted (its state is kept), so
@@ -325,6 +372,28 @@ export function AgentCanvasPage(props: CanvasPageProps) {
 
   const tabLabel = panelTabs.find((p) => p.value === tab)?.label ?? panelTabs[0].label;
 
+  // The run on the diagram: the one picked, else Runs' latest while Runs is the tab, else Chat's own.
+  const shownRun: string | null = picked !== undefined ? picked : tab === "runs" ? (recent.data?.[0]?.id ?? null) : null;
+  const pickRun = (runId: string | null) => {
+    setPicked(runId);
+    writeRunToUrl(runId);
+    // "No run" clears what the diagram shows; Chat's next run writes it again.
+    if (runId === null) props.runTrace?.set(null);
+  };
+  const drawn = drawnRun?.id === shownRun ? drawnRun : undefined;
+  const pickerProps: RunPickerProps = {
+    className: "basis-full tablet:basis-auto",
+    runs: pickerItems(recent.data, drawn),
+    value: shownRun,
+    onChange: pickRun,
+    onAllRuns: () => {
+      setTab("runs");
+      setOpen(true);
+    },
+    labels: runPickerLabels(t, "agent_page.run_picker"),
+    loading: recent.isPending,
+  };
+
   return (
     <div className="oaf-agent-page" data-canvas-page="" style={{ ["--oaf-agent-peek" as string]: `${peek}px` }}>
       {/* The panel comes first: its head is the page header, so the h1 is the first heading and Tab reaches
@@ -346,20 +415,27 @@ export function AgentCanvasPage(props: CanvasPageProps) {
         header={<PanelHeader title={name} badges={badges} actions={menu} below={below} />}
       />
       <div className="oaf-agent-page__stage">
-        <DiagramWithRun
-          store={props.runTrace}
-          data={diagram}
-          idPrefix={prefix}
-          selected={selected}
-          listView={listView}
-          onOpen={onOpenNode}
-          toolbar={
-            <label className="flex min-h-target cursor-pointer items-center gap-2 text-sm text-fg">
-              <input type="checkbox" role="switch" className="size-4 accent-accent" checked={listView} onChange={(e) => setListView(e.target.checked)} />
-              {t("agent_page.view_as_list")}
-            </label>
-          }
-        />
+        {shownRun && <PickedRunFeed key={shownRun} runId={shownRun} store={pickedTrace} onRun={setDrawnRun} />}
+        <RunPickerContext.Provider value={pickerProps}>
+          <DiagramWithRun
+            store={shownRun ? pickedTrace : props.runTrace}
+            data={diagram}
+            idPrefix={prefix}
+            selected={selected}
+            listView={listView}
+            onOpen={onOpenNode}
+            toolbar={
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                {/* First on the island; on a phone a row of its own. */}
+                <DiagramRunPicker />
+                <label className="flex min-h-target cursor-pointer items-center gap-2 text-sm text-fg">
+                  <input type="checkbox" role="switch" className="size-4 accent-accent" checked={listView} onChange={(e) => setListView(e.target.checked)} />
+                  {t("agent_page.view_as_list")}
+                </label>
+              </div>
+            }
+          />
+        </RunPickerContext.Provider>
       </div>
     </div>
   );
