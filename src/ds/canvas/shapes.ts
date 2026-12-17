@@ -150,3 +150,47 @@ export function shapeDetail(role: NodeRole, width: number, height: number, inset
   }
   return "";
 }
+
+/**
+ * How far in from the box's `side` the outline of `role` runs at height `y` (0 at the top of a `width` ×
+ * `height` box): where a port's handle and label sit on a slanted, pointed or round side, so the handle is
+ * on the line and the label clears it. The rectangles' corners count too, but a port never sits that high.
+ */
+export function edgeInsetAt(role: NodeRole, width: number, height: number, y: number, side: "left" | "right"): number {
+  const h = Math.max(0, height);
+  const at = Math.min(Math.max(y, 0), h);
+  const round = (r: number) => {
+    // Distance in from the side of a round end of radius `r` (its straight middle has none).
+    const dy = at < r ? r - at : at > h - r ? at - (h - r) : 0;
+    return n(r - Math.sqrt(Math.max(0, r * r - dy * dy)));
+  };
+  switch (role) {
+    case "start":
+      return side === "left" ? round(Math.min(SHAPE.cap, h / 2, width / 2)) : 0;
+    case "end":
+      return side === "right" ? round(Math.min(SHAPE.cap, h / 2, width / 2)) : 0;
+    case "decision": {
+      const p = Math.min(SHAPE.point, h / 2, width / 2);
+      return h === 0 ? 0 : n((p * Math.abs(at - h / 2)) / (h / 2));
+    }
+    case "control": {
+      const c = Math.min(SHAPE.chamfer, width / 2, h / 2);
+      return n(at < c ? c - at : at > h - c ? at - (h - c) : 0);
+    }
+    case "data": {
+      // Top edge starts `slant` in on the left; bottom edge ends `slant` in on the right.
+      const s = Math.min(SHAPE.slant, width / 2);
+      return h === 0 ? 0 : n(side === "left" ? s * (1 - at / h) : (s * at) / h);
+    }
+    case "human": {
+      // Wider at the top: both sides come in towards the bottom.
+      const s = Math.min(SHAPE.slant, width / 2);
+      return h === 0 ? 0 : n((s * at) / h);
+    }
+    case "tool":
+      return round(Math.min(2, width / 2, h / 2));
+    case "agent":
+    case "step":
+      return round(Math.min(SHAPE.radius, width / 2, h / 2));
+  }
+}

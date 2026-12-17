@@ -113,6 +113,26 @@ describe("on the canvas and its outline", () => {
     expect(view.container.querySelector<HTMLElement>('[data-node="check"]')!.style.paddingInlineStart).toBe("32px");
   });
 
+  test("ports_sit_on_a_slanted_side_and_their_labels_clear_it", async () => {
+    const graph = {
+      nodes: [{ id: "ok", kind: { slug: "human.approval", version: 1 }, mode: "all_items", settings: { subject: "x" }, position: { x: 0, y: 0 }, on_error: "stop" }],
+      edges: [],
+    } as unknown as WorkflowGraph;
+    const view = render(
+      <I18nextProvider i18n={createI18n("en")}>
+        <div style={{ width: 900, height: 400 }}>
+          <Canvas graph={graph} kinds={CATALOGUE_V1} mode="readonly" label="Flow" />
+        </div>
+      </I18nextProvider>,
+    );
+    await act(async () => {});
+    // A person is a trapezoid, 12 px narrower each side at the bottom: "rejected" is two thirds down a 96 px node.
+    const label = view.container.querySelector<HTMLElement>('[data-node="ok"] [data-port-label="rejected"]')!;
+    expect(label.style.right).toBe("16px");
+    const handle = view.container.querySelector<HTMLElement>('[data-node="ok"] .react-flow__handle[data-handleid="rejected"]')!;
+    expect(handle.style.right).toBe("8px");
+  });
+
   test("the_outline_shows_the_glyph_beside_the_icon", () => {
     const i18n = createI18n("en");
     const { container } = render(

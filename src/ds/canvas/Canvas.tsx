@@ -19,6 +19,7 @@ import {
   Panel,
   Position,
   ReactFlow,
+  useUpdateNodeInternals,
   type Connection,
   type Edge,
   type EdgeChange,
@@ -28,7 +29,21 @@ import {
   type XYPosition,
 } from "@xyflow/react";
 import { TriangleAlert } from "lucide-react";
-import { createContext, createElement, memo, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import {
+  createContext,
+  createElement,
+  memo,
+  useCallback,
+  useContext,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type RefObject,
+} from "react";
 import { useT, type Translate } from "../../i18n";
 import { cn } from "../cn";
 import { StatusBadge } from "../patterns/StatusBadge";
@@ -44,7 +59,7 @@ import type { NodeKind } from "./nodeKinds";
 import type { RunNodeState } from "../patterns/StatusBadge";
 import { CanvasLegend, type LegendEdge } from "./CanvasLegend";
 import { NodeShape } from "./NodeShape";
-import { SHAPE_PADDING, roleOf, type NodeRole } from "./shapes";
+import { SHAPE_PADDING, edgeInsetAt, roleOf, type NodeRole } from "./shapes";
 
 type FlowNodeData = CanvasNodeContentProps & { inputs: string[]; outputs: string[] } & Record<string, unknown>;
 type FlowNode = Node<FlowNodeData, "oaf">;
@@ -90,13 +105,42 @@ export function DefaultNodeContent({ node, kind, state, unused }: CanvasNodeCont
   );
 }
 
-function PortHandles({ ports, type }: { ports: string[]; type: "target" | "source" }) {
+/** The node's size in layout pixels (zoom does not change it), for where its ports sit on its outline. */
+function useBoxSize(ref: RefObject<HTMLElement | null>, fallback: { width: number; height: number }) {
+  const [size, setSize] = useState(fallback);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      const next = { width: el.clientWidth || fallback.width, height: el.clientHeight || fallback.height };
+      setSize((old) => (old.width === next.width && old.height === next.height ? old : next));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref, fallback.width, fallback.height]);
+  return size;
+}
+
+/** The gap between a port's handle and its label, inside the outline. */
+const PORT_LABEL_GAP = 8;
+
+/**
+ * The ports of one side, spread evenly down it. Each handle sits on the outline at its height (a slanted or
+ * pointed side comes in, `edgeInsetAt`) and its label clears the line by `PORT_LABEL_GAP`.
+ */
+function PortHandles({ ports, type, role, size }: { ports: string[]; type: "target" | "source"; role: NodeRole; size: { width: number; height: number } }) {
   const t = useT();
   const labelled = ports.length > 1 || ports.some((p) => p !== "main");
+  const side = type === "target" ? "left" : "right";
   return (
     <>
       {ports.map((port, i) => {
-        const top = `${((i + 1) * 100) / (ports.length + 1)}%`;
+        const share = (i + 1) / (ports.length + 1);
+        const top = `${share * 100}%`;
+        const inset = edgeInsetAt(role, size.width, size.height, share * size.height, side);
         const name = portText(t, port);
         return (
           <div key={port}>
@@ -104,7 +148,7 @@ function PortHandles({ ports, type }: { ports: string[]; type: "target" | "sourc
               type={type}
               id={port}
               position={type === "target" ? Position.Left : Position.Right}
-              style={{ top }}
+              style={{ top, [side]: inset }}
               className="oaf-canvas-handle"
               // A pointer affordance only: the outline is where ports are reached by keyboard and by ear.
               aria-hidden
@@ -113,8 +157,9 @@ function PortHandles({ ports, type }: { ports: string[]; type: "target" | "sourc
             {labelled && (
               <span
                 aria-hidden
-                className={cn("pointer-events-none absolute -translate-y-1/2 text-caption leading-none text-fg-muted", type === "target" ? "left-2" : "right-2")}
-                style={{ top }}
+                data-port-label={port}
+                className="pointer-events-none absolute -translate-y-1/2 text-caption leading-none text-fg-muted"
+                style={{ top, [side]: inset + PORT_LABEL_GAP }}
               >
                 {name}
               </span>
@@ -137,7 +182,7 @@ function PortHandles({ ports, type }: { ports: string[]; type: "target" | "sourc
  * and its meta says why in words. Neither the colour nor the shape is ever the only sign: the state's
  * badge, with its icon and label, is inside every node in run mode, and the kind is written in words.
  */
-const FrameNode = memo(function FrameNode({ data, selected }: NodeProps<FlowNode>) {
+const FrameNode = memo(function FrameNode({ id, data, selected }: NodeProps<FlowNode>) {
   const t = useT();
   // The caller's component comes from context, so its identity is stable across renders.
   const contentComponent = useContext(ContentContext) ?? DefaultNodeContent;
@@ -148,18 +193,30 @@ const FrameNode = memo(function FrameNode({ data, selected }: NodeProps<FlowNode
   const unused = content.unused && !content.state;
   const role = roleOf(content.kind);
   const pad = SHAPE_PADDING[role];
+  const minHeight = Math.max(96, rows * 22 + 24);
+  const box = useRef<HTMLDivElement>(null);
+  const size = useBoxSize(box, { width: 224, height: minHeight });
+  // The handles moved with the outline: React Flow reads their places again, so the edges meet them. Not on
+  // mount: React Flow measures a new node itself, after this layout.
+  const updateInternals = useUpdateNodeInternals();
+  const mounted = useRef(false);
+  useEffect(() => {
+    if (mounted.current) updateInternals(id);
+    mounted.current = true;
+  }, [updateInternals, id, size.width, size.height, role]);
   // px-4 is 16 px; the labelled ports' own room (pl-10, pr-14) is inside the content.
   return (
     <div
+      ref={box}
       data-problems={content.problems.length || undefined}
       data-state={content.state}
       data-status={unused ? "unused" : undefined}
       data-node={content.node.id}
       className={cn("relative isolate w-56 py-3 text-sm", appear && "oaf-canvas-appear")}
-      style={{ minHeight: `${Math.max(96, rows * 22 + 24)}px`, paddingInlineStart: 16 + pad.start, paddingInlineEnd: 16 + pad.end }}
+      style={{ minHeight: `${minHeight}px`, paddingInlineStart: 16 + pad.start, paddingInlineEnd: 16 + pad.end }}
     >
       <NodeShape role={role} state={content.state} problem={content.problems.length > 0} unused={unused} selected={selected} />
-      <PortHandles ports={inputs} type="target" />
+      <PortHandles ports={inputs} type="target" role={role} size={size} />
       <div className={cn(inputs.some((p) => p !== "main") && "pl-10", outputs.some((p) => p !== "main") && "pr-14")}>
         {createElement(contentComponent, content)}
         {metaComponent && (
@@ -174,7 +231,7 @@ const FrameNode = memo(function FrameNode({ data, selected }: NodeProps<FlowNode
           </span>
         )}
       </div>
-      <PortHandles ports={outputs} type="source" />
+      <PortHandles ports={outputs} type="source" role={role} size={size} />
     </div>
   );
 });

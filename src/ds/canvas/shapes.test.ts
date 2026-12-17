@@ -6,7 +6,7 @@ import { describe, expect, test } from "vitest";
 import served from "../../api/fake.nodeKinds.json";
 import { CATALOGUE_V1 } from "./fixtures";
 import type { NodeKind } from "./nodeKinds";
-import { NODE_ROLES, roleOf, shapeDetail, shapePath, type NodeRole } from "./shapes";
+import { NODE_ROLES, edgeInsetAt, roleOf, shapeDetail, shapePath, type NodeRole } from "./shapes";
 
 /** The end points of a path's segments (M, H, V, L, A, absolute only, as `shapePath` writes them). */
 function points(d: string): { x: number; y: number }[] {
@@ -97,6 +97,42 @@ describe("shapePath", () => {
       const ring = points(shapePath(role, 224, 96, -4));
       expect(Math.min(...ring.map((p) => p.x))).toBeCloseTo(-4);
       expect(Math.max(...ring.map((p) => p.y))).toBeCloseTo(100);
+    }
+  });
+});
+
+describe("edgeInsetAt", () => {
+  test("slanted_and_pointed_sides_come_in_where_the_outline_does", () => {
+    // Decision: the points are on the middle line, the corners 16 px in.
+    expect(edgeInsetAt("decision", 224, 96, 48, "left")).toBe(0);
+    expect(edgeInsetAt("decision", 224, 96, 0, "right")).toBe(16);
+    expect(edgeInsetAt("decision", 224, 96, 72, "right")).toBe(8);
+    // Data leans right: in at the top on the left, in at the bottom on the right.
+    expect(edgeInsetAt("data", 224, 96, 0, "left")).toBe(12);
+    expect(edgeInsetAt("data", 224, 96, 96, "left")).toBe(0);
+    expect(edgeInsetAt("data", 224, 96, 48, "right")).toBe(6);
+    // A person is wider at the top: both sides come in towards the bottom.
+    expect(edgeInsetAt("human", 224, 96, 64, "left")).toBe(8);
+    expect(edgeInsetAt("human", 224, 96, 64, "right")).toBe(8);
+    // Round ends: on the line at the middle, in near the top.
+    expect(edgeInsetAt("start", 224, 96, 48, "left")).toBe(0);
+    expect(edgeInsetAt("start", 224, 96, 12, "left")).toBeCloseTo(16.25, 1);
+    expect(edgeInsetAt("start", 224, 96, 12, "right")).toBe(0);
+    expect(edgeInsetAt("end", 224, 96, 84, "right")).toBeCloseTo(16.25, 1);
+    // Straight sides: nothing away from the corners.
+    expect(edgeInsetAt("step", 224, 96, 48, "left")).toBe(0);
+    expect(edgeInsetAt("control", 224, 96, 48, "right")).toBe(0);
+    expect(edgeInsetAt("control", 224, 96, 4, "right")).toBe(6);
+  });
+
+  test("the_point_it_gives_is_on_the_outline", () => {
+    // Walk each role's outline (inset 0) and check the inset matches the path's own x at that height.
+    for (const role of ["decision", "data", "human", "control"] as const) {
+      const pts = points(shapePath(role, 224, 96, 0));
+      for (const p of pts) {
+        if (p.x < 112) expect(edgeInsetAt(role, 224, 96, p.y, "left")).toBeLessThanOrEqual(p.x + 0.01);
+        else expect(224 - edgeInsetAt(role, 224, 96, p.y, "right")).toBeGreaterThanOrEqual(p.x - 0.01);
+      }
     }
   });
 });
