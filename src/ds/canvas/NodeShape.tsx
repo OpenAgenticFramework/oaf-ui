@@ -44,6 +44,11 @@ export interface NodeShapeProps {
   stroke?: number;
   /** Draw the running halo; by default while `state` is `running` and there is no problem. */
   halo?: boolean;
+  /**
+   * The host's padding box, when the host measures it already (the canvas's step does, for its ports): the
+   * shape then draws at that size and keeps no observer of its own, one per step rather than two.
+   */
+  size?: { width: number; height: number };
   className?: string;
 }
 
@@ -68,9 +73,10 @@ function rings(el: Element): { offset: number; width: number } {
   return ringTokens;
 }
 
-export function NodeShape({ role, state, problem = false, unused = false, selected = false, stroke = 2, halo, className }: NodeShapeProps) {
+export function NodeShape({ role, state, problem = false, unused = false, selected = false, stroke = 2, halo, size, className }: NodeShapeProps) {
   const ref = useRef<SVGSVGElement>(null);
-  const [box, setBox] = useState(FALLBACK);
+  const [own, setBox] = useState(FALLBACK);
+  const given = size !== undefined;
   // Until the first measure, the tokens' defaults (2 px and 2 px).
   const [ring, setRing] = useState<{ offset: number; width: number }>(ringTokens ?? { offset: 2, width: 2 });
   useLayoutEffect(() => {
@@ -81,6 +87,7 @@ export function NodeShape({ role, state, problem = false, unused = false, select
       const read = rings(svg);
       return old.offset === read.offset && old.width === read.width ? old : read;
     });
+    if (given) return;
     const measure = () => {
       // The padding box: where an absolutely placed child starts. A host that draws a shape has no border.
       const next = { width: host.clientWidth || FALLBACK.width, height: host.clientHeight || FALLBACK.height };
@@ -91,7 +98,8 @@ export function NodeShape({ role, state, problem = false, unused = false, select
     const observer = new ResizeObserver(measure);
     observer.observe(host);
     return () => observer.disconnect();
-  }, []);
+  }, [given]);
+  const box = size ?? own;
 
   const tone = toneOf({ state, problem, unused });
   const { width, height } = box;

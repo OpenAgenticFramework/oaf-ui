@@ -4,7 +4,7 @@
 /** The outline of a node in its role's shape, its tones and rings, and the glyph (canvas design note §1). */
 import { act, render } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { createI18n } from "../../i18n";
 import { Canvas } from "./Canvas";
 import { CanvasOutline } from "./CanvasOutline";
@@ -83,6 +83,31 @@ describe("NodeShape", () => {
     expect(container.querySelector(".oaf-shape__detail")).toBeNull();
     rerender(<NodeShape role="tool" />);
     expect(container.querySelector(".oaf-shape__detail")).not.toBeNull();
+  });
+
+  test("a_size_from_the_host_is_drawn_without_an_observer_of_its_own", () => {
+    const observed: Element[] = [];
+    class Counting {
+      observe(el: Element) {
+        observed.push(el);
+      }
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal("ResizeObserver", Counting);
+    try {
+      const given = render(<NodeShape role="end" size={{ width: 300, height: 120 }} />);
+      const svg = given.container.querySelector("svg")!;
+      expect(svg).toHaveAttribute("width", "300");
+      expect(svg).toHaveAttribute("height", "120");
+      expect(observed).toHaveLength(0);
+      given.unmount();
+      // Without a size it measures its host itself.
+      render(<NodeShape role="end" />);
+      expect(observed).toHaveLength(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   test("the_glyph_is_decorative", () => {

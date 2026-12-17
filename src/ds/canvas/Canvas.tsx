@@ -224,7 +224,7 @@ const FrameNode = memo(function FrameNode({ id, data, selected }: NodeProps<Flow
       className={cn("relative isolate w-56 py-3 text-sm", appear && "oaf-canvas-appear")}
       style={{ minHeight: `${minHeight}px`, paddingInlineStart: 16 + pad.start, paddingInlineEnd: 16 + pad.end }}
     >
-      <NodeShape role={role} state={content.state} problem={content.problems.length > 0} unused={unused} selected={selected} />
+      <NodeShape role={role} state={content.state} problem={content.problems.length > 0} unused={unused} selected={selected} size={size} />
       <PortHandles ports={inputs} type="target" role={role} size={size} />
       <div className={cn(inputs.some((p) => p !== "main") && "pl-10", outputs.some((p) => p !== "main") && "pr-14")}>
         {createElement(contentComponent, content)}
