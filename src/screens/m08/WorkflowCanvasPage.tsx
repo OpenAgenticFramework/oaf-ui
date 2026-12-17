@@ -18,6 +18,7 @@ import { PanelHeader, RightPanel, type PanelTab } from "../../ds/components/righ
 import type { RibbonFlag } from "../../ds/components/ribbon";
 import { usePageTitle } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
+import { versionFromUrl } from "./versionView";
 import "./workflowPage.css";
 
 export type WorkflowTab = "run" | "edit" | "runs" | "versions";
@@ -26,12 +27,15 @@ export const WORKFLOW_TABS: readonly WorkflowTab[] = ["run", "edit", "runs", "ve
 /**
  * The tab the address names (`?tab=edit`), if any. A run named (`?run=`) with no tab opens Runs, and so does a
  * run named with Edit: a run is not edited, and the run in the address wins (as picking one from Edit does).
+ * A version named (`?version=`) opens Versions.
  */
 export function tabFromUrl(search: string): WorkflowTab | null {
   const params = new URLSearchParams(search);
   const tab = params.get("tab");
   const run = params.get("run");
   if (run && (tab === "edit" || !WORKFLOW_TABS.includes(tab as WorkflowTab))) return "runs";
+  // A version named (`?version=`) opens Versions, where it is read: it is not edited, nor a run.
+  if (!run && versionFromUrl(search) !== null) return "versions";
   return WORKFLOW_TABS.includes(tab as WorkflowTab) ? (tab as WorkflowTab) : null;
 }
 

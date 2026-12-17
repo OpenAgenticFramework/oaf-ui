@@ -25,7 +25,20 @@
       "candidate_failed_one": "{count} test failed on the current release",
       "candidate_failed_other": "{count} tests failed on the current release",
       "candidate_outdated": "Tests on the current release are out of date: a test was added since",
-      "candidate_target": "Release {generation}"
+      "candidate_target": "Release {generation}",
+      "view": "View",
+      "view_label": "View version {version}",
+      "viewing": "Viewing",
+      "viewing_label": "Viewing version {version}: back to the current version",
+      "canvas_label": "{name}, version {version}, read-only",
+      "reading": "Version being read",
+      "reading_n": "Version {version}, read-only",
+      "older_version": "Older version",
+      "live_version": "Live version",
+      "published_line": "Published {date} by {by}",
+      "read_only_line": "Read-only",
+      "back_to_current": "Back to the current version",
+      "settings_read_only": "These are the settings version {version} was published with. They cannot be changed here."
     }
   },
   "es": {
@@ -54,7 +67,20 @@
       "candidate_failed_one": "{count} prueba falló en la versión actual",
       "candidate_failed_other": "{count} pruebas fallaron en la versión actual",
       "candidate_outdated": "Las pruebas en la versión actual están desactualizadas: se agregó una prueba después",
-      "candidate_target": "Versión de la plataforma {generation}"
+      "candidate_target": "Versión de la plataforma {generation}",
+      "view": "Ver",
+      "view_label": "Ver la versión {version}",
+      "viewing": "Viendo",
+      "viewing_label": "Viendo la versión {version}: volver a la versión actual",
+      "canvas_label": "{name}, versión {version}, solo lectura",
+      "reading": "Versión que se está leyendo",
+      "reading_n": "Versión {version}, solo lectura",
+      "older_version": "Versión anterior",
+      "live_version": "Versión activa",
+      "published_line": "Publicada el {date} por {by}",
+      "read_only_line": "Solo lectura",
+      "back_to_current": "Volver a la versión actual",
+      "settings_read_only": "Estos son los ajustes con los que se publicó la versión {version}. No se pueden cambiar aquí."
     }
   }
 }

@@ -84,7 +84,20 @@ function useWorkflowChoices() {
   });
 }
 
-export function WorkflowSettingsPanel({ workflow, editable, sync, autosave = false }: { workflow: Workflow; editable: boolean; sync: DraftSync; autosave?: boolean }) {
+export function WorkflowSettingsPanel({
+  workflow,
+  editable,
+  sync,
+  autosave = false,
+  readOnlyNote,
+}: {
+  workflow: Pick<Workflow, "id" | "settings">;
+  editable: boolean;
+  sync: DraftSync;
+  autosave?: boolean;
+  /** What a read-only panel says about why, instead of the draft's own line (a published version's settings, WF-6). */
+  readOnlyNote?: string;
+}) {
   const t = useT();
   const id = useId();
   const client = useApi();
@@ -170,7 +183,7 @@ export function WorkflowSettingsPanel({ workflow, editable, sync, autosave = fal
       <h2 id={`${id}-title`} className="text-base font-semibold">
         {t("workflows.settings.title")}
       </h2>
-      {!editable && <p className="text-sm text-fg-muted">{t("workflows.settings.read_only")}</p>}
+      {!editable && <p className="text-sm text-fg-muted">{readOnlyNote ?? t("workflows.settings.read_only")}</p>}
       {/* In the workflow page's panel (autosave) one column: two would not fit its width. */}
       <div className={autosave ? "grid gap-4" : "grid gap-4 lg:grid-cols-2"}>
         <Field label={t("workflows.settings.allowed_hosts")} description={t("workflows.settings.allowed_hosts_hint")} error={problemText(problemOf("allowed_hosts"))}>

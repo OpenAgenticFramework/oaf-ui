@@ -57,12 +57,14 @@ import { EDIT_ROOT, EditTab, type EditView } from "./EditTab";
 import { LOCK_CODES, useWorkflowEditLock } from "./editLock";
 import { EmptyCanvas } from "./EmptyCanvas";
 import { NodePanel } from "./NodePanel";
+import { OlderVersionPanel, OlderVersionStage } from "./OlderVersion";
 import { notReached, PausedNotice, RunTab, traceStates, type RunTrace } from "./RunTab";
 import { RunOverlay } from "./RunOverlay";
 import type { DraftSync } from "./samples";
 import { SaveStatus } from "./SaveStatus";
 import { PublishWithTests } from "./TestsPanel";
 import { tabFromUrl, tabsFor, WorkflowCanvasPage, type WorkflowTab } from "./WorkflowCanvasPage";
+import { versionFromUrl, writeVersionToUrl } from "./versionView";
 import { WorkflowMenu } from "./WorkflowMenu";
 import { workflowQuery, type Loaded } from "./workflowQuery";
 import { WorkflowRunsTab } from "./WorkflowRunsTab";
@@ -177,6 +179,11 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
   const [picked, setPicked] = useState<string | null | undefined>(() => runFromUrl(window.location.search) ?? undefined);
   const recent = useRecentRuns({ workflowId });
   const [drawnRun, setDrawnRun] = useState<Run | undefined>(undefined);
+  // An older version opened to be read from Versions (WF-6): drawn in place of the current graph, read-only,
+  // with the step opened on it. Only a role with the Versions tab opens one.
+  const [openedVersion, setOpenedVersion] = useState<number | null>(() => versionFromUrl(window.location.search));
+  const [versionStep, setVersionStep] = useState<string | null>(null);
+  const viewing = canEdit ? openedVersion : null;
   // The address moved by history (back, forward, a link to this page with another run or tab): read the run
   // and the tab from it again. The page's own `replaceState` does not count.
   const moves = useAddressMoves();
@@ -185,6 +192,8 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     setMovesSeen(moves);
     setPicked(runFromUrl(window.location.search) ?? undefined);
     setChosenTab(tabFromUrl(window.location.search));
+    setOpenedVersion(versionFromUrl(window.location.search));
+    setVersionStep(null);
   }
   const [addTestFrom, setAddTestFrom] = useState<{ runId: string; at: number } | undefined>(undefined);
   // A test of the draft started from Run and not ended yet: the publish gate says it is testing rather
@@ -247,7 +256,8 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     await queryClient.invalidateQueries({ queryKey: workflowTriggersKey(workflowId) });
   };
   const defaultTab: WorkflowTab = canEdit && workflow?.state === "draft" ? "edit" : "run";
-  const tab: WorkflowTab = chosenTab && tabsFor(canEdit).includes(chosenTab) ? chosenTab : defaultTab;
+  // A version being read is the Versions tab's: the panel stays on its list while it is drawn.
+  const tab: WorkflowTab = viewing !== null ? "versions" : chosenTab && tabsFor(canEdit).includes(chosenTab) ? chosenTab : defaultTab;
   const setTab = (next: WorkflowTab) => {
     setChosenTab(next);
     // The address says which tab is shown, so a reload or a shared link opens the same one.
@@ -276,12 +286,31 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
   const pickerValue = check.state === "ok" || check.state === "pending" ? shownRun : null;
   /** Picks the run drawn (or none); from Edit, the panel moves to Runs, since a run is not edited. */
   const pickRun = (runId: string | null) => {
+    // A run is drawn on the current graph, so picking one (or "No run") leaves the version being read.
+    if (viewing !== null) openVersion(null);
     setPicked(runId);
     writeRunToUrl(runId);
     if (runId !== null && tab === "edit") changeTab("runs");
   };
+  /**
+   * Opens a version to be read in place of the current graph, or (`null`) goes back to the current version. A run
+   * drawn is put away, as a new run does: one thing is drawn on the stage at a time.
+   */
+  function openVersion(version: number | null) {
+    setOpenedVersion(version);
+    setVersionStep(null);
+    writeVersionToUrl(version);
+    if (version === null) return;
+    setPicked(undefined);
+    writeRunToUrl(null);
+    setTab("versions");
+    // On a phone the sheet would cover the graph: the banner has the way back.
+    if (phone) setOpen(false);
+  }
   /** A tab chosen in the panel: leaving Edit writes what is pending; choosing Edit puts a picked run away. */
   const changeTab = (next: WorkflowTab) => {
+    // Any tab but Versions leaves the version being read: the current graph is what Run, Runs and Edit are about.
+    if (next !== "versions" && viewing !== null) openVersion(null);
     setTab(next);
     if (next !== "edit") setEditView(EDIT_ROOT);
     // Leaving Edit writes what is pending (section 3.4: on leaving).
@@ -597,7 +626,21 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
         {check.state === "error" && <ApiErrorMessage error={asErrorBody(check.error)} />}
       </div>
     ) : null;
-  const stage = drawnId ? (
+  const stage = viewing !== null ? (
+    <OlderVersionStage
+      workflow={workflow}
+      version={viewing}
+      kinds={kindList}
+      listView={listView}
+      canvasRef={canvasRef}
+      selected={open ? versionStep : null}
+      onOpenStep={(id) => {
+        setVersionStep(id);
+        setOpen(true);
+      }}
+      onBack={() => openVersion(null)}
+    />
+  ) : drawnId ? (
     <RunOverlay key={drawnId} runId={drawnId} workflow={workflow} kinds={kindList} listView={listView} canvasRef={canvasRef} onRun={setDrawnRun} />
   ) : check.state === "pending" ? (
     <p className="oaf-wf-page__list text-sm text-fg-muted">{t("workflowCanvas.run_picker.reading")}</p>
@@ -644,7 +687,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
         loading={recent.isPending}
       />
       {/* A run is drawn instead of the graph being edited: Add step comes back with "No run". */}
-      {canEdit && !heldByOther && pickerValue === null && <AddStepMenu kinds={kindList} onAdd={addOrTake} disabled={!editable && !freeToTake} />}
+      {canEdit && !heldByOther && pickerValue === null && viewing === null && <AddStepMenu kinds={kindList} onAdd={addOrTake} disabled={!editable && !freeToTake} />}
       <label className="flex min-h-target cursor-pointer items-center gap-2 text-sm text-fg">
         <input type="checkbox" role="switch" className="size-4 accent-accent" checked={listView} onChange={(e) => setListView(e.target.checked)} />
         {t("workflowCanvas.view_as_list")}
@@ -678,8 +721,9 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
           </div>
         }
         versions={
-          <div className="oaf-wf-bare">
-            <WorkflowVersions workflow={workflow} list />
+          <div className="oaf-wf-bare grid gap-4">
+            {viewing !== null && <OlderVersionPanel workflow={workflow} version={viewing} kinds={kindList} step={versionStep} onCloseStep={() => setVersionStep(null)} />}
+            <WorkflowVersions workflow={workflow} list viewing={viewing} onView={openVersion} />
           </div>
         }
         stage={stage}
