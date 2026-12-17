@@ -471,7 +471,7 @@ export default function AgentProfile({
       </Page>
     );
   }
-  if (!agent || !base || !values) return <p className="text-fg-muted">{t("shell.loading")}</p>;
+  if (!agent || !base || !values) return <p className="p-inset-lg text-fg-muted">{t("shell.loading")}</p>;
 
   /** The first change on the agent page takes the lock (section 3.4): nobody chooses Edit first. */
   const takeLock = async (): Promise<boolean> => {

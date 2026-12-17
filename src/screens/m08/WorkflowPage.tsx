@@ -497,7 +497,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
       </Page>
     );
   }
-  if (!workflow || !kinds.data || !graph) return <p className="p-6 text-fg-muted">{t("shell.loading")}</p>;
+  if (!workflow || !kinds.data || !graph) return <p className="p-inset-lg text-fg-muted">{t("shell.loading")}</p>;
 
   const kindList: readonly NodeKind[] = live?.kinds.length ? live.kinds : kinds.data;
   const heldByOther = lock.state.kind === "read_only" && !lock.state.free;
