@@ -103,13 +103,15 @@ test("pressing the link opens Details and the timeline, marks the step's rows an
   expect((screen.getByTestId("run-details") as HTMLDetailsElement).open).toBe(true);
   await waitFor(() => expect(timeline.querySelectorAll("[data-highlighted]").length).toBeGreaterThan(2)); // started, its log line and its failure
   const rows = [...timeline.querySelectorAll<HTMLElement>("[data-highlighted]")];
-  expect(rows.every((row) => row.dataset.step === "s2" && row.getAttribute("aria-current") === "true")).toBe(true);
+  expect(rows.every((row) => row.dataset.step === "s2")).toBe(true);
   // The other step's rows are not marked.
   expect(timeline.querySelectorAll("[data-step='s1'][data-highlighted]")).toHaveLength(0);
   // It went to the step's failure, which has focus; the traceback it logged is on the timeline.
   const failed = rows.find((row) => row.textContent?.includes("A step failed"))!;
   expect(scrolled).toEqual([failed]);
   expect(failed).toHaveFocus();
+  // Only the row it went to is the current one; the step's other rows are marked to the eye.
+  expect(rows.filter((row) => row.getAttribute("aria-current") === "true")).toEqual([failed]);
   expect(timeline).toHaveTextContent("KeyError: 'city'");
   expect(screen.queryByRole("dialog")).toBeNull();
   // In place: the address did not change.

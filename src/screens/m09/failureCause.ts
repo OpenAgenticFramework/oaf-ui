@@ -32,7 +32,11 @@ export interface FailureCause {
   node: string | null;
   /** The failed step's (else the run's) error code, when it had one. */
   code: string | null;
-  /** The id of the step that failed (the one whose rows the timeline can show), when the events name it. */
+  /**
+   * The id of the step that failed, when the events name it and the timeline has a failure row for it to
+   * scroll to (`revealRowOf`). A step only the run's own failure names, with no row of its own, is null:
+   * a link to it would mark rows and move nothing.
+   */
   step: string | null;
   /** The exception a code step raised (`KeyError`), only from the structured field and only when valid. */
   exceptionType: string | null;
@@ -90,6 +94,8 @@ export function failureCause(events: readonly RunEvent[]): FailureCause | null {
   let failed: FailureCause | null = null;
   let runFailure: FailureCause | null = null;
   let lastOpen: string | null = null;
+  // Steps with a failure row in the timeline (a retried failure is a row too).
+  const withRow = new Set<string>();
   for (const event of events) {
     const p = (event.payload ?? {}) as Record<string, unknown>;
     const step = str(p.step_id);
@@ -107,6 +113,7 @@ export function failureCause(events: readonly RunEvent[]): FailureCause | null {
         if (step) open.delete(step);
         break;
       case "run.step.failed": {
+        if (step) withRow.add(step);
         if (p.will_retry === true) break;
         if (step) open.delete(step);
         const code = errorCode(p.error);
@@ -126,5 +133,6 @@ export function failureCause(events: readonly RunEvent[]): FailureCause | null {
   const node = failed?.node ?? runFailure?.node ?? lastOpen;
   const code = failed?.code ?? runFailure?.code ?? null;
   if (node === null && code === null) return null;
-  return { node, code, step: failed ? failed.step : (runFailure?.step ?? null), exceptionType: failed?.exceptionType ?? null };
+  const runStep = runFailure?.step ?? null;
+  return { node, code, step: failed ? failed.step : runStep !== null && withRow.has(runStep) ? runStep : null, exceptionType: failed?.exceptionType ?? null };
 }

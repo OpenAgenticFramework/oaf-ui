@@ -135,3 +135,22 @@ test("a failure shows in the timeline only for a code step at a step the events 
   // A step that failed and will be retried is not the failure.
   expect(showsInTimeline(failureCause([ev("run.step.failed", { step_id: "s1", node_id: "n", error: { code: "step.code_error" }, will_retry: true })]))).toBe(false);
 });
+
+test("a code step only the run's failure names, with no failure row of its own, offers no link to the timeline", () => {
+  const cause = failureCause([
+    ev("run.step.started", { step_id: "s1", node_id: "price" }),
+    ev("run.run.failed", { reason: "step_failed", failed_step: "s1", error: { code: "step.code_error" } }),
+  ]);
+  expect(cause).toEqual({ node: "price", code: "step.code_error", step: null, exceptionType: null });
+  expect(showsInTimeline(cause)).toBe(false);
+});
+
+test("a step the run's failure names that has a failure row (a retried one) keeps its link", () => {
+  const cause = failureCause([
+    ev("run.step.started", { step_id: "s1", node_id: "price" }),
+    ev("run.step.failed", { step_id: "s1", error: { code: "step.code_error" }, will_retry: true }),
+    ev("run.run.failed", { reason: "step_failed", failed_step: "s1", error: { code: "step.code_error" } }),
+  ]);
+  expect(cause?.step).toBe("s1");
+  expect(showsInTimeline(cause)).toBe(true);
+});
