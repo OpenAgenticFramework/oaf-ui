@@ -149,7 +149,7 @@
         "line": "The run on the canvas",
         "no_drawing": "The graph this run ran could not be read. Its steps are on the run page.",
         "other_workflow": "This run is of another workflow.",
-        "not_found": "Run not found.",
+        "not_found": "We can't find this run, or you can't open it.",
         "reading": "Reading the run…"
       }
     }
@@ -304,7 +304,7 @@
         "line": "La ejecución en el lienzo",
         "no_drawing": "No se pudo leer el grafo que ejecutó. Sus pasos están en la página de la ejecución.",
         "other_workflow": "Esta ejecución es de otro workflow.",
-        "not_found": "No se encontró la ejecución.",
+        "not_found": "No encontramos esta ejecución, o no puedes abrirla.",
         "reading": "Leyendo la ejecución…"
       }
     }

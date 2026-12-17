@@ -149,7 +149,12 @@
     "switch_needs_two_factor": "That workspace asks every member to use two-factor verification.",
     "set_up_two_factor": "Set it up, then switch again",
     "create_workspace": "Create workspace…",
-    "account_suffix": ", your account"
+    "account_suffix": ", your account",
+    "unavailable": {
+      "agent": "We can't find this agent, or you can't open it",
+      "workflow": "We can't find this workflow, or you can't open it",
+      "hint": "Check the link, or ask the person who shared it with you."
+    }
   },
   "pages": {
     "home": {

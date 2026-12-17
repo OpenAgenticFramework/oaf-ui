@@ -101,6 +101,7 @@ import { KnowledgeSection, knowledgeKey, type AgentKnowledge } from "./Knowledge
 import { MemoryTab } from "./NotesPanel";
 import { useAgentVersion } from "./agentVersion";
 import { lazyRoute } from "../../lazyRoute";
+import { DefinitionUnavailable, isUnavailable } from "../shared/DefinitionUnavailable";
 
 // The Versions tab, with its roll back, loads when it is opened (`check:bundle-size`).
 const VersionsPanel = lazyRoute(() => import("./VersionsPanel"));
@@ -460,6 +461,8 @@ export default function AgentProfile({
       {t("agents.page.back")}
     </Link>
   );
+  // Not there, or not this person's to open: one screen for both, which tells neither.
+  if (loaded.isError && isUnavailable("agent", loaded.error)) return <DefinitionUnavailable kind="agent" />;
   if (loaded.isError) {
     return (
       <Page width="content">

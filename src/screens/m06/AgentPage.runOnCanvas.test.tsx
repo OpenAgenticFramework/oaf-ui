@@ -91,7 +91,7 @@ test("All runs opens the Runs tab, where the latest run is drawn by default", as
 
 for (const [what, runOf, words] of [
   ["another agent's run", (p: ReturnType<typeof plant>) => p.other, "This run is of another agent."],
-  ["an unknown run", () => "run_nope", "Run not found."],
+  ["an unknown run", () => "run_nope", "We can't find this run, or you can't open it."],
 ] as const) {
   test(`?run= naming ${what} draws nothing, says so, and the picker stays on none`, async () => {
     const fake = new FakeApi();

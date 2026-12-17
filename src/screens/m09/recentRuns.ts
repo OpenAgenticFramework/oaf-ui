@@ -83,7 +83,8 @@ export function writeRunToUrl(runId: string | null): void {
 /**
  * Whether the run named for a page is one of that page's own (canvas review round 1): `ok` once read and of
  * this workflow or agent; `foreign` of another one (nothing of it is drawn); `missing` for an id the service
- * does not know (404); `pending` while it is read; `error` for any other refusal; `none` with no run named.
+ * does not know (404) or will not show this person (403), the same words for both so the page tells neither;
+ * `pending` while it is read; `error` for any other refusal; `none` with no run named.
  */
 export type RunCheckState = "none" | "pending" | "ok" | "foreign" | "missing" | "error";
 
@@ -97,7 +98,7 @@ export function useRunCheck(runId: string | null, owner: { kind: "workflow" | "a
     queryFn: async (): Promise<Run | null> => {
       const { data, error, response } = await client.GET("/v1/runs/{run_id}", { params: { path: { run_id: runId! } } });
       if (data) return data;
-      if (response.status === 404) return null;
+      if (response.status === 404 || response.status === 403) return null;
       throw error;
     },
   });

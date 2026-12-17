@@ -197,7 +197,7 @@ for (const what of ["another workflow's run", "an unknown run"] as const) {
     if (runId === other) {
       expect(notice).toHaveTextContent("This run is of another workflow.");
       expect(within(notice).getByRole("link", { name: "Open the run page" })).toHaveAttribute("href", `/runs/${other}`);
-    } else expect(notice).toHaveTextContent("Run not found.");
+    } else expect(notice).toHaveTextContent("We can't find this run, or you can't open it.");
     expect(screen.queryByTestId("canvas-run-line")).toBeNull();
     expect(screen.queryByTestId("canvas-run")).toBeNull();
     const picker = screen.getByRole("combobox", { name: "Run on the canvas Run: none" });
@@ -265,4 +265,17 @@ test("a run started from Run puts a picked run away, and No run hides Run's mark
   await user.click(await screen.findByRole("option", { name: "No run (design)" }));
   await waitFor(() => expect(listStates()).toEqual([]), SLOW);
   expect(screen.getByRole("combobox", { name: "Run on the canvas Run: none" })).not.toHaveAttribute("data-run");
+});
+
+test("?run= naming a run this person may not open says the same as an unknown one", async () => {
+  const fake = new FakeApi();
+  const { workflowId } = plantE1Run(fake, { advance: true });
+  const body = { error: { code: "auth.forbidden", message: "x", message_key: "errors.auth.forbidden", details: {}, request_id: "req_1" } };
+  fake.on("GET", "/v1/runs/run_hidden", () => new Response(JSON.stringify(body), { status: 403, headers: { "content-type": "application/json" } }), Infinity);
+  window.history.pushState(null, "", `/workflows/${workflowId}?run=run_hidden`);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={workflowId} {...FAST} />);
+  const notice = await screen.findByTestId("canvas-run-refused", {}, SLOW);
+  expect(notice).toHaveAttribute("data-reason", "missing");
+  expect(notice).toHaveTextContent("We can't find this run, or you can't open it.");
+  expect(notice).not.toHaveTextContent("permission");
 });

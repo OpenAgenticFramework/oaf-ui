@@ -171,7 +171,7 @@
         "all_runs": "All runs",
         "loading": "Reading runs…",
         "other_agent": "This run is of another agent.",
-        "not_found": "Run not found.",
+        "not_found": "We can't find this run, or you can't open it.",
         "reading": "Reading the run…",
         "open_run": "Open the run page"
       }
@@ -349,7 +349,7 @@
         "all_runs": "Todas las ejecuciones",
         "loading": "Leyendo ejecuciones…",
         "other_agent": "Esta ejecución es de otro agente.",
-        "not_found": "No se encontró la ejecución.",
+        "not_found": "No encontramos esta ejecución, o no puedes abrirla.",
         "reading": "Leyendo la ejecución…",
         "open_run": "Abrir la página de la ejecución"
       }

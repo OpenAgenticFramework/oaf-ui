@@ -70,6 +70,7 @@ import { WorkflowVersions } from "./WorkflowVersions";
 import { liveTriggerRows, triggerStatesByNode } from "./WorkflowTriggers";
 import { workflowTriggersKey, workflowTriggersQuery } from "./WorkflowWebhook";
 import { ApiDraftSource, listAllNodeKinds, NODE_KINDS_KEY, TEST_REREAD_MS, WORKFLOW_DELETE, WORKFLOW_EDIT, WORKFLOW_LOCK_TAKEOVER, WORKFLOW_PUBLISH, workflowKey, type Workflow } from "./workflows";
+import { DefinitionUnavailable, isUnavailable } from "../shared/DefinitionUnavailable";
 
 addCatalogue(words);
 
@@ -395,6 +396,8 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftHere]);
 
+  // Not there, or not this person's to open: one screen for both, which tells neither.
+  if (loaded.isError && isUnavailable("workflow", loaded.error)) return <DefinitionUnavailable kind="workflow" />;
   if (loaded.isError || kinds.isError) {
     return (
       <Page width="content">
