@@ -45,3 +45,32 @@ export function readableViewport(bounds: Bounds, width: number, height: number, 
     zoom,
   };
 }
+
+/** One axis of `revealViewport`: the offset that brings `start..start+length` inside the padding, or the current one. */
+function reveal(start: number, length: number, offset: number, view: number, zoom: number, padding: number): number {
+  const low = start * zoom + offset;
+  const high = low + length * zoom;
+  // Half a pixel of slack: a step the reading size put at the padding is in view, not just outside it.
+  if (low >= padding - 0.5 && high <= view - padding + 0.5) return offset;
+  return view / 2 - (start + length / 2) * zoom;
+}
+
+/**
+ * The viewport that brings `box` into a view of `width` by `height` pixels: `null` when it is already
+ * wholly in view (inside the padding), else the same zoom with the box centred on each axis it was out on.
+ * An axis it is in view on is left as it is, so the move is no larger than it needs to be.
+ */
+export function revealViewport(view: Viewport, box: Bounds, width: number, height: number, padding = READABLE_PADDING): Viewport | null {
+  const x = reveal(box.x, box.width, view.x, width, view.zoom, padding);
+  const y = reveal(box.y, box.height, view.y, height, view.zoom, padding);
+  return x === view.x && y === view.y ? null : { x, y, zoom: view.zoom };
+}
+
+/**
+ * Where the canvas puts its view when it opens, from the `base` it has: the reading size when it
+ * `startReadable`, else the view it already has. The step that needs attention (`box`) is brought into view
+ * from there. `null` when the view is to stay as it is.
+ */
+export function openingViewport(base: Viewport, box: Bounds | null, width: number, height: number, startReadable: boolean): Viewport | null {
+  return (box && revealViewport(base, box, width, height)) ?? (startReadable ? base : null);
+}

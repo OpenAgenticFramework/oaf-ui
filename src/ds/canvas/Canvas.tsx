@@ -45,14 +45,17 @@ import {
   useMemo,
   useRef,
   useState,
+  type FocusEvent,
   type MouseEvent as ReactMouseEvent,
   type RefObject,
 } from "react";
 import { useT, type Translate } from "../../i18n";
 import { cn } from "../cn";
 import { StatusBadge } from "../patterns/StatusBadge";
+import { useReducedMotion } from "../theme";
 import { GraphChangeBatch } from "./batch";
-import { connect, disconnectKey, edgeKey, moveNode, removeNode, type EditResult, type WorkflowGraph } from "./graph";
+import { attentionStep } from "./attention";
+import { connect, disconnectKey, edgeKey, moveNode, readingOrder, removeNode, type EditResult, type WorkflowGraph } from "./graph";
 import { indexKinds, kindOf, portsOf, type NodeKindIndex } from "./nodeKinds";
 import { portText } from "./portText";
 import { problemsFor } from "./problems";
@@ -64,7 +67,7 @@ import type { RunNodeState } from "../patterns/StatusBadge";
 import { CanvasLegend, type LegendEdge } from "./CanvasLegend";
 import { NodeShape } from "./NodeShape";
 import { SHAPE_PADDING, edgeInsetAt, roleOf, type NodeRole } from "./shapes";
-import { readableViewport } from "./viewport";
+import { openingViewport, readableViewport, revealViewport } from "./viewport";
 
 type FlowNodeData = CanvasNodeContentProps & { inputs: string[]; outputs: string[] } & Record<string, unknown>;
 type FlowNode = Node<FlowNodeData, "oaf">;
@@ -258,35 +261,88 @@ const FIT_VIEW_READABLE = { maxZoom: 1, minZoom: 0.6 };
 const viewWidth = (s: { width: number }) => s.width;
 const viewHeight = (s: { height: number }) => s.height;
 
+/** The reading size for the graph drawn, or `null` where nothing is measured (no steps, or a test DOM with no layout). */
+function useReadableView() {
+  const flow = useReactFlow();
+  const width = useStore(viewWidth);
+  const height = useStore(viewHeight);
+  return useCallback(() => {
+    const nodes = flow.getNodes();
+    if (nodes.length === 0 || !width || !height) return null;
+    return readableViewport(flow.getNodesBounds(nodes), width, height);
+  }, [flow, width, height]);
+}
+
+/** Whether `el` has focus the way the keyboard gives it (`:focus-visible`), not the way a click does. */
+function keyboardFocus(el: HTMLElement): boolean {
+  try {
+    return el.matches(":focus-visible");
+  } catch {
+    return false;
+  }
+}
+
+/** How long the view takes to move to a step that began to need attention (none under `prefers-reduced-motion`). */
+const REVEAL_MS = 400;
+
 /**
- * The canvas opens at the reading size (`CanvasProps.startReadable`, `readableViewport`): once its steps
- * are measured and the view has a size, the first time there are steps. Without layout (a test DOM)
- * nothing is measured, and the viewport is left as it is.
+ * Where the canvas puts its view by itself, once its steps are measured and the view has a size (without
+ * layout, in a test DOM, nothing is measured and the view is left as it is):
+ * - On opening, at the reading size (`CanvasProps.startReadable`, `readableViewport`), the first time there
+ *   are steps.
+ * - In a run (`CanvasProps.attend`), the step that needs attention is brought into view (`attentionStep`,
+ *   `revealViewport`): on opening, with the view as it opened, and again whenever that step changes. It
+ *   jumps on opening and glides after, unless the person asked for less motion (then it always jumps). Once
+ *   the person has moved the view (`moved`), it is theirs: nothing moves it again. Keyboard focus is never
+ *   touched.
  */
-function useReadableStart() {
+function ViewportStart(props: { startReadable: boolean; target: string | null; moved: RefObject<boolean> }) {
+  const { startReadable, target, moved } = props;
   const flow = useReactFlow();
   const ready = useNodesInitialized();
   const width = useStore(viewWidth);
   const height = useStore(viewHeight);
-  const done = useRef(false);
-  const toReadable = useCallback(() => {
-    const nodes = flow.getNodes();
-    if (nodes.length === 0 || !width || !height) return false;
-    void flow.setViewport(readableViewport(flow.getNodesBounds(nodes), width, height));
-    return true;
-  }, [flow, width, height]);
+  const reduced = useReducedMotion();
+  const readableView = useReadableView();
+  const opened = useRef(false);
+  const shown = useRef<string | null>(null);
   useEffect(() => {
-    if (ready && !done.current) done.current = toReadable();
-  }, [ready, toReadable]);
-  return toReadable;
+    if (!ready || !width || !height) return;
+    const boxOf = (id: string) => {
+      const node = flow.getInternalNode(id);
+      return node ? { ...node.internals.positionAbsolute, width: node.measured.width ?? 0, height: node.measured.height ?? 0 } : null;
+    };
+    if (!opened.current) {
+      const base = startReadable ? readableView() : flow.getViewport();
+      if (!base) return;
+      opened.current = true;
+      shown.current = target;
+      const box = target ? boxOf(target) : null;
+      const moveTo = openingViewport(base, box, width, height, startReadable);
+      if (moveTo) void flow.setViewport(moveTo);
+      return;
+    }
+    if (target === shown.current) return;
+    shown.current = target;
+    const box = target && !moved.current ? boxOf(target) : null;
+    const moveTo = box && revealViewport(flow.getViewport(), box, width, height);
+    if (moveTo) void flow.setViewport(moveTo, { duration: reduced ? 0 : REVEAL_MS });
+  }, [ready, width, height, target, startReadable, readableView, flow, moved, reduced]);
+  return null;
 }
 
-/** Opens the canvas at the reading size, and adds the control that goes back to it after "Fit". */
-function ReadableStart() {
+/** The control that goes back to the reading size after "Fit". */
+function ReadableStart(props: { onUse(): void }) {
   const t = useT();
-  const toReadable = useReadableStart();
+  const flow = useReactFlow();
+  const readableView = useReadableView();
+  const use = () => {
+    props.onUse();
+    const view = readableView();
+    if (view) void flow.setViewport(view);
+  };
   return (
-    <ControlButton onClick={() => toReadable()} aria-label={t("canvas.flow.readable_view")} title={t("canvas.flow.readable_view")} data-testid="canvas-readable-view">
+    <ControlButton onClick={use} aria-label={t("canvas.flow.readable_view")} title={t("canvas.flow.readable_view")} data-testid="canvas-readable-view">
       <ScanText aria-hidden />
     </ControlButton>
   );
@@ -597,6 +653,23 @@ export function Canvas({ ref, ...props }: CanvasProps) {
   );
   const ariaLabels = useMemo(() => flowLabels(t), [t]);
   const startReadable = props.startReadable ?? false;
+  // The step of the run that needs attention, in the flow's order (`CanvasProps.attend`).
+  const order = useMemo(() => (props.attend ? readingOrder(graph).map((n) => n.id) : []), [props.attend, graph]);
+  const attention = useMemo(() => (props.attend ? attentionStep(order, states) : null), [props.attend, order, states]);
+  // Whether the person moved the view (dragged, scrolled, pinched, used a zoom control or tabbed to a step):
+  // from then on the canvas does not move it for them.
+  const moved = useRef(false);
+  const markMoved = useCallback(() => {
+    moved.current = true;
+  }, []);
+  const onMoveStart = useCallback((event: unknown) => {
+    // A move the canvas makes has no event behind it; the person's drag, wheel or pinch does.
+    if (event) moved.current = true;
+  }, []);
+  const onFocusStep = useCallback((e: FocusEvent<HTMLElement>) => {
+    const step = e.target instanceof HTMLElement && e.target.classList.contains("react-flow__node");
+    if (step && keyboardFocus(e.target)) moved.current = true;
+  }, []);
   const fitOptions = props.readableZoom ? FIT_VIEW_READABLE : FIT_VIEW;
   const rootRef = useRef<HTMLElement>(null);
   useImperativeHandle(
@@ -612,7 +685,7 @@ export function Canvas({ ref, ...props }: CanvasProps) {
   );
 
   return (
-    <section ref={rootRef} aria-label={label} className="oaf-canvas h-full min-h-96 w-full overflow-hidden rounded-lg border border-border bg-canvas" data-mode={mode}>
+    <section ref={rootRef} onFocusCapture={props.attend ? onFocusStep : undefined} aria-label={label} className="oaf-canvas h-full min-h-96 w-full overflow-hidden rounded-lg border border-border bg-canvas" data-mode={mode}>
       <AppearContext.Provider value={props.appear ?? false}>
         <ContentContext.Provider value={nodeComponent}>
           <MetaContext.Provider value={nodeMeta}>
@@ -639,13 +712,15 @@ export function Canvas({ ref, ...props }: CanvasProps) {
               ariaLabelConfig={ariaLabels}
               fitView={!startReadable}
               fitViewOptions={fitOptions}
+              onMoveStart={onMoveStart}
               minZoom={0.2}
             >
+              <ViewportStart startReadable={startReadable} target={attention} moved={moved} />
               <Background gap={24} size={1} />
               {/* With `startReadable`, "Fit" shows the whole graph however small; the button after it goes
                   back to the reading size. */}
-              <Controls showInteractive={false} fitViewOptions={startReadable ? FIT_VIEW : fitOptions}>
-                {startReadable && <ReadableStart />}
+              <Controls showInteractive={false} fitViewOptions={startReadable ? FIT_VIEW : fitOptions} onZoomIn={markMoved} onZoomOut={markMoved} onFitView={markMoved}>
+                {startReadable && <ReadableStart onUse={markMoved} />}
               </Controls>
               {showLegend && graph.nodes.length > 0 && (
                 <Panel position="top-right" className="oaf-legend-dock">
