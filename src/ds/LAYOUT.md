@@ -468,9 +468,10 @@ The table is `src/ds/canvas/shapes.ts` and nowhere else.
   last one finished (`attentionStep`, `attention.ts`; ties go to the earliest in reading order). It does so once on
   opening (a jump, from the reading size when `startReadable`) and again whenever that step changes (a glide of
   0.4 s, a jump under `prefers-reduced-motion`), centring the step on the axis it was out of view on at the zoom
-  the view has (`revealViewport`); a step already in view moves nothing. Once the person moves the view (drags,
-  scrolls, pinches, uses a zoom or Fit control, or tabs to a step) the canvas never moves it again. Keyboard focus
-  is never moved.
+  the view has (`revealViewport`); a step already in view moves nothing. Once the person moves the view while a run
+  is shown (drags, scrolls, pinches, uses a zoom or Fit control, or tabs to a step) the canvas does not move it again
+  for that run; a run with another id (`attendKey`) is followed afresh, and a move made while no run is shown
+  (editing) counts for none (`follow.ts`). Keyboard focus is never moved.
 
 Accessibility contract:
 

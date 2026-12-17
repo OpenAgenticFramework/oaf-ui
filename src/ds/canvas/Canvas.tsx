@@ -55,6 +55,7 @@ import { StatusBadge } from "../patterns/StatusBadge";
 import { useReducedMotion } from "../theme";
 import { GraphChangeBatch } from "./batch";
 import { attentionStep } from "./attention";
+import { newFollow, openedOn, personMoved, shouldReveal, startRun, type Follow } from "./follow";
 import { connect, disconnectKey, edgeKey, moveNode, readingOrder, removeNode, type EditResult, type WorkflowGraph } from "./graph";
 import { indexKinds, kindOf, portsOf, type NodeKindIndex } from "./nodeKinds";
 import { portText } from "./portText";
@@ -293,11 +294,11 @@ const REVEAL_MS = 400;
  * - In a run (`CanvasProps.attend`), the step that needs attention is brought into view (`attentionStep`,
  *   `revealViewport`): on opening, with the view as it opened, and again whenever that step changes. It
  *   jumps on opening and glides after, unless the person asked for less motion (then it always jumps). Once
- *   the person has moved the view (`moved`), it is theirs: nothing moves it again. Keyboard focus is never
- *   touched.
+ *   the person has moved the view during a run, it is theirs for that run: nothing moves it again until
+ *   another run is shown (`CanvasProps.attendKey`, `follow.ts`). Keyboard focus is never touched.
  */
-function ViewportStart(props: { startReadable: boolean; target: string | null; moved: RefObject<boolean> }) {
-  const { startReadable, target, moved } = props;
+function ViewportStart(props: { startReadable: boolean; target: string | null; follow: RefObject<Follow>; run: string | undefined }) {
+  const { startReadable, target, follow, run } = props;
   const flow = useReactFlow();
   const ready = useNodesInitialized();
   const width = useStore(viewWidth);
@@ -305,10 +306,10 @@ function ViewportStart(props: { startReadable: boolean; target: string | null; m
   const reduced = useReducedMotion();
   const readableView = useReadableView();
   const opened = useRef(false);
-  const shown = useRef<string | null>(null);
   // A canvas that fits its graph already shows every step: only one cut off or hidden is brought in.
   const padding = startReadable ? READABLE_PADDING : FIT_REVEAL_PADDING;
   useEffect(() => {
+    startRun(follow.current, run);
     if (!ready || !width || !height) return;
     const boxOf = (id: string) => {
       const node = flow.getInternalNode(id);
@@ -318,18 +319,16 @@ function ViewportStart(props: { startReadable: boolean; target: string | null; m
       const base = startReadable ? readableView() : flow.getViewport();
       if (!base) return;
       opened.current = true;
-      shown.current = target;
+      openedOn(follow.current, target);
       const box = target ? boxOf(target) : null;
       const moveTo = openingViewport(base, box, width, height, startReadable, padding);
       if (moveTo) void flow.setViewport(moveTo);
       return;
     }
-    if (target === shown.current) return;
-    shown.current = target;
-    const box = target && !moved.current ? boxOf(target) : null;
+    const box = target && shouldReveal(follow.current, target) ? boxOf(target) : null;
     const moveTo = box && revealViewport(flow.getViewport(), box, width, height, padding);
     if (moveTo) void flow.setViewport(moveTo, { duration: reduced ? 0 : REVEAL_MS });
-  }, [ready, width, height, target, startReadable, padding, readableView, flow, moved, reduced]);
+  }, [ready, width, height, target, run, startReadable, padding, readableView, flow, follow, reduced]);
   return null;
 }
 
@@ -658,20 +657,26 @@ export function Canvas({ ref, ...props }: CanvasProps) {
   // The step of the run that needs attention, in the flow's order (`CanvasProps.attend`).
   const order = useMemo(() => (props.attend ? readingOrder(graph).map((n) => n.id) : []), [props.attend, graph]);
   const attention = useMemo(() => (props.attend ? attentionStep(order, states) : null), [props.attend, order, states]);
-  // Whether the person moved the view (dragged, scrolled, pinched, used a zoom control or tabbed to a step):
-  // from then on the canvas does not move it for them.
-  const moved = useRef(false);
-  const markMoved = useCallback(() => {
-    moved.current = true;
-  }, []);
-  const onMoveStart = useCallback((event: unknown) => {
-    // A move the canvas makes has no event behind it; the person's drag, wheel or pinch does.
-    if (event) moved.current = true;
-  }, []);
-  const onFocusStep = useCallback((e: FocusEvent<HTMLElement>) => {
-    const step = e.target instanceof HTMLElement && e.target.classList.contains("react-flow__node");
-    if (step && keyboardFocus(e.target)) moved.current = true;
-  }, []);
+  // Whether the person moved the view while a run is shown (dragged, scrolled, pinched, used a zoom control or
+  // tabbed to a step): from then on, for that run, the canvas does not move it for them. A move made with no
+  // run attended (while editing) counts for no run.
+  const follow = useRef(newFollow());
+  const attending = props.attend ?? false;
+  const markMoved = useCallback(() => personMoved(follow.current, attending), [follow, attending]);
+  const onMoveStart = useCallback(
+    (event: unknown) => {
+      // A move the canvas makes has no event behind it; the person's drag, wheel or pinch does.
+      if (event) personMoved(follow.current, attending);
+    },
+    [follow, attending],
+  );
+  const onFocusStep = useCallback(
+    (e: FocusEvent<HTMLElement>) => {
+      const step = e.target instanceof HTMLElement && e.target.classList.contains("react-flow__node");
+      if (step && keyboardFocus(e.target)) personMoved(follow.current, attending);
+    },
+    [follow, attending],
+  );
   const fitOptions = props.readableZoom ? FIT_VIEW_READABLE : FIT_VIEW;
   const rootRef = useRef<HTMLElement>(null);
   useImperativeHandle(
@@ -717,7 +722,7 @@ export function Canvas({ ref, ...props }: CanvasProps) {
               onMoveStart={onMoveStart}
               minZoom={0.2}
             >
-              <ViewportStart startReadable={startReadable} target={attention} moved={moved} />
+              <ViewportStart startReadable={startReadable} target={attention} follow={follow} run={props.attend ? props.attendKey : undefined} />
               <Background gap={24} size={1} />
               {/* With `startReadable`, "Fit" shows the whole graph however small; the button after it goes
                   back to the reading size. */}

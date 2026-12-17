@@ -741,6 +741,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
             ref={canvasRef}
             startReadable
             attend={traceShown !== undefined}
+            attendKey={traceShown && trace ? trace.run.id : undefined}
           />
           {graph.nodes.length === 0 && <EmptyCanvas kinds={kindList} onAdd={editable ? add : undefined} />}
         </div>

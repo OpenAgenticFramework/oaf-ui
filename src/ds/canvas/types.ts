@@ -95,6 +95,13 @@ export interface CanvasProps {
    */
   attend?: boolean;
   /**
+   * The id of the run drawn, with `attend`. "The person moved the view" is kept per run: a run with an id the
+   * canvas has not followed yet is followed afresh, so a pan made on an earlier run (or while editing, with
+   * no run drawn, which counts for none) does not stop it. Without a key the canvas follows one run for its
+   * life, as the run page's does.
+   */
+  attendKey?: string;
+  /**
    * The "Legend" button and panel (`CanvasLegend`): the shapes of the roles drawn and, in run mode, the
    * states (and on the canvas the edge marks) shown. `Canvas` puts it at its top right, opening downward;
    * `CanvasOutline` at the top of the list, opening in its flow. On by default.

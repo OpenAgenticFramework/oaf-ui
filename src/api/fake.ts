@@ -1504,6 +1504,13 @@ export class FakeApi {
     state.script = [...state.script, ...entries.map((e) => ({ status: e.status as FakeRunStatus, events: e.events }))];
   }
 
+  /** Replaces the script of a run just started (not yet read) and its `listRunSteps` rows: a harness's own run. */
+  replaceRunScript(runId: string, entries: ScriptEntry[], steps: Record<string, unknown>[] = []): void {
+    const state = this.runs.get(runId)!;
+    state.script = entries.map((e) => ({ status: e.status as FakeRunStatus, events: e.events }));
+    this.runSteps.set(runId, steps.map((row) => ({ ...row })));
+  }
+
   /** Ends a planted run that was left running, with `steps` first: a child finishing behind the screen. */
   finishTraceRun(runId: string, steps: { type: string; payload: Record<string, unknown> }[], status: FakeRunStatus = "succeeded"): void {
     const state = this.runs.get(runId)!;
