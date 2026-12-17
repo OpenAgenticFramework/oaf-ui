@@ -131,3 +131,18 @@
 .oaf-wf-runform[data-target="draft"] { border: 2px dashed var(--oaf-composer-border-draft); }
 .oaf-wf-runform__bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--oaf-space-inline-sm); }
 .oaf-wf-runform__context { font-size: var(--oaf-text-caption-size); color: var(--oaf-color-fg-muted); }
+
+/* ---------- an older version opened to be read (WF-6): one banner above its graph, with the way back */
+.oaf-wf-page__verline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--oaf-space-stack-xs) var(--oaf-space-inline-md);
+  margin-inline: var(--oaf-space-inline-lg);
+  padding: var(--oaf-space-stack-xs) var(--oaf-space-inline-md);
+  font-size: var(--oaf-text-ui-size);
+  color: var(--oaf-color-fg-muted);
+  background: var(--oaf-color-bg-surface);
+  border: var(--oaf-border-width) solid var(--oaf-color-border-strong);
+  border-radius: var(--oaf-radius-md);
+}

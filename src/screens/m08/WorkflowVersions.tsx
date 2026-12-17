@@ -14,15 +14,20 @@
  * list (`MigrationProgress`, oaf-ui#126): the tests on the new version, one line per test with its
  * state and its run, and the reason to go ahead when some fail.
  *
+ * Any version can be opened to be read (`onView`, WF-6): on the page, read-only, in place of the current graph
+ * (`OlderVersion.tsx`); its row says **Viewing**, and pressing that again goes back to the current version.
+ *
  * Below 600 px (`MOBILE_QUERY`) the versions are stacked rows rather than a table (oaf-ui#107): one
  * row per version with its actions under it, so no button is cut off on a phone. Only one of the two
  * is drawn, so each version's actions exist once. In the workflow page's panel (`list`) they are always rows.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Eye } from "lucide-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
 import { useApi, useMyActions } from "../../api/react";
+import { Button } from "../../ds/components/button";
 import { MOBILE_QUERY, useMediaQuery } from "../../ds/components/layoutShared";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
@@ -38,7 +43,18 @@ import { WORKFLOW_PUBLISH, workflowKey, workflowVersionsKey, type Workflow } fro
 
 const VERSIONS_PAGE = 25;
 
-export function WorkflowVersions({ workflow, list = false }: { workflow: Pick<Workflow, "id" | "state" | "published_version">; list?: boolean }) {
+export function WorkflowVersions({
+  workflow,
+  list = false,
+  viewing = null,
+  onView,
+}: {
+  workflow: Pick<Workflow, "id" | "state" | "published_version">;
+  list?: boolean;
+  /** The version opened to be read on the page (WF-6), and the way to open one or, with `null`, to leave it. */
+  viewing?: number | null;
+  onView?(version: number | null): void;
+}) {
   const t = useT();
   const id = useId();
   const { i18n } = useTranslation();
@@ -107,6 +123,18 @@ export function WorkflowVersions({ workflow, list = false }: { workflow: Pick<Wo
   const by = (row: { published_by: string }) => names.data?.get(row.published_by) ?? t("versions.a_member");
   const actionsOf = (version: number) => (
     <div className="flex flex-wrap items-start gap-2">
+      {onView && (
+        <Button
+          size="sm"
+          variant="secondary"
+          aria-label={t(viewing === version ? "versions.viewing_label" : "versions.view_label", { version })}
+          onClick={() => onView(viewing === version ? null : version)}
+          data-testid={`version-view-${version}`}
+        >
+          <Eye aria-hidden />
+          {viewing === version ? t("versions.viewing") : t("versions.view")}
+        </Button>
+      )}
       {mayRollBack && <LiveVersionAction version={version} isLive={version === live} rollback={rollback} triggers />}
       {mayPublish && (
         <MigrateVersionAction
@@ -139,7 +167,7 @@ export function WorkflowVersions({ workflow, list = false }: { workflow: Pick<Wo
               <span className="text-fg-muted">
                 {by(row)} · <time dateTime={row.published_at}>{date.format(new Date(row.published_at))}</time>
               </span>
-              {(mayRollBack || mayPublish) && actionsOf(row.version)}
+              {(onView || mayRollBack || mayPublish) && actionsOf(row.version)}
             </li>
           ))}
         </ul>
