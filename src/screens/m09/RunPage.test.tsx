@@ -44,7 +44,9 @@ test("test_ask_agent_and_see_answer_live", async () => {
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
 
   const status = () => screen.getByTestId("run-status");
-  await waitFor(() => expect(status()).toHaveTextContent("Done"));
+  // The run climbs to Done one poll per step, and that climb is the subject: a wait of its own, longer than
+  // the one second the tests that only read a finished run need (they start from the run ended).
+  await waitFor(() => expect(status()).toHaveTextContent("Done"), { timeout: 8000 });
   watch.stop();
 
   // The states arrived in the order a run passes through them, with no reload in between, each in
