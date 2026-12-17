@@ -95,18 +95,23 @@ export function OlderVersionStage({ workflow, version, kinds, listView, canvasRe
   return (
     <>
       <div className="oaf-wf-page__verline" role="group" aria-label={t("versions.reading")} data-testid="version-banner" data-version={version} data-older={isLive ? "false" : "true"}>
-        <Badge icon={History} data-testid="version-badge">
-          {isLive ? t("versions.live_version") : t("versions.older_version")}
-        </Badge>
-        <span className="font-medium text-fg" data-testid="version-number">
-          {t("versions.version_n", { version })}
-        </span>
-        {published && by && (
-          <span data-testid="version-published">
-            {t("versions.published_line", { by, date: date.format(new Date(published.published_at)) })}
-          </span>
+        {/* The marks say what the service has confirmed: a version it does not have gets only the error and the way back. */}
+        {!read.isError && (
+          <>
+            <Badge icon={History} data-testid="version-badge">
+              {isLive ? t("versions.live_version") : t("versions.older_version")}
+            </Badge>
+            <span className="font-medium text-fg" data-testid="version-number">
+              {t("versions.version_n", { version })}
+            </span>
+            {published && by && (
+              <span data-testid="version-published">
+                {t("versions.published_line", { by, date: date.format(new Date(published.published_at)) })}
+              </span>
+            )}
+            <span data-testid="version-read-only">{t("versions.read_only_line")}</span>
+          </>
         )}
-        <span data-testid="version-read-only">{t("versions.read_only_line")}</span>
         <Button size="sm" variant="secondary" onClick={onBack} data-testid="version-back">
           <Undo2 aria-hidden />
           {t("versions.back_to_current")}

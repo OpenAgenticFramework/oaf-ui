@@ -128,6 +128,7 @@ export function WorkflowVersions({
           size="sm"
           variant="secondary"
           aria-label={t(viewing === version ? "versions.viewing_label" : "versions.view_label", { version })}
+          aria-pressed={viewing === version}
           onClick={() => onView(viewing === version ? null : version)}
           data-testid={`version-view-${version}`}
         >
