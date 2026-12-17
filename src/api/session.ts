@@ -64,8 +64,9 @@ type ChannelMessage =
   | { type: "token"; token: string }
   | { type: "signed_out" }
   | { type: "enrolment_wanted"; user: string }
-  | { type: "enrolment_held"; user: string; enrolment: PendingEnrolment }
-  | { type: "enrolment_started"; user: string; enrolment: PendingEnrolment }
+  | { type: "enrolment_held"; user: string; enrolment: PendingEnrolment; at: number }
+  | { type: "enrolment_started"; user: string; enrolment: PendingEnrolment; at: number }
+  | { type: "enrolment_dropped"; user: string }
   | { type: "enrolled" };
 
 export interface SessionOptions {
@@ -249,10 +250,11 @@ export class SessionHolder {
       const value = await start();
       // Signed out or enrolled while it was on its way: it is nobody's to hand out.
       if (standing === this.#standing) {
-        this.#enrolment = { user, value, at: Date.now() };
+        const at = Date.now();
+        this.#enrolment = { user, value, at };
         // Told to all, not only to whoever asks: a tab too busy to answer in time still shows the
         // secret this one just replaced.
-        this.#channel?.postMessage({ type: "enrolment_started", user, enrolment: value } satisfies ChannelMessage);
+        this.#channel?.postMessage({ type: "enrolment_started", user, enrolment: value, at } satisfies ChannelMessage);
       }
       return value;
     };
@@ -264,15 +266,35 @@ export class SessionHolder {
     return this.#keptEnrolment(user);
   }
 
+  /**
+   * The pending enrolment was cancelled (`cancelTwoFactorEnrollment`), to start over: the secret is
+   * dead, here and in the other tabs, so the next start asks the server for a new one instead of
+   * being answered with it.
+   */
+  enrolmentDropped(user: string): void {
+    if (this.#enrolment?.user === user) this.#enrolment = null;
+    this.#channel?.postMessage({ type: "enrolment_dropped", user } satisfies ChannelMessage);
+  }
+
   /** The code was confirmed: the secret is spent, here and in the other tabs. */
   enrolmentConfirmed(): void {
     this.#enrolment = null;
     this.#channel?.postMessage({ type: "enrolled" } satisfies ChannelMessage);
   }
 
+  /**
+   * The secret held for `user`, while it is younger than `ENROLMENT_KEPT_MS`. Past that it is let go
+   * rather than only withheld, so the limit is how long the secret lives in this tab's memory and
+   * not just how long it is handed out. Its age is the start's, carried from tab to tab, so passing
+   * it on does not make it young again.
+   */
   #keptEnrolment(user: string): PendingEnrolment | null {
     const held = this.#enrolment;
-    return held && held.user === user && Date.now() - held.at < ENROLMENT_KEPT_MS ? held.value : null;
+    if (held && Date.now() - held.at >= ENROLMENT_KEPT_MS) {
+      this.#enrolment = null;
+      return null;
+    }
+    return held && held.user === user ? held.value : null;
   }
 
   async #askForEnrolment(user: string): Promise<PendingEnrolment | null> {
@@ -445,13 +467,21 @@ export class SessionHolder {
       this.#signOut();
     } else if (msg?.type === "enrolment_wanted") {
       const value = this.#keptEnrolment(msg.user);
-      if (value) this.#channel?.postMessage({ type: "enrolment_held", user: msg.user, enrolment: value } satisfies ChannelMessage);
+      if (value && this.#enrolment) {
+        this.#channel?.postMessage({ type: "enrolment_held", user: msg.user, enrolment: value, at: this.#enrolment.at } satisfies ChannelMessage);
+      }
     } else if (msg?.type === "enrolment_held" || msg?.type === "enrolment_started") {
       // A signed-out tab keeps no secret. An answer to an ask never replaces one already held: it
       // may come from a slow tab, after the ask gave up and a new one was started.
       if (this.#token === null || (msg.type === "enrolment_held" && this.#keptEnrolment(msg.user))) return;
-      this.#enrolment = { user: msg.user, value: msg.enrolment, at: Date.now() };
+      // The start's own time, never later than now: an answer cannot extend a secret's life.
+      const now = Date.now();
+      const at = typeof msg.at === "number" && msg.at <= now ? msg.at : now;
+      if (now - at >= ENROLMENT_KEPT_MS) return;
+      this.#enrolment = { user: msg.user, value: msg.enrolment, at };
       if (msg.type === "enrolment_started") this.#emit({ type: "enrolment_replaced" });
+    } else if (msg?.type === "enrolment_dropped") {
+      if (this.#enrolment?.user === msg.user) this.#enrolment = null;
     } else if (msg?.type === "enrolled") {
       this.#enrolment = null;
       if (this.#state === "signed_out") return;

@@ -2334,7 +2334,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** getTwoFactorStatus */
+        get: operations["getTwoFactorStatus"];
         put?: never;
         /** startTwoFactorEnrollment */
         post: operations["startTwoFactorEnrollment"];
@@ -2357,6 +2358,23 @@ export interface paths {
         /** confirmTwoFactorEnrollment */
         post: operations["confirmTwoFactorEnrollment"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/two-factor/enrollment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** cancelTwoFactorEnrollment */
+        delete: operations["cancelTwoFactorEnrollment"];
         options?: never;
         head?: never;
         patch?: never;
@@ -11170,7 +11188,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "docker_unreachable" | "isolated_network_unavailable" | "box_image_missing" | "box_start_failed" | "box_reached_database" | "box_reached_internal_listener" | "box_reached_host" | "box_reached_other_box" | "broker_unreachable" | "box_privileged";
+            code: "docker_unreachable" | "isolated_network_unavailable" | "box_image_missing" | "box_start_failed" | "box_reached_database" | "box_reached_internal_listener" | "box_reached_host" | "box_reached_other_box" | "broker_unreachable" | "box_privileged" | "isolation_not_checked";
             /** Message Key */
             message_key: string;
         };
@@ -12645,6 +12663,17 @@ export interface components {
             enrollment_id: string;
             /** Otpauth Uri */
             otpauth_uri: string;
+        };
+        /**
+         * TwoFactorStatus
+         * @description Whether two-factor is on, and whether a started setup waits for its first code. Never the
+         *     seed: ``startTwoFactorEnrollment`` answers it once, and a pending setup is not re-sent.
+         */
+        TwoFactorStatus: {
+            /** Enrolled */
+            enrolled: boolean;
+            /** Pending */
+            pending: boolean;
         };
         /**
          * UpdateAgentTestRequest
@@ -19622,6 +19651,35 @@ export interface operations {
             };
         };
     };
+    getTwoFactorStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoFactorStatus"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     startTwoFactorEnrollment: {
         parameters: {
             query?: never;
@@ -19719,6 +19777,33 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    cancelTwoFactorEnrollment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
             default: {

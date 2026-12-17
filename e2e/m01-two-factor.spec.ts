@@ -36,6 +36,33 @@ test("a person sets two-factor up from their account and the page says it is on"
   await expect(page.getByText("Two-factor verification is on for your account from now on.")).toBeVisible();
 });
 
+test("Set up hands focus to the step, so the key is read before the code field", async ({ page }) => {
+  await screen(page, "/account/two-factor", "&not_enrolled");
+
+  await page.getByRole("button", { name: "Set up" }).click();
+  await expect(page.getByText("JBSWY3DPEHPK3PXP")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Add two-factor verification" })).toBeFocused();
+  await expect(page.getByLabel("Code from the app")).not.toBeFocused();
+});
+
+test("a setup already in progress is said on arrival and replaced only by Start over", async ({ page }) => {
+  // Started by an earlier load of the page: this one holds nothing of it, as after a reload.
+  await screen(page, "/account/two-factor", "&not_enrolled&two_factor_pending");
+
+  await expect(page.getByText(/A setup is already in progress for your account/)).toBeVisible();
+  await expect(page.getByText(/that entry keeps working until you start over/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Set up" })).toHaveCount(0);
+  await expect(page.getByRole("img", { name: "QR code for your authenticator app" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Start over" }).click();
+  // A new key, not the one the earlier load was given.
+  await expect(page.getByText("JBSWY3DPEHPK3PXQ")).toBeVisible();
+  await page.getByLabel("Code from the app").fill(CODE);
+  await page.getByRole("button", { name: "Confirm and continue" }).click();
+
+  await expect(page.getByText("Two-factor verification is on for your account from now on.")).toBeVisible();
+});
+
 test("a person removes two-factor with a current code", async ({ page }) => {
   await screen(page, "/account/two-factor");
 
@@ -111,6 +138,12 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.getByRole("img", { name: "QR code for your authenticator app" })).toBeVisible();
     await settled(page);
     expect(await axe(page), `${theme} /account/two-factor (enrolling)`).toEqual([]);
+
+    await screen(page, "/account/two-factor", `&theme=${theme}&not_enrolled&two_factor_pending`);
+    await expect(page.getByRole("button", { name: "Start over" })).toBeVisible();
+    await inTheme(page, theme);
+    await settled(page);
+    expect(await axe(page), `${theme} /account/two-factor (setup in progress)`).toEqual([]);
 
     await screen(page, "/account/two-factor", `&theme=${theme}`);
     await expect(page.getByLabel("Code from the app")).toBeVisible();

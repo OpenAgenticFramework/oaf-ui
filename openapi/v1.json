@@ -14819,7 +14819,8 @@
               "box_reached_host",
               "box_reached_other_box",
               "broker_unreachable",
-              "box_privileged"
+              "box_privileged",
+              "isolation_not_checked"
             ],
             "title": "Code",
             "type": "string"
@@ -18376,6 +18377,25 @@
           "enrollment_id"
         ],
         "title": "TwoFactorEnrollment",
+        "type": "object"
+      },
+      "TwoFactorStatus": {
+        "description": "Whether two-factor is on, and whether a started setup waits for its first code. Never the\nseed: ``startTwoFactorEnrollment`` answers it once, and a pending setup is not re-sent.",
+        "properties": {
+          "enrolled": {
+            "title": "Enrolled",
+            "type": "boolean"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enrolled",
+          "pending"
+        ],
+        "title": "TwoFactorStatus",
         "type": "object"
       },
       "UpdateAgentTestRequest": {
@@ -29883,6 +29903,32 @@
         },
         "summary": "removeTwoFactor"
       },
+      "get": {
+        "operationId": "getTwoFactorStatus",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwoFactorStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it."
+          }
+        },
+        "summary": "getTwoFactorStatus"
+      },
       "post": {
         "operationId": "startTwoFactorEnrollment",
         "responses": {
@@ -29949,6 +29995,27 @@
           }
         },
         "summary": "confirmTwoFactorEnrollment"
+      }
+    },
+    "/v1/me/two-factor/enrollment": {
+      "delete": {
+        "operationId": "cancelTwoFactorEnrollment",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it."
+          }
+        },
+        "summary": "cancelTwoFactorEnrollment"
       }
     },
     "/v1/me/workspaces": {
