@@ -1721,6 +1721,8 @@
         "agent_not_pinned": "This step's agent is not published. Publish it, then run again."
       },
       "step_code": "Error code: {code}",
+      "exception_type": "Error type: {type}",
+      "show_in_timeline": "Show in timeline",
       "cause_unknown": "The run hit an error that has no description here yet."
     }
   },

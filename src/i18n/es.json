@@ -1721,6 +1721,8 @@
         "agent_not_pinned": "El agente de este paso no está publicado. Publícalo y vuelve a ejecutar."
       },
       "step_code": "Código de error: {code}",
+      "exception_type": "Tipo de error: {type}",
+      "show_in_timeline": "Ver en la línea de tiempo",
       "cause_unknown": "La ejecución tuvo un error que aquí aún no tiene descripción."
     }
   },

@@ -41,7 +41,8 @@ import { closedToolStarts, toolRowOf } from "./events";
 import { formatDuration } from "./RunDetails";
 import { failureOf, STEP_FAILED } from "./runStatus";
 import { answeredBeforeOver } from "./runSteps";
-import { causeKey, failureCause } from "./failureCause";
+import { CauseWords, ShowInTimeline } from "./CauseWords";
+import { failureCause } from "./failureCause";
 import { addCatalogue } from "../../i18n/lazy";
 import liveRunWords from "../../i18n/lazy/liveRun.json";
 import { pendingEventsOf, useWaitOn, WaitAwareBadge, type WaitOn } from "./conversationRun";
@@ -282,7 +283,7 @@ export function LiveRunCard({
       {error && <ApiErrorMessage error={error} />}
       {failure && <ApiErrorMessage error={failure} />}
       {/* A step that failed with a code: its catalogued words, right under "A step of this run failed." (oaf-ui#142, A3). */}
-      {failure?.error.code === STEP_FAILED && <StepCause events={events} />}
+      {failure?.error.code === STEP_FAILED && <StepCause runId={runId} events={events} />}
       {run && steps?.(run, events)}
       <NeedsYouInCard run={run} events={events} />
       {run && <RunAnswer run={run} events={events} />}
@@ -292,15 +293,19 @@ export function LiveRunCard({
   );
 }
 
-/** The failed step's error code in the catalogue's words; never the event's free text. */
-function StepCause({ events }: { events: readonly RunEvent[] }) {
-  const t = useT();
-  const { i18n } = useTranslation();
-  const code = failureCause(events)?.code;
-  if (!code) return null;
+/**
+ * The failed step's error code in the catalogue's words (never the event's free text), the exception
+ * type when the event carries one, and for a code step a link to its line in the run's timeline.
+ */
+function StepCause({ runId, events }: { runId: string; events: readonly RunEvent[] }) {
+  const cause = failureCause(events);
+  if (!cause?.code) return null;
   return (
-    <p data-testid="run-failure-cause" className="text-sm text-fg">
-      {t(causeKey(code, (key) => i18n.exists(key)))}
-    </p>
+    <div className="grid justify-items-start gap-1">
+      <p data-testid="run-failure-cause" className="text-sm text-fg">
+        <CauseWords code={cause.code} exceptionType={cause.exceptionType} />
+      </p>
+      <ShowInTimeline runId={runId} cause={cause} />
+    </div>
   );
 }

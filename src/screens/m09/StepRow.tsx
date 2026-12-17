@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * **One row of a run's timeline** (both timelines draw it): the step it belongs to can be shown from a
+ * failure's "Show in timeline" link (`stepReveal.ts`). Every row of that step is marked (`data-step`,
+ * `aria-current`, a tinted row with a rule on its start edge, so the mark is not colour alone); the row
+ * the request points at opens the Details and timeline around it, scrolls into view and takes focus, and
+ * stays in view for a moment while the page above it finishes loading (`keepInView`). Under
+ * prefers-reduced-motion the scroll does not animate.
+ */
+import { useEffect, useRef, type ReactNode } from "react";
+import type { RunEvent } from "../../api/runs";
+import { cn } from "../../ds/cn";
+import { stepOf, type StepReveal } from "./stepReveal";
+
+/** Opens every folded `<details>` the element is inside, so it can be scrolled to. */
+function openAround(el: HTMLElement): void {
+  for (let d = el.parentElement?.closest("details"); d; d = d.parentElement?.closest("details")) d.open = true;
+}
+
+/** How long the row is kept in view while the page around it settles. */
+const SETTLE_MS = 2000;
+
+/**
+ * Keeps the row in view while the page above it loads (a canvas, a list): when something around it changes
+ * size and the row has left the screen, scrolls to it again. Stops at the first sign the person is moving
+ * the page themselves, or after `SETTLE_MS`. Returns what undoes it.
+ */
+function keepInView(el: HTMLElement): () => void {
+  if (typeof ResizeObserver === "undefined") return () => undefined;
+  const observer = new ResizeObserver(() => {
+    const { top, bottom } = el.getBoundingClientRect();
+    if (bottom < 0 || top > window.innerHeight) el.scrollIntoView({ block: "center", behavior: "auto" });
+  });
+  for (let node: HTMLElement | null = el.parentElement; node; node = node.parentElement) observer.observe(node);
+  const moves = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
+  const stop = () => {
+    observer.disconnect();
+    clearTimeout(timer);
+    for (const type of moves) window.removeEventListener(type, stop);
+  };
+  const timer = setTimeout(stop, SETTLE_MS);
+  for (const type of moves) window.addEventListener(type, stop, { passive: true });
+  return stop;
+}
+
+export function StepRow({ event, reveal, target, children }: { event: Pick<RunEvent, "payload">; reveal?: StepReveal | null; /** This is the row the request points at. */ target: boolean; children: ReactNode }) {
+  const ref = useRef<HTMLLIElement>(null);
+  const step = stepOf(event);
+  const marked = reveal != null && step !== null && step === reveal.step;
+  const scroll = marked && target ? (reveal?.n ?? 0) : 0;
+  useEffect(() => {
+    const el = ref.current;
+    if (scroll === 0 || !el) return;
+    openAround(el);
+    el.scrollIntoView({ block: "center", behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    el.focus({ preventScroll: true });
+    return keepInView(el);
+  }, [scroll]);
+  return (
+    <li
+      ref={ref}
+      tabIndex={marked && target ? -1 : undefined}
+      data-step={step ?? undefined}
+      data-highlighted={marked ? "" : undefined}
+      aria-current={marked ? "true" : undefined}
+      className={cn(
+        "flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b border-border pb-1.5 wrap-anywhere last:border-0 last:pb-0",
+        marked && "border-s-2 border-s-accent bg-accent-subtle ps-2",
+      )}
+    >
+      {children}
+    </li>
+  );
+}
