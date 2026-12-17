@@ -12,6 +12,9 @@
  *    how long it took (the ds `MetaLine`: a wrapped line never starts with a "·"). Never "Run run_…": the id is in Details.
  * 2. **Actions in the header**: Continue in conversation (the primary once it is done), Try again with
  *    the same input (the primary once it failed, timed out or was cancelled), Cancel while it is active.
+ *    Beside "Runs" a second back link names what ran, and a secondary action opens the run where it is
+ *    drawn ("Open on the canvas" for a workflow, "Show on the diagram" for an agent; `?tab=runs&run=`).
+ *    Both only for what the person may open (`readable.ts`).
  * 3. **A failure once**, as the two-layer error (`ApiErrorBanner`, proposal §4.6, oaf-ui#129): the message
  *    by its code as the title; the next step and the run's own words as the body; Explain (oaf-ui#102:
  *    beside the run, never a modal; decision 20) and Copy report as its actions; the step it failed at
