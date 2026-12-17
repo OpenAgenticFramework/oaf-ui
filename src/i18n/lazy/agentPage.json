@@ -157,6 +157,9 @@
         "not_started": "not started",
         "all_runs": "All runs",
         "loading": "Reading runs…",
+        "other_agent": "This run is of another agent.",
+        "not_found": "Run not found.",
+        "reading": "Reading the run…",
         "open_run": "Open the run page"
       }
     }
@@ -319,6 +322,9 @@
         "not_started": "sin iniciar",
         "all_runs": "Todas las ejecuciones",
         "loading": "Leyendo ejecuciones…",
+        "other_agent": "Esta ejecución es de otro agente.",
+        "not_found": "No se encontró la ejecución.",
+        "reading": "Leyendo la ejecución…",
         "open_run": "Abrir la página de la ejecución"
       }
     }
