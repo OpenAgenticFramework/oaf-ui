@@ -89,7 +89,9 @@ test("a run that ended early: what it never reached reads Not reached, never Ski
   const triage = screen.getByTestId("canvas-run-list").querySelector('[data-node="triage"]') as HTMLElement;
   expect(within(triage).getByText("Not reached")).toBeInTheDocument();
   expect(screen.queryByText("Skipped")).toBeNull();
-  expect(screen.getByTestId("canvas-run-failure")).toHaveTextContent("Failed: The webhook body never arrived.");
+  // The step's code in the catalogue's words; its free-text message is never shown.
+  expect(screen.getByTestId("canvas-run-failure")).toHaveTextContent("Failed: The step took longer than its time limit.");
+  expect(screen.getByTestId("canvas-run-failure")).not.toHaveTextContent("The webhook body never arrived.");
   // A run named with a tab keeps that tab.
   expect(screen.getByRole("tab", { name: "Run" })).toHaveAttribute("aria-selected", "true");
 });
