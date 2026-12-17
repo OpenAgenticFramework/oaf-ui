@@ -191,8 +191,9 @@ export function AgentCanvasPage(props: CanvasPageProps) {
   const allowed: PanelTabId[] = canEdit ? ["chat", "edit", "runs", "versions"] : ["chat", "runs"];
   const [tab, setTabState] = useState<PanelTabId>(() => (allowed.includes(props.initialTab) ? props.initialTab : "chat"));
   // A phone starts with the sheet as its peek, unless the address names a tab (`?tab=chat`): that asks
-  // for the tab itself, so the sheet opens on it (oaf-ui#141, A4).
-  const [open, setOpen] = useState(() => !phone || tabFromUrl(window.location.search) !== null);
+  // for the tab itself, so the sheet opens on it (oaf-ui#141, A4). A run in the address asks for the run on
+  // the diagram: the sheet stays at its peek (Runs chosen, folded) so the marks show, as on the workflow page.
+  const [open, setOpen] = useState(() => !phone || (tabFromUrl(window.location.search) !== null && runFromUrl(window.location.search) === null));
   const [wide, setWide] = useState(false);
   const [section, setSection] = useState<string>(sections[0]?.id ?? "configuration");
   const [selected, setSelected] = useState<string | null>(null);
@@ -410,6 +411,8 @@ export function AgentCanvasPage(props: CanvasPageProps) {
     setChatRunAtPick(chatRun);
     const named = tabFromUrl(window.location.search);
     if (named && allowed.includes(named)) setTabState(named);
+    // A link to a run on a phone folds the sheet to its peek, so the diagram shows it.
+    if (phone && runFromUrl(window.location.search)) setOpen(false);
   }
   // Chat started a run since the pick: the pick goes (the address too, below), and Chat's run shows.
   const chatMoved = picked !== undefined && chatRun !== null && chatRun !== chatRunAtPick;

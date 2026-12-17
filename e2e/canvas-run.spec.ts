@@ -8,7 +8,8 @@
  *   switches runs; "No run" brings back the workflow's own graph.
  * - The Runs tab's "Show on canvas" draws that run and keeps the panel open.
  * - `/agents/:id?run=` marks that run's path on the agent's diagram.
- * - On a phone (390 px) the list view comes first and shows each step's state.
+ * - On a phone (390 px) the list view comes first and shows each step's state; a run in the address leaves
+ *   the sheet at its peek (Runs chosen, folded), on the workflow page and on the agent page.
  * And axe on the workflow page with a run drawn.
  *
  * `?workflow_run` plants "Support intake" with its runs (`window.__oafWorkflowRuns`); `?agent_trace` plants
@@ -122,6 +123,9 @@ test.describe("on a phone", () => {
     await expect(list.locator('[data-node="intake"] [data-testid="run-step"]')).toHaveAttribute("data-state", "done");
     await expect(list.locator('[data-node="reply"] [data-testid="run-step"]')).toHaveAttribute("data-state", "skipped");
     await expect(list.locator('[data-node="intake"] [data-testid="run-step"]')).toContainText(/Done · /);
+    // The sheet stays at its peek, Runs chosen and folded, so the run is in view.
+    await expect(page.getByRole("button", { name: "Open Runs" })).toHaveAttribute("aria-expanded", "false");
+    await expect(list.locator('[data-node="intake"]')).toBeInViewport();
     // First on the island, on a row of its own, never past the screen's edge.
     const tools = page.getByRole("group", { name: "Canvas tools" });
     const first = tools.locator(":scope > *").first();
@@ -132,5 +136,23 @@ test.describe("on a phone", () => {
     const row = (await first.boundingBox())!;
     const island = (await tools.boundingBox())!;
     expect(row.width).toBeGreaterThanOrEqual(island.width - 24);
+  });
+
+  test("an agent opened with ?run= leaves the sheet at its peek, and its list view shows the run", async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.goto(`${HARNESS}?screens&agent_trace&at=${encodeURIComponent("/agents")}`);
+    await expect(page.getByRole("heading", { level: 1, name: "Agents" })).toBeVisible({ timeout: FIRST_PAINT_MS });
+    const href = await page.locator("#main").getByRole("link", { name: "Triage bot", exact: true }).first().getAttribute("href");
+    const traceRuns = await page.evaluate(() => (window as unknown as { __oafTraceRuns: { limited: string } }).__oafTraceRuns);
+    await page.goto(`${HARNESS}?screens&agent_trace&theme=dark&at=${encodeURIComponent(`/agents/${href!.split("/").pop()}?run=${traceRuns.limited}`)}`);
+    await expect(page.getByRole("heading", { level: 1, name: "Triage bot" })).toBeAttached({ timeout: FIRST_PAINT_MS });
+    // Runs chosen, folded: the peek offers to open it.
+    await expect(page.getByRole("button", { name: "Open Runs" })).toHaveAttribute("aria-expanded", "false");
+    // The diagram's list view (first on a phone) is in view and marks the timed-out run on the agent.
+    const diagram = page.getByRole("region", { name: "Agent diagram" });
+    await expect(diagram).toHaveAttribute("data-view", "list");
+    const agentNode = diagram.locator('[data-node-id="agent"]');
+    await expect(agentNode).toHaveAttribute("data-run", "failed", { timeout: FIRST_PAINT_MS });
+    await expect(agentNode).toBeInViewport();
   });
 });
