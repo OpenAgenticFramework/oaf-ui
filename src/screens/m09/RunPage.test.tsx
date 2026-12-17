@@ -5,10 +5,13 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { FAKE_PULL_REQUEST, FAKE_RUN_ANSWER, FAKE_RUN_FAILURE_CODE, FAKE_TOOLS_ANSWER, FakeApi } from "../../api/fake";
+import { e1Script, e1StepRows, plantE1Run } from "../../api/fake.workflowRuns";
+import { buttonVariants } from "../../ds/components/button";
 import { TechnicalLevelContext } from "../../ds/technicalLevel";
 import { i18n } from "../../i18n";
 import { renderSignedIn } from "../harness";
 import RunPage from "./RunPage";
+import { useReadable } from "./readable";
 import { openSteps, openTimeline } from "./runPage.testing";
 
 /** Fast enough for a test, and the same code path the screen runs at one second. */
@@ -405,6 +408,171 @@ test("run_page_of_an_agent_the_person_cannot_read_neither_reads_nor_links_it", a
   await waitFor(() => expect(within(screen.getByTestId("run-meta")).getByText("Agent run")).toBeVisible());
   expect(screen.queryByTestId("run-agent-link")).toBeNull();
   expect(fake.requestsTo("/v1/agents/agt_somebody_elses", "GET")).toHaveLength(0);
+});
+
+/**
+ * Shows what the page's own lists read (`useReadable`) as it is: the same query client as the run page, so
+ * once it says "ready" or "unreadable" the page has the same answer. A test that asserts a link is *absent*
+ * waits for this first, or it can pass before access is known.
+ */
+function ListsProbe() {
+  const readable = useReadable();
+  const state = readable === undefined ? "loading" : readable === null ? "unreadable" : "ready";
+  return (
+    <p data-testid="lists-probe" data-state={state}>
+      {readable ? `${readable.agents.size} agents, ${readable.workflows.size} workflows` : ""}
+    </p>
+  );
+}
+
+test("an agent run links back to its agent and to its diagram, as a secondary action", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot" });
+  const runId = fake.plantRun({ agentId: agent.id });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
+
+  const back = await screen.findByTestId("run-back-definition");
+  expect(back).toHaveAttribute("href", `/agents/${agent.id}`);
+  expect(back).toHaveTextContent("Support bot");
+  // The list stays one link away, and the meta line keeps its link.
+  expect(screen.getByRole("link", { name: "Runs" })).toHaveAttribute("href", "/runs");
+  expect(screen.getByTestId("run-agent-link")).toHaveAttribute("href", `/agents/${agent.id}`);
+
+  const show = screen.getByTestId("run-open-diagram");
+  expect(show).toHaveAttribute("href", `/agents/${agent.id}?tab=runs&run=${runId}`);
+  expect(show).toHaveAccessibleName("Show on the diagram");
+  // A secondary by the classes its variant produces, and never the primary.
+  expect(show).toHaveClass(...buttonVariants({ variant: "secondary" }).split(" "));
+  expect(show).not.toHaveClass("bg-accent");
+  expect(show.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+  // The primary is still the run's own next step, and it stays last.
+  expect(screen.getByTestId("run-continue")).toHaveClass(...buttonVariants({ variant: "primary" }).split(" "));
+  const actions = within(screen.getByTestId("run-actions")).getAllByRole("link");
+  expect(actions.at(-1)).toBe(screen.getByTestId("run-continue"));
+});
+
+test("a workflow run links back to its workflow and opens on the canvas", async () => {
+  const fake = new FakeApi();
+  const { workflowId, runId } = plantE1Run(fake, { advance: true });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+
+  const back = await screen.findByTestId("run-back-definition");
+  expect(back).toHaveAttribute("href", `/workflows/${workflowId}`);
+  await waitFor(() => expect(back).toHaveTextContent("Support intake"));
+  const open = screen.getByTestId("run-open-diagram");
+  expect(open).toHaveAttribute("href", `/workflows/${workflowId}?tab=runs&run=${runId}`);
+  expect(open).toHaveAccessibleName("Open on the canvas");
+  expect(open).toHaveClass(...buttonVariants({ variant: "secondary" }).split(" "));
+  expect(open).not.toHaveClass("bg-accent");
+  expect(screen.getByTestId("run-workflow-link")).toHaveAttribute("href", `/workflows/${workflowId}`);
+});
+
+test("a test run of a workflow links the same way", async () => {
+  const fake = new FakeApi();
+  const { workflowId } = plantE1Run(fake, { advance: true });
+  const runId = fake.plantWorkflowRun({ workflowId, version: null, script: e1Script("pact_test"), steps: e1StepRows(), advance: true });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  expect(await screen.findByTestId("run-back-definition")).toHaveAttribute("href", `/workflows/${workflowId}`);
+  expect(screen.getByTestId("run-open-diagram")).toHaveAttribute("href", `/workflows/${workflowId}?tab=runs&run=${runId}`);
+});
+
+test("the links to an agent or workflow the person may not open are not there, once access is known", async () => {
+  const fake = new FakeApi();
+  // The control: an agent the person may read, in the same setup, whose links do appear.
+  const mine = fake.publishAgent({ name: "Support bot" });
+  const controlRun = fake.plantRun({ agentId: mine.id });
+  const agentRun = fake.plantRun({ agentId: "agt_somebody_elses" });
+  const workflowRun = fake.plantWorkflowRun({ workflowId: "wf_somebody_elses", version: 1, script: e1Script("pact_x"), steps: e1StepRows(), advance: true });
+  for (const runId of [agentRun, workflowRun]) {
+    const { unmount } = await renderSignedIn(fake, () => (
+      <>
+        <ListsProbe />
+        <RunPage runId={runId} pollMs={POLL} />
+      </>
+    ));
+    // Access is known: both lists were asked and answered, and only the control agent is among them.
+    await waitFor(() => expect(screen.getByTestId("lists-probe")).toHaveAttribute("data-state", "ready"));
+    expect(screen.getByTestId("lists-probe")).toHaveTextContent("1 agents, 0 workflows");
+    expect(fake.requestsTo("/v1/agents", "GET").length).toBeGreaterThan(0);
+    expect(fake.requestsTo("/v1/workflows", "GET").length).toBeGreaterThan(0);
+    await waitFor(() => expect(within(screen.getByTestId("run-meta")).getByText(/^(Agent|Workflow) run$/)).toBeVisible());
+    expect(screen.queryByTestId("run-back-definition")).toBeNull();
+    expect(screen.queryByTestId("run-open-diagram")).toBeNull();
+    unmount();
+  }
+  await renderSignedIn(fake, () => (
+    <>
+      <ListsProbe />
+      <RunPage runId={controlRun} pollMs={POLL} />
+    </>
+  ));
+  await waitFor(() => expect(screen.getByTestId("lists-probe")).toHaveAttribute("data-state", "ready"));
+  expect(await screen.findByTestId("run-back-definition")).toHaveAttribute("href", `/agents/${mine.id}`);
+  expect(screen.getByTestId("run-open-diagram")).toBeVisible();
+});
+
+test("when the lists cannot be read the new links wait for a known yes; the meta line's link stays as it was", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot" });
+  const runId = fake.plantRun({ agentId: agent.id });
+  fake.failNext("GET", "/v1/agents", 500, "platform.unavailable");
+  await renderSignedIn(fake, () => (
+    <>
+      <ListsProbe />
+      <RunPage runId={runId} pollMs={POLL} />
+    </>
+  ));
+  await waitFor(() => expect(screen.getByTestId("lists-probe")).toHaveAttribute("data-state", "unreadable"));
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
+  expect(screen.queryByTestId("run-back-definition")).toBeNull();
+  expect(screen.queryByTestId("run-open-diagram")).toBeNull();
+  // Unchanged: nothing is hidden on a guess, so the meta line still links the agent.
+  expect(screen.getByTestId("run-agent-link")).toHaveAttribute("href", `/agents/${agent.id}`);
+});
+
+test("a run with nothing to offer leaves its actions container empty, and hidden by its own class", async () => {
+  const fake = new FakeApi();
+  const runId = fake.plantRun({ diagnostic: true });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
+  const actions = screen.getByTestId("run-actions");
+  expect(actions).toBeEmptyDOMElement();
+  expect(actions).toHaveClass("empty:hidden");
+});
+
+test("a run in progress offers the diagram link beside Cancel", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot" });
+  const runId = fake.plantRun({ agentId: agent.id, outcome: "waits" });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  expect(await screen.findByTestId("run-open-diagram")).toHaveAttribute("href", `/agents/${agent.id}?tab=runs&run=${runId}`);
+  expect(screen.getByTestId("run-cancel")).toBeVisible();
+});
+
+test("the links read in Spanish", async () => {
+  const fake = new FakeApi();
+  const { runId } = plantE1Run(fake, { advance: true });
+  await i18n.changeLanguage("es");
+  try {
+    await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+    expect(await screen.findByRole("link", { name: "Abrir en el lienzo" })).toHaveAttribute("data-testid", "run-open-diagram");
+  } finally {
+    await i18n.changeLanguage("en");
+  }
+});
+
+test("the agent's link reads in Spanish: Mostrar en el diagrama", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot" });
+  const runId = fake.plantRun({ agentId: agent.id });
+  await i18n.changeLanguage("es");
+  try {
+    await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+    expect(await screen.findByRole("link", { name: "Mostrar en el diagrama" })).toHaveAttribute("href", `/agents/${agent.id}?tab=runs&run=${runId}`);
+  } finally {
+    await i18n.changeLanguage("en");
+  }
 });
 
 test("test_ask_another_question_carries_the_runs_thread", async () => {

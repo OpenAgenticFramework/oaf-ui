@@ -9,6 +9,8 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
+import { i18n } from "../../i18n";
+import { plantE1Run } from "../../api/fake.workflowRuns";
 import { renderSignedIn } from "../harness";
 import PendingActions, { PendingActionPage, isOwnAction } from "./PendingActions";
 
@@ -55,6 +57,59 @@ test("the list opens on what needs you: the subject, its kind, what waits by nam
   expect(screen.getByTestId("pending-count")).toHaveTextContent("1 waiting on someone");
   expect(fake.requestsTo("/v1/pending-actions", "GET").at(-1)?.query.get("status")).toBe("open");
   expect(screen.queryByText("Old one")).toBeNull();
+});
+
+test("a request held by a workflow run opens it on the canvas (oaf-ui#139); an agent's run keeps the run page", async () => {
+  const { fake, runId } = seeded();
+  const wf = plantE1Run(fake, { until: "waiting", advance: true });
+  await renderSignedIn(fake, () => <PendingActions />);
+
+  const table = await screen.findByRole("table", { name: "Requests" });
+  const workflowRow = (await within(table).findByRole("link", { name: "Approve the urgent ticket" })).closest("tr")!;
+  const canvas = await within(workflowRow).findByRole("link", { name: /Open on the canvas/ });
+  expect(canvas).toHaveAttribute("href", `/workflows/${wf.workflowId}?tab=runs&run=${wf.runId}`);
+  expect(within(workflowRow).queryByRole("link", { name: /Open its run/ })).toBeNull();
+
+  const agentRow = (await within(table).findByRole("link", { name: "Send the weekly report" })).closest("tr")!;
+  expect(await within(agentRow).findByRole("link", { name: "Open its run: Report bot" })).toHaveAttribute("href", `/runs/${runId}`);
+  // The workflow's own read is the answer to "may they open it": the lists of everything readable are not read for a link.
+  expect(fake.requestsTo("/v1/workflows", "GET")).toHaveLength(0);
+  expect(fake.requestsTo("/v1/agents", "GET")).toHaveLength(0);
+});
+
+test("a workflow the person cannot read keeps 'Open its run' on the run page", async () => {
+  const fake = new FakeApi();
+  const wf = plantE1Run(fake, { until: "waiting", advance: true });
+  fake.failNext("GET", `/v1/workflows/${wf.workflowId}`, 403, "auth.forbidden");
+  await renderSignedIn(fake, () => <PendingActions />);
+  const table = await screen.findByRole("table", { name: "Requests" });
+  const row = (await within(table).findByRole("link", { name: "Approve the urgent ticket" })).closest("tr")!;
+  await waitFor(() => expect(fake.requestsTo(`/v1/workflows/${wf.workflowId}`, "GET")).toHaveLength(1));
+  const link = await within(row).findByRole("link", { name: /Open its run/ });
+  expect(link).toHaveAttribute("href", `/runs/${wf.runId}`);
+  expect(within(row).queryByRole("link", { name: /Open on the canvas/ })).toBeNull();
+});
+
+test("the canvas link of a request reads in Spanish", async () => {
+  const fake = new FakeApi();
+  const wf = plantE1Run(fake, { until: "waiting", advance: true });
+  await i18n.changeLanguage("es");
+  try {
+    await renderSignedIn(fake, () => <PendingActions />);
+    const link = await screen.findByRole("link", { name: /Abrir en el lienzo/ });
+    expect(link).toHaveAttribute("href", `/workflows/${wf.workflowId}?tab=runs&run=${wf.runId}`);
+  } finally {
+    await i18n.changeLanguage("en");
+  }
+});
+
+test("a workflow's request page says Open on the canvas too, and goes to the run on its workflow", async () => {
+  const fake = new FakeApi();
+  const wf = plantE1Run(fake, { until: "waiting", advance: true });
+  await renderSignedIn(fake, () => <PendingActionPage actionId={wf.actionId} />);
+  const held = await screen.findByTestId("pending-run");
+  const link = await within(held).findByRole("link", { name: "Open on the canvas" });
+  expect(link).toHaveAttribute("href", `/workflows/${wf.workflowId}?tab=runs&run=${wf.runId}`);
 });
 
 test("All shows answered requests too, each with who answered and its state", async () => {

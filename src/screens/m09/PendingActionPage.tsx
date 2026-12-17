@@ -41,7 +41,7 @@ import { connectionKindOf } from "./connectionForm";
 import { FormAnswer } from "./FormAnswer";
 import { AnsweredHere, ChangeDiff, CommentDisclosure, answeredLine, useAnswer, usePendingAction, usePersonName, type Done } from "./PendingActionInline";
 import { askedByText, useHeldRun, useWhatRan } from "./PendingActions";
-import { ANSWERED_BADGE, PENDING_KEY, PendingStatusBadge, isOwnAction, type PendingAction } from "./PendingActionShared";
+import { ANSWERED_BADGE, PENDING_KEY, PendingStatusBadge, heldRunLink, isOwnAction, type PendingAction } from "./PendingActionShared";
 import { RunStatusBadge } from "./runStatus";
 import { relativeTime, runSourceOf } from "./runTitle";
 
@@ -151,7 +151,7 @@ function Request({ action, back }: { action: PendingAction; back: ReactNode }) {
         </section>
       )}
 
-      {action.run_id && <HeldRun runId={action.run_id} open={open} name={what?.name} />}
+      {action.run_id && <HeldRun runId={action.run_id} open={open} name={what?.name} canOpen={what?.readable === true} />}
     </Page>
   );
 }
@@ -283,10 +283,11 @@ function OwnBanner() {
 }
 
 /** The run the request holds: what ran, how and when, its id, its state, and the way to it. */
-function HeldRun({ runId, open, name }: { runId: string; open: boolean; name: string | undefined }) {
+function HeldRun({ runId, open, name, canOpen }: { runId: string; open: boolean; name: string | undefined; canOpen: boolean }) {
   const t = useT();
   const { i18n } = useTranslation();
   const run = useHeldRun(runId).data;
+  const link = heldRunLink(run, runId, canOpen);
   return (
     <section className="grid gap-2" aria-labelledby="pending-run-title" data-testid="pending-run">
       <h2 id="pending-run-title" className="text-lg font-semibold text-fg">
@@ -308,8 +309,8 @@ function HeldRun({ runId, open, name }: { runId: string; open: boolean; name: st
           </p>
         </div>
         {run && <RunStatusBadge status={run.status} />}
-        <Link href={`/runs/${encodeURIComponent(runId)}`} className={buttonVariants({ variant: "ghost", size: "sm" })}>
-          {t("runs.pending.open_run")}
+        <Link href={link.href} data-testid="pending-open-run" className={buttonVariants({ variant: "ghost", size: "sm" })}>
+          {t(link.canvas ? "runs.pending.open_run_canvas" : "runs.pending.open_run")}
         </Link>
       </div>
       {open && <p className="text-xs text-fg-muted">{t("runs.pending.run_also")}</p>}

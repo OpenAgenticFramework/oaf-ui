@@ -17,6 +17,8 @@
         "continue": "Continue in conversation",
         "try_again": "Try again",
         "try_again_same": "Try again with the same input",
+        "open_canvas": "Open on the canvas",
+        "show_diagram": "Show on the diagram",
         "starting": "Starting…"
       },
       "answer": {
@@ -73,6 +75,8 @@
         "continue": "Continuar en la conversación",
         "try_again": "Reintentar",
         "try_again_same": "Reintentar con la misma entrada",
+        "open_canvas": "Abrir en el lienzo",
+        "show_diagram": "Mostrar en el diagrama",
         "starting": "Iniciando…"
       },
       "answer": {
