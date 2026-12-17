@@ -258,6 +258,18 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
   // The run named: the one picked, else Runs' latest while Runs is the tab, else none. It is drawn only once
   // read and found to be this workflow's (`useRunCheck`): another workflow's run, or an id the service does
   // not know, draws nothing and says so, and the picker stays on "No run".
+  // A new run started from Run puts a picked run away (decision 21: Run's latest run marks its path while Run is
+  // the tab), as a run Chat starts does on the agent page. Only a run with a new id: Run's reads of the same run
+  // as it moves leave the pick alone.
+  const traceId = trace?.run.id ?? null;
+  const [seenTraceId, setSeenTraceId] = useState(traceId);
+  if (traceId !== seenTraceId) {
+    setSeenTraceId(traceId);
+    if (traceId !== null && picked !== undefined) setPicked(undefined);
+  }
+  useEffect(() => {
+    if (traceId !== null) writeRunToUrl(null);
+  }, [traceId]);
   const shownRun: string | null = picked !== undefined ? picked : tab === "runs" ? (recent.data?.[0]?.id ?? null) : null;
   const check = useRunCheck(shownRun, { kind: "workflow", id: workflowId });
   const drawnId = check.state === "ok" ? shownRun : null;
@@ -549,7 +561,8 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
   // The step open in the panel: Edit's step, or Run's read-only details of one.
   const openStep = tab === "edit" && editView.kind === "node" ? editView.id : tab === "run" ? details : null;
   const triggerStates = published ? triggerStatesByNode(liveTriggers) : undefined;
-  const traceShown = tab === "run" && trace ? traceStates(graph, trace) : undefined;
+  // "No run (design)" draws no run at all, Run's own latest included (as "No run" on the agent page).
+  const traceShown = tab === "run" && trace && picked !== null ? traceStates(graph, trace) : undefined;
   // A step that run never reached, once it is over, reads "Not reached" (oaf-ui#175), as on the run page.
   const unreached = traceShown && trace ? notReached(traceShown, isRunOver(trace.run)) : undefined;
   const shared = {
@@ -613,12 +626,15 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     </AddAfterContext.Provider>
   );
   const drawn = drawnId !== null && drawnRun?.id === drawnId ? drawnRun : undefined;
+  // With no run picked, the picker names Run's own latest run while it marks the canvas (as the agent page names
+  // Chat's), so "No run" is a change the picker can make, and it puts those marks away too.
+  const runTabShown = pickerValue === null && traceShown && trace ? trace.run : undefined;
   const tools = (
     <>
       <RunPicker
         className="oaf-wf-page__picker"
-        runs={pickerItems(recent.data, drawn)}
-        value={pickerValue}
+        runs={pickerItems(recent.data, drawn ?? runTabShown)}
+        value={pickerValue ?? runTabShown?.id ?? null}
         onChange={pickRun}
         onAllRuns={() => {
           changeTab("runs");
