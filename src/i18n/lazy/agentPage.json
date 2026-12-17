@@ -145,7 +145,20 @@
         "published_under": "Published v{version} is live now. This conversation stays with the draft.",
         "published_under_pick": "Talk to Published v{version}"
       },
-      "unpublished_badge": "Unpublished changes"
+      "unpublished_badge": "Unpublished changes",
+      "run_picker": {
+        "picker": "Run on the diagram",
+        "recent": "Recent runs",
+        "none": "No run (design)",
+        "none_shown": "Run: none",
+        "shown": "Run: {status} · {when}",
+        "version": "v{version}",
+        "test": "Test",
+        "not_started": "not started",
+        "all_runs": "All runs",
+        "loading": "Reading runs…",
+        "open_run": "Open the run page"
+      }
     }
   },
   "es": {
@@ -294,7 +307,20 @@
         "published_under": "Publicado v{version} ya está activo. Esta conversación sigue con el borrador.",
         "published_under_pick": "Hablar con Publicado v{version}"
       },
-      "unpublished_badge": "Cambios sin publicar"
+      "unpublished_badge": "Cambios sin publicar",
+      "run_picker": {
+        "picker": "Ejecución en el diagrama",
+        "recent": "Ejecuciones recientes",
+        "none": "Sin ejecución (diseño)",
+        "none_shown": "Ejecución: ninguna",
+        "shown": "Ejecución: {status} · {when}",
+        "version": "v{version}",
+        "test": "Prueba",
+        "not_started": "sin iniciar",
+        "all_runs": "Todas las ejecuciones",
+        "loading": "Leyendo ejecuciones…",
+        "open_run": "Abrir la página de la ejecución"
+      }
     }
   }
 }
