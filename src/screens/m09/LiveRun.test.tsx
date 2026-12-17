@@ -5,26 +5,39 @@
  * Run feedback (proposal v1 sections 2, 4.2 and 4.3): the starting card and its slow-start line, the
  * run's own status words in both languages, the activity line, and the live card's announcements.
  */
-import { screen, waitFor, within } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
 import { FAKE_RUN_ANSWER, FakeApi } from "../../api/fake";
 import { RUN_STATUSES, type Run, type RunEvent, type RunStatus } from "../../api/runs";
 import en from "../../i18n/en.json";
 import es from "../../i18n/es.json";
-import { renderSignedIn } from "../harness";
+import { renderScreen, renderSignedIn } from "../harness";
 import { LiveRunCard, RunActivity, RunStarting, waitingSinceOf } from "./LiveRun";
 import { RunStatusBadge } from "./runStatus";
 
-test("the_starting_card_says_starting_announces_it_and_says_when_the_start_is_slow", async () => {
-  const fake = new FakeApi();
-  await renderSignedIn(fake, () => <RunStarting slowAfterMs={150} />);
+afterEach(() => vi.useRealTimers());
+
+// Time is the subject here: the slow-start line comes at `slowAfterMs`, and the announcement 50 ms after
+// what it says. On the real clock a loaded runner could pass 150 ms before the first look at the card.
+test("the_starting_card_says_starting_announces_it_and_says_when_the_start_is_slow", () => {
+  vi.useFakeTimers();
+  renderScreen(new FakeApi(), () => <RunStarting slowAfterMs={150} />);
+  const pass = (ms: number) =>
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
   const card = screen.getByTestId("run-starting");
   expect(card).toHaveTextContent("Starting…");
   expect(card).toHaveAttribute("aria-busy", "true");
+  expect(within(card).getByTestId("run-announce")).toBeEmptyDOMElement();
+  pass(50);
+  expect(within(card).getByTestId("run-announce")).toHaveTextContent("Run started");
+  pass(99);
   expect(screen.queryByTestId("run-slow-start")).toBeNull();
-  await waitFor(() => expect(within(card).getByTestId("run-announce")).toHaveTextContent("Run started"));
-  expect(await screen.findByTestId("run-slow-start")).toHaveTextContent("Starting is taking longer than usual.");
-  await waitFor(() => expect(within(card).getByTestId("run-announce")).toHaveTextContent("Starting is taking longer than usual."));
+  pass(1);
+  expect(screen.getByTestId("run-slow-start")).toHaveTextContent("Starting is taking longer than usual.");
+  pass(50);
+  expect(within(card).getByTestId("run-announce")).toHaveTextContent("Starting is taking longer than usual.");
 });
 
 test("every_run_status_has_its_own_word_in_english_and_spanish_and_never_colour_alone", async () => {

@@ -14,6 +14,7 @@ import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
 import { allSaved, AUTOSAVE, fillIn, savedChange } from "./agentPageTest";
+import { controlledLockIdle, NEVER_IDLE_MS } from "./lockIdleTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
@@ -190,17 +191,23 @@ test("a draft somebody else is editing is read-only with Take over, and nothing 
 
 test("a held lock with nothing left to save is given back after a quiet while", async () => {
   const fake = new FakeApi();
-  const draft = await openDraft(fake, "Open draft", { lockIdleMs: 80 });
+  const draft = fake.draftAgent("Open draft");
+  const idle = controlledLockIdle((lockIdleMs) => <AgentProfile agentId={draft.id} {...FAST} lockIdleMs={lockIdleMs} />);
+  await renderSignedIn(fake, idle.ui);
+  await screen.findByRole("heading", { level: 1, name: draft.name });
   const user = userEvent.setup();
   await fillIn(user, screen.getByLabelText("Instructions"), "Done typing.");
   await allSaved();
-  await waitFor(() => expect(fake.lockCalls.release).toBeGreaterThanOrEqual(1));
+  expect(fake.lockCalls.release).toBe(0);
+  // Nothing left to save: from here a quiet while is what the page waits for.
+  idle.setIdle(80);
+  await waitFor(() => expect(fake.lockCalls.release).toBe(1));
   expect(fake.agentLocks.get(draft.id)).toBeUndefined();
   // The next change takes it again.
+  idle.setIdle(NEVER_IDLE_MS);
   await fillIn(user, screen.getByLabelText("Instructions"), "One more.");
   await allSaved();
-  // Two at least: under load a pause between keystrokes can itself be a quiet while.
-  expect(fake.lockCalls.acquire).toBeGreaterThanOrEqual(2);
+  expect(fake.lockCalls.acquire).toBe(2);
 });
 
 test("a refusal says Couldn't save with its message, and Try again sends it again", async () => {

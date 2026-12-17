@@ -1329,6 +1329,11 @@ export class FakeApi {
       startedAt?: string;
       /** A run of the built-in diagnostic (M09 `diagnostic`, id `diagnostic`) instead of an agent's. */
       diagnostic?: boolean;
+      /**
+       * Plays the run to its end at once, as a past run is: for a test of what the page shows of an ended run,
+       * which should not have to wait on a poll per step (a loaded runner makes that more than a wait's second).
+       */
+      ended?: boolean;
     } = {},
   ): string {
     const outcome = opts.outcome ?? this.runOutcome;
@@ -1347,7 +1352,13 @@ export class FakeApi {
     }
     if (opts.trigger) state.run.trigger = { ...opts.trigger };
     if (opts.startedAt) state.run.started_at = opts.startedAt;
+    if (opts.ended) this.playRunToEnd(state.run.id);
     return state.run.id;
+  }
+
+  /** Plays a planted run's whole script now, so a page reads it ended on its first read (a script edited since is played as it stands). */
+  playRunToEnd(runId: string): void {
+    this.advanceRun(this.runs.get(runId)!, Infinity);
   }
 
   // ---- M09 pending actions, run settings and the operator's run caps ---------------------------

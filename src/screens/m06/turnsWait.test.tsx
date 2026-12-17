@@ -2,8 +2,8 @@
 // Copyright 2026 AInvirion - Xpertians
 
 import { QueryClient } from "@tanstack/react-query";
-import { act, renderHook } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
 import type { ThreadMessage } from "../../api/runs";
 import { useTurnsWait, writeHistory, type TurnsOutcome } from "./turnsWait";
 
@@ -11,6 +11,8 @@ const OLD: ThreadMessage[] = [
   { seq: 1, role: "user", text: "Earlier", parts: [{ type: "text", text: "Earlier" }], run_id: "run_0", created_at: "2026-11-13T00:00:00Z" },
   { seq: 2, role: "assistant", text: "Earlier answer", parts: [{ type: "text", text: "Earlier answer" }], run_id: "run_0", created_at: "2026-11-13T00:00:00Z" },
 ];
+
+afterEach(() => vi.useRealTimers());
 
 const pause = (ms: number) => act(() => new Promise<void>((resolve) => setTimeout(resolve, ms)));
 
@@ -27,12 +29,10 @@ test("a wait is called off when the conversation on screen changes: no more read
   );
   let outcome: TurnsOutcome | null = null;
   void result.current.wait("thr_a", "run_1", "key-a").then((o) => (outcome = o));
-  await pause(30);
-  expect(reads.length).toBeGreaterThan(1);
+  await waitFor(() => expect(reads.length).toBeGreaterThan(1));
 
   rerender({ activeKey: "key-b" });
-  await pause(0);
-  expect(outcome).toBe("cancelled");
+  await waitFor(() => expect(outcome).toBe("cancelled"));
   const readsAtSwitch = reads.length;
   const storedAtSwitch = stored.length;
   await pause(50);
@@ -41,32 +41,34 @@ test("a wait is called off when the conversation on screen changes: no more read
 });
 
 test("a read that never answers cannot hold the wait open past the bound", async () => {
+  // The bound is the subject, so the clock is the test's: 60 ms is 60 ms however loaded the runner is.
+  vi.useFakeTimers();
   const signals: AbortSignal[] = [];
   const read = (_threadId: string, signal: AbortSignal) => {
     signals.push(signal);
     return new Promise<ThreadMessage[]>(() => {}); // hangs, and ignores the abort
   };
   const { result } = renderHook(() => useTurnsWait({ activeKey: "key-a", read, store: () => {}, bound: { pollMs: 5, maxMs: 60 } }));
-  const started = Date.now();
   let outcome: TurnsOutcome | null = null;
   void result.current.wait("thr_a", "run_1", "key-a").then((o) => (outcome = o));
-  await pause(200);
+  await act(() => vi.advanceTimersByTimeAsync(59));
+  expect(outcome).toBeNull();
+  await act(() => vi.advanceTimersByTimeAsync(1));
   expect(outcome).toBe("late");
   // One read, cut off at the deadline rather than left running.
   expect(signals).toHaveLength(1);
   expect(signals[0].aborted).toBe(true);
-  expect(Date.now() - started).toBeLessThan(1_000);
 });
 
 test("a new wait calls off the one before it", async () => {
-  const read = async () => OLD;
+  let reads = 0;
+  const read = async () => (reads++, OLD);
   const { result } = renderHook(() => useTurnsWait({ activeKey: "key-a", read, store: () => {}, bound: { pollMs: 5, maxMs: 5_000 } }));
   let first: TurnsOutcome | null = null;
   void result.current.wait("thr_a", "run_1", "key-a").then((o) => (first = o));
-  await pause(20);
+  await waitFor(() => expect(reads).toBeGreaterThan(0));
   void result.current.wait("thr_a", "run_2", "key-a");
-  await pause(0);
-  expect(first).toBe("cancelled");
+  await waitFor(() => expect(first).toBe("cancelled"));
   act(() => result.current.cancel());
 });
 

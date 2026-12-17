@@ -98,8 +98,7 @@ describe("session holder", () => {
     const tab2 = newSession(fake, { locks, channel: new BroadcastChannel(channelName) });
     await tab1.resume();
     // Both tabs hold the same token (shared at sign-in), which then expires.
-    await new Promise((r) => setTimeout(r, 20));
-    expect(tab2.token).toBe(tab1.token);
+    await vi.waitFor(() => expect(tab2.token).toBe(tab1.token));
     const stale = tab1.token;
     fake.expireToken(stale);
     fake.refreshCalls = 0;
@@ -119,7 +118,8 @@ describe("session holder", () => {
     const open = () => newSession(fake, { locks, channel: new BroadcastChannel(name) });
     const [tab1, tab2, signedOut] = [open(), open(), open()];
     await tab1.resume();
-    await new Promise((r) => setTimeout(r, 20));
+    // The sign-in reaches the other tabs over the channel.
+    await vi.waitFor(() => expect([tab2.token, signedOut.token]).toEqual([tab1.token, tab1.token]));
     let made = 0;
     const start = () => Promise.resolve({ enrollment_id: `enr_${++made}`, otpauth_uri: "otpauth://totp/x" });
 
@@ -137,8 +137,7 @@ describe("session holder", () => {
     expect((await tab2.startEnrolment("usr_1", start)).enrollment_id).toBe("enr_2");
 
     await signedOut.logout().catch(() => undefined);
-    await new Promise((r) => setTimeout(r, 20));
-    expect(tab1.state).toBe("signed_out");
+    await vi.waitFor(() => expect(tab1.state).toBe("signed_out"));
     expect(tab1.pendingEnrolment("usr_1")).toBeNull();
     for (const tab of [tab1, tab2, signedOut]) tab.dispose();
   });

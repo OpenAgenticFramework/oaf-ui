@@ -23,6 +23,8 @@ test("a structured answer reads as fields and a table, with its JSON one click a
   const fake = new FakeApi();
   const runId = fake.plantRun();
   answersWith(fake, runId, { repos: [{ name: "semclone-core", stars: 120 }, { name: "semclone-ui", stars: 7, archived: true }], total: 127, note: "<b>x</b>" });
+  // The page is about the answer of an ended run, not about the run getting there one poll at a time.
+  fake.playRunToEnd(runId);
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveAttribute("data-run-status", "succeeded"));
 

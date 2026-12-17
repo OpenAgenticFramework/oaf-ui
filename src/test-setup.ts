@@ -2,9 +2,10 @@
 // Copyright 2026 AInvirion - Xpertians
 
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
-import { afterEach } from "vitest";
+import { cleanup, configure, getConfig } from "@testing-library/react";
+import { afterEach, vi } from "vitest";
 import { resetConfigCache } from "./api/config";
+import { settleLazyLoads, trackLoad } from "./testing/lazyLoads";
 
 // jsdom has no matchMedia; the theme and reduced-motion hooks read it. Tests override per case.
 // Width queries answer for jsdom's own viewport (1024 px wide: the shell docks its drawer, no phone
@@ -41,6 +42,33 @@ globalThis.ResizeObserver ??= class {
   unobserve() {}
   disconnect() {}
 };
+
+// Every lazy screen's load is recorded, so the render helpers can wait for the modules a render asked for
+// (see `testing/lazyLoads.ts`). The real `lazyRoute` still does the loading, and its reload-once recovery.
+vi.mock("./lazyRoute", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./lazyRoute")>();
+  return {
+    ...actual,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    lazyRoute: (load: () => Promise<{ default: any }>) => actual.lazyRoute(() => trackLoad(load())),
+  };
+});
+
+// A `waitFor`, a `findBy` or a user action starts its clock when it starts, and the second it gives is
+// meant for the screen's own reads, not for modules a loaded runner has yet to transform. So each waits
+// first for the lazy screens already asked for, and after for the ones it asked for, as a person's
+// next look at the page would find them loaded. Nothing is added to a wait's budget.
+const { asyncWrapper } = getConfig();
+configure({
+  asyncWrapper: async (callback) => {
+    await settleLazyLoads();
+    try {
+      return await asyncWrapper(callback);
+    } finally {
+      await settleLazyLoads();
+    }
+  },
+});
 
 afterEach(() => {
   cleanup();

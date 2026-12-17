@@ -10,7 +10,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
-import { renderSignedIn } from "../harness";
+import { renderFully, renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
 import { AUTOSAVE } from "./agentPageTest";
 
@@ -33,6 +33,8 @@ test("publish on the agent page opens one step with the changes since the live v
   agent.prompt = "Sort tickets by urgency.";
   agent.tools = [{ tool_id: "email.send", schema_version: 2, approval_off: false, safe_after_untrusted: false }];
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...CALM} />);
+  // The page is drawn before the first look at it: on a loaded runner drawing it is more than a wait's second.
+  await renderFully(fake);
   const user = userEvent.setup();
 
   await user.click(await screen.findByRole("button", { name: "Publish" }));
@@ -73,6 +75,7 @@ test("the first publish says it makes version 1 and lists no changes, and a tool
     { tool_id: "email.send", schema_version: 2, approval_off: true, safe_after_untrusted: false },
   ];
   await renderSignedIn(fake, () => <AgentProfile agentId={draft.id} {...CALM} />);
+  await renderFully(fake);
   const user = userEvent.setup();
 
   await user.click(await screen.findByRole("button", { name: "Publish" }));
@@ -91,6 +94,7 @@ test("a draft changed by someone else while the step is open is not published un
   const agent = fake.publishAgent({ name: "Triage bot" });
   agent.prompt = "Sort tickets by urgency.";
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...CALM} />);
+  await renderFully(fake);
   const user = userEvent.setup();
 
   await user.click(await screen.findByRole("button", { name: "Publish" }));
