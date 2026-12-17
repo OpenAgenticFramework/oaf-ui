@@ -15,6 +15,7 @@ import { createQueryClient } from "../../api/react";
 import { provideQueryClient, renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
 import { AUTOSAVE, allSaved, chooseAction, menuActions, publishAndConfirm, openSection, fillIn, savedChange } from "./agentPageTest";
+import { controlledLockIdle, NEVER_IDLE_MS } from "./lockIdleTest";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
@@ -89,7 +90,8 @@ test("opening_a_draft_takes_no_lock_the_first_change_takes_it_and_a_quiet_while_
   const fake = new FakeApi();
   seed(fake);
   const agent = fake.draftAgent("Open draft");
-  const { unmount } = await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} lockIdleMs={600} />);
+  const idle = controlledLockIdle((lockIdleMs) => <AgentProfile agentId={agent.id} {...FAST} lockIdleMs={lockIdleMs} />);
+  const { unmount } = await renderSignedIn(fake, idle.ui);
   // Viewing: current, and nothing taken, however long it stays open (oaf-ui#112: the assistant's own
   // lock call failed while the person only watched the builder). No Edit, Save or Done to choose.
   await screen.findByRole("heading", { level: 1, name: "Open draft" });
@@ -110,11 +112,13 @@ test("opening_a_draft_takes_no_lock_the_first_change_takes_it_and_a_quiet_while_
   expect(fake.lockCalls.acquire).toBe(1);
 
   // Nothing left to save: a quiet while gives it back, and the field stays open for the next change.
+  idle.setIdle(80);
   await waitFor(() => expect(fake.agentLocks.has(agent.id)).toBe(false));
   expect(fake.lockCalls.release).toBe(1);
   expect(instructions()).not.toHaveAttribute("readonly");
 
   // The next change takes it again; leaving gives it back too.
+  idle.setIdle(NEVER_IDLE_MS);
   await fillIn(user, instructions(), "Written again.");
   await waitFor(() => expect(fake.lockCalls.acquire).toBe(2));
   await allSaved();
