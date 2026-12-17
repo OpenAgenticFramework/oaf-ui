@@ -82,10 +82,14 @@ test("test_ask_agent_and_see_answer_live", async () => {
   expect(fake.requestsTo(`/v1/runs/${runId}/events`).length).toBe(settled);
 });
 
+// The tests below are about what the page shows of an ended run. They start from the run ended, not from a
+// queue it climbs one poll at a time: that climb is more than a wait's second on a loaded runner, and the
+// live progression has its own tests (the first one in this file, the stream, Reconnecting, Cancel, Finishing).
 test("test_run_failure_shows_reason", async () => {
   const fake = new FakeApi();
   fake.publishAgent({ name: "Trial agent" });
   const runId = fake.plantRun({ outcome: "failed" });
+  fake.playRunToEnd(runId);
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
 
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Failed"));
@@ -103,6 +107,7 @@ test("a failure reason with no translation says so in words, the run named in th
   const runId = fake.plantRun({ outcome: "failed" });
   // The service may name a reason this build has never heard of; it must still be reportable.
   fake.runs.get(runId)!.script.at(-1)!.events.find((e) => e.type === "run.run.failed")!.payload.reason = "run.something_new";
+  fake.playRunToEnd(runId);
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
 
   const alert = await screen.findByRole("alert");
@@ -163,6 +168,7 @@ test("test_a_failure_s_free_text_message_never_reaches_the_timeline", async () =
   // event's **code** through the catalogue; the message is not ours to display (rule 10).
   const engineFailure = fake.runs.get(runId)!.script.at(-1)!.events.find((e) => e.type === "run.engine.failed")!;
   engineFailure.payload.message = "Authorization: Bearer sk-live-leaked-0987654321";
+  fake.playRunToEnd(runId);
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
 
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Failed"));
@@ -209,6 +215,7 @@ function toolEvents(fake: FakeApi, runId: string) {
 test("test_run_shows_tool_rows_and_pr_link", async () => {
   const fake = new FakeApi();
   const runId = fake.plantRun({ outcome: "tools" });
+  fake.playRunToEnd(runId);
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
 
@@ -257,6 +264,7 @@ test("the pull request link and tool rows read in Spanish", async () => {
   const runId = fake.plantRun({ outcome: "tools" });
   await i18n.changeLanguage("es");
   try {
+    fake.playRunToEnd(runId);
     await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
     await waitFor(() => expect(screen.getByTestId("run-status")).toHaveAttribute("data-run-status", "succeeded"));
     expect(screen.getByRole("link", { name: `Solicitud de cambios #${FAKE_PULL_REQUEST.number}` })).toBeVisible();
@@ -288,6 +296,7 @@ test("test_repository_text_is_rendered_as_text_never_html", async () => {
       (e.payload.data as { pull_request: Record<string, unknown> }).pull_request.branch = markup;
     }
   }
+  fake.playRunToEnd(runId);
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
 
@@ -307,6 +316,7 @@ test("test_a_pull_request_url_that_is_not_http_is_never_a_link", async () => {
         if (e.type === "run.output.produced") (e.payload.data as { pull_request: Record<string, unknown> }).pull_request.url = url;
       }
     }
+    fake.playRunToEnd(runId);
     const { unmount } = await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
     await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
     // The answer still shows; the link does not, and no element anywhere carries the address.
@@ -325,6 +335,7 @@ test("a pull request with no answer text still gets its panel", async () => {
   for (const step of fake.runs.get(runId)!.script) {
     for (const e of step.events) if (e.type === "run.output.produced") delete e.payload.answer;
   }
+  fake.playRunToEnd(runId);
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
   expect(within(screen.getByRole("region", { name: "Answer" })).getByRole("link")).toHaveAttribute("href", FAKE_PULL_REQUEST.url);
@@ -337,6 +348,7 @@ test("test_unknown_tool_error_reads_the_tool_failed_with_a_filtered_code", async
   const refused = toolEvents(fake, runId).find((e) => e.payload.error)!;
   const code = `tool.brand_new <b>x</b> ${"z".repeat(80)}`;
   refused.payload.error = { code, message: "for the agent only" };
+  fake.playRunToEnd(runId);
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
 
@@ -355,6 +367,7 @@ test("an earlier output's pull request is not shown once a later output names no
   const script = fake.runs.get(runId)!.script;
   // A second output, after the one with the pull request, that carries none.
   script.at(-1)!.events.unshift({ type: "run.output.produced", payload: { answer: "Never mind.", file_ids: [] } });
+  fake.playRunToEnd(runId);
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
   const panel = screen.getByRole("region", { name: "Answer" });
@@ -366,6 +379,7 @@ test("test_run_page_links_to_its_agent_by_name", async () => {
   const fake = new FakeApi();
   const agent = fake.publishAgent({ name: "Support bot" });
   const runId = fake.plantRun({ agentId: agent.id });
+  fake.playRunToEnd(runId);
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   // One link to the agent, in the header's meta line, by name.
   const link = await screen.findByTestId("run-agent-link");
@@ -383,6 +397,7 @@ test("run_page_of_an_agent_the_person_cannot_read_neither_reads_nor_links_it", a
   // oaf-ui#142 (A8): no `getAgent` that would be refused, and no link into a page that would refuse.
   const fake = new FakeApi();
   const runId = fake.plantRun({ agentId: "agt_somebody_elses" });
+  fake.playRunToEnd(runId);
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
   await waitFor(() => expect(within(screen.getByTestId("run-meta")).getByText("Agent run")).toBeVisible());
@@ -395,6 +410,7 @@ test("test_ask_another_question_carries_the_runs_thread", async () => {
   const agent = fake.publishAgent({ name: "Support bot", memory: true });
   const thread = fake.plantThread(agent.id, "k1");
   const runId = fake.plantRun({ agentId: agent.id, threadId: thread.id });
+  fake.playRunToEnd(runId);
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
   screen.getByRole("link", { name: "Continue in conversation" }).click();
@@ -423,6 +439,7 @@ test.each([
 test("a diagnostic run offers no 'Continue in conversation' nor 'Try again': it asked nothing", async () => {
   const fake = new FakeApi();
   const runId = fake.plantRun({ diagnostic: true });
+  fake.playRunToEnd(runId);
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveAttribute("data-run-status", "succeeded"));
   expect(screen.queryByRole("link", { name: "Continue in conversation" })).toBeNull();
@@ -451,6 +468,7 @@ test("the header says what ran: the input as the heading, the status beside it, 
   const fake = new FakeApi();
   const agent = fake.publishAgent({ name: "Support bot" });
   const runId = fake.plantRun({ agentId: agent.id });
+  fake.playRunToEnd(runId);
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
 
@@ -476,6 +494,7 @@ test("the answer comes first, as markdown, and Copy puts its text on the clipboa
   const user = userEvent.setup();
   const written: string[] = [];
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text: string) => void written.push(text) } });
+  fake.playRunToEnd(runId);
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
 
@@ -499,6 +518,7 @@ test("the answer comes first, as markdown, and Copy puts its text on the clipboa
 test("Details are folded for most readers and open for a technical one", async () => {
   const fake = new FakeApi();
   const runId = fake.plantRun();
+  fake.playRunToEnd(runId);
   const first = await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
   expect(screen.getByTestId("run-details")).not.toHaveAttribute("open");
@@ -519,6 +539,7 @@ test("Details are folded for most readers and open for a technical one", async (
 test("a done run: Continue in conversation is the primary, Try again beside it", async () => {
   const fake = new FakeApi();
   const runId = fake.plantRun();
+  fake.playRunToEnd(runId);
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
   const actions = screen.getByTestId("run-actions");
@@ -533,6 +554,7 @@ test("a failed run: Try again with the same input is the primary, starts the sam
   const fake = new FakeApi();
   const agent = fake.publishAgent({ name: "Support bot" });
   const runId = fake.plantRun({ agentId: agent.id, outcome: "failed" });
+  fake.playRunToEnd(runId);
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Failed"));
 
@@ -556,6 +578,7 @@ test("a failed run: Try again with the same input is the primary, starts the sam
 test("a run whose input was not kept offers no Try again: there is no same input to send", async () => {
   const fake = new FakeApi();
   const runId = fake.plantRun({ outcome: "failed", summaryOnly: true });
+  fake.playRunToEnd(runId);
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Failed"));
   expect(screen.queryByTestId("run-try-again")).toBeNull();

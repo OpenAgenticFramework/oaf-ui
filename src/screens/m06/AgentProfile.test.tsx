@@ -370,7 +370,7 @@ test("test_agent_page_a_lost_poll_keeps_the_turn_and_checks_again", async () => 
   await ask(user, "Are you there?");
 
   // Only a terminal status ends the turn: the answer arrives, from the one run started.
-  await waitFor(() => expect(history()).toEqual(["user: Are you there?", "assistant: Lima is the capital of Peru."]));
+  await waitFor(() => expect(history()).toEqual(["user: Are you there?", "assistant: Lima is the capital of Peru."]), { timeout: 5000 });
   observer.disconnect();
   expect(seen).toContainEqual({ status: "Still checking how this turn ended…", sendDisabled: true });
   expect(fake.requestsTo("/v1/runs", "POST")).toHaveLength(1);
@@ -471,7 +471,7 @@ test("test_agent_page_default_is_the_newest_thread_the_person_created_even_past_
   for (let i = 0; i < 25; i++) fake.plantThread(agent.id, `other-${i}`, [[`Q${i}`, "A"]], "usr_other");
   await renderSignedIn(fake, () => <AgentPage agentId={agent.id} pollMs={POLL} />);
   const user = userEvent.setup();
-  await waitFor(() => expect(history()).toEqual(["user: My question", "assistant: My answer"]));
+  await waitFor(() => expect(history()).toEqual(["user: My question", "assistant: My answer"]), { timeout: 5000 });
   await ask(user, "Next");
   await waitFor(() => expect(fake.requestsTo("/v1/runs", "POST")).toHaveLength(1));
   expect((fake.requestsTo("/v1/runs", "POST")[0].body as { thread_key: string }).thread_key).toBe(mine.thread_key);
