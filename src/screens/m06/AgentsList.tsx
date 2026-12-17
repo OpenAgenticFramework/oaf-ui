@@ -34,7 +34,7 @@ import { Input } from "../../ds/components/input";
 import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { CardGrid, CardGridEmpty, CardGridLoading, LinkCard, type CardFact } from "../../ds/patterns/CardGrid";
-import { EmptyState } from "../../ds/patterns/EmptyState";
+import { EmptyState, NoMatch } from "../../ds/patterns/EmptyState";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
@@ -225,15 +225,6 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
       </div>
       {dialog}
     </Page>
-  );
-}
-
-function NoMatch({ title, body }: { title: string; body: string }) {
-  return (
-    <div className="grid gap-1 rounded-lg border border-dashed border-border-strong bg-surface p-6 text-center">
-      <h2 className="text-base font-semibold text-fg">{title}</h2>
-      <p className="text-sm text-fg-muted">{body}</p>
-    </div>
   );
 }
 

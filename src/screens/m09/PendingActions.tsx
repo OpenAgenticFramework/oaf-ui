@@ -35,6 +35,7 @@ import { Button } from "../../ds/components/button";
 import { Segmented } from "../../ds/components/segmented";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
 import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
+import { EmptyState } from "../../ds/patterns/EmptyState";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT, type Translate } from "../../i18n";
 import { Link } from "../../shell/router";
@@ -256,18 +257,18 @@ export default function PendingActions() {
         )}
         {list.isError && <ApiErrorBanner error={asErrorBody(list.error)} onRetry={() => void list.refetch()} />}
         {items && items.length === 0 && !pager.hasPrevious ? (
-          <section className="flex w-full flex-col items-center gap-3 rounded-lg border border-dashed border-border-strong bg-surface p-8 text-center" aria-labelledby="pending-empty-title">
-            <Hand aria-hidden className="size-6 text-fg-muted" />
-            <h2 id="pending-empty-title" className="text-lg font-semibold text-fg">
-              {status === "open" ? t("runs.pending.empty_open_title") : t("runs.pending.empty_title")}
-            </h2>
-            <p className="max-w-prose text-sm text-fg-muted">{status === "open" ? t("runs.pending.empty_open_body") : t("runs.pending.empty_body")}</p>
-            {status === "open" && (
-              <Button variant="secondary" onClick={() => setStatus(ALL)}>
-                {t("runs.pending.see_answered")}
-              </Button>
-            )}
-          </section>
+          <EmptyState
+            icon={Hand}
+            titleKey={status === "open" ? "runs.pending.empty_open_title" : "runs.pending.empty_title"}
+            bodyKey={status === "open" ? "runs.pending.empty_open_body" : "runs.pending.empty_body"}
+            action={
+              status === "open" && (
+                <Button variant="secondary" onClick={() => setStatus(ALL)}>
+                  {t("runs.pending.see_answered")}
+                </Button>
+              )
+            }
+          />
         ) : (
           items && (
             <Table stack aria-label={t("runs.pending.requests")}>
