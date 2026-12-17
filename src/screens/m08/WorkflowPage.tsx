@@ -28,12 +28,13 @@
  * - **Below 600 px** the panel is the bottom sheet starting as its peek, and the steps show as a list first.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, FilePen, Pause, PencilLine, TriangleAlert } from "lucide-react";
+import { CheckCircle2, FilePen, Pause, PencilLine, TriangleAlert, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { hasUnpublishedChanges } from "../../api/liveVersion";
 import { isRunOver, type Run } from "../../api/runs";
 import { useApi, useMe, useMyActions } from "../../api/react";
+import { Button } from "../../ds/components/button";
 import { MOBILE_QUERY } from "../../ds/components/layoutShared";
 import type { RibbonFlag } from "../../ds/components/ribbon";
 import { Canvas, CanvasOutline, addNode, connect, kindOf, indexKinds, portsOf, problemsFor, undisplay, useWorkflowDraft, type CanvasHandle, type NodeKindIndex, type WorkflowDraftState } from "../../ds/canvas";
@@ -66,7 +67,7 @@ import type { DraftSync } from "./samples";
 import { SaveStatus } from "./SaveStatus";
 import { PublishWithTests } from "./TestsPanel";
 import { tabFromUrl, tabsFor, WorkflowCanvasPage, type WorkflowTab } from "./WorkflowCanvasPage";
-import { versionFromUrl, writeVersionToUrl } from "./versionView";
+import { useWorkflowVersion, versionToRead, writeVersionToUrl } from "./versionView";
 import { WorkflowMenu } from "./WorkflowMenu";
 import { workflowQuery, type Loaded } from "./workflowQuery";
 import { WorkflowRunsTab } from "./WorkflowRunsTab";
@@ -184,9 +185,11 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
   const [drawnRun, setDrawnRun] = useState<Run | undefined>(undefined);
   // An older version opened to be read from Versions (WF-6): drawn in place of the current graph, read-only,
   // with the step opened on it. Only a role with the Versions tab opens one.
-  const [openedVersion, setOpenedVersion] = useState<number | null>(() => versionFromUrl(window.location.search));
+  const [openedVersion, setOpenedVersion] = useState<number | null>(() => versionToRead(window.location.search));
   const [versionStep, setVersionStep] = useState<string | null>(null);
   const viewing = canEdit ? openedVersion : null;
+  // The same read as the stage's (one request): the head names a version only once the service has it.
+  const versionRead = useWorkflowVersion(workflowId, viewing);
   // The address moved by history (back, forward, a link to this page with another run or tab): read the run
   // and the tab from it again. The page's own `replaceState` does not count.
   const moves = useAddressMoves();
@@ -195,7 +198,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     setMovesSeen(moves);
     setPicked(runFromUrl(window.location.search) ?? undefined);
     setChosenTab(tabFromUrl(window.location.search));
-    setOpenedVersion(versionFromUrl(window.location.search));
+    setOpenedVersion(versionToRead(window.location.search));
     setVersionStep(null);
   }
   const [addTestFrom, setAddTestFrom] = useState<{ runId: string; at: number } | undefined>(undefined);
@@ -532,7 +535,23 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
   );
   const somethingToPublish = graph.nodes.length > 0 && (!published || unpublished || dirty);
   let below: ReactNode = undefined;
-  if (live) {
+  if (viewing !== null) {
+    // An older version is being read: the head says so, with the way back, in place of the draft's save state,
+    // Publish and the lock line. Those are about the current version and come back with it.
+    below = (
+      <>
+        {!versionRead.isError && (
+          <span className="text-sm font-medium text-fg" data-testid="version-header-line">
+            {t("versions.header_reading", { version: viewing })}
+          </span>
+        )}
+        <Button size="sm" variant="secondary" className="ms-auto" onClick={() => openVersion(null)} data-testid="version-header-back">
+          <Undo2 aria-hidden />
+          {t("versions.header_back")}
+        </Button>
+      </>
+    );
+  } else if (live) {
     below = (
       <>
         <SaveStatus status={live.status} error={live.error} onReload={() => setAttempt((n) => n + 1)} />
@@ -565,9 +584,10 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     <WorkflowMenu
       workflow={workflow}
       allows={{
-        assistant: canEdit && actions.has(ASSISTANT_CONVERSE),
+        // Assistant and Export work on the draft, not on the version being read.
+        assistant: canEdit && viewing === null && actions.has(ASSISTANT_CONVERSE),
         // Export needs the edit action, as the list's own Export does: a file carries what people typed.
-        export: canEdit,
+        export: canEdit && viewing === null,
         copy: canEdit,
         triggers: published && liveTriggers.length > 0 && actions.has("trigger.edit") ? (paused ? "start" : "pause") : null,
         unpublish: published && actions.has(WORKFLOW_PUBLISH),

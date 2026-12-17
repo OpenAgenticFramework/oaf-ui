@@ -20,6 +20,11 @@ export function versionFromUrl(search: string): number | null {
   return Number(raw);
 }
 
+/** The version the page opens from the address: a run named (`?run=`) wins, as it does for the tab (`tabFromUrl`). */
+export function versionToRead(search: string): number | null {
+  return new URLSearchParams(search).get("run") ? null : versionFromUrl(search);
+}
+
 /** Writes the version opened into the address (or takes it out), keeping `?tab=`: no new history entry. */
 export function writeVersionToUrl(version: number | null): void {
   const url = new URL(window.location.href);

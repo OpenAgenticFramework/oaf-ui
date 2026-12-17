@@ -15,7 +15,7 @@ import { E1_GRAPH, plantE1Run } from "../../api/fake.workflowRuns";
 import { renderSignedIn } from "../harness";
 import { tabFromUrl } from "./WorkflowCanvasPage";
 import WorkflowPage from "./WorkflowPage";
-import { versionFromUrl } from "./versionView";
+import { versionFromUrl, versionToRead } from "./versionView";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 vi.setConfig({ testTimeout: 30_000 });
@@ -149,6 +149,11 @@ test("a version the service does not have says so and keeps the way back", async
   const banner = await screen.findByTestId("version-banner", {}, SLOW);
   expect(within(banner).getByRole("button", { name: "Back to the current version" })).toBeVisible();
   expect(await screen.findByRole("alert", {}, SLOW)).toBeVisible();
+  // The marks say nothing the service denied: no "Older version", no "Version 9", in the banner or the head.
+  expect(within(banner).queryByTestId("version-badge")).toBeNull();
+  expect(within(banner).queryByTestId("version-number")).toBeNull();
+  expect(screen.queryByTestId("version-header-line")).toBeNull();
+  expect(screen.getByTestId("version-header-back")).toBeVisible();
 });
 
 test("a step opened on the older version is read in the panel with no way to change it", async () => {
@@ -177,5 +182,90 @@ test("the address helpers: only a whole version number counts, and it opens Vers
   expect(tabFromUrl("?version=2")).toBe("versions");
   expect(tabFromUrl("?tab=edit&version=2")).toBe("versions");
   expect(tabFromUrl("?run=run_1&version=2")).toBe("runs");
+  // A run named wins for the page too: no version is read, so the tab and the stage agree.
+  expect(versionToRead("?version=2")).toBe(2);
+  expect(versionToRead("?run=run_1&version=2")).toBeNull();
   expect(tabFromUrl("?tab=runs")).toBe("runs");
+});
+
+test("a run named with a version opens the run's tab with no older version drawn", async () => {
+  const fake = new FakeApi();
+  const workflowId = twoVersions(fake);
+  window.history.pushState(null, "", `/workflows/${workflowId}?run=run_1&version=1`);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={workflowId} {...FAST} />);
+  expect(await screen.findByRole("tab", { name: "Runs" }, SLOW)).toHaveAttribute("aria-selected", "true");
+  expect(screen.queryByTestId("version-banner")).toBeNull();
+  expect(screen.queryByTestId("version-header-line")).toBeNull();
+});
+
+test("the row's button says it is pressed while its version is open", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const workflowId = twoVersions(fake);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={workflowId} {...FAST} />);
+  await openTab(user, "Versions");
+  expect(await screen.findByRole("button", { name: "View version 1" }, SLOW)).toHaveAttribute("aria-pressed", "false");
+  await user.click(screen.getByRole("button", { name: "View version 1" }));
+  expect(await screen.findByRole("button", { name: "Viewing version 1" }, SLOW)).toHaveAttribute("aria-pressed", "true");
+});
+
+test("while an older version is read the head says so, with a way back, and offers nothing for the draft", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  fake.makeAssistantReady();
+  fake.enableWorkflowAssistant();
+  const workflowId = twoVersions(fake);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={workflowId} {...FAST} />);
+  // The next version being edited, with a change to publish: the head offers Save state and Publish.
+  await user.click(await screen.findByRole("tab", { name: "Edit" }, SLOW));
+  await waitFor(() => expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "saved"), SLOW);
+  await user.click(screen.getByTestId("add-step"));
+  await user.click(within(await screen.findByTestId("add-step-list")).getByRole("button", { name: "Add Approval" }));
+  await waitFor(() => expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "saved"), SLOW);
+  expect(await screen.findByTestId("publish-with-tests")).toBeVisible();
+  expect(screen.queryByTestId("version-header-line")).toBeNull();
+  await user.click(await screen.findByRole("button", { name: "More actions" }));
+  expect((await screen.findAllByRole("menuitem")).map((i) => i.textContent)).toEqual(expect.arrayContaining(["Export", "Change with the assistant"]));
+  await user.keyboard("{Escape}");
+
+  await openTab(user, "Versions");
+  await user.click(await screen.findByRole("button", { name: "View version 1" }, SLOW));
+  expect(await screen.findByTestId("version-header-line", {}, SLOW)).toHaveTextContent("Reading version 1");
+  // Nothing of the draft: no Publish, no save state; the lock is still the person's, nothing was released.
+  expect(screen.queryByTestId("publish-with-tests")).toBeNull();
+  expect(screen.queryByTestId("save-status")).toBeNull();
+  expect(fake.workflows.locks.get(workflowId)?.holder).toBe(fake.me.user_id);
+  // The menu drops what acts on the draft; what is about the workflow stays.
+  await user.click(screen.getByRole("button", { name: "More actions" }));
+  const items = (await screen.findAllByRole("menuitem")).map((i) => i.textContent);
+  expect(items).not.toContain("Export");
+  expect(items).not.toContain("Change with the assistant");
+  expect(items).toContain("Copy");
+  await user.keyboard("{Escape}");
+
+  await user.click(screen.getByTestId("version-header-back"));
+  await waitFor(() => expect(screen.queryByTestId("version-header-line")).toBeNull());
+  expect(screen.queryByTestId("version-banner")).toBeNull();
+  expect(new URLSearchParams(window.location.search).has("version")).toBe(false);
+  // Back on the current version everything is as before.
+  expect(await screen.findByTestId("publish-with-tests")).toBeVisible();
+  expect(screen.getByTestId("save-status")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "More actions" }));
+  expect((await screen.findAllByRole("menuitem")).map((i) => i.textContent)).toEqual(expect.arrayContaining(["Export", "Change with the assistant"]));
+});
+
+test("with no draft being edited the head still names the version read and has the way back", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const workflowId = twoVersions(fake);
+  window.history.pushState(null, "", `/workflows/${workflowId}?version=1`);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={workflowId} {...FAST} />);
+  const line = await screen.findByTestId("version-header-line", {}, SLOW);
+  expect(line).toHaveTextContent("Reading version 1");
+  const back = screen.getByTestId("version-header-back");
+  expect(back).toHaveAccessibleName("Back to current");
+  expect(screen.queryByTestId("publish-with-tests")).toBeNull();
+  await user.click(back);
+  await waitFor(() => expect(screen.queryByTestId("version-banner")).toBeNull());
+  expect(screen.queryByTestId("version-header-back")).toBeNull();
 });
