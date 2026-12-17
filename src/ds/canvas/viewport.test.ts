@@ -2,7 +2,7 @@
 // Copyright 2026 AInvirion - Xpertians
 
 import { describe, expect, it } from "vitest";
-import { READABLE_PADDING, READABLE_ZOOM, openingViewport, readableViewport, revealViewport } from "./viewport";
+import { READABLE_PADDING, READABLE_ZOOM, FIT_REVEAL_PADDING, openingViewport, readableViewport, revealViewport } from "./viewport";
 
 const P = READABLE_PADDING;
 
@@ -104,5 +104,19 @@ describe("openingViewport", () => {
     expect(openingViewport(base, null, 1000, 600, false)).toBeNull();
     expect(openingViewport(base, { x: 0, y: 0, width: 240, height: 100 }, 1000, 600, false)).toBeNull();
     expect(openingViewport(base, far, 1000, 600, false)).not.toBeNull();
+  });
+});
+
+describe("revealViewport on a canvas that fits its graph", () => {
+  it("leaves a step near the edge where it is, since the fit already shows it", () => {
+    const view = { x: 20, y: 20, zoom: 0.6 };
+    const nearTheEdge = { x: 0, y: 0, width: 240, height: 100 };
+    expect(revealViewport(view, nearTheEdge, 1000, 600)).not.toBeNull();
+    expect(revealViewport(view, nearTheEdge, 1000, 600, FIT_REVEAL_PADDING)).toBeNull();
+    expect(openingViewport(view, nearTheEdge, 1000, 600, false, FIT_REVEAL_PADDING)).toBeNull();
+  });
+
+  it("still brings in a step that is cut off", () => {
+    expect(revealViewport({ x: 20, y: 20, zoom: 0.6 }, { x: 1500, y: 0, width: 240, height: 100 }, 1000, 600, FIT_REVEAL_PADDING)).not.toBeNull();
   });
 });

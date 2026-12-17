@@ -67,7 +67,7 @@ import type { RunNodeState } from "../patterns/StatusBadge";
 import { CanvasLegend, type LegendEdge } from "./CanvasLegend";
 import { NodeShape } from "./NodeShape";
 import { SHAPE_PADDING, edgeInsetAt, roleOf, type NodeRole } from "./shapes";
-import { openingViewport, readableViewport, revealViewport } from "./viewport";
+import { FIT_REVEAL_PADDING, openingViewport, readableViewport, READABLE_PADDING, revealViewport } from "./viewport";
 
 type FlowNodeData = CanvasNodeContentProps & { inputs: string[]; outputs: string[] } & Record<string, unknown>;
 type FlowNode = Node<FlowNodeData, "oaf">;
@@ -306,6 +306,8 @@ function ViewportStart(props: { startReadable: boolean; target: string | null; m
   const readableView = useReadableView();
   const opened = useRef(false);
   const shown = useRef<string | null>(null);
+  // A canvas that fits its graph already shows every step: only one cut off or hidden is brought in.
+  const padding = startReadable ? READABLE_PADDING : FIT_REVEAL_PADDING;
   useEffect(() => {
     if (!ready || !width || !height) return;
     const boxOf = (id: string) => {
@@ -318,16 +320,16 @@ function ViewportStart(props: { startReadable: boolean; target: string | null; m
       opened.current = true;
       shown.current = target;
       const box = target ? boxOf(target) : null;
-      const moveTo = openingViewport(base, box, width, height, startReadable);
+      const moveTo = openingViewport(base, box, width, height, startReadable, padding);
       if (moveTo) void flow.setViewport(moveTo);
       return;
     }
     if (target === shown.current) return;
     shown.current = target;
     const box = target && !moved.current ? boxOf(target) : null;
-    const moveTo = box && revealViewport(flow.getViewport(), box, width, height);
+    const moveTo = box && revealViewport(flow.getViewport(), box, width, height, padding);
     if (moveTo) void flow.setViewport(moveTo, { duration: reduced ? 0 : REVEAL_MS });
-  }, [ready, width, height, target, startReadable, readableView, flow, moved, reduced]);
+  }, [ready, width, height, target, startReadable, padding, readableView, flow, moved, reduced]);
   return null;
 }
 

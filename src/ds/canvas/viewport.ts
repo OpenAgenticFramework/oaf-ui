@@ -46,6 +46,13 @@ export function readableViewport(bounds: Bounds, width: number, height: number, 
   };
 }
 
+/**
+ * The room kept around a step brought into view on a canvas that fits its whole graph to the view: a step
+ * inside the fit is already in view, so it must not count as out of it for sitting near the edge (that would
+ * shift the whole graph and push other steps out). Just enough to clear the controls' border.
+ */
+export const FIT_REVEAL_PADDING = 8;
+
 /** One axis of `revealViewport`: the offset that brings `start..start+length` inside the padding, or the current one. */
 function reveal(start: number, length: number, offset: number, view: number, zoom: number, padding: number): number {
   const low = start * zoom + offset;
@@ -71,6 +78,6 @@ export function revealViewport(view: Viewport, box: Bounds, width: number, heigh
  * `startReadable`, else the view it already has. The step that needs attention (`box`) is brought into view
  * from there. `null` when the view is to stay as it is.
  */
-export function openingViewport(base: Viewport, box: Bounds | null, width: number, height: number, startReadable: boolean): Viewport | null {
-  return (box && revealViewport(base, box, width, height)) ?? (startReadable ? base : null);
+export function openingViewport(base: Viewport, box: Bounds | null, width: number, height: number, startReadable: boolean, padding = READABLE_PADDING): Viewport | null {
+  return (box && revealViewport(base, box, width, height, padding)) ?? (startReadable ? base : null);
 }
