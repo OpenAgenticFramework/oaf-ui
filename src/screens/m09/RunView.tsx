@@ -27,7 +27,7 @@
  * Live like Chat's run card: one `useLiveRun` read follows the run's event stream (ADR 0015), falling
  * back to polling from the same position when the stream is refused or stays down.
  */
-import { ArrowLeft, CircleSlash, Copy, ExternalLink, GitPullRequest, MessageCircle, MessageSquare, RotateCcw } from "lucide-react";
+import { ArrowLeft, CircleSlash, Copy, ExternalLink, GitPullRequest, MessageCircle, MessageSquare, Network, RotateCcw, Workflow } from "lucide-react";
 import { Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
@@ -59,6 +59,7 @@ import { conversationPath, isConversationRun, pendingEventsOf, useConversationOf
 import { ranEmpty } from "./emptyOutput";
 import { pullRequestOf } from "./events";
 import { RunNeedsYou } from "./PendingActionInline";
+import { runOnDiagramPath } from "./PendingActionShared";
 import { RawTimeline } from "./RawTimeline";
 import { RunAnswerFiles, RunArtifacts, useKeptFileCount } from "./RunArtifacts";
 import { DataNotKept, RunDetails, useStarterLabel } from "./RunDetails";
@@ -169,14 +170,26 @@ function useHeading(run: Run | undefined, name: string | undefined): string | un
   return t("run_page.untitled", { name, source: t(`runs.list.source.${runSourceOf({ ...run, trigger_id: run.trigger?.id ?? null })}`) });
 }
 
+/**
+ * Where a run's agent or workflow lives: its page, and the same page opened on this run (`?tab=runs&run=`).
+ * Both are null for a run of anything else and for an agent or workflow the person may not open: an agent
+ * they cannot read would answer its page with a refusal, and nothing links to it (oaf-ui#142, A8).
+ */
+function useDefinitionLinks(run: Run | undefined): { page: string | null; diagram: string | null } {
+  const readable = useReadable();
+  if (!run) return { page: null, diagram: null };
+  const { kind, id } = run.definition;
+  const diagram = mayOpen(readable, run.definition) === true ? runOnDiagramPath(run) : null;
+  const page = diagram === null ? null : `/${kind === "agent" ? "agents" : "workflows"}/${encodeURIComponent(id)}`;
+  return { page, diagram };
+}
+
 function RunMeta({ run, name }: { run: Run; name: string | undefined }) {
   const t = useT();
   const { i18n } = useTranslation();
   const starter = useStarterLabel(run);
-  const { kind, id, version } = run.definition;
-  // A link only to what the person may open: an agent they cannot read would answer its page with a refusal.
-  const open = mayOpen(useReadable(), run.definition) === true;
-  const href = !open ? null : kind === "agent" ? `/agents/${encodeURIComponent(id)}` : kind === "workflow" ? `/workflows/${encodeURIComponent(id)}` : null;
+  const { kind, version } = run.definition;
+  const href = useDefinitionLinks(run).page;
   const full = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "medium" });
   const items: ReactNode[] = [];
   items.push(
@@ -217,11 +230,37 @@ function RunMeta({ run, name }: { run: Run; name: string | undefined }) {
   );
 }
 
+/**
+ * The way from the run to where it is drawn: a workflow run on its workflow's canvas, an agent run on the
+ * agent's diagram. Always the secondary: the run's own next step is the primary. Only a link, so nothing
+ * opens in a modal (decision 20).
+ */
+function OnDiagramLink({ run }: { run: Run }) {
+  const t = useT();
+  const href = useDefinitionLinks(run).diagram;
+  if (href === null) return null;
+  const workflow = run.definition.kind === "workflow";
+  return (
+    <Button asChild variant="secondary" data-variant="secondary">
+      <Link href={href} data-testid="run-open-diagram">
+        {workflow ? <Workflow aria-hidden /> : <Network aria-hidden />}
+        {t(workflow ? "run_page.actions.open_canvas" : "run_page.actions.show_diagram")}
+      </Link>
+    </Button>
+  );
+}
+
 function HeaderActions({ run, tryAgain }: { run: Run; tryAgain: ReturnType<typeof useTryAgain> }) {
   const t = useT();
   // Cancel stays mounted after the run ends: an open confirmation then says the run has ended instead of
   // vanishing under the person's cursor (`CancelRun` hides its own button once the run is over).
-  if (!isRunOver(run)) return <CancelRun run={run} />;
+  if (!isRunOver(run))
+    return (
+      <>
+        <OnDiagramLink run={run} />
+        <CancelRun run={run} />
+      </>
+    );
   const done = run.status === "succeeded";
   const again = canTryAgain(run);
   const conversation = run.definition.kind === "agent";
@@ -242,6 +281,7 @@ function HeaderActions({ run, tryAgain }: { run: Run; tryAgain: ReturnType<typeo
   // The primary goes last, at the end of the row, as in the mockup.
   return (
     <>
+      <OnDiagramLink run={run} />
       <CancelRun run={run} />
       {done ? [tryButton, continueButton] : [continueButton, tryButton]}
     </>
@@ -366,6 +406,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
   const tryAgain = useTryAgain(run);
   const name = useRanName(run);
   const heading = useHeading(run, name);
+  const definitionPage = useDefinitionLinks(run).page;
   // The document title is the h1 as a screen reader hears it, "Run: “give me today’s news”".
   usePageTitle(heading !== undefined ? `${t("run_page.heading_prefix")}${heading}` : error ? `${t("run_page.heading_prefix")}${t("run_page.unread", { id: runId })}` : undefined);
   const workflow = run?.definition.kind === "workflow";
@@ -404,10 +445,19 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
   return (
     <Page width={workflow ? "full" : "content"} className="oaf-explain-beside">
       <header className="grid gap-2">
-        <Link href="/runs" className="inline-flex w-fit items-center gap-1 text-sm text-fg-muted underline-offset-4 hover:text-fg hover:underline">
-          <ArrowLeft aria-hidden className="size-4" />
-          {t("run_page.back")}
-        </Link>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+          <Link href="/runs" className="inline-flex w-fit items-center gap-1 text-fg-muted underline-offset-4 hover:text-fg hover:underline">
+            <ArrowLeft aria-hidden className="size-4" />
+            {t("run_page.back")}
+          </Link>
+          {/* Back to what ran, when the person may open it; the run's list is still one link away. */}
+          {definitionPage !== null && name && (
+            <Link href={definitionPage} data-testid="run-back-definition" className="inline-flex min-w-0 items-center gap-1 text-fg-muted underline-offset-4 hover:text-fg hover:underline">
+              <ArrowLeft aria-hidden className="size-4 shrink-0" />
+              <span className="wrap-anywhere">{name}</span>
+            </Link>
+          )}
+        </div>
         <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
           <div className="grid min-w-0 flex-1 basis-64 gap-1.5">
             <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
@@ -430,7 +480,8 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
             {run && <RunMeta run={run} name={name} />}
           </div>
           {run && (
-            <div className="flex flex-wrap items-center gap-2" data-testid="run-actions">
+            // On a phone the actions take their own row under the title, as a page header's do (page.css).
+            <div className="flex flex-wrap items-center gap-2 max-[599px]:basis-full" data-testid="run-actions">
               <HeaderActions run={run} tryAgain={tryAgain} />
             </div>
           )}

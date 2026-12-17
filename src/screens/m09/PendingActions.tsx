@@ -44,7 +44,8 @@ import { useAgent } from "../m06/agents";
 import { useActionSubject } from "./approvalSubject";
 import { answeredLine, usePersonName } from "./PendingActionInline";
 import { PagerControls, usePager } from "../shared/Pager";
-import { PENDING_KEY, PENDING_PAGE, PendingStatusBadge, isOwnAction, type PendingAction } from "./PendingActionShared";
+import { PENDING_KEY, PENDING_PAGE, PendingStatusBadge, heldRunLink, isOwnAction, type PendingAction } from "./PendingActionShared";
+import { mayOpen, useReadable } from "./readable";
 
 // The inbox's and the action page's own words load with them (lazy routes, oaf-ui#137).
 addCatalogue(needsYouWords);
@@ -143,6 +144,7 @@ function RequestRow({ action }: { action: PendingAction }) {
   const nameOf = usePersonName();
   const run = useHeldRun(action.run_id);
   const what = useWhatRan(run.data);
+  const link = heldRunLink(run.data, action.run_id ?? "", mayOpen(useReadable(), run.data?.definition ?? { kind: "", id: "" }));
   const subject = subjectOf(action);
   return (
     <TableRow data-pending-id={action.id}>
@@ -172,8 +174,8 @@ function RequestRow({ action }: { action: PendingAction }) {
           </p>
           {action.run_id && action.status === "open" && (
             <p className="w-0 min-w-full text-sm">
-              <Link href={`/runs/${encodeURIComponent(action.run_id)}`} className="text-accent underline underline-offset-4">
-                {t("runs.pending.open_run")}
+              <Link href={link.href} data-testid="pending-open-run" className="text-accent underline underline-offset-4">
+                {t(link.canvas ? "runs.pending.open_run_canvas" : "runs.pending.open_run")}
                 <span className="sr-only">: {what?.name ?? subject}</span>
               </Link>
             </p>

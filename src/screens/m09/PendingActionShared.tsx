@@ -9,6 +9,7 @@
  */
 import { Ban, CircleCheck, CircleMinus, ClockAlert, Hand, type LucideIcon } from "lucide-react";
 import type { Me } from "../../api/react";
+import type { Run } from "../../api/runs";
 import type { components } from "../../api/schema";
 import { Badge, type BadgeTone } from "../../ds/patterns/Badge";
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
@@ -26,6 +27,27 @@ const PERSON_KINDS = new Set<PendingAction["created_by_kind"]>(["session", "api_
 /** Whether `me` created this action themselves, which is what `pending_action.self_answer` refuses. */
 export function isOwnAction(action: PendingAction, me: Pick<Me, "user_id">): boolean {
   return PERSON_KINDS.has(action.created_by_kind) && action.created_by_subject === me.user_id;
+}
+
+/**
+ * Where a run is shown on its workflow's or agent's diagram: the page's Runs tab with the run picked
+ * (`?tab=runs&run=<id>`, canvas-design section 3). Null for a run of anything else.
+ */
+export function runOnDiagramPath(run: Pick<Run, "id" | "definition"> | undefined): string | null {
+  if (!run) return null;
+  const { kind, id } = run.definition;
+  const page = kind === "workflow" ? "workflows" : kind === "agent" ? "agents" : null;
+  if (page === null) return null;
+  return `/${page}/${encodeURIComponent(id)}?tab=runs&run=${encodeURIComponent(run.id)}`;
+}
+
+/**
+ * Where "Open its run" goes (oaf-ui#139): a workflow run opens on the canvas of its workflow, which the
+ * person may open; any other run opens the run page. `canvas` says which of the two words to show.
+ */
+export function heldRunLink(run: Run | undefined, runId: string, mayOpenIt: boolean | undefined): { href: string; canvas: boolean } {
+  const onCanvas = run?.definition.kind === "workflow" && mayOpenIt === true ? runOnDiagramPath(run) : null;
+  return onCanvas !== null ? { href: onCanvas, canvas: true } : { href: `/runs/${encodeURIComponent(runId)}`, canvas: false };
 }
 
 /** An answered state's tone and icon; an open request is the run state "Needs you" (`StatusBadge`). */
