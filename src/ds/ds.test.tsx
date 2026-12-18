@@ -15,7 +15,7 @@ import { Gallery } from "../dev/Gallery";
 import { createI18n } from "../i18n";
 import { AppShell } from "../shell/AppShell";
 import { contrastRatio, parseTokens, RUN_NODE_STATES } from "./contrast";
-import { ApiErrorMessage, Badge, EmptyState, Page, PAGE_WIDTH, StatusBadge } from "./patterns";
+import { ApiErrorMessage, Badge, EMPTY_BOX, EmptyState, NoMatch, Page, PAGE_WIDTH, StatusBadge } from "./patterns";
 
 async function renderShell(fake = new FakeApi(), children: React.ReactNode = <Gallery />) {
   const session = new SessionHolder({ baseUrl: fake.baseUrl, fetch: fake.fetch, channel: null });
@@ -207,6 +207,20 @@ describe("design system", () => {
     expect(screen.getByText("Describe what you want and I'll build it, or start a new agent yourself.")).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Ask the assistant" }));
     expect(onAsk).toHaveBeenCalledTimes(1);
+  });
+
+  test("an empty state and a no-match message are the same box (24 at the sides, 48 above and below, 16 between)", () => {
+    expect(EMPTY_BOX.split(" ")).toEqual(expect.arrayContaining(["px-inset-lg", "py-stack-2xl", "gap-stack-md"]));
+    render(
+      <>
+        <EmptyState titleKey="pages.agents.title" bodyKey="pages.agents.body" />
+        <NoMatch title="Nothing matches" body="Try another word." />
+      </>,
+    );
+    const empty = screen.getByRole("heading", { level: 2, name: "No agents yet" }).closest("section")!;
+    const noMatch = screen.getByRole("heading", { level: 2, name: "Nothing matches" }).closest("section")!;
+    expect(empty.className).toBe(EMPTY_BOX);
+    expect(noMatch.className).toBe(EMPTY_BOX);
   });
 
   test("test_theme_light_dark_system_and_stored_per_user", async () => {

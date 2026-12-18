@@ -37,7 +37,8 @@ async function visit(page: Page, query = "") {
 
 test("the providers are listed with what is known about each key", async ({ page }) => {
   await visit(page, "&providers&theme=light");
-  await expect(page.getByRole("heading", { name: "AI providers" })).toBeVisible();
+  // The section's name is in the outline for a screen reader, not drawn (the link above says it).
+  await expect(page.getByRole("heading", { level: 2, name: "AI providers" })).toHaveClass(/\bsr-only\b/);
   await expect(page.getByRole("listitem").filter({ hasText: /Anthropic prod/ })).toContainText("Key works");
   await expect(page.getByRole("listitem").filter({ hasText: /OpenAI spare/ })).toContainText("Key refused");
   const ollama = page.getByRole("listitem").filter({ hasText: /Local Ollama/ });
@@ -183,7 +184,7 @@ for (const theme of ["light", "dark"] as const) {
   test(`test_every_screen_passes_axe (connections, ${theme})`, async ({ page }) => {
     test.setTimeout(AXE_SWEEP_BUDGET_MS);
     await visit(page, `&providers&theme=${theme}`);
-    await expect(page.getByRole("heading", { name: "AI providers" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "AI providers" })).toBeAttached();
     await inTheme(page, theme);
     await settled(page);
     expect(await axe(page), `${theme} /connections`).toEqual([]);

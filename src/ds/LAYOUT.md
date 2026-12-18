@@ -82,7 +82,8 @@ section, and what belongs together is grouped in one child with a smaller step:
 **Nothing here, nothing matches.** One box for both (`EMPTY_BOX`, the mockups' `.oaf-empty`): `inset-lg` (24) at the sides,
 `stack-2xl` (48) above and below, `stack-md` (16) between its parts, a dashed edge. `EmptyState` (what goes here, with
 its offers) and `NoMatch` (a search or filter found nothing, with one way out) both wear it, and so does the empty
-canvas's card; a page never draws its own. Take an optional `icon` (decoration) above the title. On a page wider than
+canvas's card; a new page does not draw its own (a few older boxes remain: the Runs no-match and the Runs tabs'
+empty boxes, Alert rules, Upgrade check). Take an optional `icon` (decoration) above the title. On a page wider than
 reading width (`grid`, and a `list` page such as Connections) wrap it in `CardGridEmpty`, which keeps it at 760 and centred.
 
 **`PageHeader` is as tall as a control** (`min-h-control-md`: 36, 44 on phones and touch) whether or not it has an
