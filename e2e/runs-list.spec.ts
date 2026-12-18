@@ -92,6 +92,39 @@ test("runs_list_on_a_phone_folds_the_filters_into_one_menu_and_never_scrolls_sid
   expect(await axe(page), "390 /runs").toEqual([]);
 });
 
+/** Each card's time and status: their boxes, and whether the time's text fits in its own cell. */
+async function whenAndStatus(page: Page) {
+  return page.locator("#main table[aria-label='Runs'] tbody tr").evaluateAll((rows) =>
+    rows.map((row) => {
+      const when = row.querySelector<HTMLElement>("td[data-slot='when']")!;
+      const status = row.querySelector<HTMLElement>("td[data-slot='status']")!;
+      const w = when.getBoundingClientRect();
+      const s = status.getBoundingClientRect();
+      return { sameLine: Math.abs(w.top + w.height / 2 - (s.top + s.height / 2)) < 4, overlaps: w.right > s.left + 0.5 && w.bottom > s.top, fits: when.scrollWidth <= when.clientWidth };
+    }),
+  );
+}
+
+test("runs_list_on_a_phone_card_the_time_shares_the_status_line_and_never_runs_under_it", async ({ page }) => {
+  // W17: at 390 the time and the status badge share one line; on a narrower card the status drops to its own
+  // line rather than the time running under the badge (reflow at 320, WCAG 1.4.10).
+  await page.setViewportSize({ width: 390, height: 844 });
+  await visit(page, "light");
+  const wide = await whenAndStatus(page);
+  expect(wide.length).toBeGreaterThan(0);
+  for (const card of wide) expect(card).toEqual({ sameLine: true, overlaps: false, fits: true });
+
+  // The longest time the list writes (another year's date) on the narrowest card: the status moves down, the time fits.
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.locator("#main table[aria-label='Runs'] tbody td[data-slot='when'] time").evaluateAll((times) => {
+    for (const time of times) time.textContent = "Mon, Dec 7, 2025 10:41 AM";
+  });
+  const narrow = await whenAndStatus(page);
+  expect(narrow.length).toBeGreaterThan(0);
+  for (const card of narrow) expect(card).toMatchObject({ overlaps: false, fits: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
 test("runs_list_leaves_out_runs_the_person_cannot_open", async ({ page }) => {
   // oaf-ui#142 (A8): another member's run of an agent this person may not read is not listed (no
   // "Agent run" row to open into a refusal). That no agent is read by id is the unit test's
