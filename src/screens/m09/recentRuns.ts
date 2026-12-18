@@ -27,6 +27,7 @@ import type { WorkflowGraph } from "../../ds/canvas/graph";
 import type { RunPickerItem, RunPickerLabels } from "../../ds/patterns/RunPicker";
 import type { RunNodeState } from "../../ds/patterns/StatusBadge";
 import { Placement } from "../m15/placement";
+import { isUnavailable } from "../shared/DefinitionUnavailable";
 import { nodeStates, resolveNodes, workflowRunModel, type NodeRun, type NodeView, type WorkflowRunModel } from "./workflowRun";
 
 type FrozenWorkflow = components["schemas"]["FrozenWorkflow"];
@@ -96,9 +97,10 @@ export function useRunCheck(runId: string | null, owner: { kind: "workflow" | "a
     staleTime: Infinity,
     retry: false,
     queryFn: async (): Promise<Run | null> => {
-      const { data, error, response } = await client.GET("/v1/runs/{run_id}", { params: { path: { run_id: runId! } } });
+      const { data, error } = await client.GET("/v1/runs/{run_id}", { params: { path: { run_id: runId! } } });
       if (data) return data;
-      if (response.status === 404 || response.status === 403) return null;
+      // Gone or not this person's, by its code: another refusal (two-factor enrolment needed, say) is an error that says so.
+      if (isUnavailable("run", error)) return null;
       throw error;
     },
   });

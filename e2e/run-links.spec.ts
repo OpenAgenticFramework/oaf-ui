@@ -45,7 +45,7 @@ const pathOf = (page: Page) => {
 test("a workflow run page names its workflow twice and opens it on the canvas", async ({ page }) => {
   const runId = await workflowRun(page);
   const back = page.getByTestId("run-back-definition");
-  await expect(back).toHaveText("Support intake");
+  await expect(back).toHaveAccessibleName("Back to Support intake");
   await expect(page.locator("#main").getByRole("link", { name: "Runs", exact: true })).toBeVisible();
   const href = (await back.getAttribute("href"))!;
   expect(href).toMatch(/^\/workflows\/[^/?]+$/);
@@ -66,7 +66,7 @@ test("a workflow run page names its workflow twice and opens it on the canvas", 
 test("an agent run page offers the way to the agent's diagram", async ({ page }) => {
   const runId = await agentRun(page);
   const back = page.getByTestId("run-back-definition");
-  await expect(back).toHaveText("Triage bot");
+  await expect(back).toHaveAccessibleName("Back to Triage bot");
   const href = (await back.getAttribute("href"))!;
   expect(href).toMatch(/^\/agents\/[^/?]+$/);
 

@@ -36,9 +36,11 @@ async function expectShown(page: Page, step: string) {
   const rows = marked(page);
   expect(await rows.count()).toBeGreaterThan(1);
   for (const row of await rows.all()) await expect(row).toHaveAttribute("data-step", step);
-  await expect(rows.first()).toHaveAttribute("aria-current", "true");
-  // The step's failure row is on screen and has focus; the traceback it logged stays on the timeline.
+  // The step's failure row is on screen and has focus, and is the one current row; the traceback it logged
+  // stays on the timeline.
   const failed = page.locator("[data-step][data-highlighted]", { hasText: "A step failed" }).last();
+  await expect(failed).toHaveAttribute("aria-current", "true");
+  await expect(page.locator("[data-step][aria-current='true']")).toHaveCount(1);
   await expect(failed).toBeInViewport();
   await expect(failed).toBeFocused();
   await expect(page.getByRole("list", { name: "Full timeline" })).toContainText("KeyError: 'city'");

@@ -9,7 +9,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
-import { FakeApi } from "../../api/fake";
+import { errorResponse, FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import AgentProfile from "../m06/AgentProfile";
 import "../m06/agentPageTest";
@@ -140,3 +140,19 @@ test("a_name_that_cannot_be_read_falls_back_to_the_id", async () => {
   await renderSignedIn(fake, () => <PendingActionPage actionId="pact_b" />);
   await waitFor(() => expect(screen.getByTestId("pending-creator")).toHaveTextContent("usr_2"));
 });
+
+for (const [status, code] of [
+  [404, "pending_action.not_found"],
+  [403, "auth.forbidden"],
+] as const) {
+  test(`a_request_the_card_cannot_open_(${code})_says_so_in_the_same_words_either_way`, async () => {
+    const fake = new FakeApi();
+    const { runId, actionId } = fake.plantWaitingRun({ action: { subject: "Send the weekly report" } });
+    fake.on("GET", `/v1/pending-actions/${actionId}`, () => errorResponse(status, code), Infinity);
+    await renderSignedIn(fake, () => <LiveRunCard runId={runId} pollMs={POLL} />);
+    const line = await screen.findByTestId("pending-unavailable", {}, { timeout: 5000 });
+    expect(line).toHaveTextContent("We can't find this request, or you can't open it");
+    expect(screen.getByTestId("live-run")).not.toHaveTextContent(code);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+}

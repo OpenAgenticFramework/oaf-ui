@@ -2,6 +2,7 @@
   "en": {
     "run_page": {
       "back": "Runs",
+      "back_to": "Back to",
       "heading_prefix": "Run: ",
       "quoted": "“{text}”",
       "untitled": "{name} · {source}",
@@ -60,6 +61,7 @@
   "es": {
     "run_page": {
       "back": "Ejecuciones",
+      "back_to": "Volver a",
       "heading_prefix": "Ejecución: ",
       "quoted": "«{text}»",
       "untitled": "{name} · {source}",

@@ -122,14 +122,41 @@ test("a list keeps its markers and an item's inline pieces stay on one line", as
 });
 
 test("inline text full of markers that never close is read in one pass, not one pass per marker", () => {
-  const N = 50_000;
-  const inputs = ["_a".repeat(N / 2), "[".repeat(N), "[a](".repeat(N / 4), "[a](<".repeat(N / 5), "`a``".repeat(N / 4), "~~a".repeat(N / 3), "a" + " ".repeat(N) + "b", "*_~[`".repeat(N / 5)];
-  for (const text of inputs) {
-    const started = performance.now();
-    const nodes = inline(text);
-    const took = performance.now() - started;
-    expect(nodes.length).toBeGreaterThan(0);
-    // Linear work is a few milliseconds here; the regex it replaced took minutes on the first input.
-    expect(took, JSON.stringify(text.slice(0, 12))).toBeLessThan(1000);
+  // Backtick runs of growing length (`a``a```a…), none closed by a run of its own length: the worst case
+  // for a scan that looks ahead for each run's closer.
+  const backtickRuns = (n: number) => {
+    let out = "";
+    for (let k = 1; out.length < n; k += 1) out += "`".repeat(k) + "a";
+    return out;
+  };
+  const inputs = [
+    (n: number) => "_a".repeat(n / 2),
+    (n: number) => "[".repeat(n),
+    (n: number) => "[a](".repeat(n / 4),
+    (n: number) => "[a](<".repeat(n / 5),
+    (n: number) => "`a``".repeat(n / 4),
+    (n: number) => "~~a".repeat(n / 3),
+    (n: number) => "a" + " ".repeat(n) + "b",
+    (n: number) => "*_~[`".repeat(n / 5),
+    backtickRuns,
+  ];
+  // The fastest of a few reads: a loaded runner slows a read down, never speeds it up.
+  const fastest = (text: string) => {
+    let best = Infinity;
+    for (let i = 0; i < 3; i += 1) {
+      const started = performance.now();
+      expect(inline(text).length).toBeGreaterThan(0);
+      best = Math.min(best, performance.now() - started);
+    }
+    return best;
+  };
+  const N = 12_500;
+  for (const make of inputs) {
+    const small = fastest(make(N));
+    const large = fastest(make(4 * N));
+    // Four times the text: about four times the work when it is read in one pass, sixteen when each
+    // marker rescans what follows it. Compared with each other, not with a clock, so a slow runner passes;
+    // the floor keeps a read of a millisecond or two from failing on noise.
+    expect(large, JSON.stringify(make(N).slice(0, 12))).toBeLessThan(10 * Math.max(small, 5));
   }
 });
