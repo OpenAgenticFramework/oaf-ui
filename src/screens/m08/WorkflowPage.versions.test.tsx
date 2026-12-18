@@ -292,3 +292,18 @@ test("a save of the draft that failed still says so while a version is read", as
   expect(screen.getByTestId("save-status")).toHaveAttribute("data-status", "error");
   expect(screen.queryByTestId("publish-with-tests")).toBeNull();
 });
+
+test("Back with the panel closed puts focus on the page heading, the View that opened it being out of sight", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const workflowId = twoVersions(fake);
+  window.history.pushState(null, "", `/workflows/${workflowId}?version=1`);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={workflowId} {...FAST} />);
+  await screen.findByTestId("version-header-line", {}, SLOW);
+  await user.click(screen.getByRole("button", { name: "Close panel" }));
+  await waitFor(() => expect(document.querySelector(".oaf-rpanel")).toHaveAttribute("data-state", "closed"));
+
+  await user.click(screen.getByTestId("version-header-back"));
+  await waitFor(() => expect(screen.queryByTestId("version-banner")).toBeNull());
+  await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
+});
