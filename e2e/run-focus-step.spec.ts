@@ -66,7 +66,8 @@ test.describe("at 1440", () => {
     await openAt(page, `/workflows/${long.workflowId}?run=${long.waiting}`, "start");
     await expect.poll(() => state(page, "notify"), { timeout: FIRST_PAINT_MS }).toBe("waiting_for_person");
     await expect.poll(() => stepsInView(page)).toContain("notify");
-    expect(await zoom(page)).toBeGreaterThanOrEqual(0.9);
+    // The view may still be moving to the step: wait for it to reach the reading size.
+    await expect.poll(() => zoom(page)).toBeGreaterThanOrEqual(0.9);
     expect(await zoom(page)).toBeLessThanOrEqual(1);
   });
 
