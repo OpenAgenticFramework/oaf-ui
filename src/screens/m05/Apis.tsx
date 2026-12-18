@@ -32,9 +32,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../ds/components/tabs";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
+import { CardGridEmpty } from "../../ds/patterns/CardGrid";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { useT } from "../../i18n";
 import { ConnectionList, ConnectionRow, RowWhen, hostOf } from "../connections/ConnectionList";
+import { SectionHead } from "../connections/SectionHead";
 import { PAGE, readAll, useConnections } from "./data";
 
 type Schemas = components["schemas"];
@@ -68,16 +70,15 @@ export default function Apis() {
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 className="mr-auto text-base font-semibold text-fg">{t("apis.imported_title")}</h2>
-        {/* One primary: the section's Add, in the empty state while there is nothing to list. */}
-        {imports.length > 0 && add}
-      </div>
+      {/* One primary: the section's Add, in the empty state while there is nothing to list. */}
+      <SectionHead title={t("apis.imported_title")} action={imports.length > 0 ? add : null} />
       <p role="status" className="text-sm text-fg-muted empty:hidden">
         {notice}
       </p>
       {imports.length === 0 ? (
-        <EmptyState titleKey="apis.empty_title" bodyKey="apis.empty_body" offerAssistant action={add} />
+        <CardGridEmpty>
+          <EmptyState titleKey="apis.empty_title" bodyKey="apis.empty_body" offerAssistant action={add} />
+        </CardGridEmpty>
       ) : (
         <ConnectionList label={t("apis.imported_title")}>
           {imports.map((i) => (

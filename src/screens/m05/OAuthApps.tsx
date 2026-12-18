@@ -25,9 +25,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "../../ds/components/menu";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
+import { CardGridEmpty } from "../../ds/patterns/CardGrid";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { useT } from "../../i18n";
 import { ConfirmRemove, ConnectionList, ConnectionRow, RowWhen } from "../connections/ConnectionList";
+import { SectionHead } from "../connections/SectionHead";
 import { OAUTH_APPS_KEY, PAGE, readAll, type OAuthApp } from "./data";
 
 const PROVIDERS = ["google", "github"] as const;
@@ -63,17 +65,15 @@ export default function OAuthApps() {
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 className="mr-auto text-base font-semibold text-fg">{t("connections.section.oauth_apps")}</h2>
-        {/* One primary: the section's Add, in the empty state while there is nothing to list. */}
-        {apps.length > 0 && add}
-      </div>
-      <p className="text-sm text-fg-muted">{t("connections.oauth_apps.body")}</p>
+      {/* One primary: the section's Add, in the empty state while there is nothing to list. */}
+      <SectionHead title={t("connections.section.oauth_apps")} intro={t("connections.oauth_apps.body")} action={apps.length > 0 ? add : null} />
       <p role="status" className="text-sm text-fg-muted empty:hidden">
         {notice}
       </p>
       {apps.length === 0 ? (
-        <EmptyState titleKey="connections.oauth_apps.empty_title" bodyKey="connections.oauth_apps.empty_body" action={add} />
+        <CardGridEmpty>
+          <EmptyState titleKey="connections.oauth_apps.empty_title" bodyKey="connections.oauth_apps.empty_body" action={add} />
+        </CardGridEmpty>
       ) : (
         <ConnectionList label={t("connections.section.oauth_apps")}>
           {apps.map((app) => (

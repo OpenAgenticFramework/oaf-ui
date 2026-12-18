@@ -25,11 +25,13 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../ds/
 import { Field } from "../../ds/components/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { Badge } from "../../ds/patterns/Badge";
+import { CardGridEmpty } from "../../ds/patterns/CardGrid";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { ConnectionList, ConnectionRow, RowWhen } from "../connections/ConnectionList";
 import { ConnectionsFrame, type ConnectionsSection } from "../connections/ConnectionsFrame";
+import { SectionHead } from "../connections/SectionHead";
 import Providers from "../connections/Providers";
 import { ConnectionSetup } from "./ConnectionSetup";
 import { CONNECTION_MANAGE, ConnectionStatus, useMayManage } from "./parts";
@@ -119,17 +121,19 @@ function Services() {
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 className="mr-auto text-base font-semibold text-fg">{t("connections.section.services")}</h2>
-        {/* One primary: the section's Add, in the empty state while there is nothing to list. */}
-        {connections.length > 0 && add}
-      </div>
-      {connections.length > 0 && <p className="text-sm text-fg-muted">{t("connections.list.services_body")}</p>}
+      {/* One primary: the section's Add, in the empty state while there is nothing to list. */}
+      <SectionHead
+        title={t("connections.section.services")}
+        intro={connections.length > 0 ? t("connections.list.services_body") : undefined}
+        action={connections.length > 0 ? add : null}
+      />
       <p role="status" className="text-sm text-fg-muted empty:hidden">
         {notice}
       </p>
       {connections.length === 0 ? (
-        <EmptyState titleKey="connections.services.empty_title" bodyKey="connections.services.empty_body" offerAssistant action={add} />
+        <CardGridEmpty>
+          <EmptyState titleKey="connections.services.empty_title" bodyKey="connections.services.empty_body" offerAssistant action={add} />
+        </CardGridEmpty>
       ) : (
         <ConnectionList label={t("connections.section.services")}>
           {connections.map((c) => {

@@ -25,11 +25,13 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } f
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "../../ds/components/menu";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge, type BadgeTone } from "../../ds/patterns/Badge";
+import { CardGridEmpty } from "../../ds/patterns/CardGrid";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { ConnectionList, ConnectionRow, RowWhen, StateReason, hostOf } from "./ConnectionList";
 import { ConnectionsFrame } from "./ConnectionsFrame";
+import { SectionHead } from "./SectionHead";
 import { modelsKey } from "../m06/catalogue";
 import { PROVIDERS_KEY, ProviderForm, type Provider, type SaveNotice } from "./ProviderForm";
 
@@ -121,19 +123,21 @@ export default function Providers() {
   return (
     <ConnectionsFrame current="providers">
       {/* The page is the navigation's "Connections"; AI providers are one section of it. */}
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 className="mr-auto text-base font-semibold text-fg">{t("connections.providers.title")}</h2>
-        {/* One primary: the section's Add, here while there is a list and in the empty state when not. */}
-        {providers.length > 0 && add}
-      </div>
-      {providers.length > 0 && (
-        <p className="text-sm text-fg-muted">
-          {t("connections.list.providers_body")}{" "}
-          <Link href="/settings/models" className="text-accent underline underline-offset-4">
-            {t("connections.list.models_link")}
-          </Link>
-        </p>
-      )}
+      {/* One primary: the section's Add, here while there is a list and in the empty state when not. */}
+      <SectionHead
+        title={t("connections.providers.title")}
+        intro={
+          providers.length > 0 ? (
+            <>
+              {t("connections.list.providers_body")}{" "}
+              <Link href="/settings/models" className="text-accent underline underline-offset-4">
+                {t("connections.list.models_link")}
+              </Link>
+            </>
+          ) : undefined
+        }
+        action={providers.length > 0 ? add : null}
+      />
       {/* Announced where it happened, and it stays on screen: a notice that fades is a notice the
           person who looked away never had. */}
       <p role="status" className="text-sm text-fg-muted empty:hidden">
@@ -142,7 +146,9 @@ export default function Providers() {
       {error && <ApiErrorMessage error={error} />}
 
       {providers.length === 0 ? (
-        <EmptyState titleKey="connections.providers.empty_title" bodyKey="connections.providers.body" offerAssistant action={add} />
+        <CardGridEmpty>
+          <EmptyState titleKey="connections.providers.empty_title" bodyKey="connections.providers.body" offerAssistant action={add} />
+        </CardGridEmpty>
       ) : (
         <ConnectionList label={t("connections.providers.title")}>
           {providers.map((provider) => (

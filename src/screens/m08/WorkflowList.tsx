@@ -35,7 +35,7 @@ import { Input } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { CardGrid, CardGridEmpty, CardGridLoading, LinkCard } from "../../ds/patterns/CardGrid";
-import { EmptyState } from "../../ds/patterns/EmptyState";
+import { EmptyState, NoMatch } from "../../ds/patterns/EmptyState";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
@@ -159,10 +159,7 @@ export default function WorkflowList({ openNew = false }: { openNew?: boolean })
         {workflows.isError && <ApiErrorMessage error={asErrorBody(workflows.error)} />}
         {items && items.length === 0 ? (
           <CardGridEmpty>
-            <div className="grid gap-1 rounded-lg border border-dashed border-border-strong bg-surface p-6 text-center">
-              <h2 className="text-base font-semibold text-fg">{t("workflows.list.no_match_title")}</h2>
-              <p className="text-sm text-fg-muted">{t("workflows.list.no_match_body")}</p>
-            </div>
+            <NoMatch title={t("workflows.list.no_match_title")} body={t("workflows.list.no_match_body")} />
           </CardGridEmpty>
         ) : (
           items && (

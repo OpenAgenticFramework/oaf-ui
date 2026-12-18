@@ -76,8 +76,15 @@ section, and what belongs together is grouped in one child with a smaller step:
 |---|---|---|
 | The page's head: back link, `PageHeader`, meta or intro line | `stack-xs` (4) | Run, template form, My notifications |
 | Section links (tabs) and the section they open | `stack-md` (16) | Connections (not in the head: on a phone the head keeps room beside the menu button) |
-| A search or filter and the list it narrows | `stack-md` (16) | Agents, Workflows, Export |
+| A search or filter and the list it narrows | `stack-md` (16) | Agents, Workflows, Export, Runs, Needs you |
 | A list of link cards | `stack-md` (16) | Your account |
+
+**Nothing here, nothing matches.** One box for both (`EMPTY_BOX`, the mockups' `.oaf-empty`): `inset-lg` (24) at the sides,
+`stack-2xl` (48) above and below, `stack-md` (16) between its parts, a dashed edge. `EmptyState` (what goes here, with
+its offers) and `NoMatch` (a search or filter found nothing, with one way out) both wear it, and so does the empty
+canvas's card; a new page does not draw its own (a few older boxes remain: the Runs no-match and the Runs tabs'
+empty boxes, Alert rules, Upgrade check). Take an optional `icon` (decoration) above the title. On a page wider than
+reading width (`grid`, and a `list` page such as Connections) wrap it in `CardGridEmpty`, which keeps it at 760 and centred.
 
 **`PageHeader` is as tall as a control** (`min-h-control-md`: 36, 44 on phones and touch) whether or not it has an
 `action`, so what comes after it sits at the same height on every section of a frame. Don't wrap it to reserve
@@ -129,7 +136,7 @@ Agents, workflows and templates use it.
   to say, rather than an empty line.
 - **Loading:** `CardGridLoading` draws quiet blocks (out of the accessibility tree) under one `status` with its
   words, only before the first page arrives; paging keeps the page on screen (`keepPreviousData`).
-- **Empty:** the page's `EmptyState` or no-match message inside `CardGridEmpty`: reading width (`max-w-content`, 760)
+- **Empty:** the page's `EmptyState` or `NoMatch` inside `CardGridEmpty`: reading width (`max-w-content`, 760)
   and centred, since the page has no cap. The grid is not drawn empty.
 
 Not for a matrix compared across columns, rows with inline actions (connections, people), or a time-ordered log
@@ -163,6 +170,11 @@ under it (each item draws it, the last stretches to the row's end), so a wrapped
 sections (Settings' eight, Server's nine) may exceed it. A section a person may not use
 is left out, never disabled. Each link is a `control-md` target. Not for in-page views without an address (Radix
 `Tabs`, the right panel's tabs) nor for a choice among two or three (`Segmented`).
+
+**The open section does not repeat its link's name as a visible heading.** The link already says it, in the row
+above; the same words as an `h2` were a line that told nobody anything new (Connections). Keep the heading in the
+page's outline for assistive technology (`sr-only` `h2`: h1 the page, h2 the section) and draw only what the section
+adds: its one-line intro and its one primary action (Connections' `SectionHead`).
 
 **`overflow="scroll"`** keeps them on one row that scrolls sideways (the rule under the whole row; the open link is
 scrolled into view when the section opens, and Tab scrolls each link into view). **`layout="side"`** makes them a

@@ -31,11 +31,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { Disclosure } from "../../ds/patterns/Disclosure";
+import { CardGridEmpty } from "../../ds/patterns/CardGrid";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import mcpWords from "../../i18n/lazy/mcpServers.json";
 import { ConfirmRemove, ConnectionList, ConnectionRow, RowWhen, hostOf } from "../connections/ConnectionList";
+import { SectionHead } from "../connections/SectionHead";
 import { CONNECTIONS_KEY, MCP_KEY, MCP_TOOLS_KEY, PAGE, readAll, useConnections, type McpServer } from "./data";
 
 // Its words load with this (lazily loaded) section, not with the first load (OpenAgenticFramework#598).
@@ -91,17 +93,16 @@ export default function McpServers() {
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 className="mr-auto text-base font-semibold text-fg">{t("connections.section.mcp")}</h2>
-        {/* One primary: the section's Add, in the empty state while there is nothing to list. */}
-        {servers.length > 0 && add}
-      </div>
+      {/* One primary: the section's Add, in the empty state while there is nothing to list. */}
+      <SectionHead title={t("connections.section.mcp")} action={servers.length > 0 ? add : null} />
       <p role="status" className="text-sm text-fg-muted empty:hidden">
         {notice}
       </p>
       {error && <ApiErrorMessage error={error} />}
       {servers.length === 0 ? (
-        <EmptyState titleKey="connections.mcp.empty_title" bodyKey="connections.mcp.empty_body" offerAssistant action={add} />
+        <CardGridEmpty>
+          <EmptyState titleKey="connections.mcp.empty_title" bodyKey="connections.mcp.empty_body" offerAssistant action={add} />
+        </CardGridEmpty>
       ) : (
         <ConnectionList label={t("connections.section.mcp")}>
           {servers.map((s) => (

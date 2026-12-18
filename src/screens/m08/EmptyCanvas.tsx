@@ -13,6 +13,8 @@
 import { Plus } from "lucide-react";
 import { useId } from "react";
 import { Button } from "../../ds/components/button";
+import { cn } from "../../ds/cn";
+import { EMPTY_BOX } from "../../ds/patterns/EmptyState";
 import { addableKinds, type NodeKind } from "../../ds/canvas/nodeKinds";
 import { NodeKindIcon } from "../../ds/canvas/nodeIcon";
 import { useT } from "../../i18n";
@@ -34,12 +36,12 @@ export function EmptyCanvas({ kinds, onAdd }: { kinds: readonly NodeKind[]; onAd
     <div className="pointer-events-none absolute inset-0 grid place-items-center p-4" data-testid="empty-canvas">
       <section
         aria-labelledby={`${id}-title`}
-        className="pointer-events-auto grid max-w-md gap-3 rounded-lg border border-dashed border-border-strong bg-surface p-5 text-center shadow-sm"
+        className={cn(EMPTY_BOX, "pointer-events-auto w-auto max-w-md shadow-sm")}
       >
-        <h2 id={`${id}-title`} className="text-base font-semibold text-fg">
+        <h2 id={`${id}-title`} className="text-title font-semibold text-fg">
           {t("workflowPage.empty.title")}
         </h2>
-        <p className="text-sm text-fg-muted">{t(onAdd ? "workflowPage.empty.body" : "workflowPage.empty.view_body")}</p>
+        <p className="text-ui text-fg-muted">{t(onAdd ? "workflowPage.empty.body" : "workflowPage.empty.view_body")}</p>
         {triggers.length > 0 && (
           <ul className="flex flex-wrap justify-center gap-2">
             {triggers.map((kind) => (
