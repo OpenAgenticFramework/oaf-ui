@@ -308,7 +308,7 @@ function ModelsForm({ defaults, any, save, onSave }: { defaults: Defaults; any: 
           ) : (
             <ol className="grid divide-y divide-border rounded-lg border border-border bg-surface" aria-label={t("settings.models.fallback_list")}>
               {fallback.map((m, i) => (
-                <li key={encode(m)} className="flex min-h-control-md items-center gap-1 py-1 ps-inset-md pe-inline-xs text-sm text-fg">
+                <li key={encode(m)} className="flex min-h-control-md items-center gap-1 py-1.5 ps-inset-md pe-inline-xs text-sm text-fg">
                   <span className="min-w-0 flex-1 break-words">
                     {i + 1}. {label(m)}
                   </span>

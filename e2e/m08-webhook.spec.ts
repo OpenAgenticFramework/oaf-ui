@@ -127,6 +127,8 @@ test("Edit › Triggers is the one place to switch triggers: the webhook row lin
   // Every trigger at once: Pause triggers in ⋯, which keeps it published.
   await page.getByTestId("workflow-menu").click();
   await expect(page.getByRole("menuitem", { name: /Pause triggers/ })).toContainText("Stays published");
+  // A two-line menu item keeps its height: 20 + 16 px of text and 6 px above and below.
+  expect((await page.getByRole("menuitem", { name: /Pause triggers/ }).boundingBox())?.height).toBe(48);
   await page.getByRole("menuitem", { name: /Pause triggers/ }).click();
   await expect(page.getByTestId("paused-badge")).toHaveText("Paused");
   await expect(page.getByTestId("workflow-status")).toHaveText("Published v1");
