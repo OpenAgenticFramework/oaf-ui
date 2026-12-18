@@ -115,7 +115,7 @@ export function ExpressionBox({
     }
   };
   const listId = `${id}-completions`;
-  const box = "m-0 min-h-16 w-full whitespace-pre-wrap break-words rounded-md px-2 py-1.5 font-mono text-sm leading-6";
+  const box = "m-0 min-h-16 w-full whitespace-pre-wrap break-words rounded-md px-2 py-2 font-mono text-sm leading-6";
 
   return (
     <div className="grid gap-1">

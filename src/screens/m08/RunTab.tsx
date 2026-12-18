@@ -450,7 +450,7 @@ export function RunTab(props: RunTabProps) {
                   </Field>
                 ) : (
                   node && (
-                    <p className="flex items-center gap-1.5 text-sm text-fg-muted">
+                    <p className="flex items-center gap-inline-sm text-sm text-fg-muted">
                       <NodeKindIcon kind={kindOf(index, node)} className="size-4" />
                       {t("workflowCanvas.run.starts_as", { name: `${kindName(node)} · ${node.id}` })}
                     </p>

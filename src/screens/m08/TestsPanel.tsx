@@ -580,14 +580,14 @@ export function PublishWithTests({
       )}
       {error && <WorkflowRefusal error={error} />}
       {gate && testing && (
-        <p role="status" data-testid="publish-test-gate" data-testing="" className="inline-flex items-center gap-1.5 text-sm font-medium text-fg">
+        <p role="status" data-testid="publish-test-gate" data-testing="" className="inline-flex items-center gap-inline-sm text-sm font-medium text-fg">
           <LoaderCircle aria-hidden className="size-4 text-fg-muted motion-safe:animate-spin" />
           {t("workflows.tests.gate_testing")}
         </p>
       )}
       {gate && !testing && (
         <div role="status" data-testid="publish-test-gate" className="grid gap-1 text-sm text-fg">
-          <p className="inline-flex items-center gap-1.5 font-medium">
+          <p className="inline-flex items-center gap-inline-sm font-medium">
             <XCircle aria-hidden className="size-4 text-danger" />
             {gate.reason === "last_test_failed" ? t("workflows.tests.gate_failed") : t("workflows.tests.gate_none")}
           </p>
@@ -631,7 +631,7 @@ export function PublishWithTests({
         </Button>
       )}
       {blocked && (
-        <p id={reasonId} className="inline-flex max-w-prose items-start gap-1.5 text-sm text-fg-muted" data-testid="publish-blocked">
+        <p id={reasonId} className="inline-flex max-w-prose items-start gap-inline-sm text-sm text-fg-muted" data-testid="publish-blocked">
           <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" />
           <span>{t("workflowPage.publish.blocked_count", { count: problems.length, first: problemText(t, (k) => i18n.exists(k), problems[0]) })}</span>
         </p>

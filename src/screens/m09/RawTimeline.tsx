@@ -30,7 +30,7 @@ export function RawTimeline({ run, events, error, reveal }: { run: Run | undefin
     // "waiting for the first events" would be a claim that something is still coming.
     return <p className="text-sm text-fg-muted empty:hidden">{error ? "" : t("runs.run.waiting_for_events")}</p>;
   return (
-    <ol aria-label={t("run_page.details.timeline")} className="grid gap-1.5">
+    <ol aria-label={t("run_page.details.timeline")} className="grid gap-stack-sm">
       {events.map((event) => {
         const key = eventKey(event.type);
         const detail = eventDetail(event);

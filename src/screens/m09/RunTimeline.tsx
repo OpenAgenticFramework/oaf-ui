@@ -34,7 +34,7 @@ export function RunTimeline({ events, model, onOpenNode, reveal }: { events: rea
       {events.length === 0 ? (
         <p className="text-sm text-fg-muted">{t("runs.run.waiting_for_events")}</p>
       ) : (
-        <ol aria-label={t("run_page.details.timeline")} data-testid="workflow-timeline" className="grid gap-1.5">
+        <ol aria-label={t("run_page.details.timeline")} data-testid="workflow-timeline" className="grid gap-stack-sm">
           {events.map((event) => {
             const key = eventKey(event.type);
             const node = nodeOf(event, model);

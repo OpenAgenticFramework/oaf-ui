@@ -129,7 +129,7 @@ export function WorkflowTriggers({
             const webhook = live && item.slug === "trigger.webhook" && inGraph;
             return (
               <li key={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm" data-testid={`workflow-trigger-${item.id}`}>
-                <span className="grid min-w-0 flex-1 gap-0.5">
+                <span className="grid min-w-0 flex-1 gap-stack-xs">
                   {onOpenStep && inGraph ? (
                     <button
                       type="button"
