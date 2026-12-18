@@ -70,7 +70,7 @@ export function AllowedHosts({ hosts, editable, onChange }: { hosts: string[]; e
         </ul>
       )}
       {stored !== null && (
-        <p role="status" className="inline-flex items-start gap-1.5 text-sm text-fg">
+        <p role="status" className="inline-flex items-start gap-inline-sm text-sm text-fg">
           <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" />
           {t(stored.reason === "twice" ? "agents.profile.allowed_hosts_stored_twice" : "agents.profile.allowed_hosts_stored_invalid", { host: stored.host })}
         </p>

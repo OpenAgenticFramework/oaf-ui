@@ -71,7 +71,7 @@ export function ToolPicker(props: { tools: ToolChoice[]; editable: boolean; tech
         </ul>
       )}
       {props.editable && (
-        <div className="grid gap-1.5 sm:max-w-sm">
+        <div className="grid gap-stack-sm sm:max-w-sm">
           <label htmlFor={`${id}-add`} className="text-sm font-medium">
             {t("agents.profile.add_tool")}
           </label>

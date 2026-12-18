@@ -116,7 +116,7 @@ export function ThreadsPanel({
                 <TableRow key={thread.id} data-testid="thread-row">
                   <TableCell slot="title" className="max-w-56 break-all font-mono text-xs">{thread.thread_key}</TableCell>
                   <TableCell label={t("agents.threads.owner")}>
-                    <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-flex items-center gap-inline-sm">
                       <Icon aria-hidden className="size-4 text-fg-muted" />
                       {who.text}
                     </span>

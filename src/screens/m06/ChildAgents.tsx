@@ -82,7 +82,7 @@ export function ChildAgents({
         </ul>
       )}
       {editable && !frozen && (
-        <div className="grid gap-1.5 sm:max-w-sm">
+        <div className="grid gap-stack-sm sm:max-w-sm">
           <label htmlFor={`${id}-add`} className="text-sm font-medium">
             {t("agents.profile.child_add")}
           </label>

@@ -25,7 +25,7 @@ export function WaitingForYou({ actions }: { actions: readonly PendingAction[] }
   return (
     <div role="status" data-testid="waiting-for-you" className="grid gap-1 text-sm text-fg">
       {actions.map((action) => (
-        <p key={action.id} className="flex flex-wrap items-baseline gap-x-1.5">
+        <p key={action.id} className="flex flex-wrap items-baseline gap-x-inline-sm">
           <Hourglass aria-hidden className="size-3.5 self-center" />
           <span>{t("waiting_for_you.line")}</span>
           <CardLink action={action} />

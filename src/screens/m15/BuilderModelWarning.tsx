@@ -12,14 +12,14 @@ import { isLikelySmallModel, isRecommendedBuilderModel, RECOMMENDED_BUILDER_MODE
 export function RecommendedLabel({ model }: { model: string }) {
   const t = useT();
   if (!isRecommendedBuilderModel(model)) return null;
-  return <span className="ml-2 rounded bg-surface-muted px-1.5 py-0.5 text-xs text-fg-muted">{t("assistant.model_picker.recommended")}</span>;
+  return <span className="ml-2 rounded bg-surface-muted px-inline-sm py-0.5 text-xs text-fg-muted">{t("assistant.model_picker.recommended")}</span>;
 }
 
 export function BuilderModelWarning({ model }: { model: string | null | undefined }) {
   const t = useT();
   if (!model || !isLikelySmallModel(model)) return null;
   return (
-    <p role="note" className="inline-flex items-start gap-1.5 text-sm text-fg">
+    <p role="note" className="inline-flex items-start gap-inline-sm text-sm text-fg">
       <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" />
       {t("assistant.model_picker.small_warning", { model: RECOMMENDED_BUILDER_MODELS[0] })}
     </p>

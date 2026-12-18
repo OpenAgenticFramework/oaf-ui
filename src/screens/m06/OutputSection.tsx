@@ -95,7 +95,7 @@ export function InputSection({ agent, values, setValues, editable }: Props) {
               disabled={!editable}
               onChange={() => choose(choice)}
             />
-            <span className="grid gap-0.5">
+            <span className="grid gap-stack-xs">
               <span className="font-medium">{t(`agents.input.${choice}`)}</span>
               <span className="text-fg-muted">{t(`agents.input.${choice}_hint`)}</span>
             </span>
@@ -150,7 +150,7 @@ export function OutputSection({ agent, values, setValues, editable }: Props) {
               disabled={!editable}
               onChange={() => choose(choice)}
             />
-            <span className="grid gap-0.5">
+            <span className="grid gap-stack-xs">
               <span className="font-medium">{t(`agents.output.${choice}`)}</span>
               <span className="text-fg-muted">{t(`agents.output.${choice}_hint`)}</span>
             </span>
@@ -201,7 +201,7 @@ function ModelCheck({ model }: { model: DraftValues["model"] }) {
   const capabilities = info?.capabilities;
   if (!info || !capabilities || capabilities.tools || capabilities.structured_output_native) return null;
   return (
-    <p role="status" data-testid="output-model-warning" className="inline-flex items-start gap-1.5 rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-fg">
+    <p role="status" data-testid="output-model-warning" className="inline-flex items-start gap-inline-sm rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-fg">
       <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" />
       {t("agents.output.model_lacks_capability", { model: info.model_name })}
     </p>

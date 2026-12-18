@@ -83,7 +83,7 @@ export function SaveIndicator({
       role="status"
       data-testid="save-state"
       data-state={status.kind}
-      className={cn("inline-flex items-center gap-1.5 text-sm", look.tone)}
+      className={cn("inline-flex items-center gap-inline-sm text-sm", look.tone)}
     >
       {!plain && (
         <Icon

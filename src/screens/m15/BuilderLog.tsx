@@ -232,7 +232,7 @@ export function BuilderLog({
         {lines.length === 0 ? (
           <p className="text-sm text-fg-muted">{t("assistant.workflow_builder.log_empty")}</p>
         ) : (
-          <ol className="grid gap-1.5" aria-label={t("assistant.workflow_builder.log_title")}>
+          <ol className="grid gap-stack-sm" aria-label={t("assistant.workflow_builder.log_title")}>
             {groupLines(lines).map((group) => {
               const label = lineLabel(group.tool, t);
               const calls = group.lines.map(callOf);
