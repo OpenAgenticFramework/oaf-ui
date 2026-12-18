@@ -197,6 +197,35 @@ describe("session holder", () => {
     }
   });
 
+  test("a pending enrolment is let go at ten minutes even when nobody asks for it", async () => {
+    const fake = new FakeApi();
+    const name = `oaf-session-test-${Math.random()}`;
+    const started = newSession(fake);
+    const received = newSession(fake, { channel: new BroadcastChannel(name) });
+    await started.resume();
+    await received.resume();
+    const raw = new BroadcastChannel(name);
+    // Only the timers are faked: the clock stays real, so the check made on asking never sees ten
+    // minutes pass and only the release scheduled at the start can let the secret go.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await started.startEnrolment("usr_1", () => Promise.resolve({ enrollment_id: "enr_1", otpauth_uri: "otpauth://totp/x" }));
+      // Passed on nine minutes after its start: one minute is left of its life, not ten.
+      raw.postMessage({ type: "enrolment_started", user: "usr_1", enrolment: { enrollment_id: "enr_2", otpauth_uri: "otpauth://totp/x" }, at: Date.now() - 9 * 60_000 });
+      await vi.waitFor(() => expect(received.pendingEnrolment("usr_1")?.enrollment_id).toBe("enr_2"), { interval: 5 });
+      vi.advanceTimersByTime(60_000);
+      expect(received.pendingEnrolment("usr_1")).toBeNull();
+      expect(started.pendingEnrolment("usr_1")?.enrollment_id).toBe("enr_1");
+      vi.advanceTimersByTime(9 * 60_000);
+      expect(started.pendingEnrolment("usr_1")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+      started.dispose();
+      received.dispose();
+      raw.close();
+    }
+  });
+
   test("a tab never keeps an enrolment that arrives already expired", async () => {
     const fake = new FakeApi();
     const name = `oaf-session-test-${Math.random()}`;

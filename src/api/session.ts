@@ -172,6 +172,8 @@ export class SessionHolder {
   #standing = 0;
   /** The enrolment this browser has on screen, and whose it is; see `startEnrolment`. */
   #enrolment: { user: string; value: PendingEnrolment; at: number } | null = null;
+  /** Lets `#enrolment` go when it reaches `ENROLMENT_KEPT_MS`, whether or not anybody asks for it. */
+  #enrolmentExpiry: ReturnType<typeof setTimeout> | null = null;
   #prompter: StepUpPrompter | null = null;
   readonly #fetch: typeof fetch;
   readonly #locks: LockManagerLike | null;
@@ -251,7 +253,7 @@ export class SessionHolder {
       // Signed out or enrolled while it was on its way: it is nobody's to hand out.
       if (standing === this.#standing) {
         const at = Date.now();
-        this.#enrolment = { user, value, at };
+        this.#holdEnrolment({ user, value, at });
         // Told to all, not only to whoever asks: a tab too busy to answer in time still shows the
         // secret this one just replaced.
         this.#channel?.postMessage({ type: "enrolment_started", user, enrolment: value, at } satisfies ChannelMessage);
@@ -272,13 +274,13 @@ export class SessionHolder {
    * being answered with it.
    */
   enrolmentDropped(user: string): void {
-    if (this.#enrolment?.user === user) this.#enrolment = null;
+    if (this.#enrolment?.user === user) this.#releaseEnrolment();
     this.#channel?.postMessage({ type: "enrolment_dropped", user } satisfies ChannelMessage);
   }
 
   /** The code was confirmed: the secret is spent, here and in the other tabs. */
   enrolmentConfirmed(): void {
-    this.#enrolment = null;
+    this.#releaseEnrolment();
     this.#channel?.postMessage({ type: "enrolled" } satisfies ChannelMessage);
   }
 
@@ -291,10 +293,27 @@ export class SessionHolder {
   #keptEnrolment(user: string): PendingEnrolment | null {
     const held = this.#enrolment;
     if (held && Date.now() - held.at >= ENROLMENT_KEPT_MS) {
-      this.#enrolment = null;
+      this.#releaseEnrolment();
       return null;
     }
     return held && held.user === user ? held.value : null;
+  }
+
+  /**
+   * Keeps `held` and sets it to be let go at `ENROLMENT_KEPT_MS` from its start. The check in
+   * `#keptEnrolment` only runs when somebody asks; without the timer an idle tab would keep the
+   * secret in memory for as long as it stays open.
+   */
+  #holdEnrolment(held: { user: string; value: PendingEnrolment; at: number }): void {
+    this.#releaseEnrolment();
+    this.#enrolment = held;
+    this.#enrolmentExpiry = setTimeout(() => this.#releaseEnrolment(), Math.max(0, held.at + ENROLMENT_KEPT_MS - Date.now()));
+  }
+
+  #releaseEnrolment(): void {
+    this.#enrolment = null;
+    if (this.#enrolmentExpiry !== null) clearTimeout(this.#enrolmentExpiry);
+    this.#enrolmentExpiry = null;
   }
 
   async #askForEnrolment(user: string): Promise<PendingEnrolment | null> {
@@ -332,6 +351,7 @@ export class SessionHolder {
   }
 
   dispose(): void {
+    this.#releaseEnrolment();
     this.#channel?.removeEventListener("message", this.#onMessage);
     this.#channel?.close();
     this.#listeners.clear();
@@ -451,7 +471,7 @@ export class SessionHolder {
     // The refusal belonged to the session that is ending. Keeping it would meet the next person to
     // sign in on this page with an enrolment screen their own session never asked for.
     this.#enrolmentRequired = false;
-    this.#enrolment = null;
+    this.#releaseEnrolment();
     this.#standing += 1;
     this.#setHint(false);
     if (broadcast) this.#channel?.postMessage({ type: "signed_out" } satisfies ChannelMessage);
@@ -478,12 +498,12 @@ export class SessionHolder {
       const now = Date.now();
       const at = typeof msg.at === "number" && msg.at <= now ? msg.at : now;
       if (now - at >= ENROLMENT_KEPT_MS) return;
-      this.#enrolment = { user: msg.user, value: msg.enrolment, at };
+      this.#holdEnrolment({ user: msg.user, value: msg.enrolment, at });
       if (msg.type === "enrolment_started") this.#emit({ type: "enrolment_replaced" });
     } else if (msg?.type === "enrolment_dropped") {
-      if (this.#enrolment?.user === msg.user) this.#enrolment = null;
+      if (this.#enrolment?.user === msg.user) this.#releaseEnrolment();
     } else if (msg?.type === "enrolled") {
-      this.#enrolment = null;
+      this.#releaseEnrolment();
       if (this.#state === "signed_out") return;
       this.#standing += 1;
       const wasRequired = this.#enrolmentRequired;
