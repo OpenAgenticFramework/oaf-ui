@@ -30,7 +30,7 @@ export default function Home() {
       <PageHeader title={t("nav.home")} />
       {mayRead && <ActWithoutAskingBanner />}
       {mayRead ? (
-        <section aria-label={t("assistant.label")} className="grid min-h-[60vh] content-center">
+        <section aria-label={t("assistant.label")} className="grid">
           <ReadErrorBoundary>
             <Suspense fallback={<p className="text-sm text-fg-muted">{t("assistant.loading")}</p>}>
               <AssistantPlace />

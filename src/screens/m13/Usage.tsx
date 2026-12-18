@@ -153,7 +153,7 @@ function SoftLimitBanner({ limit, mayReadAlerts, clock }: { limit: SpendLimit; m
     <div
       role="status"
       data-testid={`soft-limit-banner-${limit.period}`}
-      className="flex items-start gap-3 rounded-md border border-status-running bg-status-running-bg px-4 py-3 text-sm text-status-running-fg"
+      className="flex items-start gap-inline-md rounded-lg border border-status-running bg-status-running-bg p-inset-md text-sm text-status-running-fg"
     >
       <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
       <div className="grid gap-1">

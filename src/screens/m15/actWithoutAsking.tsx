@@ -116,7 +116,7 @@ function Banner({ settings }: { settings: AssistantSettings }) {
     <div
       role="status"
       data-testid="yolo-banner"
-      className="grid gap-2 rounded-md border border-status-waiting_for_person bg-status-waiting_for_person-bg px-4 py-3 text-sm text-status-waiting_for_person-fg"
+      className="grid gap-stack-sm rounded-lg border border-status-waiting_for_person bg-status-waiting_for_person-bg p-inset-md text-sm text-status-waiting_for_person-fg"
     >
       <div className="flex flex-wrap items-center gap-3">
         <ShieldAlert aria-hidden className="size-4 shrink-0" />

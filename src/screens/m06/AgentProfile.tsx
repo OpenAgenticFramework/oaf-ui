@@ -471,7 +471,7 @@ export default function AgentProfile({
       </Page>
     );
   }
-  if (!agent || !base || !values) return <p className="text-fg-muted">{t("shell.loading")}</p>;
+  if (!agent || !base || !values) return <p className="p-inset-lg text-fg-muted">{t("shell.loading")}</p>;
 
   /** The first change on the agent page takes the lock (section 3.4): nobody chooses Edit first. */
   const takeLock = async (): Promise<boolean> => {
@@ -581,7 +581,7 @@ export default function AgentProfile({
     </div>
   );
   const discardedNotice = discarded && (
-    <p role="alert" className="rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-fg">
+    <p role="alert" className="rounded-lg border border-border-strong bg-surface p-inset-md text-sm text-fg">
       {t("agents.profile.changes_discarded")}
     </p>
   );
@@ -591,7 +591,7 @@ export default function AgentProfile({
         <div className="grid gap-2" data-testid="agent-lock">
           {lock.state.free ? (
             // Information only: Edit is in the action row (#597).
-            <p role="status" className="rounded-md border border-border bg-surface px-4 py-3 text-sm">
+            <p role="status" className="rounded-lg border border-border bg-surface p-inset-md text-sm">
               {t(
                 published
                   ? "agents.profile.viewing_published"

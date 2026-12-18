@@ -68,10 +68,11 @@ export function TableHead({ className, ...props }: ComponentProps<"th">) {
 
 /**
  * Where a cell goes when its row is a card (`Table stack`): `title` (the row's name or link, first,
- * once per row), `status` (beside the title), `meta` (the default: a line of its own, after its
- * `label`), `actions` (the row's buttons, last).
+ * once per row), `status` (beside the title, or after a `when` cell), `meta` (the default: a line of its own, after its
+ * `label`), `when` (a time with no label: it shares a line with the `status` cell that follows it, after the `meta`
+ * lines; the status drops to a line of its own when both do not fit), `actions` (the row's buttons, last).
  */
-export type TableCellSlot = "title" | "status" | "meta" | "actions";
+export type TableCellSlot = "title" | "status" | "meta" | "when" | "actions";
 
 /**
  * `label` is the cell's column name, shown before it only when its row is a card (the column

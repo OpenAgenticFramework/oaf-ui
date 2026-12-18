@@ -497,7 +497,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
       </Page>
     );
   }
-  if (!workflow || !kinds.data || !graph) return <p className="p-6 text-fg-muted">{t("shell.loading")}</p>;
+  if (!workflow || !kinds.data || !graph) return <p className="p-inset-lg text-fg-muted">{t("shell.loading")}</p>;
 
   const kindList: readonly NodeKind[] = live?.kinds.length ? live.kinds : kinds.data;
   const heldByOther = lock.state.kind === "read_only" && !lock.state.free;
@@ -604,7 +604,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     <>
       {menuError && <ApiErrorMessage error={menuError} />}
       {discarded && (
-        <p role="alert" className="rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-fg">
+        <p role="alert" className="rounded-lg border border-border-strong bg-surface p-inset-md text-sm text-fg">
           {t("workflows.editor.changes_discarded")}
         </p>
       )}

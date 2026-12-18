@@ -330,7 +330,7 @@ export default function NewAgentDialog({ onClose, initialName = "", initialDescr
         {(p) => <Textarea {...p} rows={2} maxLength={20_000} placeholder={t("agents.new_agent.description_placeholder")} value={description} onChange={(e) => setDescription(e.target.value)} />}
       </Field>
       <fieldset className="grid gap-2">
-        <legend className="mb-1.5 text-sm font-medium text-fg">{t("agents.new_agent.how")}</legend>
+        <legend className="mb-stack-sm text-sm font-medium text-fg">{t("agents.new_agent.how")}</legend>
         <div className="grid gap-2 sm:grid-cols-2">
           {(["assistant", "blank", "template", "copy"] as const).map((option) => (
             <ChoiceCard
@@ -431,7 +431,7 @@ function TemplateChoice({
   }, [shown, chosen?.slug]);
   return (
     <fieldset ref={fieldsetRef} className="grid gap-2" aria-describedby={missing ? `${ids}-err` : undefined}>
-      <legend className="mb-1.5 text-sm font-medium text-fg">{t("agents.new_agent.templates")}</legend>
+      <legend className="mb-stack-sm text-sm font-medium text-fg">{t("agents.new_agent.templates")}</legend>
       {starters.isError && <ApiErrorMessage error={asErrorBody(starters.error)} />}
       {starters.isPending && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
       {agents?.length === 0 && <p className="text-sm text-fg-muted">{t("agents.new_agent.no_templates")}</p>}
@@ -485,7 +485,7 @@ function CopyChoice({
   });
   return (
     <fieldset ref={fieldsetRef} className="grid gap-2" aria-describedby={missing ? `${ids}-err` : `${ids}-note`}>
-      <legend className="mb-1.5 text-sm font-medium text-fg">{t("agents.new_agent.copy_from")}</legend>
+      <legend className="mb-stack-sm text-sm font-medium text-fg">{t("agents.new_agent.copy_from")}</legend>
       <div className="relative">
         <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-muted" />
         <Input type="search" aria-label={t("agents.new_agent.copy_search")} placeholder={t("agents.new_agent.copy_search")} className="pl-9" value={search} disabled={disabled} onChange={(e) => setSearch(e.target.value)} />

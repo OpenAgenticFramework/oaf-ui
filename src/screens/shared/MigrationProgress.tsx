@@ -28,6 +28,7 @@ import { Field } from "../../ds/components/form";
 import { Textarea } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
+import { Banner } from "../../ds/patterns/Banner";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/migrateGeneration.json";
@@ -177,8 +178,7 @@ function Progress({
       )}
       {phase === "made" && <p>{t("migrate_generation.done", { version: state.made, source: version })}</p>}
       {phase === "missing" && state.missing && (
-        <div className="grid gap-1 rounded-md border border-danger px-3 py-2">
-          <p className="font-medium text-danger">{t("migrate_generation.missing_title")}</p>
+        <Banner tone="danger" title={t("migrate_generation.missing_title")}>
           <ul className="grid list-disc gap-1 pl-5" aria-label={t("migrate_generation.missing_title")}>
             {state.missing.map((gap, n) => (
               <li key={`${gap.kind}:${gap.name}:${n}`}>
@@ -187,7 +187,7 @@ function Progress({
               </li>
             ))}
           </ul>
-        </div>
+        </Banner>
       )}
       {state.error && <ApiErrorMessage error={state.error} />}
       {outcomes.isError && <ApiErrorMessage error={asErrorBody(outcomes.error)} />}

@@ -123,8 +123,8 @@ function TemplateCard({ starter, mayUse, language, onChoose }: { starter: Starte
   // "Use" on every card: the name says which, and starts with the word that is seen.
   const named = t("starters.use_named", { name: title });
   return (
-    <article aria-labelledby={id} className="flex h-full flex-col gap-2 rounded-lg border border-border bg-surface p-4">
-      <div className="flex items-center gap-2">
+    <article aria-labelledby={id} className="flex h-full flex-col gap-stack-sm rounded-lg border border-border bg-surface p-inset-md">
+      <div className="flex items-center gap-inline-sm">
         <Icon aria-hidden className="size-icon-md shrink-0 text-fg-muted" />
         <h3 id={id} className="text-base font-semibold text-fg">
           {title}
@@ -133,7 +133,7 @@ function TemplateCard({ starter, mayUse, language, onChoose }: { starter: Starte
       <p className="text-sm text-fg-muted">{local(starter.summary, language)}</p>
       <p className="text-caption text-fg-muted">{metaOf(starter, t).join(" · ")}</p>
       {mayUse && (
-        <div className="mt-auto pt-1">
+        <div className="mt-auto pt-stack-xs">
           {starter.kind === "agent" ? (
             <Button variant="secondary" size="sm" aria-label={named} onClick={onChoose}>
               {t("starters.use")}

@@ -234,7 +234,7 @@ export default function NewWorkflowDialog({ onClose, initialWay }: NewWorkflowDi
       }
     >
       <fieldset className="grid gap-2">
-        <legend className="mb-1.5 text-sm font-medium text-fg">{t("workflows.new_workflow.how")}</legend>
+        <legend className="mb-stack-sm text-sm font-medium text-fg">{t("workflows.new_workflow.how")}</legend>
         <div className="grid gap-2 sm:grid-cols-3">
           {WAYS.map((option) => (
             <ChoiceCard
@@ -358,7 +358,7 @@ function TemplateChoice({
   const workflows = starters.data?.filter((s) => s.kind === "workflow");
   return (
     <fieldset ref={fieldsetRef} className="grid gap-2" aria-describedby={missing ? `${ids}-err` : undefined}>
-      <legend className="mb-1.5 text-sm font-medium text-fg">{t("workflows.new_workflow.templates")}</legend>
+      <legend className="mb-stack-sm text-sm font-medium text-fg">{t("workflows.new_workflow.templates")}</legend>
       {starters.isError && <ApiErrorMessage error={asErrorBody(starters.error)} />}
       {starters.isPending && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
       {workflows?.length === 0 && <p className="text-sm text-fg-muted">{t("workflows.new_workflow.no_templates")}</p>}
