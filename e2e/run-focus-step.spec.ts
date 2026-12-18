@@ -16,7 +16,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 const FIRST_PAINT_MS = 15_000;
 const HARNESS = "/ds-gallery.html";
-type LongRun = { workflowId: string; failed: string; live: string };
+type LongRun = { workflowId: string; failed: string; live: string; waiting: string };
 
 async function planted(page: Page): Promise<LongRun> {
   await page.goto(`${HARNESS}?screens&workflows&long_run&theme=light&at=${encodeURIComponent("/workflows")}`);
@@ -60,6 +60,16 @@ async function pan(page: Page): Promise<string> {
 
 test.describe("at 1440", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("a run waiting on a person opens with the step that waits in view", async ({ page }) => {
+    const long = await planted(page);
+    await openAt(page, `/workflows/${long.workflowId}?run=${long.waiting}`, "start");
+    await expect.poll(() => state(page, "notify"), { timeout: FIRST_PAINT_MS }).toBe("waiting_for_person");
+    await expect.poll(() => stepsInView(page)).toContain("notify");
+    // The view may still be moving to the step: wait for it to reach the reading size.
+    await expect.poll(() => zoom(page)).toBeGreaterThanOrEqual(0.9);
+    expect(await zoom(page)).toBeLessThanOrEqual(1);
+  });
 
   test("a failed run opens on the workflow page with its failed step in view, at the reading size", async ({ page }) => {
     const long = await planted(page);
@@ -151,5 +161,17 @@ test.describe("at 1440", () => {
     for (let i = 0; i < 5; i += 1) await advanceStarted(page);
     await expect.poll(() => state(page, "notify"), { timeout: FIRST_PAINT_MS }).toBe("failed");
     await expect.poll(() => stepsInView(page), { timeout: FIRST_PAINT_MS }).toContain("notify");
+  });
+});
+
+test.describe("at a tablet's width", () => {
+  test.use({ viewport: { width: 768, height: 1024 } });
+
+  test("a failed run opens with its failed step in view", async ({ page }) => {
+    const long = await planted(page);
+    await openAt(page, `/workflows/${long.workflowId}?run=${long.failed}`, "start");
+    await expect.poll(() => state(page, "notify")).toBe("failed");
+    await expect.poll(() => stepsInView(page)).toContain("notify");
+    await page.screenshot({ path: test.info().outputPath("failed-768.png") });
   });
 });

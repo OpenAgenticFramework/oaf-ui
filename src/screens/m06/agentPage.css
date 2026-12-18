@@ -402,3 +402,12 @@
 @media (max-width: 599px) {
   .oaf-composer__hint { display: none; }
 }
+
+/* High contrast: the outline the shaped ring replaced comes back, in the system's highlight colour (shape.css). */
+@media (forced-colors: active) {
+  .oaf-ad__node.oaf-shape-focus .oaf-ad__open:focus-visible::after,
+  .oaf-ad__node--agent.oaf-shape-focus .oaf-ad__open:focus-visible {
+    outline: var(--oaf-focus-ring-width) solid Highlight;
+    outline-offset: var(--oaf-focus-ring-offset);
+  }
+}

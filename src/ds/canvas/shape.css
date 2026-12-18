@@ -89,3 +89,12 @@
 @media (prefers-reduced-motion: reduce) {
   .oaf-shape__outline { transition: none; }
 }
+
+/*
+ * High contrast (forced colours, as Windows' contrast themes): the shaped ring is drawn in the system's
+ * highlight colour, and the node's own outline comes back too, the one indicator that mode always shows
+ * (canvas.css, agentPage.css drop it when the shape draws the ring).
+ */
+@media (forced-colors: active) {
+  .oaf-shape__focus { stroke: Highlight; }
+}

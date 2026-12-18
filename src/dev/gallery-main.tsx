@@ -314,8 +314,8 @@ if (params.has("workflows")) {
     });
   }
   // `?long_run` (UX: a run opens on the step that needs attention) publishes "Long run", the same six steps in
-  // a row as "Long pipeline", wider than the canvas at 1440, and plants two runs of it: `failed` (it failed at
-  // its last step, `notify`) and `live` (working at its first step). `window.__oafLongRun` names them and
+  // a row as "Long pipeline", wider than the canvas at 1440, and plants three runs of it: `failed` (it failed at
+  // its last step, `notify`), `waiting` (waiting on a person at `notify`) and `live` (working at its first step). `window.__oafLongRun` names them and
   // `advance()` moves `live` on to its next step, one more each time, the last of them failing; a run started
   // from the Run tab plays the same line, and `advanceStarted()` moves it on the same way.
   if (params.has("long_run")) {
@@ -329,6 +329,10 @@ if (params.has("workflows")) {
     const last = ids.length - 1;
     const failed = fake.plantWorkflowRun({ workflowId: long.id, version: 1, script: lineScript(ids, { to: last, end: "failed" }), steps: lineRows(ids, { to: last, failed: true }), advance: true });
     const live = fake.plantWorkflowRun({ workflowId: long.id, version: 1, script: lineScript(ids, { to: 0 }), steps: [] });
+    // `waiting`: at its last step, waiting on a person's answer.
+    const waitingOn = "pact_long_run";
+    const waiting = fake.plantWorkflowRun({ workflowId: long.id, version: 1, script: lineScript(ids, { to: last, end: "waiting", waitingOn }), steps: lineRows(ids, { to: last }), advance: true });
+    fake.plantPendingAction({ id: waitingOn, kind: "workflow_approval", run_id: waiting, step_id: `stp_${ids[last]}`, created_by_run: waiting, subject: "Approve the notice" });
     let at = 0;
     // A run started from the Run tab plays the same line, and `advanceStarted()` moves the latest of them on.
     const start = fake.startWorkflowRun.bind(fake);
@@ -345,6 +349,7 @@ if (params.has("workflows")) {
       workflowId: long.id,
       failed,
       live,
+      waiting,
       advanceStarted: () => {
         if (!started || started.at >= last) return;
         started.at += 1;

@@ -85,7 +85,7 @@ describe("a run's marks", () => {
   const event = (type: string, payload: Record<string, unknown>, time: string) => ({ id: `e${++seq}`, seq, type, payload, time }) as unknown as RunEvent;
 
   test("each_used_node_says_its_state_and_time_and_the_rest_not_used", async () => {
-    const run = { id: "run_1", status: "succeeded", started_at: "2026-12-16T10:00:00Z", ended_at: "2026-12-16T10:00:16Z" } as Run;
+    const run = { id: "run_1", started_by: { kind: "user", id: "usr_1" }, status: "succeeded", started_at: "2026-12-16T10:00:00Z", ended_at: "2026-12-16T10:00:16Z" } as Run;
     const events = [
       event("run.tool_call.started", { tool_id: "http.get" }, "2026-12-16T10:00:01Z"),
       event("run.tool_call.completed", { tool_id: "http.get", output: {} }, "2026-12-16T10:00:04Z"),

@@ -8,6 +8,7 @@
  * shape (not the rectangle), and under reduced motion the edges keep their arrowheads.
  */
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { axe, inTheme, settled } from "./helpers";
 
 const FIRST_PAINT_MS = 15_000;
 
@@ -230,4 +231,33 @@ test("reduced_motion_keeps_the_arrowheads_and_stills_the_halo", async ({ page })
   await expect(lines.first()).toBeAttached();
   for (const marker of await lines.evaluateAll((els) => els.map((el) => el.getAttribute("marker-end")))) expect(marker).toMatch(/^url\(/);
   await expect(lines.first()).toHaveCSS("animation-name", "none");
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`axe: the canvas in a run with its legend open, ${theme}`, async ({ page }) => {
+    await openCanvas(page, "run");
+    await inTheme(page, theme);
+    const dock = page.locator(".react-flow__panel.oaf-legend-dock");
+    await dock.getByRole("button", { name: "Legend" }).click();
+    await expect(dock.getByRole("list", { name: "Run states" })).toBeVisible();
+    await settled(page);
+    expect(await axe(page)).toEqual([]);
+  });
+}
+
+test("high_contrast_mode_shows_the_focus_outline_in_the_system_highlight", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await openCanvas(page, "readonly");
+  const step = page.locator('.react-flow__node[data-id="urgent"]');
+  await page.keyboard.press("Tab");
+  await step.focus();
+  // The outline forced colours always show comes back beside the shaped ring.
+  expect(await focusDrawn(stepShape(page, "urgent"), step)).toEqual({ ring: "visible", outline: "solid" });
+
+  await openAgent(page, "Triage bot");
+  const node = page.locator('.oaf-ad__node[data-node-id="in-conversation"]');
+  await page.keyboard.press("Tab");
+  await node.getByRole("button").first().focus();
+  const after = await node.getByRole("button").first().evaluate((b) => getComputedStyle(b, "::after").outlineStyle);
+  expect(after).toBe("solid");
 });

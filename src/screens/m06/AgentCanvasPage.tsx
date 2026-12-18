@@ -33,7 +33,7 @@
  * profile's (`AgentProfile`), handed in as slots: this component only arranges it.
  */
 import { Activity, History, MessageSquare, Pencil } from "lucide-react";
-import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { MOBILE_QUERY } from "../../ds/components/layoutShared";
 import { PanelHeader, RightPanel, type PanelTab } from "../../ds/components/rightPanel";
 import type { RibbonFlag } from "../../ds/components/ribbon";
@@ -178,7 +178,9 @@ function DiagramRunPicker() {
 /** The diagram with the latest draft run on it: only this re-renders as the run's events arrive. */
 function DiagramWithRun({ store, ...props }: Omit<Parameters<typeof AgentDiagram>[0], "run"> & { store?: RunTraceStore }) {
   const trace = useRunTrace(store);
-  return <AgentDiagram {...props} run={runHighlight(props.data, trace)} />;
+  // Worked out again only when the diagram or the run changes, not on every render of the page around it.
+  const run = useMemo(() => runHighlight(props.data, trace), [props.data, trace]);
+  return <AgentDiagram {...props} run={run} />;
 }
 
 export function AgentCanvasPage(props: CanvasPageProps) {
@@ -443,8 +445,9 @@ export function AgentCanvasPage(props: CanvasPageProps) {
   // has not run since; else Chat's own store, which "No run" leaves as it is.
   const store = drawnId ? pickedTrace : picked !== undefined && !chatMoved ? NO_TRACE : props.runTrace;
   const drawn = chatShown !== null ? (chatTrace ?? undefined) : drawnId !== null && drawnRun?.id === drawnId ? drawnRun : undefined;
+  const refusedRun = shownRun !== null && (check.state === "foreign" || check.state === "missing" || check.state === "error");
   const runNotice =
-    shownRun && (check.state === "foreign" || check.state === "missing" || check.state === "error") ? (
+    refusedRun ? (
       <p role="status" className="flex flex-wrap items-center gap-x-3 px-2 text-sm text-fg" data-testid="canvas-run-refused" data-reason={check.state}>
         {check.state === "foreign" && (
           <>
@@ -462,6 +465,8 @@ export function AgentCanvasPage(props: CanvasPageProps) {
     className: "basis-full tablet:basis-auto",
     runs: pickerItems(recent.data, drawn),
     value: pickerValue,
+    // A refused run is named: "No run" puts the notice away.
+    refused: refusedRun,
     onChange: pickRun,
     onAllRuns: () => {
       setTab("runs");

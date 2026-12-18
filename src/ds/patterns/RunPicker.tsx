@@ -78,6 +78,8 @@ const ICON: Record<RunStatus, LucideIcon> = {
 };
 
 const NONE = "__none__";
+/** The select's own value while a refused run is named (`refused`): any choice, "No run" too, is a change. */
+const REFUSED = "__refused__";
 
 /**
  * "3 min ago", "2 hr ago": the largest unit that fits, in the language on screen. A time a little after
@@ -111,6 +113,11 @@ export interface RunPickerProps {
   runs: readonly RunPickerItem[];
   /** The run drawn, or `null` for none. */
   value: string | null;
+  /**
+   * A run was named that is not drawn (another's, unknown, or not read): the picker says "No run", and
+   * choosing "No run" is still a choice the page hears, so it can put the refusal away.
+   */
+  refused?: boolean;
   onChange(runId: string | null): void;
   /** "All runs": the page opens its Runs. Left out, the button is not shown. */
   onAllRuns?(): void;
@@ -122,7 +129,7 @@ export interface RunPickerProps {
   className?: string;
 }
 
-export function RunPicker({ runs, value, onChange, onAllRuns, labels, loading = false, now, className }: RunPickerProps) {
+export function RunPicker({ runs, value, refused = false, onChange, onAllRuns, labels, loading = false, now, className }: RunPickerProps) {
   const t = useT();
   const { i18n } = useTranslation();
   const id = useId();
@@ -138,7 +145,7 @@ export function RunPicker({ runs, value, onChange, onAllRuns, labels, loading = 
       <span id={`${id}-label`} className="sr-only">
         {labels.picker}
       </span>
-      <Select value={value ?? NONE} onValueChange={(next) => onChange(next === NONE ? null : next)}>
+      <Select value={value ?? (refused ? REFUSED : NONE)} onValueChange={(next) => onChange(next === NONE ? null : next)}>
         <SelectTrigger
           aria-labelledby={`${id}-label ${id}-value`}
           className="w-auto min-w-0 max-w-full basis-full tablet:basis-auto tablet:flex-none"

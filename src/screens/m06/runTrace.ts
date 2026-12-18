@@ -225,12 +225,30 @@ function toolTimes(events: readonly RunEvent[]): Map<string, { ms: number | null
   return out;
 }
 
+/**
+ * The input a run came in by, from the run itself: a trigger's run by that trigger, an API key's by the API
+ * (a thread it continues too), a person's run (Chat, a test) or another thread's by the conversation. `known`
+ * is false when the run does not say: then no input can be called unused. A known input the diagram does not
+ * draw (a trigger since removed) is `known` with no node.
+ */
+function cameInBy(data: AgentDiagramData, run: Run): { known: boolean; node: string | null } {
+  const drawn = (id: string) => (data.inputs.some((n) => n.id === id) ? id : null);
+  const trigger = run.trigger?.id;
+  if (trigger) return { known: true, node: drawn(`in-trigger-${trigger}`) };
+  // An API key's run came in by startRun even when it continues a thread (`thread_key`): the API, not Chat.
+  if (run.started_by?.kind === "api_key") return { known: true, node: drawn("in-api") };
+  if (run.thread_id || run.started_by?.kind === "user") return { known: true, node: drawn("in-conversation") };
+  return { known: false, node: null };
+}
+
 export function runHighlight(data: AgentDiagramData, trace: LiveTrace | null): RunHighlight | null {
   if (!trace) return null;
   const { run, events } = trace;
   const over = isRunOver(run);
-  // A message in Chat comes in by the conversation; a diagram without that node, by its first entry.
-  const entry = data.inputs.find((n) => n.id === "in-conversation")?.id ?? data.inputs[0]?.id ?? null;
+  // The input it came in by when the run says (`cameInBy`). When it does not, it is drawn as Chat's are, by the
+  // conversation (a diagram without that node, by its first entry), but no input is called unused.
+  const origin = cameInBy(data, run);
+  const entry = origin.known ? origin.node : (data.inputs.find((n) => n.id === "in-conversation")?.id ?? data.inputs[0]?.id ?? null);
   const into = entry === null ? null : edgeKey(entry, "agent");
   const edges: Record<string, EdgeRun> = {};
   const nodes: Record<string, NodeRun> = {};
@@ -252,6 +270,24 @@ export function runHighlight(data: AgentDiagramData, trace: LiveTrace | null): R
     return children.length === 1 ? children[0] : null;
   };
   const times = toolTimes(events);
+  // A node's time is all its tools' calls together (the Knowledge node gathers every knowledge tool), and
+  // while one is open its counter goes on from what the finished calls already took.
+  const toolsOf = new Map<string, Set<string>>();
+  for (const step of traceOf(events)) {
+    if (step.kind !== "tool") continue;
+    const at = nodeOfTool(step.toolId);
+    if (at !== null) toolsOf.set(at, (toolsOf.get(at) ?? new Set()).add(step.toolId));
+  }
+  const nodeTime = (at: string): { ms: number | null; openSince: number | null } => {
+    let ms: number | null = null;
+    let openSince: number | null = null;
+    for (const tool of toolsOf.get(at) ?? []) {
+      const t = times.get(tool);
+      if (t?.ms != null) ms = (ms ?? 0) + t.ms;
+      if (t?.openSince != null) openSince = openSince === null ? t.openSince : Math.max(openSince, t.openSince);
+    }
+    return { ms, openSince };
+  };
   // Client-clock times: the service's plus the measured offset.
   const offset = trace.clockOffsetMs ?? 0;
   const local = (at: number | null) => (at === null ? null : at + offset);
@@ -291,10 +327,10 @@ export function runHighlight(data: AgentDiagramData, trace: LiveTrace | null): R
     if (state === "failed") failed = node;
     else if (failed === node) failed = null;
     // The node says how its latest call went, and how long all its calls took.
-    const took = times.get(step.toolId);
-    if (state === "live") nodes[node] = { state: "running", ms: null, ...(took?.openSince != null ? { since: local(took.openSince)! } : {}) };
-    else if (step.state === "running" || step.state === "stopped") nodes[node] = { state: "skipped", ms: took?.ms ?? null, stopped: true };
-    else nodes[node] = { state: step.state === "failed" ? "failed" : "done", ms: took?.ms ?? null };
+    const took = nodeTime(node);
+    if (state === "live") nodes[node] = { state: "running", ms: null, ...(took.openSince != null ? { since: local(took.openSince)! - (took.ms ?? 0) } : {}) };
+    else if (step.state === "running" || step.state === "stopped") nodes[node] = { state: "skipped", ms: took.ms, stopped: true };
+    else nodes[node] = { state: step.state === "failed" ? "failed" : "done", ms: took.ms };
   }
   const started = time(run.started_at);
   const ended = time(run.ended_at);
@@ -311,7 +347,9 @@ export function runHighlight(data: AgentDiagramData, trace: LiveTrace | null): R
   // Over: what it provably did not use. Tools it never called, the inputs it did not come in by; the outputs
   // join below unless it succeeded.
   const unused = [
-    ...data.inputs.filter((n) => n.id !== entry).map((n) => n.id),
+    // Only when its way in is drawn: a trigger the diagram does not show (removed, or the triggers not read)
+    // leaves the others unproven.
+    ...(origin.known && origin.node !== null ? data.inputs.filter((n) => n.id !== entry).map((n) => n.id) : []),
     ...data.capabilities.filter((n) => n.id.startsWith("cap-tool-") && !nodes[n.id]).map((n) => n.id),
   ];
   const took = started !== null && ended !== null ? Math.max(0, ended - started) : null;

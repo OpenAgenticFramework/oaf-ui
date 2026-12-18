@@ -145,3 +145,11 @@
     animation: none;
   }
 }
+
+/* High contrast: the outline the shaped ring replaced comes back, in the system's highlight colour (shape.css). */
+@media (forced-colors: active) {
+  .oaf-canvas .react-flow__node.oaf-shape-focus:focus-visible {
+    outline: var(--oaf-focus-ring-width) solid Highlight;
+    outline-offset: var(--oaf-focus-ring-offset);
+  }
+}

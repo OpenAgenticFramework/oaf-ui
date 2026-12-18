@@ -288,8 +288,14 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
   }, [traceId]);
   const shownRun: string | null = picked !== undefined ? picked : tab === "runs" ? (recent.data?.[0]?.id ?? null) : null;
   const check = useRunCheck(shownRun, { kind: "workflow", id: workflowId });
-  const drawnId = check.state === "ok" ? shownRun : null;
+  // While Runs' latest (nothing picked) is a new run still being read, the run drawn so far stays on the canvas
+  // instead of the canvas going to "Reading the run…" and mounting again, which lost the zoom and the pan.
+  const [lastDrawn, setLastDrawn] = useState<string | null>(null);
+  if (check.state === "ok" && shownRun !== lastDrawn) setLastDrawn(shownRun);
+  const holding = check.state === "pending" && picked === undefined && shownRun !== null && lastDrawn !== null;
+  const drawnId = check.state === "ok" ? shownRun : holding ? lastDrawn : null;
   const pickerValue = check.state === "ok" || check.state === "pending" ? shownRun : null;
+  const refusedRun = shownRun !== null && (check.state === "foreign" || check.state === "missing" || check.state === "error");
   /** Picks the run drawn (or none); from Edit, the panel moves to Runs, since a run is not edited. */
   const pickRun = (runId: string | null) => {
     // A run is drawn on the current graph, so picking one (or "No run") leaves the version being read.
@@ -310,8 +316,25 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     setPicked(undefined);
     writeRunToUrl(null);
     setTab("versions");
-    // On a phone the sheet would cover the graph: the banner has the way back.
-    if (phone) setOpen(false);
+    // On a phone the sheet would cover the graph: the banner has the way back, and focus goes to it, since the
+    // View pressed goes away with the sheet.
+    if (phone) {
+      setOpen(false);
+      window.setTimeout(() => document.querySelector<HTMLElement>('[data-testid="version-back"]')?.focus(), 150);
+    }
+  }
+  /**
+   * Back to the current version from the header's or the banner's button. The button pressed goes away with the
+   * version, so focus goes where the person can carry on: that version's View in the open panel, else the h1.
+   */
+  function backToCurrent() {
+    const was = viewing;
+    const panelShowsIt = open && tab === "versions";
+    openVersion(null);
+    window.setTimeout(() => {
+      const view = panelShowsIt && was !== null ? document.querySelector<HTMLElement>(`[data-testid="version-view-${was}"]`) : null;
+      (view ?? document.querySelector<HTMLElement>(".oaf-panel-head__title"))?.focus();
+    }, 0);
   }
   /** A tab chosen in the panel: leaving Edit writes what is pending; choosing Edit puts a picked run away. */
   const changeTab = (next: WorkflowTab) => {
@@ -368,6 +391,14 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     },
     [workflowId, dismissToast],
   );
+  /** Focuses step `id` on the canvas once it is drawn (a few short tries); nothing in the list view. */
+  const focusWhenDrawn = useCallback((id: string) => {
+    const attempt = (tries: number) =>
+      window.setTimeout(() => {
+        if (!canvasRef.current?.focusNode(id) && tries > 1) attempt(tries - 1);
+      }, 50);
+    attempt(5);
+  }, []);
   const offerUndo = useCallback(
     (gone: RemovedSteps) => {
       const one = gone.nodes.length === 1 ? gone.nodes[0].node.id : null;
@@ -384,12 +415,14 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
             if (!back.ok) return toast({ title: t("workflowCanvas.undo.taken", { names: back.taken.join(", ") }), tone: "danger" });
             apply(back.graph);
             toast({ title: one ? t("workflowCanvas.undo.restored_one", { name: one }) : t("workflowCanvas.undo.restored_other", { count: gone.nodes.length }) });
+            // Focus goes to the step that came back (one step; on the canvas), once it is drawn again.
+            if (one) focusWhenDrawn(one);
           },
         },
       });
       offers.current.add(id);
     },
-    [toast, t],
+    [toast, t, focusWhenDrawn],
   );
   const onChange = useMemo(
     () =>
@@ -545,9 +578,11 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
             {t("versions.header_reading", { version: viewing })}
           </span>
         )}
-        <Button size="sm" variant="secondary" className="ms-auto" onClick={() => openVersion(null)} data-testid="version-header-back">
+        {/* The draft still saves in the background while a version is read: a save that failed says so here too. */}
+        {live?.status === "error" && <SaveStatus status={live.status} error={live.error} onReload={() => setAttempt((n) => n + 1)} />}
+        <Button size="sm" variant="secondary" className="ms-auto" onClick={backToCurrent} data-testid="version-header-back">
           <Undo2 aria-hidden />
-          {t("versions.header_back")}
+          {t("versions.back_to_current")}
         </Button>
       </>
     );
@@ -588,7 +623,8 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
         assistant: canEdit && viewing === null && actions.has(ASSISTANT_CONVERSE),
         // Export needs the edit action, as the list's own Export does: a file carries what people typed.
         export: canEdit && viewing === null,
-        copy: canEdit,
+        // A copy is made of the current version or the draft, never of the version read: not offered while reading.
+        copy: canEdit && viewing === null,
         triggers: published && liveTriggers.length > 0 && actions.has("trigger.edit") ? (paused ? "start" : "pause") : null,
         unpublish: published && actions.has(WORKFLOW_PUBLISH),
         delete: actions.has(WORKFLOW_DELETE) && !heldByOther,
@@ -689,7 +725,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
   // Around both views: the step's meta reads the triggers from it in the outline too (oaf-ui#134).
   // A run named that is not drawn: another workflow's, unknown, or not readable. One line, above the graph.
   const runNotice =
-    shownRun && (check.state === "foreign" || check.state === "missing" || check.state === "error") ? (
+    refusedRun ? (
       <div className="oaf-wf-page__runline" role="status" data-testid="canvas-run-refused" data-reason={check.state}>
         {check.state === "foreign" && (
           <>
@@ -715,7 +751,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
         setVersionStep(id);
         setOpen(true);
       }}
-      onBack={() => openVersion(null)}
+      onBack={backToCurrent}
     />
   ) : drawnId ? (
     <RunOverlay key={drawnId} runId={drawnId} workflow={workflow} kinds={kindList} listView={listView} canvasRef={canvasRef} onRun={setDrawnRun} />
@@ -758,6 +794,8 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
         className="oaf-wf-page__picker"
         runs={pickerItems(recent.data, drawn ?? runTabShown)}
         value={pickerValue ?? runTabShown?.id ?? null}
+        // A refused run is named: "No run" puts the notice away.
+        refused={refusedRun}
         onChange={pickRun}
         onAllRuns={() => {
           changeTab("runs");

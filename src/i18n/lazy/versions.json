@@ -39,7 +39,6 @@
       "read_only_line": "Read-only",
       "back_to_current": "Back to the current version",
       "header_reading": "Reading version {version}",
-      "header_back": "Back to current",
       "settings_read_only": "These are the settings version {version} was published with. They cannot be changed here."
     }
   },
@@ -83,7 +82,6 @@
       "read_only_line": "Solo lectura",
       "back_to_current": "Volver a la versión actual",
       "header_reading": "Leyendo la versión {version}",
-      "header_back": "Volver a la actual",
       "settings_read_only": "Estos son los ajustes con los que se publicó la versión {version}. No se pueden cambiar aquí."
     }
   }

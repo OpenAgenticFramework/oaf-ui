@@ -52,7 +52,7 @@ for (const theme of ["light", "dark"] as const) {
       expect(f.marker).toMatch(/^url\(/);
     }
     await settled(page);
-    await axe(page);
+    expect(await axe(page)).toEqual([]);
     await page.screenshot({ path: test.info().outputPath(`version-${theme}.png`) });
 
     await banner.getByRole("button", { name: "Back to the current version" }).click();
@@ -74,4 +74,51 @@ test("under reduced motion the edges keep their arrowheads and stop moving", asy
     expect(f.animation).toBe("none");
     expect(f.marker).toMatch(/^url\(/);
   }
+});
+
+test("by keyboard alone: View opens the version, Back closes it and focus returns to that View", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${HARNESS}?screens&workflow_run&at=${encodeURIComponent("/workflows")}`);
+  await page.locator("#main").getByRole("link", { name: "Support intake", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Support intake" })).toBeVisible({ timeout: FIRST_PAINT_MS });
+  await page.getByRole("tab", { name: "Versions" }).focus();
+  await page.keyboard.press("Enter");
+  const view = page.getByTestId("version-view-1");
+  await view.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("version-banner")).toBeVisible({ timeout: FIRST_PAINT_MS });
+  await expect(view).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByTestId("version-back").focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("version-banner")).toHaveCount(0);
+  await expect(view).toBeFocused();
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("a version opened from the address: the head and the banner fit, and Back leaves it", async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.goto(`${HARNESS}?screens&workflow_run&at=${encodeURIComponent("/workflows")}`);
+    const href = (await page.locator("#main").getByRole("link", { name: "Support intake", exact: true }).getAttribute("href"))!;
+    await page.goto(`${HARNESS}?screens&workflow_run&at=${encodeURIComponent(`${href}?version=1`)}`);
+    const banner = page.getByTestId("version-banner");
+    await expect(banner).toBeVisible({ timeout: FIRST_PAINT_MS });
+    const line = page.getByTestId("version-header-line");
+    for (const part of [line, page.getByTestId("version-header-back"), page.getByTestId("version-back")]) {
+      const box = (await part.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(390);
+    }
+    // Nothing scrolls sideways.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await settled(page);
+    expect(await axe(page)).toEqual([]);
+
+    await page.getByTestId("version-back").click();
+    await expect(banner).toHaveCount(0);
+    expect(new URL(page.url()).searchParams.has("version")).toBe(false);
+  });
 });

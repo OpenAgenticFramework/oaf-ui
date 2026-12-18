@@ -59,7 +59,7 @@ test("a workflow opened with ?run= draws that run on its canvas; the picker swit
   await expect(page.getByTestId("canvas-run-line").getByRole("link", { name: "Open the run page" })).toHaveAttribute("href", `/runs/${runs.past}`);
   await expect(picker(page)).toHaveAccessibleName(/Run: Done · /);
   await settled(page);
-  await axe(page);
+  expect(await axe(page)).toEqual([]);
 
   // Another run, by keyboard: the run waiting for a person.
   await picker(page).focus();
@@ -111,6 +111,26 @@ test("an agent opened with ?run= marks that run's path on its diagram", async ({
   await expect(page.locator('.oaf-ad__line[data-run="run"]').first()).toBeAttached();
 });
 
+for (const theme of ["light", "dark"] as const) {
+  test(`axe: a workflow and an agent with a run drawn, ${theme}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    const { workflowId, runs } = await plantedWorkflow(page);
+    await openWorkflowAt(page, `/workflows/${workflowId}?run=${runs.past}`, theme);
+    await expect(page.getByTestId("canvas-run").locator("[data-node][data-state]")).toHaveCount(NODES.length, { timeout: FIRST_PAINT_MS });
+    await settled(page);
+    expect(await axe(page)).toEqual([]);
+
+    await page.goto(`${HARNESS}?screens&agent_trace&at=${encodeURIComponent("/agents")}`);
+    await expect(page.getByRole("heading", { level: 1, name: "Agents" })).toBeVisible({ timeout: FIRST_PAINT_MS });
+    const href = await page.locator("#main").getByRole("link", { name: "Triage bot", exact: true }).first().getAttribute("href");
+    const traceRuns = await page.evaluate(() => (window as unknown as { __oafTraceRuns: { limited: string } }).__oafTraceRuns);
+    await page.goto(`${HARNESS}?screens&agent_trace&theme=${theme}&at=${encodeURIComponent(`/agents/${href!.split("/").pop()}?run=${traceRuns.limited}`)}`);
+    await expect(page.locator('.oaf-ad__line[data-run="failed"]').first()).toBeAttached({ timeout: FIRST_PAINT_MS });
+    await settled(page);
+    expect(await axe(page)).toEqual([]);
+  });
+}
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
@@ -154,5 +174,11 @@ test.describe("on a phone", () => {
     const agentNode = diagram.locator('[data-node-id="agent"]');
     await expect(agentNode).toHaveAttribute("data-run", "failed", { timeout: FIRST_PAINT_MS });
     await expect(agentNode).toBeInViewport();
+    // The picker (a design-system part both pages share) fits the phone's width here too.
+    const agentPicker = page.getByRole("combobox", { name: /^Run on the diagram/ });
+    await expect(agentPicker).toBeVisible();
+    const box = (await agentPicker.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
   });
 });
