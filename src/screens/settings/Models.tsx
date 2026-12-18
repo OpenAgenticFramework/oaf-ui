@@ -122,7 +122,7 @@ export function ModelDefaults({ mayManage }: { mayManage: boolean }) {
 function SaveStatus({ save }: { save: SaveState }) {
   const t = useT();
   return (
-    <p role="status" data-testid="models-save-status" data-state={save.state} className={save.state === "failed" ? "inline-flex items-center gap-1.5 text-sm text-danger" : "inline-flex items-center gap-1.5 text-sm text-fg-muted"}>
+    <p role="status" data-testid="models-save-status" data-state={save.state} className={save.state === "failed" ? "inline-flex items-center gap-inline-sm text-sm text-danger" : "inline-flex items-center gap-inline-sm text-sm text-fg-muted"}>
       {save.state === "saving" && (
         <>
           <LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />
@@ -172,7 +172,7 @@ function ModelsReadOnly({ defaults, names }: { defaults: Defaults; names: Map<st
             {fallback.length === 0 ? (
               t("settings.models.fallback_none")
             ) : (
-              <ol className="grid list-decimal gap-0.5 pl-5">
+              <ol className="grid list-decimal gap-stack-xs pl-5">
                 {fallback.map((m) => (
                   <li key={encode(m)}>{label(m)}</li>
                 ))}
@@ -308,7 +308,7 @@ function ModelsForm({ defaults, any, save, onSave }: { defaults: Defaults; any: 
           ) : (
             <ol className="grid divide-y divide-border rounded-lg border border-border bg-surface" aria-label={t("settings.models.fallback_list")}>
               {fallback.map((m, i) => (
-                <li key={encode(m)} className="flex min-h-control-md items-center gap-1 py-1.5 ps-inset-md pe-inline-xs text-sm text-fg">
+                <li key={encode(m)} className="flex min-h-control-md items-center gap-1 py-1 ps-inset-md pe-inline-xs text-sm text-fg">
                   <span className="min-w-0 flex-1 break-words">
                     {i + 1}. {label(m)}
                   </span>

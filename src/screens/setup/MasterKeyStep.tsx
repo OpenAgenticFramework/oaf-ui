@@ -161,7 +161,7 @@ export default function MasterKeyStep() {
         !error && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>
       ) : (
         <>
-          <div className="grid gap-1.5">
+          <div className="grid gap-stack-sm">
             <Label>{t("setup.master_key.key_id")}</Label>
             <p className="font-mono text-sm text-fg">{keyId}</p>
           </div>

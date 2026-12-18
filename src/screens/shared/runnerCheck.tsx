@@ -102,7 +102,7 @@ export function RunnerCheckResult({ report, error }: { report: RunnerCheckReport
       </Badge>
       {/* Named with the words above it: the list a screen reader announces and the badge a person
           reads are the same string, so the two cannot drift apart. */}
-      <ul aria-label={t("runner.check.problems_title")} className="grid list-disc gap-1.5 pl-5 text-sm text-fg">
+      <ul aria-label={t("runner.check.problems_title")} className="grid list-disc gap-stack-sm pl-5 text-sm text-fg">
         {report.problems.map((problem, index) => (
           <li key={`${problem.code}-${index}`} data-code={problem.code} className="wrap-anywhere">
             {problemText(problem, t, i18n)}

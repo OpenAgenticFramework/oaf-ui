@@ -62,7 +62,7 @@ export function ModelListContent(props: {
           ))}
         </SelectGroup>
       ))}
-      {shown.length === 0 && <p className="px-2 py-1.5 text-sm text-fg-muted">{t("ds.model_list.no_match")}</p>}
+      {shown.length === 0 && <p className="px-2 py-2 text-sm text-fg-muted">{t("ds.model_list.no_match")}</p>}
     </SelectContent>
   );
 }

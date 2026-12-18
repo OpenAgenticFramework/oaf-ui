@@ -125,7 +125,7 @@ function PolicyForm({ initial }: { initial: components["schemas"]["SignUpPolicy"
                   setSaved(false);
                 }}
               />
-              <div className="grid gap-0.5">
+              <div className="grid gap-stack-xs">
                 <Label htmlFor={`sign-up-mode-${m}`}>{t(`operator.sign_up.mode_${m}`)}</Label>
                 <p className="text-sm text-fg-muted">{t(`operator.sign_up.mode_${m}_body`)}</p>
               </div>

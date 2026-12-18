@@ -158,7 +158,7 @@ function Progress({
             const line = lineOf(testId);
             return (
               <li key={testId} className="flex items-start gap-3 py-2 first:pt-0 last:pb-0" data-testid="migration-test">
-                <div className="grid min-w-0 flex-1 gap-0.5">
+                <div className="grid min-w-0 flex-1 gap-stack-xs">
                   <span className="break-words font-medium">{name}</span>
                   {line.runId && (
                     <Link

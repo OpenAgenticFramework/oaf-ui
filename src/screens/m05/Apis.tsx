@@ -152,7 +152,7 @@ function Operation(props: { method: string; path: string; summary?: string | nul
     <li>
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-0.5 size-4 accent-accent" checked={props.checked} disabled={props.disabled} onChange={(e) => props.onChange(e.target.checked)} />
-        <span className="grid gap-0.5">
+        <span className="grid gap-stack-xs">
           <span className="font-mono text-xs">
             {props.method} {props.path}
           </span>

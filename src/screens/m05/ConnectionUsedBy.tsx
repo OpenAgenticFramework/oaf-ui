@@ -65,11 +65,11 @@ export function UsedByList({ usage }: { usage: Connection["used_by"] }) {
 function Group({ label, icon, children }: { label: string; icon: ReactNode; children: ReactNode }) {
   return (
     <div className="grid gap-1">
-      <h3 className="flex items-center gap-1.5 text-xs font-medium text-fg-muted">
+      <h3 className="flex items-center gap-inline-sm text-xs font-medium text-fg-muted">
         {icon}
         {label}
       </h3>
-      <ul aria-label={label} className="grid gap-1 pl-5.5">
+      <ul aria-label={label} className="grid gap-1 pl-6">
         {children}
       </ul>
     </div>

@@ -132,7 +132,7 @@ function MadeRow({ href, name, meta, icon, published }: { href: string; name: st
   const t = useT();
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-      <div className="grid min-w-0 flex-1 basis-48 gap-0.5">
+      <div className="grid min-w-0 flex-1 basis-48 gap-stack-xs">
         <span className="flex min-w-0 items-center gap-2">
           {icon}
           <Link href={href} className={`${TITLE} wrap-anywhere`}>

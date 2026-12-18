@@ -157,7 +157,7 @@ function LimitForm({ limits }: { limits: SpendLimit[] }) {
   return (
     <div className="grid gap-4 border-t border-border pt-4">
       <Form onSubmit={save}>
-        <div className="grid gap-1.5">
+        <div className="grid gap-stack-sm">
           <span id="spend-limit-period" className="text-sm font-medium text-fg">
             {t("settings.spend_limits.period_label")}
           </span>

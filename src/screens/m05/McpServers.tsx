@@ -212,7 +212,7 @@ function ImportedTools({ server }: { server: McpServer }) {
   return (
     <ul aria-label={t("connections.mcp.tools_of", { name: server.name })} className="flex flex-wrap gap-2">
       {tools.map((tool) => (
-        <li key={tool.tool_id} className="flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs">
+        <li key={tool.tool_id} className="flex items-center gap-inline-xs rounded-md border border-border px-2 py-1 text-xs">
           <span className="font-mono">{tool.name}</span>
           {tool.effect === "read" ? (
             <Badge tone="ok" icon={Eye}>

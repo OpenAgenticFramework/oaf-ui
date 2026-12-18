@@ -221,7 +221,7 @@ export function ProviderForm({
             )}
           </Field>
         ) : (
-          <div className="grid gap-1.5">
+          <div className="grid gap-stack-sm">
             <Label>{t("connections.provider_form.kind")}</Label>
             <p className="text-sm text-fg">{t(`connections.provider_form.kind_${provider!.kind}`)}</p>
           </div>
@@ -326,7 +326,7 @@ function KindCard({ kind, checked, onPick }: { kind: ProviderKind; checked: bool
         aria-labelledby={titleId}
         aria-describedby={hint ? bodyId : undefined}
       />
-      <span className="grid min-w-0 gap-0.5">
+      <span className="grid min-w-0 gap-stack-xs">
         <span id={titleId} className="font-medium text-fg">
           {t(`connections.provider_form.kind_${kind}`)}
         </span>

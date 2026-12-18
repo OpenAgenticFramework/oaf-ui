@@ -79,7 +79,7 @@ export default function MigrateGenerationDialog({
           ) : (
             <>
               <p>{t("migrate_generation.tests_will_check")}</p>
-              <ul className="grid list-disc gap-0.5 pl-5" aria-label={t("migrate_generation.tests_list")}>
+              <ul className="grid list-disc gap-stack-xs pl-5" aria-label={t("migrate_generation.tests_list")}>
                 {names.slice(0, NAMES_SHOWN).map((name, n) => (
                   <li key={`${name}:${n}`} className="break-words">
                     {name}

@@ -59,7 +59,7 @@ export default function Directory({ view }: { view: DirectoryView }) {
         <label htmlFor={searchId} className="sr-only">
           {t(`directory.${view}.search`)}
         </label>
-        <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-fg-muted" />
+        <Search aria-hidden className="pointer-events-none absolute left-2 top-1/2 size-4 -translate-y-1/2 text-fg-muted" />
         <Input id={searchId} type="search" className="pl-8" placeholder={t(`directory.${view}.search`)} value={typed} onChange={(e) => setTyped(e.target.value)} />
       </div>
       {view === "workspaces" ? <WorkspaceList search={search} /> : <UserList search={search} />}
@@ -137,7 +137,7 @@ function WorkspaceList({ search }: { search: string }) {
                 {w.owners.length === 0 ? (
                   <span className="text-fg-muted">{t("directory.workspaces.no_owner")}</span>
                 ) : (
-                  <ul className="grid gap-0.5">
+                  <ul className="grid gap-stack-xs">
                     {w.owners.map((o) => (
                       <li key={o.id}>
                         {o.name} <span className="text-fg-muted">{o.email}</span>
@@ -196,7 +196,7 @@ function UserList({ search }: { search: string }) {
                 {u.workspaces.length === 0 ? (
                   <span className="text-fg-muted">{t("directory.users.no_workspace")}</span>
                 ) : (
-                  <ul className="grid gap-0.5">
+                  <ul className="grid gap-stack-xs">
                     {u.workspaces.map((w) => (
                       <li key={w.workspace_id}>
                         {w.workspace_name ?? t("directory.users.unknown_workspace")}{" "}

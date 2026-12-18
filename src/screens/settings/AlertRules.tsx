@@ -222,7 +222,7 @@ function CreateRule({ onDone }: { onDone(): void }) {
         {t("settings.alerts.new_title")}
       </h3>
       <Form onSubmit={(e) => void submit(e)}>
-        <div className="grid gap-1.5">
+        <div className="grid gap-stack-sm">
           <span id="alert-condition" className="text-sm font-medium text-fg">
             {t("settings.alerts.condition_label")}
           </span>

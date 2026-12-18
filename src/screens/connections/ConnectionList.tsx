@@ -53,9 +53,9 @@ export function ConnectionRow({
 }) {
   return (
     <li
-      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-1.5 border-border px-4 py-3 not-first:border-t focus-within:bg-surface-hover hover:bg-surface-hover tablet:col-span-full tablet:grid-cols-subgrid"
+      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-stack-sm border-border px-4 py-3 not-first:border-t focus-within:bg-surface-hover hover:bg-surface-hover tablet:col-span-full tablet:grid-cols-subgrid"
     >
-      <div className="col-start-1 row-start-1 grid min-w-0 gap-0.5">
+      <div className="col-start-1 row-start-1 grid min-w-0 gap-stack-xs">
         <div className="min-w-0 font-medium wrap-anywhere text-fg">{title}</div>
         {meta && <p className="text-sm wrap-anywhere text-fg-muted">{meta}</p>}
       </div>
