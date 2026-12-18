@@ -63,7 +63,7 @@ export function EmptyState(props: {
           // `noreferrer` as well as `noopener`: an external page has no business learning which
           // screen of somebody's installation they came from.
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 text-sm text-accent underline underline-offset-4"
+          className="inline-flex items-center gap-inline-sm text-sm text-accent underline underline-offset-4"
         >
           <ExternalLink aria-hidden className="size-4" />
           {t("ds.empty.read_more")}

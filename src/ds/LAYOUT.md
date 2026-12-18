@@ -554,7 +554,7 @@ part of the label's accessible name.
 
 ```tsx
 <fieldset className="grid gap-2">
-  <legend className="mb-1.5 text-sm font-medium text-fg">{t("agents.new_agent.how")}</legend>
+  <legend className="mb-stack-sm text-sm font-medium text-fg">{t("agents.new_agent.how")}</legend>
   <div className="grid gap-2 sm:grid-cols-2">
     {WAYS.map((way) => (
       <ChoiceCard key={way} name={`${ids}-way`} checked={picked === way} onChange={() => pick(way)}

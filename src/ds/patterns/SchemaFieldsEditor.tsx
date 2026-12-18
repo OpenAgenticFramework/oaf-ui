@@ -69,7 +69,7 @@ function DefaultControl(props: { row: SchemaFieldRow; disabled?: boolean; error?
   const id = useId();
   if (props.row.type === "boolean") {
     return (
-      <div className="grid gap-1.5">
+      <div className="grid gap-stack-sm">
         <span id={`${id}-default`} className="text-sm font-medium text-fg">
           {t("ds.schema_fields.default")}
         </span>
@@ -236,7 +236,7 @@ function FieldRow(props: {
         <Field label={t("ds.schema_fields.name")} error={problem && NAME_PROBLEMS.has(problem) ? t(`ds.schema_fields.${problem}`) : undefined}>
           {(control) => <Input {...control} value={row.name} disabled={props.disabled} onChange={(e) => set({ name: e.target.value })} />}
         </Field>
-        <div className="grid gap-1.5">
+        <div className="grid gap-stack-sm">
           <span id={`${id}-type`} className="text-sm font-medium text-fg">
             {t("ds.schema_fields.type")}
           </span>

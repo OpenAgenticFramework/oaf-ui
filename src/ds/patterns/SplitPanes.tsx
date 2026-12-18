@@ -100,13 +100,13 @@ export function SplitPanes({
             tabIndex={shown === name ? 0 : -1}
             onClick={() => setShown(name)}
             className={cn(
-              "inline-flex min-w-0 flex-1 items-center justify-center gap-2 rounded-md px-2 py-1.5 text-center text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent",
+              "inline-flex min-h-8 min-w-0 flex-1 items-center justify-center gap-2 rounded-md px-2 py-1 text-center text-sm font-medium focus-visible:outline-2 focus-visible:outline-accent",
               shown === name ? "bg-accent-subtle text-fg" : "text-fg-muted hover:bg-surface-muted hover:text-fg",
             )}
           >
             <span className="min-w-0">{labels[name]}</span>
             {name === "main" && badge && (
-              <span data-testid="split-tab-badge" className="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full border border-status-waiting_for_person bg-status-waiting_for_person-bg px-1.5 text-xs font-semibold text-status-waiting_for_person-fg">
+              <span data-testid="split-tab-badge" className="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full border border-status-waiting_for_person bg-status-waiting_for_person-bg px-inline-xs text-xs font-semibold text-status-waiting_for_person-fg">
                 <span aria-hidden>{badge.count}</span>
                 <span className="sr-only">{badge.label}</span>
               </span>

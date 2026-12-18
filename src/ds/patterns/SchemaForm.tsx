@@ -43,7 +43,7 @@ export function SchemaForm(props: {
                 disabled={props.disabled}
                 onChange={(e) => set(field.name, e.target.checked)}
               />
-              <span className="grid gap-0.5">
+              <span className="grid gap-stack-xs">
                 <span className="font-medium">{label}</span>
                 {field.description && <span className="text-fg-muted">{field.description}</span>}
               </span>

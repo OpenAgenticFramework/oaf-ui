@@ -36,7 +36,7 @@ export function Field(props: {
   const errId = props.error ? `${id}-err` : undefined;
   const describedBy = [descId, errId].filter(Boolean).join(" ") || undefined;
   return (
-    <div className={cn("grid gap-1.5", props.className)}>
+    <div className={cn("grid gap-stack-sm", props.className)}>
       <Label htmlFor={id}>
         {props.label}
         {props.mark && (
