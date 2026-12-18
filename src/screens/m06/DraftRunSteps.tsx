@@ -37,7 +37,7 @@ export function DraftRunSteps({ run, events, pollMs }: { run: Run; events: reado
   const hidden = all ? 0 : Math.max(0, steps.length - SHOWN);
   const toolName = (toolId: string) => tools.data?.find((tool) => tool.tool_id === toolId)?.name;
   return (
-    <section aria-labelledby={`${id}-steps`} className="grid gap-1.5" data-testid="draft-steps" data-run-status={run.status}>
+    <section aria-labelledby={`${id}-steps`} className="grid gap-stack-sm" data-testid="draft-steps" data-run-status={run.status}>
       <div className="flex flex-wrap items-center gap-2">
         <h3 id={`${id}-steps`} className="text-xs font-medium text-fg-muted">
           {t("agent_page.chat.steps", { count: steps.length })}
@@ -50,7 +50,7 @@ export function DraftRunSteps({ run, events, pollMs }: { run: Run; events: reado
       </div>
       <ol className="grid divide-y divide-border rounded-md border border-border text-sm" aria-labelledby={`${id}-steps`}>
         {steps.slice(hidden).map((step) => (
-          <li key={step.id} className="px-2.5 py-1.5" data-testid="draft-step" data-kind={step.kind}>
+          <li key={step.id} className="px-inline-md py-stack-sm" data-testid="draft-step" data-kind={step.kind}>
             {step.kind === "llm" && <LlmCallRow call={step} />}
             {step.kind === "tool" && <ToolCallRow call={step} toolName={toolName(step.toolId)} />}
             {step.kind === "child" && <ChildRunRow child={step} pollMs={pollMs} />}

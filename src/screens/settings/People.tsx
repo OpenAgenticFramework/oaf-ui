@@ -154,7 +154,7 @@ function InviteForm({ myRole, takenBack, focus }: { myRole: Role; takenBack: rea
         <Field label={t("settings.people.email")}>
           {(p) => <Input {...p} type="email" autoComplete="off" autoFocus={focus} disabled={busy} value={email} onChange={(e) => setEmail(e.target.value)} />}
         </Field>
-        <div className="grid gap-1.5">
+        <div className="grid gap-stack-sm">
           <Label id="people-role-label">{t("settings.people.role")}</Label>
           <Select value={role} onValueChange={(v) => setRole(v as Role)}>
             <SelectTrigger aria-labelledby="people-role-label" className="w-full sm:w-60">

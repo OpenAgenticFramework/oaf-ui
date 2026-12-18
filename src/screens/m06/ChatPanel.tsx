@@ -460,7 +460,7 @@ export function RunChat({
           <ol aria-label={t("agents.chat.history")} className="grid gap-3">
             {turns.map((turn) => (
               <li key={turn.key} className="grid gap-2" data-testid={draft ? "draft-turn" : "chat-turn"}>
-                <div className="grid justify-items-end gap-0.5">
+                <div className="grid justify-items-end gap-stack-xs">
                   <span className="text-xs font-medium text-fg-muted">{t("agents.chat.you")}</span>
                   <p className="max-w-[85%] rounded-lg bg-surface-muted px-3 py-2 text-sm whitespace-pre-wrap text-fg">{turn.question}</p>
                 </div>
@@ -560,7 +560,7 @@ function FormRunTurns({ runs, pollMs, trace }: { runs: FormRun[]; pollMs: number
     <ol aria-label={t("agent_page.chat.form_runs")} className="mb-3 grid gap-3 rounded-lg border border-border bg-surface p-4">
       {runs.map((r) => (
         <li key={r.at} className="grid gap-2" data-testid="form-run-turn">
-          <div className="grid justify-items-end gap-0.5">
+          <div className="grid justify-items-end gap-stack-xs">
             <span className="text-xs font-medium text-fg-muted">{t("agent_page.chat.form_run_you")}</span>
             <p className="max-w-[85%] rounded-lg bg-surface-muted px-3 py-2 text-sm whitespace-pre-wrap text-fg">{r.summary || t("agent_page.chat.form_run_no_input")}</p>
           </div>

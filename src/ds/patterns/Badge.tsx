@@ -33,7 +33,7 @@ export function Badge({ tone = "neutral", icon: Icon, children, className, ...re
     <span
       data-tone={tone}
       {...rest}
-      className={cn("inline-flex w-fit items-center justify-self-start gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium", STYLES[tone], className)}
+      className={cn("inline-flex w-fit items-center justify-self-start gap-inline-xs rounded-full border px-2 py-0.5 text-xs font-medium", STYLES[tone], className)}
     >
       {Icon && <Icon aria-hidden data-icon className="size-3.5" />}
       {children}

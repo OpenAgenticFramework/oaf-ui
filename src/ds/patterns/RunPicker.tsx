@@ -157,12 +157,12 @@ export function RunPicker({ runs, value, refused = false, onChange, onAllRuns, l
         <SelectContent aria-label={labels.picker}>
           <SelectGroup>
             <SelectLabel>{labels.recent}</SelectLabel>
-            {loading && runs.length === 0 && labels.loading && <p className="px-2 py-1.5 text-sm text-fg-muted">{labels.loading}</p>}
+            {loading && runs.length === 0 && labels.loading && <p className="px-2 py-2 text-sm text-fg-muted">{labels.loading}</p>}
             {runs.map((run) => {
               const extra = what(run);
               return (
                 <SelectItem key={run.id} value={run.id} data-run={run.id}>
-                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex flex-wrap items-center gap-inline-sm">
                     <StatusBadge state={STATE[run.status]} icon={ICON[run.status]} label={t(`runs.status.${run.status}`)} />
                     <span className="text-fg-muted">
                       {when(run)}

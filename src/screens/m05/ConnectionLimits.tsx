@@ -78,7 +78,7 @@ export function ConnectionLimits({ limits: saved, busy, onSave, onDirty }: Props
         <ul aria-label={t("connection_limits.list")} className="grid gap-1">
           {limits.map((l) => (
             <li key={limitKey(l)} className="flex items-center justify-between gap-2 rounded-md border border-border px-2 py-1 text-xs">
-              <span className="grid gap-0.5">
+              <span className="grid gap-stack-xs">
                 <span className="font-mono break-all">{limitKey(l)}</span>
                 {l.query_keys.length > 0 && <span className="break-all text-fg-muted">{t("connection_limits.with_query", { keys: l.query_keys.join(", ") })}</span>}
               </span>

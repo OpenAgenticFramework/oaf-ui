@@ -103,7 +103,7 @@ function FileRow({ file, status, over, compact = false }: { file: FileMeta; stat
   };
 
   return (
-    <li data-file-id={file.id} className={cn("grid gap-1.5", !compact && "border-b border-border pb-2 last:border-0 last:pb-0")}>
+    <li data-file-id={file.id} className={cn("grid gap-stack-sm", !compact && "border-b border-border pb-2 last:border-0 last:pb-0")}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <FileText aria-hidden className="size-4 shrink-0 text-fg-muted" />
         <span data-testid="artifact-name" className="text-sm break-all text-fg">

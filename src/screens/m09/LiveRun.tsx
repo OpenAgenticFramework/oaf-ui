@@ -105,7 +105,7 @@ export function RunStarting({ slowAfterMs = SLOW_START_MS }: { slowAfterMs?: num
     return () => clearTimeout(timer);
   }, [slowAfterMs]);
   return (
-    <div data-testid="run-starting" aria-busy="true" className="grid gap-1.5 rounded-lg border border-border bg-surface p-3">
+    <div data-testid="run-starting" aria-busy="true" className="grid gap-stack-sm rounded-lg border border-border bg-surface p-3">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <StatusBadge state="running" icon={LoaderCircle} label={t("runs.live.starting")} />
         <span className="font-mono text-xs text-fg-muted tabular-nums">{t("runs.live.elapsed", { seconds })}</span>
@@ -201,7 +201,7 @@ export function RunAnswer({ run, events, focusOnArrival = false }: { run: Run; e
   }, [shown, focusOnArrival]);
   if (!shown) return null;
   return (
-    <section ref={ref} tabIndex={-1} aria-label={t("runs.live.answer")} data-testid="run-answer" className="grid gap-1.5 outline-none">
+    <section ref={ref} tabIndex={-1} aria-label={t("runs.live.answer")} data-testid="run-answer" className="grid gap-stack-sm outline-none">
       <h3 className="text-sm font-medium text-fg">{t("runs.live.answer")}</h3>
       {answer !== null ? <Markdown source={answer} headingFrom={4} testId="run-answer-markdown" /> : <StructuredValue value={structured} label={t("runs.live.answer")} />}
     </section>

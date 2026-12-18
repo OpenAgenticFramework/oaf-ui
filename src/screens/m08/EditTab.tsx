@@ -282,7 +282,7 @@ function EditRoot(props: EditTabProps & { top: ReactNode }) {
                 className="flex w-full items-center gap-3 py-3 text-left hover:bg-surface-hover focus-visible:bg-surface-hover"
                 onClick={() => onView({ kind: "section", section: row.section })}
               >
-                <span className="grid min-w-0 flex-1 gap-0.5">
+                <span className="grid min-w-0 flex-1 gap-stack-xs">
                   <span className="text-sm font-medium text-fg">{row.title}</span>
                   <span className="text-sm text-fg-muted">{row.summary}</span>
                 </span>

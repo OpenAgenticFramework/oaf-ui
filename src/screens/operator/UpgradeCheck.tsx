@@ -182,7 +182,7 @@ function LastCheck({ check }: { check: LastUpgradeCheck }) {
           <h3 id="upgrade-check-breaks" className="text-sm font-semibold">
             {t("operator.upgrade_check.what_breaks")}
           </h3>
-          <ul aria-labelledby="upgrade-check-breaks" className="grid list-disc gap-1.5 pl-5 text-sm text-fg">
+          <ul aria-labelledby="upgrade-check-breaks" className="grid list-disc gap-stack-sm pl-5 text-sm text-fg">
             {check.problems.map((problem, index) => (
               <li key={`${problem.code}-${index}`} data-code={problem.code} className="wrap-anywhere">
                 {problemText(problem, t, i18n)}
@@ -207,18 +207,18 @@ function Commands({ check }: { check: LastUpgradeCheck }) {
       </h2>
       <p className="text-sm text-fg-muted">{t("operator.upgrade_check.commands_body")}</p>
       {checkPassed(check) ? (
-        <div className="grid gap-1.5">
+        <div className="grid gap-stack-sm">
           <h3 className="text-sm font-semibold">{t("operator.upgrade_check.upgrade_label")}</h3>
           <Command text={t("operator.upgrade_check.cmd_upgrade", { version })} />
         </div>
       ) : (
-        <div className="grid gap-1.5">
+        <div className="grid gap-stack-sm">
           <h3 className="text-sm font-semibold">{t("operator.upgrade_check.check_label")}</h3>
           <p className="text-sm text-fg-muted">{t("operator.upgrade_check.upgrade_blocked")}</p>
           <Command text={t("operator.upgrade_check.cmd_check", { version })} />
         </div>
       )}
-      <div className="grid gap-1.5">
+      <div className="grid gap-stack-sm">
         <h3 className="text-sm font-semibold">{t("operator.upgrade_check.rollback_label")}</h3>
         <Command text={t("operator.upgrade_check.cmd_rollback")} />
       </div>

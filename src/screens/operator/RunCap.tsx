@@ -132,7 +132,7 @@ function WorkspaceCap({ onChange, notice }: { onChange(change: Change): void; no
           if (workspace && cap !== null) onChange({ target: "workspace", workspace, cap });
         }}
       >
-        <div className="grid gap-1.5">
+        <div className="grid gap-stack-sm">
           <Label id="run-cap-workspace-label">{t("operator.run_cap.workspace_label")}</Label>
           <Select value={workspaceId} onValueChange={setWorkspaceId} disabled={!workspaces.data}>
             <SelectTrigger aria-labelledby="run-cap-workspace-label" className="w-full sm:w-80">

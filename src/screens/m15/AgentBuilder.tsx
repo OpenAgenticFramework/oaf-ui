@@ -390,7 +390,7 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
           pinned={pinned || undefined}
           footer={
             publishing && built ? (
-              <p role="status" data-testid="builder-publishing" className="inline-flex items-start gap-1.5 rounded-md border border-border bg-surface p-3 text-sm text-fg">
+              <p role="status" data-testid="builder-publishing" className="inline-flex items-start gap-inline-sm rounded-md border border-border bg-surface p-3 text-sm text-fg">
                 <LoaderCircle aria-hidden className="mt-0.5 size-4 shrink-0 motion-safe:animate-spin" />
                 <span>
                   <span className="font-medium">{t("builder_canvas.publishing")}</span> {t("builder_canvas.publishing_body", { name: built.name })}
@@ -413,7 +413,7 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
         <>
           <p className="text-sm text-fg-muted">{t("builder_canvas.edit_body")}</p>
           {busy === "working" && (
-            <p role="status" className="inline-flex items-start gap-1.5 text-sm text-fg">
+            <p role="status" className="inline-flex items-start gap-inline-sm text-sm text-fg">
               <LoaderCircle aria-hidden className="mt-0.5 size-4 shrink-0 motion-safe:animate-spin" />
               {t("builder_canvas.edit_working")}
             </p>
@@ -600,7 +600,7 @@ function NextSteps({ agentId, published, onPublish, onKeepBuilding }: { agentId:
   const t = useT();
   return (
     <section aria-labelledby="builder-next-steps" data-testid="builder-next-steps" className="grid gap-2 rounded-md border border-border bg-surface p-3">
-      <h3 id="builder-next-steps" className="inline-flex items-center gap-1.5 text-sm font-semibold text-fg">
+      <h3 id="builder-next-steps" className="inline-flex items-center gap-inline-sm text-sm font-semibold text-fg">
         <CircleCheck aria-hidden className="size-4" />
         {t("builder_canvas.done_title")}
       </h3>

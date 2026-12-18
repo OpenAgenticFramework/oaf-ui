@@ -128,7 +128,7 @@ function Report({ report }: { report: HealthReport }) {
             <CircleAlert aria-hidden className="size-4" />
             {t("operator.health.warnings_title")}
           </h2>
-          <ul aria-labelledby="health-warnings" className="grid list-disc gap-1.5 pl-5 text-sm text-fg">
+          <ul aria-labelledby="health-warnings" className="grid list-disc gap-stack-sm pl-5 text-sm text-fg">
             {report.warnings.map((code) => (
               <li key={code} data-code={code}>
                 {warningText(code, t, (key) => i18n.exists(key))}

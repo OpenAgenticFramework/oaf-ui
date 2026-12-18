@@ -117,7 +117,7 @@ export function ApprovalCard({
           {title}
         </h3>
       )}
-      <p role="status" className="inline-flex items-center gap-1.5 text-xs text-fg-muted">
+      <p role="status" className="inline-flex items-center gap-inline-xs text-xs text-fg-muted">
         <Hourglass aria-hidden className="size-3.5" />
         {t("assistant.workflow_builder.waiting_for_you")}
       </p>
@@ -142,21 +142,21 @@ export function ApprovalCard({
         </ul>
       )}
       {warning && (
-        <p role="status" data-testid="approval-warning" className="inline-flex items-start gap-1.5 text-sm text-fg">
+        <p role="status" data-testid="approval-warning" className="inline-flex items-start gap-inline-sm text-sm text-fg">
           <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" />
           {warning}
         </p>
       )}
       {own && <p className="text-sm text-fg-muted">{t("runs.pending.self_note")}</p>}
       {stale && (
-        <p role="alert" data-testid="approval-stale" className="inline-flex items-start gap-1.5 text-sm text-fg">
+        <p role="alert" data-testid="approval-stale" className="inline-flex items-start gap-inline-sm text-sm text-fg">
           <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" />
           {t("assistant.workflow_builder.changed_since_asked")}
         </p>
       )}
       {gate && (
         <div role="alert" data-testid="approval-test-gate" className="grid gap-2 text-sm text-fg">
-          <p className="inline-flex items-start gap-1.5">
+          <p className="inline-flex items-start gap-inline-sm">
             <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" />
             {gate.reason === "last_test_failed" ? t("workflows.tests.gate_failed") : t("workflows.tests.gate_none")}{" "}
             {t("workflows.tests.gate_hint_card")}

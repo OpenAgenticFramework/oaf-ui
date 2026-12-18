@@ -156,7 +156,7 @@ function BeforeAfter({ name, before, after, schema = false }: { name: string; be
     return typeof v === "boolean" ? t(v ? "assistant.change.yes" : "assistant.change.no") : plain(v) || t("assistant.change.empty");
   };
   return (
-    <div className="grid gap-0.5">
+    <div className="grid gap-stack-xs">
       <span className="font-medium">{name}</span>
       {before !== undefined && before !== null && (
         <div className="whitespace-pre-wrap text-fg-muted">

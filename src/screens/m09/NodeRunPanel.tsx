@@ -96,7 +96,7 @@ function AttemptRow({ attempt, row, dataKept }: { attempt: StepAttempt; row: Ste
   const input = attempt.input !== undefined ? attempt.input : row?.hasInput ? row.input : undefined;
   const output = attempt.output !== undefined ? attempt.output : row?.hasOutput ? row.output : undefined;
   return (
-    <li data-testid="node-attempt" className="grid gap-1.5 border-b border-border pb-2 last:border-0 last:pb-0">
+    <li data-testid="node-attempt" className="grid gap-stack-sm border-b border-border pb-2 last:border-0 last:pb-0">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
         <span className="font-medium text-fg">{item}</span>
         <span className="text-fg-muted">{t("runs.workflow.panel.attempt", { attempt: attempt.attempt })}</span>

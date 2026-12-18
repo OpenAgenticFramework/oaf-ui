@@ -84,7 +84,7 @@ export function AgentAvatar({
   if (!editable && !set) return null;
 
   return (
-    <div className="grid gap-1.5" data-testid="agent-avatar">
+    <div className="grid gap-stack-sm" data-testid="agent-avatar">
       {editable && (
         <Field label={t("agents.profile.avatar")} description={t("agents.profile.avatar_hint")} error={problem ?? undefined} className="sm:max-w-sm">
           {(p) => (

@@ -295,7 +295,7 @@ function Questions({ conversation, onRestart }: { conversation: Conversation; on
       {turns.isError && <ApiErrorMessage error={asErrorBody(turns.error)} />}
       <ol aria-label={t("assistant.chat.history")} className="grid gap-3">
         {view.shown.map((turn) => (
-          <li key={turn.seq} data-role={turn.message.role} className={turn.message.role === "user" ? "grid justify-items-end gap-0.5" : "grid gap-0.5"}>
+          <li key={turn.seq} data-role={turn.message.role} className={turn.message.role === "user" ? "grid justify-items-end gap-stack-xs" : "grid gap-stack-xs"}>
             <span className="text-xs font-medium text-fg-muted">{turn.message.role === "user" ? t("assistant.chat.you") : t("assistant.chat.assistant")}</span>
             <p
               className={

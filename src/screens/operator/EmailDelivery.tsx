@@ -206,7 +206,7 @@ function SettingsForm({ stored }: { stored: EmailDeliveryView }) {
             />
           )}
         </Field>
-        <div className="grid gap-1.5">
+        <div className="grid gap-stack-sm">
           <span id="email-delivery-tls" className="text-sm font-medium text-fg">
             {t("email_delivery.tls")}
           </span>
@@ -350,7 +350,7 @@ function TestForm({ configured }: { configured: boolean }) {
             />
           )}
         </Field>
-        <div className="grid gap-1.5">
+        <div className="grid gap-stack-sm">
           <span id="email-delivery-language" className="text-sm font-medium text-fg">
             {t("email_delivery.test_language")}
           </span>

@@ -267,7 +267,7 @@ function FormField({
   if (field.kind === "boolean") {
     const describedBy = [help ? `${id}-desc` : null, problem ? `${id}-err` : null].filter(Boolean).join(" ") || undefined;
     return (
-      <div className="grid gap-1.5">
+      <div className="grid gap-stack-sm">
         <label className="flex items-center gap-2 text-sm font-medium text-fg">
           <input
             type="checkbox"

@@ -109,6 +109,9 @@ test("the agent's own model on AI & Tools is unchanged by any of this", async ({
   await saved(page);
   await choose(page, "New agents use", MODEL(3));
   await saved(page);
+  // A fallback row keeps its height: a 36 px icon button and 6 px above and below.
+  const row = models(page).getByRole("list", { name: "Fallback order" }).getByRole("listitem").first();
+  expect((await row.boundingBox())?.height).toBe(48);
   await models(page).getByRole("button", { name: `Remove ${MODEL(2)} from the fallbacks` }).click();
   await expect(models(page).getByText("No fallbacks yet.")).toBeVisible();
   await saved(page);

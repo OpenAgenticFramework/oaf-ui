@@ -126,7 +126,7 @@ function FallbackRow({
   // the same screen under those names, and two controls with one name is one name nobody can use.
   return (
     <div className="flex flex-wrap items-end gap-2" data-testid="fallback-row">
-      <div className="grid gap-1.5">
+      <div className="grid gap-stack-sm">
         <label htmlFor={`${id}-provider`} className="text-sm font-medium">
           {t("agents.profile.fallback_row_provider", { n: index + 1 })}
         </label>
@@ -148,7 +148,7 @@ function FallbackRow({
           </SelectContent>
         </Select>
       </div>
-      <div className="grid gap-1.5">
+      <div className="grid gap-stack-sm">
         <label htmlFor={`${id}-model`} className="text-sm font-medium">
           {t("agents.profile.fallback_row_model", { n: index + 1 })}
         </label>

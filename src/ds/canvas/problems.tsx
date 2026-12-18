@@ -35,7 +35,7 @@ export function ProblemList({ problems, id }: { problems: readonly GraphProblem[
   return (
     <ul id={id} className="grid gap-1 text-sm text-danger">
       {problems.map((p, i) => (
-        <li key={`${p.reason}-${p.node_id ?? ""}-${p.edge_index ?? ""}-${i}`} className="flex items-start gap-1.5">
+        <li key={`${p.reason}-${p.node_id ?? ""}-${p.edge_index ?? ""}-${i}`} className="flex items-start gap-inline-sm">
           <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
           <span>{problemText(t, (k) => i18n.exists(k), p)}</span>
         </li>

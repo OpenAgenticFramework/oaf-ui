@@ -26,7 +26,7 @@ export function SettingSwitch({
 }) {
   const id = useId();
   return (
-    <div className="grid gap-0.5">
+    <div className="grid gap-stack-xs">
       <label htmlFor={id} className="flex items-center gap-2 text-sm">
         <input
           id={id}

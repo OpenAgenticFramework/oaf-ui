@@ -40,7 +40,7 @@ export function StatusBadge({ state, className, label, icon }: { state: RunNodeS
   return (
     <span
       data-state={state}
-      className={cn("inline-flex w-fit items-center justify-self-start gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium", STYLES[state], className)}
+      className={cn("inline-flex w-fit items-center justify-self-start gap-inline-xs rounded-full border px-2 py-0.5 text-xs font-medium", STYLES[state], className)}
     >
       <Icon aria-hidden data-icon className={cn("size-3.5", state === "running" && "motion-safe:animate-spin")} />
       {label ?? t(`status.${state}`)}

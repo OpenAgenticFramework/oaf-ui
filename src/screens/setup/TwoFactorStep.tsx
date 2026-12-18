@@ -175,7 +175,7 @@ function Enrol({ onEnrolled, note, focusOnStart = false }: { onEnrolled?: () => 
       </p>
       {enrolment !== null && (
         <>
-          <div className="grid gap-1.5">
+          <div className="grid gap-stack-sm">
             <Suspense fallback={<div className="h-48 w-48" />}>
               <QrCode value={enrolment.otpauth_uri} label={t("setup.two_factor.qr")} />
             </Suspense>

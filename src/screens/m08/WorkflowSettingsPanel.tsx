@@ -212,7 +212,7 @@ export function WorkflowSettingsPanel({
           {(p) => <Input {...p} inputMode="numeric" value={draft.max_run_time_s} readOnly={locked} onChange={(e) => set({ max_run_time_s: e.target.value })} onBlur={() => commit()} />}
         </Field>
       </div>
-      <div className="grid gap-1.5">
+      <div className="grid gap-stack-sm">
         <label className="flex items-center gap-2 text-sm text-fg">
           <input type="checkbox" className="size-4 accent-accent" checked={draft.summary_only} disabled={locked} onChange={(e) => choose({ summary_only: e.target.checked })} />
           {t("workflows.settings.summary_only")}

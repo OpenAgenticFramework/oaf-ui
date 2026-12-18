@@ -101,7 +101,7 @@ export default function Profile() {
             />
           )}
         </Field>
-        <div className="grid gap-1.5">
+        <div className="grid gap-stack-sm">
           <Label>{t("auth.account.email")}</Label>
           <p className="text-sm text-fg">{me.email}</p>
         </div>

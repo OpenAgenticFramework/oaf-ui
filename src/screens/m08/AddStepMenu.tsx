@@ -60,7 +60,7 @@ export function AddStepList({ kinds, onAdd, noTriggers }: AddStepListProps) {
             <h3 id={`${id}-${group}`} className="text-xs font-semibold tracking-wide text-fg-muted uppercase">
               {t(`canvas.group.${group}`)}
             </h3>
-            <ul className="grid gap-0.5">
+            <ul className="grid gap-stack-xs">
               {items.map((kind) => (
                 <li key={kind.slug}>
                   <button
@@ -197,7 +197,7 @@ export function StepWithAdd(props: CanvasNodeContentProps) {
               <PopoverTrigger asChild>
                 <button
                   type="button"
-                  className="inline-flex min-h-6 min-w-6 items-center justify-center gap-1 rounded-full border border-dashed border-border-strong px-1.5 text-xs text-fg-muted hover:border-accent hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                  className="inline-flex min-h-6 min-w-6 items-center justify-center gap-1 rounded-full border border-dashed border-border-strong px-inline-xs text-xs text-fg-muted hover:border-accent hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                   aria-label={t("workflowCanvas.add.after", {
                     step: node.id,
                     port: portText(t, port),

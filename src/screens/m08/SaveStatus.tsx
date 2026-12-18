@@ -17,7 +17,7 @@ export function SaveStatus({ status, error, onReload }: { status: string; error:
   const errorKey = error && i18n.exists(`errors.${error}`) ? `errors.${error}` : error ? error : null;
   return (
     <div className="flex flex-wrap items-center gap-3 text-sm" data-testid="save-status" data-status={status}>
-      <p role="status" className="inline-flex items-center gap-1.5 text-fg-muted">
+      <p role="status" className="inline-flex items-center gap-inline-sm text-fg-muted">
         {status === "saving" && <LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />}
         {status === "saved" && <CheckCircle2 aria-hidden className="size-4" />}
         {status === "error" && <CircleAlert aria-hidden className="size-4 text-danger" />}

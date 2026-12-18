@@ -12,8 +12,8 @@
  *
  * `DETAILS_CLASS` goes on the `<dl>`. When each `dt`/`dd` pair is wrapped in its own `<div>`, the
  * wrapper takes `DETAILS_ROW_CLASS`, which lays it out on the list's columns (a subgrid), so every
- * row's label column is the same width. A row keeps a 12px column gap from `sm` up (its own
- * `gap-0.5` would otherwise set the column gap to 2px too).
+ * row's label column is the same width. A row keeps a 12px column gap from `sm` up; the row's own
+ * gap is vertical only (`gap-y-stack-xs`, label above value), so it never sets the column gap.
  */
 export const DETAILS_CLASS = "grid grid-cols-1 gap-2 text-sm sm:grid-cols-details sm:gap-x-6";
-export const DETAILS_ROW_CLASS = "grid gap-0.5 sm:col-span-2 sm:grid-cols-subgrid sm:gap-x-3";
+export const DETAILS_ROW_CLASS = "grid gap-y-stack-xs sm:col-span-2 sm:grid-cols-subgrid sm:gap-x-3";

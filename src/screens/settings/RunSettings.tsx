@@ -80,7 +80,7 @@ export default function RunSettings() {
 function SaveStatus({ save, days }: { save: SaveState; days: number | undefined }) {
   const t = useT();
   return (
-    <p role="status" data-state={save} className={save === "failed" ? "inline-flex items-center gap-1.5 text-sm text-danger" : "inline-flex items-center gap-1.5 text-sm text-fg-muted"}>
+    <p role="status" data-state={save} className={save === "failed" ? "inline-flex items-center gap-inline-sm text-sm text-danger" : "inline-flex items-center gap-inline-sm text-sm text-fg-muted"}>
       {save === "saving" && (
         <>
           <LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />

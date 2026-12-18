@@ -217,7 +217,7 @@ export function ChangeDiff({ diff, level }: { diff: string; level: 2 | 3 | 4 }) 
   const t = useT();
   const Heading = level === 2 ? "h2" : level === 3 ? "h3" : "h4";
   return (
-    <div className="grid gap-1.5">
+    <div className="grid gap-stack-sm">
       <Heading className={level === 4 ? "text-xs font-semibold text-fg" : "text-sm font-semibold text-fg"}>{t("runs.pending.change")}</Heading>
       <pre data-testid="pending-diff" className="max-h-64 overflow-auto rounded-md border border-border bg-surface-muted p-3 font-mono text-xs whitespace-pre text-fg">
         {diff}
@@ -308,7 +308,7 @@ export function RunNeedsYou({ runId, status, seen }: { runId: string; status: Ru
   const shown = waiting && typeof open === "string" ? open : answeredHere;
   if (shown === null) return null;
   return (
-    <div className="grid gap-1.5" data-testid="run-needs-you" data-action={shown}>
+    <div className="grid gap-stack-sm" data-testid="run-needs-you" data-action={shown}>
       <PendingActionById key={shown} actionId={shown} onAnswered={(answered) => setAnsweredHere(answered.id)} />
     </div>
   );

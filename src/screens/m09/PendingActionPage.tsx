@@ -56,7 +56,7 @@ export function PendingActionPage({ actionId }: { actionId: string }) {
   const t = useT();
   const query = usePendingAction(actionId);
   const back = (
-    <Link href="/runs/pending" className="inline-flex w-fit items-center gap-1.5 text-sm text-accent underline-offset-4 hover:underline">
+    <Link href="/runs/pending" className="inline-flex w-fit items-center gap-inline-sm text-sm text-accent underline-offset-4 hover:underline">
       <ArrowLeft aria-hidden className="size-4" />
       {t("runs.pending.back")}
     </Link>
@@ -224,7 +224,7 @@ function AnsweredLine({ action, done }: { action: PendingAction; done: Done | nu
       timeStyle: "short",
     }).format(new Date(action.answered_at));
   return (
-    <div className="grid gap-1.5" data-testid="pending-answer">
+    <div className="grid gap-stack-sm" data-testid="pending-answer">
       <div className="flex items-start gap-2 text-sm text-fg">
         <Icon aria-hidden className={action.status === "approved" ? "mt-0.5 size-4 shrink-0 text-status-done" : "mt-0.5 size-4 shrink-0 text-fg-muted"} />
         {done ? (
@@ -297,7 +297,7 @@ function HeldRun({ runId, open, name, canOpen }: { runId: string; open: boolean;
         {t("runs.pending.run_held")}
       </h2>
       <div className="flex flex-wrap items-center gap-3">
-        <div className="grid min-w-0 flex-[1_1_16rem] gap-0.5">
+        <div className="grid min-w-0 flex-[1_1_16rem] gap-stack-xs">
           {run && (
             <p className="text-sm text-fg" data-testid="pending-run-title">
               {name}

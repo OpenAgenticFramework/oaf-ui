@@ -157,7 +157,7 @@ function TelemetryForm({ stored }: { stored: TelemetrySettings }) {
             />
           )}
         </Field>
-        <div className="grid gap-1.5">
+        <div className="grid gap-stack-sm">
           <span id="telemetry-protocol" className="text-sm font-medium text-fg">
             {t("operator.telemetry.protocol")}
           </span>

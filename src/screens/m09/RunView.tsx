@@ -387,7 +387,7 @@ function AnswerSection({ run, events, stopped, pollMs, onShowAllFiles }: { run: 
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
           {/* The address passed `safeHttpUrl`; `noopener noreferrer` keeps the forge's page from
               reaching back into this one or learning the run's address. */}
-          <a href={pullRequest.url} target="_blank" rel="noopener noreferrer" data-testid="run-pull-request" className="inline-flex w-fit items-center gap-1.5 font-medium text-accent underline underline-offset-4">
+          <a href={pullRequest.url} target="_blank" rel="noopener noreferrer" data-testid="run-pull-request" className="inline-flex w-fit items-center gap-inline-sm font-medium text-accent underline underline-offset-4">
             <GitPullRequest aria-hidden className="size-4" />
             {pullRequest.number !== null ? t("runs.run.pull_request", { number: pullRequest.number }) : t("runs.run.pull_request_unnumbered")}
             <ExternalLink aria-hidden className="size-3.5" />
@@ -484,7 +484,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
         </div>
         {/* `data-page-header`: on a phone the actions take their own row from the page's edge, as every page header's (page.css, shell.css). */}
         <div data-page-header="" className="flex flex-wrap items-start gap-x-4 gap-y-3">
-          <div className="grid min-w-0 flex-1 basis-64 gap-1.5">
+          <div className="grid min-w-0 flex-1 basis-64 gap-stack-sm">
             <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
               <h1 className="min-w-0 text-2xl font-semibold wrap-anywhere text-fg" data-testid="run-heading">
                 <span className="sr-only">{t("run_page.heading_prefix")}</span>

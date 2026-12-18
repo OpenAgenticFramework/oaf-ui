@@ -283,7 +283,7 @@ function Turn({ role, text }: { role: ThreadMessage["role"]; text: string }) {
   const t = useT();
   const structured = role === "assistant" ? structuredReply(text) : undefined;
   return (
-    <li data-role={role} className={role === "user" ? "grid justify-items-end gap-0.5" : "grid gap-0.5"}>
+    <li data-role={role} className={role === "user" ? "grid justify-items-end gap-stack-xs" : "grid gap-stack-xs"}>
       <span className="text-xs font-medium text-fg-muted">{role === "user" ? t("agents.chat.you") : t("agents.chat.agent")}</span>
       {structured !== undefined ? (
         <div className="max-w-full rounded-lg border border-border px-3 py-2">
