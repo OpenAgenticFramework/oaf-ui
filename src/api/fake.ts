@@ -2402,6 +2402,20 @@ export class FakeApi {
   }
 
   /**
+   * Start an enrolment as `startTwoFactorEnrollment` does, and answer its id. Public for a page that
+   * opens on a setup already in progress, started by an earlier load of it: the browser holds
+   * nothing of it, as after a reload.
+   */
+  plantPendingEnrolment(): string {
+    this.enrolmentSeq += 1;
+    const id = `enr_${this.enrolmentSeq}`;
+    // As the service does it: one pending secret per person, so a second start replaces the first.
+    this.enrolments.clear();
+    this.enrolments.add(id);
+    return id;
+  }
+
+  /**
    * The setup, enrolment and operator-vault routes a session reaches, or `null` when `path` is not
    * one of them. Every operator route asks what `require_operator(recent_second_factor=True)` asks:
    * the installation operator, with a second factor inside the step-up window.
@@ -2411,15 +2425,22 @@ export class FakeApi {
 
     if (call === "POST /v1/me/two-factor") {
       if (this.me.two_factor_enrolled) return errorResponse(409, "auth.two_factor_already_enrolled");
-      this.enrolmentSeq += 1;
-      const id = `enr_${this.enrolmentSeq}`;
-      // As the service does it: one pending secret per person, so a second start replaces the first.
-      this.enrolments.clear();
-      this.enrolments.add(id);
+      const id = this.plantPendingEnrolment();
       const secret = `JBSWY3DPEHPK3PX${"PQRSTUVWXYZ234567"[(this.enrolmentSeq - 1) % 17]}`;
       // The URI carries no real seed: the fake accepts one fixed code, as it does for step-up.
       const label = encodeURIComponent(this.me.email);
       return json({ enrollment_id: id, otpauth_uri: `otpauth://totp/OpenAgenticFramework:${label}?secret=${secret}&issuer=OpenAgenticFramework&algorithm=SHA1&digits=6&period=30` });
+    }
+    // `getTwoFactorStatus`: whether it is on and whether a started setup waits, never the secret.
+    if (call === "GET /v1/me/two-factor") {
+      const enrolled = this.me.two_factor_enrolled;
+      return json({ enrolled, pending: !enrolled && this.enrolments.size > 0 });
+    }
+    // `cancelTwoFactorEnrollment`: the pending secret stops working. Nothing pending is no error.
+    if (call === "DELETE /v1/me/two-factor/enrollment") {
+      if (this.me.two_factor_enrolled) return errorResponse(409, "auth.two_factor_already_enrolled");
+      this.enrolments.clear();
+      return new Response(null, { status: 204 });
     }
     if (call === "POST /v1/me/two-factor/confirmation") {
       const { enrollment_id: id, code } = req.body as { enrollment_id: string; code: string };

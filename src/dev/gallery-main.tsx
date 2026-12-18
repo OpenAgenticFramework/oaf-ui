@@ -75,6 +75,8 @@ if (params.has("act_without_asking")) fake.assistantSettings = { act_without_ask
 // drawn rather than the shell, because what is shown is decided by the shell's own first read being
 // refused — a harness that drew the enrolment screen directly would prove nothing about the gate.
 if (params.has("not_enrolled") || params.has("enrolment_required")) fake.me = { ...fake.me, two_factor_enrolled: false };
+// `?two_factor_pending`: a setup started by an earlier load of the page, as after a reload.
+if (params.has("two_factor_pending")) fake.plantPendingEnrolment();
 if (params.has("require_two_factor") || params.has("enrolment_required")) fake.requireTwoFactor.add(fake.me.membership_id);
 const enrolmentRequired = params.has("enrolment_required");
 

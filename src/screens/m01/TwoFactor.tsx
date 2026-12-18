@@ -7,7 +7,8 @@
  * Enrolment is the wizard's own `TwoFactorStep` (`startTwoFactorEnrollment` then
  * `confirmTwoFactorEnrollment`), with its "this step cannot be skipped" line replaced: that sentence
  * is about the installation operator, and here enrolment is usually a choice. It begins when the
- * person presses **Set up**, not when the page opens (see `Add`).
+ * person presses **Set up**, not when the page opens, and a setup already in progress is said and
+ * offered to continue or start over rather than replaced (see `Add`).
  *
  * **Removal says why before it refuses.** `removeTwoFactor` is answered
  * `auth.two_factor_required_for_role` while something requires the enrolment — the workspace's own
@@ -20,8 +21,8 @@
  * grow by a screen most people open once.
  */
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { ME_KEY, useApi, useMe, type Me } from "../../api/react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ME_KEY, useApi, useMe, useSessionHolder, type Me } from "../../api/react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { Button } from "../../ds/components/button";
 import { Field, Form } from "../../ds/components/form";
@@ -72,29 +73,92 @@ export default function TwoFactor() {
   );
 }
 
+/** `getTwoFactorStatus`: on, off, and whether a started setup is waiting. Never the secret. */
+const STATUS_KEY = ["me", "two-factor"] as const;
+
 /**
  * **Visiting this page starts nothing.** `startTwoFactorEnrollment` hands out a secret and the
  * service keeps one pending secret per person, so every start replaces the one before it: a page
  * that started on arrival made a new enrolment for every visit, and invalidated the secret in the
- * authenticator of somebody who had only come back to look. The contract has no call to read or
- * cancel a pending enrolment, so the only way to not create one is not to ask. The page therefore
- * states where things stand, and `TwoFactorStep` (which starts on mount) is not drawn until the
- * button is pressed.
+ * authenticator of somebody who had only come back to look. So the page reads where things stand
+ * (`getTwoFactorStatus`, which never sends the secret again), and `TwoFactorStep` (which starts on
+ * mount) is not drawn until a button is pressed.
  *
- * Pressing it again after leaving is answered from the session holder, which keeps the secret in
- * memory for a few minutes and shares it between tabs, so the same secret comes back rather than a
- * new one. After a reload that memory is gone and the press starts a new one, replacing the old.
+ * **A setup already in progress is said, not silently replaced.** The page offers to continue it when
+ * this browser still holds its secret (the session holder keeps it in memory for a few minutes and
+ * shares it between tabs), and to start over in any case. Starting over cancels the pending one
+ * first (`cancelTwoFactorEnrollment`) and tells the other tabs to let go of it, so the next start
+ * asks the server for a new secret instead of being handed back the dead one.
+ *
+ * If the state cannot be read the page offers **Set up** as it did before there was a read: the read
+ * only spares a pending setup, and a page with no way forward would spare nothing.
  */
 function Add({ onAdded }: { onAdded(): void }) {
   const t = useT();
+  const client = useApi();
+  const session = useSessionHolder();
+  const me = useMe();
   const queryClient = useQueryClient();
   const [starting, setStarting] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiErrorBody | null>(null);
+  const status = useQuery({
+    queryKey: STATUS_KEY,
+    refetchOnMount: "always",
+    // Forgotten when the page is left: drawn from the cache on the way back, an answer from before a
+    // start would offer Set up for a setup now in progress until the new read lands.
+    gcTime: 0,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const { data, error: refused } = await client.GET("/v1/me/two-factor", { signal });
+      if (!data) throw refused;
+      return data;
+    },
+  });
   const enrolled = () => {
     // The profile is what every other screen reads `two_factor_enrolled` from, so it says so in the
     // same step as this screen does rather than one read later.
     queryClient.setQueryData<Me>(ME_KEY, (me) => (me ? { ...me, two_factor_enrolled: true } : me));
     onAdded();
     void queryClient.invalidateQueries({ queryKey: ME_KEY });
+    void queryClient.invalidateQueries({ queryKey: STATUS_KEY });
+  };
+  const startOver = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const { response, error: refused } = await client.DELETE("/v1/me/two-factor/enrollment");
+      if (!response.ok) throw refused;
+      session.enrolmentDropped(me.user_id);
+      queryClient.setQueryData(STATUS_KEY, { enrolled: false, pending: false });
+      setStarting(true);
+    } catch (thrown) {
+      setError(asErrorBody(thrown));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const pending = status.data?.pending === true;
+  const held = pending && session.pendingEnrolment(me.user_id) !== null;
+  // Drawn again when Continue finds the secret gone (it is let go ten minutes after its start, and
+  // nothing redraws this page then): starting without it would replace the pending setup silently.
+  const [, recheck] = useState(0);
+  const continueSetup = () => {
+    if (session.pendingEnrolment(me.user_id) === null) recheck((n) => n + 1);
+    else setStarting(true);
+  };
+  const setUp = async () => {
+    if (session.pendingEnrolment(me.user_id) !== null) {
+      // Asked again rather than trusted from the page's first read: another tab may have started a
+      // setup since, and that secret is live. Only when the server says nothing is pending now
+      // (cancelled or spent elsewhere) is the secret this browser holds dead, so let go of it and
+      // the start is new instead of handing back one that would be refused.
+      setBusy(true);
+      const fresh = await status.refetch();
+      setBusy(false);
+      if (fresh.isSuccess && !fresh.data.pending) session.enrolmentDropped(me.user_id);
+    }
+    setStarting(true);
   };
   return (
     <section className="grid gap-4 rounded-lg border border-border bg-surface p-4" aria-labelledby="two-factor-add">
@@ -103,9 +167,29 @@ function Add({ onAdded }: { onAdded(): void }) {
       </h2>
       <p className="text-sm text-fg-muted">{t("two_factor.add_body")}</p>
       {starting ? (
-        <TwoFactorStep onEnrolled={enrolled} note={<p className="text-sm text-fg-muted">{t("two_factor.required.other_sessions")}</p>} />
+        <TwoFactorStep onEnrolled={enrolled} focusOnStart note={<p className="text-sm text-fg-muted">{t("two_factor.required.other_sessions")}</p>} />
+      ) : status.isPending ? (
+        <p role="status" className="text-sm text-fg-muted">
+          {t("shell.loading")}
+        </p>
+      ) : pending ? (
+        <>
+          <p className="text-sm text-fg">{t("two_factor.pending")}</p>
+          <p className="text-sm text-fg-muted">{t("two_factor.pending_hint")}</p>
+          {error && <ApiErrorMessage error={error} />}
+          <div className="flex flex-wrap gap-2">
+            {held && (
+              <Button type="button" className="w-fit" onClick={continueSetup}>
+                {t("two_factor.continue")}
+              </Button>
+            )}
+            <Button type="button" variant={held ? "secondary" : undefined} className="w-fit" disabled={busy} onClick={() => void startOver()}>
+              {t("two_factor.start_over")}
+            </Button>
+          </div>
+        </>
       ) : (
-        <Button type="button" className="w-fit" onClick={() => setStarting(true)}>
+        <Button type="button" className="w-fit" disabled={busy} onClick={() => void setUp()}>
           {t("two_factor.set_up")}
         </Button>
       )}

@@ -48,9 +48,9 @@ const QrCode = lazyRoute(() => import("./QrCode").catch(() => ({ default: () => 
  * the workspace's own reason where it is not. Left out, the operator's sentence stands, which is
  * what the wizard wants.
  */
-export default function TwoFactorStep({ onEnrolled, note }: { onEnrolled?: () => void; note?: ReactNode } = {}) {
+export default function TwoFactorStep({ onEnrolled, note, focusOnStart }: { onEnrolled?: () => void; note?: ReactNode; focusOnStart?: boolean } = {}) {
   const me = useMe();
-  if (onEnrolled) return <Enrol onEnrolled={onEnrolled} note={note} />;
+  if (onEnrolled) return <Enrol onEnrolled={onEnrolled} note={note} focusOnStart={focusOnStart} />;
   // Already enrolled while step 2 is still pending — a reload between confirming the code and the
   // step being recorded. There is nothing to enrol: `startTwoFactorEnrollment` would be refused
   // `auth.two_factor_already_enrolled`, and asking for another code would be asking twice for work
@@ -78,7 +78,14 @@ function AlreadyEnrolled() {
   );
 }
 
-function Enrol({ onEnrolled, note }: { onEnrolled?: () => void; note?: ReactNode }) {
+/**
+ * `focusOnStart` is for a step drawn by a button press (the account screen's **Set up**): the button
+ * is gone, so focus goes to this step's heading, and the code field does not take it when the secret
+ * arrives. Reading on from the heading then passes the QR code and the typed key before the field,
+ * which is the order somebody needs them in. Without it the field takes focus, as the wizard's
+ * screens have it, where the step is the whole page.
+ */
+function Enrol({ onEnrolled, note, focusOnStart = false }: { onEnrolled?: () => void; note?: ReactNode; focusOnStart?: boolean }) {
   const t = useT();
   const client = useApi();
   const session = useSessionHolder();
@@ -90,6 +97,11 @@ function Enrol({ onEnrolled, note }: { onEnrolled?: () => void; note?: ReactNode
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const started = useRef(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (focusOnStart) heading.current?.focus();
+  }, [focusOnStart]);
 
   // Started once, on arrival: a second call would hand out a second secret and leave the person
   // holding the one their authenticator no longer matches. The ref is what makes a second pass in
@@ -151,13 +163,17 @@ function Enrol({ onEnrolled, note }: { onEnrolled?: () => void; note?: ReactNode
 
   return (
     <>
-      <h2 className="text-lg font-semibold">{t("setup.two_factor.title")}</h2>
+      <h2 ref={heading} tabIndex={focusOnStart ? -1 : undefined} className="text-lg font-semibold">
+        {t("setup.two_factor.title")}
+      </h2>
       <p className="text-sm text-fg-muted">{t("setup.two_factor.body")}</p>
       {note === undefined ? <p className="text-sm text-fg-muted">{t("setup.two_factor.required")}</p> : note}
       {error && <ApiErrorMessage error={error} />}
-      {enrolment === null ? (
-        !error && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>
-      ) : (
+      {/* Present from the first render, so the word is announced when it appears and not missed. */}
+      <p role="status" className={enrolment === null && !error ? "text-sm text-fg-muted" : "sr-only"}>
+        {enrolment === null && !error ? t("shell.loading") : ""}
+      </p>
+      {enrolment !== null && (
         <>
           <div className="grid gap-1.5">
             <Suspense fallback={<div className="h-48 w-48" />}>
@@ -178,7 +194,14 @@ function Enrol({ onEnrolled, note }: { onEnrolled?: () => void; note?: ReactNode
           >
             <Field label={t("setup.two_factor.code")}>
               {(p) => (
-                <Input {...p} value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" autoFocus />
+                <Input
+                  {...p}
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  autoFocus={!focusOnStart}
+                />
               )}
             </Field>
             <Button type="submit" disabled={busy || !code.trim()}>
