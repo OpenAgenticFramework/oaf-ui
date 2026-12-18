@@ -303,7 +303,7 @@ export function Gallery() {
       </Section>
       <Section title="Choice cards and the create modal">
         <fieldset className="grid gap-2">
-          <legend className="mb-1.5 text-sm font-medium text-fg">How to start</legend>
+          <legend className="mb-stack-sm text-sm font-medium text-fg">How to start</legend>
           <div className="grid gap-2 sm:grid-cols-3" data-testid="choice-cards">
             <ChoiceCard name="gallery-way" checked={way === "assistant"} title="With the assistant" description="Describe it; the assistant builds it." onChange={() => setWay("assistant")} />
             <ChoiceCard name="gallery-way" checked={way === "blank"} title="Blank" description="An empty diagram to fill in." onChange={() => setWay("blank")} />
@@ -338,7 +338,7 @@ export function Gallery() {
               {(p) => <Textarea {...p} rows={2} />}
             </Field>
             <fieldset className="grid gap-2">
-              <legend className="mb-1.5 text-sm font-medium text-fg">How to start</legend>
+              <legend className="mb-stack-sm text-sm font-medium text-fg">How to start</legend>
               <div className="grid gap-2 sm:grid-cols-2">
                 <ChoiceCard name="gallery-modal-way" checked={way === "assistant"} title="With the assistant" description="Describe it; the assistant builds it." onChange={() => setWay("assistant")} />
                 <ChoiceCard name="gallery-modal-way" checked={way === "blank"} title="Blank" description="An empty diagram to fill in." onChange={() => setWay("blank")} />
