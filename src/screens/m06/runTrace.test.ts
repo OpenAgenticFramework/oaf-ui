@@ -176,12 +176,19 @@ describe("runHighlight", () => {
     expect(fired.edges["in-trigger-trg_1>agent"]).toBe("run");
     expect(inputs(fired)).toEqual(["in-conversation", "in-api"]);
 
-    // A thread's run, by the conversation.
-    expect(over({ started_by: { kind: "api_key", id: "key_1" }, thread_id: "thr_1" }).edges["in-conversation>agent"]).toBe("run");
+    // A thread's run, by the conversation; an API key's run in a thread (startRun's `thread_key`), by the API.
+    expect(over({ started_by: { kind: "user", id: "usr_1" }, thread_id: "thr_1" }).edges["in-conversation>agent"]).toBe("run");
+    const keyThread = over({ started_by: { kind: "api_key", id: "key_1" }, thread_id: "thr_1" });
+    expect(keyThread.edges["in-api>agent"]).toBe("run");
+    expect(inputs(keyThread)).toEqual(["in-conversation", "in-trigger-trg_1"]);
 
     // A trigger no longer drawn: no way in is drawn, and none of the others is called unused but by its run.
     const gone = over({ started_by: { kind: "job", id: "job_1" }, trigger: { kind: "schedule", id: "trg_gone" } });
     expect(Object.keys(gone.edges).filter((k) => k.endsWith(">agent"))).toEqual([]);
+    expect(inputs(gone)).toEqual([]);
+    // Nor when the diagram has no trigger nodes at all (the triggers not read yet, or not readable).
+    const unread = runHighlight({ ...data, inputs: data.inputs.filter((n) => !n.id.startsWith("in-trigger-")) }, { run: { ...run("succeeded"), started_by: { kind: "job", id: "job_1" }, trigger: { kind: "schedule", id: "trg_1" } } as Run, events: [] })!;
+    expect(inputs(unread)).toEqual([]);
 
     // A run that does not say how it came in: drawn by the conversation, but no input is "Not used".
     const unknown = over({ started_by: { kind: "system", id: "system" } });

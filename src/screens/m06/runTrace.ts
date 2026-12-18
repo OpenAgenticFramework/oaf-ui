@@ -226,17 +226,18 @@ function toolTimes(events: readonly RunEvent[]): Map<string, { ms: number | null
 }
 
 /**
- * The input a run came in by, from the run itself: a trigger's run by that trigger, a person's run (Chat, a
- * test) or a thread's by the conversation, an API key's by the API. `known` is false when the run does not
- * say: then no input can be called unused. A known input the diagram does not draw (a trigger since removed)
- * is `known` with no node.
+ * The input a run came in by, from the run itself: a trigger's run by that trigger, an API key's by the API
+ * (a thread it continues too), a person's run (Chat, a test) or another thread's by the conversation. `known`
+ * is false when the run does not say: then no input can be called unused. A known input the diagram does not
+ * draw (a trigger since removed) is `known` with no node.
  */
 function cameInBy(data: AgentDiagramData, run: Run): { known: boolean; node: string | null } {
   const drawn = (id: string) => (data.inputs.some((n) => n.id === id) ? id : null);
   const trigger = run.trigger?.id;
   if (trigger) return { known: true, node: drawn(`in-trigger-${trigger}`) };
-  if (run.thread_id || run.started_by?.kind === "user") return { known: true, node: drawn("in-conversation") };
+  // An API key's run came in by startRun even when it continues a thread (`thread_key`): the API, not Chat.
   if (run.started_by?.kind === "api_key") return { known: true, node: drawn("in-api") };
+  if (run.thread_id || run.started_by?.kind === "user") return { known: true, node: drawn("in-conversation") };
   return { known: false, node: null };
 }
 
@@ -346,7 +347,9 @@ export function runHighlight(data: AgentDiagramData, trace: LiveTrace | null): R
   // Over: what it provably did not use. Tools it never called, the inputs it did not come in by; the outputs
   // join below unless it succeeded.
   const unused = [
-    ...(origin.known ? data.inputs.filter((n) => n.id !== entry).map((n) => n.id) : []),
+    // Only when its way in is drawn: a trigger the diagram does not show (removed, or the triggers not read)
+    // leaves the others unproven.
+    ...(origin.known && origin.node !== null ? data.inputs.filter((n) => n.id !== entry).map((n) => n.id) : []),
     ...data.capabilities.filter((n) => n.id.startsWith("cap-tool-") && !nodes[n.id]).map((n) => n.id),
   ];
   const took = started !== null && ended !== null ? Math.max(0, ended - started) : null;
