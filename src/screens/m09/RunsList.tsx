@@ -33,7 +33,7 @@ import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTr
 import { Popover, PopoverContent, PopoverTrigger } from "../../ds/components/popover";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
 import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
-import { EmptyState, NoMatch } from "../../ds/patterns/EmptyState";
+import { EmptyState } from "../../ds/patterns/EmptyState";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
@@ -188,7 +188,7 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
           {t("runs.list_v1.page_none_yours")}
         </p>
       ) : items && items.length === 0 ? (
-        <NoMatchRuns what={filters.what} onClear={clear} />
+        <NoMatch what={filters.what} onClear={clear} />
       ) : (
         items && <RunRows items={items} language={i18n.language} boxed={agentId === undefined} />
       )}
@@ -321,20 +321,17 @@ function RunsSkeleton() {
 }
 
 /** Filters that leave nothing: what happened, and one way out (mockup V1 "no-match"). */
-function NoMatchRuns({ what, onClear }: { what: WhatRan | null; onClear(): void }) {
+function NoMatch({ what, onClear }: { what: WhatRan | null; onClear(): void }) {
   const t = useT();
   return (
-    <NoMatch
-      data-testid="runs-no-match"
-      icon={Search}
-      title={t("runs.list.no_match_title")}
-      body={what ? t("runs.list_v1.no_match_body_one", { name: what.name }) : t("runs.list.no_match_body")}
-      action={
-        <Button variant="secondary" onClick={onClear}>
-          {t("runs.list_v1.clear_filters")}
-        </Button>
-      }
-    />
+    <div className="flex flex-col items-center gap-stack-sm rounded-lg border border-dashed border-border-strong bg-surface px-inset-lg py-stack-2xl text-center" data-testid="runs-no-match">
+      <Search aria-hidden className="size-icon-md text-fg-muted" />
+      <h2 className="text-title font-semibold text-fg">{t("runs.list.no_match_title")}</h2>
+      <p className="max-w-prose text-sm text-fg-muted">{what ? t("runs.list_v1.no_match_body_one", { name: what.name }) : t("runs.list.no_match_body")}</p>
+      <Button variant="secondary" onClick={onClear}>
+        {t("runs.list_v1.clear_filters")}
+      </Button>
+    </div>
   );
 }
 
