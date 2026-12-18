@@ -391,7 +391,7 @@ function AddSource({ agentId, onAdded, ensureLock }: { agentId: string; onAdded(
               type="file"
               accept={FILE_ACCEPT}
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-              className="h-auto min-h-control-md py-1"
+              className="h-auto py-1.5"
             />
           )}
         </Field>

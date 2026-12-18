@@ -94,7 +94,7 @@ export function AgentAvatar({
               type="file"
               accept={ACCEPT}
               disabled={busy}
-              className="h-auto min-h-control-md py-1"
+              className="h-auto py-1.5"
               onChange={(e) => void choose(e.target.files?.[0] ?? null)}
             />
           )}
