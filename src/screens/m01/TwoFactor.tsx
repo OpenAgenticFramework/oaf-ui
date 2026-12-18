@@ -105,6 +105,9 @@ function Add({ onAdded }: { onAdded(): void }) {
   const status = useQuery({
     queryKey: STATUS_KEY,
     refetchOnMount: "always",
+    // Forgotten when the page is left: drawn from the cache on the way back, an answer from before a
+    // start would offer Set up for a setup now in progress until the new read lands.
+    gcTime: 0,
     retry: false,
     queryFn: async ({ signal }) => {
       const { data, error: refused } = await client.GET("/v1/me/two-factor", { signal });
@@ -137,10 +140,24 @@ function Add({ onAdded }: { onAdded(): void }) {
   };
   const pending = status.data?.pending === true;
   const held = pending && session.pendingEnrolment(me.user_id) !== null;
-  const setUp = () => {
-    // The server says nothing is pending (cancelled or spent elsewhere), so a secret this browser
-    // still holds is dead: handed back, it would only be refused. Let it go, so the start is new.
-    if (status.data?.pending === false) session.enrolmentDropped(me.user_id);
+  // Drawn again when Continue finds the secret gone (it is let go ten minutes after its start, and
+  // nothing redraws this page then): starting without it would replace the pending setup silently.
+  const [, recheck] = useState(0);
+  const continueSetup = () => {
+    if (session.pendingEnrolment(me.user_id) === null) recheck((n) => n + 1);
+    else setStarting(true);
+  };
+  const setUp = async () => {
+    if (session.pendingEnrolment(me.user_id) !== null) {
+      // Asked again rather than trusted from the page's first read: another tab may have started a
+      // setup since, and that secret is live. Only when the server says nothing is pending now
+      // (cancelled or spent elsewhere) is the secret this browser holds dead, so let go of it and
+      // the start is new instead of handing back one that would be refused.
+      setBusy(true);
+      const fresh = await status.refetch();
+      setBusy(false);
+      if (fresh.isSuccess && !fresh.data.pending) session.enrolmentDropped(me.user_id);
+    }
     setStarting(true);
   };
   return (
@@ -162,7 +179,7 @@ function Add({ onAdded }: { onAdded(): void }) {
           {error && <ApiErrorMessage error={error} />}
           <div className="flex flex-wrap gap-2">
             {held && (
-              <Button type="button" className="w-fit" onClick={() => setStarting(true)}>
+              <Button type="button" className="w-fit" onClick={continueSetup}>
                 {t("two_factor.continue")}
               </Button>
             )}
@@ -172,7 +189,7 @@ function Add({ onAdded }: { onAdded(): void }) {
           </div>
         </>
       ) : (
-        <Button type="button" className="w-fit" onClick={setUp}>
+        <Button type="button" className="w-fit" disabled={busy} onClick={() => void setUp()}>
           {t("two_factor.set_up")}
         </Button>
       )}

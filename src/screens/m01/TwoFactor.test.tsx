@@ -105,6 +105,84 @@ test("leaving and coming back says the setup is in progress, and Continue shows 
   expect(fake.requestsTo("/v1/me/two-factor/enrollment", "DELETE")).toHaveLength(0);
 });
 
+test("Continue starts nothing when the held secret was let go while the page was open", async () => {
+  const fake = notEnrolled();
+  function Away() {
+    const [here, setHere] = useState(true);
+    return (
+      <>
+        <button onClick={() => setHere((h) => !h)}>toggle</button>
+        {here && <TwoFactor />}
+      </>
+    );
+  }
+  const { session } = await renderSignedIn(fake, () => <Away />);
+  const user = userEvent.setup();
+
+  await user.click(await screen.findByRole("button", { name: "Set up" }));
+  await screen.findByText("JBSWY3DPEHPK3PXP");
+  await user.click(screen.getByRole("button", { name: "toggle" }));
+  await user.click(screen.getByRole("button", { name: "toggle" }));
+  const continueButton = await screen.findByRole("button", { name: "Continue setup" });
+
+  // The secret leaves this browser (its ten minutes ran out) with nothing redrawing the page.
+  session.enrolmentDropped(fake.me.user_id);
+  await user.click(continueButton);
+
+  // Continuing now would start a new secret and replace the pending one without saying so.
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Continue setup" })).toBeNull());
+  expect(screen.getByRole("button", { name: "Start over" })).toBeVisible();
+  expect(fake.requestsTo("/v1/me/two-factor", "POST")).toHaveLength(1);
+});
+
+test("coming back waits for a new read rather than offering Set up from the earlier one", async () => {
+  const fake = notEnrolled();
+  function Away() {
+    const [here, setHere] = useState(true);
+    return (
+      <>
+        <button onClick={() => setHere((h) => !h)}>toggle</button>
+        {here && <TwoFactor />}
+      </>
+    );
+  }
+  await renderSignedIn(fake, () => <Away />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Set up" }));
+  await screen.findByText("JBSWY3DPEHPK3PXP");
+  await user.click(screen.getByRole("button", { name: "toggle" }));
+
+  // The read on the way back is held in flight. The first visit's answer said nothing was pending;
+  // drawn again now, its Set up would replace the setup that has since been started.
+  // Every read is held (a remount in strict mode may send it twice), and all are answered together.
+  const held: (() => void)[] = [];
+  const answer = () => held.splice(0).forEach((release) => release());
+  fake.on("GET", "/v1/me/two-factor", (req) => new Promise<Response>((resolve) => held.push(() => resolve(fake.answerUnheld(req)))), 10);
+  await user.click(screen.getByRole("button", { name: "toggle" }));
+  expect(await screen.findByText("Loading…")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Set up" })).toBeNull();
+
+  answer();
+  expect(await screen.findByText(/A setup is already in progress for your account/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Set up" })).toBeNull();
+  expect(fake.requestsTo("/v1/me/two-factor", "POST")).toHaveLength(1);
+});
+
+test("Set up after another tab started a setup is answered with that tab's secret", async () => {
+  const fake = notEnrolled();
+  const { session } = await renderSignedIn(fake, () => <TwoFactor />);
+  const user = userEvent.setup();
+  const setUpButton = await screen.findByRole("button", { name: "Set up" });
+
+  // Another tab of this browser starts a setup after this page read that nothing was pending.
+  const other = createApiClient(fake.baseUrl, session);
+  await session.startEnrolment(fake.me.user_id, async () => (await other.POST("/v1/me/two-factor")).data!);
+
+  await user.click(setUpButton);
+  expect(await screen.findByText("JBSWY3DPEHPK3PXP")).toBeVisible();
+  expect(fake.requestsTo("/v1/me/two-factor", "POST")).toHaveLength(1);
+});
+
 test("a secret this browser still holds is not handed back once the server has nothing pending", async () => {
   const fake = notEnrolled();
   function Away() {
