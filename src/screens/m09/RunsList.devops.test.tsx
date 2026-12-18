@@ -235,6 +235,23 @@ test("test_runs_list_hides_api_key_names_once_a_new_read_of_them_is_refused", as
   expect(who()).toHaveTextContent("API key");
 });
 
+test("test_runs_list_hides_member_names_once_a_new_read_of_them_is_refused", async () => {
+  const fake = new FakeApi();
+  fake.members.push({ user_id: "usr_7", membership_id: "mbr_7", name: "Nina Ruiz", email: "nina@example.test", role: "operator", language: "en" });
+  const agent = fake.publishAgent({ name: "Triage bot" });
+  const byUser = fake.plantRun({ agentId: agent.id });
+  startedBy(fake, byUser, { kind: "user", id: "usr_7" });
+  await renderSignedIn(fake, () => <RunsList />);
+  const who = () => within(rowOf(byUser)).getByTestId("run-started-by");
+  await waitFor(() => expect(who()).toHaveTextContent("Nina Ruiz"));
+
+  // A role change reads everything again; this time the member names are not the person's to read.
+  fake.on("GET", "/v1/members", () => errorResponse(403, "auth.forbidden"), Infinity);
+  await queryClientOf(fake).invalidateQueries();
+  await waitFor(() => expect(who()).not.toHaveTextContent("Nina Ruiz"));
+  expect(who()).toHaveTextContent("A member");
+});
+
 test("test_runs_list_refreshing_on_its_poll_does_not_read_the_starters_again", async () => {
   const fake = new FakeApi();
   const agent = fake.publishAgent({ name: "Triage bot" });

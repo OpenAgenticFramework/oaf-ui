@@ -99,7 +99,7 @@ export function useRunCheck(runId: string | null, owner: { kind: "workflow" | "a
     queryFn: async (): Promise<Run | null> => {
       const { data, error } = await client.GET("/v1/runs/{run_id}", { params: { path: { run_id: runId! } } });
       if (data) return data;
-      // Gone or not this person's, by its code: another refusal (two-factor needed, say) is an error that says so.
+      // Gone or not this person's, by its code: another refusal (two-factor enrolment needed, say) is an error that says so.
       if (isUnavailable("run", error)) return null;
       throw error;
     },
