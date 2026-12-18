@@ -193,7 +193,7 @@ the parts take explicit table roles so a card row is still announced as a row of
 ```
 
 `TableCell` props: `slot` (`title` once per row · `status` · `meta`, the default · `when`, a time with no label that shares the
-last line with the `status` cell placed after it · `actions`) · `label` (the column's
+last line with the `status` cell placed after it, which drops to a line of its own when both do not fit · `actions`) · `label` (the column's
 name, shown before the value only in a card; pass the same words as the header). Use `stack` for any list people
 read on a phone (runs, Needs you, connections, usage, people, versions); leave it off for a matrix compared across
 columns (the roles table), which scrolls sideways in its box instead.
