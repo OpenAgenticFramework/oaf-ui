@@ -9,7 +9,7 @@ ARG BUILD_COMMIT=dev
 ENV BUILD_COMMIT=${BUILD_COMMIT}
 RUN pnpm build && rm -rf dist/.vite  # the build manifest is for check:bundle-size, not for serving
 
-FROM nginx:1.27-alpine
+FROM nginx:1.31-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY security-headers.conf /etc/nginx/oaf/security-headers.conf
 COPY --from=build /app/dist /usr/share/nginx/html

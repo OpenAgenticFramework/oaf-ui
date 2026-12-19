@@ -11,8 +11,12 @@ set -eu
 
 NAME="${1:-oaf-probe-ui-nginx-$(date +%s)-$$}"
 case "$NAME" in oaf-probe-ui-nginx-*) ;; *) echo "container name must start with oaf-probe-ui-nginx-" >&2; exit 2 ;; esac
-IMAGE="nginx:1.27-alpine"   # the runtime stage of the Dockerfile
 HERE=$(cd "$(dirname "$0")/.." && pwd)
+# The runtime stage of the Dockerfile, read FROM it rather than repeated here: a comment asking
+# the next person to keep two copies in step is not a mechanism, and the direction this drifts
+# is the quiet one -- the probe passing against the base we no longer ship.
+IMAGE=$(sed -n 's/^FROM \(nginx:[^ ]*\).*/\1/p' "$HERE/Dockerfile" | head -n1)
+[ -n "$IMAGE" ] || { echo "no nginx FROM line in Dockerfile: cannot tell which base to probe" >&2; exit 2; }
 ROOT=$(mktemp -d)
 trap 'rm -rf "$ROOT"' EXIT INT TERM
 
