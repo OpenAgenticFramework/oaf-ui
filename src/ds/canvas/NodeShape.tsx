@@ -9,7 +9,7 @@
  * and padding; `SHAPE_PADDING` says how much more a slanted or pointed side needs.
  *
  * - **Stroke and fill** follow the node's state (`data-tone`): idle `border-strong` on `surface`, a
- *   problem `danger`, unused a dashed `border` on `page`, a run state its `status-*` colour (skipped also
+ *   problem `danger`, unused a dashed `border-strong` on `page`, a run state its `status-*` colour (skipped also
  *   dims the fill). The host's rectangle draws no border of its own.
  * - **Selected** adds a second path, the accent ring, outside the outline. It never replaces the outline's
  *   colour, so a problem or a failed step stays red when selected.
@@ -37,7 +37,7 @@ export interface NodeShapeProps {
   state?: RunNodeState;
   /** The node has problems: the danger outline, over any state. */
   problem?: boolean;
-  /** The node starts nothing as things stand: a dashed, quiet outline. */
+  /** The node starts nothing as things stand: a dashed outline in `border-strong` on the page colour. */
   unused?: boolean;
   selected?: boolean;
   /** The outline's stroke width in pixels (the canvas draws 2, the agent diagram 1). */

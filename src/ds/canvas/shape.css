@@ -52,7 +52,8 @@
 }
 
 .oaf-shape[data-tone="problem"] { color: var(--oaf-color-danger); }
-.oaf-shape[data-tone="unused"] { --_fill: var(--oaf-color-bg-page); color: var(--oaf-color-border); }
+/* Unused: the same `border-strong` as an idle step (3:1 on the canvas, `check:contrast`), told apart by its dashes and its page-coloured fill. */
+.oaf-shape[data-tone="unused"] { --_fill: var(--oaf-color-bg-page); color: var(--oaf-color-border-strong); }
 .oaf-shape[data-tone="unused"] .oaf-shape__outline { stroke-dasharray: 6 4; }
 .oaf-shape[data-tone="waiting"] { color: var(--oaf-run-status-queued-icon); }
 .oaf-shape[data-tone="running"] { color: var(--oaf-run-status-running-icon); }
