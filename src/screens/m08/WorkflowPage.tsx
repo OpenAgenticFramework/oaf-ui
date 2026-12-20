@@ -374,7 +374,8 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
   const problems = (live ? live.problems : ((workflow?.problems ?? []) as GraphProblem[])) as readonly GraphProblem[];
   const change = live?.change;
   // Remove step goes through at once and offers Undo (WF-10): one change from the canvas or the outline, and the
-  // toast keeps what it took. Undo reads the draft as it is then, through these refs, so later edits stay.
+  // toast keeps what it took (Ctrl+Z or Cmd+Z presses the same Undo while the notice is on screen). Undo reads the
+  // draft as it is then, through these refs, so later edits stay.
   const toast = useToast();
   const dismissToast = useDismissToast();
   const latest = useRef({ raw, change });
@@ -404,9 +405,12 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
       const one = gone.nodes.length === 1 ? gone.nodes[0].node.id : null;
       const id = toast({
         title: one ? t("workflowCanvas.undo.removed_one", { name: one }) : t("workflowCanvas.undo.removed_other", { count: gone.nodes.length }),
-        body: gone.edges.length > 0 ? t("workflowCanvas.undo.removed_body") : undefined,
+        // The shortcut is named as the composer names its own: both keys, whatever the platform.
+        body: [gone.edges.length > 0 ? t("workflowCanvas.undo.removed_body") : null, t("workflowCanvas.undo.shortcut_hint")].filter(Boolean).join(" "),
         action: {
           label: t("workflowCanvas.undo.undo"),
+          // Ctrl+Z or Cmd+Z presses Undo while this notice is on screen, outside text fields (the toast's rule).
+          modKey: "z",
           altText: one ? t("workflowCanvas.undo.undo_named", { name: one }) : t("workflowCanvas.undo.undo_many", { count: gone.nodes.length }),
           onPress: () => {
             const { raw: now, change: apply } = latest.current;

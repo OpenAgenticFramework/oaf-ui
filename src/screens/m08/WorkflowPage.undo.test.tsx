@@ -35,6 +35,7 @@ function Host({ workflowId }: { workflowId: string }) {
     <>
       {here && <WorkflowPage workflowId={workflowId} {...FAST} />}
       <button onClick={() => setHere(false)}>Leave page</button>
+      <input aria-label="A text field" />
     </>
   );
 }
@@ -136,4 +137,61 @@ test("Undo on the canvas gives focus to the step that came back", async () => {
   await screen.findByText("Removed step notify");
   await user.click(within(screen.getByText("Removed step notify").closest("li")!).getByRole("button", { name: "Undo" }));
   await waitFor(() => expect(document.querySelector('.react-flow__node[data-id="notify"]')).toHaveFocus());
+});
+
+test("Ctrl+Z while the notice is on screen runs the same Undo: the step is back, said as the button says it, and the notice closes", async () => {
+  const { user, fake, wf } = await open();
+  await user.click(screen.getByRole("button", { name: "Remove step notify" }));
+  const notice = (await screen.findByText("Removed step notify")).closest("li")!;
+  await waitFor(() => expect(lastSave(fake, wf.id)?.nodes.map((n) => n.id)).toEqual(["start"]));
+  // The notice names the keys, as the composer names its own, and the button carries them.
+  expect(notice).toHaveTextContent("Its connections went with it. Ctrl+Z or Cmd+Z to undo.");
+  expect(within(notice).getByRole("button", { name: "Undo" })).toHaveAttribute("aria-keyshortcuts", "Control+Z Meta+Z");
+
+  await user.keyboard("{Control>}z{/Control}");
+
+  expect(await screen.findByRole("button", { name: "Remove step notify" })).toBeVisible();
+  await waitFor(() => expect(lastSave(fake, wf.id)).toEqual(flow));
+  expect(await screen.findByText("Step notify is back, with its connections.")).toBeVisible();
+  await waitFor(() => expect(screen.queryByText("Removed step notify")).toBeNull());
+});
+
+test("Cmd+Z does the same", async () => {
+  const { user, fake, wf } = await open();
+  await user.click(screen.getByRole("button", { name: "Remove step notify" }));
+  await screen.findByText("Removed step notify");
+  await user.keyboard("{Meta>}z{/Meta}");
+  await waitFor(() => expect(lastSave(fake, wf.id)).toEqual(flow));
+});
+
+test("Ctrl+Z in a text field is the field's own: the step stays removed and the notice stays", async () => {
+  const { user, fake, wf } = await open();
+  await user.click(screen.getByRole("button", { name: "Remove step notify" }));
+  await screen.findByText("Removed step notify");
+  await waitFor(() => expect(lastSave(fake, wf.id)?.nodes.map((n) => n.id)).toEqual(["start"]));
+  const saves = fake.workflows.saves.get(wf.id)?.length;
+
+  await user.click(screen.getByRole("textbox", { name: "A text field" }));
+  await user.keyboard("{Control>}z{/Control}");
+
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(screen.queryByRole("button", { name: "Remove step notify" })).toBeNull();
+  expect(screen.getByText("Removed step notify")).toBeInTheDocument();
+  expect(fake.workflows.saves.get(wf.id)?.length).toBe(saves);
+});
+
+test("Ctrl+Z once the notice is closed does nothing", async () => {
+  const { user, fake, wf } = await open();
+  await user.click(screen.getByRole("button", { name: "Remove step notify" }));
+  const notice = (await screen.findByText("Removed step notify")).closest("li")!;
+  await waitFor(() => expect(lastSave(fake, wf.id)?.nodes.map((n) => n.id)).toEqual(["start"]));
+  const saves = fake.workflows.saves.get(wf.id)?.length;
+  await user.click(within(notice).getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(screen.queryByText("Removed step notify")).toBeNull());
+
+  await user.keyboard("{Control>}z{/Control}");
+
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(screen.queryByRole("button", { name: "Remove step notify" })).toBeNull();
+  expect(fake.workflows.saves.get(wf.id)?.length).toBe(saves);
 });
