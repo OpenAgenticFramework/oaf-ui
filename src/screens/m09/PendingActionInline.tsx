@@ -34,6 +34,7 @@ import { Button } from "../../ds/components/button";
 import { Field } from "../../ds/components/form";
 import { Textarea } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { AnswerError } from "../shared/AnswerError";
 import { Disclosure } from "../../ds/patterns/Disclosure";
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { useT, type Translate } from "../../i18n";
@@ -206,7 +207,7 @@ export function PendingActionInline({ action, onAnswered }: { action: PendingAct
       {action.description && <p className="text-sm whitespace-pre-wrap text-fg">{action.description}</p>}
       {action.change_diff && <ChangeDiff diff={action.change_diff} level={4} />}
       {open && action.deadline && <InlineDeadline action={action} />}
-      {error && <ApiErrorMessage error={error} />}
+      {error && <AnswerError error={error} />}
       {answer}
     </section>
   );
