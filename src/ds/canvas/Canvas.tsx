@@ -256,6 +256,13 @@ const FrameNode = memo(function FrameNode({ id, data, selected }: NodeProps<Flow
 });
 
 const NODE_TYPES = { oaf: FrameNode };
+/**
+ * The wheel pans the canvas (up and down, and sideways with a sideways wheel or Shift); with Ctrl or Cmd held it
+ * zooms. A trackpad pinch zooms too: the browser sends it as a wheel with `ctrlKey` set, which React Flow zooms
+ * on while `zoomOnPinch` is on (its default). Both keys on every system: Ctrl + wheel is the habit on Windows and
+ * Linux, Cmd + wheel on a Mac. The zoom controls and the keyboard are not changed by this.
+ */
+const ZOOM_KEYS = ["Control", "Meta"];
 const FIT_VIEW = { maxZoom: 1 };
 /** The fit in a narrow panel: no smaller than a step can still be read at (`readableZoom`). */
 const FIT_VIEW_READABLE = { maxZoom: 1, minZoom: 0.6 };
@@ -672,7 +679,8 @@ export function Canvas({ ref, ...props }: CanvasProps) {
   const ariaLabels = useMemo(() => flowLabels(t), [t]);
   const onMoveStart = useCallback(
     (event: unknown) => {
-      // A move the canvas makes has no event behind it; the person's drag, wheel or pinch does.
+      // A move the canvas makes has no event behind it; the person's drag, wheel (a pan, or a zoom with Ctrl or
+      // Cmd) or pinch does.
       if (event) personMoved(follow.current, attending);
     },
     [follow, attending],
@@ -742,6 +750,10 @@ export function Canvas({ ref, ...props }: CanvasProps) {
               fitView={!startReadable}
               fitViewOptions={fitOptions}
               onMoveStart={onMoveStart}
+              panOnScroll
+              zoomOnScroll={false}
+              zoomOnPinch
+              zoomActivationKeyCode={ZOOM_KEYS}
               minZoom={0.2}
             >
               <ViewportStart startReadable={startReadable} target={attention} follow={follow} run={props.attend ? props.attendKey : undefined} />
