@@ -75,11 +75,13 @@ export function Page({ width = "content", children, className }: { width?: PageW
  * `.oaf-page-header__actions` does: beside the title it wrapped one button per row in what the menu button
  * leaves.
  */
-export function PageHeader({ title, action, children }: { title: ReactNode; action?: ReactNode; children?: ReactNode }) {
+export function PageHeader({ title, leading, action, children }: { title: ReactNode; leading?: ReactNode; action?: ReactNode; children?: ReactNode }) {
   usePageTitle(typeof title === "string" ? title : undefined);
   return (
     <div data-page-header="" className="flex min-h-control-md flex-wrap items-center gap-3">
       <div className="mr-auto flex min-w-0 flex-wrap items-center gap-3">
+        {/* Before the h1 and outside it, so the heading (and the document title) stay the plain name. */}
+        {leading}
         <h1 className="min-w-0 text-2xl font-semibold wrap-anywhere text-fg">{title}</h1>
         {children}
       </div>
