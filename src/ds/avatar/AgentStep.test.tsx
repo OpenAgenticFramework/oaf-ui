@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+import { render, screen } from "@testing-library/react";
+import { expect, test } from "vitest";
+import { FakeApi } from "../../api/fake";
+import { renderSignedIn } from "../../screens/harness";
+import { DefaultNodeContent } from "../canvas/Canvas";
+import { CATALOGUE_V1 } from "../canvas/fixtures";
+import type { WorkflowNode } from "../canvas/graph";
+import { agentStepId } from "./AgentStep";
+
+const kindOf = (slug: string) => CATALOGUE_V1.find((k) => k.slug === slug);
+const step = (slug: string, settings: Record<string, unknown>): WorkflowNode => ({
+  id: "read",
+  kind: { slug, version: 1 },
+  settings,
+  position: { x: 0, y: 0 },
+  mode: "per_item",
+});
+const content = (node: WorkflowNode) => <DefaultNodeContent node={node} kind={kindOf(node.kind.slug)} problems={[]} state={undefined} mode="edit" />;
+
+test("only a published-agent step with an id names an agent", () => {
+  expect(agentStepId(step("agent.published", { agent_id: "agt_1" }))).toBe("agt_1");
+  expect(agentStepId(step("agent.published", {}))).toBeNull();
+  expect(agentStepId(step("agent.published", { agent_id: 7 }))).toBeNull();
+  expect(agentStepId(step("agent.quick", { quick_agent: {} }))).toBeNull();
+  expect(agentStepId(step("logic.if", { agent_id: "agt_1" }))).toBeNull();
+});
+
+test("an agent step shows the agent's robot in its tile; other steps keep their kind's icon", () => {
+  render(
+    <>
+      {content(step("agent.published", { agent_id: "agt_1" }))}
+      {content(step("logic.if", { condition: "x" }))}
+    </>,
+  );
+  expect(screen.getAllByTestId("agent-avatar")).toHaveLength(1);
+  // Without the API (a gallery), the kind stays as it was.
+  expect(screen.getAllByText("Agent").length).toBeGreaterThan(0);
+});
+
+test("signed in, the agent step says which agent it runs, by name", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Web researcher" });
+  await renderSignedIn(fake, () => content(step("agent.published", { agent_id: agent.id })));
+  expect(await screen.findByText(/· Web researcher$/)).toBeInTheDocument();
+  expect(screen.getByTestId("agent-avatar")).toHaveAttribute("aria-hidden", "true");
+});
+
+test("an agent the person may not read keeps the bare kind", async () => {
+  const fake = new FakeApi();
+  fake.publishAgent({ name: "Someone's agent" });
+  await renderSignedIn(fake, () => content(step("agent.published", { agent_id: "agt_not_listed" })));
+  await screen.findByTestId("agent-avatar");
+  expect(screen.queryByText(/·/)).toBeNull();
+});
