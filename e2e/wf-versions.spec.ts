@@ -9,8 +9,9 @@
  *
  * `?workflow_run` plants "Support intake" with its runs: one published version, which is the live one.
  */
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { axe, settled } from "./helpers";
+import { axe, settled, WCAG } from "./helpers";
 
 const FIRST_PAINT_MS = 15_000;
 const HARNESS = "/ds-gallery.html";
@@ -60,6 +61,29 @@ for (const theme of ["light", "dark"] as const) {
     expect(new URL(page.url()).searchParams.has("version")).toBe(false);
   });
 }
+
+test("the pressed View keeps its words and its name, and axe passes on the versions list (WCAG 2.5.3)", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openVersion(page, "light");
+  const view = page.getByTestId("version-view-1");
+  await expect(view).toHaveAttribute("aria-pressed", "true");
+  await expect(view).toHaveAccessibleName("View version 1");
+  await expect(view).toHaveText("View");
+  await settled(page);
+  // Label in Name is experimental in axe, so the WCAG tags alone skip it: it is asked for by name too,
+  // and the scan must show it ran on the pressed button.
+  const result = await new AxeBuilder({ page })
+    .include('[data-testid="workflow-versions"]')
+    .withRules(["label-content-name-mismatch"])
+    .analyze();
+  expect(result.violations).toEqual([]);
+  const ran = result.passes.find((rule) => rule.id === "label-content-name-mismatch");
+  expect(ran?.nodes.some((node) => node.html.includes(`data-testid="version-view-1"`) && node.html.includes(`aria-pressed="true"`))).toBe(true);
+  const wcag = await new AxeBuilder({ page }).include('[data-testid="workflow-versions"]').withTags(WCAG).analyze();
+  expect(wcag.violations).toEqual([]);
+  expect(await axe(page)).toEqual([]);
+});
 
 test("under reduced motion the edges keep their arrowheads and stop moving", async ({ page }) => {
   test.setTimeout(90_000);
