@@ -1967,6 +1967,7 @@
       "handle": "Puerto"
     },
     "kind_unknown": "Tipo desconocido ({kind})",
+    "agent_step_kind": "{kind} · {name}",
     "input_port": "Entrada: {port}",
     "output_port": "Salida: {port}",
     "port": {

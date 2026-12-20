@@ -1,0 +1,35 @@
+/* Agent avatars (AgentRobotAvatar). Component tokens only: --oaf-avatar-<hue>-ink / -tint (tokens.css). */
+.oaf-avatar {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  overflow: hidden;
+  /* The tile's corner: 7 of the robot's 32-unit grid, at every size; a picture takes the same shape. */
+  border-radius: 22%;
+  background: var(--oaf-avatar-tint);
+  vertical-align: middle;
+}
+.oaf-avatar[data-hue="0"] { --oaf-avatar-ink: var(--oaf-avatar-0-ink); --oaf-avatar-tint: var(--oaf-avatar-0-tint); }
+.oaf-avatar[data-hue="1"] { --oaf-avatar-ink: var(--oaf-avatar-1-ink); --oaf-avatar-tint: var(--oaf-avatar-1-tint); }
+.oaf-avatar[data-hue="2"] { --oaf-avatar-ink: var(--oaf-avatar-2-ink); --oaf-avatar-tint: var(--oaf-avatar-2-tint); }
+.oaf-avatar[data-hue="3"] { --oaf-avatar-ink: var(--oaf-avatar-3-ink); --oaf-avatar-tint: var(--oaf-avatar-3-tint); }
+.oaf-avatar[data-hue="4"] { --oaf-avatar-ink: var(--oaf-avatar-4-ink); --oaf-avatar-tint: var(--oaf-avatar-4-tint); }
+.oaf-avatar[data-hue="5"] { --oaf-avatar-ink: var(--oaf-avatar-5-ink); --oaf-avatar-tint: var(--oaf-avatar-5-tint); }
+.oaf-avatar[data-hue="6"] { --oaf-avatar-ink: var(--oaf-avatar-6-ink); --oaf-avatar-tint: var(--oaf-avatar-6-tint); }
+.oaf-avatar[data-hue="7"] { --oaf-avatar-ink: var(--oaf-avatar-7-ink); --oaf-avatar-tint: var(--oaf-avatar-7-tint); }
+.oaf-avatar__robot {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+.oaf-avatar__ink { fill: var(--oaf-avatar-ink); }
+.oaf-avatar__cut { fill: var(--oaf-avatar-tint); }
+.oaf-avatar__picture {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+/* Until the picture has loaded, the robot shows and the picture is not drawn. */
+.oaf-avatar__picture[data-loaded="false"] { visibility: hidden; }

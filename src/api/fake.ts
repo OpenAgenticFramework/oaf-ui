@@ -1555,6 +1555,26 @@ export class FakeApi {
     return id;
   }
 
+  /** Plants an agent's picture (M18: owner `agent`) and names it on the agent, and answers its id. */
+  plantAgentPicture(agentId: string, opts: { contentType?: string; size?: number } = {}): string {
+    this.fileSeq += 1;
+    const id = `fil_${this.fileSeq}`;
+    this.files.set(id, {
+      id,
+      owner: { kind: "agent", id: agentId },
+      name: `picture-${this.fileSeq}.png`,
+      content_type: opts.contentType ?? "image/png",
+      size: opts.size ?? 68,
+      state: "stored",
+      pinned: false,
+      expires_at: null,
+      created_at: this.clock(),
+    });
+    const agent = this.agents.find((a) => a.id === agentId);
+    if (agent) agent.avatar_file_id = id;
+    return id;
+  }
+
   private newAgent(name: string): FakeAgent {
     this.agentSeq += 1;
     const row: FakeAgent = {
@@ -4705,6 +4725,13 @@ export class FakeApi {
       if (kind === "run" && !this.runs.has(id)) return errorResponse(404, "file.owner_not_found");
       const rows = [...this.files.values()].filter((f) => f.owner.kind === kind && f.owner.id === id);
       return pageOf(rows, req, "fcur");
+    }
+    // The bytes, through a download link minted below (no bearer needed; the link's fields are checked).
+    const bytes = /^\/v1\/files\/([^/]+)\/content$/.exec(path);
+    if (bytes && req.method === "GET") {
+      const file = this.files.get(bytes[1]);
+      if (!file || req.query.get("link") !== `lnk_${file.id}` || !req.query.get("secret") || !req.query.get("sig")) return errorResponse(403, "file.link_invalid");
+      return new Response(new Uint8Array(file.size), { status: 200, headers: { "content-type": "application/octet-stream", "content-disposition": "attachment" } });
     }
     const link = /^\/v1\/files\/([^/]+)\/download-link$/.exec(path);
     if (link && req.method === "POST") {

@@ -27,6 +27,8 @@ export const NODE_STATE_RUN_STATUS: Record<(typeof RUN_NODE_STATES)[number], str
 export const RUN_STATUSES = ["queued", "starting", "running", "waiting", "succeeded", "failed", "cancelled", "timed-out", "skipped"] as const;
 
 const FEEDBACK = ["success", "warning", "danger", "info"] as const;
+/** The agent avatar hues (`--oaf-avatar-0-*` … in tokens.css; `ROBOT_HUES` in avatar/robot.ts). */
+export const AVATAR_HUES = 8;
 const c = (name: string) => `color-${name}`;
 const on = (fg: string, bgs: readonly string[]): Pair[] => bgs.map((bg) => [fg, bg] as const);
 
@@ -69,6 +71,11 @@ export const NON_TEXT_PAIRS: Pair[] = [
   ),
   ...on("composer-border-draft", [c("bg-page"), c("bg-surface")]),
   [c("qr-dark"), c("qr-light")],
+  // Agent avatars (AgentRobotAvatar): each robot against its own tile and, where a row is hovered or
+  // chosen, against the surfaces around it.
+  ...Array.from({ length: AVATAR_HUES }, (_, n) =>
+    on(`avatar-${n}-ink`, [`avatar-${n}-tint`, ...BASE_SURFACES, c("bg-hover"), c("bg-selected"), c("bg-canvas")]),
+  ).flat(),
 ];
 
 export type TokenSets = Record<Theme, Record<string, string>>;
