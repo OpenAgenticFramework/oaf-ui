@@ -729,7 +729,8 @@
     },
     "tool": {
       "file_too_large": "Ese archivo es demasiado grande para leerlo.",
-      "path_outside_workspace": "Esa ruta está fuera del espacio de trabajo de la ejecución."
+      "path_outside_workspace": "Esa ruta está fuera del espacio de trabajo de la ejecución.",
+      "host_not_allowed": "Este agente no puede acceder a ese sitio. Agrega el sitio a los hosts permitidos del agente."
     },
     "vault": {
       "backup_invalid": "No se pudo abrir esta copia de seguridad con esa frase de contraseña, o es de otra clave.",
@@ -1721,6 +1722,7 @@
       "at_step": "Falló en el paso {name}.",
       "step_failed": "Falló un paso de esta ejecución.",
       "fix_then_again": "Corrige ese paso y vuelve a ejecutarlo.",
+      "change_then_again": "Cámbialo y vuelve a ejecutarlo.",
       "reason": {
         "agent_not_pinned": "El agente de este paso no está publicado. Publícalo y vuelve a ejecutar."
       },
