@@ -90,6 +90,7 @@ test("Ctrl+Z while the notice is on screen brings the step back, as Undo does", 
   await page.keyboard.press("Delete");
   await expect(step).toHaveCount(0);
   await expect(notice(page)).toContainText("Ctrl+Z or Cmd+Z to undo.");
+  await notice(page).screenshot({ path: test.info().outputPath("undo-notice.png") });
   await expect(page.getByTestId("save-status")).toHaveAttribute("data-status", "saved", { timeout: 10_000 });
 
   await page.keyboard.press("Control+z");

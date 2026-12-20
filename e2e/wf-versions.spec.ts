@@ -83,6 +83,7 @@ test("the pressed View keeps its words and its name, and axe passes on the versi
   const wcag = await new AxeBuilder({ page }).include('[data-testid="workflow-versions"]').withTags(WCAG).analyze();
   expect(wcag.violations).toEqual([]);
   expect(await axe(page)).toEqual([]);
+  await page.getByTestId("workflow-versions").screenshot({ path: test.info().outputPath("versions-pressed.png") });
 });
 
 test("under reduced motion the edges keep their arrowheads and stop moving", async ({ page }) => {
