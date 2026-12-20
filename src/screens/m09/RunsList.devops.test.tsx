@@ -3,7 +3,7 @@
 
 /**
  * The runs list as a DevOps view: each row's type, its way back to the agent or the workflow, and who
- * started it (one `getRun` per row on the page, a few at a time, cached; a dash until then).
+ * started it (on each `listRuns` row: no read per run; a dash when the row does not say).
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -13,7 +13,6 @@ import { plantE1Run } from "../../api/fake.workflowRuns";
 import { queryClientOf, renderSignedIn } from "../harness";
 import RunsList, { RUNS_PAGE, RunsTable } from "./RunsList";
 import { definitionHref, runTypeOf } from "./runsListType";
-import { STARTER_PARALLEL } from "./runsListWho";
 
 function rows() {
   return within(screen.getByRole("table", { name: "Runs" })).getAllByRole("row").slice(1);
@@ -109,109 +108,56 @@ test("test_runs_list_names_who_started_each_run_by_kind", async () => {
   await waitFor(() => expect(who(byPlatform)).toHaveTextContent("System"));
 });
 
-test("test_runs_list_shows_a_dash_while_the_starter_loads_and_when_it_cannot_be_read", async () => {
+test("test_runs_list_shows_a_dash_when_a_row_does_not_say_who_started_it", async () => {
   const fake = new FakeApi();
   const agent = fake.publishAgent({ name: "Triage bot" });
-  const slow = fake.plantRun({ agentId: agent.id });
-  const refused = fake.plantRun({ agentId: agent.id });
-  let release!: () => void;
-  const gate = new Promise<void>((go) => (release = go));
-  fake.on("GET", `/v1/runs/${slow}`, async (req) => {
-    await gate;
-    return fake.answerUnheld(req);
-  });
-  fake.failNext("GET", `/v1/runs/${refused}`, 403, "auth.forbidden");
+  const said = fake.plantRun({ agentId: agent.id });
+  const unsaid = fake.plantRun({ agentId: agent.id });
+  // An oaf-api older than the change that put started_by on listRuns' rows: the row has none.
+  fake.on("GET", "/v1/runs", async (req) => {
+    const page = (await (await fake.answerUnheld(req)).json()) as { items: { id: string; started_by?: unknown }[]; next_cursor: string | null };
+    for (const item of page.items) if (item.id === unsaid) delete item.started_by;
+    return new Response(JSON.stringify(page), { headers: { "content-type": "application/json" } });
+  }, 5);
   await renderSignedIn(fake, () => <RunsList />);
   await waitFor(() => expect(rows()).toHaveLength(2));
 
-  await waitFor(() => expect(within(rowOf(refused)).getByTestId("run-started-by")).toHaveAttribute("data-state", "unknown"));
-  expect(within(rowOf(slow)).getByTestId("run-started-by")).toHaveAttribute("data-state", "loading");
-  expect(within(rowOf(slow)).getByTestId("run-started-by")).toHaveTextContent("—");
-  release();
-  await waitFor(() => expect(within(rowOf(slow)).getByTestId("run-started-by")).toHaveAttribute("data-kind", "user"));
+  expect(within(rowOf(said)).getByTestId("run-started-by")).toHaveAttribute("data-kind", "user");
+  const dash = within(rowOf(unsaid)).getByTestId("run-started-by");
+  expect(dash).toHaveAttribute("data-state", "unknown");
+  expect(dash).toHaveTextContent("—");
+  expect(dash).toHaveTextContent("Not known");
 });
 
-test("test_runs_list_reads_each_visible_runs_starter_once_with_a_small_concurrency_cap", async () => {
+test("test_runs_list_never_reads_a_run_to_learn_who_started_it_across_pages_and_refreshes", async () => {
   const fake = new FakeApi();
   const agent = fake.publishAgent({ name: "Triage bot" });
-  const ids = Array.from({ length: RUNS_PAGE + 3 }, () => fake.plantRun({ agentId: agent.id }));
-  let flying = 0;
-  let most = 0;
-  const reads = new Map<string, number>();
-  for (const id of ids) {
-    fake.on("GET", `/v1/runs/${id}`, async (req) => {
-      reads.set(id, (reads.get(id) ?? 0) + 1);
-      flying += 1;
-      most = Math.max(most, flying);
-      await new Promise((r) => setTimeout(r, 5));
-      flying -= 1;
-      return fake.answerUnheld(req);
-    }, 10);
-  }
-  await renderSignedIn(fake, () => <RunsList />);
-  await waitFor(() => expect(rows()).toHaveLength(RUNS_PAGE));
-  await waitFor(() => expect(screen.getAllByTestId("run-started-by").every((c) => c.getAttribute("data-kind") === "user")).toBe(true));
-
-  expect(most).toBeLessThanOrEqual(STARTER_PARALLEL);
-  expect(most).toBeGreaterThan(1);
-  // Only the runs on the page, each once; the three on the next page are not asked.
-  const shown = rows().map((r) => r.getAttribute("data-run-id")!);
-  for (const id of shown) expect(reads.get(id)).toBe(1);
-  const behind = ids.filter((id) => !shown.includes(id));
-  expect(behind).toHaveLength(3);
-  for (const id of behind) expect(reads.get(id)).toBeUndefined();
-});
-
-test("test_runs_list_does_not_read_a_starter_again_when_a_page_is_visited_again", async () => {
-  const fake = new FakeApi();
-  const agent = fake.publishAgent({ name: "Triage bot" });
+  // Runs still going: the list reads itself again every `refreshMs`.
   const ids = Array.from({ length: RUNS_PAGE + 2 }, () => fake.plantRun({ agentId: agent.id }));
-  const reads = new Map<string, number>();
+  let reads = 0;
   for (const id of ids) {
     fake.on("GET", `/v1/runs/${id}`, (req) => {
-      reads.set(id, (reads.get(id) ?? 0) + 1);
+      reads += 1;
       return fake.answerUnheld(req);
     }, 10);
   }
-  await renderSignedIn(fake, () => <RunsList />);
+  let listed = 0;
+  fake.on("GET", "/v1/runs", (req) => {
+    listed += 1;
+    return fake.answerUnheld(req);
+  }, 100);
+  await renderSignedIn(fake, () => <RunsTable refreshMs={20} />);
   const user = userEvent.setup();
-  const settled = () => expect(screen.getAllByTestId("run-started-by").every((c) => c.getAttribute("data-kind") === "user")).toBe(true);
+  const named = () => expect(screen.getAllByTestId("run-started-by").every((c) => c.getAttribute("data-kind") === "user")).toBe(true);
   await waitFor(() => expect(rows()).toHaveLength(RUNS_PAGE));
-  await waitFor(settled);
+  named();
+  const before = listed;
+  await waitFor(() => expect(listed).toBeGreaterThanOrEqual(before + 2));
 
   await user.click(screen.getByRole("button", { name: "Older" }));
   await waitFor(() => expect(rows()).toHaveLength(2));
-  await waitFor(settled);
-  await user.click(screen.getByRole("button", { name: "Newer" }));
-  await waitFor(() => expect(rows()).toHaveLength(RUNS_PAGE));
-  await waitFor(settled);
-
-  expect(ids.length).toBe(RUNS_PAGE + 2);
-  for (const id of ids) expect(reads.get(id)).toBe(1);
-});
-
-test("test_runs_list_does_not_ask_again_for_a_run_it_may_not_read_when_the_page_is_visited_again", async () => {
-  const fake = new FakeApi();
-  const agent = fake.publishAgent({ name: "Triage bot" });
-  const ids = Array.from({ length: RUNS_PAGE + 1 }, () => fake.plantRun({ agentId: agent.id }));
-  // The newest run is on the first page: refused every time it is asked.
-  const refused = ids[ids.length - 1];
-  let asked = 0;
-  fake.on("GET", `/v1/runs/${refused}`, async () => {
-    asked += 1;
-    return errorResponse(403, "auth.forbidden");
-  }, 10);
-  await renderSignedIn(fake, () => <RunsList />);
-  const user = userEvent.setup();
-  await waitFor(() => expect(rows()).toHaveLength(RUNS_PAGE));
-  await waitFor(() => expect(within(rowOf(refused)).getByTestId("run-started-by")).toHaveAttribute("data-state", "unknown"));
-
-  await user.click(screen.getByRole("button", { name: "Older" }));
-  await waitFor(() => expect(rows()).toHaveLength(1));
-  await user.click(screen.getByRole("button", { name: "Newer" }));
-  await waitFor(() => expect(rows()).toHaveLength(RUNS_PAGE));
-  expect(within(rowOf(refused)).getByTestId("run-started-by")).toHaveAttribute("data-state", "unknown");
-  expect(asked).toBe(1);
+  named();
+  expect(reads).toBe(0);
 });
 
 test("test_runs_list_hides_api_key_names_once_a_new_read_of_them_is_refused", async () => {
@@ -250,65 +196,4 @@ test("test_runs_list_hides_member_names_once_a_new_read_of_them_is_refused", asy
   await queryClientOf(fake).invalidateQueries();
   await waitFor(() => expect(who()).not.toHaveTextContent("Nina Ruiz"));
   expect(who()).toHaveTextContent("A member");
-});
-
-test("test_runs_list_refreshing_on_its_poll_does_not_read_the_starters_again", async () => {
-  const fake = new FakeApi();
-  const agent = fake.publishAgent({ name: "Triage bot" });
-  // Runs still going: the list reads itself again every `refreshMs`.
-  const ids = Array.from({ length: 3 }, () => fake.plantRun({ agentId: agent.id }));
-  const reads = new Map<string, number>();
-  for (const id of ids) {
-    fake.on("GET", `/v1/runs/${id}`, (req) => {
-      reads.set(id, (reads.get(id) ?? 0) + 1);
-      return fake.answerUnheld(req);
-    }, 10);
-  }
-  let listed = 0;
-  fake.on("GET", "/v1/runs", (req) => {
-    listed += 1;
-    return fake.answerUnheld(req);
-  }, 10);
-  await renderSignedIn(fake, () => <RunsTable refreshMs={20} />);
-  await waitFor(() => expect(rows()).toHaveLength(3));
-  await waitFor(() => expect(screen.getAllByTestId("run-started-by").every((c) => c.getAttribute("data-kind") === "user")).toBe(true));
-  const before = listed;
-  // Two more refreshes of the list.
-  await waitFor(() => expect(listed).toBeGreaterThanOrEqual(before + 2));
-
-  for (const id of ids) expect(reads.get(id)).toBe(1);
-});
-
-test("test_runs_list_never_reads_the_starter_of_a_row_that_left_the_screen_before_its_turn", async () => {
-  const fake = new FakeApi();
-  const agent = fake.publishAgent({ name: "Triage bot" });
-  const ids = Array.from({ length: RUNS_PAGE + 2 }, () => fake.plantRun({ agentId: agent.id, ended: true }));
-  let release!: () => void;
-  const gate = new Promise<void>((go) => (release = go));
-  const reads = new Map<string, number>();
-  for (const id of ids) {
-    fake.on("GET", `/v1/runs/${id}`, async (req) => {
-      reads.set(id, (reads.get(id) ?? 0) + 1);
-      await gate;
-      return fake.answerUnheld(req);
-    }, 10);
-  }
-  await renderSignedIn(fake, () => <RunsList />);
-  const user = userEvent.setup();
-  await waitFor(() => expect(rows()).toHaveLength(RUNS_PAGE));
-  const firstPage = rows().map((r) => r.getAttribute("data-run-id")!);
-  // The first few are in flight, held; the rest of the page waits its turn.
-  await waitFor(() => expect(reads.size).toBe(STARTER_PARALLEL));
-
-  await user.click(screen.getByRole("button", { name: "Older" }));
-  await waitFor(() => expect(rows()).toHaveLength(2));
-  const secondPage = rows().map((r) => r.getAttribute("data-run-id")!);
-  release();
-  await waitFor(() => expect(screen.getAllByTestId("run-started-by").every((c) => c.getAttribute("data-kind") === "user")).toBe(true));
-
-  // Only the reads already in flight and the page now shown were made: the rows that left while waiting were not.
-  const made = [...reads.keys()];
-  expect(made).toHaveLength(STARTER_PARALLEL + secondPage.length);
-  for (const id of secondPage) expect(reads.get(id)).toBe(1);
-  expect(firstPage.filter((id) => reads.has(id))).toHaveLength(STARTER_PARALLEL);
 });
