@@ -68,6 +68,7 @@ import { DraftRunSteps } from "./DraftRunSteps";
 import { RUN_INPUT_FIELD } from "./runInput";
 import type { StartedRun } from "./RunAgent";
 import type { RunTraceStore } from "./runTrace";
+import { AgentRobotAvatar } from "../../ds/avatar";
 
 addCatalogue(liveRunWords);
 addCatalogue(agentTestsWords);
@@ -471,6 +472,7 @@ export function RunChat({
                     onSettled={() => settled(turn.key)}
                     onProgress={(run, events) => progress(turn.key, run, events)}
                     steps={draft ? (run, events) => <DraftRunSteps run={run} events={events} pollMs={pollMs} /> : undefined}
+                    answerLeading={<AgentRobotAvatar agentId={agent.id} pictureFileId={agent.avatar_file_id} size={20} />}
                     actions={draft && saveTest && turn.status === "succeeded" ? <SaveRunAsTest agentId={agent.id} runId={turn.runId} ensureLock={saveTest.ensureLock} /> : undefined}
                   />
                 ) : turn.error ? (
