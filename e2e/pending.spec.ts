@@ -75,6 +75,26 @@ test("second_answer_shows_already_answered", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Reject" })).toHaveCount(0);
 });
 
+test("refused_answer_says_who_can_answer", async ({ page }) => {
+  await visit(page, "/runs/pending/pact_other", "&theme=light");
+  const reject = page.getByRole("button", { name: "Reject" });
+  await expect(reject).toBeVisible();
+  // The service refuses this person: 403, auth.forbidden.
+  await page.evaluate(() => (window as unknown as { __oafRefuseAnswers(id: string): void }).__oafRefuseAnswers("pact_other"));
+  await reject.click();
+  const alert = page.getByRole("alert");
+  await expect(alert).toHaveText("You can't answer this one. Ask the person who started the run or an admin.");
+  await expect(alert).toBeFocused();
+  // "Answer it" stays where it was, and a later answer goes through.
+  await expect(page.getByRole("button", { name: "Approve" })).toBeEnabled();
+  await expect(reject).toBeEnabled();
+  await settled(page);
+  expect(await axe(page)).toEqual([]);
+  await reject.click();
+  await expect(page.getByTestId("pending-answer")).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
 test("retention_out_of_range_shows_message", async ({ page }) => {
   await visit(page, "/settings", "&theme=light");
   await page.getByRole("navigation", { name: "Settings sections" }).getByRole("link", { name: "Runs", exact: true }).click();
