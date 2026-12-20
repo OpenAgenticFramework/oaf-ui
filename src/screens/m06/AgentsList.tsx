@@ -44,6 +44,7 @@ import { lazyRoute } from "../../lazyRoute";
 import { PagerControls, usePager } from "../shared/Pager";
 import type { AgentSummary } from "./agents";
 import { useMemberNames } from "./catalogue";
+import { AgentRobotAvatar } from "../../ds/avatar";
 
 // Export and import (oaf-ui#73): two links, loaded with their own words, because this screen is in
 // the first load and the first load is at its budget. Nothing is drawn until the chunk is there.
@@ -212,6 +213,7 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
                     key={agent.id}
                     href={`/agents/${encodeURIComponent(agent.id)}`}
                     title={agent.name}
+                    leading={<AgentRobotAvatar agentId={agent.id} size={32} />}
                     status={<AgentStateBadge state={agent.state} version={agent.current_version} unpublished={agent.unpublished_changes === true} />}
                     facts={facts}
                   />

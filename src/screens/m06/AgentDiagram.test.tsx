@@ -29,7 +29,7 @@ const node = (id: string, role: DiagramNode["role"], extra: Partial<DiagramNode>
 });
 const DATA: AgentDiagramData = {
   inputs: [node("in-conversation", "start", { icon: "conversation" }), node("in-api", "start", { icon: "api" })],
-  agent: { id: "agent", title: "Bot", kind: "Agent · v1", facets: [{ id: "model", icon: "model", label: "Model", value: "m-1", target: { section: "ai_tools" } }], target: { section: "configuration" } },
+  agent: { id: "agent", title: "Bot", kind: "Agent · v1", facets: [{ id: "model", icon: "model", label: "Model", value: "m-1", target: { section: "ai_tools" } }], target: { section: "configuration" }, agentId: "agt_1", pictureFileId: "" },
   capabilities: [node("cap-tool-http.get", "tool"), node("cap-tool-email.send", "tool"), node("cap-knowledge", "data", { icon: "knowledge" })],
   outputs: [node("out-format", "end", { icon: "output_text" }), node("out-reply", "end", { icon: "reply" })],
 };
