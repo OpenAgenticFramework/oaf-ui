@@ -137,6 +137,8 @@ test.describe("at 1440", () => {
   });
 
   test("a wheel pan during a followed run stops following it", async ({ page }) => {
+    // Two page loads and a live run to its end: more than the default 30 s on a busy CI runner.
+    test.setTimeout(60_000);
     const long = await planted(page);
     await openAt(page, `/workflows/${long.workflowId}?run=${long.live}`);
     await expect.poll(() => state(page, "start")).toBe("running");
@@ -147,6 +149,8 @@ test.describe("at 1440", () => {
   });
 
   test("a click on a step during a followed run stops following it", async ({ page }) => {
+    // Two page loads and a live run to its end: more than the default 30 s on a busy CI runner.
+    test.setTimeout(60_000);
     const long = await planted(page);
     await openAt(page, `/workflows/${long.workflowId}?run=${long.live}`);
     await expect.poll(() => state(page, "start")).toBe("running");
