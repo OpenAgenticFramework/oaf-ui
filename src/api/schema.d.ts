@@ -118,6 +118,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/agents/{agent_id}/host-grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Agent Host Grants
+         * @description The sites this agent may open beyond its listed hosts, oldest first. Each was added
+         *     when a person answered **Always for this agent** on a site card of one of its runs, and
+         *     names who answered, when, and which run asked.
+         */
+        get: operations["listAgentHostGrants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/{agent_id}/host-grants/{host}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke Agent Host Grant
+         * @description Remove one site from the agent's grants. Needs edit rights on the agent. The agent's
+         *     next run does not reach it, and neither does a run that is picked up again after a pause.
+         *     ``host`` is the plain lowercase name as listed; any other spelling is
+         *     ``request.validation``.
+         */
+        delete: operations["revokeAgentHostGrant"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/agents/{agent_id}/knowledge": {
         parameters: {
             query?: never;
@@ -3800,6 +3845,24 @@ export interface paths {
         get: operations["getRunSettings"];
         /** updateRunSettings */
         put: operations["updateRunSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/settings/web-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** getWebAccess */
+        get: operations["getWebAccess"];
+        /** updateWebAccess */
+        put: operations["updateWebAccess"];
         post?: never;
         delete?: never;
         options?: never;
@@ -8236,6 +8299,34 @@ export interface components {
             warnings: string[];
         };
         /**
+         * HostGrant
+         * @description One per (agent, host): the site the agent may reach beyond ``allowed_hosts``, who allowed
+         *     it, when, and from which run.
+         */
+        HostGrant: {
+            /** Agent Id */
+            agent_id: string;
+            /** From Run Id */
+            from_run_id: string;
+            /**
+             * Granted At
+             * Format: date-time
+             */
+            granted_at: string;
+            granted_by: components["schemas"]["Actor"];
+            /** Host */
+            host: string;
+        };
+        /**
+         * HostGrantList
+         * @description ``listAgentHostGrants``' response (OpenAgenticFramework#55): every grant of the agent,
+         *     oldest first. Not paged: one row per site, and the agent's page shows them all.
+         */
+        HostGrantList: {
+            /** Items */
+            items: components["schemas"]["HostGrant"][];
+        };
+        /**
          * HttpCall
          * @description What an imported tool sends (OpenAgenticFramework#598, part B5): the call spec ``oaf-api``
          *     stores for an OpenAPI operation, carried on the descriptor so the box can build the request.
@@ -10155,7 +10246,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "tool_approval" | "workflow_approval" | "form" | "assistant_change" | "unknown_outcome";
+            kind: "tool_approval" | "workflow_approval" | "form" | "assistant_change" | "unknown_outcome" | "host_access";
             /** Ledger Key */
             ledger_key: string | null;
             /** Run Id */
@@ -10173,6 +10264,21 @@ export interface components {
             tool_id?: string | null;
             /** Used At */
             used_at: string | null;
+        };
+        /**
+         * PendingActionApproval
+         * @description ``approvePendingAction``'s body: ``{comment?, host_scope?}`` (OpenAgenticFramework#55).
+         *
+         *     Its own schema, so ``rejectPendingAction`` never advertises ``host_scope``.
+         */
+        PendingActionApproval: {
+            /** Comment */
+            comment?: string | null;
+            /**
+             * Host Scope
+             * @description Only when allowing a site on a `host_access` card: `once` allows it for this run (the default), `always` also saves the site on the agent, so its later runs may open it without asking. Anywhere else it is refused.
+             */
+            host_scope?: ("once" | "always") | null;
         };
         /**
          * PendingActionComment
@@ -10200,7 +10306,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "tool_approval" | "workflow_approval" | "form" | "assistant_change" | "unknown_outcome";
+            kind: "tool_approval" | "workflow_approval" | "form" | "assistant_change" | "unknown_outcome" | "host_access";
             /** Run Id */
             run_id?: string | null;
             /** Step Id */
@@ -10905,6 +11011,11 @@ export interface components {
             /** Data Kept */
             data_kept: boolean;
             definition: components["schemas"]["DefinitionRef"];
+            /**
+             * Denied Hosts
+             * @default []
+             */
+            denied_hosts: string[];
             /** Ended At */
             ended_at: string | null;
             /** Failed Step */
@@ -10930,6 +11041,11 @@ export interface components {
             } | null;
             /** Parent Run Id */
             parent_run_id: string | null;
+            /**
+             * Refused Hosts
+             * @default []
+             */
+            refused_hosts: string[];
             /** Root Run Id */
             root_run_id: string;
             /** Started At */
@@ -11163,6 +11279,7 @@ export interface components {
             parent_run_id: string | null;
             /** Started At */
             started_at: string | null;
+            started_by: components["schemas"]["Actor"];
             /**
              * Status
              * @enum {string}
@@ -12899,6 +13016,19 @@ export interface components {
             url?: string | null;
         };
         /**
+         * WebAccessSettings
+         * @description ``getWebAccess`` and ``updateWebAccess`` (OpenAgenticFramework#55): which websites agents
+         *     may open in this workspace. Changed by an admin's session; ``oaf-orchestrator`` decides.
+         */
+        WebAccessSettings: {
+            /**
+             * Mode
+             * @description `any_public`: any public website, without asking. `ask`: the sites listed on each agent, and a new site pauses the run and asks a person. `listed_only`: only the sites listed on each agent; anything else is refused, and nobody is asked (a workspace that never chose reads this). `none`: no websites; connections with their own credentials still work. Private and internal addresses are always blocked.
+             * @enum {string}
+             */
+            mode: "any_public" | "ask" | "listed_only" | "none";
+        };
+        /**
          * WebhookAccepted
          * @description ``receiveWebhook``'s 202: ``{run_id, status_url}``, only once the run is queued (R31).
          *     ``status_url`` is ``/v1/runs/<run_id>``, readable only with a credential of that tenant.
@@ -13856,6 +13986,85 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Agent"];
                 };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listAgentHostGrants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostGrantList"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    revokeAgentHostGrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agent_id: string;
+                host: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
             422: {
@@ -22369,7 +22578,7 @@ export interface operations {
         parameters: {
             query?: {
                 status?: ("open" | "approved" | "rejected" | "expired" | "cancelled") | null;
-                kind?: ("tool_approval" | "workflow_approval" | "form" | "assistant_change" | "unknown_outcome") | null;
+                kind?: ("tool_approval" | "workflow_approval" | "form" | "assistant_change" | "unknown_outcome" | "host_access") | null;
                 run_id?: string | null;
                 limit?: number;
                 cursor?: string | null;
@@ -22502,7 +22711,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PendingActionComment"];
+                "application/json": components["schemas"]["PendingActionApproval"];
             };
         };
         responses: {
@@ -23164,6 +23373,8 @@ export interface operations {
                 parent_run_id?: string | null;
                 started_after?: string | null;
                 started_before?: string | null;
+                definition_kind?: ("agent" | "workflow" | "assistant") | null;
+                started_by?: string | null;
                 limit?: number;
                 cursor?: string | null;
             };
@@ -23886,6 +24097,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunSettings"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getWebAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebAccessSettings"];
+                };
+            };
+            /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateWebAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebAccessSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebAccessSettings"];
                 };
             };
             /** @description The kernel error shape: a stable `code`, a localised `message`, and the `request_id` to quote when reporting it. */

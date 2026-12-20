@@ -1641,6 +1641,8 @@ export class FakeApi {
         started_at: this.clock(),
         ended_at: null,
         thread_id: thread?.id ?? null,
+        denied_hosts: [],
+        refused_hosts: [],
       },
     };
     this.runs.set(id, state);
@@ -4829,7 +4831,7 @@ export class FakeApi {
   /**
    * `listRuns`, newest first, with the filters a screen in this repository sends (`agent_id`,
    * `status`) and the rest of M09's query held to the same equality. A run of another kind never
-   * matches `agent_id`.
+   * matches `agent_id`. `definition_kind` matches `definition.kind`, and `started_by` an actor id.
    */
   private listRuns(req: RecordedRequest): Response {
     const agentId = req.query.get("agent_id");
@@ -4837,6 +4839,9 @@ export class FakeApi {
     const parent = req.query.get("parent_run_id");
     const status = req.query.get("status");
     const after = req.query.get("started_after");
+    const definitionKind = req.query.get("definition_kind");
+    const startedBy = req.query.get("started_by");
+    if (definitionKind !== null && !["agent", "workflow", "assistant"].includes(definitionKind)) return errorResponse(422, "request.validation", {}, { field: "definition_kind" });
     if (after !== null && Number.isNaN(Date.parse(after))) return errorResponse(422, "request.validation", {}, { field: "started_after" });
     if (status !== null && !(RUN_STATUSES as readonly string[]).includes(status)) return errorResponse(422, "request.validation", {}, { field: "status" });
     const rows = [...this.runs.values()]
@@ -4845,6 +4850,8 @@ export class FakeApi {
       .filter((r) => after === null || (r.started_at !== null && Date.parse(r.started_at) > Date.parse(after)))
       .filter((r) => parent === null || r.parent_run_id === parent)
       .filter((r) => workflowId === null || (r.definition.kind === "workflow" && r.definition.id === workflowId))
+      .filter((r) => definitionKind === null || r.definition.kind === definitionKind)
+      .filter((r) => startedBy === null || r.started_by.id === startedBy)
       .sort((a, b) => (b.started_at ?? "").localeCompare(a.started_at ?? "") || b.id.localeCompare(a.id))
       .map((r) => ({
         id: r.id,
@@ -4856,6 +4863,7 @@ export class FakeApi {
         test: r.test,
         started_at: r.started_at,
         ended_at: r.ended_at,
+        started_by: r.started_by,
       }));
     return pageOf(rows, req, "rcur");
   }
