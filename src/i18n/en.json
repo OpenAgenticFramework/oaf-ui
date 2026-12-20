@@ -729,7 +729,8 @@
     },
     "tool": {
       "file_too_large": "That file is too large to read.",
-      "path_outside_workspace": "That path is outside the run's workspace."
+      "path_outside_workspace": "That path is outside the run's workspace.",
+      "host_not_allowed": "This agent may not reach that site. Add the site to the agent's allowed hosts."
     },
     "vault": {
       "backup_invalid": "This backup could not be opened with that passphrase, or it is for another key.",
@@ -1721,6 +1722,7 @@
       "at_step": "It failed at step {name}.",
       "step_failed": "A step of this run failed.",
       "fix_then_again": "Fix that step, then run it again.",
+      "change_then_again": "Change that, then run it again.",
       "reason": {
         "agent_not_pinned": "This step's agent is not published. Publish it, then run again."
       },

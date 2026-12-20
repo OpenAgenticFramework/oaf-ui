@@ -531,7 +531,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
           data-testid="run-failure"
           // A step that failed with a code: its catalogued words are the next thing to read, and what to
           // do is to fix that step, not to "tell whoever runs OAF" (oaf-ui#142 and #144, A3).
-          nextStep={ownWords && (ownWords.from === "step" ? <CauseWords code={ownWords.code} exceptionType={cause?.exceptionType ?? null} /> : t("runs.failure.fix_then_again"))}
+          nextStep={ownWords && (ownWords.from === "step" ? <CauseWords code={ownWords.code} exceptionType={cause?.exceptionType ?? null} /> : t(ownWords.from === "run" ? "runs.failure.change_then_again" : "runs.failure.fix_then_again"))}
           actions={run?.status === "failed" && <ExplainButton ref={explainButton} onOpen={explain.open} expanded={explain.openedAt !== null} controls={explain.id} />}
           technical={
             <Suspense fallback={null}>
@@ -543,7 +543,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
               what to change. */}
           {ownWords?.from === "step" ? (
             <p data-testid="run-failure-next">{t("runs.failure.fix_then_again")}</p>
-          ) : ownWords?.from === "reason" ? null : (
+          ) : ownWords?.from === "reason" || ownWords?.from === "run" ? null : (
             <Suspense fallback={null}>
               <RunFailureCause events={events} part="words" titleCode={failure.error.code} />
             </Suspense>
