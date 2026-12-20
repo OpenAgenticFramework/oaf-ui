@@ -46,6 +46,7 @@ import {
   useRef,
   useState,
   type FocusEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type RefObject,
 } from "react";
@@ -282,6 +283,9 @@ function keyboardFocus(el: HTMLElement): boolean {
     return false;
   }
 }
+
+/** The keys that select a focused step in React Flow (its `elementSelectionKeys` less Escape, which unselects). */
+const STEP_SELECT_KEYS = new Set(["Enter", " "]);
 
 /** How long the view takes to move to a step that began to need attention (none under `prefers-reduced-motion`). */
 const REVEAL_MS = 400;
@@ -637,15 +641,27 @@ export function Canvas({ ref, ...props }: CanvasProps) {
   const openNode = useCallback((_: unknown, n: Node) => onOpen?.({ type: "node", id: n.id }), [onOpen]);
   const openEdge = useCallback((_: unknown, e: Edge) => onOpen?.({ type: "edge", index: edgeIndex(e.id) }), [onOpen]);
   const { onNodeClick, onEdgeClick } = props;
+  const startReadable = props.startReadable ?? false;
+  // The step of the run that needs attention, in the flow's order (`CanvasProps.attend`).
+  const order = useMemo(() => (props.attend ? readingOrder(graph).map((n) => n.id) : []), [props.attend, graph]);
+  const attention = useMemo(() => (props.attend ? attentionStep(order, states) : null), [props.attend, order, states]);
+  // Whether the person moved the view while a run is shown (dragged, scrolled, pinched, used a zoom control,
+  // tabbed to a step, or picked a step by click or by Enter or Space): from then on, for that run, the canvas
+  // does not move it for them. A move made with no run attended (while editing) counts for no run.
+  const follow = useRef(newFollow());
+  const attending = props.attend ?? false;
+  const markMoved = useCallback(() => personMoved(follow.current, attending), [follow, attending]);
   // One click: the host's `onNodeClick` in every mode, else (nothing to drag or connect outside edit
   // mode) the read-only open. React Flow sends no click after a drag; a control inside the step keeps its own.
+  // Any click on a step, its controls included, is the person's: the canvas stops following the run.
   const clickNode = useCallback(
     (e: ReactMouseEvent, n: Node) => {
+      markMoved();
       if (onAControl(e)) return;
       if (onNodeClick) onNodeClick(n.id);
       else if (!editing) onOpen?.({ type: "node", id: n.id });
     },
-    [onNodeClick, editing, onOpen],
+    [onNodeClick, editing, onOpen, markMoved],
   );
   const clickEdge = useCallback(
     (e: ReactMouseEvent, edge: Edge) => {
@@ -654,16 +670,6 @@ export function Canvas({ ref, ...props }: CanvasProps) {
     [onEdgeClick],
   );
   const ariaLabels = useMemo(() => flowLabels(t), [t]);
-  const startReadable = props.startReadable ?? false;
-  // The step of the run that needs attention, in the flow's order (`CanvasProps.attend`).
-  const order = useMemo(() => (props.attend ? readingOrder(graph).map((n) => n.id) : []), [props.attend, graph]);
-  const attention = useMemo(() => (props.attend ? attentionStep(order, states) : null), [props.attend, order, states]);
-  // Whether the person moved the view while a run is shown (dragged, scrolled, pinched, used a zoom control or
-  // tabbed to a step): from then on, for that run, the canvas does not move it for them. A move made with no
-  // run attended (while editing) counts for no run.
-  const follow = useRef(newFollow());
-  const attending = props.attend ?? false;
-  const markMoved = useCallback(() => personMoved(follow.current, attending), [follow, attending]);
   const onMoveStart = useCallback(
     (event: unknown) => {
       // A move the canvas makes has no event behind it; the person's drag, wheel or pinch does.
@@ -675,6 +681,14 @@ export function Canvas({ ref, ...props }: CanvasProps) {
     (e: FocusEvent<HTMLElement>) => {
       const step = e.target instanceof HTMLElement && e.target.classList.contains("react-flow__node");
       if (step && keyboardFocus(e.target)) personMoved(follow.current, attending);
+    },
+    [follow, attending],
+  );
+  // Enter or Space on a step selects it (React Flow's keys, `canvas.flow.node_help`): the keyboard's click.
+  const onKeySelectStep = useCallback(
+    (e: ReactKeyboardEvent<HTMLElement>) => {
+      const step = e.target instanceof HTMLElement && e.target.classList.contains("react-flow__node");
+      if (step && STEP_SELECT_KEYS.has(e.key)) personMoved(follow.current, attending);
     },
     [follow, attending],
   );
@@ -693,7 +707,14 @@ export function Canvas({ ref, ...props }: CanvasProps) {
   );
 
   return (
-    <section ref={rootRef} onFocusCapture={props.attend ? onFocusStep : undefined} aria-label={label} className="oaf-canvas h-full min-h-96 w-full overflow-hidden rounded-lg border border-border bg-canvas" data-mode={mode}>
+    <section
+      ref={rootRef}
+      onFocusCapture={props.attend ? onFocusStep : undefined}
+      onKeyDownCapture={props.attend ? onKeySelectStep : undefined}
+      aria-label={label}
+      className="oaf-canvas h-full min-h-96 w-full overflow-hidden rounded-lg border border-border bg-canvas"
+      data-mode={mode}
+    >
       <AppearContext.Provider value={props.appear ?? false}>
         <ContentContext.Provider value={nodeComponent}>
           <MetaContext.Provider value={nodeMeta}>

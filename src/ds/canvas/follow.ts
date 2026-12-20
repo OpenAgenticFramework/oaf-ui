@@ -11,7 +11,7 @@ export interface Follow {
   run: string | undefined;
   /** The step last brought into view (or the one the canvas opened on); `undefined` when none yet, for this run. */
   shown: string | null | undefined;
-  /** The person dragged, scrolled, pinched, used a zoom control or tabbed to a step, during this run. */
+  /** The person dragged, scrolled, pinched, used a zoom control, tabbed to a step or picked one (click, Enter, Space), during this run. */
   moved: boolean;
 }
 
