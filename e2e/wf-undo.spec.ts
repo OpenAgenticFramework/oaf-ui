@@ -7,7 +7,7 @@
  * removed at once with no dialog, a notice offers Undo, and Undo brings the step back with its connection.
  */
 import { expect, test, type Page } from "@playwright/test";
-import { showSteps } from "./helpers";
+import { axe, showSteps } from "./helpers";
 
 interface Graph {
   nodes: { id: string; kind: { slug: string }; settings: Record<string, unknown> }[];
@@ -92,9 +92,13 @@ test("Ctrl+Z while the notice is on screen brings the step back, as Undo does", 
   await expect(notice(page)).toContainText("Ctrl+Z or Cmd+Z to undo.");
   await notice(page).screenshot({ path: test.info().outputPath("undo-notice.png") });
   await expect(page.getByTestId("save-status")).toHaveAttribute("data-status", "saved", { timeout: 10_000 });
+  // The notice with its key hint passes axe.
+  expect(await axe(page)).toEqual([]);
 
   await page.keyboard.press("Control+z");
   await expect(step).toBeVisible();
+  // Focus goes to the step that came back, as with the button.
+  await expect(step).toBeFocused();
   await expect(page.locator(".react-flow__edge")).toHaveCount(1);
   // Said as the button says it: the notice, read out in the polite live region.
   await expect(page.getByText("Step notify is back, with its connections.", { exact: true })).toBeVisible();

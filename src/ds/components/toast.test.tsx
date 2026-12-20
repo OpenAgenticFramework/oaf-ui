@@ -81,14 +81,26 @@ test("from a text field, a text area, editable text or a text box the key is the
   expect(screen.getByText("Removed step notify")).toBeInTheDocument();
 });
 
-test("Shift or Alt with it, a plain Z, another letter, or an open dialog: nothing", async () => {
-  const { onPress } = setup(<div role="dialog" data-state="open" aria-label="Confirm" />);
+test("Shift or Alt with it, a plain Z, or another letter: nothing", async () => {
+  const { onPress } = setup();
   await offer();
   fireEvent.keyDown(document.body, { key: "z", ctrlKey: true, shiftKey: true });
+  fireEvent.keyDown(document.body, { key: "z", metaKey: true, shiftKey: true });
   fireEvent.keyDown(document.body, { key: "z", ctrlKey: true, altKey: true });
   fireEvent.keyDown(document.body, { key: "z" });
   fireEvent.keyDown(document.body, { key: "y", ctrlKey: true });
+  expect(onPress).not.toHaveBeenCalled();
+  expect(screen.getByText("Removed step notify")).toBeInTheDocument();
+  // Still offered: the plain shortcut presses it.
   fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
+  expect(onPress).toHaveBeenCalledTimes(1);
+});
+
+test("under an open dialog the key is left alone", async () => {
+  const { onPress } = setup(<div role="dialog" data-state="open" aria-label="Confirm" />);
+  await offer();
+  fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
+  fireEvent.keyDown(document.body, { key: "z", metaKey: true });
   expect(onPress).not.toHaveBeenCalled();
 });
 
