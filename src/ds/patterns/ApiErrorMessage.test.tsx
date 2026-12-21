@@ -50,11 +50,12 @@ describe("ApiErrorMessage feedback", () => {
 });
 
 describe("ApiErrorBanner feedback", () => {
-  test("a network failure uses the offline tone and the offline next step", () => {
+  test("a page that cannot reach the service: the offline tone and WifiOff, with the usual next step (the service may be down)", () => {
     wrap(<ApiErrorBanner error={uiError("ui.network_unreachable")} />);
     const banner = screen.getByRole("alert");
     expect(banner).toHaveAttribute("data-tone", "offline");
-    expect(banner).toHaveTextContent("What you entered is still here.");
+    expect(banner.querySelector("svg")).toHaveClass("lucide-wifi-off");
+    expect(banner).toHaveTextContent("If it keeps failing, tell whoever runs OAF");
   });
 
   test("Copied draws its check", async () => {

@@ -134,6 +134,9 @@ export function ApiErrorMessage({ error, children }: { error: ApiErrorBody; chil
  *
  * Use `ApiErrorMessage` for a refusal inside a form or a dialog, where the person fixes it in place.
  * `children` add what the caller knows beyond the code, in the body (the step a run failed at).
+ *
+ * A network failure takes the offline tone (amber, WifiOff); its next step stays the usual one, since
+ * the service itself may be what is down.
  */
 export function ApiErrorBanner({
   error,
@@ -194,7 +197,7 @@ export function ApiErrorBanner({
         </>
       }
     >
-      <p>{nextStep ?? (offline ? t("ds.offline.action_body") : t("ds.banner.next_step"))}</p>
+      <p>{nextStep ?? t("ds.banner.next_step")}</p>
       {secret && <SecretLink secret={secret} />}
       {children}
     </Banner>
