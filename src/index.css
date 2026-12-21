@@ -56,6 +56,29 @@
   --color-info: var(--oaf-color-info);
   --color-info-bg: var(--oaf-color-info-bg);
   --color-info-border: var(--oaf-color-info-border);
+  /* colour: activity (the system is busy for you: working, starting, queued, loading, saving, progress) */
+  --color-activity: var(--oaf-color-activity);
+  --color-activity-bg: var(--oaf-color-activity-bg);
+  --color-activity-border: var(--oaf-color-activity-border);
+  --color-activity-track: var(--oaf-activity-track);
+  --color-skeleton: var(--oaf-activity-skeleton);
+  --color-skeleton-sheen: var(--oaf-activity-skeleton-sheen);
+  /* colour: needs you (a person must act; the solid fill is the one solid status) */
+  --color-needs-you: var(--oaf-color-needs-you);
+  --color-needs-you-bg: var(--oaf-color-needs-you-bg);
+  --color-needs-you-border: var(--oaf-color-needs-you-border);
+  --color-fg-on-needs-you: var(--oaf-color-fg-on-needs-you);
+  /* colour: aliases of the tones above (empty = info, blocked and offline = warning, online = success) */
+  --color-empty: var(--oaf-color-empty);
+  --color-empty-bg: var(--oaf-color-empty-bg);
+  --color-blocked: var(--oaf-color-blocked);
+  --color-blocked-bg: var(--oaf-color-blocked-bg);
+  --color-blocked-border: var(--oaf-color-blocked-border);
+  --color-offline: var(--oaf-color-offline);
+  --color-offline-bg: var(--oaf-color-offline-bg);
+  --color-offline-border: var(--oaf-color-offline-border);
+  --color-online: var(--oaf-color-online);
+  --color-online-bg: var(--oaf-color-online-bg);
   --color-qr-light: var(--oaf-color-qr-light);
   --color-qr-dark: var(--oaf-color-qr-dark);
   /* colour: run status (API states). `run-<s>` = icon and line, `-bg` = fill, `-fg` = text on the fill */
@@ -87,9 +110,9 @@
   --color-run-skipped-bg: var(--oaf-run-status-skipped-bg);
   --color-run-skipped-fg: var(--oaf-run-status-skipped-fg);
   /* colour: node states of a workflow run (legacy names, kept: StatusBadge and the canvas use them) */
-  --color-status-waiting: var(--oaf-run-status-queued-icon);
-  --color-status-waiting-bg: var(--oaf-run-status-queued-bg);
-  --color-status-waiting-fg: var(--oaf-run-status-queued-fg);
+  --color-status-waiting: var(--oaf-run-status-pending-icon);
+  --color-status-waiting-bg: var(--oaf-run-status-pending-bg);
+  --color-status-waiting-fg: var(--oaf-run-status-pending-fg);
   --color-status-running: var(--oaf-run-status-running-icon);
   --color-status-running-bg: var(--oaf-run-status-running-bg);
   --color-status-running-fg: var(--oaf-run-status-running-fg);
@@ -236,6 +259,13 @@
 @utility duration-enter { --tw-duration: var(--oaf-motion-duration-enter); transition-duration: var(--oaf-motion-duration-enter); }
 @utility duration-exit { --tw-duration: var(--oaf-motion-duration-exit); transition-duration: var(--oaf-motion-duration-exit); }
 @utility duration-swap { --tw-duration: var(--oaf-motion-duration-swap); transition-duration: var(--oaf-motion-duration-swap); }
+/* Feedback (TOKENS.md "Motion"): draw an icon in, a one-off cue, an illustration's drawing, and the two loops of an
+   in-progress state. The loops' own classes are in src/ds/feedback.css (fb-*). */
+@utility duration-draw { --tw-duration: var(--oaf-motion-duration-draw); transition-duration: var(--oaf-motion-duration-draw); }
+@utility duration-cue { --tw-duration: var(--oaf-motion-duration-cue); transition-duration: var(--oaf-motion-duration-cue); }
+@utility duration-illustrate { --tw-duration: var(--oaf-motion-duration-illustrate); transition-duration: var(--oaf-motion-duration-illustrate); }
+@utility duration-loop { --tw-duration: var(--oaf-motion-duration-loop); transition-duration: var(--oaf-motion-duration-loop); }
+@utility duration-loop-slow { --tw-duration: var(--oaf-motion-duration-loop-slow); transition-duration: var(--oaf-motion-duration-loop-slow); }
 
 /* Focus ring: the one way a focused thing is marked. Applied globally on :focus-visible (below); use
    the class on a wrapper that shows focus for a child (focus-within:focus-ring). */

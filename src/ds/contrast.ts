@@ -15,7 +15,7 @@ export const RUN_NODE_STATES = ["waiting", "running", "done", "failed", "skipped
 
 /** The run-status token each node state is drawn with (index.css maps `status-<node>` onto these). */
 export const NODE_STATE_RUN_STATUS: Record<(typeof RUN_NODE_STATES)[number], string> = {
-  waiting: "queued",
+  waiting: "pending",
   running: "running",
   done: "succeeded",
   failed: "failed",
@@ -23,8 +23,8 @@ export const NODE_STATE_RUN_STATUS: Record<(typeof RUN_NODE_STATES)[number], str
   waiting_for_person: "waiting",
 };
 
-/** The run states of the API (TOKENS.md §5), plus `skipped` for nodes. */
-export const RUN_STATUSES = ["queued", "starting", "running", "waiting", "succeeded", "failed", "cancelled", "timed-out", "skipped"] as const;
+/** The run states of the API (TOKENS.md §5), plus `pending` (a step not reached yet) and `skipped` for nodes. */
+export const RUN_STATUSES = ["queued", "starting", "running", "waiting", "succeeded", "failed", "cancelled", "timed-out", "pending", "skipped"] as const;
 
 const FEEDBACK = ["success", "warning", "danger", "info"] as const;
 const c = (name: string) => `color-${name}`;
