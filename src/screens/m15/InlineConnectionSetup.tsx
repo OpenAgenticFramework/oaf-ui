@@ -18,6 +18,8 @@ import { Suspense, useState } from "react";
 import { asErrorBody, isApiErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
 import { Button } from "../../ds/components/button";
+import { Banner } from "../../ds/patterns/Banner";
+import { Loading } from "../../ds/patterns/Loading";
 import { AnswerError } from "../shared/AnswerError";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
@@ -33,12 +35,13 @@ export default function InlineConnectionSetup({ action, onAnswered }: { action: 
   const client = useApi();
   const queryClient = useQueryClient();
   const kind = connectionKindOf(action)!;
-  const [busy, setBusy] = useState(false);
+  /** The answer being sent, if any: its button is busy, the other says why it waits. */
+  const [busy, setBusy] = useState<"approve" | "reject" | false>(false);
   const [notConnected, setNotConnected] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
 
   const answer = async (decision: "approve" | "reject") => {
-    setBusy(true);
+    setBusy(decision);
     setNotConnected(false);
     setError(null);
     try {
@@ -71,20 +74,28 @@ export default function InlineConnectionSetup({ action, onAnswered }: { action: 
       </h3>
       <p className="text-sm text-fg-muted">{t("connection_form.body")}</p>
       {action.description && <p className="text-sm text-fg">{action.description}</p>}
-      <Suspense fallback={<p className="text-sm text-fg-muted">{t("shell.loading")}</p>}>
+      <Suspense fallback={<Loading />}>
         <ConnectionSetup kind={kind} headingLevel={3} onDone={() => void answer("approve")} />
       </Suspense>
       {notConnected && (
-        <p role="alert" data-testid="connection-not-connected" className="text-sm text-danger">
-          {t("connection_form.not_connected")}
-        </p>
+        // Not a failure: nothing is lost, the account is just not there yet (a warning, F-041).
+        <Banner tone="warning" urgent data-testid="connection-not-connected">
+          <p>{t("connection_form.not_connected")}</p>
+        </Banner>
       )}
       {error && <AnswerError error={error} />}
       <div className="flex flex-wrap gap-2">
-        <Button variant="ghost" size="sm" disabled={busy} onClick={() => void answer("approve")}>
+        <Button
+          variant="ghost"
+          size="sm"
+          busy={busy === "approve"}
+          busyLabel={t("ds.busy.checking")}
+          disabledReason={busy === "reject" ? t("ds.disabled.busy") : undefined}
+          onClick={() => void answer("approve")}
+        >
           {t("connection_form.already")}
         </Button>
-        <Button variant="ghost" size="sm" disabled={busy} onClick={() => void answer("reject")}>
+        <Button variant="ghost" size="sm" busy={busy === "reject"} disabledReason={busy === "approve" ? t("ds.disabled.busy") : undefined} onClick={() => void answer("reject")}>
           {t("connection_form.not_now")}
         </Button>
       </div>
