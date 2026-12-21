@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * Feedback states, the notices of the design system in a real browser (gallery over FakeApi): the
+ * banner's tone stripe and icon, the invalid field's 2 px edge and its message, the edit lock in the
+ * blocked tone, the network failure's offline variant, the empty state's tile, and the disabled look.
+ * Under reduced motion nothing runs and the static picture is complete; axe-clean in both themes.
+ */
+import { expect, test, type Page } from "@playwright/test";
+import { axe, inTheme, settled } from "./helpers";
+
+async function gallery(page: Page, query = "") {
+  await page.goto(`/ds-gallery.html?${query}`);
+  await expect(page.getByRole("heading", { level: 1, name: "Design system" })).toBeVisible();
+}
+
+const section = (page: Page, name: string) => page.locator(`section[aria-label="${name}"]`);
+
+/** The animations still running inside `selector`, endless ones included. */
+async function running(page: Page, selector: string): Promise<number> {
+  return page.evaluate((sel) => {
+    const root = document.querySelector(sel);
+    return document.getAnimations().filter((a) => {
+      const target = (a.effect as KeyframeEffect | null)?.target;
+      return a.playState === "running" && target instanceof Element && root?.contains(target);
+    }).length;
+  }, selector);
+}
+
+test("banner: a 3 px stripe in the tone's colour on the start edge, the tone's icon, the title", async ({ page }) => {
+  await gallery(page);
+  await settled(page);
+  const banner = section(page, "Banner").locator('[data-tone="danger"]').first();
+  await expect(banner).toHaveClass(/oaf-notice/);
+  const stripe = await banner.evaluate((el) => {
+    const before = getComputedStyle(el, "::before");
+    const icon = el.querySelector("svg");
+    return { width: before.width, colour: before.backgroundColor, icon: icon ? getComputedStyle(icon).color : "" };
+  });
+  expect(stripe.width).toBe("3px");
+  expect(stripe.colour).toBe(stripe.icon);
+});
+
+test("field error: a 2 px edge in the field-error colour and an icon beside the message", async ({ page }) => {
+  await gallery(page);
+  const email = section(page, "Form").getByRole("textbox", { name: "Email" });
+  await expect(email).toHaveAttribute("aria-invalid", "true");
+  const edge = await email.evaluate((el) => getComputedStyle(el).borderTopWidth);
+  expect(edge).toBe("2px");
+  const message = section(page, "Form").locator("[data-field-error]");
+  await expect(message).toContainText("Enter a valid email address.");
+  await expect(message.locator("svg")).toBeVisible();
+});
+
+test("edit lock in the blocked tone; a network failure reads as offline; the empty state's tile", async ({ page }) => {
+  await gallery(page);
+  const patterns = section(page, "Patterns");
+  await expect(patterns.locator('[data-tone="blocked"]')).toContainText("Ana is editing");
+  await expect(patterns.locator('[role="alert"][data-tone="offline"]')).toContainText("The service cannot be reached.");
+  await expect(patterns.locator('[role="alert"][data-tone="offline"]')).toContainText("What you entered is still here.");
+  const tile = patterns.locator("[data-feedback-tile]");
+  await expect(tile).toBeVisible();
+  expect(await tile.evaluate((el) => getComputedStyle(el).width)).toBe("56px");
+});
+
+test("disabled is a look of its own, not a fade", async ({ page }) => {
+  await gallery(page);
+  const disabled = section(page, "Buttons").getByRole("button", { name: "Disabled" });
+  expect(await disabled.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+});
+
+test("reduced motion: nothing runs in the notices and the static picture is complete", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await gallery(page);
+  await settled(page);
+  for (const name of ["Banner", "Form", "Patterns", "Lock line (panel head, row 2)"]) {
+    expect(await running(page, `section[aria-label="${name}"]`), name).toBe(0);
+  }
+  // The drawn icons are whole, the banners in place.
+  const tile = section(page, "Patterns").locator("[data-feedback-tile] svg :is(path, polyline, rect, circle, line)").first();
+  expect(await tile.evaluate((el) => getComputedStyle(el).strokeDashoffset)).toMatch(/^0(px)?$/);
+  expect(await section(page, "Banner").locator(".oaf-notice").first().evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`notices have no axe violations (${theme})`, async ({ page }) => {
+    await gallery(page, `theme=${theme}`);
+    await inTheme(page, theme);
+    await settled(page);
+    for (const name of ["Banner", "Form", "Patterns", "Buttons", "Lock line (panel head, row 2)"]) {
+      expect(await axe(page, `section[aria-label="${name}"]`), name).toEqual([]);
+    }
+  });
+}
+
+test("a page whose list cannot reach the service shows the offline variant of the page banner", async ({ page }) => {
+  await page.goto(`/ds-gallery.html?screens&down=${encodeURIComponent("/v1/agents")}&at=${encodeURIComponent("/agents")}`);
+  const banner = page.locator("#main").getByRole("alert");
+  await expect(banner).toHaveAttribute("data-tone", "offline");
+  await expect(banner).toContainText("The service cannot be reached.");
+  await expect(banner.locator("svg").first()).toHaveClass(/lucide-wifi-off/);
+});
