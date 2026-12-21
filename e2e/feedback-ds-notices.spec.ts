@@ -17,12 +17,16 @@ async function gallery(page: Page, query = "") {
 
 const section = (page: Page, name: string) => page.locator(`section[aria-label="${name}"]`);
 
-/** The animations still running inside `selector`, endless ones included. */
+/**
+ * The animations still running inside `selector`, endless ones included. A colour transition is not
+ * motion (the theme class lands after the first paint and fades the surfaces into it), so it is left out.
+ */
 async function running(page: Page, selector: string): Promise<number> {
   return page.evaluate((sel) => {
     const root = document.querySelector(sel);
     return document.getAnimations().filter((a) => {
       const target = (a.effect as KeyframeEffect | null)?.target;
+      if (a instanceof CSSTransition && /color$/.test(a.transitionProperty)) return false;
       return a.playState === "running" && target instanceof Element && root?.contains(target);
     }).length;
   }, selector);
