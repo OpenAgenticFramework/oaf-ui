@@ -151,3 +151,27 @@ test("a refusal is shown in the service's words and the dialog stays open", asyn
   expect(screen.getByRole("dialog", { name: "Share Support bot" })).toBeVisible();
   expect(fake.access.shares.get(`agent:${agent.id}`)).toBeUndefined();
 });
+
+test("reopening the dialog starts from what the service says now, not from an earlier read", async () => {
+  const fake = seed("admin");
+  const agent = fake.publishAgent({ name: "Support bot" });
+  agent.created_by = "usr_nina";
+  fake.access.shares.set(`agent:${agent.id}`, [{ user_id: "usr_bruno", actions: ["agent.read", "agent.run"] }]);
+  await renderSignedIn(fake, () => <ShareButton kind="agent" id={agent.id} name={agent.name} createdBy={agent.created_by} />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Share" }));
+  let dialog = await screen.findByRole("dialog", { name: "Share Support bot" });
+  expect(await within(dialog).findByRole("combobox", { name: "Access for Bruno" })).toBeVisible();
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+  // Somebody else took Bruno off while the dialog was closed.
+  fake.access.shares.set(`agent:${agent.id}`, []);
+  await user.click(screen.getByRole("button", { name: "Share" }));
+  dialog = await screen.findByRole("dialog", { name: "Share Support bot" });
+  expect(await within(dialog).findByText("Made by Nina")).toBeVisible();
+  expect(within(dialog).queryByRole("combobox", { name: "Access for Bruno" })).toBeNull();
+  await user.click(within(dialog).getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(fake.requestsTo(`/v1/access/agent/${agent.id}`, "PUT").map((r) => r.body)).toEqual([{ shares: [] }]);
+});

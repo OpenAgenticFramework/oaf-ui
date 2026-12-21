@@ -90,6 +90,10 @@ function ShareDialog({ kind, id, name, onClose }: Props & { onClose(): void }) {
   const access = useQuery({
     queryKey: accessKey(kind, id),
     retry: false,
+    // Read afresh each time the dialog opens and forgotten when it closes: the form starts from this
+    // answer and Save sends the whole list, so an earlier answer would put back a share removed since.
+    gcTime: 0,
+    refetchOnWindowFocus: false,
     queryFn: async (): Promise<Access> => {
       const { data, error } = await client.GET("/v1/access/{target_kind}/{target_id}", { params: { path: { target_kind: kind, target_id: id } } });
       if (!data) throw error;
