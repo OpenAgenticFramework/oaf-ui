@@ -32,7 +32,7 @@ test("the chat says a message is read only after the card is answered, and that 
 test("each request is marked with the solid Needs you look, whose ring stops once seen", async () => {
   await renderSignedIn(new FakeApi(), () => <WaitingForYou actions={[publish]} />);
   const waiting = await screen.findByTestId("waiting-for-you");
-  const pill = waiting.querySelector("[data-needs-you]")!;
+  const pill = waiting.querySelector("[data-state='waiting_for_person']")!;
   expect(pill).toHaveTextContent("Needs you");
   expect(pill).toHaveClass("bg-needs-you", "text-fg-on-needs-you", "fb-ring-attention");
   expect(pill.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
