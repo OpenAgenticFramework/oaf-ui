@@ -26,7 +26,7 @@ import { ArrowUpRight, Bot, ChevronDown, Hand, ListFilter, Search, X } from "luc
 import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
-import { TENANT_KEY, useApi, type CurrentTenant } from "../../api/react";
+import { TENANT_KEY, useApi, useMe, type CurrentTenant } from "../../api/react";
 import { isRunOver, type RunStatus, type RunSummary } from "../../api/runs";
 import { Button } from "../../ds/components/button";
 import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "../../ds/components/menu";
@@ -47,7 +47,7 @@ import { ICON_OF } from "./runStatus";
 import { durationWords, runSeconds, startedWords } from "./runsListFormat";
 import { RunTitle } from "./runTitle";
 import { definitionHref, RunTypeLabel, runTypeOf } from "./runsListType";
-import { StartedBy, useActorNames, useStarters } from "./runsListWho";
+import { StartedBy, starterOf, useActorNames } from "./runsListWho";
 import { mayOpen, readableName, useReadable } from "./readable";
 import { usePrimeWorkflowNames, WhatRanPicker, type WhatRan } from "./WhatRanPicker";
 
@@ -61,6 +61,13 @@ export const RUNS_PAGE = 25;
  * re-read: nothing on it can change.
  */
 export const RUNS_REFRESH_MS = 5000;
+
+/** The Kind filter's choices (oaf-ui#224): `definition_kind` on `listRuns`; `any` sends none. */
+type KindFilter = "any" | "agent" | "workflow";
+const KIND_CHOICES: readonly KindFilter[] = ["any", "agent", "workflow"];
+/** The Started by filter's choices: `me` sends the person's own id as `started_by`. */
+type WhoFilter = "anyone" | "me";
+const WHO_CHOICES: readonly WhoFilter[] = ["anyone", "me"];
 
 /** The status filter's "any status" choice. */
 const ALL = "all";
@@ -110,11 +117,17 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
   const [status, setStatus] = useState<RunStatus | typeof ALL>(ALL);
   const [what, setWhat] = useState<WhatRan | null>(null);
   const [time, setTime] = useState<TimeFilter>(ANY_TIME);
+  const [kind, setKind] = useState<KindFilter>("any");
+  const [who, setWho] = useState<WhoFilter>("anyone");
+  const me = useMe();
+  // On one agent's tab the kind is already known: the filter is left out and sends nothing.
+  const definitionKind = agentId === undefined && kind !== "any" ? kind : undefined;
+  const startedBy = who === "me" ? me.user_id : undefined;
   const narrowTo = agentId ?? (what?.kind === "agent" ? what.id : undefined);
   const narrowToWorkflow = agentId === undefined && what?.kind === "workflow" ? what.id : undefined;
-  const pager = useRunsPager(`${narrowTo ?? ""}|${narrowToWorkflow ?? ""}|${status}|${time.window}|${time.since ?? ""}`);
+  const pager = useRunsPager(`${narrowTo ?? ""}|${narrowToWorkflow ?? ""}|${status}|${time.window}|${time.since ?? ""}|${definitionKind ?? ""}|${startedBy ?? ""}`);
   const runs = useQuery({
-    queryKey: ["runs", { agentId: narrowTo ?? null, workflowId: narrowToWorkflow ?? null, status, since: time.since ?? null, cursor: pager.cursor }],
+    queryKey: ["runs", { agentId: narrowTo ?? null, workflowId: narrowToWorkflow ?? null, status, since: time.since ?? null, kind: definitionKind ?? null, startedBy: startedBy ?? null, cursor: pager.cursor }],
     placeholderData: keepPreviousData,
     refetchInterval: (query) => (query.state.data?.items.some((run) => !isRunOver(run)) ? refreshMs : false),
     queryFn: async () => {
@@ -127,6 +140,8 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
             workflow_id: narrowToWorkflow,
             status: status === ALL ? undefined : status,
             started_after: time.since,
+            definition_kind: definitionKind,
+            started_by: startedBy,
           },
         },
       });
@@ -140,8 +155,11 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
   const known = readable !== undefined;
   const items = known ? runs.data?.items.filter((run) => mayOpen(readable, run.definition)) : undefined;
   const filters = { what: agentId === undefined ? what : null, status, time };
-  const active = (filters.what ? 1 : 0) + (status !== ALL ? 1 : 0) + (time.window !== "any" ? 1 : 0);
+  const active =
+    (filters.what ? 1 : 0) + (status !== ALL ? 1 : 0) + (time.window !== "any" ? 1 : 0) + (definitionKind ? 1 : 0) + (startedBy ? 1 : 0);
   const clear = () => {
+    setKind("any");
+    setWho("anyone");
     setWhat(null);
     setStatus(ALL);
     setTime(ANY_TIME);
@@ -159,6 +177,10 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
     onStatus: setStatus,
     time: time.window,
     onTime: pickTime,
+    kind: agentId === undefined ? kind : undefined,
+    onKind: setKind,
+    who,
+    onWho: setWho,
   };
 
   return (
@@ -205,9 +227,8 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
 function RunRows({ items, language, boxed }: { items: RunSummary[]; language: string; boxed: boolean }) {
   const t = useT();
   const now = new Date();
-  // Who started each run on this page: one `getRun` per row, a few at a time (`runsListWho.tsx`).
-  const starters = useStarters(items.map((run) => run.id));
-  const names = useActorNames(starters);
+  // Who started each run: on the row itself (`runsListWho.tsx`); names read once for the page.
+  const names = useActorNames(items.map(starterOf));
   const readable = useReadable();
   const table = (
     <Table stack aria-label={t("runs.list.title")} className="[&>tbody>tr:last-child]:border-b-0">
@@ -251,7 +272,7 @@ function RunRows({ items, language, boxed }: { items: RunSummary[]; language: st
                 </div>
               </TableCell>
               <TableCell label={t("runs.list_v1.started_by_col")}>
-                <StartedBy starter={starters.get(run.id)} names={names} />
+                <StartedBy starter={starterOf(run)} names={names} />
               </TableCell>
               {/* No label on a card: "Today 10:41 AM" says what it is (the header names it for assistive tech). On a card it shares its line with the status. */}
               <TableCell slot="when" className="whitespace-nowrap">
@@ -343,9 +364,14 @@ type Controls = {
   onStatus(next: RunStatus | typeof ALL): void;
   time: TimeWindow;
   onTime(next: TimeWindow): void;
+  /** `undefined` leaves Kind out (the agent page's tab). */
+  kind: KindFilter | undefined;
+  onKind(next: KindFilter): void;
+  who: WhoFilter;
+  onWho(next: WhoFilter): void;
 };
 
-function FilterControls({ what, onWhat, status, onStatus, time, onTime, onClearWhat }: Controls & { onClearWhat(): void }) {
+function FilterControls({ what, onWhat, status, onStatus, time, onTime, kind, onKind, who, onWho, onClearWhat }: Controls & { onClearWhat(): void }) {
   const t = useT();
   return (
     <>
@@ -355,7 +381,9 @@ function FilterControls({ what, onWhat, status, onStatus, time, onTime, onClearW
           <X aria-hidden />
         </Button>
       )}
+      {kind !== undefined && <KindMenu value={kind} onChange={onKind} />}
       <StatusMenu value={status} onChange={onStatus} />
+      <WhoMenu value={who} onChange={onWho} />
       <TimeMenu value={time} onChange={onTime} />
     </>
   );
@@ -391,6 +419,39 @@ function StatusMenu({ value, onChange, className }: { value: RunStatus | typeof 
   );
 }
 
+/** A small radio menu for one filter: its words are `runs.list_v1.<name>_label`, `_menu` and `<name>.<choice>`. */
+function ChoiceMenu<T extends string>({ name, testId, choices, value, onChange, className }: { name: string; testId: string; choices: readonly T[]; value: T; onChange(next: T): void; className?: string }) {
+  const t = useT();
+  const shown = t(`runs.list_v1.${name}.${value}`);
+  return (
+    <Menu>
+      <MenuTrigger asChild>
+        <Button variant="ghost" className={className} data-testid={testId} aria-label={t(`runs.list_v1.${name}_label`, { value: shown })}>
+          {shown}
+          <ChevronDown aria-hidden />
+        </Button>
+      </MenuTrigger>
+      <MenuContent align="start" aria-label={t(`runs.list_v1.${name}_menu`)}>
+        <MenuRadioGroup value={value} onValueChange={(v) => onChange(v as T)}>
+          {choices.map((c) => (
+            <MenuRadioItem key={c} value={c}>
+              {t(`runs.list_v1.${name}.${c}`)}
+            </MenuRadioItem>
+          ))}
+        </MenuRadioGroup>
+      </MenuContent>
+    </Menu>
+  );
+}
+
+function KindMenu({ value, onChange, className }: { value: KindFilter; onChange(next: KindFilter): void; className?: string }) {
+  return <ChoiceMenu name="kind" testId="kind-filter" choices={KIND_CHOICES} value={value} onChange={onChange} className={className} />;
+}
+
+function WhoMenu({ value, onChange, className }: { value: WhoFilter; onChange(next: WhoFilter): void; className?: string }) {
+  return <ChoiceMenu name="who_filter" testId="who-filter" choices={WHO_CHOICES} value={value} onChange={onChange} className={className} />;
+}
+
 function TimeMenu({ value, onChange, className }: { value: TimeWindow; onChange(next: TimeWindow): void; className?: string }) {
   const t = useT();
   return (
@@ -418,7 +479,7 @@ function TimeMenu({ value, onChange, className }: { value: TimeWindow; onChange(
  * A phone's one Filters button (mockup V1 at 390 px): its menu holds What ran, Status and Started, one
  * line each with its name, each opening its own choices. "Filters (2)" says how many are on.
  */
-function PhoneFilters({ what, onWhat, status, onStatus, time, onTime, active }: Controls & { active: number }) {
+function PhoneFilters({ what, onWhat, status, onStatus, time, onTime, kind, onKind, who, onWho, active }: Controls & { active: number }) {
   const t = useT();
   const id = useId();
   const row = (key: string, label: string, control: ReactNode) => (
@@ -440,7 +501,9 @@ function PhoneFilters({ what, onWhat, status, onStatus, time, onTime, active }: 
       </PopoverTrigger>
       <PopoverContent align="start" aria-label={t("runs.list_v1.filters")} className="grid w-72 gap-stack-sm">
         {what !== undefined && row("what", t("runs.list_v1.what_ran"), <WhatRanPicker value={what} onChange={onWhat} className="w-full justify-start" />)}
+        {kind !== undefined && row("kind", t("runs.list_v1.kind_title"), <KindMenu value={kind} onChange={onKind} className="w-full justify-start" />)}
         {row("status", t("runs.list.status"), <StatusMenu value={status} onChange={onStatus} className="w-full justify-start" />)}
+        {row("who", t("runs.list_v1.who_filter_title"), <WhoMenu value={who} onChange={onWho} className="w-full justify-start" />)}
         {row("time", t("runs.list.time_filter"), <TimeMenu value={time} onChange={onTime} className="w-full justify-start" />)}
       </PopoverContent>
     </Popover>

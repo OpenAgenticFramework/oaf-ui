@@ -22,9 +22,14 @@
  *   than vanishing with the wait.
  * - **People by name.** Who created or answered a request reads by the member's name
  *   (`useMemberNames`, one cached `listMembers`); an id stays only when the name cannot be read.
+ * - **A site card** (`host_access`, OpenAgenticFramework#55) asks whether the agent may open a site it
+ *   found itself. It is answered with Allow once (approve, `host_scope: "once"`), Always for this agent
+ *   (`"always"`, offered only on an agent's run: the service refuses it anywhere else) or Deny (reject).
+ *   **It never holds its run**: the run stays `running` while it is open, so a running run that has had
+ *   a pending-action event is asked for its open card too.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Hand, X } from "lucide-react";
+import { Check, CheckCheck, Hand, X } from "lucide-react";
 import { Suspense, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, isApiErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -34,17 +39,18 @@ import { Button } from "../../ds/components/button";
 import { Field } from "../../ds/components/form";
 import { Textarea } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { AnswerError } from "../shared/AnswerError";
 import { Disclosure } from "../../ds/patterns/Disclosure";
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { useT, type Translate } from "../../i18n";
 import { lazyRoute } from "../../lazyRoute";
 import { useMemberNames } from "../m06/catalogue";
 import { isUnavailable } from "../shared/DefinitionUnavailable";
-import { useActionSubject } from "./approvalSubject";
+import { useSiteAsk, useSubject, type SiteAsk } from "./approvalSubject";
 import { connectionKindOf } from "./connectionForm";
 import { FormAnswer } from "./FormAnswer";
 import { PENDING_KEY, isOwnAction, type PendingAction } from "./PendingActionShared";
-import { useOpenAction } from "./conversationRun";
+import { asksAPerson, useOpenAction } from "./conversationRun";
 
 const InlineConnectionSetup = lazyRoute(() => import("../m15/InlineConnectionSetup"));
 
@@ -79,31 +85,37 @@ export function usePendingAction(actionId: string | null) {
 
 export type Done = "approved" | "rejected" | "submitted";
 
+/** How a site card is allowed: for this run, or also saved on the agent. */
+export type HostScope = "once" | "always";
+
 /** Codes after which what is on screen is out of date: the action is read again to show why. */
 const STALE_CODES = new Set(["pending_action.already_answered", "pending_action.expired", "pending_action.not_found"]);
 
 /**
- * Approve or reject `action`, once, with an optional comment. While the answer is on its way both
- * buttons are off (`busy`), so a double click sends one answer. A refusal stays in `error`; one that
+ * Approve or reject `action`, once, with an optional comment, and for a site card's approve its
+ * `host_scope`. While the answer is on its way every button is off (`busy`: the decision, or the scope
+ * of a site card's approve), so a double click sends one answer. A refusal stays in `error`; one that
  * means the screen is out of date (somebody else answered, the deadline passed) reads the action
  * again, so the page then shows who answered and how.
  */
 export function useAnswer(action: PendingAction, onAnswered: (answered: PendingAction) => void) {
   const client = useApi();
   const queryClient = useQueryClient();
-  const [busy, setBusy] = useState<"approve" | "reject" | null>(null);
+  const [busy, setBusy] = useState<"approve" | "reject" | HostScope | null>(null);
   const [error, setError] = useState<ApiErrorBody | null>(null);
 
-  const decide = async (decision: "approve" | "reject", comment: string) => {
+  const decide = async (decision: "approve" | "reject", comment: string, hostScope?: HostScope) => {
     if (busy) return;
-    setBusy(decision);
+    setBusy(decision === "approve" && hostScope ? hostScope : decision);
     setError(null);
     try {
-      const options = { params: { path: { action_id: action.id } }, body: { comment: comment.trim() === "" ? null : comment } };
+      const path = { action_id: action.id };
+      const text = comment.trim() === "" ? null : comment;
+      // `host_scope` only on a site card's approve: anywhere else the service refuses it.
       const { data, error: refused } =
         decision === "approve"
-          ? await client.POST("/v1/pending-actions/{action_id}/approve", options)
-          : await client.POST("/v1/pending-actions/{action_id}/reject", options);
+          ? await client.POST("/v1/pending-actions/{action_id}/approve", { params: { path }, body: hostScope ? { comment: text, host_scope: hostScope } : { comment: text } })
+          : await client.POST("/v1/pending-actions/{action_id}/reject", { params: { path }, body: { comment: text } });
       if (!data) throw refused;
       queryClient.setQueryData([...PENDING_KEY, "one", action.id], data);
       void queryClient.invalidateQueries({ queryKey: PENDING_KEY });
@@ -140,7 +152,8 @@ export function PendingActionInline({ action, onAnswered }: { action: PendingAct
   const t = useT();
   const me = useMe();
   const id = useId();
-  const subjectOf = useActionSubject();
+  const subject = useSubject(action);
+  const site = useSiteAsk(action);
   const nameOf = usePersonName();
   const queryClient = useQueryClient();
   const [done, setDone] = useState<Done | null>(null);
@@ -154,6 +167,7 @@ export function PendingActionInline({ action, onAnswered }: { action: PendingAct
     onAnswered?.(next);
   };
   const { decide, busy, error } = useAnswer(action, (next) => answered(next, next.status === "approved" ? "approved" : "rejected"));
+  const isSite = action.kind === "host_access";
 
   const selfNote = own && (
     <p className="text-sm text-fg-muted" data-testid="pending-self-note">
@@ -176,6 +190,9 @@ export function PendingActionInline({ action, onAnswered }: { action: PendingAct
     <div className="grid gap-2" role="group" aria-label={t("runs.pending.answered")}>
       {selfNote}
       {!own && <CommentDisclosure bare value={comment} onChange={setComment} disabled={busy !== null} />}
+      {isSite ? (
+        <SiteAnswerButtons size="sm" site={site} busy={busy} disabled={own} onAnswer={(decision, scope) => void decide(decision, comment, scope)} />
+      ) : (
       <div className="flex flex-wrap gap-2">
         <Button size="sm" onClick={() => void decide("approve", comment)} disabled={own || busy !== null} aria-busy={busy === "approve" || undefined}>
           <Check aria-hidden />
@@ -186,6 +203,7 @@ export function PendingActionInline({ action, onAnswered }: { action: PendingAct
           {t("runs.pending.reject")}
         </Button>
       </div>
+      )}
     </div>
   );
 
@@ -200,13 +218,13 @@ export function PendingActionInline({ action, onAnswered }: { action: PendingAct
       <div className="flex flex-wrap items-center gap-2">
         {open && <StatusBadge state="waiting_for_person" icon={Hand} label={t("runs.pending.status.open")} />}
         <h3 id={`${id}-subject`} className="min-w-0 text-sm font-semibold text-fg">
-          {subjectOf(action)}
+          {subject}
         </h3>
       </div>
-      {action.description && <p className="text-sm whitespace-pre-wrap text-fg">{action.description}</p>}
+      {isSite ? <p className="text-sm text-fg">{t("runs.pending.site.why")}</p> : action.description && <p className="text-sm whitespace-pre-wrap text-fg">{action.description}</p>}
       {action.change_diff && <ChangeDiff diff={action.change_diff} level={4} />}
       {open && action.deadline && <InlineDeadline action={action} />}
-      {error && <ApiErrorMessage error={error} />}
+      {error && <AnswerError error={error} />}
       {answer}
     </section>
   );
@@ -226,12 +244,52 @@ export function ChangeDiff({ diff, level }: { diff: string; level: 2 | 3 | 4 }) 
   );
 }
 
+/**
+ * A site card's three answers: Allow once, Always for this agent (an agent's run only: `site` says
+ * whose run it is, and a card whose subject could not be read offers only once), and Deny.
+ */
+export function SiteAnswerButtons({
+  site,
+  busy,
+  disabled = false,
+  size,
+  onAnswer,
+}: {
+  site: SiteAsk | null;
+  busy: string | null;
+  disabled?: boolean;
+  size?: "sm";
+  onAnswer(decision: "approve" | "reject", scope?: HostScope): void;
+}) {
+  const t = useT();
+  const off = disabled || busy !== null;
+  return (
+    <div className="flex flex-wrap gap-2" data-testid="site-answer">
+      <Button size={size} onClick={() => onAnswer("approve", "once")} disabled={off} aria-busy={busy === "once" || undefined}>
+        <Check aria-hidden />
+        {t("runs.pending.site.allow_once")}
+      </Button>
+      {site?.of === "agent" && (
+        <Button size={size} variant="secondary" onClick={() => onAnswer("approve", "always")} disabled={off} aria-busy={busy === "always" || undefined}>
+          <CheckCheck aria-hidden />
+          {t("runs.pending.site.allow_always")}
+        </Button>
+      )}
+      <Button size={size} variant="secondary" onClick={() => onAnswer("reject")} disabled={off} aria-busy={busy === "reject" || undefined}>
+        <X aria-hidden />
+        {t("runs.pending.site.deny")}
+      </Button>
+    </div>
+  );
+}
+
 /** "Answer by Nov 30, 5:00 PM, then rejected." — one line in a card. */
 function InlineDeadline({ action }: { action: PendingAction }) {
   const t = useT();
   const { i18n } = useTranslation();
   const when = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(new Date(action.deadline!));
-  const outcome = action.deadline_outcome ? t(`runs.pending.outcome.${action.deadline_outcome}`) : null;
+  // A site card is denied when its time is up, and says so in its own word.
+  const outcome = action.kind === "host_access" && action.deadline_outcome === "reject" ? t("runs.pending.site.denied") : action.deadline_outcome ? t(`runs.pending.outcome.${action.deadline_outcome}`) : null;
   return (
     <p className="text-sm text-fg-muted" data-testid="pending-deadline">
       {outcome ? t("runs.pending.inline_deadline", { when, outcome }) : when}
@@ -240,11 +298,20 @@ function InlineDeadline({ action }: { action: PendingAction }) {
 }
 
 /** What was said once answered here: "Approved. The run it was holding goes on." */
-export function AnsweredHere({ done }: { done: Done }) {
+export function AnsweredHere({ done, site = false }: { done: Done; site?: boolean }) {
   const t = useT();
+  const key = site
+    ? done === "approved"
+      ? "runs.pending.site.done_allowed"
+      : "runs.pending.site.done_denied"
+    : done === "submitted"
+      ? "runs.form.done"
+      : done === "approved"
+        ? "runs.pending.done_approved"
+        : "runs.pending.done_rejected";
   return (
     <p role="status" className="text-sm text-fg">
-      {t(done === "submitted" ? "runs.form.done" : done === "approved" ? "runs.pending.done_approved" : "runs.pending.done_rejected")}
+      {t(key)}
     </p>
   );
 }
@@ -252,8 +319,11 @@ export function AnsweredHere({ done }: { done: Done }) {
 /** "Approved by Bruno Díaz." — who answered and how, in one line; nothing for a state with no answer. */
 export function answeredLine(action: PendingAction, me: Pick<Me, "user_id">, t: Translate, nameOf: (userId: string) => string): string | null {
   const by = action.answered_by?.kind === "user" && action.answered_by.id === me.user_id ? t("runs.pending.inline_you") : answererText(action, me, t, nameOf);
-  if (action.status === "approved" || action.status === "rejected")
-    return by ? t(`runs.pending.inline_answered_${action.status}`, { name: by }) : t(`runs.pending.status.${action.status}`);
+  if (action.status === "approved" || action.status === "rejected") {
+    // A site card is allowed or denied, not approved or rejected.
+    const prefix = action.kind === "host_access" ? "runs.pending.site.answered_" : "runs.pending.inline_answered_";
+    return by ? t(`${prefix}${action.status}`, { name: by }) : t(`runs.pending.status.${action.status}`);
+  }
   if (action.status === "expired" || action.status === "cancelled") return t(`runs.pending.inline_answered_${action.status}`);
   return null;
 }
@@ -265,7 +335,7 @@ function Answered({ action, done, nameOf }: { action: PendingAction; done: Done 
   const line = answeredLine(action, me, t, nameOf);
   return (
     <div className="grid gap-1" data-testid="pending-answer">
-      {done && <AnsweredHere done={done} />}
+      {done && <AnsweredHere done={done} site={action.kind === "host_access"} />}
       {line && !done && <p className="text-sm text-fg-muted">{line}</p>}
       {action.comment && (
         <p data-testid="pending-comment" className="text-sm whitespace-pre-wrap text-fg-muted">
@@ -302,10 +372,10 @@ export function PendingActionById({ actionId, onAnswered }: { actionId: string; 
  * to answer (a run waiting on something else, or before the service has said).
  */
 export function RunNeedsYou({ runId, status, seen }: { runId: string; status: RunStatus; seen: number }) {
-  const waiting = status === "waiting";
-  const open = useOpenAction(runId, status, waiting, seen);
+  const asking = asksAPerson(status, seen);
+  const open = useOpenAction(runId, status, asking, seen);
   const [answeredHere, setAnsweredHere] = useState<string | null>(null);
-  const shown = waiting && typeof open === "string" ? open : answeredHere;
+  const shown = asking && typeof open === "string" ? open : answeredHere;
   if (shown === null) return null;
   return (
     <div className="grid gap-stack-sm" data-testid="run-needs-you" data-action={shown}>

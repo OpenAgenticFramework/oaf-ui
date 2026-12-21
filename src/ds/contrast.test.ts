@@ -73,3 +73,19 @@ test("derived colours are computed like the browser's color-mix and match the mo
   expect(tokens.dark["color-bg-page"]).toBe("#111111");
   expect(tokens.light["color-bg-page"]).toBe("#fafafa");
 });
+
+test("an unused step's outline is the border-strong that check:contrast holds to 3:1 on the canvas and the page (SC 1.4.11)", () => {
+  const css = readFileSync("src/ds/canvas/shape.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const rule = (selector: string) => new RegExp(`${selector.replace(/[[\]".]/g, "\\$&")}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? "";
+  const unused = rule('.oaf-shape[data-tone="unused"]');
+  // Same ink as an idle step (the default of `.oaf-shape`), on the page colour: only the quiet `border` is ruled out.
+  expect(unused).toContain("color: var(--oaf-color-border-strong)");
+  expect(unused).toContain("--_fill: var(--oaf-color-bg-page)");
+  expect(rule(".oaf-shape")).toContain("color: var(--oaf-color-border-strong)");
+  // Told apart from idle (solid on surface) by its dashes.
+  expect(rule('.oaf-shape[data-tone="unused"] .oaf-shape__outline')).toContain("stroke-dasharray");
+  for (const bg of ["color-bg-canvas", "color-bg-page"]) {
+    expect(NON_TEXT_PAIRS.some(([f, b]) => f === "color-border-strong" && b === bg)).toBe(true);
+    for (const theme of ["light", "dark"] as const) expect(contrast(theme, "color-border-strong", bg), `${theme} on ${bg}`).toBeGreaterThanOrEqual(3);
+  }
+});

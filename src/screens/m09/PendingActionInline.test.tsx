@@ -156,3 +156,18 @@ for (const [status, code] of [
     expect(screen.queryByRole("alert")).toBeNull();
   });
 }
+
+test("a_refused_answer_in_the_card_(403_auth.forbidden)_says_who_can_answer_and_the_buttons_stay", async () => {
+  const fake = new FakeApi();
+  const { runId, actionId } = fake.plantWaitingRun({ action: { subject: "Send the weekly report" } });
+  fake.failNext("POST", `/v1/pending-actions/${actionId}/approve`, 403, "auth.forbidden");
+  await renderSignedIn(fake, () => <LiveRunCard runId={runId} pollMs={POLL} />);
+  const user = userEvent.setup();
+
+  const inline = await screen.findByTestId("pending-inline");
+  await user.click(within(inline).getByRole("button", { name: "Approve" }));
+  const alert = await within(inline).findByRole("alert");
+  expect(alert).toHaveTextContent("You can't answer this one. Ask the person who started the run or an admin.");
+  await waitFor(() => expect(alert).toHaveFocus());
+  expect(within(inline).getByRole("button", { name: "Approve" })).toBeEnabled();
+});

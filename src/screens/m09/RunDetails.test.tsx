@@ -81,6 +81,37 @@ test("a run a trigger fired names the trigger, as text", async () => {
   expect(trigger.querySelector("b")).toBeNull();
 });
 
+test("a run started through a trigger reference names the trigger's kind, not its id (oaf-ui#225)", async () => {
+  const fake = new FakeApi();
+  fake.publishAgent({ name: "Trial agent" });
+  fake.triggers.push({
+    id: "trg_01a2b",
+    kind: "schedule",
+    target: { kind: "agent", id: "agt_1" },
+    enabled: true,
+    limits: { max_running: 10, max_starts_per_minute: 60 },
+    spec_view: {},
+    url: null,
+    address: null,
+    created_at: "2026-12-20T10:00:00Z",
+  } as unknown as (typeof fake.triggers)[number]);
+  const runId = fake.plantRun({ trigger: { kind: "trigger", id: "trg_01a2b" } });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  const trigger = await screen.findByTestId("run-trigger");
+  await waitFor(() => expect(trigger).toHaveTextContent("Schedule trigger"));
+  expect(trigger).not.toHaveTextContent("trg_01a2b");
+});
+
+test("a trigger reference the person may not read still says a trigger started it, with no id", async () => {
+  const fake = new FakeApi();
+  fake.publishAgent({ name: "Trial agent" });
+  const runId = fake.plantRun({ trigger: { kind: "trigger", id: "trg_gone" } });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  const trigger = await screen.findByTestId("run-trigger");
+  await waitFor(() => expect(trigger).toHaveTextContent("A trigger"));
+  expect(trigger).not.toHaveTextContent("trg_gone");
+});
+
 // Written out rather than read from the catalogue: a test that read it would pass with any label,
 // including the raw kind the row used to show.
 const TRIGGER_KIND_TEXT = [

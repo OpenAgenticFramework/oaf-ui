@@ -51,7 +51,7 @@ test("runs_list_wide_is_a_devops_table_with_type_who_and_a_link_back_to_the_agen
   for (const name of ["Type", "Run", "Started by", "Started", "Status"]) await expect(table.getByRole("columnheader", { name, exact: true })).toBeVisible();
   const row = table.getByRole("row").nth(1);
   await expect(row.getByTestId("run-type")).toHaveText("Agent");
-  // Who started it is read with the run: a dash while it loads, then the person.
+  // Who started it comes on the row from listRuns: the person, with no read of the run.
   await expect(row.getByTestId("run-started-by")).toHaveAttribute("data-kind", "user");
   const back = row.getByRole("link", { name: /^Open agent / });
   await expect(back).toHaveAttribute("href", /^\/agents\/agt_/);

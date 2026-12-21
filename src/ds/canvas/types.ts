@@ -91,7 +91,8 @@ export interface CanvasProps {
    * that failed, else the one waiting for a person, else the one running, else the last one finished
    * (`attentionStep`). It does so when it opens (jumping) and whenever that step changes (gliding, or
    * jumping under `prefers-reduced-motion`), unless the person has already moved the view: dragged,
-   * scrolled, pinched, used a zoom control, or tabbed to a step. It never moves keyboard focus. `Canvas` only.
+   * scrolled, pinched, used a zoom control, tabbed to a step, or picked a step (a click, Enter or Space). It
+   * never moves keyboard focus. `Canvas` only.
    */
   attend?: boolean;
   /**

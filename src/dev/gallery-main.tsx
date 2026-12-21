@@ -596,6 +596,11 @@ if (params.has("assistant_runs")) {
   (window as unknown as { __oafAssistantRuns: unknown }).__oafAssistantRuns = { idle, asking };
 }
 (window as unknown as { __oafAnswerElsewhere(id: string): void }).__oafAnswerElsewhere = (id) => fake.answerAsSomebodyElse(id);
+// `window.__oafRefuseAnswers(id)` makes the service refuse the next answer to `id` with 403 `auth.forbidden`,
+// as it does for a person who may not answer it.
+(window as unknown as { __oafRefuseAnswers(id: string): void }).__oafRefuseAnswers = (id) => {
+  for (const verb of ["approve", "reject", "submit"]) fake.failNext("POST", `/v1/pending-actions/${id}/${verb}`, 403, "auth.forbidden");
+};
 // `window.__oafSendFromOutside(url, init)` is an outside sender's HTTP call to the fake (oaf-ui#129):
 // a webhook call, made with no session, the status and the JSON body it was answered with.
 (window as unknown as { __oafSendFromOutside(url: string, init: RequestInit): Promise<{ status: number; body: unknown }> }).__oafSendFromOutside = async (url, init) => {

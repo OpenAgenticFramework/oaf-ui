@@ -123,6 +123,7 @@ test("settings has a section link per section, each at its own address, and no P
     ["General", "/settings"],
     ["Models", "/settings/models"],
     ["Runs", "/settings/runs"],
+    ["Web access", "/settings/web-access"],
     ["Usage", "/settings/usage"],
     ["Alerts", "/settings/alerts"],
     ["Notifications", "/settings/notifications"],

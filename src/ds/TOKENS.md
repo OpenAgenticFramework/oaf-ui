@@ -65,6 +65,8 @@ Lines: `border-border` is decorative (card edges, dividers). `border-border-stro
 (input, select, checkbox, composer; ≥ 3:1). `border-success-border` etc. edge a tinted banner. Focus:
 `outline-focus` / `ring-focus`, but the global `:focus-visible` rule already draws the ring (`focus-ring` utility for a
 wrapper).
+A canvas step's outline is a non-text part of the interface (WCAG 2.2 SC 1.4.11, 3:1), so it is `border-strong`, never `border`:
+an idle step is solid on `surface`, an unused one dashed on `page`; both measure the `border-strong` / `bg-canvas` pair.
 
 Fills that are actions: `bg-accent hover:bg-accent-hover text-fg-on-accent` (one primary action per region),
 `bg-danger hover:bg-danger-hover text-fg-on-danger` (destructive confirm).

@@ -6,6 +6,7 @@
  * tested against it before their module's real API exists. It records every request, answers the
  * auth endpoints from an in-memory session, streams scripted run events and can be told to fail.
  */
+import { FakeAccess } from "./fake.access";
 import { FakeAgentAssistant } from "./fake.agentAssistant";
 import { FakeConnections, type FakeTarget } from "./fake.connections";
 import { FakeDefinitions, type ExportableAgent } from "./fake.definitions";
@@ -74,6 +75,9 @@ export interface FakeUsageRecord {
 }
 export type FakeRunnerProblemCode = PendingSchemas["RunnerCheckProblem"]["code"];
 export type FakePendingAction = Schemas["PendingAction"];
+export type FakeHostGrant = Schemas["HostGrant"];
+export type FakeWebAccessMode = Schemas["WebAccessSettings"]["mode"];
+const WEB_ACCESS_MODES: readonly FakeWebAccessMode[] = ["any_public", "ask", "listed_only", "none"];
 export type FakeWorkspaceSummary = Schemas["WorkspaceSummary"];
 /** One account as the operator's directory knows it: the account and its memberships by tenant id. */
 export interface FakeDirectoryUser {
@@ -807,6 +811,16 @@ export class FakeApi {
     error: (status, code, details) => errorResponse(status, code, {}, details),
     page: (items, prefix) => pageOf(items, this.currentRequest!, prefix),
   });
+  /** Who each agent and workflow is shared with, and the workspace's teams (oaf-api#154). */
+  readonly access: FakeAccess = new FakeAccess({
+    userId: () => this.me.user_id,
+    isAdmin: () => this.isAdmin(),
+    creatorOf: (kind, id) =>
+      (kind === "agent" ? this.agents.find((a) => a.id === id)?.created_by : this.workflows.rows.find((w) => w.id === id)?.created_by) ?? null,
+    json: (body, status) => json(body, status),
+    error: (status, code, details) => errorResponse(status, code, {}, details),
+    page: (items, prefix) => pageOf(items, this.currentRequest!, prefix),
+  });
   me: FakeMe;
   memberships: FakeMembership[];
   tenants: Record<string, FakeTenant>;
@@ -1374,6 +1388,58 @@ export class FakeApi {
    */
   defaultRunCap = 10;
   readonly workspaceRunCaps = new Map<string, number>();
+
+  /** `getWebAccess` (OpenAgenticFramework#55): a workspace that never chose reads `listed_only`. */
+  webAccess: FakeWebAccessMode = "listed_only";
+  /** `listAgentHostGrants`: sites allowed with **Always for this agent**, oldest first. */
+  readonly hostGrants: FakeHostGrant[] = [];
+  /** The host each site card (`host_access`) asks about, by action id: the service keeps it on the row. */
+  private readonly siteCardHosts = new Map<string, string>();
+
+  /**
+   * Plants a running run with an open site card (`host_access`), as `ask_host` opens one: the subject
+   * names the agent (or workflow) by id and the host, the description is the design's sentence, the
+   * deadline ten minutes on and resolved as a rejection. **A card never holds its run**: the run stays
+   * `running` while the box waits on the answer.
+   */
+  plantSiteCard(opts: { agentId?: string; host?: string; workflowId?: string; action?: Partial<FakePendingAction> } = {}): { runId: string; actionId: string } {
+    const runId = this.plantRun({ agentId: opts.agentId, outcome: "waits" });
+    const state = this.runs.get(runId)!;
+    state.script[state.script.length - 1] = { status: "running", events: [{ type: "run.pending_action.created", payload: { kind: "host_access" } }] };
+    if (opts.workflowId) {
+      state.run.definition = { kind: "workflow", id: opts.workflowId, version: 1 };
+      state.run.kind = "workflow";
+    }
+    this.advanceRun(state, Infinity);
+    const host = opts.host ?? "mistral.ai";
+    const noun = opts.workflowId ? "Workflow" : "Agent";
+    const actionId = this.plantPendingAction({
+      kind: "host_access",
+      run_id: runId,
+      created_by_run: runId,
+      subject: `${noun} ${state.run.definition.id} wants to open ${host}`,
+      description: "The agent found this address itself while working. You did not ask for it by name.",
+      deadline: new Date(Date.parse(this.clock()) + 10 * 60_000).toISOString(),
+      deadline_outcome: "reject",
+      ...opts.action,
+    });
+    this.siteCardHosts.set(actionId, host);
+    for (const event of state.events) if (event.type === "run.pending_action.created") event.payload = { ...event.payload, pending_action_id: actionId };
+    return { runId, actionId };
+  }
+
+  /** Plants a grant on `agentId`, as **Always for this agent** on a card of `fromRunId` stores one. */
+  plantHostGrant(agentId: string, host: string, opts: { fromRunId?: string; by?: string; at?: string } = {}): FakeHostGrant {
+    const grant: FakeHostGrant = {
+      agent_id: agentId,
+      host,
+      from_run_id: opts.fromRunId ?? "run_9",
+      granted_by: { kind: "user", id: opts.by ?? this.me.user_id },
+      granted_at: opts.at ?? "2026-12-17T10:00:00.000Z",
+    };
+    this.hostGrants.push(grant);
+    return grant;
+  }
 
   /**
    * Plants a pending action. A run-created one (the default) has no subject; a person-created one
@@ -2293,7 +2359,7 @@ export class FakeApi {
     const toolRoute = this.routeTools(req, p) ?? this.routeMembers(req, p);
     if (toolRoute) return toolRoute;
 
-    const threadRoute = this.routeThreads(req, p) ?? this.routeNotes(req, p) ?? this.routeKnowledge(req, p) ?? this.routeAgentTests(req, p);
+    const threadRoute = this.routeThreads(req, p) ?? this.routeNotes(req, p) ?? this.routeKnowledge(req, p) ?? this.routeHostGrants(req, p) ?? this.routeAgentTests(req, p);
     if (threadRoute) return threadRoute;
 
     const fileRoute = this.routeFiles(req, p) ?? this.routeFileUpload(req, p);
@@ -2313,6 +2379,9 @@ export class FakeApi {
 
     const settingsRoute = this.routeRunSettings(req, p);
     if (settingsRoute) return settingsRoute;
+
+    const accessRoute = this.access.route(req, p);
+    if (accessRoute) return accessRoute;
 
     const notificationRoute = this.notifications.route(req, p);
     if (notificationRoute) return notificationRoute;
@@ -3999,6 +4068,25 @@ export class FakeApi {
     Object.assign(set, { status: "ready", token_count: tokens, mode: tokens > 20_000 ? "indexed" : "prompt", finished_at: this.clock() });
   }
 
+  /**
+   * `listAgentHostGrants` and `revokeAgentHostGrant` (OpenAgenticFramework#55), or `null`. Removing
+   * one needs `agent.edit`; a host the agent has no grant for is `agent.host_grant_not_found`.
+   */
+  private routeHostGrants(req: RecordedRequest, path: string): Response | null {
+    const m = /^\/v1\/agents\/([^/]+)\/host-grants(?:\/([^/]+))?$/.exec(path);
+    if (!m) return null;
+    const agent = this.agents.find((a) => a.id === m[1]);
+    if (!agent) return errorResponse(404, "agent.not_found");
+    if (m[2] === undefined) return req.method === "GET" ? json({ items: this.hostGrants.filter((g) => g.agent_id === agent.id) }) : null;
+    if (req.method !== "DELETE") return null;
+    if (!ROLE_ACTIONS[this.me.role].includes("agent.edit")) return errorResponse(403, "auth.forbidden");
+    const host = decodeURIComponent(m[2]);
+    const at = this.hostGrants.findIndex((g) => g.agent_id === agent.id && g.host === host);
+    if (at < 0) return errorResponse(404, "agent.host_grant_not_found");
+    this.hostGrants.splice(at, 1);
+    return new Response(null, { status: 204 });
+  }
+
   /** `getAgentKnowledge`, `addKnowledgeSource` and `removeKnowledgeSource`, or `null`. */
   private routeKnowledge(req: RecordedRequest, path: string): Response | null {
     const m = /^\/v1\/agents\/([^/]+)\/knowledge(?:\/sources(?:\/([^/]+))?)?$/.exec(path);
@@ -4409,6 +4497,8 @@ export class FakeApi {
     if (answer[2] !== "reject" && typeof connectionKind === "string" && !this.connections.connections.some((c) => c.kind === connectionKind && c.status === "ok"))
       return errorResponse(422, "pending_action.form_invalid", {}, { reason: "not_connected", connection_kind: connectionKind });
     const comment = (req.body as { comment?: unknown } | undefined)?.comment;
+    const scopeRefused = this.answerHostScope(action, answer[2], req.body);
+    if (scopeRefused) return scopeRefused;
     if (answer[2] === "submit") {
       // M09 section 9: the values are checked against the node's `form_schema`; a non-form has none.
       const values = (req.body as { values?: unknown } | undefined)?.values;
@@ -4421,6 +4511,24 @@ export class FakeApi {
     }
     this.applyAnswer(action, answer[2] as "approve" | "reject", typeof comment === "string" ? comment : null, { kind: "user", id: this.me.user_id });
     return json(action);
+  }
+
+  /**
+   * M09's `host_scope` (OpenAgenticFramework#55), checked before the answer is written: only on a site
+   * card's approve; `always` only on an agent run's card, and it stores the grant on the agent first.
+   * Anything else that names a scope is `pending_action.host_scope_invalid`.
+   */
+  private answerHostScope(action: FakePendingAction, decision: string, body: unknown): Response | null {
+    const scope = (body as { host_scope?: unknown } | undefined)?.host_scope ?? null;
+    if (action.kind !== "host_access" || decision !== "approve") return scope === null ? null : errorResponse(422, "pending_action.host_scope_invalid");
+    if (scope === null || scope === "once") return null;
+    if (scope !== "always") return errorResponse(422, "request.validation", {}, { field: "host_scope" });
+    const run = action.run_id ? this.runs.get(action.run_id)?.run : undefined;
+    if (!run || run.definition.kind !== "agent") return errorResponse(422, "pending_action.host_scope_invalid");
+    const host = this.siteCardHosts.get(action.id);
+    if (host && !this.hostGrants.some((g) => g.agent_id === run.definition.id && g.host === host))
+      this.hostGrants.push({ agent_id: run.definition.id, host, from_run_id: run.id, granted_by: { kind: "user", id: this.me.user_id }, granted_at: this.clock() });
+    return null;
   }
 
   /** Every form answer that reached the fake, in order: what a test proves nothing invalid was sent with. */
@@ -4475,6 +4583,13 @@ export class FakeApi {
   private applyAnswer(action: FakePendingAction, decision: "approve" | "reject", comment: string | null, by: { kind: "user"; id: string }): void {
     const status = decision === "approve" ? "approved" : "rejected";
     Object.assign(action, { status, answered_by: by, answered_by_kind: "session", comment, answered_at: this.clock() });
+    // A site card never moves its run; a denied one's host is recorded on the run.
+    if (action.kind === "host_access") {
+      const host = this.siteCardHosts.get(action.id);
+      const run = action.run_id ? this.runs.get(action.run_id)?.run : undefined;
+      if (decision === "reject" && host && run && !run.denied_hosts.includes(host)) run.denied_hosts.push(host);
+      return;
+    }
     // An assistant run waiting on its own request goes on as the assistant does, not to its end.
     if (this.workflowAssistant.answered(action) || this.agentAssistant.answered(action)) return;
     const state = action.run_id ? this.runs.get(action.run_id) : undefined;
@@ -4648,6 +4763,15 @@ export class FakeApi {
   private routeRunSettings(req: RecordedRequest, path: string): Response | null {
     const call = `${req.method} ${path}`;
     if (call === "GET /v1/settings/runs") return json({ retention_days: this.retentionDays });
+    if (call === "GET /v1/settings/web-access") return json({ mode: this.webAccess });
+    if (call === "PUT /v1/settings/web-access") {
+      // An admin's session only (API keys read it); the service decides by role, as here.
+      if (this.me.role !== "admin" && this.me.role !== "owner") return errorResponse(403, "auth.forbidden");
+      const mode = (req.body as { mode?: unknown } | undefined)?.mode;
+      if (!WEB_ACCESS_MODES.includes(mode as FakeWebAccessMode)) return errorResponse(422, "request.validation", {}, { field: "mode" });
+      this.webAccess = mode as FakeWebAccessMode;
+      return json({ mode: this.webAccess });
+    }
     if (call === "PUT /v1/settings/runs") {
       const days = (req.body as { retention_days?: unknown } | undefined)?.retention_days;
       if (!Number.isInteger(days)) return errorResponse(422, "request.validation", {}, { field: "retention_days" });
@@ -4868,7 +4992,7 @@ export class FakeApi {
   /**
    * `listRuns`, newest first, with the filters a screen in this repository sends (`agent_id`,
    * `status`) and the rest of M09's query held to the same equality. A run of another kind never
-   * matches `agent_id`.
+   * matches `agent_id`. `definition_kind` matches `definition.kind`, and `started_by` an actor id.
    */
   private listRuns(req: RecordedRequest): Response {
     const agentId = req.query.get("agent_id");
@@ -4876,6 +5000,10 @@ export class FakeApi {
     const parent = req.query.get("parent_run_id");
     const status = req.query.get("status");
     const after = req.query.get("started_after");
+    const definitionKind = req.query.get("definition_kind");
+    const startedBy = req.query.get("started_by");
+    if (definitionKind !== null && !["agent", "workflow", "assistant"].includes(definitionKind)) return errorResponse(422, "request.validation", {}, { field: "definition_kind" });
+    if (startedBy === "") return errorResponse(422, "request.validation", {}, { field: "started_by" });
     if (after !== null && Number.isNaN(Date.parse(after))) return errorResponse(422, "request.validation", {}, { field: "started_after" });
     if (status !== null && !(RUN_STATUSES as readonly string[]).includes(status)) return errorResponse(422, "request.validation", {}, { field: "status" });
     const rows = [...this.runs.values()]
@@ -4884,6 +5012,8 @@ export class FakeApi {
       .filter((r) => after === null || (r.started_at !== null && Date.parse(r.started_at) > Date.parse(after)))
       .filter((r) => parent === null || r.parent_run_id === parent)
       .filter((r) => workflowId === null || (r.definition.kind === "workflow" && r.definition.id === workflowId))
+      .filter((r) => definitionKind === null || r.definition.kind === definitionKind)
+      .filter((r) => startedBy === null || r.started_by.id === startedBy)
       .sort((a, b) => (b.started_at ?? "").localeCompare(a.started_at ?? "") || b.id.localeCompare(a.id))
       .map((r) => ({
         id: r.id,
@@ -4895,6 +5025,7 @@ export class FakeApi {
         test: r.test,
         started_at: r.started_at,
         ended_at: r.ended_at,
+        started_by: r.started_by,
       }));
     return pageOf(rows, req, "rcur");
   }

@@ -61,7 +61,12 @@
         "engine_name_qwen_code": "Coding (Qwen Code)",
         "engine_name_claude_code": "Coding (Claude Code)",
         "engine_provider_mismatch_anthropic": "This engine can't use your current model's provider. Pick a model from Anthropic.",
-        "engine_provider_mismatch": "This engine can't use your current model's provider. Pick a model from OpenAI, OpenRouter or another provider that uses the OpenAI format."
+        "engine_provider_mismatch": "This engine can't use your current model's provider. Pick a model from OpenAI, OpenRouter or another provider that uses the OpenAI format.",
+        "host_grants": "Also allowed from a run",
+        "host_grants_hint": "Sites a person allowed with Always for this agent when a run asked. Removing one means the agent asks again, or is refused, next time.",
+        "host_grant_from": "allowed from run {run} by {person} on {date}",
+        "host_grant_remove": "Remove permission for {host}",
+        "host_grant_removed": "{host} removed. Always for this agent no longer covers it."
       }
     }
   },
@@ -127,7 +132,12 @@
         "engine_name_qwen_code": "Programación (Qwen Code)",
         "engine_name_claude_code": "Programación (Claude Code)",
         "engine_provider_mismatch_anthropic": "Este motor no puede usar el proveedor de tu modelo actual. Elige un modelo de Anthropic.",
-        "engine_provider_mismatch": "Este motor no puede usar el proveedor de tu modelo actual. Elige un modelo de OpenAI, OpenRouter u otro proveedor que use el formato de OpenAI."
+        "engine_provider_mismatch": "Este motor no puede usar el proveedor de tu modelo actual. Elige un modelo de OpenAI, OpenRouter u otro proveedor que use el formato de OpenAI.",
+        "host_grants": "También permitidos desde una ejecución",
+        "host_grants_hint": "Sitios que una persona permitió con Siempre para este agente cuando una ejecución lo pidió. Si quitas uno, la próxima vez el agente vuelve a preguntar o se le rechaza.",
+        "host_grant_from": "permitido desde la ejecución {run} por {person} el {date}",
+        "host_grant_remove": "Quitar el permiso para {host}",
+        "host_grant_removed": "Se quitó {host}. Siempre para este agente ya no lo cubre."
       }
     }
   }

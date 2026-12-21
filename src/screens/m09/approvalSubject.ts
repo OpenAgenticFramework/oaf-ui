@@ -11,8 +11,10 @@
  * fallback for every other kind, and for an action that names no tool.
  */
 import { useT } from "../../i18n";
+import { useAgent } from "../m06/agents";
 import { useTools } from "../m06/catalogue";
 import type { PendingAction } from "./PendingActions";
+import { useWorkflowName } from "./RunDetails";
 
 export type PendingActionWithTool = PendingAction;
 
@@ -31,4 +33,42 @@ export function useActionSubject(): (action: PendingActionWithTool) => string {
     const name = tools.data?.find((tool) => tool.tool_id === toolId)?.name ?? toolId;
     return t(key, { tool: name });
   };
+}
+
+/**
+ * **A site card** (`host_access`, OpenAgenticFramework#55): what it asks, read from its subject. The
+ * orchestrator writes it from the run's own definition and the host only ("Agent agt_1 wants to open
+ * mistral.ai"; "Workflow" for a workflow's run), so nothing a page said can word it. `null` for any
+ * other kind, or a subject in another shape (then the subject is shown as it is).
+ */
+export interface SiteAsk {
+  of: "agent" | "workflow";
+  definitionId: string;
+  host: string;
+}
+
+const SITE_SUBJECT = /^(Agent|Workflow) (\S+) wants to open (\S+)$/;
+
+export function siteAskOf(action: Pick<PendingAction, "kind" | "subject">): SiteAsk | null {
+  if (action.kind !== "host_access") return null;
+  const m = SITE_SUBJECT.exec(action.subject.trim());
+  if (!m) return null;
+  return { of: m[1] === "Agent" ? "agent" : "workflow", definitionId: m[2], host: m[3] };
+}
+
+/** The site card's ask with the agent's or workflow's name once read (its id until then, or when it cannot be). */
+export function useSiteAsk(action: Pick<PendingAction, "kind" | "subject">): (SiteAsk & { name: string }) | null {
+  const ask = siteAskOf(action);
+  const agent = useAgent(ask?.of === "agent" ? ask.definitionId : null);
+  const workflow = useWorkflowName(ask?.of === "workflow" ? ask.definitionId : null);
+  if (!ask) return null;
+  return { ...ask, name: (ask.of === "agent" ? agent.data?.name : workflow) ?? ask.definitionId };
+}
+
+/** One action's subject in the reader's language: a site card names the agent and the site. */
+export function useSubject(action: PendingActionWithTool): string {
+  const t = useT();
+  const subjectOf = useActionSubject();
+  const site = useSiteAsk(action);
+  return site ? t("runs.pending.site.subject", { agent: site.name, site: site.host }) : subjectOf(action);
 }

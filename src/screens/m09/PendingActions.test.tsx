@@ -292,3 +292,80 @@ test("a refusal that says nothing about existence still shows its message on the
   expect(await screen.findByRole("alert")).toBeInTheDocument();
   expect(screen.queryByTestId("definition-unavailable")).toBeNull();
 });
+
+// "Answer it" stays visible for everyone, because the service gives no flag that says who may answer.
+// When it refuses (403, `auth.forbidden`) the page says what to do, in place (oaf-ui, UX redesign P3-5).
+for (const decision of ["Approve", "Reject"] as const) {
+  test(`a_refused_${decision.toLowerCase()}_(403_auth.forbidden)_says_who_can_answer_instead_of_the_generic_error`, async () => {
+    const fake = new FakeApi();
+    const id = fake.plantPendingAction({ kind: "workflow_approval", subject: "Publish it", created_by_kind: "session", created_by_subject: "usr_9" });
+    fake.failNext("POST", `/v1/pending-actions/${id}/${decision.toLowerCase()}`, 403, "auth.forbidden");
+    await renderSignedIn(fake, () => <PendingActionPage actionId={id} />);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: decision }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("You can't answer this one. Ask the person who started the run or an admin.");
+    expect(alert).not.toHaveTextContent("You do not have permission");
+    // The message is announced and holds the focus; the answer buttons stay, enabled.
+    await waitFor(() => expect(alert).toHaveFocus());
+    expect(screen.getByRole("button", { name: "Approve" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Reject" })).toBeEnabled();
+  });
+}
+
+test("a_refused_answer_that_is_not_a_403_keeps_the_general_message", async () => {
+  const fake = new FakeApi();
+  const id = fake.plantPendingAction({ kind: "workflow_approval", subject: "Publish it", created_by_kind: "session", created_by_subject: "usr_9" });
+  fake.failNext("POST", `/v1/pending-actions/${id}/approve`, 500, "platform.internal");
+  await renderSignedIn(fake, () => <PendingActionPage actionId={id} />);
+  const user = userEvent.setup();
+
+  await user.click(await screen.findByRole("button", { name: "Approve" }));
+  const alert = await screen.findByRole("alert");
+  expect(alert).not.toHaveTextContent("You can't answer this one");
+  expect(screen.queryByTestId("answer-forbidden")).toBeNull();
+  expect(alert).not.toHaveFocus();
+});
+
+test("a_403_that_is_not_auth.forbidden_keeps_its_own_message", async () => {
+  const fake = new FakeApi();
+  const id = fake.plantPendingAction({ kind: "workflow_approval", subject: "Publish it", created_by_kind: "api_key", created_by_subject: "key_9" });
+  fake.failNext("POST", `/v1/pending-actions/${id}/approve`, 403, "pending_action.self_answer");
+  await renderSignedIn(fake, () => <PendingActionPage actionId={id} />);
+  const user = userEvent.setup();
+
+  await user.click(await screen.findByRole("button", { name: "Approve" }));
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("You cannot answer a pending action you created.");
+  expect(screen.queryByTestId("answer-forbidden")).toBeNull();
+});
+
+test("a_refused_answer_says_who_can_answer_in_spanish", async () => {
+  await i18n.changeLanguage("es");
+  try {
+    const fake = new FakeApi();
+    const id = fake.plantPendingAction({ kind: "workflow_approval", subject: "Publish it", created_by_kind: "session", created_by_subject: "usr_9" });
+    fake.failNext("POST", `/v1/pending-actions/${id}/approve`, 403, "auth.forbidden");
+    await renderSignedIn(fake, () => <PendingActionPage actionId={id} />);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole("button", { name: "Aprobar" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("No puedes responder esta. Pídele a quien inició la ejecución o a un administrador.");
+  } finally {
+    await i18n.changeLanguage("en");
+  }
+});
+
+test("a_refused_form_answer_(403_auth.forbidden)_says_who_can_answer_and_keeps_what_was_typed", async () => {
+  const fake = new FakeApi();
+  const id = fake.plantPendingAction({ kind: "form", subject: "Fill this in", form_schema: { type: "object", properties: { note: { type: "string", title: "Note" } }, required: ["note"] } });
+  fake.failNext("POST", `/v1/pending-actions/${id}/submit`, 403, "auth.forbidden");
+  await renderSignedIn(fake, () => <PendingActionPage actionId={id} />);
+  const user = userEvent.setup();
+
+  await user.type(await screen.findByLabelText("Note (required)"), "all good");
+  await user.click(screen.getByRole("button", { name: "Send answer" }));
+  expect(await screen.findByTestId("answer-forbidden")).toHaveTextContent("You can't answer this one. Ask the person who started the run or an admin.");
+  expect(screen.getByLabelText("Note (required)")).toHaveValue("all good");
+});

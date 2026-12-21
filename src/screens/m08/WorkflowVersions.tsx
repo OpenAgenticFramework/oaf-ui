@@ -15,7 +15,8 @@
  * state and its run, and the reason to go ahead when some fail.
  *
  * Any version can be opened to be read (`onView`, WF-6): on the page, read-only, in place of the current graph
- * (`OlderVersion.tsx`); its row says **Viewing**, and pressing that again goes back to the current version.
+ * (`OlderVersion.tsx`); its row's **View** stays pressed (`aria-pressed` and the pressed style, the words unchanged so
+ * the name holds the visible text, WCAG 2.5.3), and pressing it again goes back to the current version.
  *
  * Below 600 px (`MOBILE_QUERY`) the versions are stacked rows rather than a table (oaf-ui#107): one
  * row per version with its actions under it, so no button is cut off on a phone. Only one of the two
@@ -28,6 +29,7 @@ import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
 import { useApi, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
+import { cn } from "../../ds/cn";
 import { MOBILE_QUERY, useMediaQuery } from "../../ds/components/layoutShared";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
@@ -127,13 +129,14 @@ export function WorkflowVersions({
         <Button
           size="sm"
           variant="secondary"
-          aria-label={t(viewing === version ? "versions.viewing_label" : "versions.view_label", { version })}
+          aria-label={t("versions.view_label", { version })}
           aria-pressed={viewing === version}
+          className={cn(viewing === version && "border-accent bg-accent-subtle hover:bg-accent-subtle")}
           onClick={() => onView(viewing === version ? null : version)}
           data-testid={`version-view-${version}`}
         >
           <Eye aria-hidden />
-          {viewing === version ? t("versions.viewing") : t("versions.view")}
+          {t("versions.view")}
         </Button>
       )}
       {mayRollBack && <LiveVersionAction version={version} isLive={version === live} rollback={rollback} triggers />}

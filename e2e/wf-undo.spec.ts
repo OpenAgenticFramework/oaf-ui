@@ -7,7 +7,7 @@
  * removed at once with no dialog, a notice offers Undo, and Undo brings the step back with its connection.
  */
 import { expect, test, type Page } from "@playwright/test";
-import { showSteps } from "./helpers";
+import { axe, showSteps } from "./helpers";
 
 interface Graph {
   nodes: { id: string; kind: { slug: string }; settings: Record<string, unknown> }[];
@@ -81,4 +81,51 @@ test("on a phone, Remove step in the list is immediate, the notice and its Undo 
   const back = await last(page);
   expect(back.nodes.map((n) => n.id)).toEqual(["start", "notify"]);
   expect(back.edges).toHaveLength(1);
+});
+
+test("Ctrl+Z while the notice is on screen brings the step back, as Undo does", async ({ page }) => {
+  await openEditable(page);
+  const step = page.locator('.react-flow__node[data-id="notify"]');
+  await step.click();
+  await page.keyboard.press("Delete");
+  await expect(step).toHaveCount(0);
+  await expect(notice(page)).toContainText("Ctrl+Z or Cmd+Z to undo.");
+  await notice(page).screenshot({ path: test.info().outputPath("undo-notice.png") });
+  await expect(page.getByTestId("save-status")).toHaveAttribute("data-status", "saved", { timeout: 10_000 });
+  // The notice with its key hint passes axe.
+  expect(await axe(page)).toEqual([]);
+
+  await page.keyboard.press("Control+z");
+  await expect(step).toBeVisible();
+  // Focus goes to the step that came back, as with the button.
+  await expect(step).toBeFocused();
+  await expect(page.locator(".react-flow__edge")).toHaveCount(1);
+  // Said as the button says it: the notice, read out in the polite live region.
+  await expect(page.getByText("Step notify is back, with its connections.", { exact: true })).toBeVisible();
+  await expect(page.locator('[role="status"][aria-live="polite"]')).toContainText("Step notify is back, with its connections.");
+  await expect(notice(page)).toHaveCount(0);
+  await expect(page.getByTestId("save-status")).toHaveAttribute("data-status", "saved", { timeout: 10_000 });
+  expect((await last(page)).nodes.map((n) => n.id)).toEqual(["start", "notify"]);
+});
+
+test("Ctrl+Z inside a text field is the field's own: the step stays removed", async ({ page }) => {
+  await openEditable(page);
+  const step = page.locator('.react-flow__node[data-id="notify"]');
+  await step.click();
+  await page.keyboard.press("Delete");
+  await expect(step).toHaveCount(0);
+  await expect(notice(page)).toBeVisible();
+  await expect(page.getByTestId("save-status")).toHaveAttribute("data-status", "saved", { timeout: 10_000 });
+
+  // The other step's settings, as JSON: a text area on the page.
+  await page.locator('.react-flow__node[data-id="start"]').click();
+  await page.getByRole("button", { name: "Edit the settings as JSON" }).click();
+  const field = page.getByRole("textbox", { name: "Settings as JSON" });
+  await field.focus();
+  await expect(field).toBeFocused();
+  await page.keyboard.press("Control+z");
+
+  await expect(notice(page)).toBeVisible();
+  await expect(step).toHaveCount(0);
+  expect((await last(page)).nodes.map((n) => n.id)).toEqual(["start"]);
 });

@@ -658,6 +658,8 @@
       "already_member": "This person is already a member of the workspace.",
       "role_too_high": "You cannot give a role higher than your own.",
       "team_not_found": "Team not found.",
+      "action_not_shareable": "That permission cannot be shared.",
+      "resource_not_found": "Not found.",
       "invitation_code_invalid": "That code did not work. Check the email, password and code, or ask for a new invite."
     },
     "git": {
@@ -1487,6 +1489,8 @@
       "definition_draft": "{kind} {id}, draft",
       "trigger": "Started by",
       "trigger_value": "{kind} trigger {id}",
+      "trigger_named": "{kind} trigger",
+      "trigger_unknown": "A trigger",
       "attempt": "Attempt",
       "started": "Started",
       "ended": "Ended",
@@ -1560,7 +1564,8 @@
         "workflow_approval": "Workflow approval",
         "form": "Form",
         "assistant_change": "Assistant change",
-        "unknown_outcome": "Unknown outcome"
+        "unknown_outcome": "Unknown outcome",
+        "host_access": "Site access"
       },
       "status": {
         "open": "Needs you",
@@ -1590,7 +1595,20 @@
         "approve": "Answer by {when}. If nobody does, it is approved.",
         "fail_run": "Answer by {when}. If nobody does, the run fails."
       },
-      "comment_add": "Add a comment"
+      "comment_add": "Add a comment",
+      "site": {
+        "subject": "{agent} wants to open {site}",
+        "why": "The agent found this address itself while working. You did not ask for it by name.",
+        "allow_once": "Allow once",
+        "allow_always": "Always for this agent",
+        "deny": "Deny",
+        "denied": "denied",
+        "deadline_line": "Answer by {when}. If nobody does, it is denied.",
+        "done_allowed": "Allowed.",
+        "done_denied": "Denied. The agent will not open it.",
+        "answered_approved": "Allowed by {name}.",
+        "answered_rejected": "Denied by {name}."
+      }
     },
     "trace": {
       "title": "Steps",

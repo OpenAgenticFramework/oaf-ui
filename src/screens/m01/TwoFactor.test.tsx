@@ -239,6 +239,54 @@ test("after a reload a pending setup is said, not replaced, until Start over", a
   expect(fake.me.two_factor_enrolled).toBe(true);
 });
 
+/** A setup this very tab started, then a reload: the tab's storage outlives the page, its memory does not. */
+async function startedHereThenReloaded(fake: FakeApi): Promise<void> {
+  const before = new SessionHolder({ baseUrl: fake.baseUrl, fetch: fake.fetch, channel: null, locks: null });
+  await before.resume();
+  const client = createApiClient(fake.baseUrl, before);
+  await before.startEnrolment(fake.me.user_id, async () => {
+    const { data } = await client.POST("/v1/me/two-factor");
+    return data!;
+  });
+  before.dispose();
+}
+
+test("after a reload in the same tab, the code from the existing app entry finishes the setup (oaf-ui#223)", async () => {
+  sessionStorage.clear();
+  const fake = notEnrolled();
+  await startedHereThenReloaded(fake);
+  await renderSignedIn(fake, () => <TwoFactor />);
+  const user = userEvent.setup();
+
+  expect(await screen.findByText(/A setup is already in progress for your account/)).toBeVisible();
+  // No new secret: the key is not shown again and nothing new is started.
+  expect(screen.queryByText(/JBSWY3DPEHPK3PX/)).toBeNull();
+  await user.type(screen.getByLabelText("Code from the app"), FAKE_STEP_UP_CODE);
+  await user.click(screen.getByRole("button", { name: "Finish setup" }));
+
+  expect(await screen.findByText("Two-factor verification is on for your account from now on.")).toBeVisible();
+  expect(fake.me.two_factor_enrolled).toBe(true);
+  expect(fake.requestsTo("/v1/me/two-factor", "POST")).toHaveLength(1);
+  expect(fake.requestsTo("/v1/me/two-factor/enrollment", "DELETE")).toHaveLength(0);
+  sessionStorage.clear();
+});
+
+test("after a reload, a wrong code is refused and Start over is still there", async () => {
+  sessionStorage.clear();
+  const fake = notEnrolled();
+  await startedHereThenReloaded(fake);
+  await renderSignedIn(fake, () => <TwoFactor />);
+  const user = userEvent.setup();
+
+  await user.type(await screen.findByLabelText("Code from the app"), "000000");
+  await user.click(screen.getByRole("button", { name: "Finish setup" }));
+
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(fake.me.two_factor_enrolled).toBe(false);
+  expect(screen.getByRole("button", { name: "Start over" })).toBeVisible();
+  sessionStorage.clear();
+});
+
 test("a refused Start over says why and starts nothing", async () => {
   const fake = notEnrolled();
   await startedElsewhere(fake);

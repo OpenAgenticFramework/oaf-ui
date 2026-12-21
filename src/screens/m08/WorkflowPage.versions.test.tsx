@@ -11,6 +11,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { FakeApi } from "../../api/fake";
+import { i18n } from "../../i18n";
 import { E1_GRAPH, plantE1Run } from "../../api/fake.workflowRuns";
 import { renderSignedIn } from "../harness";
 import { tabFromUrl } from "./WorkflowCanvasPage";
@@ -102,7 +103,7 @@ test("its settings are those it was published with, read-only; version 2 shows i
   await waitFor(() => expect(within(screen.getByTestId("workflow-settings")).getByRole("textbox", { name: "Hosts it may fetch from" })).toHaveValue("hooks.example.com"), SLOW);
 });
 
-test("Back to the current version, and the Viewing button, draw the current graph again and clear the address", async () => {
+test("Back to the current version, and the pressed View button, draw the current graph again and clear the address", async () => {
   const user = userEvent.setup();
   const fake = new FakeApi();
   const workflowId = twoVersions(fake);
@@ -124,7 +125,7 @@ test("Back to the current version, and the Viewing button, draw the current grap
   // The row's own button toggles it as well.
   await user.click(screen.getByRole("button", { name: "View version 1" }));
   await screen.findByTestId("version-banner", {}, SLOW);
-  await user.click(screen.getByRole("button", { name: /^Viewing version 1/ }));
+  await user.click(screen.getByRole("button", { name: "View version 1", pressed: true }));
   await waitFor(() => expect(screen.queryByTestId("version-banner")).toBeNull());
 });
 
@@ -200,15 +201,45 @@ test("a run named with a version opens the run's tab with no older version drawn
   expect(screen.queryByTestId("version-header-line")).toBeNull();
 });
 
-test("the row's button says it is pressed while its version is open", async () => {
+test("the row's button says it is pressed while its version is open, with the same words and name (WCAG 2.5.3)", async () => {
   const user = userEvent.setup();
   const fake = new FakeApi();
   const workflowId = twoVersions(fake);
   await renderSignedIn(fake, () => <WorkflowPage workflowId={workflowId} {...FAST} />);
   await openTab(user, "Versions");
-  expect(await screen.findByRole("button", { name: "View version 1" }, SLOW)).toHaveAttribute("aria-pressed", "false");
-  await user.click(screen.getByRole("button", { name: "View version 1" }));
-  expect(await screen.findByRole("button", { name: "Viewing version 1" }, SLOW)).toHaveAttribute("aria-pressed", "true");
+  const view = await screen.findByRole("button", { name: "View version 1" }, SLOW);
+  expect(view).toHaveAttribute("aria-pressed", "false");
+  expect(view).toHaveTextContent(/^View$/);
+  expect(view).not.toHaveClass("bg-accent-subtle");
+  await user.click(view);
+  await waitFor(() => expect(screen.getByTestId("version-view-1")).toHaveAttribute("aria-pressed", "true"), SLOW);
+  const pressed = screen.getByTestId("version-view-1");
+  // Only the state and the style change: the words and the name stay, and the name holds the words.
+  expect(pressed).toHaveAccessibleName("View version 1");
+  expect(pressed).toHaveTextContent(/^View$/);
+  expect(pressed).toHaveClass("bg-accent-subtle", "border-accent");
+  expect(screen.queryByRole("button", { name: /Viewing/ })).toBeNull();
+  // Another version's button is not pressed.
+  expect(screen.getByTestId("version-view-2")).toHaveAttribute("aria-pressed", "false");
+});
+
+test("in Spanish the button reads Ver in both states and its name is Ver la versión N", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const workflowId = twoVersions(fake);
+  await i18n.changeLanguage("es");
+  try {
+    await renderSignedIn(fake, () => <WorkflowPage workflowId={workflowId} {...FAST} />);
+    await openTab(user, "Versiones");
+    const view = await screen.findByRole("button", { name: "Ver la versión 1" }, SLOW);
+    expect(view).toHaveTextContent(/^Ver$/);
+    await user.click(view);
+    await waitFor(() => expect(screen.getByTestId("version-view-1")).toHaveAttribute("aria-pressed", "true"), SLOW);
+    expect(screen.getByTestId("version-view-1")).toHaveAccessibleName("Ver la versión 1");
+    expect(screen.getByTestId("version-view-1")).toHaveTextContent(/^Ver$/);
+  } finally {
+    await i18n.changeLanguage("en");
+  }
 });
 
 test("while an older version is read the head says so, with a way back, and offers nothing for the draft", async () => {

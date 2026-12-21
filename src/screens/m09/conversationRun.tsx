@@ -50,6 +50,14 @@ export function pendingEventsOf(events: readonly { type: string }[]): number {
   return events.filter((e) => e.type.startsWith("run.pending_action.")).length;
 }
 
+/**
+ * Whether a run may have a card open for a person: a waiting run, and a running one that has had a
+ * pending-action event, since a site card (`host_access`, OpenAgenticFramework#55) never holds its run.
+ */
+export function asksAPerson(status: RunStatus, seen: number): boolean {
+  return status === "waiting" || (status === "running" && seen > 0);
+}
+
 /** How often a waiting run's open pending action is asked again while nothing else says it changed. */
 export const OPEN_ACTION_REFRESH_MS = 10_000;
 
