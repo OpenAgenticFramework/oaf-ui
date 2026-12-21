@@ -10,19 +10,19 @@
 .oaf-shell[data-shell="overlay"] { --oaf-shell-offset: calc(var(--oaf-size-control-md) + var(--oaf-space-inline-sm)); }
 .oaf-shell[data-shell="immersive"] { --oaf-shell-offset: var(--oaf-shell-ribbon-room); }
 
-.oaf-shell:is([data-shell="overlay"], [data-shell="immersive"]) .oaf-shell-main > [data-page]:first-child > :first-child {
+.oaf-shell:is([data-shell="overlay"], [data-shell="immersive"]) .oaf-shell-main > :is([data-page]:first-child, [data-testid="offline-banner"][data-phase="hidden"]:first-child + [data-page]) > :first-child {
   padding-inline-start: var(--oaf-shell-offset);
   min-height: var(--oaf-size-control-md);
 }
 /* On a phone the header's action has a row of its own (page.css): it gives back that room and starts at the page's edge. */
 @media (max-width: 599px) {
-  .oaf-shell:is([data-shell="overlay"], [data-shell="immersive"]) .oaf-shell-main > [data-page]:first-child > [data-page-header]:first-child > :nth-child(2),
-  .oaf-shell:is([data-shell="overlay"], [data-shell="immersive"]) .oaf-shell-main > [data-page]:first-child > :first-child [data-page-header] > :nth-child(2) {
+  .oaf-shell:is([data-shell="overlay"], [data-shell="immersive"]) .oaf-shell-main > :is([data-page]:first-child, [data-testid="offline-banner"][data-phase="hidden"]:first-child + [data-page]) > [data-page-header]:first-child > :nth-child(2),
+  .oaf-shell:is([data-shell="overlay"], [data-shell="immersive"]) .oaf-shell-main > :is([data-page]:first-child, [data-testid="offline-banner"][data-phase="hidden"]:first-child + [data-page]) > :first-child [data-page-header] > :nth-child(2) {
     flex: 0 0 calc(100% + var(--oaf-shell-offset));
     margin-inline-start: calc(-1 * var(--oaf-shell-offset));
   }
 }
-.oaf-shell:is([data-shell="overlay"], [data-shell="immersive"]) .oaf-shell-main:not(:has(> [data-page]:first-child)) {
+.oaf-shell:is([data-shell="overlay"], [data-shell="immersive"]) .oaf-shell-main:not(:has(> [data-page]:first-child, > [data-testid="offline-banner"][data-phase="hidden"]:first-child + [data-page])) {
   padding-block-start: calc(var(--oaf-shell-ribbon-top) + var(--oaf-size-control-md) + var(--oaf-space-stack-md));
 }
 
@@ -67,7 +67,7 @@
 
 /* an immersive canvas page (the agent page, `data-canvas-page`) is full bleed: no padding around it, so it is
    exactly one viewport tall and its right panel and ribbons sit on the screen's edges (LAYOUT.md) */
-.oaf-shell.oaf-shell[data-shell="immersive"] .oaf-shell-main:has(> [data-canvas-page]:first-child) {
+.oaf-shell.oaf-shell[data-shell="immersive"] .oaf-shell-main:has(> [data-canvas-page]:first-child, > [data-testid="offline-banner"][data-phase="hidden"]:first-child + [data-canvas-page]) {
   padding: 0;
 }
 
@@ -116,8 +116,10 @@
   }
 }
 
-/* The shell's offline banner (AppShell `OfflineNotice`): a row of its own above the page, clear of the
-   floating menu button or the Menu ribbon, with the page's own first row a stack-md below it. */
+/* The shell's offline banner (AppShell, mounted always): a row of its own above the page, clear of the
+   floating menu button or the Menu ribbon, with the page's own first row a stack-md below it. While it is
+   hidden it takes no room (`display: contents`, an empty visually hidden live region), and the rules above
+   treat the page right after it as the main area's first row. */
 .oaf-shell-main > [data-testid="offline-banner"]:not([data-phase="hidden"]) {
   margin-block-end: var(--oaf-space-stack-md);
 }

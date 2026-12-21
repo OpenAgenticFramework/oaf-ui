@@ -168,23 +168,31 @@ test("immersive routes are the canvas pages and split views, not the pages besid
     expect(isImmersive(path), path).toBe(false);
 });
 
-test("the shell carries the one offline banner: shown while reads reach nobody, then Back online", async () => {
+test("the shell carries the one offline banner, mounted always: shown while reads reach nobody, then a Back online toast", async () => {
   await shell(new FakeApi(), "/agents");
-  // Nothing at all while the page has never been offline: the page's main area is the page's own.
-  expect(screen.queryByTestId("offline-banner")).toBeNull();
+  // Mounted from the start and drawing nothing while all is well: an empty live region with no status
+  // role, so the page's own status is still the one `getByRole("status")` finds.
+  const holder = screen.getByTestId("offline-banner");
+  expect(holder).toHaveAttribute("data-phase", "hidden");
+  expect(screen.getByTestId("offline-live")).toBeEmptyDOMElement();
+  expect(screen.getByTestId("offline-live")).not.toHaveAttribute("role");
+  expect(within(holder).queryByRole("note")).toBeNull();
+  expect(within(holder).queryByRole("status")).toBeNull();
 
   act(() => reportReadFailure());
-  const holder = screen.getByTestId("offline-banner");
   expect(holder).toHaveAttribute("data-phase", "offline");
   expect(within(holder).getAllByText("You're offline").length).toBeGreaterThan(0);
   expect(within(holder).getByRole("button", { name: "Try now" })).toBeVisible();
   // Once, inside the page's main area, above the page.
   expect(screen.getAllByTestId("offline-banner")).toHaveLength(1);
   expect(screen.getByRole("main")).toContainElement(holder);
+  expect(screen.getByRole("main").firstElementChild).toBe(holder);
 
+  // Back online is a success toast (d-state offline A), and the banner's part is over at once.
   act(() => reportReadSuccess());
-  expect(holder).toHaveAttribute("data-phase", "back");
-  expect(within(holder).getAllByText("Back online").length).toBeGreaterThan(0);
+  expect(holder).toHaveAttribute("data-phase", "hidden");
+  const back = await screen.findByText("Back online", { selector: "[data-tone] *" });
+  expect(back.closest("[data-tone]")).toHaveAttribute("data-tone", "success");
 });
 
 test("the step-up Confirm is busy while the code is checked, and the dialog stays until the answer", async () => {

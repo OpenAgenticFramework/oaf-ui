@@ -631,7 +631,10 @@ describe("a connection's own page (oaf-ui#103)", () => {
     await user.click(page.getByRole("button", { name: "Remove this connection" }));
     confirm = await screen.findByRole("dialog", { name: "Remove Billing API?" });
     await user.click(within(confirm).getByRole("button", { name: "Remove it" }));
-    expect(await screen.findByText("Billing API is removed.")).toBeVisible();
+    const removed = await screen.findByText("Billing API is removed.");
+    expect(removed).toBeVisible();
+    // A success toast, not the neutral grey one (F-069).
+    expect(removed.closest("[data-tone]")).toHaveAttribute("data-tone", "success");
     expect(await screen.findByRole("heading", { level: 1, name: "Connections" })).toBeVisible();
     expect(window.location.pathname).toBe("/connections/services");
     await waitFor(() => expect(queryRow(/Billing API/)).toBeNull());

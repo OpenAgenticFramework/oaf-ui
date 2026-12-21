@@ -33,3 +33,22 @@ test("Create workspace is busy while it is made, and Cancel says why it waits", 
   release();
   await expect.poll(() => closed).toBe(1);
 });
+
+test("a workspace still being set up is said by a success toast (F-069)", async () => {
+  const fake = new FakeApi();
+  fake.on(
+    "POST",
+    "/v1/me/workspaces",
+    async () =>
+      new Response(JSON.stringify({ membership_id: "mem_new", workspace_name: "Side Project", role: "owner", state: "setting_up" }), {
+        status: 201,
+        headers: { "content-type": "application/json" },
+      }),
+  );
+  await renderSignedIn(fake, () => <CreateWorkspaceDialog onClose={() => {}} />);
+  const dialog = await screen.findByRole("dialog", { name: "Create a workspace" });
+  await userEvent.type(within(dialog).getByLabelText("Workspace name"), "Side Project");
+  await userEvent.click(within(dialog).getByRole("button", { name: "Create workspace" }));
+  const said = await screen.findByText(/Side Project is being set up/);
+  expect(said.closest("[data-tone]")).toHaveAttribute("data-tone", "success");
+});
