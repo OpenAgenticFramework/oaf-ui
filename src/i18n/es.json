@@ -1066,7 +1066,8 @@
       "clear_search": "Borrar búsqueda"
     },
     "error_summary": {
-      "title": "{count} campos necesitan corrección"
+      "title_one": "1 campo necesita corrección",
+      "title_other": "{count} campos necesitan corrección"
     },
     "disabled": {
       "busy": "Espera a que termine la acción en curso.",

@@ -15,11 +15,14 @@
  *
  * A schema the field list cannot say all of opens as JSON, and the switch back to fields is offered
  * only once the JSON is one it can say (`fromSchema`), so nothing is dropped by switching.
+ *
+ * Its problems show while the person writes (a name taken, JSON that does not parse), so they are drawn
+ * as field errors (icon, message, 2 px edge) but not announced as alerts on each keystroke.
  */
 import { Braces, ListTree, Plus, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "../components/button";
-import { Field } from "../components/form";
+import { Field, FieldError } from "../components/form";
 import { Input, Textarea } from "../components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/select";
 import { useT } from "../../i18n";
@@ -88,7 +91,7 @@ function DefaultControl(props: { row: SchemaFieldRow; disabled?: boolean; error?
   }
   const numeric = props.row.type === "number" || props.row.type === "integer";
   return (
-    <Field label={t("ds.schema_fields.default")} description={t("ds.schema_fields.default_hint")} error={props.error}>
+    <Field announceError={false} label={t("ds.schema_fields.default")} description={t("ds.schema_fields.default_hint")} error={props.error}>
       {(control) => (
         <Input
           {...control}
@@ -133,6 +136,7 @@ export function SchemaFieldsEditor({ schema, onChange, disabled, label, withDefa
     return (
       <div className="grid gap-3">
         <Field
+          announceError={false}
           label={t("ds.schema_fields.json_label")}
           description={rows === null && "schema" in parsed ? t("ds.schema_fields.json_only") : undefined}
           error={"problem" in parsed ? t(parsed.problem === "not_json" ? "ds.schema_form.not_json" : `ds.schema_fields.${parsed.problem}`) : undefined}
@@ -163,7 +167,7 @@ export function SchemaFieldsEditor({ schema, onChange, disabled, label, withDefa
   return (
     <div className="grid gap-3">
       <FieldRows rows={mode.rows} problems={problems} depth={1} disabled={disabled} label={label} withDefaults={withDefaults} onChange={emitRows} />
-      {problems[""] && <p className="text-sm text-danger">{t(`ds.schema_fields.${problems[""]}`)}</p>}
+      {problems[""] && <FieldError>{t(`ds.schema_fields.${problems[""]}`)}</FieldError>}
       <div className="flex flex-wrap gap-2">
         <Button variant="secondary" size="sm" disabled={disabled} onClick={() => emitRows([...mode.rows, newField()])}>
           <Plus aria-hidden />
@@ -233,7 +237,7 @@ function FieldRow(props: {
   return (
     <li data-field={row.name} className="grid gap-2 rounded-md border border-border p-3">
       <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_12rem]">
-        <Field label={t("ds.schema_fields.name")} error={problem && NAME_PROBLEMS.has(problem) ? t(`ds.schema_fields.${problem}`) : undefined}>
+        <Field announceError={false} label={t("ds.schema_fields.name")} error={problem && NAME_PROBLEMS.has(problem) ? t(`ds.schema_fields.${problem}`) : undefined}>
           {(control) => <Input {...control} value={row.name} disabled={props.disabled} onChange={(e) => set({ name: e.target.value })} />}
         </Field>
         <div className="grid gap-stack-sm">
@@ -262,7 +266,7 @@ function FieldRow(props: {
           </Select>
         </div>
       </div>
-      <Field label={t("ds.schema_fields.description")}>
+      <Field announceError={false} label={t("ds.schema_fields.description")}>
         {(control) => <Input {...control} value={row.description} disabled={props.disabled} onChange={(e) => set({ description: e.target.value })} />}
       </Field>
       {/* Top level only: the platform fills an absent top-level input field, nothing below it. */}
@@ -296,7 +300,7 @@ function FieldRow(props: {
             label={shown}
             onChange={(fields) => set({ fields })}
           />
-          {problem === "needs_fields" && <p className="text-sm text-danger">{t("ds.schema_fields.needs_fields")}</p>}
+          {problem === "needs_fields" && <FieldError>{t("ds.schema_fields.needs_fields")}</FieldError>}
           <Button variant="secondary" size="sm" className="w-fit" disabled={props.disabled} onClick={() => set({ fields: [...row.fields, newField()] })}>
             <Plus aria-hidden />
             {t("ds.schema_fields.add")}

@@ -19,3 +19,4 @@ export * from "./Details";
 export * from "./SplitPanes";
 export * from "./Markdown";
 export * from "./SectionLinks";
+export * from "./ErrorSummary";

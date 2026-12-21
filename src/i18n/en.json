@@ -1066,7 +1066,8 @@
       "clear_search": "Clear search"
     },
     "error_summary": {
-      "title": "{count} fields need a fix"
+      "title_one": "1 field needs a fix",
+      "title_other": "{count} fields need a fix"
     },
     "disabled": {
       "busy": "Wait until the current action finishes.",
