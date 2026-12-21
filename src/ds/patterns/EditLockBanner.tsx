@@ -14,7 +14,7 @@ import "./notices.css";
 export function EditLockBanner(props: { holder: string; canTakeOver: boolean; onTakeOver(): void }) {
   const t = useT();
   return (
-    <div role="status" data-tone="blocked" className="oaf-notice flex flex-wrap items-center gap-3 rounded-md border border-warning-border bg-blocked-bg px-4 py-3 text-sm text-fg">
+    <div role="status" data-tone="blocked" className="oaf-notice flex flex-wrap items-center gap-3 rounded-md border border-blocked-border bg-blocked-bg px-4 py-3 text-sm text-fg">
       <Lock aria-hidden className="fb-settle size-4 shrink-0 text-blocked" />
       <p className="flex-1">{t("ds.edit_lock.message", { holder: props.holder })}</p>
       {props.canTakeOver && (

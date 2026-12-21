@@ -24,9 +24,9 @@ const TONES: Record<BannerTone, { box: string; icon: string; Icon: LucideIcon; c
   warning: { box: "border-warning-border bg-warning-bg", icon: "text-warning", Icon: TriangleAlert, cue: "tilt" },
   danger: { box: "border-danger-border bg-danger-bg", icon: "text-danger", Icon: CircleX, cue: "pop" },
   activity: { box: "border-activity-border bg-activity-bg", icon: "text-activity", Icon: LoaderCircle, cue: "spin" },
-  offline: { box: "border-warning-border bg-warning-bg", icon: "text-offline", Icon: WifiOff, cue: "tilt" },
+  offline: { box: "border-offline-border bg-offline-bg", icon: "text-offline", Icon: WifiOff, cue: "tilt" },
   online: { box: "border-success-border bg-success-bg", icon: "text-success", Icon: CircleCheck, cue: "draw" },
-  blocked: { box: "border-warning-border bg-blocked-bg", icon: "text-blocked", Icon: Lock, cue: "settle" },
+  blocked: { box: "border-blocked-border bg-blocked-bg", icon: "text-blocked", Icon: Lock, cue: "settle" },
   empty: { box: "border-info-border bg-info-bg", icon: "text-info", Icon: Inbox, cue: "draw" },
 };
 
