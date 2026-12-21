@@ -116,6 +116,7 @@ const SECTIONS = [
   { name: "General", path: "/settings", ready: "text=Standard" },
   { name: "Models", path: "/settings/models", ready: "role=heading[name='Models']" },
   { name: "Runs", path: "/settings/runs", ready: "role=textbox[name='Keep ended runs for (days)']" },
+  { name: "Web access", path: "/settings/web-access", ready: "role=radio[name='Any public website']" },
   { name: "Usage", path: "/settings/usage", ready: "role=table[name='Usage by provider']" },
   { name: "Alerts", path: "/settings/alerts", ready: 'role=heading[name="Rules" s]' },
   { name: "Notifications", path: "/settings/notifications", ready: "role=heading[name='Mattermost']" },

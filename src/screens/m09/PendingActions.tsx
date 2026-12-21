@@ -42,7 +42,7 @@ import { Link } from "../../shell/router";
 import { addCatalogue } from "../../i18n/lazy";
 import needsYouWords from "../../i18n/lazy/needsYou.json";
 import { useAgent } from "../m06/agents";
-import { useActionSubject } from "./approvalSubject";
+import { useSubject } from "./approvalSubject";
 import { answeredLine, usePersonName } from "./PendingActionInline";
 import { PagerControls, usePager } from "../shared/Pager";
 import { PENDING_KEY, PENDING_PAGE, PendingStatusBadge, heldRunLink, isOwnAction, type PendingAction } from "./PendingActionShared";
@@ -141,13 +141,12 @@ export function DueText({ action }: { action: PendingAction }) {
 function RequestRow({ action }: { action: PendingAction }) {
   const t = useT();
   const me = useMe();
-  const subjectOf = useActionSubject();
+  const subject = useSubject(action);
   const nameOf = usePersonName();
   const run = useHeldRun(action.run_id);
   const what = useWhatRan(run.data);
   // The canvas only once the workflow's own read succeeded: that read is the answer to "may they open it".
   const link = heldRunLink(run.data, action.run_id ?? "", what?.readable === true);
-  const subject = subjectOf(action);
   return (
     <TableRow data-pending-id={action.id}>
       <TableCell slot="title">
