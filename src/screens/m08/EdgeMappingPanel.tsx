@@ -19,6 +19,7 @@
  */
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { ArrowLeft, CircleAlert, Plus, Trash2, X } from "lucide-react";
+import { FieldError } from "../../ds/components/form";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -318,6 +319,9 @@ function MappingRow({
   const id = useId();
   const referenced = referencedPath(row.value);
   const [defaultText, setDefaultText] = useState("");
+  // Validation B, live: a name's problem is said once the name is left (one alert), and goes when fixed.
+  const [keyLeft, setKeyLeft] = useState(false);
+  const keyProblemShown = keyLeft ? problem : null;
   const missing = check.find((p) => p.code === "expression.field_missing");
   const first = missing ?? check[0];
   const range = first?.position ?? previewRange;
@@ -328,7 +332,15 @@ function MappingRow({
       <div className="flex flex-wrap items-end gap-2">
         <label className="grid min-w-0 flex-1 gap-1 text-sm font-medium text-fg">
           {t("workflows.mapping.name")}
-          <Input value={row.key} maxLength={64} disabled={!editable} aria-invalid={problem !== null || undefined} onChange={(e) => onChange({ key: e.target.value })} />
+          <Input
+            value={row.key}
+            maxLength={64}
+            disabled={!editable}
+            aria-invalid={keyProblemShown ? true : undefined}
+            aria-describedby={keyProblemShown ? `${id}-key-problem` : undefined}
+            onChange={(e) => onChange({ key: e.target.value })}
+            onBlur={() => setKeyLeft(true)}
+          />
         </label>
         {first && (
           <Badge tone="danger" icon={CircleAlert}>
@@ -341,7 +353,11 @@ function MappingRow({
           </Button>
         )}
       </div>
-      {problem && <p className="text-sm text-danger">{problem}</p>}
+      {keyProblemShown && (
+        <FieldError id={`${id}-key-problem`} announce>
+          {keyProblemShown}
+        </FieldError>
+      )}
       <ExpressionBox
         label={t("workflows.mapping.value_of", { name: row.key })}
         value={row.value}
@@ -353,13 +369,16 @@ function MappingRow({
         onFocus={onActive}
       />
       {first && (
-        <p id={`${id}-problem`} role="status" className="text-sm text-danger" data-testid="mapping-problem">
-          {first.code === "expression.field_missing" && typeof first.params?.field === "string"
-            ? t("workflows.mapping.field_missing", { field: first.params.field })
-            : i18n.exists(`errors.${first.code}`)
-              ? t(`errors.${first.code}`)
-              : first.code}
-        </p>
+        // The service's check, not the person's typing: said politely, in the field error's look.
+        <div role="status" data-testid="mapping-problem">
+          <FieldError id={`${id}-problem`}>
+            {first.code === "expression.field_missing" && typeof first.params?.field === "string"
+              ? t("workflows.mapping.field_missing", { field: first.params.field })
+              : i18n.exists(`errors.${first.code}`)
+                ? t(`errors.${first.code}`)
+                : first.code}
+          </FieldError>
+        </div>
       )}
       {checkError && <ApiErrorMessage error={checkError} />}
       {editable && (
