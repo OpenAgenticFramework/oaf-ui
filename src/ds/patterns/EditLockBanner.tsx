@@ -4,13 +4,18 @@
 import { Lock } from "lucide-react";
 import { useT } from "../../i18n";
 import { Button } from "../components/button";
+import "./notices.css";
 
-/** M16: "Ana is editing" — the read-only state while someone else holds the edit lock (6.14). */
+/**
+ * M16: "Ana is editing" — the read-only state while someone else holds the edit lock (6.14). In the
+ * blocked tone (feedback states, blocked B): amber with its stripe, and the lock settles once as it
+ * arrives. Teal stays for info, empty and Needs you.
+ */
 export function EditLockBanner(props: { holder: string; canTakeOver: boolean; onTakeOver(): void }) {
   const t = useT();
   return (
-    <div role="status" className="flex flex-wrap items-center gap-3 rounded-md border border-status-waiting_for_person bg-status-waiting_for_person-bg px-4 py-3 text-sm text-status-waiting_for_person-fg">
-      <Lock aria-hidden className="size-4 shrink-0" />
+    <div role="status" data-tone="blocked" className="oaf-notice flex flex-wrap items-center gap-3 rounded-md border border-warning-border bg-blocked-bg px-4 py-3 text-sm text-fg">
+      <Lock aria-hidden className="fb-settle size-4 shrink-0 text-blocked" />
       <p className="flex-1">{t("ds.edit_lock.message", { holder: props.holder })}</p>
       {props.canTakeOver && (
         <Button size="sm" variant="secondary" onClick={props.onTakeOver}>
