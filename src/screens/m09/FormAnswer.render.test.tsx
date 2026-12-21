@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
@@ -91,4 +91,77 @@ test("the yes/no box is described by its help and its problem, and marked invali
   await user.click(screen.getByRole("button", { name: "Send answer" }));
   await waitFor(() => expect(box).toHaveAttribute("aria-invalid", "true"));
   expect(box).toHaveAccessibleDescription("Tick to confirm. Fill this in.");
+});
+
+// ---- feedback states (approved 2026-12-20): validation B and the busy Send ---------------------------
+
+test("two problems at Send: a summary lists them, takes the focus, and each link goes to its field", async () => {
+  const fake = new FakeApi();
+  // A note that must say something, so an empty one is a problem too.
+  const id = fake.plantPendingAction({
+    kind: "form",
+    subject: "Fill this in",
+    created_by_kind: "session",
+    created_by_subject: "usr_2",
+    form_schema: {
+      type: "object",
+      properties: { note: { type: "string", title: "Note", minLength: 1 }, agree: { type: "boolean", title: "I agree" } },
+      required: ["note", "agree"],
+    },
+  });
+  await renderSignedIn(fake, () => <PendingActionPage actionId={id} />);
+  const user = userEvent.setup();
+  await screen.findByLabelText("Note (required)");
+  await user.click(screen.getByRole("button", { name: "Send answer" }));
+  const summary = await screen.findByTestId("error-summary");
+  expect(summary).toHaveAttribute("role", "alert");
+  await waitFor(() => expect(summary).toHaveFocus());
+  expect(summary).toHaveTextContent("2 fields need a fix");
+  const links = within(summary).getAllByRole("link");
+  expect(links).toHaveLength(2);
+  expect(links[0]).toHaveTextContent(/^Note: /);
+  expect(links[1]).toHaveTextContent("I agree: Fill this in.");
+  // The summary is the one alert: the field messages are not said again.
+  expect(screen.getAllByRole("alert").filter((el) => el.hasAttribute("data-field-error"))).toHaveLength(0);
+  await user.click(links[1]);
+  expect(screen.getByLabelText("I agree (required)")).toHaveFocus();
+  expect(fake.formSubmissions).toHaveLength(0);
+});
+
+test("one problem at Send: no summary, the focus goes to its field and its message is said", async () => {
+  const fake = new FakeApi();
+  const id = plantForm(fake);
+  await renderSignedIn(fake, () => <PendingActionPage actionId={id} />);
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText("Note (required)"), "Done");
+  await user.click(screen.getByRole("button", { name: "Send answer" }));
+  await waitFor(() => expect(screen.getByLabelText("I agree (required)")).toHaveFocus());
+  expect(screen.queryByTestId("error-summary")).toBeNull();
+  const message = document.querySelector("[data-field-error]");
+  expect(message).toHaveAttribute("role", "alert");
+  expect(message).toHaveTextContent("Fill this in.");
+});
+
+test("Send is busy while the answer is on its way: Sending, focus kept, one answer sent", async () => {
+  const fake = new FakeApi();
+  const id = plantForm(fake);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  fake.on("POST", `/v1/pending-actions/${id}/submit`, async (req) => {
+    await held;
+    return fake.answerUnheld(req);
+  });
+  await renderSignedIn(fake, () => <PendingActionPage actionId={id} />);
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText("Note (required)"), "Done");
+  await user.click(screen.getByLabelText("I agree (required)"));
+  const send = screen.getByRole("button", { name: "Send answer" });
+  await user.click(send);
+  await waitFor(() => expect(send).toHaveAttribute("aria-busy", "true"));
+  expect(send).toHaveTextContent("Sending");
+  expect(send).toHaveFocus();
+  await user.click(send);
+  release();
+  expect(await screen.findByRole("status")).toHaveTextContent("Sent. The workflow it was holding goes on.");
+  expect(fake.requestsTo(`/v1/pending-actions/${id}/submit`, "POST")).toHaveLength(1);
 });

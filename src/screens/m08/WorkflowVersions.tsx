@@ -33,6 +33,7 @@ import { cn } from "../../ds/cn";
 import { MOBILE_QUERY, useMediaQuery } from "../../ds/components/layoutShared";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Loading, Skeleton } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { useMemberNames } from "../m06/catalogue";
 import { LiveBadge, LiveVersionAction } from "../shared/LiveVersion";
@@ -159,6 +160,21 @@ export function WorkflowVersions({
       </h2>
       <MigrationProgress target={`workflow:${workflow.id}`} testNames={testNames} results={migrationResults} />
       {versions.isError && <ApiErrorMessage error={asErrorBody(versions.error)} />}
+      {/* Loading A: nothing for 300 ms, then the bar, "Loading versions" and rows the shape of a version. */}
+      {versions.isPending && (
+        <Loading
+          data-testid="workflow-versions-loading"
+          thing={t("versions.loading_thing")}
+          onRetry={() => void versions.refetch()}
+          skeleton={
+            <div className="grid gap-stack-sm">
+              {[0, 1, 2].map((n) => (
+                <Skeleton key={n} className="h-8 w-full" />
+              ))}
+            </div>
+          }
+        />
+      )}
       {items && items.length === 0 && <p className="text-sm text-fg-muted">{t("versions.none")}</p>}
       {items && items.length > 0 && phone && (
         <ul aria-label={t("versions.title")} className="grid divide-y divide-border" data-testid="workflow-versions-stacked">

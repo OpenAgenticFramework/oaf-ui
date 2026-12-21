@@ -2,6 +2,7 @@
   "en": {
     "versions": {
       "title": "Versions",
+      "loading_thing": "versions",
       "none": "Not published yet. Each publish adds a version here.",
       "version": "Version",
       "version_n": "Version {version}",
@@ -43,6 +44,7 @@
   "es": {
     "versions": {
       "title": "Versiones",
+      "loading_thing": "versiones",
       "none": "Aún no se publica. Cada publicación agrega una versión aquí.",
       "version": "Versión",
       "version_n": "Versión {version}",

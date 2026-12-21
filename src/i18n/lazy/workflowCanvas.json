@@ -1,6 +1,7 @@
 {
   "en": {
     "workflowCanvas": {
+      "loading_workflow": "the workflow",
       "panel": "Workflow panel",
       "views": "Workflow views",
       "close_panel": "Close panel",
@@ -173,6 +174,7 @@
   "es": {
     "workflowCanvas": {
       "panel": "Panel del flujo de trabajo",
+      "loading_workflow": "el flujo de trabajo",
       "views": "Vistas del flujo de trabajo",
       "close_panel": "Cerrar panel",
       "wide_panel": "Panel ancho",

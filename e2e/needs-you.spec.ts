@@ -70,7 +70,7 @@ test("reject_on_the_run_page", async ({ page }) => {
 test("runs_header_counts_what_needs_you_and_filters_by_workflow", async ({ page }) => {
   await visit(page, "/runs", "&pending&workflow_run&theme=light");
   // `pact_tool`, `pact_other`, `pact_mine` and the workflow run's approval wait on somebody.
-  const link = page.getByRole("link", { name: /^Needs you \(\d+\)$/ });
+  const link = page.getByRole("link", { name: /^Needs you \d+\+? waiting for you$/ });
   await expect(link).toBeVisible();
   // One What ran picker for agents and workflows (oaf-ui#131): a workflow narrows to its own runs.
   await page.locator("#main").getByRole("button", { name: /^What ran: / }).click();
@@ -105,7 +105,7 @@ test("needs_you_answered_in_place_passes_axe", async ({ page }) => {
     expect(await axe(page), `${theme} run page`).toEqual([]);
 
     await visit(page, "/runs", `&pending&workflow_run&theme=${theme}`);
-    await expect(page.getByRole("link", { name: /^Needs you \(\d+\)$/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /^Needs you \d+\+? waiting for you$/ })).toBeVisible();
     await inTheme(page, theme);
     await settled(page);
     expect(await axe(page), `${theme} runs`).toEqual([]);

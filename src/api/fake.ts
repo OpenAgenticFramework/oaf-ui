@@ -301,7 +301,7 @@ export const FAKE_TOOLS_ANSWER = "Added HELLO.md and opened a pull request.";
  * How a run ends: `succeeded` and `failed` are the thin slice's agent; `tools` is slice 2's (an agent
  * with tools that edits a repository and opens a pull request, S15's event shapes).
  */
-export type FakeRunOutcome = "succeeded" | "failed" | "tools" | "cancelled" | "waits";
+export type FakeRunOutcome = "succeeded" | "failed" | "tools" | "cancelled" | "waits" | "timed_out";
 
 function toolCall(tool_id: string, input: Record<string, unknown>, result: { output: Record<string, unknown> } | { error: { code: string; message: string } }, untrusted: boolean) {
   return { type: "run.tool_call.completed", payload: { tool_id, schema_version: 1, input, ...result, untrusted } };
@@ -379,6 +379,10 @@ function runScript(outcome: FakeRunOutcome, answer: string = FAKE_RUN_ANSWER): R
   }
   if (outcome === "cancelled") {
     return [...common, { status: "cancelled", events: [{ type: "run.run.cancelled", payload: {} }] }];
+  }
+  if (outcome === "timed_out") {
+    // Stopped by its longest-run-time limit: the event names the limit, as the service's does.
+    return [...common, { status: "timed_out", events: [{ type: "run.run.timed_out", payload: { limit: "max_run_time" } }] }];
   }
   if (outcome === "waits") {
     // Stops at a person's answer: nothing moves it on until a pending action of it is answered,
