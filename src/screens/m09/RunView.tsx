@@ -72,7 +72,7 @@ import { DataNotKept, RunDetails, useStarterLabel } from "./RunDetails";
 import { CauseWords, ShowInTimeline } from "./CauseWords";
 import { failureCause } from "./failureCause";
 import { LiveReadState, RunTimedOut } from "./LiveRun";
-import { mayOpen, readableName, useReadable } from "./readable";
+import { mayOpen, readableName, readablePicture, useReadable } from "./readable";
 import { failureOf, ownWordsOf } from "./runStatus";
 import { relativeTime, runSourceOf } from "./runTitle";
 import { useStepReveal } from "./stepReveal";
@@ -221,10 +221,12 @@ function RunMeta({ run, name }: { run: Run; name: string | undefined }) {
   const starter = useStarterLabel(run);
   const { kind, version } = run.definition;
   const href = useDefinitionLinks(run).meta;
+  // The uploaded picture, from the readable list the page already reads for the name.
+  const picture = readablePicture(useReadable(), run.definition.id);
   const full = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "medium" });
   const items: ReactNode[] = [];
   // An agent's run: the agent's avatar (decorative) before its name, on the meta line's own 20 px.
-  const avatar = kind === "agent" ? <AgentRobotAvatar agentId={run.definition.id} size={20} className="me-inline-xs align-bottom" /> : null;
+  const avatar = kind === "agent" ? <AgentRobotAvatar agentId={run.definition.id} pictureFileId={picture} size={20} className="me-inline-xs align-bottom" /> : null;
   items.push(
     href ? (
       <Link key="what" href={href} data-testid={kind === "agent" ? "run-agent-link" : "run-workflow-link"} className="font-medium text-fg underline-offset-4 hover:text-accent hover:underline">

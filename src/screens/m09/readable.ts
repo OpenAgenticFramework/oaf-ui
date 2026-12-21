@@ -35,13 +35,15 @@ export interface Readable {
   workflows: ReadonlyMap<string, string>;
   /** The readable agents with no published version yet (`current_version` null): a workflow step cannot run them. */
   unpublishedAgents: ReadonlySet<string>;
+  /** The readable agents' uploaded pictures (`avatar_file_id`), by agent id; an agent with none is absent. */
+  agentPictures: ReadonlyMap<string, string>;
 }
 
-type Named = { id: string; name: string; current_version?: number | null };
+type Named = { id: string; name: string; current_version?: number | null; avatar_file_id?: string | null };
 
 type NamedPage = { items: Named[]; next_cursor?: string | null };
 
-async function readAll(page: (cursor: string | undefined) => Promise<NamedPage>, unpublished?: Set<string>): Promise<Map<string, string>> {
+async function readAll(page: (cursor: string | undefined) => Promise<NamedPage>, unpublished?: Set<string>, pictures?: Map<string, string>): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   let cursor: string | undefined;
   for (let n = 0; n < READABLE_PAGES; n += 1) {
@@ -49,6 +51,7 @@ async function readAll(page: (cursor: string | undefined) => Promise<NamedPage>,
     for (const item of data.items) {
       out.set(item.id, item.name);
       if (unpublished && item.current_version == null) unpublished.add(item.id);
+      if (pictures && item.avatar_file_id) pictures.set(item.id, item.avatar_file_id);
     }
     // A page may come back short or empty and still go on: the service filters each page after
     // paging, so only the cursor says whether there is more.
@@ -81,8 +84,9 @@ export function useReadable(): Readable | null | undefined {
     retryOnMount: false,
     queryFn: async (): Promise<Readable> => {
       const unpublishedAgents = new Set<string>();
-      const [agents, workflows] = await Promise.all([readAll((c) => agentsPage(client, c), unpublishedAgents), readAll((c) => workflowsPage(client, c))]);
-      return { agents, workflows, unpublishedAgents };
+      const agentPictures = new Map<string, string>();
+      const [agents, workflows] = await Promise.all([readAll((c) => agentsPage(client, c), unpublishedAgents, agentPictures), readAll((c) => workflowsPage(client, c))]);
+      return { agents, workflows, unpublishedAgents, agentPictures };
     },
   });
   if (query.isError) return null;
@@ -100,6 +104,11 @@ export function mayOpen(readable: Readable | null | undefined, definition: { kin
   if (definition.kind === "agent") return readable.agents.has(definition.id);
   if (definition.kind === "workflow") return readable.workflows.has(definition.id);
   return true;
+}
+
+/** The uploaded picture of an agent the person may read, from the same list; `undefined` when it has none or while reading. */
+export function readablePicture(readable: Readable | null | undefined, agentId: string): string | undefined {
+  return readable?.agentPictures.get(agentId);
 }
 
 /** The name of an agent or workflow the person may read, from the lists; `undefined` otherwise. */
