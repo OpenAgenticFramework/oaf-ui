@@ -97,3 +97,23 @@ test("a_published_version_with_memory_off_shows_the_steps_under_the_running_turn
   const turn = await screen.findByTestId("chat-turn");
   await waitFor(() => expect(turn.querySelector('[data-testid="draft-steps"]')).not.toBeNull(), { timeout: 8000 });
 });
+
+test("a_run_a_limit_stopped_offers_try_again_which_sends_the_same_message_once_more", async () => {
+  // Approved 7c (F-055): timed out is a warning with Try again; in the chat it sends the turn's message again.
+  const fake = new FakeApi();
+  fake.runOutcome = "timed_out";
+  const agent = fake.publishAgent({ name: "Invoice reader", memory: false });
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  expect(await screen.findByTestId("chat-memory")).toBeVisible();
+  await ask("hello");
+  const again = await screen.findByTestId("run-timed-out-again", {}, { timeout: 8000 });
+  expect(again).toHaveTextContent("Try again");
+  fake.runOutcome = "succeeded";
+  await userEvent.click(again);
+  await waitFor(() => expect(fake.requestsTo("/v1/runs", "POST").length).toBe(2));
+  const sent = fake.requestsTo("/v1/runs", "POST").map((r) => (r.body as { input: Record<string, unknown> }).input);
+  expect(sent[1]).toEqual(sent[0]);
+  const turns = await screen.findAllByTestId("chat-turn");
+  expect(turns).toHaveLength(2);
+  expect(turns[1]).toHaveTextContent("hello");
+});

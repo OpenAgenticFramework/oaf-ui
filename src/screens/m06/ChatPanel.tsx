@@ -473,6 +473,8 @@ export function RunChat({
                     pollMs={pollMs}
                     onSettled={() => settled(turn.key)}
                     onProgress={(run, events) => progress(turn.key, run, events)}
+                    // A run a limit stopped offers to send the same message again (approved 7c, F-055).
+                    onTryAgain={() => send(turn.question)}
                     // The steps under the running turn, to the draft and to a published version alike (F-006).
                     steps={(run, events) => <DraftRunSteps run={run} events={events} pollMs={pollMs} />}
                     answerLeading={<AgentRobotAvatar agentId={agent.id} pictureFileId={agent.avatar_file_id} size={20} />}
