@@ -8,6 +8,7 @@ import { useT } from "../../i18n";
 import { Button } from "../components/button";
 import { toastDurationMs, useToastIfProvided } from "../components/toast";
 import { Banner } from "./Banner";
+import { useResendsWhenBackOnScreen } from "./offlineResend";
 import { useNetworkStatus } from "./useNetworkStatus";
 
 type Phase = "hidden" | "offline" | "back";
@@ -17,7 +18,9 @@ type Phase = "hidden" | "offline" | "back";
  * the top of the shell's main area; it draws nothing while all is well, so it may stay mounted always.
  *
  * - Offline: a full-bleed banner in the offline tone (amber, WifiOff): "You're offline", what happens to
- *   the person's work, a "Reconnecting" line whose refresh icon turns once every 2.4 s (still under
+ *   the person's work (only what is true: on the agent editor, whose autosave sends again by itself, the
+ *   changes are saved when the connection is back; elsewhere they may need to be done again; see
+ *   `useResendsWhenBack`), a "Reconnecting" line whose refresh icon turns once every 2.4 s (still under
  *   reduced motion: the words carry it), and **Try now**, which reads the page's data again.
  * - Back: "Back online" in the success tone, leaving by itself after the toast's stay. With
  *   `backOnline="toast"` (the approved look, d-state offline A) it is a success toast whose check draws in;
@@ -35,6 +38,7 @@ export function OfflineBanner({ onTryNow, backOnline = "banner" }: { onTryNow?: 
   const queryClient = useContext(QueryClientContext);
   const provided = useToastIfProvided();
   const toast = backOnline === "toast" ? provided : null;
+  const body = t(useResendsWhenBackOnScreen() ? "ds.offline.body_resends" : "ds.offline.body");
   const [phase, setPhase] = useState<Phase>(online ? "hidden" : "offline");
   const [wasOnline, setWasOnline] = useState(online);
   const [checking, setChecking] = useState(false);
@@ -69,7 +73,7 @@ export function OfflineBanner({ onTryNow, backOnline = "banner" }: { onTryNow?: 
     }
   };
 
-  const said = phase === "offline" ? `${t("ds.offline.title")}. ${t("ds.offline.body")}` : phase === "back" ? t("ds.offline.back_online") : "";
+  const said = phase === "offline" ? `${t("ds.offline.title")}. ${body}` : phase === "back" ? t("ds.offline.back_online") : "";
   return (
     <div data-testid="offline-banner" data-phase={phase} className="contents">
       <p aria-live="polite" aria-atomic="true" className="sr-only" data-testid="offline-live">
@@ -87,7 +91,7 @@ export function OfflineBanner({ onTryNow, backOnline = "banner" }: { onTryNow?: 
           </Button>
         }
       >
-        <p>{t("ds.offline.body")}</p>
+        <p>{body}</p>
         <p className="inline-flex items-center gap-inline-xs text-fg-muted">
           <RefreshCw aria-hidden data-reconnecting className="fb-spin-slow size-icon-sm shrink-0 text-offline" />
           {t("ds.offline.reconnecting")}
