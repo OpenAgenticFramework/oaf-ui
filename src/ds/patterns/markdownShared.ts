@@ -36,3 +36,20 @@ export function safeHttpUrl(value: unknown): string | null {
   if (url.protocol !== "http:" && url.protocol !== "https:") return null;
   return url.href;
 }
+
+/**
+ * A link target the renderer may follow: an absolute `http(s)` address (`safeHttpUrl`) or a `mailto:`
+ * address with a mailbox in it; else `null`. Everything else (`javascript:`, `data:`, `vbscript:`, a
+ * relative path) stays the link's words.
+ */
+export function safeLinkUrl(value: unknown): { href: string; external: boolean } | null {
+  const http = safeHttpUrl(value);
+  if (http !== null) return { href: http, external: true };
+  if (typeof value !== "string" || !/^mailto:[^\s<>"]+@[^\s<>"]+$/i.test(value)) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "mailto:" ? { href: url.href, external: false } : null;
+  } catch {
+    return null;
+  }
+}

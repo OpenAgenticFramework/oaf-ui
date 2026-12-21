@@ -9,8 +9,13 @@
  * - **Never markup.** The text is an agent's, and through it whatever the agent read: it is split into
  *   blocks and inline runs here and every piece reaches the page as a text node. No `innerHTML`, no
  *   HTML passthrough: `<b>x</b>` in an answer reads as those characters.
- * - **A link is a link only when it is `http(s)`** (`safeHttpUrl`), opened away from this page with
- *   `noopener noreferrer`; anything else (`javascript:`, `data:`, a relative path) is its text.
+ * - **A link is a link only when it is `http(s)` or `mailto:`** (`safeLinkUrl`); an `http(s)` one opens
+ *   away from this page with `noopener noreferrer`. Anything else (`javascript:`, `data:`, a relative
+ *   path) is its text.
+ * - **No images.** `![alt](url)` never loads anything: it reads as its alt text, a link when the address
+ *   is one (above), so an answer cannot make the page fetch a remote host.
+ * - **Partial text is fine.** While an answer streams, an unclosed `**` or `` ` `` reads as those
+ *   characters and an unclosed fence is a code block up to the end; nothing waits for a closer.
  * - **Headings start at `headingFrom`** (h3 by default): the page owns the levels above (the run page's
  *   h1 and its "Answer" h2), so an answer's `#` sits under the heading that introduces it.
  * - It is a subset on purpose (no HTML blocks, footnotes or reference links); what it does not know
@@ -19,7 +24,7 @@
  */
 import type { ReactNode } from "react";
 import { useT } from "../../i18n";
-import { MARKDOWN_ROOT, safeHttpUrl, type MarkdownProps } from "./markdownShared";
+import { MARKDOWN_ROOT, safeLinkUrl, type MarkdownProps } from "./markdownShared";
 
 type Block =
   | { kind: "heading"; level: number; text: string }
@@ -176,13 +181,14 @@ type Run =
   | { end: number; kind: "code"; text: string }
   | { end: number; kind: "strong" | "em" | "strike"; text: string }
   | { end: number; kind: "link"; text: string; href: string }
+  | { end: number; kind: "image"; alt: string; href: string }
   | { end: number; kind: "bare"; href: string }
   | { end: number; kind: "break" };
 
 /**
  * The inline runs of `text`, read left to right in one pass: at each position the first run that
- * opens there and closes later wins, in the order code, strong, emphasis, strike, link, bare address,
- * hard break. Every closer is found with a `finder`, so a text full of openers that never close (a
+ * opens there and closes later wins, in the order code, strong, emphasis, strike, image, link, angled
+ * or bare address, hard break. Every closer is found with a `finder`, so a text full of openers that never close (a
  * thousand `_a`) costs one read, not one read per opener. A run's content is read again for the runs
  * inside it; a run closes at the first closer of its own kind, so runs nest only across kinds, a few
  * levels deep at most.
@@ -294,6 +300,16 @@ function inlineRuns(text: string): (string | Run)[] {
       const close = nextTildes(k + 3);
       if (close !== -1) return { end: close + 2, kind: "strike", text: text.slice(k + 2, close) };
     }
+    if (c === "!" && text[k + 1] === "[") {
+      const close = nextBracket(k + 2);
+      const image = close !== -1 ? target(close + 1) : null;
+      if (image) return { end: image.end, kind: "image", alt: text.slice(k + 2, close), href: image.href };
+    }
+    if (c === "<" && /^<(https?:\/\/|mailto:)/i.test(text.slice(k, k + 10))) {
+      // `<address>`: up to the first space, `)` or `>`, and it must be the `>`.
+      const close = addressEnd[k + 1];
+      if (text[close] === ">") return { end: close + 1, kind: "bare", href: text.slice(k + 1, close) };
+    }
     if (c === "[") {
       const close = nextBracket(k + 1);
       const link = close > k + 1 ? target(close + 1) : null;
@@ -357,8 +373,10 @@ export function inline(text: string, key = "i"): ReactNode[] {
         return <s key={k}>{inline(run.text, k)}</s>;
       case "link":
         return <Anchor key={k} href={run.href}>{inline(run.text, k)}</Anchor>;
+      case "image":
+        return <Anchor key={k} href={run.href}>{run.alt.trim() === "" ? run.href : inline(run.alt, k)}</Anchor>;
       case "bare":
-        return <Anchor key={k} href={run.href}>{run.href}</Anchor>;
+        return <Anchor key={k} href={run.href}>{run.href.replace(/^mailto:/i, "")}</Anchor>;
       case "break":
         return <br key={k} />;
     }
@@ -366,10 +384,10 @@ export function inline(text: string, key = "i"): ReactNode[] {
 }
 
 function Anchor({ href, children }: { href: string; children: ReactNode }) {
-  const safe = safeHttpUrl(href);
+  const safe = safeLinkUrl(href);
   if (safe === null) return <>{children}</>;
   return (
-    <a href={safe} target="_blank" rel="noopener noreferrer" className="font-medium text-accent underline underline-offset-4">
+    <a href={safe.href} target={safe.external ? "_blank" : undefined} rel="noopener noreferrer" className="font-medium text-accent underline underline-offset-4">
       {children}
     </a>
   );

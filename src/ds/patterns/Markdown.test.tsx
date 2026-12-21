@@ -160,3 +160,72 @@ test("inline text full of markers that never close is read in one pass, not one 
     expect(large, JSON.stringify(make(N).slice(0, 12))).toBeLessThan(10 * Math.max(small, 5));
   }
 });
+
+test("XSS: script, HTML blocks and event attributes stay text; nothing runs", async () => {
+  const hostile = [
+    "<script>window.__mdScript = 1</script>",
+    "",
+    "<div onclick=\"window.__mdClick = 1\"><iframe src=\"https://evil.example.test\"></iframe></div>",
+    "",
+    "**<svg onload=\"window.__mdSvg = 1\">**",
+  ].join("\n");
+  const { container } = await renderMarkdown(hostile);
+  for (const tag of ["script", "div div", "iframe", "svg", "img"]) expect(container.querySelector(`[data-testid=md] ${tag}`)).toBeNull();
+  expect(container.querySelectorAll("[onclick], [onload], [onerror]")).toHaveLength(0);
+  expect(container.textContent).toContain("<script>window.__mdScript = 1</script>");
+  expect(container.querySelector("strong")).toHaveTextContent('<svg onload="window.__mdSvg = 1">');
+  const w = window as unknown as Record<string, unknown>;
+  expect(w.__mdScript ?? w.__mdClick ?? w.__mdSvg).toBeUndefined();
+});
+
+test("links: only http(s) and mailto are followed; javascript:, data: and vbscript: stay words", async () => {
+  const { root } = await renderMarkdown(
+    "[a](javascript:alert(1)) [b](JaVaScRiPt:alert(1)) [c](data:text/html;base64,PHNjcmlwdD4=) [d](vbscript:x) [e]( javascript:x) <javascript:alert(1)> [mail](mailto:team@example.test) <https://example.test/angled>",
+  );
+  const links = within(root).getAllByRole("link");
+  expect(links.map((a) => a.getAttribute("href"))).toEqual(["mailto:team@example.test", "https://example.test/angled"]);
+  for (const a of links) expect(a).toHaveAttribute("rel", "noopener noreferrer");
+  // A web address opens away from the page; a mail address does not need a new tab.
+  expect(links[0]).not.toHaveAttribute("target");
+  expect(links[1]).toHaveAttribute("target", "_blank");
+  expect(root.textContent).toContain("<javascript:alert(1)>");
+});
+
+test("images never load: an image reads as its alt text, a link only when the address may be one", async () => {
+  const { root } = await renderMarkdown("![chart](https://images.example.test/c.png) ![x](javascript:alert(1)) ![](https://images.example.test/d.png)");
+  expect(root.querySelector("img")).toBeNull();
+  expect(within(root).getByRole("link", { name: "chart" })).toHaveAttribute("href", "https://images.example.test/c.png");
+  expect(within(root).getByRole("link", { name: "https://images.example.test/d.png" })).toBeInTheDocument();
+  expect(within(root).queryByRole("link", { name: "x" })).toBeNull();
+});
+
+test("nested emphasis across kinds, and markers that never close read as text", async () => {
+  const { root } = await renderMarkdown("**bold with *soft* and `code`** then **never closed and `open tick");
+  const strong = root.querySelector("strong")!;
+  expect(strong.querySelector("em")).toHaveTextContent("soft");
+  expect(strong.querySelector("code")).toHaveTextContent("code");
+  expect(root.textContent).toContain("**never closed and `open tick");
+});
+
+test("streaming: an unclosed fence is a code block to the end and the text before it keeps its blocks", async () => {
+  const { root } = await renderMarkdown("Here is **the** plan:\n\n- one\n- two\n\n```json\n{\"a\": 1,\n");
+  expect(root.querySelector("strong")).toHaveTextContent("the");
+  expect(root.querySelectorAll("li")).toHaveLength(2);
+  expect(root.querySelector("pre code")).toHaveTextContent('{"a": 1,');
+});
+
+test("the screenshot's answer: bold labels, inline code and '- ' items render, no marker left", async () => {
+  const answer = [
+    "He leído el agente. Es un **borrador** (revisión 5), nunca publicado.",
+    "",
+    "**Cómo está configurado**",
+    "",
+    "- **Tipo y motor:** tipo `tooling`, motor `minimal` 0.5.0.",
+    "- **Herramientas:** dos, `rss.read` y `web.fetch`.",
+  ].join("\n");
+  const { root } = await renderMarkdown(answer);
+  expect(root.querySelectorAll("li")).toHaveLength(2);
+  expect([...root.querySelectorAll("code")].map((c) => c.textContent)).toEqual(["tooling", "minimal", "rss.read", "web.fetch"]);
+  expect(root.textContent).not.toMatch(/\*\*|`/);
+  expect(root.textContent).not.toMatch(/^- /m);
+});
