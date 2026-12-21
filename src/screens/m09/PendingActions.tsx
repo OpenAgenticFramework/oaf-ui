@@ -36,6 +36,7 @@ import { Segmented } from "../../ds/components/segmented";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
 import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
 import { EmptyState } from "../../ds/patterns/EmptyState";
+import { Loading, Skeleton } from "../../ds/patterns/Loading";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT, type Translate } from "../../i18n";
 import { Link } from "../../shell/router";
@@ -256,6 +257,20 @@ export default function PendingActions() {
           />
         )}
         {list.isError && <ApiErrorBanner error={asErrorBody(list.error)} onRetry={() => void list.refetch()} />}
+        {list.isPending && (
+          <Loading
+            data-testid="pending-loading"
+            thing={t("runs.pending.loading_thing")}
+            onRetry={() => void list.refetch()}
+            skeleton={
+              <div className="grid gap-stack-sm">
+                {[0, 1, 2].map((n) => (
+                  <Skeleton key={n} className="h-12 w-full" />
+                ))}
+              </div>
+            }
+          />
+        )}
         {items && items.length === 0 && !pager.hasPrevious ? (
           <EmptyState
             icon={Hand}

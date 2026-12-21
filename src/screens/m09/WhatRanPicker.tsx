@@ -200,7 +200,8 @@ function WhatRanList({ value, onPick }: { value: WhatRan | null; onPick(next: Wh
             variant="ghost"
             size="sm"
             className="w-full justify-start"
-            disabled={agents.isFetchingNextPage || workflows.isFetchingNextPage}
+            busy={agents.isFetchingNextPage || workflows.isFetchingNextPage}
+            busyLabel={t("ds.busy.loading")}
             onClick={() => {
               if (agents.hasNextPage) void agents.fetchNextPage();
               if (workflows.hasNextPage) void workflows.fetchNextPage();

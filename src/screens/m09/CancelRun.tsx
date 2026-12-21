@@ -79,15 +79,15 @@ export function CancelRun({ run }: { run: Run }) {
             {error && <ApiErrorMessage error={error} />}
             <DialogFooter>
               {over ? (
-                <Button variant="secondary" onClick={() => setOpen(false)} disabled={busy}>
+                <Button variant="secondary" onClick={() => setOpen(false)} disabledReason={busy ? t("ds.disabled.busy") : undefined}>
                   {t("runs.cancel.close")}
                 </Button>
               ) : (
                 <>
-                  <Button variant="secondary" onClick={() => setOpen(false)} disabled={busy}>
+                  <Button variant="secondary" onClick={() => setOpen(false)} disabledReason={busy ? t("ds.disabled.busy") : undefined}>
                     {t("runs.cancel.keep")}
                   </Button>
-                  <Button variant="danger" onClick={() => void cancel()} disabled={busy}>
+                  <Button variant="danger" onClick={() => void cancel()} busy={busy} busyLabel={t("run_page.feedback.cancelling")}>
                     {t("runs.cancel.confirm")}
                   </Button>
                 </>

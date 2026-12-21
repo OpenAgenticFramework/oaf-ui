@@ -121,7 +121,8 @@ function FileRow({ file, status, over, compact = false }: { file: FileMeta; stat
             variant="secondary"
             size="sm"
             className="ml-auto"
-            disabled={busy}
+            busy={busy}
+            busyLabel={t("run_page.feedback.downloading")}
             onClick={() => void download()}
             aria-label={t("runs.artifacts.download_named", { name: file.name })}
           >
@@ -249,7 +250,7 @@ export function RunArtifacts({ runId, over, status, pollMs = RUN_POLL_MS, sectio
         </ul>
       )}
       {files.hasNextPage && (
-        <Button variant="secondary" size="sm" className="w-fit" disabled={files.isFetchingNextPage} onClick={() => void files.fetchNextPage()}>
+        <Button variant="secondary" size="sm" className="w-fit" busy={files.isFetchingNextPage} busyLabel={t("ds.busy.loading")} onClick={() => void files.fetchNextPage()}>
           {t("runs.artifacts.load_more")}
         </Button>
       )}

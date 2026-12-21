@@ -59,7 +59,9 @@
       "feedback": {
         "steps": "the run's steps",
         "progress": "How far the run has got",
-        "progress_done": "The run has ended"
+        "progress_done": "The run has ended",
+        "cancelling": "Cancelling",
+        "downloading": "Downloading"
       }
     }
   },
@@ -123,7 +125,9 @@
       "feedback": {
         "steps": "los pasos de la ejecución",
         "progress": "Avance de la ejecución",
-        "progress_done": "La ejecución terminó"
+        "progress_done": "La ejecución terminó",
+        "cancelling": "Cancelando",
+        "downloading": "Descargando"
       }
     }
   }
