@@ -162,3 +162,19 @@ test("an Approve the service refuses (403 auth.forbidden) says who can answer in
   expect(answered).not.toHaveBeenCalled();
   expect(within(card).getByRole("button", { name: "Approve" })).toBeEnabled();
 });
+
+test("the card waits in the Needs you look and its warnings are amber, never danger red (F-035, F-041)", async () => {
+  const fake = new FakeApi();
+  const gate = testGateOf({ last_test: null } as unknown as Workflow);
+  await renderSignedIn(fake, () => <ApprovalCard action={publish} gate={gate} onAnswered={() => undefined} />);
+  const card = await screen.findByTestId("approval-card");
+  const waiting = within(card).getByTestId("approval-waiting");
+  // The solid Needs you pill (its slow ring stops once seen), then the words.
+  const pill = waiting.querySelector('[data-state="waiting_for_person"]');
+  expect(pill).toHaveTextContent("Needs you");
+  expect(pill).toHaveClass("bg-needs-you", "text-fg-on-needs-you", "fb-ring-attention");
+  // The tests gate is a warning: its icon in the warning tone, tilting once.
+  const icon = within(card).getByTestId("approval-test-gate").querySelector("svg");
+  expect(icon).toHaveClass("text-warning", "fb-tilt-once");
+  expect(icon).not.toHaveClass("text-danger");
+});

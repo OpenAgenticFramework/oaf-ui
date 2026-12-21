@@ -30,7 +30,7 @@
  * **external effects** it would let loose, one per line (`effects`, "Will be able to send messages through
  * Acme mail"). M09's answer dialog is the Runs page's, not the card's (oaf-ui#134 dropped it from here).
  */
-import { Check, Hourglass, RefreshCw, Rocket, TriangleAlert, X } from "lucide-react";
+import { Check, RefreshCw, Rocket, TriangleAlert, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -41,6 +41,8 @@ import { Textarea } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { AnswerError } from "../shared/AnswerError";
 import { Disclosure } from "../../ds/patterns/Disclosure";
+import { LockLine } from "../../ds/patterns/LockLine";
+import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { Link } from "../../shell/router";
 import { useT } from "../../i18n";
 import { useTranslation } from "react-i18next";
@@ -118,8 +120,10 @@ export function ApprovalCard({
           {title}
         </h3>
       )}
-      <p role="status" className="inline-flex items-center gap-inline-xs text-xs text-fg-muted">
-        <Hourglass aria-hidden className="size-3.5" />
+      {/* The wait in the Needs you look (feedback states, waiting on a person B): the solid pill whose slow ring
+          stops once it was seen, then the words. */}
+      <p role="status" data-testid="approval-waiting" className="inline-flex flex-wrap items-center gap-inline-sm text-xs text-fg-muted">
+        <StatusBadge state="waiting_for_person" label={t("ds.needs_you")} />
         {t("assistant.workflow_builder.waiting_for_you")}
       </p>
       {!risk && description && <p className="text-sm text-fg">{description}</p>}
@@ -144,21 +148,26 @@ export function ApprovalCard({
       )}
       {warning && (
         <p role="status" data-testid="approval-warning" className="inline-flex items-start gap-inline-sm text-sm text-fg">
-          <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" />
+          <TriangleAlert aria-hidden data-tone="warning" className="fb-tilt-once mt-0.5 size-4 shrink-0 text-warning" />
           {warning}
         </p>
       )}
-      {own && <p className="text-sm text-fg-muted">{t("runs.pending.self_note")}</p>}
+      {/* Blocked (F-088): the lock in its tone, and the words say why Approve and Reject are held. */}
+      {own && (
+        <div>
+          <LockLine data-testid="approval-own" message={t("runs.pending.self_note")} />
+        </div>
+      )}
       {stale && (
         <p role="alert" data-testid="approval-stale" className="inline-flex items-start gap-inline-sm text-sm text-fg">
-          <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" />
+          <TriangleAlert aria-hidden data-tone="warning" className="fb-tilt-once mt-0.5 size-4 shrink-0 text-warning" />
           {t("assistant.workflow_builder.changed_since_asked")}
         </p>
       )}
       {gate && (
         <div role="alert" data-testid="approval-test-gate" className="grid gap-2 text-sm text-fg">
           <p className="inline-flex items-start gap-inline-sm">
-            <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" />
+            <TriangleAlert aria-hidden data-tone="warning" className="fb-tilt-once mt-0.5 size-4 shrink-0 text-warning" />
             {gate.reason === "last_test_failed" ? t("workflows.tests.gate_failed") : t("workflows.tests.gate_none")}{" "}
             {t("workflows.tests.gate_hint_card")}
           </p>
@@ -196,7 +205,7 @@ export function ApprovalCard({
                 {(p) => <Textarea {...p} rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />}
               </Field>
               {refused && <ApiErrorMessage error={refused} />}
-              <Button type="submit" size="sm" variant="danger" className="w-fit" disabled={publishing}>
+              <Button type="submit" size="sm" variant="danger" className="w-fit" busy={publishing} busyLabel={t("ds.busy.publishing")}>
                 <Rocket aria-hidden />
                 {t("workflows.tests.publish_anyway")}
               </Button>
@@ -213,7 +222,7 @@ export function ApprovalCard({
         {stale && onAskAgain && (
           <Button
             size="sm"
-            disabled={asking}
+            busy={asking}
             onClick={() => {
               setAsking(true);
               void onAskAgain().finally(() => setAsking(false));
@@ -227,13 +236,22 @@ export function ApprovalCard({
           size="sm"
           variant={stale ? "secondary" : "primary"}
           onClick={() => void answer.send("approve")}
-          disabled={own || stale || Boolean(gate) || answer.busy !== false}
-          aria-busy={answer.busy === "approve" || undefined}
+          // Held by the line that says why (own request, changed since asked, tests gate); busy while it answers.
+          disabled={own || stale || Boolean(gate)}
+          busy={answer.busy === "approve"}
+          disabledReason={answer.busy === "reject" ? t("ds.disabled.busy") : undefined}
         >
           <Check aria-hidden />
           {t("runs.pending.approve")}
         </Button>
-        <Button size="sm" variant="secondary" onClick={() => void answer.send("reject")} disabled={own || answer.busy !== false} aria-busy={answer.busy === "reject" || undefined}>
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => void answer.send("reject")}
+          disabled={own}
+          busy={answer.busy === "reject"}
+          disabledReason={answer.busy === "approve" ? t("ds.disabled.busy") : undefined}
+        >
           <X aria-hidden />
           {t("runs.pending.reject")}
         </Button>
