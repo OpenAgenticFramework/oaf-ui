@@ -90,12 +90,14 @@ export default function InlineConnectionSetup({ action, onAnswered }: { action: 
           size="sm"
           busy={busy === "approve"}
           busyLabel={t("ds.busy.checking")}
-          disabledReason={busy === "reject" ? t("ds.disabled.busy") : undefined}
+          // The other answer is plainly disabled while one is sent: a reason line would swap the button's
+          // wrapper and remount it, taking the focus from the refusal that just took it.
+          disabled={busy === "reject"}
           onClick={() => void answer("approve")}
         >
           {t("connection_form.already")}
         </Button>
-        <Button variant="ghost" size="sm" busy={busy === "reject"} disabledReason={busy === "approve" ? t("ds.disabled.busy") : undefined} onClick={() => void answer("reject")}>
+        <Button variant="ghost" size="sm" busy={busy === "reject"} disabled={busy === "approve"} onClick={() => void answer("reject")}>
           {t("connection_form.not_now")}
         </Button>
       </div>

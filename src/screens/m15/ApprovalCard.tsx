@@ -237,9 +237,10 @@ export function ApprovalCard({
           variant={stale ? "secondary" : "primary"}
           onClick={() => void answer.send("approve")}
           // Held by the line that says why (own request, changed since asked, tests gate); busy while it answers.
-          disabled={own || stale || Boolean(gate)}
+          // (The other answer is plainly disabled while one is sent: a reason line would remount the button and
+          // take the focus from the refusal that just took it.)
+          disabled={own || stale || Boolean(gate) || answer.busy === "reject"}
           busy={answer.busy === "approve"}
-          disabledReason={answer.busy === "reject" ? t("ds.disabled.busy") : undefined}
         >
           <Check aria-hidden />
           {t("runs.pending.approve")}
@@ -248,9 +249,8 @@ export function ApprovalCard({
           size="sm"
           variant="secondary"
           onClick={() => void answer.send("reject")}
-          disabled={own}
+          disabled={own || answer.busy === "approve"}
           busy={answer.busy === "reject"}
-          disabledReason={answer.busy === "approve" ? t("ds.disabled.busy") : undefined}
         >
           <X aria-hidden />
           {t("runs.pending.reject")}
