@@ -122,7 +122,9 @@ test("test_agent_page_busy_run_disables_ask", async () => {
   // Send is held and says why (aria-disabled with its reason, feedback states 7a).
   expect(screen.getByRole("button", { name: "Send" })).toHaveAttribute("aria-disabled", "true");
   expect(screen.getByText("Wait for the answer before sending another message.")).toBeVisible();
-  expect(screen.getByRole("button", { name: "New chat" })).toBeDisabled();
+  // New chat is held too, with its own reason.
+  expect(screen.getByRole("button", { name: "New chat" })).toHaveAttribute("aria-disabled", "true");
+  expect(screen.getByText("Wait until the current action finishes.")).toBeVisible();
   // The question being worked on is on screen as the person's turn, with a way to the run.
   expect(history()).toEqual(["user: Slow one"]);
   expect(screen.getByRole("link", { name: "Open the run" })).toHaveAttribute("href", `/runs/${[...fake.runs.keys()][0]}`);
@@ -411,7 +413,7 @@ test("test_agent_page_a_lost_poll_keeps_the_turn_and_checks_again", async () => 
   // Only a terminal status ends the turn: the answer arrives, from the one run started.
   await waitFor(() => expect(history()).toEqual(["user: Are you there?", "assistant: Lima is the capital of Peru."]), { timeout: 5000 });
   observer.disconnect();
-  expect(seen).toContainEqual({ status: "Still checking how this turn ended…", sendDisabled: true });
+  expect(seen).toContainEqual({ status: "Still checking how this turn ended...", sendDisabled: true });
   expect(fake.requestsTo("/v1/runs", "POST")).toHaveLength(1);
   expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.queryByTestId("chat-turn-end")).toBeNull();

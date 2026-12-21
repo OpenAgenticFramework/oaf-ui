@@ -58,7 +58,7 @@
  *   key would start a different thread, the admin's own, under the same name.
  */
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, MessageSquarePlus } from "lucide-react";
+import { ExternalLink, MessageSquarePlus, RotateCcw, TimerOff } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -71,6 +71,9 @@ import type { Run, Thread, ThreadMessage, ThreadPage } from "../../api/runs";
 import { Button } from "../../ds/components/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Banner } from "../../ds/patterns/Banner";
+import { Loading, Skeleton } from "../../ds/patterns/Loading";
+import { LockLine } from "../../ds/patterns/LockLine";
 import { Markdown, preloadMarkdown } from "../../ds/patterns/Markdown";
 import { StructuredValue } from "../../ds/patterns/StructuredValue";
 import { useT } from "../../i18n";
@@ -80,10 +83,16 @@ import { RunStatusBadge, failureOf } from "../m09/runStatus";
 import type { Agent } from "./agents";
 import type { RunTraceStore } from "./runTrace";
 import { Composer } from "./Composer";
+import { DraftRunSteps } from "./DraftRunSteps";
+import { ReconnectingLine, RunCardState } from "./ActivityLine";
 import { useFollowLatest } from "./followLatest";
 import { RUN_INPUT_FIELD } from "./runInput";
 import { TURNS_WAIT, holdsAnswerOf, useTurnsWait, writeHistory, type TurnsWait } from "./turnsWait";
 import { AgentRobotAvatar } from "../../ds/avatar";
+import { addCatalogue } from "../../i18n/lazy";
+import feedbackWords from "../../i18n/lazy/agentFeedback.json";
+
+addCatalogue(feedbackWords);
 
 export { TURNS_WAIT, type TurnsWait };
 
@@ -137,8 +146,12 @@ function InFlightTurn({
   onLost: (error: ApiErrorBody | null) => void;
 }) {
   const t = useT();
-  const { run, events, error, stopped, retrying } = useLiveRun(runId, { intervalMs: pollMs });
+  const { run, events, error, stopped, retrying, offline, transport } = useLiveRun(runId, { intervalMs: pollMs });
   const settled = useRef(false);
+  // The stream fell back to the poll once it had been the transport: live updates are paused.
+  const [streamed, setStreamed] = useState(false);
+  if (transport === "stream" && !streamed) setStreamed(true);
+  const paused = streamed && transport === "poll" && !stopped;
   useEffect(() => {
     if (run) trace?.set({ run, events });
   }, [trace, run, events]);
@@ -148,19 +161,40 @@ function InFlightTurn({
     if (run && isRunOver(run)) onEnd(run);
     else onLost(error);
   }, [stopped, run, error, onEnd, onLost]);
+  const status = run?.status;
+  // Needs you is the one solid state (feedback states, waiting on a person B): no activity ring round it.
+  const needsYou = status === "waiting";
+  const lost = checking || retrying;
+  // Queued and Starting say only their word (the mockup's waits on the system); a gerund gets the dots.
   return (
     <li data-testid="chat-in-flight" className="grid gap-2">
-      <div className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
-        <span role="status">{checking || retrying ? t("agents.chat.still_checking") : t("agents.chat.working")}</span>
-        {run && <RunStatusBadge status={run.status} />}
-        {run && !checking && !retrying && <RunActivity run={run} events={events} />}
-        <Link href={`/runs/${encodeURIComponent(runId)}`} className="inline-flex items-center gap-1 text-accent underline-offset-4 hover:underline">
-          {t("agents.chat.open_run")}
-          <ExternalLink aria-hidden className="size-3.5" />
-        </Link>
+      {/* The run card while the agent works (d-activity in-context agent chat): the activity ring sweeping
+          round it (a dashed ring under reduced motion), the 20 px spinner and the gerund with its dots. */}
+      <div data-testid="chat-run-card" data-run-status={status} aria-busy="true" className={needsYou ? "rounded-lg border border-border bg-surface" : "fb-sweep-ring"}>
+        <div className="grid gap-2 p-3">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span role="status" className="inline-flex">
+              {needsYou && run ? (
+                <RunStatusBadge status={run.status} />
+              ) : (
+                <RunCardState queued={status === "queued"} gerund={lost || (status !== "queued" && status !== "starting")}>{lost ? t("agent_feedback.chat.still_checking") : status === "queued" || status === "starting" ? t(`runs.status.${status}`) : t("agent_feedback.chat.working")}</RunCardState>
+              )}
+            </span>
+            {run && !lost && <RunActivity run={run} events={events} />}
+            <Link href={`/runs/${encodeURIComponent(runId)}`} className="ml-auto inline-flex items-center gap-1 text-sm font-medium text-accent underline-offset-4 hover:underline">
+              {t("agents.chat.open_run")}
+              <ExternalLink aria-hidden className="size-3.5" />
+            </Link>
+          </div>
+          {/* The stream dropped: reconnecting in the offline look, or live updates paused once on the poll. */}
+          {(offline || retrying) && <ReconnectingLine />}
+          {paused && !offline && !retrying && <ReconnectingLine paused />}
+          {/* The steps the run takes, as they come (F-006): the same compact list as a draft run's. */}
+          {run && <DraftRunSteps run={run} events={events} pollMs={pollMs} />}
+          {/* What the run asks of a person, answered here rather than on another page (oaf-ui#108). */}
+          <NeedsYouInCard run={run} events={events} />
+        </div>
       </div>
-      {/* What the run asks of a person, answered here rather than on another page (oaf-ui#108). */}
-      <NeedsYouInCard run={run} events={events} />
     </li>
   );
 }
@@ -424,7 +458,7 @@ export function Chat({
   const [inFlight, setInFlight] = useState<{ runId: string; question: string; threadKey: string; attempt: number; checking: boolean } | null>(null);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   /** How the last turn ended when it did not succeed: its status, and why when the run says. */
-  const [turnEnd, setTurnEnd] = useState<{ status: RunStatus; error: ApiErrorBody | null } | null>(null);
+  const [turnEnd, setTurnEnd] = useState<{ status: RunStatus; error: ApiErrorBody | null; question: string | null } | null>(null);
   /** A turn whose ending could not be confirmed after every restart of its poll. */
   const [unconfirmed, setUnconfirmed] = useState<string | null>(null);
   /** A succeeded turn whose answer had not reached the history when the wait ran out. */
@@ -465,12 +499,13 @@ export function Chat({
     setLate(null);
   };
 
-  const send = async () => {
-    if (!canAsk || busy || question.trim() === "") return;
+  /** Sends `text` (the box's words unless a turn that timed out is tried again with its own). */
+  const send = async (text: string = question) => {
+    if (!canAsk || busy || text.trim() === "") return;
     // Sending is a choice to see the reply: the view goes to the end and follows it (N4).
     follow();
     setSending(true);
-    setOutgoing(question);
+    setOutgoing(text);
     setError(null);
     setTurnEnd(null);
     setUnconfirmed(null);
@@ -478,8 +513,8 @@ export function Chat({
     turns.cancel();
     const threadKey = selection.key;
     let pending = asking.current.get(threadKey);
-    if (pending?.question !== question) {
-      pending = { question, key: newId() };
+    if (pending?.question !== text) {
+      pending = { question: text, key: newId() };
       asking.current.set(threadKey, pending);
     }
     try {
@@ -489,7 +524,7 @@ export function Chat({
         headers: { "Idempotency-Key": pending.key },
         body: topLevelRun({
           definition: { kind: "agent", id: agent.id, version },
-          input: { [RUN_INPUT_FIELD]: question },
+          input: { [RUN_INPUT_FIELD]: text },
           thread_key: threadKey,
           test: false,
         }),
@@ -497,7 +532,7 @@ export function Chat({
       if (!run) throw refused;
       // Pinned from here on: the conversation is this key's, even if it was the default selection.
       setChosen({ key: threadKey, threadId: resolved });
-      setInFlight({ runId: run.id, question, threadKey, attempt: 0, checking: false });
+      setInFlight({ runId: run.id, question: text, threadKey, attempt: 0, checking: false });
       // The run opened the thread; read the list so the new conversation can be found by its key.
       void queryClient.invalidateQueries({ queryKey: threadsKey(agent.id) });
       void queryClient.invalidateQueries({ queryKey: ["runs"] });
@@ -555,7 +590,7 @@ export function Chat({
     // The box is cleared only if it still holds what was sent: words typed while the agent worked
     // are the person's next message, not something to throw away.
     if (run.status === "succeeded") setQuestion((now) => (sent && now === sent.question ? "" : now));
-    else setTurnEnd({ status: run.status, error: failureOf(run) });
+    else setTurnEnd({ status: run.status, error: failureOf(run), question: sent?.question ?? null });
     setInFlight(null);
   };
 
@@ -565,6 +600,8 @@ export function Chat({
   const history = resolved === null ? [] : (messages.data ?? []);
   // Shown until the history holds the late answer (a reload, or any later read, brings it).
   const lateShown = late !== null && late.threadId === resolved && !holdsAnswerOf(messages.data, late.runId);
+  // The history is being read: the list of conversations, or the messages of the one on screen.
+  const loadingHistory = inFlight === null && outgoing === null && (threads.isPending || (resolved !== null && messages.isPending));
   const refusal = threads.isError ? asErrorBody(threads.error) : messages.isError ? asErrorBody(messages.error) : null;
 
   return (
@@ -596,25 +633,40 @@ export function Chat({
           </Select>
         </div>
         {threads.hasNextPage && (
-          <Button variant="ghost" size="sm" disabled={threads.isFetchingNextPage} onClick={() => void threads.fetchNextPage()}>
+          <Button variant="ghost" size="sm" busy={threads.isFetchingNextPage} busyLabel={t("ds.busy.loading")} onClick={() => void threads.fetchNextPage()}>
             {t("agents.chat.more")}
           </Button>
         )}
-        <Button variant="secondary" className="ml-auto" disabled={busy || threads.isPending} onClick={() => choose(freshChat())}>
-          <MessageSquarePlus aria-hidden />
-          {t("agents.chat.new_chat")}
-        </Button>
+        {/* Held while the agent answers, saying why (feedback states, 7a). */}
+        <div className="ml-auto">
+          <Button variant="secondary" disabled={threads.isPending} disabledReason={busy ? t("ds.disabled.busy") : undefined} onClick={() => choose(freshChat())}>
+            <MessageSquarePlus aria-hidden />
+            {t("agents.chat.new_chat")}
+          </Button>
+        </div>
       </div>
 
       {refusal && <ApiErrorMessage error={refusal} />}
       {missing && (
-        <p role="alert" data-testid="chat-missing" className="rounded-md border border-danger bg-surface px-3 py-2 text-sm text-danger">
-          {t("agents.chat.not_found")}
-        </p>
+        <Banner tone="danger" urgent data-testid="chat-missing" title={t("agents.chat.not_found")} />
       )}
 
       <div ref={conversationBox} className="rounded-lg border border-border bg-surface p-4">
-        {history.length === 0 && inFlight === null && outgoing === null ? (
+        {loadingHistory ? (
+          // The conversation is being read (feedback states, loading A): nothing for 300 ms, then the bar,
+          // the label and the shape of a few turns.
+          <Loading
+            data-testid="chat-loading"
+            thing={t("agent_feedback.chat.loading_thing")}
+            skeleton={
+              <div className="grid gap-3">
+                <Skeleton className="ml-auto h-8 w-1/2" />
+                <Skeleton className="h-3 w-5/6" />
+                <Skeleton className="h-3 w-2/3" />
+              </div>
+            }
+          />
+        ) : history.length === 0 && inFlight === null && outgoing === null ? (
           <p className="text-sm text-fg-muted">{t("agents.chat.empty")}</p>
         ) : (
           <ol aria-label={t("agents.chat.history")} className="grid gap-3">
@@ -647,35 +699,77 @@ export function Chat({
 
       {turnEnd && (
         <div data-testid="chat-turn-end" className="grid gap-1">
-          {turnEnd.error && <ApiErrorMessage error={turnEnd.error} />}
-          <p className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
-            <RunStatusBadge status={turnEnd.status} />
-            {t("agents.chat.not_added")}
-          </p>
+          {turnEnd.status === "timed_out" ? (
+            // Timed out is a warning of its own (approved 7c, 8): a limit stopped the turn, nothing broke, and
+            // the main action is Try again, which sends the same message.
+            <Banner
+              tone="warning"
+              icon={TimerOff}
+              data-testid="chat-timed-out"
+              title={<RunStatusBadge status={turnEnd.status} arrived />}
+              actions={
+                turnEnd.question !== null && canAsk ? (
+                  <Button size="sm" variant="secondary" onClick={() => void send(turnEnd.question ?? "")}>
+                    <RotateCcw aria-hidden />
+                    {t("ds.retry")}
+                  </Button>
+                ) : undefined
+              }
+            >
+              <p>{t("agent_feedback.chat.timed_out")}</p>
+            </Banner>
+          ) : (
+            <>
+              {turnEnd.error && <ApiErrorMessage error={turnEnd.error} />}
+              <p className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
+                {/* The outcome just arrived: a failure draws its X in with one ring. */}
+                <RunStatusBadge status={turnEnd.status} arrived />
+                {t("agents.chat.not_added")}
+              </p>
+            </>
+          )}
         </div>
       )}
       {lateShown && (
-        <p data-testid="chat-turns-late" className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
-          {t("agents.chat.turns_late")}
-          <Button variant="secondary" size="sm" disabled={messages.isFetching} onClick={() => void messages.refetch()}>
-            {t("agents.chat.reload")}
-          </Button>
-        </p>
+        // F-041: a warning in its tone, with Reload busy while it reads.
+        <Banner
+          tone="warning"
+          data-testid="chat-turns-late"
+          actions={
+            <Button variant="secondary" size="sm" busy={messages.isFetching} busyLabel={t("ds.busy.loading")} onClick={() => void messages.refetch()}>
+              {t("agents.chat.reload")}
+            </Button>
+          }
+        >
+          <p>{t("agents.chat.turns_late")}</p>
+        </Banner>
       )}
       {unconfirmed && (
-        <p data-testid="chat-unconfirmed" className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
-          {t("agents.chat.unconfirmed")}
-          <Link href={`/runs/${encodeURIComponent(unconfirmed)}`} className="text-accent underline-offset-4 hover:underline">
-            {t("agents.chat.open_run")}
-          </Link>
-        </p>
+        // F-041: the turn's ending could not be confirmed, a warning with the way to the run.
+        <Banner
+          tone="warning"
+          data-testid="chat-unconfirmed"
+          actions={
+            <Link href={`/runs/${encodeURIComponent(unconfirmed)}`} className="inline-flex items-center gap-1 text-sm font-medium text-accent underline-offset-4 hover:underline">
+              {t("agents.chat.open_run")}
+              <ExternalLink aria-hidden className="size-3.5" />
+            </Link>
+          }
+        >
+          <p>{t("agents.chat.unconfirmed")}</p>
+        </Banner>
       )}
       {error && <ApiErrorMessage error={error} />}
 
+      {/* Blocked (F-088): the lock in its tone, and the words say why there is no message box. */}
       {version === null ? (
-        <p className="text-sm text-fg-muted">{t("agents.chat.not_published")}</p>
+        <div>
+          <LockLine data-testid="chat-blocked" message={t("agents.chat.not_published")} />
+        </div>
       ) : readOnly ? (
-        <p className="text-sm text-fg-muted">{t("agents.chat.read_only")}</p>
+        <div>
+          <LockLine data-testid="chat-blocked" message={t("agents.chat.read_only")} />
+        </div>
       ) : (
         <Composer
           label={t("agent_page.chat.composer_label", { name: agent.name })}
