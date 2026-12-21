@@ -4,7 +4,8 @@
 /**
  * An agent's uploaded picture in the runs list and on a run's page (`src/ds/avatar`). Both already read
  * `listAgents` for the names (`readable.ts`), and `AgentSummary` carries `avatar_file_id`, so the picture
- * costs no read of the agent: one link and one read of the file for the session, shared by every row.
+ * costs no read of the agent: one size read, one link and one read of the bytes for the session, shared
+ * by every row.
  */
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test } from "vitest";
@@ -45,6 +46,7 @@ test("runs of an agent with a picture show it in every row, read once; an agent 
   expect(within(plainTitle!).getByTestId("agent-avatar-robot")).toBeInTheDocument();
   expect(within(plainTitle!).queryByTestId("agent-avatar-picture")).toBeNull();
 
+  expect(fake.requests.filter((r) => r.method === "GET" && r.path === `/v1/files/${file}`)).toHaveLength(1);
   expect(fake.requestsTo(`/v1/files/${file}/download-link`, "POST")).toHaveLength(1);
   expect(fake.requests.filter((r) => r.method === "GET" && r.path === `/v1/files/${file}/content`)).toHaveLength(1);
   // The picture's id came with the list: no agent was read by id for it.
@@ -62,5 +64,6 @@ test("a run's page shows the agent's picture on its meta line", async () => {
   expect(picture).toHaveAttribute("src", "blob:picture-1");
   expect(picture.closest('[data-testid="agent-avatar"]')).toHaveAttribute("aria-hidden", "true");
   expect(await screen.findByTestId("run-agent-link")).toHaveTextContent("Support bot");
+  expect(fake.requests.filter((r) => r.method === "GET" && r.path === `/v1/files/${file}`)).toHaveLength(1);
   expect(fake.requestsTo(`/v1/files/${file}/download-link`, "POST")).toHaveLength(1);
 }, 20_000);

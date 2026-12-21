@@ -4,7 +4,8 @@
 /**
  * The agent cards show an agent's uploaded picture (`src/ds/avatar`): `listAgents` carries each agent's
  * `avatar_file_id`, so no agent is read by id for it. The robot shows first and stays for an agent
- * without a picture; each picture is one link and one read for the session, however often it is drawn.
+ * without a picture; each picture is one size read, one link and one read of its bytes for the session,
+ * however often it is drawn.
  */
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test } from "vitest";
@@ -45,6 +46,7 @@ test("a card shows the agent's uploaded picture once loaded, the robot before an
   expect(within(card("Billing bot")).getByTestId("agent-avatar-robot")).toBeInTheDocument();
   expect(within(card("Billing bot")).queryByTestId("agent-avatar-picture")).toBeNull();
 
+  expect(fake.requests.filter((r) => r.method === "GET" && r.path === `/v1/files/${file}`)).toHaveLength(1);
   expect(fake.requestsTo(`/v1/files/${file}/download-link`, "POST")).toHaveLength(1);
   expect(fake.requests.filter((r) => r.method === "GET" && r.path === `/v1/files/${file}/content`)).toHaveLength(1);
   expect(fake.requests.filter((r) => r.method === "GET" && /^\/v1\/agents\/[^/]+$/.test(r.path))).toHaveLength(0);

@@ -71,8 +71,9 @@ test("an agent with an uploaded picture shows it in its step's tile, from the sa
     ));
     await waitFor(() => expect(screen.getAllByTestId("agent-avatar-picture")).toHaveLength(2));
     for (const picture of screen.getAllByTestId("agent-avatar-picture")) expect(picture).toHaveAttribute("src", "blob:picture-1");
-    // Two steps of the same agent: one list read, one link and one read of the picture.
+    // Two steps of the same agent: one list read; the picture's size, link and bytes read once each.
     expect(fake.requests.filter((r) => r.method === "GET" && r.path === "/v1/agents")).toHaveLength(1);
+    expect(fake.requests.filter((r) => r.method === "GET" && r.path === `/v1/files/${file}`)).toHaveLength(1);
     expect(fake.requestsTo(`/v1/files/${file}/download-link`, "POST")).toHaveLength(1);
     expect(fake.requests.filter((r) => r.method === "GET" && r.path === `/v1/files/${file}/content`)).toHaveLength(1);
   } finally {
