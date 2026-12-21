@@ -116,7 +116,7 @@ test("test_state_shown_with_icon_and_label_not_colour_alone[run]", async ({ page
   const { waiting } = await ids(page);
   await openRun(page, waiting);
   await expect(frame(page, "sign_off")).toHaveAttribute("data-state", "waiting_for_person");
-  const words: Record<string, string> = { done: "Done", skipped: "Skipped", waiting: "Waiting", waiting_for_person: "Waiting for a person" };
+  const words: Record<string, string> = { done: "Done", skipped: "Skipped", waiting: "Waiting", waiting_for_person: "Needs you" };
   for (const [node, state] of Object.entries(await frameStates(page))) {
     const badge = frame(page, node).locator(`span[data-state="${state}"]`);
     await expect(badge, node).toHaveText(words[state!]);
