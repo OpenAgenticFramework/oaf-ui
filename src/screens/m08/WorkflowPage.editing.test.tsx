@@ -219,7 +219,9 @@ test("a lock lost with changes not yet saved says they were discarded", async ()
   const add = within(await addList(user)).getByRole("button", { name: "Add Filter" });
   fake.workflows.plantLock(wf.id, "usr_2");
   await user.click(add);
-  expect(await screen.findByText(/^You no longer hold the lock on this workflow, so your unsaved changes were discarded\./)).toHaveAttribute("role", "alert");
+  // Said at once, as a warning banner (feedback states: work was lost, nothing broke).
+  const discarded = (await screen.findByText(/^You no longer hold the lock on this workflow, so your unsaved changes were discarded\./)).closest('[role="alert"]');
+  expect(discarded).toHaveAttribute("data-tone", "warning");
   await lockedBy("Bruno Díaz");
   // The read-only canvas shows what was saved, not the discarded step.
   expect(within(await asList(user, "Intake")).queryByRole("heading", { name: /filter/ })).toBeNull();

@@ -341,3 +341,52 @@ test("Back with the panel closed puts focus on the page heading, the View that o
   await waitFor(() => expect(screen.queryByTestId("version-banner")).toBeNull());
   await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
 });
+
+// ---- feedback states (approved 2026-12-20): loading A -------------------------------------------------
+
+test("while the workflow is read the page says Loading the workflow with its shape, after a moment", async () => {
+  const fake = new FakeApi();
+  const workflowId = twoVersions(fake);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  fake.on(
+    "GET",
+    `/v1/workflows/${workflowId}`,
+    async (req) => {
+      await held;
+      return fake.answerUnheld(req);
+    },
+    100,
+  );
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={workflowId} {...FAST} />);
+  const loading = await screen.findByTestId("workflow-loading", {}, SLOW);
+  expect(loading).toHaveAttribute("aria-busy", "true");
+  await waitFor(() => expect(within(loading).getByRole("status")).toHaveTextContent("Loading the workflow"));
+  expect(loading.querySelectorAll("[data-skeleton]").length).toBeGreaterThan(0);
+  release();
+  await waitFor(() => expect(screen.queryByTestId("workflow-loading")).toBeNull(), SLOW);
+});
+
+test("the versions say Loading versions with placeholder rows while they are read", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const workflowId = twoVersions(fake);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  fake.on(
+    "GET",
+    `/v1/workflows/${workflowId}/versions`,
+    async (req) => {
+      await held;
+      return fake.answerUnheld(req);
+    },
+    100,
+  );
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={workflowId} {...FAST} />);
+  await openTab(user, "Versions");
+  const loading = await screen.findByTestId("workflow-versions-loading", {}, SLOW);
+  await waitFor(() => expect(within(loading).getByRole("status")).toHaveTextContent("Loading versions"));
+  release();
+  await waitFor(() => expect(screen.queryByTestId("workflow-versions-loading")).toBeNull(), SLOW);
+  expect(await screen.findByRole("button", { name: "View version 1" }, SLOW)).toBeVisible();
+});

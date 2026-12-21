@@ -28,7 +28,7 @@
  * - **Below 600 px** the panel is the bottom sheet starting as its peek, and the steps show as a list first.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, FilePen, Pause, PencilLine, TriangleAlert, Undo2 } from "lucide-react";
+import { CheckCircle2, CircleAlert, FilePen, Pause, PencilLine, TriangleAlert, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { hasUnpublishedChanges } from "../../api/liveVersion";
@@ -44,6 +44,8 @@ import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessa
 import { useDismissToast, useToast } from "../../ds/components/toast";
 import { Page } from "../../ds/patterns/Page";
 import { Badge } from "../../ds/patterns/Badge";
+import { Banner } from "../../ds/patterns/Banner";
+import { Loading, Skeleton } from "../../ds/patterns/Loading";
 import { LockLine } from "../../ds/patterns/LockLine";
 import { RunPicker } from "../../ds/patterns/RunPicker";
 import { useT } from "../../i18n";
@@ -161,6 +163,17 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     [queryClient, workflowId],
   );
   const lock = useWorkflowEditLock(workflowId, workflow, { etag: loaded.data?.etag ?? null, store, renewMs: lockRenewMs, pollMs: lockPollMs, canEdit });
+  // Take over is off while it is on its way, so a double click takes over once (LockLine has no busy face yet).
+  const [takingOver, setTakingOver] = useState(false);
+  const takeOver = async () => {
+    if (takingOver) return;
+    setTakingOver(true);
+    try {
+      await lock.takeOver();
+    } finally {
+      setTakingOver(false);
+    }
+  };
   const names = useMemberNames(workflow !== undefined);
   const [draft, setDraft] = useState<LiveDraft | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -535,7 +548,23 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
       </Page>
     );
   }
-  if (!workflow || !kinds.data || !graph) return <p className="p-inset-lg text-fg-muted">{t("shell.loading")}</p>;
+  // Loading A: nothing for 300 ms, then the bar, "Loading the workflow" and the shape of its head and canvas.
+  if (!workflow || !kinds.data || !graph)
+    return (
+      <Page width="full">
+        <Loading
+          data-testid="workflow-loading"
+          thing={t("workflowCanvas.loading_workflow")}
+          skeleton={
+            <div className="grid gap-stack-md">
+              <Skeleton className="h-8 w-1/3" />
+              <Skeleton className="h-4 w-1/4" />
+              <Skeleton className="h-96 w-full" />
+            </div>
+          }
+        />
+      </Page>
+    );
 
   const kindList: readonly NodeKind[] = live?.kinds.length ? live.kinds : kinds.data;
   const heldByOther = lock.state.kind === "read_only" && !lock.state.free;
@@ -608,7 +637,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
       <LockLine
         data-testid="workflow-lock"
         message={t("workflowCanvas.lock_holder", { name: holderName ?? t("workflows.editor.another_member") })}
-        takeOver={actions.has(WORKFLOW_LOCK_TAKEOVER) ? { label: t("workflowCanvas.take_over"), onClick: () => void lock.takeOver() } : undefined}
+        takeOver={actions.has(WORKFLOW_LOCK_TAKEOVER) ? { label: t("workflowCanvas.take_over"), onClick: () => void takeOver(), disabled: takingOver } : undefined}
       />
     );
   }
@@ -645,15 +674,13 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
   const notices = (
     <>
       {menuError && <ApiErrorMessage error={menuError} />}
-      {discarded && (
-        <p role="alert" className="rounded-lg border border-border-strong bg-surface p-inset-md text-sm text-fg">
-          {t("workflows.editor.changes_discarded")}
-        </p>
-      )}
+      {/* Work was lost: a warning that is said at once (the lock went to somebody else; nothing broke). */}
+      {discarded && <Banner tone="warning" urgent title={t("workflows.editor.changes_discarded")} />}
       {lock.state.kind === "read_only" && lock.state.error && <ApiErrorMessage error={lock.state.error} />}
       {lock.takeOverError && <ApiErrorMessage error={lock.takeOverError} />}
       {refusal && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" data-tone="danger" className="fb-enter flex items-start gap-inline-xs text-sm text-danger">
+          <CircleAlert aria-hidden className="fb-pop mt-0.5 size-icon-sm shrink-0" />
           {refusal}
         </p>
       )}
