@@ -27,6 +27,7 @@ import type { WorkflowGraph } from "../../ds/canvas/graph";
 import { Button } from "../../ds/components/button";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
+import { LoadingLabel, Skeleton } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/workflowSettings.json";
@@ -120,6 +121,7 @@ export function WorkflowTriggers({
       </p>
       {triggers.isError && <ApiErrorMessage error={asErrorBody(triggers.error)} />}
       {error && <ApiErrorMessage error={error} />}
+      {live && triggers.isPending && <LoadingLabel thing={t("workflows.triggers.loading_thing")} />}
       {listed.length === 0 && !triggers.isPending && <p className="text-sm text-fg-muted">{t("workflows.triggers.none")}</p>}
       {listed.length > 0 && (
         <ul className="grid divide-y divide-border border-y border-border" aria-label={t("workflows.triggers.title")}>
@@ -159,6 +161,8 @@ export function WorkflowTriggers({
                 </span>
                 {!live ? (
                   <Badge>{t("workflows.triggers.turns_on")}</Badge>
+                ) : triggers.isPending ? (
+                  <Skeleton className="h-5 w-20" />
                 ) : !triggers.isSuccess ? null : row === undefined ? (
                   <Badge>{t("workflows.triggers.missing")}</Badge>
                 ) : (
@@ -168,9 +172,12 @@ export function WorkflowTriggers({
                       <Button
                         size="sm"
                         variant="secondary"
-                        disabled={busy !== null}
+                        busy={busy === row.id}
+                        busyLabel={t(row.enabled ? "workflows.triggers.stopping" : "workflows.triggers.starting")}
+                        disabledReason={busy !== null && busy !== row.id ? t("ds.disabled.busy") : undefined}
                         onClick={() => void switchTo(row.id, !row.enabled)}
-                        aria-label={t(row.enabled ? "workflows.triggers.stop" : "workflows.triggers.start", { node: item.id })}
+                        // While busy its gerund is its name; otherwise the step it starts or stops.
+                        aria-label={busy === row.id ? undefined : t(row.enabled ? "workflows.triggers.stop" : "workflows.triggers.start", { node: item.id })}
                       >
                         {row.enabled ? <Square aria-hidden /> : <Play aria-hidden />}
                         {t(row.enabled ? "workflows.triggers.stop_short" : "workflows.triggers.start_short")}

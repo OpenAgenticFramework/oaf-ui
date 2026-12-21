@@ -14,6 +14,7 @@ import { FakeApi } from "../../api/fake";
 import type { WorkflowGraph } from "../../ds/canvas/graph";
 import { renderSignedIn } from "../harness";
 import WorkflowPage from "./WorkflowPage";
+import { WorkflowSettingsPanel } from "./WorkflowSettingsPanel";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 vi.setConfig({ testTimeout: 20_000 });
@@ -256,4 +257,47 @@ test("while somebody else edits a published workflow, its settings are read-only
   expect(summary(p)).toBeDisabled();
   expect(within(p).queryByRole("button", { name: "Save settings" })).toBeNull();
   expect(within(p).getByText("Open this workflow for editing to change these.")).toBeVisible();
+});
+
+test("autosave says nothing while typing; a problem is one alert with its icon on leaving the field, and goes as soon as it is fixed", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const wf = fake.workflows.draft("Digest", ONE_STEP);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  const p = await editingPanel(user);
+  await user.type(limit(p), "0");
+  expect(within(p).queryByText("Write a whole number of seconds from 1 to 604800, or leave it empty.")).toBeNull();
+  await user.tab();
+  const message = await within(p).findByText("Write a whole number of seconds from 1 to 604800, or leave it empty.");
+  const alert = message.closest("[data-field-error]")!;
+  expect(alert).toHaveAttribute("role", "alert");
+  expect(alert.querySelector("svg")).not.toBeNull();
+  expect(within(p).getAllByRole("alert")).toHaveLength(1);
+  expect(limit(p)).toHaveAttribute("aria-invalid", "true");
+  await user.clear(limit(p));
+  await user.type(limit(p), "60");
+  await waitFor(() => expect(within(p).queryByText("Write a whole number of seconds from 1 to 604800, or leave it empty.")).toBeNull());
+});
+
+test("with Save: nothing changed says why it waits; two problems on Save show the summary, focused, and nothing is sent", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const wf = fake.workflows.draft("Digest", ONE_STEP);
+  const workflow = { id: wf.id, settings: fake.workflows.row(wf.id)!.settings } as Parameters<typeof WorkflowSettingsPanel>[0]["workflow"];
+  const sync = { flush: async () => 1, refresh: async () => undefined };
+  await renderSignedIn(fake, () => <WorkflowSettingsPanel workflow={workflow} editable sync={sync} />);
+  const p = await screen.findByTestId("workflow-settings");
+  const save = within(p).getByRole("button", { name: "Save settings" });
+  expect(save).toHaveAttribute("aria-disabled", "true");
+  expect(save).toHaveAccessibleDescription("Nothing has changed yet.");
+  await user.type(limit(p), "0");
+  await user.click(vars(p));
+  await user.paste("[1, 2]");
+  expect(within(p).queryAllByRole("alert")).toHaveLength(0);
+  await user.click(within(p).getByRole("button", { name: "Save settings" }));
+  const box = await within(p).findByTestId("error-summary");
+  await waitFor(() => expect(box).toHaveFocus());
+  expect(within(box).getAllByRole("link")).toHaveLength(2);
+  expect(within(p).getAllByRole("alert")).toHaveLength(1);
+  expect(fake.requestsTo(`/v1/workflows/${wf.id}`, "PATCH")).toEqual([]);
 });

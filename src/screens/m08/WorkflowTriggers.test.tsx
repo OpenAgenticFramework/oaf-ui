@@ -169,25 +169,29 @@ test("Edit's root says how many triggers are on, and Paused when none is", async
   const user = userEvent.setup();
   const fake = new FakeApi();
   const wf = published(fake);
-  const triggersRow = async () => {
-    await user.click(await screen.findByRole("tab", { name: "Edit" }, { timeout: 5_000 }));
-    return within(await screen.findByTestId("edit-root")).getByRole("button", { name: /^Triggers/ });
-  };
+  // Under load the page, its draft and the triggers' read each take a while: open Edit once per render, then
+  // read the row again on each try (a fresh query, so a re-rendered row is never a stale node) with room to
+  // wait. The words checked are the same; only the waiting is wider.
+  const SETTLE = { timeout: 15_000 };
+  const openEdit = async () => user.click(await screen.findByRole("tab", { name: "Edit" }, SETTLE));
+  const triggersRow = () => within(screen.getByTestId("edit-root")).getByRole("button", { name: /^Triggers/ });
   const first = await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
-  await waitFor(async () => expect(await triggersRow()).toHaveTextContent("2 triggers · all on"));
+  await openEdit();
+  await waitFor(() => expect(triggersRow()).toHaveTextContent("2 triggers · all on"), SETTLE);
   first.unmount();
 
   fake.triggers.find((tr) => tr.spec_view.source_node_id === "feed_a")!.enabled = false;
   const second = await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
-  await waitFor(async () => expect(await triggersRow()).toHaveTextContent("2 triggers · 1 of 2 on"));
+  await openEdit();
+  await waitFor(() => expect(triggersRow()).toHaveTextContent("2 triggers · 1 of 2 on"), SETTLE);
   second.unmount();
 
   for (const tr of fake.triggers) tr.enabled = false;
   await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
-  const row = await triggersRow();
-  await waitFor(() => expect(within(row).getByText("Paused")).toBeVisible());
-  expect(row).toHaveTextContent(/^Triggers2 triggers/);
-});
+  await openEdit();
+  await waitFor(() => expect(within(triggersRow()).getByText("Paused")).toBeVisible(), SETTLE);
+  expect(triggersRow()).toHaveTextContent(/^Triggers2 triggers/);
+}, 60_000);
 
 test("a trigger step that is off is flagged on the canvas: Stopped alone, Paused when every trigger is", async () => {
   const fake = new FakeApi();
@@ -243,4 +247,29 @@ test("a trigger a person stopped still runs the published version once from the 
   await user.click(within(form).getByRole("button", { name: "Run" }));
   await screen.findByTestId("live-run");
   expect(fake.triggerTests.map((tt) => tt.triggerId)).toEqual([trigger.id]);
+});
+
+test("while a trigger is stopped, its button is busy with Stopping and the other one says it waits", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const wf = published(fake);
+  const a = fake.triggers.find((tr) => tr.spec_view.source_node_id === "feed_a")!;
+  let release!: () => void;
+  const gate = new Promise<void>((go) => (release = go));
+  fake.on("POST", `/v1/triggers/${a.id}/disable`, async (req) => {
+    await gate;
+    return fake.answerUnheld(req);
+  });
+  const section = await triggersAlone(fake, wf);
+  const rowA = await within(section).findByTestId("workflow-trigger-feed_a", {}, { timeout: 5_000 });
+  const rowB = within(section).getByTestId("workflow-trigger-feed_b");
+  await user.click(await within(rowA).findByRole("button", { name: "Stop trigger feed_a" }, { timeout: 5_000 }));
+  const busy = await within(rowA).findByRole("button", { name: /Stopping/ });
+  expect(busy).toHaveAttribute("aria-busy", "true");
+  const other = within(rowB).getByRole("button", { name: "Stop trigger feed_b" });
+  expect(other).toHaveAttribute("aria-disabled", "true");
+  expect(other).toHaveAccessibleDescription("Wait until the current action finishes.");
+  release();
+  await waitFor(() => expect(within(rowA).getByText("Stopped")).toBeVisible());
+  expect(within(rowB).getByRole("button", { name: "Stop trigger feed_b" })).not.toHaveAttribute("aria-disabled");
 });

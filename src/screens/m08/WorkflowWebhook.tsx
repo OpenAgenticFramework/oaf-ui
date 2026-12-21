@@ -22,13 +22,15 @@
  * (`focusOnMount`, which brings this part into view with the focus on its heading) instead of repeating it.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, KeyRound, Webhook } from "lucide-react";
+import { CircleCheck, Copy, KeyRound, TriangleAlert, Webhook } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { walkPages } from "../../api/paging";
 import { useApi, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
+import { LoadingLabel, Skeleton } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { SecretOnce, useCopy, useLatestRequest } from "../../ds/patterns/SecretOnce";
 import type { components } from "../../api/schema";
@@ -125,7 +127,10 @@ export function WorkflowWebhook({ workflowId, nodeId, focusOnMount }: { workflow
       </h2>
       {triggers.isError && <ApiErrorMessage error={asErrorBody(triggers.error)} />}
       {triggers.isPending ? (
-        <p className="text-sm text-fg-muted">{t("shell.loading")}</p>
+        <div aria-busy="true" className="grid gap-2" data-testid="webhook-loading">
+          <LoadingLabel />
+          <Skeleton className="h-7 w-full" />
+        </div>
       ) : !hook ? (
         <p className="text-sm text-fg-muted">{t("workflows.webhook.none")}</p>
       ) : (
@@ -135,16 +140,17 @@ export function WorkflowWebhook({ workflowId, nodeId, focusOnMount }: { workflow
               {url}
             </code>
             <Button size="sm" variant="secondary" onClick={() => void copyUrl(url)} disabled={url === ""}>
-              <Copy aria-hidden />
+              {copiedUrl ? <DrawIcon icon={CircleCheck} className="text-success" /> : <Copy aria-hidden />}
               {copiedUrl ? t("agents.entry.copied") : t("agents.entry.copy_url")}
             </Button>
           </div>
-          <p role="status" className="text-sm text-fg" data-testid="webhook-credential">
+          <p role="status" className="flex items-start gap-inline-xs text-sm text-fg" data-testid="webhook-credential" data-tone={ready ? "success" : "warning"}>
+            {ready ? <CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-success" /> : <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />}
             {t(`workflows.webhook.${mode}_${ready ? "set" : "missing"}`)}
           </p>
           {secret !== null && <SecretOnce secret={secret} onClose={() => setSecret(null)} />}
           {permissions.edit && (
-            <Button size="sm" variant={ready ? "secondary" : "primary"} className="w-fit" disabled={rotating.pending} onClick={() => void rotate()}>
+            <Button size="sm" variant={ready ? "secondary" : "primary"} className="w-fit" busy={rotating.pending} busyLabel={t(ready ? "ds.busy.updating" : "ds.busy.creating")} onClick={() => void rotate()}>
               <KeyRound aria-hidden />
               {t(`workflows.webhook.${mode}_${ready ? "replace" : "create"}`)}
             </Button>
@@ -157,7 +163,7 @@ export function WorkflowWebhook({ workflowId, nodeId, focusOnMount }: { workflow
               {curlExample(url, mode, secret, t(`workflows.webhook.placeholder_${mode}`))}
             </pre>
             <Button size="sm" variant="secondary" className="w-fit" onClick={() => void copyCurl(curlExample(url, mode, secret, t(`workflows.webhook.placeholder_${mode}`)))}>
-              <Copy aria-hidden />
+              {copiedCurl ? <DrawIcon icon={CircleCheck} className="text-success" /> : <Copy aria-hidden />}
               {copiedCurl ? t("agents.entry.copied") : t("workflows.webhook.copy_example")}
             </Button>
           </div>

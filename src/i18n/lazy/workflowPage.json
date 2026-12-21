@@ -9,7 +9,8 @@
         "test": "Test",
         "real": "Run",
         "empty_title": "No runs yet",
-        "empty_body": "A run starts when its trigger fires, or from the Run tab, on the published version or the draft."
+        "empty_body": "A run starts when its trigger fires, or from the Run tab, on the published version or the draft.",
+        "loading_thing": "runs"
       },
       "empty": {
         "title": "Add a trigger",
@@ -27,7 +28,9 @@
         "from_run_none": "Type the input",
         "from_run_option": "{when} · {status}",
         "from_run_not_started": "Not started · {status}",
-        "from_run_no_input": "That run kept no input. Type it below."
+        "from_run_no_input": "That run kept no input. Type it below.",
+        "loading_thing": "tests",
+        "publish_needs_results": "Publishing waits until the test results have been read."
       }
     }
   },
@@ -41,7 +44,8 @@
         "test": "Prueba",
         "real": "Ejecución",
         "empty_title": "Aún no hay ejecuciones",
-        "empty_body": "Una ejecución empieza cuando se activa su disparador, o desde la pestaña Ejecutar, con la versión publicada o el borrador."
+        "empty_body": "Una ejecución empieza cuando se activa su disparador, o desde la pestaña Ejecutar, con la versión publicada o el borrador.",
+        "loading_thing": "ejecuciones"
       },
       "empty": {
         "title": "Añade un disparador",
@@ -59,7 +63,9 @@
         "from_run_none": "Escribir la entrada",
         "from_run_option": "{when} · {status}",
         "from_run_not_started": "Sin empezar · {status}",
-        "from_run_no_input": "Esa ejecución no guardó su entrada. Escríbela abajo."
+        "from_run_no_input": "Esa ejecución no guardó su entrada. Escríbela abajo.",
+        "loading_thing": "pruebas",
+        "publish_needs_results": "Para publicar hay que esperar a que se lean los resultados de las pruebas."
       }
     }
   }

@@ -15,6 +15,11 @@
  *   yet, so the run page passes `null` and no note is shown until it does.
  * - **The limit that ended the run is named** (`limit_hit`, or the last `run.limit.reached`).
  * - A failed run's last step says "stopped here"; why is the banner's to say, once (section 4.6).
+ * - **New steps arrive and are said** (feedback states, working A): a step that appears while the page is
+ *   open enters once (`fb-enter`) and a polite status says it ("Now: Thinking"); the steps there when
+ *   the page opened are not news and say nothing. The step being worked on has the moving dots after
+ *   its gerund, a wait on a person is the solid "Needs you" pill, and a limit that ended the run is a
+ *   warning (amber, its icon tilts once), not a failure.
  * - **Drawn with the design system's `ActivityList`** (oaf-ui#129, mockup `oaf-activity`): a state icon,
  *   the step, how long it took. A step that folds calls is a `<details>` inside its label, so the list
  *   keeps one line per step and the calls open under it.
@@ -26,6 +31,9 @@ import { useTranslation } from "react-i18next";
 import { useApi } from "../../api/react";
 import type { Run, RunEvent } from "../../api/runs";
 import { ActivityList, type ActivityItem, type ActivityState } from "../../ds/patterns/ActivityList";
+import { StatusBadge } from "../../ds/patterns/StatusBadge";
+import { ThinkingDots } from "../../ds/patterns/ThinkingDots";
+import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { useTools } from "../m06/catalogue";
@@ -34,7 +42,7 @@ import { ChildRunRow } from "./ChildRunRow";
 import { LlmCallRow } from "./LlmCallRow";
 import { milestoneDuration, milestonesOf, shortDuration, type Milestone } from "./runSteps";
 import { ToolCallRow } from "./ToolCallRow";
-import { limitOf, missingTrace, type Approval, type TraceStep } from "./trace";
+import { limitOf, missingTrace, useFreshIds, type Approval, type TraceStep } from "./trace";
 
 /** The limits M06 and M09 name (`max_steps`, `max_run_time`, `max_spend`, `parent_limit`). */
 const LIMITS = new Set(["max_steps", "max_run_time", "max_spend", "parent_limit"]);
@@ -72,6 +80,9 @@ export function AgentTrace({
   const missing = missingTrace(optionalEvents);
   const limit = limitOf(run, events);
   const toolName = (toolId: string) => tools.data?.find((tool) => tool.tool_id === toolId)?.name;
+  const fresh = useFreshIds(milestones.map((m) => m.id));
+  const latest = milestones.at(-1);
+  const newest = latest && fresh.has(latest.id) ? latest : undefined;
 
   return (
     <section aria-labelledby={`${id}-steps`} className="grid gap-2" data-testid="run-steps">
@@ -79,8 +90,8 @@ export function AgentTrace({
         {t("runs.trace.title")}
       </h2>
       {limit !== null && (
-        <p role="status" className="flex items-center gap-2 text-sm" data-testid="trace-limit">
-          <TimerOff aria-hidden className="size-4" />
+        <p role="status" className="flex items-center gap-2 text-sm" data-testid="trace-limit" data-tone="warning">
+          <TimerOff aria-hidden className="fb-tilt-once size-4 shrink-0 text-warning" />
           {t("runs.trace.limit_ended", { limit: LIMITS.has(limit) ? t(`runs.trace.limit.${limit}`) : limit })}
         </p>
       )}
@@ -103,12 +114,21 @@ export function AgentTrace({
             (step): ActivityItem => ({
               id: step.id,
               state: activityState(step, conversationIdle),
-              label: <MilestoneRow step={step} pollMs={pollMs} toolName={toolName} conversationIdle={conversationIdle} />,
+              label: <MilestoneRow step={step} pollMs={pollMs} toolName={toolName} conversationIdle={conversationIdle} fresh={fresh.has(step.id)} />,
               time: duration(step, i18n.language),
             }),
           )}
         />
       )}
+      {/* One polite line for the step that just arrived; mounted with the list, so it is heard when it fills. */}
+      <p role="status" className="sr-only" data-testid="trace-announce">
+        {newest && (
+          <span key={newest.id}>
+            {t(newest.state === "done" ? "ds.activity.done" : newest.state === "failed" ? "ds.activity.failed" : "ds.activity.current")}:{" "}
+            <MilestoneLabel step={newest} toolName={toolName} conversationIdle={conversationIdle} />
+          </span>
+        )}
+      </p>
     </section>
   );
 }
@@ -133,7 +153,17 @@ function MilestoneLabel({ step, toolName, conversationIdle }: { step: Milestone;
     if (step.count > 1) parts.push(<span key="times">{t("run_page.steps.times", { count: step.count })}</span>);
     if (step.failures > 0) parts.push(<span key="failed">{t("run_page.steps.failed", { count: step.failures })}</span>);
   } else {
-    parts.push(<span key="what">{step.kind === "waiting" && conversationIdle ? t("runs.conversation.badge") : t(`run_page.steps.${step.kind}`)}</span>);
+    const working = step.state === "current" && (step.kind === "thinking" || step.kind === "preparing");
+    parts.push(
+      step.kind === "waiting" && !conversationIdle && step.state === "current" ? (
+        <StatusBadge key="what" state="waiting_for_person" label={t("ds.needs_you")} />
+      ) : (
+        <span key="what">
+          {step.kind === "waiting" && conversationIdle ? t("runs.conversation.badge") : t(`run_page.steps.${step.kind}`)}
+          {working && <ThinkingDots />}
+        </span>
+      ),
+    );
   }
   if (step.state === "failed" && step.kind !== "cancelled") parts.push(<span key="stopped">{t("run_page.steps.stopped_here")}</span>);
   return (
@@ -159,14 +189,27 @@ function duration(step: Milestone, language: string): string | undefined {
  * the step's words (carrying the test hooks `run-step`, `data-kind`, `data-state`), its model and tool
  * calls folded under them, and a child run or an approval as they are, with their links.
  */
-function MilestoneRow({ step, pollMs, toolName, conversationIdle }: { step: Milestone; pollMs: number; toolName: (toolId: string) => string | undefined; conversationIdle: boolean }) {
+function MilestoneRow({
+  step,
+  pollMs,
+  toolName,
+  conversationIdle,
+  fresh = false,
+}: {
+  step: Milestone;
+  pollMs: number;
+  toolName: (toolId: string) => string | undefined;
+  conversationIdle: boolean;
+  /** It appeared while the page was open: it enters once. */
+  fresh?: boolean;
+}) {
   const words = <MilestoneLabel step={step} toolName={toolName} conversationIdle={conversationIdle} />;
   // Model and tool calls fold under their step; a child run and an approval are short and carry a link,
   // so they show under it as they are.
   const folded = step.steps.filter((s) => s.kind === "llm" || s.kind === "tool");
   const inline = step.steps.filter((s) => s.kind !== "llm" && s.kind !== "tool");
   return (
-    <div data-testid="run-step" data-kind={step.kind} data-state={step.state} className="grid min-w-0 gap-stack-xs wrap-anywhere">
+    <div data-testid="run-step" data-kind={step.kind} data-state={step.state} data-fresh={fresh || undefined} className={cn("grid min-w-0 gap-stack-xs wrap-anywhere", fresh && "fb-enter")}>
       {folded.length > 0 ? (
         <details className="group/step grid gap-stack-xs">
           {/* As tall as a target (24 px) without moving the line off its icon: padding the margin takes back. */}
@@ -201,8 +244,8 @@ function StepDetail({ step, pollMs, toolName }: { step: TraceStep; pollMs: numbe
   if (step.kind === "child") return <ChildRunRow child={step} pollMs={pollMs} />;
   if (step.kind === "approval") return <ApprovalRow approval={step} />;
   return (
-    <p className="flex items-center gap-2 text-sm text-fg-muted" data-testid="trace-untrusted">
-      <ShieldAlert aria-hidden className="size-4" />
+    <p className="flex items-center gap-2 text-sm text-fg" data-testid="trace-untrusted" data-tone="warning">
+      <ShieldAlert aria-hidden className="size-4 shrink-0 text-warning" />
       {step.source !== null && SOURCES.has(step.source) ? t(`runs.trace.untrusted_from.${step.source}`) : t("runs.trace.untrusted_read")}
     </p>
   );
@@ -223,8 +266,14 @@ function ApprovalRow({ approval }: { approval: Approval }) {
   });
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="trace-approval">
-      <Hand aria-hidden className="size-4" />
-      <span className="font-medium">{approval.status === "open" ? t("runs.trace.approval_waiting") : t(`runs.trace.approval_${approval.status}`)}</span>
+      {approval.status === "open" ? (
+        <StatusBadge state="waiting_for_person" label={t("ds.needs_you")} />
+      ) : (
+        <>
+          <Hand aria-hidden className="size-4" />
+          <span className="font-medium">{t(`runs.trace.approval_${approval.status}`)}</span>
+        </>
+      )}
       {action.data && <span>{subjectOf(action.data)}</span>}
       <Link href={`/runs/pending/${encodeURIComponent(approval.pendingActionId)}`} className="text-accent underline-offset-4 hover:underline">
         {approval.status === "open" ? t("runs.trace.approval_open") : t("runs.trace.approval_view")}

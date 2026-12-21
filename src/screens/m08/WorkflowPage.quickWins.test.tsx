@@ -163,3 +163,67 @@ test("on a phone the versions are stacked rows, not a table", async () => {
   expect(row).toHaveTextContent("Version 1");
   expect(within(row).getByText("Live")).toBeVisible();
 });
+
+test("the Runs tab shows the loading bar, label and row skeletons while its first page is read, and the empty tile after", async () => {
+  const fake = new FakeApi();
+  const wf = fake.workflows.draft("Fresh", LEAD_ROUTING);
+  let answer: () => void = () => {};
+  const gate = new Promise<void>((resolve) => (answer = resolve));
+  fake.on("GET", "/v1/runs", async (req) => {
+    await gate;
+    return fake.answerUnheld(req);
+  });
+  await renderSignedIn(fake, () => <WorkflowRunsTab workflow={wf} />);
+  const loading = await screen.findByTestId("workflow-runs-loading");
+  expect(loading).toHaveAttribute("aria-busy", "true");
+  await waitFor(() => expect(within(loading).getByRole("status")).toHaveTextContent("Loading runs"));
+  answer();
+  const empty = await screen.findByTestId("workflow-runs-empty");
+  expect(empty.querySelector("[data-feedback-tile]")).not.toBeNull();
+  expect(screen.queryByTestId("workflow-runs-loading")).toBeNull();
+});
+
+test("Add a test with two problems shows the summary, focused, with a link to each field; fixing one on leaving it clears its message", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const { workflow } = leads(fake);
+  await renderSignedIn(fake, () => <TestsPanel workflow={workflow} graph={LEAD_ROUTING} canRun canWrite canPublish={false} />);
+  await user.click(await screen.findByRole("button", { name: "Add a test" }));
+  const form = await screen.findByRole("region", { name: "Add a test" });
+  const input = within(form).getByLabelText("Input");
+  await user.clear(input);
+  await user.type(input, "not json");
+  // Nothing is said while typing.
+  expect(within(form).queryByText("The input must be a JSON object.")).toBeNull();
+  await user.click(within(form).getByRole("button", { name: "Save test" }));
+  const summary = await within(form).findByTestId("error-summary");
+  expect(summary).toHaveAttribute("role", "alert");
+  await waitFor(() => expect(summary).toHaveFocus());
+  expect(within(summary).getByRole("link", { name: "Give the test a name." })).toBeVisible();
+  expect(within(summary).getByRole("link", { name: "The input must be a JSON object." })).toBeVisible();
+  // While the summary speaks, the field messages are not alerts too (one alert per failure).
+  expect(within(form).getAllByRole("alert")).toHaveLength(1);
+  const name = within(form).getByLabelText("Name");
+  expect(name).toHaveAttribute("aria-invalid", "true");
+  await user.click(name);
+  await user.type(name, "Urgent lead");
+  await user.tab();
+  await waitFor(() => expect(name).not.toHaveAttribute("aria-invalid"));
+  expect(fake.requestsTo(`/v1/workflows/${workflow.id}/tests`, "POST")).toHaveLength(0);
+});
+
+test("a test result wears the run states' look: Passed in the done look, Failed in the failed look with an icon per reason", async () => {
+  const fake = new FakeApi();
+  const { workflow, ids } = leads(fake);
+  const ok = fake.workflowSamples.plantTest(ids.leads, { name: "Urgent", input: {}, node_id: null, assertions: [] } as never);
+  const bad = fake.workflowSamples.plantTest(ids.leads, { name: "Calm", input: {}, node_id: null, assertions: [] } as never);
+  fake.workflowSamples.plantResult(ok.id, true);
+  fake.workflowSamples.plantResult(bad.id, false);
+  await renderSignedIn(fake, () => <TestsPanel workflow={workflow} graph={LEAD_ROUTING} canRun canWrite canPublish={false} />);
+  const rowOf = async (name: string) => (await screen.findByText(name, {}, { timeout: 5_000 })).closest("[data-testid=workflow-test]") as HTMLElement;
+  const passed = within(await rowOf("Urgent")).getByTestId("workflow-test-result");
+  const failed = within(await rowOf("Calm")).getByTestId("workflow-test-result");
+  await waitFor(() => expect(passed.querySelector("[data-state]")).toHaveAttribute("data-state", "done"));
+  expect(failed.querySelector("[data-state]")).toHaveAttribute("data-state", "failed");
+  for (const reasons of screen.queryAllByRole("list", { name: /^Why .* failed$/ })) for (const item of within(reasons).getAllByRole("listitem")) expect(item.querySelector("svg")).toHaveClass("text-danger");
+});

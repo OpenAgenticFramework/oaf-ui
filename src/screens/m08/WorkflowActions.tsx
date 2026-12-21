@@ -64,8 +64,11 @@ function ActionDialog(props: Controlled & {
   title: string;
   description: string;
   confirm: string;
+  /** The confirm button's gerund while the call is out ("Deleting"). */
+  busyLabel: string;
   danger?: boolean;
-  disabled?: boolean;
+  /** Why confirm cannot be pressed yet; it stays focusable with the reason beside it. */
+  disabledReason?: string;
   onConfirm(): Promise<ApiErrorBody | null>;
   onOpen?(): void;
   children?: ReactNode;
@@ -102,12 +105,14 @@ function ActionDialog(props: Controlled & {
               </ul>
             )}
             <DialogFooter>
-              <Button variant="secondary" onClick={() => setOpen(false)} disabled={busy}>
+              <Button variant="secondary" onClick={() => setOpen(false)} disabledReason={busy ? t("ds.disabled.busy") : undefined}>
                 {t("ds.cancel")}
               </Button>
               <Button
                 variant={props.danger ? "danger" : "primary"}
-                disabled={busy || props.disabled}
+                busy={busy}
+                busyLabel={props.busyLabel}
+                disabledReason={props.disabledReason}
                 onClick={async () => {
                   setBusy(true);
                   setError(null);
@@ -145,6 +150,7 @@ export function StopWorkflow({ workflow, onStopped, ...controlled }: { workflow:
       title={t("workflows.actions.stop_title", { name: workflow.name })}
       description={t("workflows.actions.stop_body")}
       confirm={t("workflows.actions.stop")}
+      busyLabel={t("workflows.actions.stopping")}
       onConfirm={async () => {
         const { data, error } = await client.POST("/v1/workflows/{workflow_id}/stop", {
           params: { path: { workflow_id: workflow.id } },
@@ -182,7 +188,8 @@ export function CopyWorkflow({ workflow, ...controlled }: { workflow: Workflow }
       title={t("workflows.actions.copy_title")}
       description={t("workflows.actions.copy_body")}
       confirm={t("workflows.actions.copy")}
-      disabled={name.trim() === ""}
+      busyLabel={t("ds.busy.creating")}
+      disabledReason={name.trim() === "" ? t("workflows.actions.copy_needs_name") : undefined}
       onConfirm={async () => {
         const { data, error } = await client.POST("/v1/workflows/{workflow_id}/copy", {
           params: { path: { workflow_id: workflow.id } },
@@ -216,6 +223,7 @@ export function DeleteWorkflow({ workflow, ...controlled }: { workflow: Workflow
       title={t("workflows.actions.delete_title", { name: workflow.name })}
       description={t("workflows.actions.delete_body")}
       confirm={t("workflows.actions.delete")}
+      busyLabel={t("ds.busy.deleting")}
       onConfirm={async () => {
         const { response, error } = await client.DELETE("/v1/workflows/{workflow_id}", { params: { path: { workflow_id: workflow.id } } });
         if (response.status !== 204) return asErrorBody(error);

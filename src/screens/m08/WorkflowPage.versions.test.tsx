@@ -58,6 +58,7 @@ test("View opens version 1 read-only in the page: its steps as they were, its nu
   expect(banner).toHaveAttribute("data-version", "1");
   expect(banner).toHaveAttribute("data-older", "true");
   expect(within(banner).getByTestId("version-badge")).toHaveTextContent("Older version");
+  expect(within(banner).getByTestId("version-badge")).toHaveAttribute("data-tone", "neutral");
   expect(within(banner).getByTestId("version-number")).toHaveTextContent("Version 1");
   await waitFor(() => expect(within(banner).getByTestId("version-published")).toHaveTextContent(/^Published .+ by .+/), SLOW);
   expect(within(banner).getByTestId("version-read-only")).toHaveTextContent("Read-only");
@@ -99,6 +100,8 @@ test("its settings are those it was published with, read-only; version 2 shows i
   // Version 2 is the live one: not "older".
   expect(screen.getByTestId("version-banner")).toHaveAttribute("data-older", "false");
   expect(screen.getByTestId("version-badge")).toHaveTextContent("Live version");
+  // The live one in the success tone with its own icon; an older one stays neutral.
+  expect(screen.getByTestId("version-badge")).toHaveAttribute("data-tone", "ok");
   await waitFor(() => expect(within(screen.getByTestId("workflow-settings")).getByRole("textbox", { name: "Hosts it may fetch from" })).toHaveValue("hooks.example.com"), SLOW);
 });
 

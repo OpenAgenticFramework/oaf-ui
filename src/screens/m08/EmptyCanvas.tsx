@@ -10,10 +10,11 @@
  * Drawn over the canvas box by the page, not by the canvas (`ds/canvas` stays the same everywhere);
  * the overlay lets clicks through except on its card, so the canvas's own controls keep working.
  */
-import { Plus } from "lucide-react";
+import { Plus, Workflow } from "lucide-react";
 import { useId } from "react";
 import { Button } from "../../ds/components/button";
 import { cn } from "../../ds/cn";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { EMPTY_BOX } from "../../ds/patterns/EmptyState";
 import { addableKinds, type NodeKind } from "../../ds/canvas/nodeKinds";
 import { NodeKindIcon } from "../../ds/canvas/nodeIcon";
@@ -38,6 +39,10 @@ export function EmptyCanvas({ kinds, onAdd }: { kinds: readonly NodeKind[]; onAd
         aria-labelledby={`${id}-title`}
         className={cn(EMPTY_BOX, "pointer-events-auto w-auto max-w-md shadow-sm")}
       >
+        {/* The empty tone's tile, its picture drawn once (feedback states, empty A), as EmptyState's. */}
+        <span aria-hidden className="oaf-feedback-tile" data-feedback-tile>
+          <DrawIcon icon={Workflow} illustrate />
+        </span>
         <h2 id={`${id}-title`} className="text-title font-semibold text-fg">
           {t("workflowPage.empty.title")}
         </h2>

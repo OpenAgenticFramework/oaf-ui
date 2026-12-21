@@ -14,7 +14,7 @@
  *   reason at the top; the head's second row says who holds it and offers Take over.
  */
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ChevronRight, CircleAlert, Lock, Pause } from "lucide-react";
+import { ArrowLeft, ChevronRight, CircleAlert, LoaderCircle, Lock, Pause } from "lucide-react";
 import { useId, type ReactNode } from "react";
 import { walkPages } from "../../api/paging";
 import { useApi, useMyActions } from "../../api/react";
@@ -131,13 +131,14 @@ export function EditTab(props: EditTabProps) {
       {props.notices}
       {props.heldBy && (
         <p role="status" className="flex items-start gap-2 text-sm text-fg-muted" data-testid="edit-locked">
-          <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
+          <Lock aria-hidden className="mt-0.5 size-4 shrink-0 text-blocked" />
           <span>{t("workflowCanvas.edit.locked_by", { name: props.heldBy })}</span>
         </p>
       )}
       {!canEdit && <p className="text-sm text-fg-muted">{t("workflowCanvas.edit.view_only")}</p>}
       {props.opening && (
-        <p role="status" className="text-sm text-fg-muted">
+        <p role="status" className="inline-flex items-center gap-inline-xs text-sm text-fg" data-testid="edit-opening">
+          <LoaderCircle aria-hidden className="fb-spin size-4 shrink-0 text-activity" />
           {t("workflowCanvas.edit.opening")}
         </p>
       )}

@@ -109,10 +109,16 @@ test("Publish stays off until results load; a failed read is shown with Try agai
   const workflow = { ...fake.workflows.row(ids.leads)!, lock: null, problems: [] } as unknown as Workflow;
   await renderSignedIn(fake, () => <TestsPanel workflow={workflow} graph={LEAD_ROUTING} canRun canWrite canPublish />);
   const retry = await screen.findByRole("button", { name: "Try again" });
-  expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+  // Off with its reason beside it (approved 7a): focusable, `aria-disabled`, and a press sends nothing.
+  const publish = screen.getByRole("button", { name: "Publish" });
+  expect(publish).toHaveAttribute("aria-disabled", "true");
+  expect(publish).toHaveAccessibleDescription("Publishing waits until the test results have been read.");
+  await user.click(publish);
+  expect(fake.requestsTo(`/v1/workflows/${ids.leads}/publish`)).toHaveLength(0);
   expect(screen.getAllByRole("alert").length).toBeGreaterThan(0);
   await user.click(retry);
-  await waitFor(() => expect(screen.getByRole("button", { name: "Publish" })).toBeEnabled());
+  await waitFor(() => expect(screen.getByRole("button", { name: "Publish" })).not.toHaveAttribute("aria-disabled"));
+  expect(screen.getByRole("button", { name: "Publish" })).toBeEnabled();
   expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 });
 

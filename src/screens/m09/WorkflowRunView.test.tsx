@@ -1,14 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { I18nextProvider } from "react-i18next";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { e1Script, plantE1Run } from "../../api/fake.workflowRuns";
+import { createI18n } from "../../i18n";
+import words from "../../i18n/lazy/runPage.json";
 import { renderSignedIn } from "../harness";
 import RunPage from "./RunPage";
 import { openRunDetails } from "./runPage.testing";
+import { RunProgress } from "./WorkflowRunView";
 
 const POLL = 5;
 /** Under a loaded runner the canvas takes a while to draw: every wait gets the same wider budget. */
@@ -375,4 +379,32 @@ test("a step the model provider failed reads the catalogue's words, with its cod
   expect(banner).not.toHaveTextContent("sk-live-999");
   // A box's reason that is not a code is not shown as it came on the timeline either.
   expect(screen.getByTestId("workflow-timeline")).not.toHaveTextContent("sk-live-999");
+});
+
+type NodeState = "waiting" | "running" | "done" | "failed" | "skipped" | "waiting_for_person";
+
+function progressOf(i18n: ReturnType<typeof createI18n>, states: Record<string, NodeState>, over: boolean) {
+  return (
+    <I18nextProvider i18n={i18n}>
+      <RunProgress states={states} over={over} />
+    </I18nextProvider>
+  );
+}
+
+test("a moving workflow run shows Step n of m from the steps that settled, and says the end once", async () => {
+  const i18n = createI18n("en");
+  i18n.addResourceBundle("en", "translation", words.en, true, false);
+  const { rerender } = render(progressOf(i18n, { a: "done", b: "running", c: "waiting", d: "waiting" }, false));
+  const bar = screen.getByRole("progressbar", { name: "How far the run has got" });
+  expect(bar).toHaveAttribute("aria-valuenow", "25");
+  expect(bar).toHaveAttribute("aria-valuetext", "Step 2 of 4 · 25 %");
+  rerender(progressOf(i18n, { a: "done", b: "done", c: "skipped", d: "done" }, true));
+  expect(bar).toHaveAttribute("aria-valuenow", "100");
+  await act(async () => new Promise((r) => setTimeout(r, 10)));
+  expect(screen.getByRole("status")).toHaveTextContent("The run has ended");
+});
+
+test("a workflow run that was already over when the page opened shows no progress bar", () => {
+  render(progressOf(createI18n("en"), { a: "done", b: "failed" }, true));
+  expect(screen.queryByRole("progressbar")).toBeNull();
 });
