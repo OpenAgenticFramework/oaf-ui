@@ -79,6 +79,7 @@ import { StructuredValue } from "../../ds/patterns/StructuredValue";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { NeedsYouInCard, RunActivity, RunStarting } from "../m09/LiveRun";
+import { useWaitOn } from "../m09/conversationRun";
 import { ICON_OF, RunStatusBadge, failureOf } from "../m09/runStatus";
 import type { Agent } from "./agents";
 import type { RunTraceStore } from "./runTrace";
@@ -162,10 +163,13 @@ function InFlightTurn({
     else onLost(error);
   }, [stopped, run, error, onEnd, onLost]);
   const status = run?.status;
+  // A run waiting for one of its steps is still the system at work, not a person's turn (oaf-ui#142, A2).
+  const waitOn = useWaitOn(run, events);
   // Needs you is the one solid state (feedback states, waiting on a person B): no activity ring round it.
-  const needsYou = status === "waiting";
+  const needsYou = status === "waiting" && waitOn !== "step";
   const lost = checking || retrying;
   // Queued and Starting say only their word (the mockup's waits on the system); a gerund gets the dots.
+  const waits = status === "queued" || status === "starting";
   return (
     <li data-testid="chat-in-flight" className="grid gap-2">
       {/* The run card while the agent works (d-activity in-context agent chat): the activity ring sweeping
@@ -177,12 +181,14 @@ function InFlightTurn({
               {needsYou && run ? (
                 <RunStatusBadge status={run.status} />
               ) : (
-                <RunCardState queued={status === "queued" ? ICON_OF.queued : undefined} gerund={lost || (status !== "queued" && status !== "starting")}>{lost ? t("agent_feedback.chat.still_checking") : status === "queued" || status === "starting" ? t(`runs.status.${status}`) : t("agent_feedback.chat.working")}</RunCardState>
+                <RunCardState queued={status === "queued" ? ICON_OF.queued : undefined} gerund={lost || !waits}>
+                  {lost ? t("agent_feedback.chat.still_checking") : waits ? t(`runs.status.${status}`) : t("agent_feedback.chat.working")}
+                </RunCardState>
               )}
             </span>
             {/* Why it waits (a free slot, the agent getting ready, a step). While it works the gerund above says it, and
                 the steps below name the tool in use: the supporting line would only repeat "Working on it". */}
-            {run && !lost && status !== "running" && <RunActivity run={run} events={events} />}
+            {run && !lost && status !== "running" && <RunActivity run={run} events={events} waitOn={waitOn} />}
             <Link href={`/runs/${encodeURIComponent(runId)}`} className="ml-auto inline-flex items-center gap-1 text-sm font-medium text-accent underline-offset-4 hover:underline">
               {t("agents.chat.open_run")}
               <ExternalLink aria-hidden className="size-3.5" />
