@@ -102,7 +102,8 @@ function ModeChoice({ current, editable, onSave }: { current: WebAccessMode; edi
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
 
-  // A pick made while another is saving is kept and sent next, so the last choice always wins.
+  // A pick made while another is saving is kept and sent next, so the last choice wins. A refused save
+  // drops it: the error shows and the saved choice stays.
   const queued = useRef<WebAccessMode | null>(null);
 
   const pick = async (mode: WebAccessMode) => {
@@ -123,6 +124,8 @@ function ModeChoice({ current, editable, onSave }: { current: WebAccessMode; edi
         await queryClient.cancelQueries({ queryKey: WEB_ACCESS_KEY });
         const { data, error: refused } = await client.PUT("/v1/settings/web-access", { body: { mode: sending } });
         if (!data) throw refused;
+        // Nor a read started while the save was on its way.
+        await queryClient.cancelQueries({ queryKey: WEB_ACCESS_KEY });
         queryClient.setQueryData(WEB_ACCESS_KEY, data);
         const savedMode: WebAccessMode = data.mode as WebAccessMode;
         next = queued.current !== null && queued.current !== savedMode ? queued.current : null;
