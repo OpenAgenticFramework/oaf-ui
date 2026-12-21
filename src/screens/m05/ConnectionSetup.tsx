@@ -64,9 +64,15 @@ export interface ConnectionSetupProps {
   onCancel?(): void;
   /** The heading level of the steps: 2 inside a dialog's title, 3 inline under a pane's heading. */
   headingLevel?: 2 | 3;
+  /**
+   * Whether the first field takes the focus when the form appears: yes where the person opened it,
+   * no inside a request card, where it loads after the card and would pull the focus from wherever
+   * the person is, or from a refusal that has just taken it.
+   */
+  takeFocus?: boolean;
 }
 
-export function ConnectionSetup({ kind: kindName, connection: existing, onDone, onCancel, headingLevel = 2 }: ConnectionSetupProps) {
+export function ConnectionSetup({ kind: kindName, connection: existing, onDone, onCancel, headingLevel = 2, takeFocus = true }: ConnectionSetupProps) {
   const t = useT();
   const client = useApi();
   const queryClient = useQueryClient();
@@ -392,7 +398,7 @@ export function ConnectionSetup({ kind: kindName, connection: existing, onDone, 
       >
         {!existing && (
           <Field label={t("connections.setup.name")} description={t("connections.setup.name_hint")}>
-            {(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" autoFocus />}
+            {(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" autoFocus={takeFocus} />}
           </Field>
         )}
         {maySendOnly && (
@@ -421,7 +427,7 @@ export function ConnectionSetup({ kind: kindName, connection: existing, onDone, 
                 onChange={(e) => setSecret((s) => ({ ...s, [f]: e.target.value }))}
                 autoComplete="off"
                 spellCheck={false}
-                autoFocus={existing !== undefined && i === 0}
+                autoFocus={takeFocus && existing !== undefined && i === 0}
               />
             )}
           </Field>

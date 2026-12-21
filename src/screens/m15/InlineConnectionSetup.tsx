@@ -75,7 +75,7 @@ export default function InlineConnectionSetup({ action, onAnswered }: { action: 
       <p className="text-sm text-fg-muted">{t("connection_form.body")}</p>
       {action.description && <p className="text-sm text-fg">{action.description}</p>}
       <Suspense fallback={<Loading />}>
-        <ConnectionSetup kind={kind} headingLevel={3} onDone={() => void answer("approve")} />
+        <ConnectionSetup kind={kind} headingLevel={3} takeFocus={false} onDone={() => void answer("approve")} />
       </Suspense>
       {notConnected && (
         // Not a failure: nothing is lost, the account is just not there yet (a warning, F-041).
