@@ -95,9 +95,17 @@ for (const theme of ["light", "dark"] as const) {
 }
 
 test("a page whose list cannot reach the service shows the offline variant of the page banner", async ({ page }) => {
-  await page.goto(`/ds-gallery.html?screens&down=${encodeURIComponent("/v1/agents")}&at=${encodeURIComponent("/agents")}`);
+  // A 503 is the service answering; only a fetch that never arrives is a network failure. So the
+  // fake's network is cut (`?profile` exposes the switch) and the list is opened from inside the app.
+  await page.goto(`/ds-gallery.html?screens&profile&at=${encodeURIComponent("/connections")}`);
+  await expect(page.locator("#main")).toBeVisible();
+  await page.evaluate(() => {
+    (window as unknown as { __oafNetworkDown(down: boolean): void }).__oafNetworkDown(true);
+    window.history.pushState(null, "", "/agents");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
   const banner = page.locator("#main").getByRole("alert");
-  await expect(banner).toHaveAttribute("data-tone", "offline");
+  await expect(banner).toHaveAttribute("data-tone", "offline", { timeout: 15_000 });
   await expect(banner).toContainText("The service cannot be reached.");
   await expect(banner.locator("svg").first()).toHaveClass(/lucide-wifi-off/);
 });
