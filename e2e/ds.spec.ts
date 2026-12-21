@@ -135,6 +135,19 @@ test("test_every_component_keyboard_walk", async ({ page }) => {
   await expect(account).toBeFocused();
 });
 
+// A menu label is text, not a control: it stays 28 px (16 px line plus 6 px above and below), as before
+// the half steps were replaced. The 6 px is a 4 px padding and a 2 px transparent border, whole steps.
+test("test_menu_labels_are_28px_tall", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: /your account$/ }).click();
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  const labels = menu.locator("div.text-xs.font-semibold");
+  await expect(labels).toHaveCount(3);
+  const heights = await labels.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+  expect(heights).toEqual([28, 28, 28]);
+});
+
 test("test_animation_off_under_prefers_reduced_motion", async ({ page }) => {
   const spinner = () => page.locator('[data-state="running"] svg').first();
   await open(page);
