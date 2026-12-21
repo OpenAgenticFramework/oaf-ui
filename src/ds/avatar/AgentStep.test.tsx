@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../../screens/harness";
@@ -54,4 +54,28 @@ test("an agent the person may not read keeps the bare kind", async () => {
   await renderSignedIn(fake, () => content(step("agent.published", { agent_id: "agt_not_listed" })));
   await screen.findByTestId("agent-avatar");
   expect(screen.queryByText(/·/)).toBeNull();
+});
+
+test("an agent with an uploaded picture shows it in its step's tile, from the same list that names it", async () => {
+  const realCreate = URL.createObjectURL;
+  URL.createObjectURL = (() => "blob:picture-1") as typeof URL.createObjectURL;
+  try {
+    const fake = new FakeApi();
+    const agent = fake.publishAgent({ name: "Web researcher" });
+    const file = fake.plantAgentPicture(agent.id);
+    await renderSignedIn(fake, () => (
+      <>
+        {content(step("agent.published", { agent_id: agent.id }))}
+        {content({ ...step("agent.published", { agent_id: agent.id }), id: "again" })}
+      </>
+    ));
+    await waitFor(() => expect(screen.getAllByTestId("agent-avatar-picture")).toHaveLength(2));
+    for (const picture of screen.getAllByTestId("agent-avatar-picture")) expect(picture).toHaveAttribute("src", "blob:picture-1");
+    // Two steps of the same agent: one list read, one link and one read of the picture.
+    expect(fake.requests.filter((r) => r.method === "GET" && r.path === "/v1/agents")).toHaveLength(1);
+    expect(fake.requestsTo(`/v1/files/${file}/download-link`, "POST")).toHaveLength(1);
+    expect(fake.requests.filter((r) => r.method === "GET" && r.path === `/v1/files/${file}/content`)).toHaveLength(1);
+  } finally {
+    URL.createObjectURL = realCreate;
+  }
 });

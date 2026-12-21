@@ -3480,6 +3480,7 @@ export class FakeApi {
         current_version: a.current_version ?? null,
         created_by: a.created_by,
         unpublished_changes: this.agentView(a).unpublished_changes === true,
+        avatar_file_id: a.avatar_file_id ?? null,
       }));
     return pageOf(rows, req, "acur");
   }
