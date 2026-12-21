@@ -23,8 +23,8 @@ export const ANSWER_FORBIDDEN = "auth.forbidden";
  * general message (`ApiErrorMessage`).
  *
  * The plain message is an alert, so it is read out when it appears, and it takes the focus: the
- * button that was pressed was off while the answer was on its way, and focus on a disabled button is
- * lost. The buttons stay on the page, so the person can still move on from here.
+ * button that was pressed was busy while the answer was on its way, and the refusal is what the person
+ * needs next. The buttons stay on the page, so the person can still move on from here.
  *
  * Feedback states (error B): the same arrival as `ApiErrorMessage`, an entry and the icon's pop.
  */
