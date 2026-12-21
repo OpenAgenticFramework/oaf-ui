@@ -7,16 +7,24 @@
  * the head (Offline, will retry · Conflict · Not saved: <name> is editing · Not saved: fix the marked
  * field), with its way out (retry by itself, Keep mine / Use theirs, Copy or Save my changes).
  */
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { FakeApi } from "../../api/fake";
+import { OfflineBanner } from "../../ds/patterns/OfflineBanner";
 import { renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
 import { allSaved, AUTOSAVE, fillIn, savedChange } from "./agentPageTest";
 import { controlledLockIdle, NEVER_IDLE_MS } from "./lockIdleTest";
 
-afterEach(() => window.history.pushState(null, "", "/"));
+afterEach(() => {
+  window.history.pushState(null, "", "/");
+  // A test that took the browser offline (even one that failed on the way) leaves it back online, so
+  // the next one does not start with its reads held.
+  vi.restoreAllMocks();
+  window.dispatchEvent(new Event("online"));
+});
 
 const FAST = { pollMs: 5, lockRenewMs: 40, lockPollMs: 25, ...AUTOSAVE };
 const state = () => screen.getByTestId("save-state");
@@ -77,7 +85,14 @@ test("a field that fails its own check is not written, and the head says what to
 
 test("offline: the change is kept, the head says it will retry, and it is written once the network is back", async () => {
   const fake = new FakeApi();
-  const draft = await openDraft(fake);
+  const draft = fake.draftAgent("Open draft");
+  await renderSignedIn(fake, () => (
+    <>
+      <OfflineBanner />
+      <AgentProfile agentId={draft.id} {...FAST} />
+    </>
+  ));
+  await screen.findByRole("heading", { level: 1, name: "Open draft" });
   const user = userEvent.setup();
   await fillIn(user, screen.getByLabelText("Guidelines"), "Be kind.");
   await allSaved();
@@ -86,6 +101,12 @@ test("offline: the change is kept, the head says it will retry, and it is writte
   await waitFor(() => expect(state()).toHaveAttribute("data-state", "offline"));
   expect(state()).toHaveTextContent("Offline, will retry");
   expect(screen.getByTestId("save-offline")).toHaveTextContent("kept in this tab");
+  // The page's offline banner promises only what this editor does: its changes are saved when the connection is back.
+  const browserOffline = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  act(() => {
+    window.dispatchEvent(new Event("offline"));
+  });
+  expect(document.querySelector('[data-testid="offline-banner"] [data-tone="offline"]')).toHaveTextContent("Your changes are saved when the connection is back.");
   // The offline look (F-093): its tone and icon, not a plain bordered box.
   expect(screen.getByTestId("save-offline")).toHaveAttribute("data-tone", "offline");
   expect(screen.getByLabelText("Instructions")).toHaveValue("Written offline.");
@@ -98,12 +119,95 @@ test("offline: the change is kept, the head says it will retry, and it is writte
   expect(leave.defaultPrevented).toBe(true);
 
   fake.setNetworkDown(false);
+  browserOffline.mockRestore();
   window.dispatchEvent(new Event("online"));
   await allSaved();
   expect(savedChange(fake, draft.id)).toEqual({ guidelines: "Be kind.", prompt: "Written offline." });
   const after = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(after);
   expect(after.defaultPrevented).toBe(false);
+});
+
+const offlineBanner = () => document.querySelector('[data-testid="offline-banner"] [data-tone="offline"]');
+
+function goOffline() {
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  act(() => {
+    window.dispatchEvent(new Event("offline"));
+  });
+}
+
+test("offline banner: someone who may not edit the agent is promised nothing, since nothing of theirs is sent again", async () => {
+  const fake = new FakeApi();
+  fake.on(
+    "GET",
+    "/v1/roles",
+    async (req) => {
+      const roles = (await (await fake.answerUnheld(req)).json()) as { role: string; actions: string[] }[];
+      const kept = roles.map((r) => ({ ...r, actions: r.actions.filter((a) => a !== "agent.edit") }));
+      return new Response(JSON.stringify(kept), { status: 200, headers: { "content-type": "application/json" } });
+    },
+    Infinity,
+  );
+  const shown = fake.publishAgent({ name: "Triage bot" });
+  await renderSignedIn(fake, () => (
+    <>
+      <OfflineBanner />
+      <AgentProfile agentId={shown.id} {...FAST} />
+    </>
+  ));
+  await screen.findByRole("heading", { level: 1, name: "Triage bot" });
+  goOffline();
+  expect(offlineBanner()).toHaveTextContent("may need to be done again");
+  expect(offlineBanner()).not.toHaveTextContent("saved when the connection is back");
+});
+
+test("offline banner: the editor's wording while the editor is on screen, the default once the person leaves it", async () => {
+  const fake = new FakeApi();
+  const draft = fake.draftAgent("Open draft");
+  function Page() {
+    const [editing, setEditing] = useState(true);
+    return (
+      <>
+        <OfflineBanner />
+        <button type="button" onClick={() => setEditing(false)}>
+          Leave
+        </button>
+        {editing && <AgentProfile agentId={draft.id} {...FAST} />}
+      </>
+    );
+  }
+  await renderSignedIn(fake, () => <Page />);
+  await screen.findByRole("heading", { level: 1, name: "Open draft" });
+  // A first change takes the lock; from then on autosave sends again by itself.
+  await fillIn(userEvent.setup(), screen.getByLabelText("Guidelines"), "Be kind.");
+  await allSaved();
+  goOffline();
+  expect(offlineBanner()).toHaveTextContent("Your changes are saved when the connection is back.");
+  await userEvent.setup().click(screen.getByRole("button", { name: "Leave" }));
+  expect(screen.queryByRole("heading", { level: 1, name: "Open draft" })).toBeNull();
+  expect(offlineBanner()).toHaveTextContent("may need to be done again");
+  expect(offlineBanner()).not.toHaveTextContent("saved when the connection is back");
+});
+
+test("offline banner: before the lock is held, a first change made offline is promised nothing, since nothing takes the lock again", async () => {
+  const fake = new FakeApi();
+  const draft = fake.draftAgent("Open draft");
+  await renderSignedIn(fake, () => (
+    <>
+      <OfflineBanner />
+      <AgentProfile agentId={draft.id} {...FAST} />
+    </>
+  ));
+  await screen.findByRole("heading", { level: 1, name: "Open draft" });
+  fake.setNetworkDown(true);
+  goOffline();
+  expect(offlineBanner()).toHaveTextContent("may need to be done again");
+  await fillIn(userEvent.setup(), screen.getByLabelText("Instructions"), "Written offline.");
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  expect(offlineBanner()).toHaveTextContent("may need to be done again");
+  expect(offlineBanner()).not.toHaveTextContent("saved when the connection is back");
+  fake.setNetworkDown(false);
 });
 
 test("a 412 pauses autosave; View changes shows both sides, and Keep mine writes mine over theirs", async () => {

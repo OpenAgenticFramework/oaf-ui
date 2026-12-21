@@ -45,6 +45,7 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Banner } from "../../ds/patterns/Banner";
 import { DetailOnDemand } from "../../ds/patterns/DetailOnDemand";
 import { LockLine } from "../../ds/patterns/LockLine";
+import { Markdown, preloadMarkdown } from "../../ds/patterns/Markdown";
 import { StickyScroll } from "../../ds/patterns/StickyScroll";
 import { useT } from "../../i18n";
 import { useCardTitle } from "./cardTitle";
@@ -172,6 +173,8 @@ export function AssistantChat({
     if (!heldByPerson) return;
     return () => setStartedAt(Date.now());
   }, [heldByPerson]);
+  // The assistant's answers are markdown: start loading the renderer with the conversation.
+  useEffect(preloadMarkdown, []);
   const [refusedClosed, setClosed] = useState(conversation.state === "closed");
   // A suggestion's request Build this left for this conversation, prefilled and not sent (#569).
   const [text, setText] = useState(() => suggestionPrefillOf(conversation.id) ?? "");
@@ -523,16 +526,12 @@ function Bubble({ role, said, sent, calls }: { role: "user" | "assistant"; said:
           <DetailOnDemand summary={<span>{toolLabel(call.name, t)}</span>} raw={call.arguments} />
         </div>
       ))}
-      {said.trim() !== "" && (
-        <p
-          className={
-            role === "user"
-              ? "max-w-[85%] rounded-lg bg-surface-muted px-3 py-2 text-sm wrap-break-word whitespace-pre-wrap text-fg"
-              : "max-w-[85%] rounded-lg border border-border px-3 py-2 text-sm wrap-break-word whitespace-pre-wrap text-fg"
-          }
-        >
-          {said}
-        </p>
+      {/* The person's words as typed; the assistant's as markdown (bold, code, lists), never raw markers. */}
+      {said.trim() !== "" && role === "user" && <p className="max-w-[85%] rounded-lg bg-surface-muted px-3 py-2 text-sm wrap-break-word whitespace-pre-wrap text-fg">{said}</p>}
+      {said.trim() !== "" && role === "assistant" && (
+        <div className="max-w-[85%] min-w-0 rounded-lg border border-border px-3 py-2">
+          <Markdown source={said} compact testId="assistant-answer" />
+        </div>
       )}
     </li>
   );

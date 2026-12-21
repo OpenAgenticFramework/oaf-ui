@@ -87,7 +87,7 @@ test("a gated publish card does not show the assistant's 'Latest test run' line 
   const gate = testGateOf({ last_test: null } as unknown as Workflow);
   const view = await renderSignedIn(fake, () => <ApprovalCard action={asked} gate={gate} onAnswered={() => undefined} />);
   const card = await screen.findByTestId("approval-card");
-  const shown = card.querySelector(":scope > p.text-sm.text-fg:not([role])");
+  const shown = within(card).getByTestId("approval-description");
   expect(shown).toHaveTextContent("Publish this workflow at revision 17.");
   expect(shown).not.toHaveTextContent("Latest test run");
   const gateText = within(card).getByTestId("approval-test-gate");
@@ -115,9 +115,9 @@ test("a publish card says its latest test run in words: its status, how long ago
   expect(within(line).getByRole("link", { name: "Open the test run" })).toHaveAttribute("href", "/runs/run_01a27bde845973f6a6e72cb17b5081b8");
   // The full date is the time's title; the id and the ISO text are not in the card's words.
   expect(line.querySelector("time")).toHaveAttribute("dateTime", ended);
-  const shown = card.querySelector(":scope > p.text-sm.text-fg:not([role]):not([data-testid])");
+  const shown = within(card).getByTestId("approval-description");
   expect(shown).toHaveTextContent("Publish this agent at revision 2.");
-  for (const p of card.querySelectorAll(":scope > p")) {
+  for (const p of [...card.querySelectorAll(":scope > p"), shown]) {
     expect(p.textContent).not.toContain("run_01a27bde");
     expect(p.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}T/);
   }

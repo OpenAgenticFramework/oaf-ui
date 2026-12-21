@@ -9,8 +9,13 @@
  * - **Never markup.** The text is an agent's, and through it whatever the agent read: it is split into
  *   blocks and inline runs here and every piece reaches the page as a text node. No `innerHTML`, no
  *   HTML passthrough: `<b>x</b>` in an answer reads as those characters.
- * - **A link is a link only when it is `http(s)`** (`safeHttpUrl`), opened away from this page with
- *   `noopener noreferrer`; anything else (`javascript:`, `data:`, a relative path) is its text.
+ * - **A link is a link only when it is `http(s)` or `mailto:`** (`safeLinkUrl`); an `http(s)` one opens
+ *   away from this page with `noopener noreferrer`. Anything else (`javascript:`, `data:`, a relative
+ *   path) is its text.
+ * - **No images.** `![alt](url)` never loads anything: it reads as its alt text, a link when the address
+ *   is one (above), so an answer cannot make the page fetch a remote host.
+ * - **Partial text is fine.** While an answer streams, an unclosed `**` or `` ` `` reads as those
+ *   characters and an unclosed fence is a code block up to the end; nothing waits for a closer.
  * - **Headings start at `headingFrom`** (h3 by default): the page owns the levels above (the run page's
  *   h1 and its "Answer" h2), so an answer's `#` sits under the heading that introduces it.
  * - It is a subset on purpose (no HTML blocks, footnotes or reference links); what it does not know
@@ -19,7 +24,7 @@
  */
 import type { ReactNode } from "react";
 import { useT } from "../../i18n";
-import { MARKDOWN_ROOT, safeHttpUrl, type MarkdownProps } from "./markdownShared";
+import { markdownRoot, safeLinkUrl, type MarkdownProps } from "./markdownShared";
 
 type Block =
   | { kind: "heading"; level: number; text: string }
@@ -176,13 +181,14 @@ type Run =
   | { end: number; kind: "code"; text: string }
   | { end: number; kind: "strong" | "em" | "strike"; text: string }
   | { end: number; kind: "link"; text: string; href: string }
+  | { end: number; kind: "image"; alt: string; href: string }
   | { end: number; kind: "bare"; href: string }
   | { end: number; kind: "break" };
 
 /**
  * The inline runs of `text`, read left to right in one pass: at each position the first run that
- * opens there and closes later wins, in the order code, strong, emphasis, strike, link, bare address,
- * hard break. Every closer is found with a `finder`, so a text full of openers that never close (a
+ * opens there and closes later wins, in the order code, strong, emphasis, strike, image, link, angled
+ * or bare address, hard break. Every closer is found with a `finder`, so a text full of openers that never close (a
  * thousand `_a`) costs one read, not one read per opener. A run's content is read again for the runs
  * inside it; a run closes at the first closer of its own kind, so runs nest only across kinds, a few
  * levels deep at most.
@@ -294,6 +300,16 @@ function inlineRuns(text: string): (string | Run)[] {
       const close = nextTildes(k + 3);
       if (close !== -1) return { end: close + 2, kind: "strike", text: text.slice(k + 2, close) };
     }
+    if (c === "!" && text[k + 1] === "[") {
+      const close = nextBracket(k + 2);
+      const image = close !== -1 ? target(close + 1) : null;
+      if (image) return { end: image.end, kind: "image", alt: text.slice(k + 2, close), href: image.href };
+    }
+    if (c === "<" && /^<(https?:\/\/|mailto:)/i.test(text.slice(k, k + 10))) {
+      // `<address>`: up to the first space, `)` or `>`, and it must be the `>`.
+      const close = addressEnd[k + 1];
+      if (text[close] === ">") return { end: close + 1, kind: "bare", href: text.slice(k + 1, close) };
+    }
     if (c === "[") {
       const close = nextBracket(k + 1);
       const link = close > k + 1 ? target(close + 1) : null;
@@ -357,8 +373,10 @@ export function inline(text: string, key = "i"): ReactNode[] {
         return <s key={k}>{inline(run.text, k)}</s>;
       case "link":
         return <Anchor key={k} href={run.href}>{inline(run.text, k)}</Anchor>;
+      case "image":
+        return <Anchor key={k} href={run.href}>{run.alt.trim() === "" ? run.href : inline(run.alt, k)}</Anchor>;
       case "bare":
-        return <Anchor key={k} href={run.href}>{run.href}</Anchor>;
+        return <Anchor key={k} href={run.href}>{run.href.replace(/^mailto:/i, "")}</Anchor>;
       case "break":
         return <br key={k} />;
     }
@@ -366,10 +384,10 @@ export function inline(text: string, key = "i"): ReactNode[] {
 }
 
 function Anchor({ href, children }: { href: string; children: ReactNode }) {
-  const safe = safeHttpUrl(href);
+  const safe = safeLinkUrl(href);
   if (safe === null) return <>{children}</>;
   return (
-    <a href={safe} target="_blank" rel="noopener noreferrer" className="font-medium text-accent underline underline-offset-4">
+    <a href={safe.href} target={safe.external ? "_blank" : undefined} rel="noopener noreferrer" className="font-medium text-accent underline underline-offset-4">
       {children}
     </a>
   );
@@ -377,6 +395,8 @@ function Anchor({ href, children }: { href: string; children: ReactNode }) {
 
 /** The mockup's sizes: a source `#`/`##` at title size, `###`/`####` at body size, deeper at the UI size. */
 const HEADING_CLASS = ["", "text-title", "text-title", "text-body", "text-body", "text-ui", "text-ui"];
+/** `compact`: scaled down, a source `#`/`##` at body size and the rest at the UI size. */
+const COMPACT_HEADING_CLASS = ["", "text-body", "text-body", "text-ui", "text-ui", "text-ui", "text-ui"];
 
 /**
  * A fenced code block. A long line scrolls it sideways, and whether it does depends on the reader's
@@ -392,13 +412,13 @@ function CodeBlock({ text }: { text: string }) {
   );
 }
 
-function BlockView({ block, id, from }: { block: Block; id: string; from: number }): ReactNode {
+function BlockView({ block, id, from, compact }: { block: Block; id: string; from: number; compact?: boolean }): ReactNode {
   switch (block.kind) {
     case "heading": {
       // The levels above `from` are the page's own: an answer's `#` is an h`from`.
       const level = Math.min(6, block.level + from - 1) as 2 | 3 | 4 | 5 | 6;
       const Tag = `h${level}` as const;
-      return <Tag className={`${HEADING_CLASS[block.level]} mt-stack-sm font-semibold text-fg first:mt-0`}>{inline(block.text, id)}</Tag>;
+      return <Tag className={`${(compact ? COMPACT_HEADING_CLASS : HEADING_CLASS)[block.level]} mt-stack-sm font-semibold text-fg first:mt-0`}>{inline(block.text, id)}</Tag>;
     }
     case "paragraph":
       return <p>{inline(block.text, id)}</p>;
@@ -407,13 +427,13 @@ function BlockView({ block, id, from }: { block: Block; id: string; from: number
     case "quote":
       return (
         <blockquote className="grid gap-stack-sm border-s-(length:--oaf-border-width-strong) border-border ps-inline-md text-fg-muted">
-          <Blocks blocks={block.blocks} id={id} from={from} />
+          <Blocks blocks={block.blocks} id={id} from={from} compact={compact} />
         </blockquote>
       );
     case "list": {
       const items = block.items.map((item, n) => (
         <li key={n} className="space-y-stack-xs ps-inline-xs marker:text-fg-muted">
-          <Blocks blocks={item} id={`${id}.${n}`} from={from} />
+          <Blocks blocks={item} id={`${id}.${n}`} from={from} compact={compact} />
         </li>
       ));
       return block.ordered ? (
@@ -456,26 +476,26 @@ function BlockView({ block, id, from }: { block: Block; id: string; from: number
   }
 }
 
-function Blocks({ blocks, id, from }: { blocks: Block[]; id: string; from: number }) {
+function Blocks({ blocks, id, from, compact }: { blocks: Block[]; id: string; from: number; compact?: boolean }) {
   // A list item of one paragraph reads as its text, without a paragraph's spacing around it.
   // One element, so its inline pieces flow as a line inside a list item or a quote's grid.
   if (blocks.length === 1 && blocks[0].kind === "paragraph") return <span>{inline(blocks[0].text, id)}</span>;
   return (
     <>
       {blocks.map((block, n) => (
-        <BlockView key={n} block={block} id={`${id}.${n}`} from={from} />
+        <BlockView key={n} block={block} id={`${id}.${n}`} from={from} compact={compact} />
       ))}
     </>
   );
 }
 
 /** `source` drawn as markdown, as text nodes only. Loaded through `Markdown`, never imported directly. */
-export default function MarkdownBody({ source, headingFrom = 3, testId }: MarkdownProps) {
+export default function MarkdownBody({ source, headingFrom = 3, compact, testId }: MarkdownProps) {
   const blocks = parseBlocks(source);
   return (
-    <div data-testid={testId} data-markdown="ready" className={MARKDOWN_ROOT}>
+    <div data-testid={testId} data-markdown="ready" className={markdownRoot(compact)}>
       {blocks.map((block, n) => (
-        <BlockView key={n} block={block} id={`b${n}`} from={headingFrom} />
+        <BlockView key={n} block={block} id={`b${n}`} from={headingFrom} compact={compact} />
       ))}
     </div>
   );

@@ -39,6 +39,7 @@ import { Button } from "../../ds/components/button";
 import { Field } from "../../ds/components/form";
 import { Textarea } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Markdown } from "../../ds/patterns/Markdown";
 import { AnswerError } from "../shared/AnswerError";
 import { Disclosure } from "../../ds/patterns/Disclosure";
 import { LockLine } from "../../ds/patterns/LockLine";
@@ -126,7 +127,7 @@ export function ApprovalCard({
         <StatusBadge state="waiting_for_person" label={t("ds.needs_you")} />
         {t("assistant.workflow_builder.waiting_for_you")}
       </p>
-      {!risk && description && <p className="text-sm text-fg">{description}</p>}
+      {!risk && description && <Markdown source={description} compact headingFrom={4} testId="approval-description" />}
       {!risk && latestTest && <LatestTest test={latestTest} />}
       {!risk && description !== (action.description ?? "").trim() && (
         <Disclosure technical bare summary={t("builder_words.details")} className="text-xs">

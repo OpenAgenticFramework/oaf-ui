@@ -11,6 +11,12 @@ export interface MarkdownProps {
    * "Answer" h2, so 3; Chat's run card has an "Answer" h3, so 4). Deeper headings follow, up to h6.
    */
   headingFrom?: 2 | 3 | 4;
+  /**
+   * For text inside a conversation or a card (an assistant's message, a request's reason, a note): the
+   * box sets the width, blocks sit closer and every heading is at most body size, so a `#` does not
+   * outgrow the page's own titles.
+   */
+  compact?: boolean;
   testId?: string;
 }
 
@@ -19,6 +25,14 @@ export interface MarkdownProps {
  * (the mockups' `.oaf-markdown`: reading width, body text, long words broken anywhere).
  */
 export const MARKDOWN_ROOT = "grid min-w-0 max-w-prose gap-stack-md text-sm leading-relaxed wrap-anywhere text-fg";
+
+/**
+ * The root's classes for `compact` text: no reading width of its own (the box has one), closer blocks,
+ * and a single line break kept as one (`whitespace-pre-line`), as these boxes showed the text before.
+ */
+export const MARKDOWN_ROOT_COMPACT = "grid min-w-0 gap-stack-sm text-sm leading-relaxed wrap-anywhere whitespace-pre-line text-fg";
+
+export const markdownRoot = (compact?: boolean) => (compact ? MARKDOWN_ROOT_COMPACT : MARKDOWN_ROOT);
 
 /**
  * `value` when it is an absolute `http:` or `https:` address, normalised; else `null`. The same rule as
@@ -35,4 +49,21 @@ export function safeHttpUrl(value: unknown): string | null {
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") return null;
   return url.href;
+}
+
+/**
+ * A link target the renderer may follow: an absolute `http(s)` address (`safeHttpUrl`) or a `mailto:`
+ * address with a mailbox in it; else `null`. Everything else (`javascript:`, `data:`, `vbscript:`, a
+ * relative path) stays the link's words.
+ */
+export function safeLinkUrl(value: unknown): { href: string; external: boolean } | null {
+  const http = safeHttpUrl(value);
+  if (http !== null) return { href: http, external: true };
+  if (typeof value !== "string" || !/^mailto:[^\s<>"]+@[^\s<>"]+$/i.test(value)) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "mailto:" ? { href: url.href, external: false } : null;
+  } catch {
+    return null;
+  }
 }

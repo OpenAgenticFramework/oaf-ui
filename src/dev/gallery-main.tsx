@@ -18,6 +18,7 @@ import type { WorkflowGraph } from "../ds/canvas/graph";
 import { e1Script, lineRows, lineScript, plantE1Run } from "../api/fake.workflowRuns";
 import { plantLeadRouting } from "../api/fake.workflowSamples";
 import { SAMPLE_ANSWER } from "./sampleAnswer";
+import { SAMPLE_EXPLAIN, SAMPLE_NOTE, SAMPLE_REASON } from "./sampleExplain";
 
 /** An 8 x 8 PNG of one colour: the gallery's uploaded agent picture (`?agent_picture`). */
 const AGENT_PICTURE_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR42mO4Ga+NFTEMLQkA2UZYwclwBUYAAAAASUVORK5CYII=";
@@ -170,6 +171,10 @@ if (params.has("run_markdown")) {
   fake.threadAnswer = () => SAMPLE_ANSWER;
   fake.testAnswer = () => ({ answer: SAMPLE_ANSWER });
 }
+// `?markdown_answers`: model text in markdown wherever the assistant or an agent writes it: the
+// explanation of an agent, a request's reason (`?pending`) and a memory note (`?knowledge`).
+const markdownAnswers = params.has("markdown_answers");
+if (markdownAnswers) fake.explainAnswer = (agent) => SAMPLE_EXPLAIN(agent.name);
 // ---- the agent profile (oaf-ui#14) ------------------------------------------------------------
 // `?profile` plants what the profile's tabs need: a tool catalogue, a second member, a draft
 // ("Invoice reader") that member is editing, a draft nobody holds ("Open draft"), and a published
@@ -264,7 +269,7 @@ if (params.has("knowledge")) {
   fake.plantThread(memory.id, "chat-carla", [], "usr_3");
   fake.plantThread(memory.id, "order-42", [], "key_alpha");
   fake.plantThread(memory.id, "order-42", [], "key_beta");
-  fake.plantNote(memory.id, "The customer prefers email.");
+  fake.plantNote(memory.id, markdownAnswers ? SAMPLE_NOTE : "The customer prefers email.");
   fake.plantNote(memory.id, "Invoices go to finance@example.test.", own.id);
   (window as unknown as { __oafNotesForRun(): string[] }).__oafNotesForRun = () => fake.notesForRun(memory.id, own.id);
 }
@@ -605,7 +610,7 @@ if (params.has("pending")) {
     action: {
       id: "pact_tool",
       subject: "Send the weekly report by email",
-      description: "The agent wants to call email.send with 12 recipients.",
+      description: markdownAnswers ? SAMPLE_REASON : "The agent wants to call email.send with 12 recipients.",
       deadline: "2026-11-30T17:00:00.000Z",
       deadline_outcome: "reject",
     },

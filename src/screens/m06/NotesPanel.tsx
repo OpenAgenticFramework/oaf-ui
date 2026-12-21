@@ -27,6 +27,7 @@ import type { components } from "../../api/schema";
 import { Button } from "../../ds/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../../ds/components/dialog";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Markdown } from "../../ds/patterns/Markdown";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { Loading } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
@@ -148,7 +149,7 @@ export function NotesPanel({
             const scope = note.thread_id ? threadLabel(note.thread_id) : null;
             return (
               <li key={note.id} className="grid gap-1 rounded-md border border-border p-3 text-sm" data-testid="note">
-                <p className="whitespace-pre-wrap break-words">{note.text}</p>
+                <Markdown source={note.text} compact />
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted">
                   <span>
                     {scope ? t("agents.notes.scope_thread", { thread: scope }) : t("agents.notes.scope_agent")}
