@@ -297,7 +297,7 @@ export class SessionHolder {
    */
   enrolmentDropped(user: string): void {
     if (this.#enrolment?.user === user) this.#releaseEnrolment();
-    this.#forgetEnrolmentId();
+    this.#forgetEnrolmentId(user);
     this.#channel?.postMessage({ type: "enrolment_dropped", user } satisfies ChannelMessage);
   }
 
@@ -339,8 +339,13 @@ export class SessionHolder {
     this.#enrolmentExpiry = setTimeout(() => this.#releaseEnrolment(), Math.max(0, held.at + ENROLMENT_KEPT_MS - Date.now()));
   }
 
-  #forgetEnrolmentId(): void {
+  /** Forgets the kept setup id; with `user`, only when it is that person's. */
+  #forgetEnrolmentId(user?: string): void {
     try {
+      if (user !== undefined) {
+        const kept = JSON.parse(this.#storage.getItem(ENROLMENT_ID_KEY) ?? "null") as { user?: unknown } | null;
+        if (kept?.user !== user) return;
+      }
       this.#storage.removeItem(ENROLMENT_ID_KEY);
     } catch {
       // Nothing kept to forget.
@@ -540,7 +545,7 @@ export class SessionHolder {
       if (msg.type === "enrolment_started") this.#emit({ type: "enrolment_replaced" });
     } else if (msg?.type === "enrolment_dropped") {
       if (this.#enrolment?.user === msg.user) this.#releaseEnrolment();
-      this.#forgetEnrolmentId();
+      this.#forgetEnrolmentId(msg.user);
     } else if (msg?.type === "enrolled") {
       this.#releaseEnrolment();
       this.#forgetEnrolmentId();

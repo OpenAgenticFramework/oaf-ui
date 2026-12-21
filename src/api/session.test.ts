@@ -883,3 +883,20 @@ test("the started setup's id outlives the page but not a Start over or a sign-ou
   reloaded.dispose();
   sessionStorage.clear();
 });
+
+test("another person's dropped setup leaves this tab's kept setup id alone", async () => {
+  sessionStorage.clear();
+  const name = `oaf-session-test-${Math.random()}`;
+  const tab = new SessionHolder({ baseUrl: "https://oaf.test", fetch: async () => new Response(null, { status: 500 }), channel: new BroadcastChannel(name), locks: null });
+  await tab.startEnrolment("usr_1", async () => ({ enrollment_id: "enr_1", otpauth_uri: "otpauth://totp/x?secret=S" }));
+  const raw = new BroadcastChannel(name);
+  raw.postMessage({ type: "enrolment_dropped", user: "usr_2" });
+  await new Promise((done) => setTimeout(done, 100));
+  expect(tab.pendingEnrolmentId("usr_1")).toBe("enr_1");
+  expect(sessionStorage.getItem("oaf.enrolment_id")).toContain("enr_1");
+  raw.postMessage({ type: "enrolment_dropped", user: "usr_1" });
+  await vi.waitFor(() => expect(sessionStorage.getItem("oaf.enrolment_id")).toBeNull());
+  tab.dispose();
+  raw.close();
+  sessionStorage.clear();
+});
