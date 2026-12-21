@@ -5,17 +5,23 @@
  * live in src/ds/feedback.css. The base style is the end state: with no animation the final picture remains.
  */
 
-/* ---------- tone: one stripe colour per data-tone (banner, page banner) ---------- */
+/* ---------- tone: one stripe colour (and tile tint) per data-tone (banner, page banner, toast) ---------- */
 .oaf-notice[data-tone="info"],
-.oaf-notice[data-tone="empty"] {
+.oaf-notice[data-tone="empty"],
+.oaf-toast[data-tone="info"] {
   --notice-tone: var(--oaf-color-info);
+  --notice-tint: var(--oaf-color-info-bg);
 }
 .oaf-notice[data-tone="success"],
-.oaf-notice[data-tone="online"] {
+.oaf-notice[data-tone="online"],
+.oaf-toast[data-tone="success"] {
   --notice-tone: var(--oaf-color-success);
+  --notice-tint: var(--oaf-color-success-bg);
 }
-.oaf-notice[data-tone="warning"] {
+.oaf-notice[data-tone="warning"],
+.oaf-toast[data-tone="warning"] {
   --notice-tone: var(--oaf-color-warning);
+  --notice-tint: var(--oaf-color-warning-bg);
 }
 .oaf-notice[data-tone="blocked"] {
   --notice-tone: var(--oaf-color-blocked);
@@ -23,11 +29,19 @@
 .oaf-notice[data-tone="offline"] {
   --notice-tone: var(--oaf-color-offline);
 }
-.oaf-notice[data-tone="danger"] {
+.oaf-notice[data-tone="danger"],
+.oaf-toast[data-tone="danger"] {
   --notice-tone: var(--oaf-color-danger);
+  --notice-tint: var(--oaf-color-danger-bg);
 }
-.oaf-notice[data-tone="activity"] {
+.oaf-notice[data-tone="activity"],
+.oaf-toast[data-tone="activity"] {
   --notice-tone: var(--oaf-color-activity);
+  --notice-tint: var(--oaf-color-activity-bg);
+}
+/* a plain toast: the stripe in the strong border colour (3:1 on the surface), no tone icon */
+.oaf-toast[data-tone="neutral"] {
+  --notice-tone: var(--oaf-color-border-strong);
 }
 
 /* ---------- banner: the stripe on the start edge, an 8 px slide down on arrival, a fade on exit ---------- */
@@ -57,6 +71,42 @@
 @keyframes oaf-notice-exit {
   to {
     opacity: 0;
+  }
+}
+
+/* ---------- toast: the same stripe on the surface, an 8 px slide in from the end edge, a fade on exit ---------- */
+.oaf-toast {
+  position: relative;
+  overflow: hidden;
+  padding-inline-start: calc(var(--oaf-space-inset-md) + var(--oaf-feedback-stripe-width));
+  animation: oaf-toast-enter var(--oaf-motion-duration-enter) var(--oaf-motion-ease-out) both;
+}
+.oaf-toast::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: var(--oaf-feedback-stripe-width);
+  background: var(--notice-tone);
+}
+.oaf-toast[data-state="closed"] {
+  animation: oaf-notice-exit var(--oaf-motion-duration-exit) var(--oaf-motion-ease-in) both;
+}
+/* the tone icon in its 28 px tinted tile */
+.oaf-toast__tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--oaf-toast-icon-tile);
+  height: var(--oaf-toast-icon-tile);
+  border-radius: var(--oaf-radius-pill);
+  background: var(--notice-tint);
+  color: var(--notice-tone);
+}
+@keyframes oaf-toast-enter {
+  from {
+    opacity: 0;
+    transform: translateX(var(--oaf-feedback-enter-distance));
   }
 }
 
@@ -92,7 +142,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .oaf-notice,
-  .oaf-notice[data-state="closed"] {
+  .oaf-notice[data-state="closed"],
+  .oaf-toast,
+  .oaf-toast[data-state="closed"] {
     animation: none;
   }
 }

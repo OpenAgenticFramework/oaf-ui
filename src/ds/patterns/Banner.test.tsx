@@ -57,6 +57,14 @@ test("test_banner_is_a_status_unless_work_is_blocked_and_never_colour_alone", ()
   expect(screen.queryByTestId("banner-technical")).toBeNull();
 });
 
+test("a standing note is a note, not a live region; urgent still wins", () => {
+  const { rerender } = render(wrap(<Banner note tone="warning" title="Keep the passphrase safe." />));
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.getByRole("note")).toHaveTextContent("Keep the passphrase safe.");
+  rerender(wrap(<Banner note urgent tone="danger" title="Lost." />));
+  expect(screen.getByRole("alert")).toHaveTextContent("Lost.");
+});
+
 test("test_api_error_banner_shows_the_message_the_next_step_and_the_reference_as_technical_detail", async () => {
   const user = userEvent.setup();
   render(wrap(<ApiErrorBanner error={{ error: { code: "auth.forbidden", message: "x", message_key: "errors.auth.forbidden", details: {}, request_id: "req_42" } }} />));

@@ -3,7 +3,7 @@
 
 import type { ComponentType, Ref } from "react";
 import type { EdgeTypes } from "@xyflow/react";
-import type { RunNodeState } from "../patterns/StatusBadge";
+import type { RunNodeState, StatusLook } from "../patterns/StatusBadge";
 import type { CanvasTarget, GraphProblem, WorkflowGraph, WorkflowNode } from "./graph";
 import type { NodeKind } from "./nodeKinds";
 
@@ -21,6 +21,8 @@ export interface CanvasNodeContentProps {
   kind: NodeKind | undefined;
   problems: readonly GraphProblem[];
   state: RunNodeState | undefined;
+  /** The finer look of the state (`CanvasProps.looks`): the step where a run hit its time limit. */
+  look?: StatusLook;
   mode: CanvasMode;
   /** The step starts nothing as things stand (`CanvasProps.unused`): its name reads muted. */
   unused?: boolean;
@@ -50,6 +52,12 @@ export interface CanvasProps {
   problems?: readonly GraphProblem[];
   /** Run mode: each node's state. */
   states?: Readonly<Record<string, RunNodeState>>;
+  /**
+   * Run mode: a finer look for some nodes' states (`StatusLook`), e.g. `timed_out` on the step a run stopped
+   * at when it hit its time limit: the node's outline and badge take the warning look instead of the failure.
+   * Only for a node that has a state; the legend lists the looks drawn.
+   */
+  looks?: Readonly<Record<string, StatusLook>>;
   /** Open a node's or an edge's panel (M08's settings and mapping panels). */
   onOpen?: (target: CanvasTarget) => void;
   /**

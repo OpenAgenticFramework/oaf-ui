@@ -95,7 +95,9 @@ test("a running step is never faded: only its ring pulses, its words stay at ful
   expect(frame.className).not.toMatch(/animate-pulse/);
   const halo = frame.querySelector<HTMLElement>('[data-testid="running-halo"]')!;
   expect(halo).toHaveAttribute("aria-hidden");
-  expect(halo.className).toMatch(/motion-safe:animate-pulse/);
+  // The shaped sweep ring: a track and a head that travels round it (shape.css), never the whole node.
+  expect(halo).toHaveAttribute("data-ring", "sweep");
+  expect(halo.querySelector(".oaf-shape__sweep-head")).toHaveAttribute("pathLength", "1");
   expect(view.container.querySelector('[data-node="n0"] [data-testid="running-halo"]')).toBeNull();
 });
 

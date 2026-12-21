@@ -58,6 +58,12 @@ export type BannerProps = Omit<ComponentProps<"div">, "title" | "role"> & {
   technical?: ReactNode;
   /** `role="alert"` when work is blocked or lost (a page that failed, a conflict); else `role="status"`. */
   urgent?: boolean;
+  /**
+   * A standing note, not news: `role="note"`, not a live region, so nothing is announced when it is drawn
+   * and it never answers a page's `getByRole("status")` (a setting's lasting caveat, a step's precondition,
+   * a notice whose announcement goes through a live region of its own). Ignored with `urgent`.
+   */
+  note?: boolean;
   /** Full bleed under a page header: no radius, no side borders. */
   page?: boolean;
   /** Another icon than the tone's. */
@@ -88,22 +94,21 @@ export type BannerProps = Omit<ComponentProps<"div">, "title" | "role"> & {
  * Tone, icon and a title, never colour alone. One banner per surface at a time. Any other prop
  * (`data-testid`, `id`, `aria-*`) goes to the banner itself.
  */
-export function Banner({ tone = "info", title, children, actions, technical, urgent, page, icon, open, className, ...rest }: BannerProps) {
+export function Banner({ tone = "info", title, children, actions, technical, urgent, note, page, icon, open, className, ...rest }: BannerProps) {
   const t = useT();
   const level = useTechnicalLevel();
   const present = usePresence(open ?? true);
-  const { box, icon: iconColour, Icon: ToneIcon, cue } = TONES[tone];
-  const Icon = icon ?? ToneIcon;
+  const { box, icon: iconColour } = TONES[tone];
   if (!present) return null;
   return (
     <div
       data-tone={tone}
       data-state={open === false ? "closed" : "open"}
       {...rest}
-      role={urgent ? "alert" : "status"}
+      role={urgent ? "alert" : note ? "note" : "status"}
       className={cn("oaf-notice flex items-start gap-inline-sm border p-inset-md text-ui text-fg", page ? "border-x-0" : "rounded-lg", box, className)}
     >
-      <BannerIcon Icon={Icon} cue={cue} className={iconColour} />
+      <NoticeIcon tone={tone} icon={icon} className={cn("mt-0.5", iconColour)} />
       <div className="flex min-w-0 flex-1 flex-col gap-stack-xs wrap-anywhere">
         {title && <p className="font-semibold">{title}</p>}
         {children && <div className="grid gap-stack-xs">{children}</div>}
@@ -118,8 +123,17 @@ export function Banner({ tone = "info", title, children, actions, technical, urg
   );
 }
 
-/** The tone's icon with its one gesture. A loop (activity) has a static twin of another shape: a dashed circle. */
-function BannerIcon({ Icon, cue, className }: { Icon: LucideIcon; cue: Cue; className: string }) {
+/**
+ * A notice's tone icon with the tone's one gesture as it arrives (the banner's, and the toast's in its tile):
+ * info sends a ring, success draws its check, warning tilts, danger pops, activity turns, blocked settles. A
+ * loop (activity) has a static twin of another shape under reduced motion: a dashed circle.
+ */
+export function NoticeIcon({ tone, icon, className }: { tone: BannerTone; icon?: LucideIcon; className?: string }) {
+  const { Icon: ToneIcon, cue } = TONES[tone];
+  return <ToneCue Icon={icon ?? ToneIcon} cue={cue} className={className} />;
+}
+
+function ToneCue({ Icon, cue, className }: { Icon: LucideIcon; cue: Cue; className?: string }) {
   const [ringOn, setRingOn] = useState(cue === "ring");
   useEffect(() => {
     if (cue !== "ring") return;
@@ -128,7 +142,7 @@ function BannerIcon({ Icon, cue, className }: { Icon: LucideIcon; cue: Cue; clas
   }, [cue]);
   if (cue === "spin") {
     return (
-      <span className={cn("mt-0.5 inline-flex shrink-0", className)} data-cue="spin">
+      <span className={cn("inline-flex shrink-0", className)} data-cue="spin">
         <Icon aria-hidden className="fb-spin size-icon-sm motion-reduce:hidden" />
         <CircleDashed aria-hidden data-static-twin className="hidden size-icon-sm motion-reduce:inline" />
       </span>
@@ -136,12 +150,12 @@ function BannerIcon({ Icon, cue, className }: { Icon: LucideIcon; cue: Cue; clas
   }
   if (cue === "ring") {
     return (
-      <span className={cn("mt-0.5 inline-flex shrink-0 rounded-pill", ringOn && CUE_CLASS.ring, className)} data-cue="ring">
+      <span className={cn("inline-flex shrink-0 rounded-pill", ringOn && CUE_CLASS.ring, className)} data-cue="ring">
         <Icon aria-hidden className="size-icon-sm" />
       </span>
     );
   }
-  return <Icon aria-hidden data-cue={cue} ref={cue === "draw" ? drawIconRef : undefined} className={cn("mt-0.5 size-icon-sm shrink-0", CUE_CLASS[cue], className)} />;
+  return <Icon aria-hidden data-cue={cue} ref={cue === "draw" ? drawIconRef : undefined} className={cn("size-icon-sm shrink-0", CUE_CLASS[cue], className)} />;
 }
 
 /**

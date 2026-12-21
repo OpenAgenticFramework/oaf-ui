@@ -108,13 +108,11 @@ with `pnpm check:contrast its-brand.css`; if a status fails, change the accent, 
 One vocabulary (mockups TOKENS.md §5). Each state has three colours: `run-<state>` (icon and line, ≥ 3:1), `run-<state>-bg`
 (fill), `run-<state>-fg` (text on that fill).
 
-| API state | Classes | Label | Tone |
-|---|---|---|---|
 | API state | Classes | Label | Tone | Icon and motion (reduced motion) |
 |---|---|---|---|---|
 | `queued` | `run-queued*` | Queued | activity | hourglass turning, `fb-spin-slow` (still) |
 | `starting` | `run-starting*` | Starting | activity | spinner, `fb-spin` (still) |
-| `running` | `run-running*` | Working | activity | spinner `fb-spin`; card and node `fb-sweep-ring` (dashed ring) |
+| `running` | `run-running*` | Working | activity | spinner `fb-spin` (`ActivitySpinner`: still dashed circle); card `fb-sweep-ring`, node the sweep in its shape (dotted track) |
 | `waiting` | `run-waiting*` | Needs you | needs you, solid: `--oaf-run-status-waiting-fill` / `-on-fill` / `-ring` | hand; `fb-ring-attention` until seen (3 px static ring) |
 | `succeeded` | `run-succeeded*` | Done | success | check `fb-draw` + `fb-ring-once` (static 2 px ring for 4 s) |
 | `failed` | `run-failed*` | Failed | danger | circle-x `fb-draw` + `fb-ring-once` (static 2 px ring for 4 s) |
@@ -274,7 +272,8 @@ Component tokens these and the feedback patterns read: `--oaf-activity-ring-widt
 `-offset` 2, `-scale-to` 1.45, `-scale-to-large` 1.12; `--oaf-feedback-stripe-width` 3 (the tone stripe of a banner
 and a toast), `--oaf-feedback-enter-distance` 8 (banner and toast enter), `--oaf-feedback-tile` 56 (empty and blocked
 tile); `--oaf-toast-icon-tile` 28, `--oaf-toast-duration-default` 5000 ms; `--oaf-field-error-color`, `-border`,
-`-icon-size` 16; `--oaf-canvas-node-ring-needs-you`.
+`-icon-size` 16; `--oaf-canvas-node-ring-needs-you` (a canvas node's Needs you ring; the running node's sweep reads
+`--oaf-activity-ring-width` and `--oaf-activity-sheen`).
 
 ## Focus
 

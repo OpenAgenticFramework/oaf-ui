@@ -18,7 +18,7 @@ import { useT } from "../../i18n";
 import { Button } from "../components/button";
 import { Input } from "../components/input";
 import { cn } from "../cn";
-import { StatusBadge, type RunNodeState } from "../patterns/StatusBadge";
+import { StatusBadge, type RunNodeState, type StatusLook } from "../patterns/StatusBadge";
 import { portText } from "./portText";
 import { addNode, connect, disconnect, edgeKey, moveNode, outlineEntries, readingOrder, removeNode, type EditRefusal, type NodePosition, type OutlineEntry, type WorkflowGraph, type WorkflowNode } from "./graph";
 import { NodeKindIcon } from "./nodeIcon";
@@ -84,10 +84,15 @@ export function CanvasOutline(props: CanvasProps) {
   const general = generalProblems(problems, graph);
   // The legend: the shapes of the steps listed and, in a run, their states (the list draws no edges).
   const legendRoles = useMemo(() => new Set<NodeRole>(graph.nodes.map((n) => roleOf(kindOf(kinds, n)))), [graph, kinds]);
-  const { states } = props;
+  const { states, looks } = props;
+  // A step listed in a finer look is in the legend by its look, not by its state (as on the canvas).
   const legendStates = useMemo(
-    () => (mode === "run" && states ? new Set(graph.nodes.map((n) => states[n.id]).filter((s): s is RunNodeState => s !== undefined)) : undefined),
-    [mode, states, graph],
+    () => (mode === "run" && states ? new Set(graph.nodes.filter((n) => !looks?.[n.id]).map((n) => states[n.id]).filter((s): s is RunNodeState => s !== undefined)) : undefined),
+    [mode, states, looks, graph],
+  );
+  const legendLooks = useMemo(
+    () => (mode === "run" && states && looks ? new Set(graph.nodes.filter((n) => states[n.id]).map((n) => looks[n.id]).filter((l): l is StatusLook => l !== undefined)) : undefined),
+    [mode, states, looks, graph],
   );
 
   return (
@@ -95,7 +100,7 @@ export function CanvasOutline(props: CanvasProps) {
       <h2 id={`${base}-title`} className="text-base font-semibold text-fg">
         {t("canvas.outline.title", { name: label })}
       </h2>
-      {(props.legend ?? true) && entries.length > 0 && <CanvasLegend roles={legendRoles} states={legendStates} align="start" placement="inline" />}
+      {(props.legend ?? true) && entries.length > 0 && <CanvasLegend roles={legendRoles} states={legendStates} looks={legendLooks} stateLabels={{ waiting_for_person: t("ds.needs_you") }} align="start" placement="inline" />}
       <ProblemList problems={general} />
       {entries.length === 0 ? (
         <p className="text-sm text-fg-muted">{t("canvas.outline.empty")}</p>
@@ -200,6 +205,7 @@ function OutlineStep({ base, headingId: hid, entry, position, props, kinds, edit
   // A duplicate shows its name's problems, duplicate_node_id among them, which is what flags it.
   const problems = problemsFor(props.problems, node.id);
   const state = states?.[node.id];
+  const look = state ? props.looks?.[node.id] : undefined;
   // As on the canvas, a run's state wins over "starts nothing".
   const unused = !state && (props.unused?.has(node.id) ?? false);
   const outgoing = graph.edges.map((e, index) => ({ e, index })).filter(({ e }) => e.from_node === node.id);
@@ -221,11 +227,11 @@ function OutlineStep({ base, headingId: hid, entry, position, props, kinds, edit
           {t("canvas.outline.step_heading", { n: position + 1, name: node.id, kind: kindName })}
         </h3>
         {duplicate && <span className="text-xs font-medium text-danger">{t("canvas.outline.duplicate")}</span>}
-        {state && <StatusBadge state={state} />}
+        {state && <StatusBadge state={state} look={look} label={state === "waiting_for_person" && !look ? t("ds.needs_you") : undefined} />}
         {/* The step's meta, from the same component and data as the drawn node's (the mockup's list side). */}
         {nodeMeta && (
           <div className="ms-auto grid max-w-72 justify-items-start gap-1 empty:hidden" data-testid="outline-meta">
-            {createElement(nodeMeta, { node, kind, problems, state, mode: props.mode, unused })}
+            {createElement(nodeMeta, { node, kind, problems, state, look, mode: props.mode, unused })}
           </div>
         )}
       </div>

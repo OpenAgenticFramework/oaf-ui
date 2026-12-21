@@ -87,6 +87,11 @@ export interface StatusBadgeProps {
   arrived?: boolean;
   /** A sample of the look that never moves (a diagram's legend): no spin, no ring, no arrival mark. */
   still?: boolean;
+  /**
+   * Its host draws the ring instead (a diagram node rings its whole shape, `NodeShape`): no Needs you ring and
+   * no arrival ring on the badge. The spinner, the drawn check or X and the tilt stay.
+   */
+  ringless?: boolean;
 }
 
 /**
@@ -101,11 +106,12 @@ export interface StatusBadgeProps {
  * warning that tilts its icon once. Under reduced motion nothing moves: the icons are still, Needs you
  * keeps a 3 px static ring and an arrival a static ring for 4 s (feedback.css).
  */
-export function StatusBadge({ state, className, label, icon, look, arrived: arrivedOnMount = false, still = false }: StatusBadgeProps) {
+export function StatusBadge({ state, className, label, icon, look, arrived: arrivedOnMount = false, still = false, ringless = false }: StatusBadgeProps) {
   const t = useT();
   const Icon = icon ?? (look ? LOOK_ICONS[look] : ICONS[state]);
   const needsYou = state === "waiting_for_person";
-  const { ref } = useSeen<HTMLSpanElement>({ enabled: needsYou && !still });
+  const ringing = !still && !ringless;
+  const { ref } = useSeen<HTMLSpanElement>({ enabled: needsYou && ringing });
   const arrived = useArrival(`${state}/${look ?? ""}`, arrivedOnMount) && !still;
   const outcome = state === "done" || state === "failed" || look === "timed_out";
   const working = !still && Icon === LoaderCircle && (state === "running" || look === "starting");
@@ -113,15 +119,16 @@ export function StatusBadge({ state, className, label, icon, look, arrived: arri
   const iconClass = cn("size-3.5", working && "fb-spin", look === "queued" && !still && "fb-spin-slow", look === "timed_out" && arrived && "fb-tilt-once");
   return (
     <span
-      ref={needsYou ? ref : undefined}
+      ref={needsYou && ringing ? ref : undefined}
       data-state={state}
       data-look={look}
       data-arrived={(outcome && arrived) || undefined}
       className={cn(
-        "inline-flex w-fit items-center justify-self-start gap-inline-xs rounded-full border px-2 py-0.5 text-xs font-medium",
+        // One line, always: a pill that wraps in a narrow place (a diagram node) turns into a circle.
+        "inline-flex w-fit items-center justify-self-start gap-inline-xs whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium",
         look ? LOOK_STYLES[look] : STYLES[state],
-        needsYou && !still && "fb-ring-attention",
-        outcome && arrived && "fb-ring-once",
+        needsYou && ringing && "fb-ring-attention",
+        outcome && arrived && ringing && "fb-ring-once",
         className,
       )}
     >

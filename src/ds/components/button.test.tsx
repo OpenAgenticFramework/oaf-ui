@@ -131,4 +131,41 @@ describe("Button disabled with a reason", () => {
     expect(document.querySelector("[data-lock]")).toBeNull();
     expect(screen.getByRole("button")).toHaveAttribute("aria-busy", "true");
   });
+
+  test("turning the reason on and off keeps the same button, its focus and its ref", () => {
+    const ref = vi.fn();
+    const { rerender } = render(
+      <Button ref={ref} disabledReason={undefined}>
+        Publish
+      </Button>,
+    );
+    const button = screen.getByRole("button", { name: "Publish" });
+    button.focus();
+    // No reason yet: the wrapper takes no room.
+    expect(button.parentElement).toHaveClass("contents");
+    rerender(
+      <Button ref={ref} disabledReason="Nothing has changed yet.">
+        Publish
+      </Button>,
+    );
+    expect(screen.getByRole("button", { name: "Publish" })).toBe(button);
+    expect(button).toHaveFocus();
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button.parentElement).toHaveAttribute("data-disabled-reason");
+    rerender(
+      <Button ref={ref} disabledReason={undefined}>
+        Publish
+      </Button>,
+    );
+    expect(screen.getByRole("button", { name: "Publish" })).toBe(button);
+    expect(button).toHaveFocus();
+    expect(document.querySelector("[data-lock]")).toBeNull();
+    // Attached once, never detached and attached again.
+    expect(ref.mock.calls.filter(([el]) => el === null)).toHaveLength(0);
+  });
+
+  test("a button never given a reason has no wrapper", () => {
+    const { container } = render(<Button>Save</Button>);
+    expect(container.firstChild).toBe(screen.getByRole("button"));
+  });
 });

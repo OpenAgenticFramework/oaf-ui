@@ -85,18 +85,19 @@ export function useLatestRequest(): { pending: boolean; run<T>(request: () => Pr
 }
 
 /**
- * Shows a secret once, with Copy, until it is closed; then it is gone from the page. In the info tone
- * (feedback states): it is news to keep, not a person waiting (Needs you's teal fill is for that). It
- * arrives once; Copied draws its check.
+ * Shows a secret once, with Copy, until it is closed; then it is gone from the page. In the warning tone
+ * (feedback states): losing it means making a new one, so it reads as a caution, not as news (info) nor as
+ * a person waiting (Needs you's teal fill is for that). The key icon in the warning colour and the words
+ * "shown only once" carry it, never the colour alone. It arrives once; Copied draws its check.
  */
 export function SecretOnce({ secret, onClose }: { secret: string; onClose(): void }) {
   const t = useT();
   const id = useId();
   const [copied, copy] = useCopy();
   return (
-    <div role="alert" data-tone="info" className="fb-enter grid gap-2 rounded-md border border-info-border bg-info-bg p-3 text-sm text-fg">
+    <div role="alert" data-tone="warning" className="fb-enter grid gap-2 rounded-md border border-warning-border bg-warning-bg p-3 text-sm text-fg">
       <p className="flex items-center gap-2 font-medium">
-        <KeyRound aria-hidden className="size-4 text-info" />
+        <KeyRound aria-hidden className="size-4 shrink-0 text-warning" />
         {t("agents.entry.secret_once")}
       </p>
       <label htmlFor={id} className="sr-only">

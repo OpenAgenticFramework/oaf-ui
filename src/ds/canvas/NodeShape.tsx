@@ -10,7 +10,8 @@
  *
  * - **Stroke and fill** follow the node's state (`data-tone`): idle `border-strong` on `surface`, a
  *   problem `danger`, unused a dashed `border-strong` on `page`, a run state its `status-*` colour (skipped also
- *   dims the fill). The host's rectangle draws no border of its own.
+ *   dims the fill; a step not reached yet is the neutral `pending`; the `timed_out` look is the warning).
+ *   The host's rectangle draws no border of its own.
  * - **Selected** adds a second path, the accent ring, outside the outline. It never replaces the outline's
  *   colour, so a problem or a failed step stays red when selected.
  * - **Focus follows the shape.** A third path, outside the outline by `--oaf-focus-ring-offset`, in
@@ -18,23 +19,33 @@
  *   when the step is selected, so focus always shows a change), shows when the host (class `oaf-shape-focus`) has
  *   `:focus-visible`, or holds an element with class `oaf-shape-focus-target` that has it. The host
  *   then turns its rectangular outline off; nothing else does.
- * - **Running** adds the pulsing halo in the same shape (motion-safe only; `halo`).
+ * - **A run state's ring** (feedback states, approved 2026-12-20), in the same shape, outside the selected ring:
+ *   - running: the activity ring, a faint track with a bright head sweeping round it every 2.4 s (the shaped
+ *     `fb-sweep-ring`; `halo`); under reduced motion a dashed activity ring, still.
+ *   - waiting for a person: the Needs you ring (`--oaf-canvas-node-ring-needs-you`), a slow ring every 2.4 s
+ *     until the person has seen the step (`useSeen`, as `fb-ring-attention`), then a quiet 1 px ring; under
+ *     reduced motion a 3 px static ring.
+ *   - done or failed: one ring as the outcome lands while the node is shown (not when a finished run is
+ *     opened), as `fb-ring-once`; under reduced motion a static 2 px ring for 4 s.
  *
  * The whole drawing is `aria-hidden`: the node's words (its name and kind, and its state's badge) carry
  * the meaning, so the shape is never the only cue.
  */
-import { useLayoutEffect, useRef, useState } from "react";
-import type { RunNodeState } from "../patterns/StatusBadge";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ARRIVAL_MS, type RunNodeState, type StatusLook } from "../patterns/StatusBadge";
+import { useSeen } from "../patterns/useSeen";
 import { cn } from "../cn";
 import { shapeDetail, shapePath, type NodeRole } from "./shapes";
 import "./shape.css";
 
-export type ShapeTone = "idle" | "problem" | "unused" | RunNodeState;
+export type ShapeTone = "idle" | "problem" | "unused" | RunNodeState | "timed_out";
 
 export interface NodeShapeProps {
   role: NodeRole;
   /** A run state colours the outline; it wins over `unused`. */
   state?: RunNodeState;
+  /** The state's finer look: `timed_out` draws the warning outline (a limit, not a failure). */
+  look?: StatusLook;
   /** The node has problems: the danger outline, over any state. */
   problem?: boolean;
   /** The node starts nothing as things stand: a dashed outline in `border-strong` on the page colour. */
@@ -42,7 +53,7 @@ export interface NodeShapeProps {
   selected?: boolean;
   /** The outline's stroke width in pixels (the canvas draws 2, the agent diagram 1). */
   stroke?: number;
-  /** Draw the running halo; by default while `state` is `running` and there is no problem. */
+  /** Draw the running ring; by default while `state` is `running` and there is no problem. */
   halo?: boolean;
   /**
    * The host's padding box, when the host measures it already (the canvas's step does, for its ports): the
@@ -55,10 +66,30 @@ export interface NodeShapeProps {
 /** The size drawn before the first measure (a canvas node's least size), and where nothing is laid out. */
 const FALLBACK = { width: 224, height: 96 };
 
-export function toneOf({ state, problem, unused }: Pick<NodeShapeProps, "state" | "problem" | "unused">): ShapeTone {
+export function toneOf({ state, look, problem, unused }: Pick<NodeShapeProps, "state" | "look" | "problem" | "unused">): ShapeTone {
   if (problem) return "problem";
-  if (state) return state;
+  if (state) return look === "timed_out" ? "timed_out" : state;
   return unused ? "unused" : "idle";
+}
+
+/** The run state's ring, if any (`NodeShape`): sweeping while it runs, attention while it needs a person, once on an outcome. */
+export type ShapeRing = "sweep" | "attention" | "once";
+
+/** True for `ARRIVAL_MS` after the tone turns to done or failed while the node is shown (not on mounting). */
+function useOutcomeArrival(tone: ShapeTone): boolean {
+  const [arrival, setArrival] = useState(0);
+  const last = useRef(tone);
+  useEffect(() => {
+    if (last.current === tone) return;
+    last.current = tone;
+    setArrival((n) => (tone === "done" || tone === "failed" ? Math.abs(n) + 1 : 0));
+  }, [tone]);
+  useEffect(() => {
+    if (arrival <= 0) return;
+    const timer = setTimeout(() => setArrival(0), ARRIVAL_MS);
+    return () => clearTimeout(timer);
+  }, [arrival]);
+  return arrival > 0;
 }
 
 function px(el: Element, name: string, fallback: number): number {
@@ -73,8 +104,9 @@ function rings(el: Element): { offset: number; width: number } {
   return ringTokens;
 }
 
-export function NodeShape({ role, state, problem = false, unused = false, selected = false, stroke = 2, halo, size, className }: NodeShapeProps) {
+export function NodeShape({ role, state, look, problem = false, unused = false, selected = false, stroke = 2, halo, size, className }: NodeShapeProps) {
   const ref = useRef<SVGSVGElement>(null);
+  const [host, setHost] = useState<HTMLElement | null>(null);
   const [own, setBox] = useState(FALLBACK);
   const given = size !== undefined;
   // Until the first measure, the tokens' defaults (2 px and 2 px).
@@ -83,6 +115,7 @@ export function NodeShape({ role, state, problem = false, unused = false, select
     const svg = ref.current;
     const host = svg?.parentElement;
     if (!svg || !host) return;
+    setHost(host);
     setRing((old) => {
       const read = rings(svg);
       return old.offset === read.offset && old.width === read.width ? old : read;
@@ -101,17 +134,21 @@ export function NodeShape({ role, state, problem = false, unused = false, select
   }, [given]);
   const box = size ?? own;
 
-  const tone = toneOf({ state, problem, unused });
+  const tone = toneOf({ state, look, problem, unused });
+  const arrived = useOutcomeArrival(tone);
   const { width, height } = box;
   const outline = shapePath(role, width, height, stroke / 2);
   const detail = shapeDetail(role, width, height, stroke / 2);
-  // Rings sit outside the outline, their stroke's centre at the offset plus half the ring. The selected ring
-  // is the first; focus is drawn outside it, a gap and a ring further out, so tabbing onto the selected step
-  // still shows a change (WCAG 2.4.7). Without a selection, focus is the first ring.
-  const first = ring.offset + ring.width / 2;
-  const selectedRing = shapePath(role, width, height, -first);
-  const focusRing = shapePath(role, width, height, -(selected ? first + ring.offset + ring.width : first));
   const running = halo ?? (state === "running" && !problem);
+  const runRing: ShapeRing | null = running ? "sweep" : tone === "waiting_for_person" ? "attention" : arrived ? "once" : null;
+  // Rings sit outside the outline, their stroke's centre at the offset plus half the ring, one after the other:
+  // the selected ring, then the run state's ring, then focus, a gap and a ring further out each, so tabbing
+  // onto a selected or ringed step still shows a change (WCAG 2.4.7). With neither, focus is the first ring.
+  const first = ring.offset + ring.width / 2;
+  const step = ring.offset + ring.width;
+  const selectedRing = shapePath(role, width, height, -first);
+  const runAt = first + (selected ? step : 0);
+  const focusRing = shapePath(role, width, height, -(first + ((selected ? 1 : 0) + (runRing ? 1 : 0)) * step));
   return (
     <>
       <svg
@@ -130,14 +167,46 @@ export function NodeShape({ role, state, problem = false, unused = false, select
         {selected && <path className="oaf-shape__ring" d={selectedRing} data-testid="shape-selected" />}
         <path className="oaf-shape__focus" d={focusRing} data-testid="shape-focus" />
       </svg>
-      {running && (
-        <span aria-hidden data-testid="running-halo" className="oaf-shape__halo pointer-events-none absolute inset-0 motion-safe:animate-pulse">
+      {runRing === "sweep" && (
+        <span aria-hidden data-testid="running-halo" data-ring="sweep" className="oaf-shape__halo oaf-shape__sweep">
           <svg aria-hidden focusable="false" width={width} height={height} className="oaf-shape__svg">
-            <path d={shapePath(role, width, height, -2)} />
+            <path className="oaf-shape__sweep-track" d={shapePath(role, width, height, -runAt)} />
+            <path className="oaf-shape__sweep-head" d={shapePath(role, width, height, -runAt)} pathLength={1} />
+          </svg>
+        </span>
+      )}
+      {runRing === "attention" && <AttentionRing host={host} d={shapePath(role, width, height, -runAt)} width={width} height={height} />}
+      {runRing === "once" && (
+        <span aria-hidden data-testid="outcome-ring" data-ring="once" data-tone={tone} className="oaf-shape__halo oaf-shape__once">
+          <svg aria-hidden focusable="false" width={width} height={height} className="oaf-shape__svg">
+            <path d={shapePath(role, width, height, -runAt)} />
           </svg>
         </span>
       )}
     </>
+  );
+}
+
+/**
+ * Needs you's ring on a node: it loops until the person has seen the step (`useSeen` on the node itself: the
+ * pointer, focus, or 4.8 s in view), then stays as a quiet 1 px ring. A new ask (the node leaves the state and
+ * comes back) is a new ring, unseen.
+ */
+function AttentionRing({ host, d, width, height }: { host: HTMLElement | null; d: string; width: number; height: number }) {
+  const { ref, seen } = useSeen<HTMLElement>();
+  useLayoutEffect(() => {
+    ref(host);
+    return () => {
+      host?.removeAttribute("data-seen");
+      ref(null);
+    };
+  }, [host, ref]);
+  return (
+    <span aria-hidden data-testid="attention-ring" data-ring="attention" data-seen={seen || undefined} className="oaf-shape__halo oaf-shape__attention">
+      <svg aria-hidden focusable="false" width={width} height={height} className="oaf-shape__svg">
+        <path d={d} />
+      </svg>
+    </span>
   );
 }
 

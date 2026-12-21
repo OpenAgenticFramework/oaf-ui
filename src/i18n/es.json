@@ -1013,7 +1013,8 @@
       "done": "Hecho",
       "current": "Ahora",
       "pending": "Todavía no",
-      "failed": "Falló"
+      "failed": "Falló",
+      "needs_you": "Te necesita"
     },
     "loading": {
       "label": "Cargando {thing}",
@@ -1040,7 +1041,12 @@
       "updating": "Actualizando",
       "loading": "Cargando",
       "checking": "Revisando",
-      "working": "Trabajando"
+      "working": "Trabajando",
+      "signing_in": "Iniciando sesión",
+      "cancelling": "Cancelando",
+      "downloading": "Descargando",
+      "stopping": "Deteniendo",
+      "undoing": "Deshaciendo"
     },
     "needs_you": "Te necesita",
     "read_only": "Solo lectura",
@@ -1078,7 +1084,8 @@
       "read_only": "Solo puedes leer esto.",
       "locked": "{holder} está editando. Toma el control de la edición para cambiarlo.",
       "fix_errors": "Primero corrige los campos con un problema.",
-      "nothing_changed": "Todavía no hay cambios."
+      "nothing_changed": "Todavía no hay cambios.",
+      "fill_required": "Primero completa los campos obligatorios."
     }
   },
   "setup": {
