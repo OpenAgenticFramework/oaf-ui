@@ -1530,6 +1530,8 @@ export class FakeApi {
 
   /** M18 files by id, in the order they were planted. */
   readonly files = new Map<string, FakeFile>();
+  /** A file's own bytes when a test or the gallery planted them (a real picture); else `size` zero bytes. */
+  private readonly fileBytes = new Map<string, Uint8Array<ArrayBuffer>>();
   private fileSeq = 0;
   /**
    * The origin download links are minted on. The API's own base URL unless a test sets another, to
@@ -1556,15 +1558,16 @@ export class FakeApi {
   }
 
   /** Plants an agent's picture (M18: owner `agent`) and names it on the agent, and answers its id. */
-  plantAgentPicture(agentId: string, opts: { contentType?: string; size?: number } = {}): string {
+  plantAgentPicture(agentId: string, opts: { contentType?: string; size?: number; bytes?: Uint8Array<ArrayBuffer> } = {}): string {
     this.fileSeq += 1;
     const id = `fil_${this.fileSeq}`;
+    if (opts.bytes) this.fileBytes.set(id, opts.bytes);
     this.files.set(id, {
       id,
       owner: { kind: "agent", id: agentId },
       name: `picture-${this.fileSeq}.png`,
       content_type: opts.contentType ?? "image/png",
-      size: opts.size ?? 68,
+      size: opts.bytes?.length ?? opts.size ?? 68,
       state: "stored",
       pinned: false,
       expires_at: null,
@@ -4734,7 +4737,7 @@ export class FakeApi {
     if (bytes && req.method === "GET") {
       const file = this.files.get(bytes[1]);
       if (!file || req.query.get("link") !== `lnk_${file.id}` || !req.query.get("secret") || !req.query.get("sig")) return errorResponse(403, "file.link_invalid");
-      return new Response(new Uint8Array(file.size), { status: 200, headers: { "content-type": "application/octet-stream", "content-disposition": "attachment" } });
+      return new Response(this.fileBytes.get(file.id) ?? new Uint8Array(file.size), { status: 200, headers: { "content-type": "application/octet-stream", "content-disposition": "attachment" } });
     }
     const link = /^\/v1\/files\/([^/]+)\/download-link$/.exec(path);
     if (link && req.method === "POST") {
