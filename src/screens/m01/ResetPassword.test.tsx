@@ -19,8 +19,9 @@ test("a new password typed differently the second time is not sent", async () =>
 
   await user.type(await screen.findByLabelText("New password"), NEW_PASSWORD);
   await user.type(screen.getByLabelText("Confirm password"), "a brand new passwort{Enter}");
-  expect(screen.getByText("The passwords do not match.")).toBeVisible();
-  expect(screen.getByRole("button", { name: "Change password" })).toBeDisabled();
+  // Said on submit as an alert (validation B); the button stays usable, the call is not made.
+  expect(await screen.findByRole("alert")).toHaveTextContent("The passwords do not match.");
+  expect(screen.getByRole("button", { name: "Change password" })).not.toBeDisabled();
   expect(screen.queryByText("Your password is changed")).toBeNull();
   expect(fake.requests.filter((r) => r.path === "/v1/auth/password-reset/confirm")).toHaveLength(0);
 });
@@ -169,4 +170,34 @@ test("the new password is in the confirm body and in nothing else", async () => 
   expect(carrying.map((r) => r.path)).toEqual(["/v1/auth/password-reset/confirm"]);
   expect(document.body.innerHTML).not.toContain(NEW_PASSWORD);
   expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain(NEW_PASSWORD);
+});
+
+test("a changed password is said in the success look, and the request in the info tone", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  fake.issueResetToken("rt_look");
+  window.history.replaceState(null, "", "/reset-password#token=rt_look");
+  renderScreen(fake, () => <ResetPassword />);
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText("New password"), NEW_PASSWORD);
+  await user.type(screen.getByLabelText("Confirm password"), `${NEW_PASSWORD}{Enter}`);
+  const done = await screen.findByTestId("reset-done");
+  expect(done).toHaveAttribute("role", "status");
+  expect(done.querySelector("[data-draw-icon]")).toHaveClass("text-success");
+});
+
+test("asking for a link shows Sending while the call is out, then the info notice", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  fake.on("POST", "/v1/auth/password-reset", async (req) => {
+    await held;
+    return fake.answerUnheld(req);
+  });
+  window.history.replaceState(null, "", "/reset-password");
+  renderScreen(fake, () => <ResetPassword />);
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText("Email"), "ana@example.test{Enter}");
+  expect(await screen.findByRole("button", { name: /Sending/ })).toHaveAttribute("aria-busy", "true");
+  release();
+  expect(await screen.findByTestId("reset-sent")).toHaveAttribute("data-tone", "info");
 });

@@ -14,7 +14,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useApi } from "../../api/react";
 import type { ApiErrorBody } from "../../api/errors";
+import { CircleCheck, LoaderCircle } from "lucide-react";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Banner } from "../../ds/patterns/Banner";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { useT } from "../../i18n";
 import { asErrorBody, SignedOutFrame, SignInLink, useLinkToken } from "./signed-out";
 
@@ -62,13 +65,13 @@ export default function VerifyEmail() {
   if (outcome) {
     return (
       <SignedOutFrame title={t("auth.verify.done_title")}>
-        <p className="text-sm text-fg-muted">
-          {outcome.kind === "invite_refused"
-            ? t("auth.verify.invite_refused_body")
-            : outcome.kind === "invited"
-              ? t("auth.verify.invited_body")
-              : t("auth.verify.done_body")}
+        {/* Confirmed: the success look (the check draws once). The address is confirmed even when the
+            invite was refused; that part is the warning beside it. */}
+        <p role="status" data-testid="verify-done" className="inline-flex items-start gap-inline-xs text-sm text-fg">
+          <DrawIcon icon={CircleCheck} className="mt-0.5 size-icon-sm shrink-0 text-success" />
+          {outcome.kind === "invited" ? t("auth.verify.invited_body") : t("auth.verify.done_body")}
         </p>
+        {outcome.kind === "invite_refused" && <Banner tone="warning" title={t("auth.verify.invite_refused_body")} data-testid="invite-refused" />}
         <SignInLink />
       </SignedOutFrame>
     );
@@ -76,7 +79,11 @@ export default function VerifyEmail() {
 
   return (
     <SignedOutFrame title={t("auth.verify.title")}>
-      <p className="text-sm text-fg-muted">{t("auth.verify.working")}</p>
+      {/* The confirm call in flight: the activity spinner and its words, a polite status (F-009). */}
+      <p role="status" aria-busy="true" data-testid="verify-working" className="inline-flex items-center gap-inline-xs text-sm font-medium text-activity">
+        <LoaderCircle aria-hidden className="size-icon-sm shrink-0 fb-spin" />
+        {t("auth.verify.working")}
+      </p>
     </SignedOutFrame>
   );
 }

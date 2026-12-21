@@ -21,6 +21,7 @@
  */
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { LoaderCircle } from "lucide-react";
 import { ME_KEY, useApi, useMe, useSessionHolder } from "../../api/react";
 import type { PendingEnrolment } from "../../api/session";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -170,8 +171,13 @@ function Enrol({ onEnrolled, note, focusOnStart = false }: { onEnrolled?: () => 
       {note === undefined ? <p className="text-sm text-fg-muted">{t("setup.two_factor.required")}</p> : note}
       {error && <ApiErrorMessage error={error} />}
       {/* Present from the first render, so the word is announced when it appears and not missed. */}
-      <p role="status" className={enrolment === null && !error ? "text-sm text-fg-muted" : "sr-only"}>
-        {enrolment === null && !error ? t("shell.loading") : ""}
+      <p role="status" aria-busy={enrolment === null && !error ? true : undefined} className={enrolment === null && !error ? "m-0 inline-flex items-center gap-inline-xs text-sm font-medium text-activity" : "sr-only"}>
+        {enrolment === null && !error && (
+          <>
+            <LoaderCircle aria-hidden className="size-icon-sm shrink-0 fb-spin" />
+            {t("ds.loading.generic")}
+          </>
+        )}
       </p>
       {enrolment !== null && (
         <>
@@ -204,7 +210,7 @@ function Enrol({ onEnrolled, note, focusOnStart = false }: { onEnrolled?: () => 
                 />
               )}
             </Field>
-            <Button type="submit" disabled={busy || !code.trim()}>
+            <Button type="submit" busy={busy} busyLabel={t("ds.busy.checking")} disabled={!busy && !code.trim()}>
               {t("setup.two_factor.submit")}
             </Button>
           </Form>

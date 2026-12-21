@@ -23,6 +23,7 @@ import { Button } from "../../ds/components/button";
 import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Banner } from "../../ds/patterns/Banner";
 import { useT } from "../../i18n";
 import { leaveOrigin, Link } from "../../shell/router";
 import { leaveSignIn, rememberReturnPath } from "./returnTo";
@@ -79,6 +80,31 @@ function inOwnWords(body: ApiErrorBody): ApiErrorBody {
   return { ...body, error: { ...body.error, message_key: key } };
 }
 
+/**
+ * What the screen has to say that is not a failure (feedback states, F-066 and F-077): a session that
+ * ended, an address not confirmed yet. Those are situations to act on, said in the info tone as a polite
+ * status; a refusal (a wrong password, the service down) stays the red alert.
+ */
+const SITUATIONS = new Set(["ui.session_expired", "auth.email_not_verified"]);
+
+function isSituation(body: ApiErrorBody): boolean {
+  return SITUATIONS.has(body.error.code);
+}
+
+/** A situation in the info tone; its reference (when the service gave one) under the technical details. */
+function SituationNotice({ body }: { body: ApiErrorBody }) {
+  const t = useT();
+  const { message_key: key, request_id: requestId } = body.error;
+  return (
+    <Banner
+      tone="info"
+      title={t(key)}
+      data-testid="sign-in-notice"
+      technical={requestId ? <p className="m-0 font-mono text-caption text-fg-muted">{t("ds.error.reference", { request_id: requestId })}</p> : undefined}
+    />
+  );
+}
+
 export default function SignIn({ notice }: { notice?: ApiErrorBody }) {
   const t = useT();
   const client = useApi();
@@ -90,6 +116,8 @@ export default function SignIn({ notice }: { notice?: ApiErrorBody }) {
   const [prefilled] = useState(() => email !== "");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  /** Which button the work in flight came from, so that one shows it (busy) and the rest wait. */
+  const [acting, setActing] = useState<string | null>(null);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   /** The attempt stopped for a second factor: the challenge screen answers it, in place of this one. */
   const [secondFactor, setSecondFactor] = useState(false);
@@ -107,6 +135,7 @@ export default function SignIn({ notice }: { notice?: ApiErrorBody }) {
 
   const submit = async () => {
     setBusy(true);
+    setActing("password");
     setTried(true);
     setError(null);
     setSecondFactor(false);
@@ -133,6 +162,7 @@ export default function SignIn({ notice }: { notice?: ApiErrorBody }) {
 
   const confirmWithCode = async () => {
     setBusy(true);
+    setActing("code");
     setError(null);
     try {
       const { data, error: refused } = await client.POST("/v1/auth/invitation-code", { body: { email, password, code } });
@@ -161,6 +191,7 @@ export default function SignIn({ notice }: { notice?: ApiErrorBody }) {
 
   const startRedirect = async (provider: (typeof REDIRECT_PROVIDERS)[number]) => {
     setBusy(true);
+    setActing(provider);
     setTried(true);
     setError(null);
     try {
@@ -182,16 +213,20 @@ export default function SignIn({ notice }: { notice?: ApiErrorBody }) {
 
   return (
     <SignedOutFrame title={t("auth.sign_in.title")}>
-      {shown && <ApiErrorMessage error={shown} />}
-      {inviteRefused && (
-        <p role="status" className="text-sm text-fg">
-          {t("auth.verify.invite_refused_body")}
-        </p>
-      )}
+      {shown && (isSituation(shown) ? <SituationNotice body={shown} /> : <ApiErrorMessage error={shown} />)}
+      {/* The address is confirmed and only the invite failed: something to know, in the warning tone. */}
+      {inviteRefused && <Banner tone="warning" title={t("auth.verify.invite_refused_body")} data-testid="invite-refused" />}
       {providers.length > 0 && (
         <div className="grid gap-2">
           {providers.map((provider) => (
-            <Button key={provider} variant="secondary" disabled={busy} onClick={() => void startRedirect(provider)}>
+            <Button
+              key={provider}
+              variant="secondary"
+              busy={busy && acting === provider}
+              busyLabel={t("ds.busy.connecting")}
+              disabled={busy && acting !== provider}
+              onClick={() => void startRedirect(provider)}
+            >
               {t(`auth.sign_in.with_${provider}`)}
             </Button>
           ))}
@@ -228,7 +263,7 @@ export default function SignIn({ notice }: { notice?: ApiErrorBody }) {
             />
           )}
         </Field>
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" busy={busy && acting === "password"} busyLabel={t("ds.busy.checking")} disabled={busy && acting !== "password"}>
           {t("auth.sign_in.submit")}
         </Button>
       </Form>
@@ -247,7 +282,7 @@ export default function SignIn({ notice }: { notice?: ApiErrorBody }) {
           <Field label={t("auth.sign_in.code_label")}>
             {(p) => <Input {...p} autoComplete="one-time-code" spellCheck={false} className="font-mono" value={code} onChange={(e) => setCode(e.target.value)} />}
           </Field>
-          <Button type="submit" disabled={busy || !code.trim() || !password}>
+          <Button type="submit" busy={busy && acting === "code"} busyLabel={t("ds.busy.checking")} disabled={(busy && acting !== "code") || !code.trim() || !password}>
             {t("auth.sign_in.code_submit")}
           </Button>
         </Form>

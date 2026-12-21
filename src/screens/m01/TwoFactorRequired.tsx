@@ -21,6 +21,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { ME_KEY, useSessionHolder, type Me } from "../../api/react";
 import { Button } from "../../ds/components/button";
+import { Banner } from "../../ds/patterns/Banner";
 import { usePageTitle } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
@@ -51,7 +52,10 @@ export default function TwoFactorRequired() {
       <p className="text-sm font-medium text-fg-muted">{t("app.title")}</p>
       <h1 className="text-2xl font-semibold text-fg">{t("two_factor.required.title")}</h1>
       <section className="grid gap-4 rounded-lg border border-border bg-surface p-4 md:p-6">
-        <p className="text-sm text-fg-muted">{t("two_factor.required.body")}</p>
+        {/* A hard block: nothing else is reachable until this is done, so it is said in the blocked tone (F-089). */}
+        <Banner tone="blocked" data-testid="two-factor-required">
+          <p>{t("two_factor.required.body")}</p>
+        </Banner>
         <TwoFactorStep onEnrolled={enrolled} note={<p className="text-sm text-fg-muted">{t("two_factor.required.other_sessions")}</p>} />
       </section>
       <Button variant="secondary" className="w-fit" onClick={() => void session.logout()}>

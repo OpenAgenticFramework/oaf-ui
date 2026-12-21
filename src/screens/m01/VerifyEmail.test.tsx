@@ -66,3 +66,16 @@ test("no token at all asks for the link rather than calling the API", async () =
   expect(await screen.findByText("Open the link we emailed you")).toBeVisible();
   expect(fake.requestsTo("/v1/auth/email-verification")).toHaveLength(0);
 });
+
+test("the confirm in flight is the activity spinner as a polite status, then the success look", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  fake.issueVerificationToken("vt_look");
+  window.history.replaceState(null, "", "/verify-email#token=vt_look");
+  renderScreen(fake, () => <VerifyEmail />);
+  const working = screen.getByTestId("verify-working");
+  expect(working).toHaveAttribute("role", "status");
+  expect(working).toHaveClass("text-activity");
+  const done = await screen.findByTestId("verify-done");
+  expect(done).toHaveAttribute("role", "status");
+  expect(done.querySelector("[data-draw-icon]")).toHaveClass("text-success");
+});

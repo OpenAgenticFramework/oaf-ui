@@ -32,13 +32,16 @@
  * component when the step is left; it is never seeded, stored or read back from the server.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Download } from "lucide-react";
+import { CircleCheck, Download, LoaderCircle, TriangleAlert } from "lucide-react";
 import { useApi } from "../../api/react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { Button } from "../../ds/components/button";
 import { Field, Form, Label } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Banner } from "../../ds/patterns/Banner";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
+import { Loading } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { useCompleteStep } from "./setup";
 
@@ -57,6 +60,8 @@ export default function MasterKeyStep() {
   /** Recording step 3 after a confirmed backup was refused; the button below tries again. */
   const [recordFailed, setRecordFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** Which action `busy` belongs to: its own control says so, the others wait. */
+  const [acting, setActing] = useState<"download" | "confirm" | "record" | null>(null);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const prepared = useRef(false);
 
@@ -85,6 +90,7 @@ export default function MasterKeyStep() {
 
   const record = useCallback(async () => {
     setBusy(true);
+    setActing("record");
     setError(null);
     setRecordFailed(false);
     try {
@@ -108,6 +114,7 @@ export default function MasterKeyStep() {
 
   const download = async () => {
     setBusy(true);
+    setActing("download");
     setError(null);
     try {
       const { data, error: refused } = await client.POST("/v1/operator/vault/master-keys/{key_id}/sealed-backup", {
@@ -130,6 +137,7 @@ export default function MasterKeyStep() {
 
   const confirm = async (file: File) => {
     setBusy(true);
+    setActing("confirm");
     setError(null);
     try {
       const { data, error: refused } = await client.POST("/v1/operator/vault/backup-confirmation", {
@@ -153,12 +161,15 @@ export default function MasterKeyStep() {
       <h2 className="text-lg font-semibold">{t("setup.master_key.title")}</h2>
       {keyId !== null && <p className="text-sm text-fg-muted">{t("setup.master_key.body")}</p>}
       {/* The part nobody expects, before the button that acts on it. */}
-      <p role="note" className="rounded-md border border-danger bg-surface px-3 py-2 text-sm text-danger">
-        {t("setup.master_key.warning")}
-      </p>
+      {/* A warning, not a failure: the warning tone's stripe, triangle (tilts once) and tint, kept a
+          note (read in place, not announced). */}
+      <div role="note" data-tone="warning" className="oaf-notice flex items-start gap-inline-sm rounded-lg border border-warning-border bg-warning-bg p-inset-md text-ui text-fg">
+        <TriangleAlert aria-hidden className="fb-tilt-once mt-0.5 size-icon-sm shrink-0 text-warning" />
+        <p>{t("setup.master_key.warning")}</p>
+      </div>
       {error && <ApiErrorMessage error={error} />}
       {keyId === null ? (
-        !error && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>
+        !error && <Loading />
       ) : (
         <>
           <div className="grid gap-stack-sm">
@@ -186,13 +197,13 @@ export default function MasterKeyStep() {
                 />
               )}
             </Field>
-            <Button type="submit" disabled={busy || !passphrase}>
+            <Button type="submit" busy={busy && acting === "download"} busyLabel={t("ds.busy.exporting")} disabled={(busy && acting !== "download") || !passphrase}>
               <Download aria-hidden />
               {t("setup.master_key.download")}
             </Button>
           </Form>
           {downloaded && <p className="text-sm text-fg-muted">{t("setup.master_key.downloaded", { file: `${keyId}.sealed` })}</p>}
-          {downloaded && changedSinceDownload && <p className="text-sm text-fg-muted">{t("setup.master_key.passphrase_changed")}</p>}
+          {downloaded && changedSinceDownload && <Banner tone="warning" title={t("setup.master_key.passphrase_changed")} data-testid="passphrase-changed" />}
           <Field label={t("setup.master_key.upload")} description={t("setup.master_key.upload_hint")}>
             {(p) => (
               <Input
@@ -208,9 +219,24 @@ export default function MasterKeyStep() {
               />
             )}
           </Field>
-          {confirmed && <p className="text-sm text-fg-muted">{t("setup.master_key.confirmed")}</p>}
+          {/* The server is opening the uploaded backup: the activity spinner and its word, a polite status. */}
+          <p role="status" className="m-0 inline-flex items-center gap-inline-xs text-sm font-medium text-activity">
+            {busy && acting === "confirm" && (
+              <>
+                <LoaderCircle aria-hidden className="size-icon-sm shrink-0 fb-spin" />
+                {t("ds.busy.checking")}
+              </>
+            )}
+          </p>
+          {/* Opened: the success look, its check drawn once. */}
+          {confirmed && (
+            <p role="status" data-testid="backup-confirmed" className="inline-flex items-start gap-inline-xs text-sm text-fg">
+              <DrawIcon icon={CircleCheck} className="mt-0.5 size-icon-sm shrink-0 text-success" />
+              {t("setup.master_key.confirmed")}
+            </p>
+          )}
           {confirmed && recordFailed && (
-            <Button className="w-fit" disabled={busy} onClick={() => void record()}>
+            <Button className="w-fit" busy={busy && acting === "record"} busyLabel={t("ds.busy.saving")} onClick={() => void record()}>
               {t("setup.master_key.continue")}
             </Button>
           )}

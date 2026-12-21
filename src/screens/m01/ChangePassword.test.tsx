@@ -60,13 +60,35 @@ test("a wrong current password is refused and nothing is kept on screen", async 
   expect(fake.password).toBe(FAKE_PASSWORD);
 });
 
-test("the button waits until both new passwords match", async () => {
+test("new passwords that differ are said on submit, and nothing is sent", async () => {
   const fake = new FakeApi();
   fake.me = { ...fake.me, two_factor_enrolled: false };
   await renderSignedIn(fake, () => <ChangePassword />);
   const user = userEvent.setup();
 
   await fill(user, FAKE_PASSWORD, NEW, `${NEW}x`);
-  expect(screen.getByRole("button", { name: "Change password" })).toBeDisabled();
+  // Not while typing (validation B): only once the person submits.
+  expect(screen.queryByText("The passwords do not match.")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Change password" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("The passwords do not match.");
   expect(fake.passwordChanges).toHaveLength(0);
+});
+
+test("Change password is busy while the change is sent, then done in the success look", async () => {
+  const fake = new FakeApi();
+  fake.me = { ...fake.me, two_factor_enrolled: false };
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  fake.on("POST", "/v1/me/password", async (req) => {
+    await held;
+    return fake.answerUnheld(req);
+  });
+  await renderSignedIn(fake, () => <ChangePassword />);
+  const user = userEvent.setup();
+  await fill(user, FAKE_PASSWORD, NEW);
+  await user.click(screen.getByRole("button", { name: "Change password" }));
+  expect(await screen.findByRole("button", { name: /Saving/ })).toHaveAttribute("aria-busy", "true");
+  release();
+  const done = await screen.findByTestId("password-changed");
+  expect(done.querySelector("[data-draw-icon]")).toHaveClass("text-success");
 });

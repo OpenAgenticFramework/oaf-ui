@@ -87,10 +87,11 @@ export default function CreateWorkspaceDialog({ onClose }: { onClose(): void }) 
             {(p) => <Input {...p} autoFocus maxLength={200} disabled={busy} value={name} onChange={(e) => setName(e.target.value)} />}
           </Field>
           <DialogFooter>
-            <Button type="button" variant="secondary" disabled={busy} onClick={onClose}>
+            {/* While the workspace is being made the dialog cannot be left: Cancel says why (7a). */}
+            <Button type="button" variant="secondary" disabledReason={busy ? t("ds.disabled.busy") : undefined} onClick={onClose}>
               {t("workspaces.create.cancel")}
             </Button>
-            <Button type="submit" disabled={busy || !name.trim()}>
+            <Button type="submit" busy={busy} busyLabel={t("ds.busy.creating")} disabled={!busy && !name.trim()}>
               {t("workspaces.create.submit")}
             </Button>
           </DialogFooter>

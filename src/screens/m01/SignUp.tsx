@@ -15,10 +15,13 @@ import { useTranslation } from "react-i18next";
 import { useApi } from "../../api/react";
 import type { ApiErrorBody } from "../../api/errors";
 import { Button } from "../../ds/components/button";
-import { Field, Form } from "../../ds/components/form";
+import { Field, Form, useFormErrors } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
+import { MailCheck } from "lucide-react";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Banner } from "../../ds/patterns/Banner";
+import { ErrorSummary } from "../../ds/patterns/ErrorSummary";
 import { LANGUAGES, useT, type Language } from "../../i18n";
 import { asErrorBody, SignedOutFrame, SignInLink, useLinkToken } from "./signed-out";
 import { rememberSignUp } from "./signUpOutcome";
@@ -46,6 +49,10 @@ export default function SignUp({ tokenName = "invitation_token" }: { tokenName?:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const [sent, setSent] = useState<Sent | null>(null);
+  // Validation B: said on submit, then again as a marked field loses focus; never on a keystroke.
+  const form = useFormErrors<"confirm">(() => ({
+    confirm: confirmPassword !== password ? t("auth.sign_up.password_mismatch") : undefined,
+  }));
 
   const submit = async () => {
     setBusy(true);
@@ -77,7 +84,10 @@ export default function SignUp({ tokenName = "invitation_token" }: { tokenName?:
     const key = sent.verification === "sent" ? "sent" : sent.invited ? "invited_code" : "not_configured";
     return (
       <SignedOutFrame title={t(`auth.sign_up.${key}_title`)}>
-        <p className="text-sm text-fg-muted">{t(`auth.sign_up.${key}_body`, { email: sent.email })}</p>
+        {/* What to do next, in the info tone with its mark (F-037), not a grey line. */}
+        <Banner tone="info" icon={sent.verification === "sent" ? MailCheck : undefined} data-testid="sign-up-next">
+          <p>{t(`auth.sign_up.${key}_body`, { email: sent.email })}</p>
+        </Banner>
         <SignInLink />
       </SignedOutFrame>
     );
@@ -87,10 +97,12 @@ export default function SignUp({ tokenName = "invitation_token" }: { tokenName?:
     <SignedOutFrame title={t(invitation ? "auth.sign_up.invited_title" : "auth.sign_up.title")}>
       {invitation && <p className="text-sm text-fg-muted">{t("auth.sign_up.invited_note")}</p>}
       {error && <ApiErrorMessage error={error} />}
+      <ErrorSummary {...form.summary} />
       <Form
         onSubmit={(e) => {
           e.preventDefault();
-          if (!busy && name && email && password && password === confirmPassword) void submit();
+          if (busy || !form.submit()) return;
+          if (name && email && password) void submit();
         }}
       >
         <Field label={t("auth.sign_up.name")}>
@@ -114,7 +126,9 @@ export default function SignUp({ tokenName = "invitation_token" }: { tokenName?:
         </Field>
         <Field
           label={t("auth.sign_up.password_confirm")}
-          error={confirmPassword && confirmPassword !== password ? t("auth.sign_up.password_mismatch") : undefined}
+          id={form.fieldId("confirm")}
+          error={form.errors.confirm}
+          announceError={form.announceFields}
         >
           {(p) => (
             <Input
@@ -123,6 +137,7 @@ export default function SignUp({ tokenName = "invitation_token" }: { tokenName?:
               autoComplete="new-password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
+              onBlur={() => form.blur("confirm")}
             />
           )}
         </Field>
@@ -142,7 +157,7 @@ export default function SignUp({ tokenName = "invitation_token" }: { tokenName?:
             </Select>
           )}
         </Field>
-        <Button type="submit" disabled={busy || password !== confirmPassword}>
+        <Button type="submit" busy={busy} busyLabel={t("ds.busy.creating")}>
           {t("auth.sign_up.submit")}
         </Button>
       </Form>

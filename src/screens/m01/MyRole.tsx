@@ -7,6 +7,7 @@
  * has the same for the others, is in the menu of admins and owners only.
  */
 import { useMe, useMemberships } from "../../api/react";
+import { Info } from "lucide-react";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
@@ -29,7 +30,13 @@ export default function MyRole() {
           {workspace ? t("roles.mine", { role, workspace }) : t("shell.your_role", { role })}
         </h2>
         <RoleAbilities role={me.role} />
-        {me.role !== "owner" && <p className="text-sm text-fg-muted">{t("roles.ask")}</p>}
+        {/* Who to ask for more: a hint with the info mark, so a missing button has its answer (F-089). */}
+        {me.role !== "owner" && (
+          <p className="inline-flex items-start gap-inline-xs text-sm text-fg-muted">
+            <Info aria-hidden className="mt-0.5 size-icon-sm shrink-0 text-info" />
+            {t("roles.ask")}
+          </p>
+        )}
       </section>
       <RolesTable />
       <Link href="/account" className="w-fit text-sm text-accent underline underline-offset-4">

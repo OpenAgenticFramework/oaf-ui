@@ -12,6 +12,7 @@ import { Suspense } from "react";
 import { useMyActions } from "../../api/react";
 import { ReadErrorBoundary } from "../../ds/patterns/ErrorBoundary";
 import { EmptyState } from "../../ds/patterns/EmptyState";
+import { RouteFallback } from "../../ds/patterns/Loading";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { helpUrl } from "../../shell/help";
@@ -32,7 +33,8 @@ export default function Home() {
       {mayRead ? (
         <section aria-label={t("assistant.label")} className="grid">
           <ReadErrorBoundary>
-            <Suspense fallback={<p className="text-sm text-fg-muted">{t("assistant.loading")}</p>}>
+            {/* Nothing for 300 ms, then the activity bar on the section's top edge (feedback states, loading A). */}
+            <Suspense fallback={<RouteFallback />}>
               <AssistantPlace />
             </Suspense>
           </ReadErrorBoundary>
