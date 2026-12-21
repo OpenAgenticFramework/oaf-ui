@@ -37,7 +37,8 @@
         "submit_template_form": "Continue to the template",
         "starting": "Starting…",
         "creating": "Creating…",
-        "assistant_message": "Build a workflow called “{name}”.\n\n{sentence}"
+        "assistant_message": "Build a workflow called “{name}”.\n\n{sentence}",
+        "templates_loading": "templates"
       }
     }
   },
@@ -79,7 +80,8 @@
         "submit_template_form": "Continuar en la plantilla",
         "starting": "Empezando…",
         "creating": "Creando…",
-        "assistant_message": "Crea un flujo de trabajo llamado “{name}”.\n\n{sentence}"
+        "assistant_message": "Crea un flujo de trabajo llamado “{name}”.\n\n{sentence}",
+        "templates_loading": "plantillas"
       }
     }
   }

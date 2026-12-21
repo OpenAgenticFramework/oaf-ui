@@ -172,3 +172,27 @@ test("a role without the assistant or templates gets each disabled with its reas
   expect(within(dialog).getByRole("radio", { name: "From a template" })).toHaveAccessibleDescription("Your role can't create from a template.");
   expect(within(dialog).getByRole("radio", { name: "Blank" })).toBeChecked();
 });
+
+test("Blank without a name: the message is one alert with its icon; while the draft is made, Create draft is busy and Cancel says it waits", async () => {
+  const fake = new FakeApi();
+  fake.makeAssistantReady();
+  let release!: () => void;
+  const gate = new Promise<void>((go) => (release = go));
+  fake.on("POST", "/v1/workflows", async (req) => {
+    await gate;
+    return fake.answerUnheld(req);
+  });
+  const { dialog, user } = await open(fake, { initialWay: "blank" });
+  await user.click(within(dialog).getByRole("button", { name: "Create draft" }));
+  const alerts = within(dialog).getAllByRole("alert");
+  expect(alerts).toHaveLength(1);
+  expect(alerts[0]).toHaveTextContent(/Write a name/);
+  expect(alerts[0].querySelector("svg")).not.toBeNull();
+  await user.type(nameBox(dialog), "Lead router");
+  await user.click(within(dialog).getByRole("button", { name: "Create draft" }));
+  const busy = await within(dialog).findByRole("button", { name: /Creating/ });
+  expect(busy).toHaveAttribute("aria-busy", "true");
+  expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveAccessibleDescription("Wait until the current action finishes.");
+  release();
+  await waitFor(() => expect(window.location.pathname).toMatch(/^\/workflows\/wf_/));
+});
