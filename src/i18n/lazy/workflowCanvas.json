@@ -150,7 +150,9 @@
         "no_drawing": "The graph this run ran could not be read. Its steps are on the run page.",
         "other_workflow": "This run is of another workflow.",
         "not_found": "We can't find this run, or you can't open it.",
-        "reading": "Reading the run…"
+        "reading": "Reading the run…",
+        "loading_thing": "the run",
+        "timed_out_because": "Stopped by a limit: {reason}"
       },
       "undo": {
         "removed_one": "Removed step {name}",
@@ -317,7 +319,9 @@
         "no_drawing": "No se pudo leer el grafo que ejecutó. Sus pasos están en la página de la ejecución.",
         "other_workflow": "Esta ejecución es de otro workflow.",
         "not_found": "No encontramos esta ejecución, o no puedes abrirla.",
-        "reading": "Leyendo la ejecución…"
+        "reading": "Leyendo la ejecución…",
+        "loading_thing": "la ejecución",
+        "timed_out_because": "Detenida por un límite: {reason}"
       },
       "undo": {
         "removed_one": "Se quitó el paso {name}",

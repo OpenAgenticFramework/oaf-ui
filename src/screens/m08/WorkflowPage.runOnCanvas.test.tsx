@@ -388,3 +388,26 @@ test("?run= refused for another reason (two-factor enrolment needed) says so, no
   expect(notice).toHaveAttribute("data-reason", "error");
   expect(notice).not.toHaveTextContent("We can't find this run");
 });
+
+test("a run stopped by a limit is a warning on the run line, not a failure, and the line says it politely", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const { workflowId } = plantE1Run(fake, { advance: true });
+  const stopped = fake.plantWorkflowRun({
+    workflowId,
+    version: 1,
+    script: [...e1Script("pact_none").slice(0, 3), { status: "timed_out", events: [{ type: "run.limit.reached", payload: { limit: "max_run_time" } }, { type: "run.run.timed_out", payload: { limit: "max_run_time" } }] }],
+    advance: true,
+  });
+  window.history.pushState(null, "", `/workflows/${workflowId}?tab=run&run=${stopped}`);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={workflowId} {...FAST} />);
+  await asList(user);
+  await screen.findByTestId("canvas-run-list", {}, SLOW);
+  await waitFor(() => expect(screen.getByTestId("canvas-run-line")).toHaveAttribute("data-run-status", "timed_out"), SLOW);
+  const line = await screen.findByTestId("canvas-run-failure", {}, SLOW);
+  expect(line).toHaveAttribute("data-tone", "warning");
+  expect(line).toHaveClass("text-warning");
+  expect(line).toHaveTextContent("Stopped by a limit: longest run time");
+  expect(screen.getByTestId("canvas-run-said")).toHaveAttribute("role", "status");
+  expect(screen.getByTestId("canvas-run-said")).toHaveTextContent("Stopped by a limit: longest run time");
+});
