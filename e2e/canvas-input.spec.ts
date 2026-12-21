@@ -7,7 +7,7 @@
  *
  * - The mouse wheel pans: the view's translation changes and its scale does not.
  * - Ctrl + wheel, Cmd + wheel and a trackpad pinch (a wheel with `ctrlKey`, no key held) zoom.
- * - A wheel pan and a click on a step are the person's moves: the canvas stops following the run.
+ * - A wheel pan, a pinch zoom and a click on a step are the person's moves: the canvas stops following the run.
  */
 import { expect, test, type Page } from "@playwright/test";
 
@@ -145,6 +145,21 @@ test.describe("at 1440", () => {
     await settled(page);
     await overPane(page);
     await page.mouse.wheel(0, 60);
+    await runEndsWhereThePersonLeftIt(page);
+  });
+
+  test("a pinch zoom during a followed run stops following it", async ({ page }) => {
+    // Two page loads and a live run to its end: more than the default 30 s on a busy CI runner.
+    test.setTimeout(60_000);
+    const long = await planted(page);
+    await openAt(page, `/workflows/${long.workflowId}?run=${long.live}`);
+    await expect.poll(() => state(page, "start")).toBe("running");
+    const before = await settled(page);
+    await page.locator(".react-flow__pane").evaluate((pane) => {
+      const r = pane.getBoundingClientRect();
+      pane.dispatchEvent(new WheelEvent("wheel", { deltaY: 40, ctrlKey: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, bubbles: true, cancelable: true }));
+    });
+    await expect.poll(async () => (await view(page)).k).toBeLessThan(before.k);
     await runEndsWhereThePersonLeftIt(page);
   });
 
