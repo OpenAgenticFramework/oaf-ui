@@ -15,7 +15,7 @@ export const RUN_NODE_STATES = ["waiting", "running", "done", "failed", "skipped
 
 /** The run-status token each node state is drawn with (index.css maps `status-<node>` onto these). */
 export const NODE_STATE_RUN_STATUS: Record<(typeof RUN_NODE_STATES)[number], string> = {
-  waiting: "queued",
+  waiting: "pending",
   running: "running",
   done: "succeeded",
   failed: "failed",
@@ -23,8 +23,8 @@ export const NODE_STATE_RUN_STATUS: Record<(typeof RUN_NODE_STATES)[number], str
   waiting_for_person: "waiting",
 };
 
-/** The run states of the API (TOKENS.md §5), plus `skipped` for nodes. */
-export const RUN_STATUSES = ["queued", "starting", "running", "waiting", "succeeded", "failed", "cancelled", "timed-out", "skipped"] as const;
+/** The run states of the API (TOKENS.md §5), plus `pending` (a step not reached yet) and `skipped` for nodes. */
+export const RUN_STATUSES = ["queued", "starting", "running", "waiting", "succeeded", "failed", "cancelled", "timed-out", "pending", "skipped"] as const;
 
 const FEEDBACK = ["success", "warning", "danger", "info"] as const;
 const c = (name: string) => `color-${name}`;
@@ -33,10 +33,18 @@ const on = (fg: string, bgs: readonly string[]): Pair[] => bgs.map((bg) => [fg, 
 const BASE_SURFACES = ["bg-page", "bg-surface", "bg-subtle"].map(c);
 const FEEDBACK_FILLS = FEEDBACK.map((f) => c(`${f}-bg`));
 
+/** The feedback-state roles of src/ds/feedback.css: activity (busy for you) and Needs you (a person must act). */
+const ROLES = ["activity", "needs-you"] as const;
+const ROLE_FILLS = ROLES.map((r) => c(`${r}-bg`));
+/** Aliases of the tones (empty = info, blocked and offline = warning, online = success), each with its tint. */
+const ALIASES = ["empty", "blocked", "offline", "online"] as const;
+/** Every tone a banner or toast stripe (--oaf-feedback-stripe-width) is drawn in. */
+const STRIPE_TONES = [...FEEDBACK, ...ROLES, ...ALIASES] as const;
+
 /** Text on a background: WCAG 2.2 AA 1.4.3, at least 4.5:1. */
 export const TEXT_PAIRS: Pair[] = [
-  ...on(c("fg"), [...BASE_SURFACES, ...["bg-hover", "bg-active", "bg-inset", "bg-selected", "bg-canvas"].map(c), ...FEEDBACK_FILLS]),
-  ...on(c("fg-muted"), [...BASE_SURFACES, ...["bg-hover", "bg-inset", "bg-selected", "bg-canvas"].map(c), ...FEEDBACK_FILLS]),
+  ...on(c("fg"), [...BASE_SURFACES, ...["bg-hover", "bg-active", "bg-inset", "bg-selected", "bg-canvas"].map(c), ...FEEDBACK_FILLS, ...ROLE_FILLS]),
+  ...on(c("fg-muted"), [...BASE_SURFACES, ...["bg-hover", "bg-inset", "bg-selected", "bg-canvas"].map(c), ...FEEDBACK_FILLS, ...ROLE_FILLS]),
   ...on(c("fg-subtle"), [...BASE_SURFACES, c("bg-canvas")]),
   // Inverted chip and tooltip: page or surface colour on an fg fill.
   [c("bg-surface"), c("fg")],
@@ -46,6 +54,15 @@ export const TEXT_PAIRS: Pair[] = [
   ...on(c("fg-on-danger"), [c("danger"), c("danger-hover")]),
   ...FEEDBACK.flatMap((f) => on(c(f), [...BASE_SURFACES, c(`${f}-bg`)])),
   ...RUN_STATUSES.map((s) => [`run-status-${s}-fg`, `run-status-${s}-bg`] as const),
+  // Activity and Needs you words (the gerund, "Needs you") on the grounds and on their own tint.
+  ...ROLES.flatMap((r) => on(c(r), [...BASE_SURFACES, c(`${r}-bg`)])),
+  // The solid Needs you badge: its label on the fill.
+  [c("fg-on-needs-you"), c("needs-you")],
+  ["run-status-waiting-on-fill", "run-status-waiting-fill"],
+  // Blocked, offline, back online and empty say so in words on the grounds and on their tint.
+  ...ALIASES.flatMap((a) => on(c(a), [...BASE_SURFACES, c(`${a}-bg`)])),
+  // A field's error message.
+  ...on("field-error-color", BASE_SURFACES),
 ];
 
 /**
@@ -69,7 +86,28 @@ export const NON_TEXT_PAIRS: Pair[] = [
   ),
   ...on("composer-border-draft", [c("bg-page"), c("bg-surface")]),
   [c("qr-dark"), c("qr-light")],
+  // Feedback (src/ds/feedback.css): the activity ring, spinner, bar and dots, on every ground and on its track.
+  ...on(c("activity"), [...BASE_SURFACES, c("bg-canvas"), c("activity-bg"), "activity-track"]),
+  ...on("activity-sheen", [c("activity-border")]),
+  // Needs you: its icon and ring, and the solid fill's edge against the ground it sits on.
+  ...on(c("needs-you"), [...BASE_SURFACES, c("bg-canvas"), c("needs-you-bg")]),
+  ...on("run-status-waiting-fill", [...BASE_SURFACES, c("bg-canvas")]),
+  ...on("run-status-waiting-ring", [...BASE_SURFACES, c("bg-canvas")]),
+  ...on("canvas-node-ring-needs-you", [c("bg-canvas"), c("bg-page"), c("bg-surface")]),
+  // The tone stripe of a banner (on its tint) or a toast (on the surface), wherever it is drawn.
+  ...STRIPE_TONES.flatMap((t) => on(c(t), [...BASE_SURFACES, c("bg-canvas"), c(`${t}-bg`)])),
+  // A blocked control's lock icon on the disabled fill.
+  [c("blocked"), c("bg-disabled")],
+  // A field's invalid border and error icon.
+  ...on("field-error-border", [...BASE_SURFACES]),
 ];
+
+/**
+ * Status colours that must stay apart from the accent in hue (OKLCH, at least DISTINCT_MIN_HUE degrees in both
+ * themes), so a rebrand cannot silently make Working, Needs you or an outcome read as the current item.
+ */
+export const DISTINCT_FROM_ACCENT = ["activity", "needs-you", "success", "warning", "danger", "info"].map(c);
+export const DISTINCT_MIN_HUE = 40;
 
 export type TokenSets = Record<Theme, Record<string, string>>;
 
@@ -164,6 +202,43 @@ export function luminance(hex: string): number {
 export function contrastRatio(a: string, b: string): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
+}
+
+/** sRGB #rrggbb to OKLCH (Ottosson's OKLab), as [lightness 0..1, chroma, hue in degrees 0..360). */
+export function oklch(hex: string): [number, number, number] {
+  const [r, g, b] = hexToRgb(hex).map(channel);
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
+  const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  const hue = (Math.atan2(B, A) * 180) / Math.PI;
+  return [L, Math.hypot(A, B), hue < 0 ? hue + 360 : hue];
+}
+
+/** The shorter way round the hue circle between two colours, in degrees (0..180). */
+export function hueDistance(a: string, b: string): number {
+  const d = Math.abs(oklch(a)[2] - oklch(b)[2]) % 360;
+  return d > 180 ? 360 - d : d;
+}
+
+export interface HueResult {
+  theme: Theme;
+  token: string;
+  degrees: number;
+  min: number;
+  ok: boolean;
+}
+
+/** Each status colour against the accent of the same theme (DISTINCT_FROM_ACCENT). */
+export function checkDistinctness(tokens: TokenSets): HueResult[] {
+  return (["light", "dark"] as const).flatMap((theme) =>
+    DISTINCT_FROM_ACCENT.map((token) => {
+      const degrees = hueDistance(tokens[theme][token], tokens[theme][c("accent")]);
+      return { theme, token, degrees, min: DISTINCT_MIN_HUE, ok: degrees >= DISTINCT_MIN_HUE };
+    }),
+  );
 }
 
 export interface PairResult {

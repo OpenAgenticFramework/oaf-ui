@@ -5,7 +5,7 @@
  * The diagram rule in a real browser: every edge of every diagram (the workflow canvas in each mode, and
  * the agent diagram) always carries a flow animation that runs from its source to its target, with an
  * arrowhead at the target; a run's states stay distinct on top of it; and under `prefers-reduced-motion`
- * the motion stops while the arrowhead keeps the direction (src/ds/LAYOUT.md, "Canvas").
+ * the motion stops while still dashes and the arrowhead keep the direction (src/ds/LAYOUT.md, "Diagram edges").
  */
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
@@ -58,7 +58,8 @@ function expectStill(all: Flow[]) {
   expect(all.length).toBeGreaterThan(0);
   for (const f of all) {
     expect(f.name).toBe("none");
-    expect(f.dash).toBe("none");
+    // Still dashes (and a mid-edge chevron) keep pointing the way: LAYOUT.md "Diagram edges".
+    expect(f.dash).not.toBe("none");
     expect(f.marker).toMatch(/^url\(/);
   }
 }
