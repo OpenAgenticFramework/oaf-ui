@@ -43,6 +43,7 @@ import { AgentRobotAvatar } from "../../ds/avatar";
 import { Badge } from "../../ds/patterns/Badge";
 import { EditLockBanner } from "../../ds/patterns/EditLockBanner";
 import { Banner } from "../../ds/patterns/Banner";
+import { useResendsWhenBack } from "../../ds/patterns/offlineResend";
 import { Loading } from "../../ds/patterns/Loading";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
@@ -442,6 +443,9 @@ export default function AgentProfile({
   useEffect(() => {
     flushRef.current = autosave.flush;
   });
+  // While this editor's autosave is on, it sends the changes again by itself when the connection is
+  // back, which the page's offline banner may then promise (it does not for any other page).
+  useResendsWhenBack(canvas && canEdit);
   // The lock came back (a takeover, or the person saved their kept edits): autosave picks up again,
   // and "Save my changes" writes at once rather than after the pause.
   const { resume, flush } = autosave;

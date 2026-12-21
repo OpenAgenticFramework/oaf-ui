@@ -1064,7 +1064,8 @@
     },
     "offline": {
       "title": "You're offline",
-      "body": "Changes you make are kept in this tab and sent when the connection is back.",
+      "body": "Changes you make while offline may need to be done again when the connection is back.",
+      "body_resends": "Your changes are saved when the connection is back.",
       "action_body": "What you entered is still here. Try again when the connection is back.",
       "reconnecting": "Reconnecting",
       "try_now": "Try now",

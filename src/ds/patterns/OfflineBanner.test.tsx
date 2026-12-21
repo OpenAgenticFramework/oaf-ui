@@ -11,6 +11,7 @@ import { isOnline, reportReadFailure, reportReadSuccess, resetNetworkStatus } fr
 import { createI18n } from "../../i18n";
 import { ToastProvider } from "../components/toast";
 import { OfflineBanner } from "./OfflineBanner";
+import { useResendsWhenBack } from "./offlineResend";
 import { useNetworkStatus } from "./useNetworkStatus";
 
 function setBrowserOnline(online: boolean) {
@@ -84,13 +85,54 @@ describe("OfflineBanner", () => {
     setBrowserOnline(false);
     const banner = document.querySelector('[data-tone="offline"]');
     expect(banner).toHaveTextContent("You're offline");
-    expect(banner).toHaveTextContent("Changes you make are kept in this tab and sent when the connection is back.");
+    expect(banner).toHaveTextContent("Changes you make while offline may need to be done again when the connection is back.");
+    expect(banner).not.toHaveTextContent("sent when the connection is back");
     // A standing note, not a live region: the live region says it, once.
     expect(banner).toHaveAttribute("role", "note");
     expect(banner?.querySelector("[data-reconnecting]")).toHaveClass("fb-spin-slow");
     expect(screen.getByRole("button", { name: "Try now" })).toBeVisible();
     expect(screen.queryByRole("status")).toBeNull();
     expect(screen.getByTestId("offline-live")).toHaveTextContent("You're offline.");
+  });
+
+  test("offline on a screen that sends its changes again by itself: they are saved when the connection is back", () => {
+    function Resends({ active = true }: { active?: boolean }) {
+      useResendsWhenBack(active);
+      return null;
+    }
+    const { rerender } = wrap(
+      <>
+        <OfflineBanner />
+        <Resends />
+      </>,
+    );
+    setBrowserOnline(false);
+    const banner = document.querySelector('[data-tone="offline"]');
+    expect(banner).toHaveTextContent("Your changes are saved when the connection is back.");
+    expect(banner).not.toHaveTextContent("done again");
+    expect(screen.getByTestId("offline-live")).toHaveTextContent("You're offline. Your changes are saved when the connection is back.");
+    // The screen leaves (or stops re-sending): the default, honest wording is back.
+    rerender(
+      <QueryClientProvider client={new QueryClient()}>
+        <I18nextProvider i18n={createI18n("en")}>
+          <OfflineBanner />
+          <Resends active={false} />
+        </I18nextProvider>
+      </QueryClientProvider>,
+    );
+    expect(document.querySelector('[data-tone="offline"]')).toHaveTextContent("may need to be done again");
+  });
+
+  test("the Spanish wording says the same two things", () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <I18nextProvider i18n={createI18n("es")}>
+          <OfflineBanner />
+        </I18nextProvider>
+      </QueryClientProvider>,
+    );
+    setBrowserOnline(false);
+    expect(document.querySelector('[data-tone="offline"]')).toHaveTextContent("Es posible que tengas que repetir los cambios que hagas sin conexión cuando vuelva.");
   });
 
   test("Try now reads the page's data again, busy meanwhile", async () => {

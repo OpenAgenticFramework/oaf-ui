@@ -1064,7 +1064,8 @@
     },
     "offline": {
       "title": "Estás sin conexión",
-      "body": "Los cambios que hagas se guardan en esta pestaña y se envían cuando vuelva la conexión.",
+      "body": "Es posible que tengas que repetir los cambios que hagas sin conexión cuando vuelva.",
+      "body_resends": "Tus cambios se guardan cuando vuelva la conexión.",
       "action_body": "Lo que escribiste sigue aquí. Vuelve a intentarlo cuando vuelva la conexión.",
       "reconnecting": "Reconectando",
       "try_now": "Intentar ahora",

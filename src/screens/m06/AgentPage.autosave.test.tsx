@@ -7,16 +7,20 @@
  * the head (Offline, will retry · Conflict · Not saved: <name> is editing · Not saved: fix the marked
  * field), with its way out (retry by itself, Keep mine / Use theirs, Copy or Save my changes).
  */
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { FakeApi } from "../../api/fake";
+import { OfflineBanner } from "../../ds/patterns/OfflineBanner";
 import { renderSignedIn } from "../harness";
 import AgentProfile from "./AgentProfile";
 import { allSaved, AUTOSAVE, fillIn, savedChange } from "./agentPageTest";
 import { controlledLockIdle, NEVER_IDLE_MS } from "./lockIdleTest";
 
-afterEach(() => window.history.pushState(null, "", "/"));
+afterEach(() => {
+  window.history.pushState(null, "", "/");
+  vi.restoreAllMocks();
+});
 
 const FAST = { pollMs: 5, lockRenewMs: 40, lockPollMs: 25, ...AUTOSAVE };
 const state = () => screen.getByTestId("save-state");
@@ -77,7 +81,14 @@ test("a field that fails its own check is not written, and the head says what to
 
 test("offline: the change is kept, the head says it will retry, and it is written once the network is back", async () => {
   const fake = new FakeApi();
-  const draft = await openDraft(fake);
+  const draft = fake.draftAgent("Open draft");
+  await renderSignedIn(fake, () => (
+    <>
+      <OfflineBanner />
+      <AgentProfile agentId={draft.id} {...FAST} />
+    </>
+  ));
+  await screen.findByRole("heading", { level: 1, name: "Open draft" });
   const user = userEvent.setup();
   await fillIn(user, screen.getByLabelText("Guidelines"), "Be kind.");
   await allSaved();
@@ -86,6 +97,12 @@ test("offline: the change is kept, the head says it will retry, and it is writte
   await waitFor(() => expect(state()).toHaveAttribute("data-state", "offline"));
   expect(state()).toHaveTextContent("Offline, will retry");
   expect(screen.getByTestId("save-offline")).toHaveTextContent("kept in this tab");
+  // The page's offline banner promises only what this editor does: its changes are saved when the connection is back.
+  const browserOffline = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  act(() => {
+    window.dispatchEvent(new Event("offline"));
+  });
+  expect(document.querySelector('[data-testid="offline-banner"] [data-tone="offline"]')).toHaveTextContent("Your changes are saved when the connection is back.");
   // The offline look (F-093): its tone and icon, not a plain bordered box.
   expect(screen.getByTestId("save-offline")).toHaveAttribute("data-tone", "offline");
   expect(screen.getByLabelText("Instructions")).toHaveValue("Written offline.");
@@ -98,6 +115,7 @@ test("offline: the change is kept, the head says it will retry, and it is writte
   expect(leave.defaultPrevented).toBe(true);
 
   fake.setNetworkDown(false);
+  browserOffline.mockRestore();
   window.dispatchEvent(new Event("online"));
   await allSaved();
   expect(savedChange(fake, draft.id)).toEqual({ guidelines: "Be kind.", prompt: "Written offline." });
