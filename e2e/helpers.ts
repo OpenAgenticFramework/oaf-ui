@@ -16,17 +16,17 @@ export const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
  * reader back to CI for another run, which is exactly what happened the first time this fired.
  */
 export async function axe(page: Page, include?: string): Promise<string[]> {
-  await finishTransitions(page);
+  await holdTransitions(page, true);
   const builder = new AxeBuilder({ page }).withTags(WCAG);
   if (include) builder.include(include);
-  const result = await builder.analyze();
+  const result = await builder.analyze().finally(() => holdTransitions(page, false));
   return result.violations.map(
     (v) => `${v.id}: ${v.nodes.map((n) => `${n.target.join(" ")} [${(n.failureSummary ?? "").replace(/\s+/g, " ").trim()}]`).join(" | ")}`,
   );
 }
 
 /**
- * Brings every CSS transition on the page to its end state, **before an axe scan and after a theme switch.**
+ * Brings every CSS transition on the page to its end state, **after a theme switch** (`axe` holds them for its scan).
  *
  * A filled button's colours transition (`transition-colors`, `duration-normal`). Switching the theme
  * mid-test starts those transitions on the next style recalculation, which can come after `settled`
@@ -37,6 +37,31 @@ export async function axe(page: Page, include?: string): Promise<string[]> {
  * (`CSSAnimation`, the spinner, a ring) are left alone: `settled` handles the finite ones, and an
  * endless one is its own steady state.
  */
+/**
+ * While `on`, no CSS transition runs: one already running jumps to its end, and a change of state during the scan
+ * (a button enabled again when a save lands, under load in the middle of a long scan) takes its end colours at once.
+ * axe skips a disabled control, so a button enabled again half way through its fade from the disabled fill was
+ * measured at a blend of the two (2.21:1 in the m08 editor, dark). A constructed style sheet, so a strict CSP allows
+ * it; taken off again after the scan. Animations are not touched.
+ */
+async function holdTransitions(page: Page, on: boolean): Promise<void> {
+  await page.evaluate((hold) => {
+    const held = window as unknown as { __oafNoTransitions?: CSSStyleSheet };
+    if (hold && !held.__oafNoTransitions) {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync("*, *::before, *::after { transition: none !important; }");
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+      held.__oafNoTransitions = sheet;
+    } else if (!hold && held.__oafNoTransitions) {
+      const sheet = held.__oafNoTransitions;
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet);
+      delete held.__oafNoTransitions;
+    }
+    // Reading a computed style applies it now, so nothing is left half way when the scan starts.
+    void getComputedStyle(document.documentElement).color;
+  }, on);
+}
+
 export async function finishTransitions(page: Page): Promise<void> {
   await page.evaluate(() => {
     // Reading a computed style flushes pending style changes, so a transition about to start has started.
