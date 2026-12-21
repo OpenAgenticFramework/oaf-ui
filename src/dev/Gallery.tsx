@@ -100,6 +100,15 @@ function ShapeSample({ role, label, ...shape }: Omit<NodeShapeProps, "role"> & {
   );
 }
 
+/** A toast in each tone, with words that say the tone too (never colour alone). */
+const TOAST_SAMPLES = [
+  { tone: "info", title: "A new version is ready" },
+  { tone: "success", title: "Billing API is removed." },
+  { tone: "warning", title: "The run stopped at its time limit" },
+  { tone: "danger", title: "Couldn't switch to that workspace" },
+  { tone: "activity", title: "Importing 3 agents" },
+] as const;
+
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="grid gap-3 rounded-lg border border-border bg-surface p-4" aria-label={title}>
@@ -258,6 +267,24 @@ export function Gallery() {
             { id: "think", state: "failed", label: "Could not reach the model" },
           ]}
         />
+        <ActivityList
+          aria-label="What the waiting run did"
+          data-testid="activity-needs-you"
+          items={[
+            { id: "start", state: "done", label: "Starting" },
+            { id: "approve", state: "needs_you", label: "Approve the refund" },
+            { id: "answer", state: "pending", label: "Answer" },
+          ]}
+        />
+        <ActivityList
+          inline
+          aria-label="What the run a limit stopped did"
+          data-testid="activity-timed-out"
+          items={[
+            { id: "start", state: "done", label: "Starting" },
+            { id: "think", state: "timed_out", label: "Thinking · a limit stopped it here" },
+          ]}
+        />
       </Section>
       <Section title="Segmented">
         <Segmented
@@ -380,6 +407,9 @@ export function Gallery() {
               <MenuItem onSelect={() => setMenuChoice("copy")}>Copy</MenuItem>
               <MenuItem onSelect={() => setMenuChoice("rename")}>Rename</MenuItem>
               <MenuItem disabled>Archive</MenuItem>
+              <MenuItem disabledReason="Only an admin can delete it." onSelect={() => setMenuChoice("delete")}>
+                Delete
+              </MenuItem>
             </MenuContent>
           </Menu>
           <Tooltip content="Runs the agent once">
@@ -388,6 +418,14 @@ export function Gallery() {
           <Button variant="secondary" onClick={() => toast({ title: "Saved", body: "Your changes are live." })}>
             Show toast
           </Button>
+        </div>
+        {/* One toast per tone (feedback states, d-state system A), for browser checks. */}
+        <div className="flex flex-wrap gap-2" data-testid="toast-tones">
+          {TOAST_SAMPLES.map(({ tone, title }) => (
+            <Button key={tone} size="sm" variant="secondary" onClick={() => toast({ tone, title })}>
+              Toast: {tone}
+            </Button>
+          ))}
         </div>
         <p className="text-sm text-fg-muted" data-testid="menu-choice">
           Menu: {menuChoice}

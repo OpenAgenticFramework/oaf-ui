@@ -6,7 +6,6 @@
       "heading_prefix": "Run: ",
       "quoted": "“{text}”",
       "untitled": "{name} · {source}",
-      "loading": "Loading the run…",
       "meta": {
         "label": "About this run",
         "version": "Published v{version}",
@@ -19,8 +18,7 @@
         "try_again": "Try again",
         "try_again_same": "Try again with the same input",
         "open_canvas": "Open on the canvas",
-        "show_diagram": "Show on the diagram",
-        "starting": "Starting…"
+        "show_diagram": "Show on the diagram"
       },
       "answer": {
         "copy": "Copy",
@@ -44,7 +42,8 @@
         "finished": "Finished",
         "cancelled": "Cancelled",
         "waiting": "Needs you",
-        "stopped_here": "stopped here"
+        "stopped_here": "stopped here",
+        "limit_stopped_here": "a limit stopped it here"
       },
       "details": {
         "title": "Details",
@@ -80,7 +79,6 @@
       "heading_prefix": "Ejecución: ",
       "quoted": "«{text}»",
       "untitled": "{name} · {source}",
-      "loading": "Cargando la ejecución…",
       "meta": {
         "label": "Sobre esta ejecución",
         "version": "Publicado v{version}",
@@ -93,8 +91,7 @@
         "try_again": "Reintentar",
         "try_again_same": "Reintentar con la misma entrada",
         "open_canvas": "Abrir en el lienzo",
-        "show_diagram": "Mostrar en el diagrama",
-        "starting": "Iniciando…"
+        "show_diagram": "Mostrar en el diagrama"
       },
       "answer": {
         "copy": "Copiar",
@@ -118,7 +115,8 @@
         "finished": "Terminó",
         "cancelled": "Cancelada",
         "waiting": "Te necesita",
-        "stopped_here": "se detuvo aquí"
+        "stopped_here": "se detuvo aquí",
+        "limit_stopped_here": "un límite lo detuvo aquí"
       },
       "details": {
         "title": "Detalles",

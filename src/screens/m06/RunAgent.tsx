@@ -169,6 +169,20 @@ export function RunAgent({
       return next;
     });
   };
+  // A marked field whose value is now fine loses its message as it is typed, not only when it is left:
+  // the message going on blur moved what sat under it while the pointer was on its way there, so a click
+  // on the next control (a checkbox under a fixed number) landed on nothing. Messages still only appear
+  // on submit or blur (validation B).
+  const change = (next: FieldValues) => {
+    setValues(next);
+    const fixed = Object.keys(problems).filter((name) => !readValues(fields, next).problems[name]);
+    if (fixed.length === 0) return;
+    setProblems((prev) => {
+      const kept = { ...prev };
+      for (const name of fixed) delete kept[name];
+      return kept;
+    });
+  };
   const marked = Object.entries(problems).filter((entry): entry is [string, FieldProblem] => entry[1] !== undefined);
   const summary = {
     id: `${formId}-summary`,
@@ -231,7 +245,7 @@ export function RunAgent({
                     fields={fields}
                     values={values}
                     problems={problems}
-                    onChange={setValues}
+                    onChange={change}
                     disabled={busy}
                     idPrefix={formId}
                     onFieldBlur={blurField}

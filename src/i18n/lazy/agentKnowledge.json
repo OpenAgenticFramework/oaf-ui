@@ -54,8 +54,7 @@
         "url_invalid": "Enter an address that starts with http:// or https://.",
         "name": "Name",
         "name_hint": "Optional. Shown in this list.",
-        "add": "Add",
-        "uploading": "Uploading…"
+        "add": "Add"
       }
     }
   },
@@ -114,8 +113,7 @@
         "url_invalid": "Escribe una dirección que empiece con http:// o https://.",
         "name": "Nombre",
         "name_hint": "Opcional. Se muestra en esta lista.",
-        "add": "Agregar",
-        "uploading": "Subiendo…"
+        "add": "Agregar"
       }
     }
   }

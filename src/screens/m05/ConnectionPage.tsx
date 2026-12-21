@@ -212,7 +212,7 @@ function Loaded({ connection, back, onGone }: { connection: Connection; back: Re
       const { response, error: refused } = await client.DELETE("/v1/connections/{connection_id}", { params: { path: { connection_id: connectionId } } });
       if (!response.ok) throw refused;
       onGone();
-      toast({ title: t("connections.detail.removed", { name: connection.name }) });
+      toast({ title: t("connections.detail.removed", { name: connection.name }), tone: "success" });
       // Replaced, not pushed: Back must not lead to a page that no longer exists.
       redirect(SERVICES_PATH);
       queryClient.removeQueries({ queryKey: key, exact: true });

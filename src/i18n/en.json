@@ -1014,7 +1014,8 @@
       "current": "Now",
       "pending": "Not yet",
       "failed": "Failed",
-      "needs_you": "Needs you"
+      "needs_you": "Needs you",
+      "timed_out": "Timed out"
     },
     "loading": {
       "label": "Loading {thing}",
@@ -1046,7 +1047,8 @@
       "cancelling": "Cancelling",
       "downloading": "Downloading",
       "stopping": "Stopping",
-      "undoing": "Undoing"
+      "undoing": "Undoing",
+      "taking_over": "Taking over"
     },
     "needs_you": "Needs you",
     "read_only": "Read only",
@@ -1067,7 +1069,7 @@
       "reconnecting": "Reconnecting",
       "try_now": "Try now",
       "back_online": "Back online",
-      "live_paused": "Live updates paused. Checking for news every 5 s."
+      "live_paused": "Live updates paused. Checking for news every {seconds} s."
     },
     "no_match": {
       "sentence": "Nothing matches \"{query}\".",
@@ -2240,7 +2242,6 @@
       "intro": "A few quick questions so the assistant can set things up the way you work.",
       "counter": "Question {n} of at most {max}",
       "starting": "Starting the conversation…",
-      "thinking": "The assistant is thinking…",
       "saving": "Saving your answers…",
       "not_saved": "Your answers weren't saved yet. You can go on; the assistant may still save them.",
       "answer": "Your answer",
@@ -2268,8 +2269,6 @@
       "message": "Message the assistant",
       "send": "Send",
       "sending": "Sending…",
-      "thinking": "The assistant is working…",
-      "slow": "The assistant is taking a while. Its answer will appear here when you come back.",
       "empty": "Tell the assistant what you want to build.",
       "read_only": "You're reading someone else's conversation. Only they can write in it.",
       "closed": "This conversation has ended.",

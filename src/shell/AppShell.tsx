@@ -27,7 +27,6 @@ import { ApiErrorMessage } from "../ds/patterns/ApiErrorMessage";
 import { ReadErrorBoundary } from "../ds/patterns/ErrorBoundary";
 import { RouteFallback } from "../ds/patterns/Loading";
 import { OfflineBanner } from "../ds/patterns/OfflineBanner";
-import { useNetworkStatus } from "../ds/patterns/useNetworkStatus";
 import { cn } from "../ds/cn";
 import { useStoredTheme, useTheme, type ThemeChoice } from "../ds/theme";
 import { LANGUAGES, useT, type Language } from "../i18n";
@@ -174,26 +173,16 @@ function ShellFrame({ children }: { children: ReactNode }) {
         </NavDrawer>
       </div>
       <main id="main" tabIndex={-1} className="oaf-shell-main relative min-w-0 flex-1 px-gutter pt-stack-lg pb-stack-2xl">
-        <OfflineNotice />
+        {/* The one offline notice of the app (feedback states, offline A), mounted always: it draws nothing
+            while all is well (an empty live region with no status role, so a page's own status stays the
+            only one; shell.css treats the page after it as the first row). Back online is a success toast. */}
+        <OfflineBanner backOnline="toast" />
         {/* A page whose code is still loading keeps the shell on screen: only the page area waits
             (OpenAgenticFramework#654): nothing for 300 ms, then the activity bar on its top edge. */}
         <Suspense fallback={<RouteFallback />}>{children}</Suspense>
       </main>
     </div>
   );
-}
-
-/**
- * The one offline notice of the app (feedback states, offline A): above every page while the service
- * cannot be reached, then "Back online". It is mounted from the first time the page goes offline and kept
- * from then on, not before: mounted always, its empty live region and wrapper sat first in every page's
- * main area, where the pages' own single status and first-row layout expect to be alone.
- */
-function OfflineNotice() {
-  const { online } = useNetworkStatus();
-  const [wanted, setWanted] = useState(!online);
-  if (!online && !wanted) setWanted(true);
-  return wanted ? <OfflineBanner /> : null;
 }
 
 /**

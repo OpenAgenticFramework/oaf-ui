@@ -58,6 +58,15 @@ describe("ApiErrorBanner feedback", () => {
     expect(banner).toHaveTextContent("If it keeps failing, tell whoever runs OAF");
   });
 
+  test("a refusal: the danger tone, an alert, and the mockup's CircleAlert popping once (not the failure's CircleX)", () => {
+    wrap(<ApiErrorBanner error={refusal} />);
+    const banner = screen.getByRole("alert");
+    expect(banner).toHaveAttribute("data-tone", "danger");
+    const icon = banner.querySelector("svg")!;
+    expect(icon).toHaveClass("lucide-circle-alert", "text-danger");
+    expect(icon).not.toHaveClass("lucide-circle-x");
+  });
+
   test("Copied draws its check", async () => {
     Object.defineProperty(navigator, "clipboard", { value: { writeText: vi.fn().mockResolvedValue(undefined) }, configurable: true });
     wrap(<ApiErrorBanner error={refusal} />);

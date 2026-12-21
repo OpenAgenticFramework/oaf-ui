@@ -88,8 +88,14 @@ test("a run that waits on a person is the solid Needs you pill, with no activity
   await openSupportBot(page, "theme=dark&run_waits");
   await ask(page, "Send the summary");
   await expect(card(page)).toHaveAttribute("data-run-status", "waiting", { timeout: 20_000 });
-  await expect(card(page)).not.toHaveClass(/fb-sweep-ring/);
-  const pill = card(page).locator('[data-state="waiting_for_person"]');
+  // What it asks is planted (as needs-you.spec does): until the service lists an open request for the
+  // run, the chat reads the wait as one of its steps and keeps the activity card (12acb53).
+  const href = (await card(page).getByRole("link", { name: "Open the run" }).getAttribute("href"))!;
+  const runId = decodeURIComponent(href.split("/").pop()!);
+  await page.evaluate((id) => (window as unknown as { __oafRunAsks(id: string): string }).__oafRunAsks(id), runId);
+  await expect(card(page)).not.toHaveClass(/fb-sweep-ring/, { timeout: 15_000 });
+  // The card's own pill (the request planted above shows its own pill too, inside the card).
+  const pill = card(page).locator('[data-state="waiting_for_person"]').first();
   await expect(pill).toHaveText("Needs you");
   await expect(pill).toHaveClass(/bg-needs-you/);
   await settled(page);

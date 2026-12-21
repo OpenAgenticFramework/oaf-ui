@@ -282,20 +282,27 @@ export function SiteAnswerButtons({
   onAnswer(decision: "approve" | "reject", scope?: HostScope): void;
 }) {
   const t = useT();
-  const off = disabled || busy !== null;
+  // The pressed answer is busy ("Sending" with its dots, focus stays on it); the others say why they wait
+  // when pressed (F-028), as the approve and reject buttons do. One answer is sent either way (`useAnswer`).
+  const face = (key: "once" | "always" | "reject") => ({
+    disabled,
+    busy: busy === key,
+    busyLabel: t("ds.busy.sending"),
+    disabledReason: busy !== null && busy !== key ? t("ds.disabled.busy") : undefined,
+  });
   return (
     <div className="flex flex-wrap gap-2" data-testid="site-answer">
-      <Button size={size} onClick={() => onAnswer("approve", "once")} disabled={off} aria-busy={busy === "once" || undefined}>
+      <Button size={size} onClick={() => onAnswer("approve", "once")} {...face("once")}>
         <Check aria-hidden />
         {t("runs.pending.site.allow_once")}
       </Button>
       {site?.of === "agent" && (
-        <Button size={size} variant="secondary" onClick={() => onAnswer("approve", "always")} disabled={off} aria-busy={busy === "always" || undefined}>
+        <Button size={size} variant="secondary" onClick={() => onAnswer("approve", "always")} {...face("always")}>
           <CheckCheck aria-hidden />
           {t("runs.pending.site.allow_always")}
         </Button>
       )}
-      <Button size={size} variant="secondary" onClick={() => onAnswer("reject")} disabled={off} aria-busy={busy === "reject" || undefined}>
+      <Button size={size} variant="secondary" onClick={() => onAnswer("reject")} {...face("reject")}>
         <X aria-hidden />
         {t("runs.pending.site.deny")}
       </Button>

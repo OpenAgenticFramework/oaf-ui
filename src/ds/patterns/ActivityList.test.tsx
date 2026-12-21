@@ -123,3 +123,15 @@ test("needs you: the hand in the Needs you tone, said in words, and the step the
   expect(waiting).toHaveTextContent("Needs you: Approve the refund");
   expect(waiting.querySelector("svg")).toHaveClass("text-needs-you");
 });
+
+test("timed out: a stopped timer in the warning tone, its own word, not the failure's red X (approved 7c)", () => {
+  render(wrap(<ActivityList aria-label="Activity" items={[{ id: "1", state: "timed_out", label: "Thinking" }]} />));
+  const [stopped] = within(screen.getByRole("list", { name: "Activity" })).getAllByRole("listitem");
+  expect(stopped).toHaveAttribute("data-state", "timed_out");
+  expect(stopped).not.toHaveAttribute("aria-current");
+  expect(stopped).toHaveClass("text-warning");
+  expect(stopped).toHaveTextContent("Timed out: Thinking");
+  const icon = stopped.querySelector("svg")!;
+  expect(icon).toHaveClass("text-warning");
+  expect(icon).toHaveClass("lucide-timer-off");
+});

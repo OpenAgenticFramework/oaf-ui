@@ -82,6 +82,8 @@ test("while a request waits the head says Needs you and Publish steps aside for 
   await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={20} pendingPollMs={20} />);
   const card = await screen.findByTestId("approval-card", {}, { timeout: 5_000 });
   expect(screen.getByTestId("needs-you")).toHaveTextContent("Needs you");
+  // The solid Needs you chip (its teal fill and hand), not the outline badge of a plain state.
+  expect(screen.getByTestId("needs-you").querySelector("[data-tone]")).toHaveAttribute("data-tone", "needs-you");
   expect(screen.queryByTestId("builder-publish")).toBeNull();
   // The card's Approve is the one primary on the page.
   expect(within(card).getByRole("button", { name: "Approve" })).toBeEnabled();

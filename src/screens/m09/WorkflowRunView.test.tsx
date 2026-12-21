@@ -154,7 +154,7 @@ test("test_state_shown_with_icon_and_label_not_colour_alone[run]", { timeout: 30
   const { runId } = plantE1Run(fake, { until: "waiting", advance: true });
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   await waitFor(() => expect(frameStates().sign_off).toBe("waiting_for_person"), WAIT);
-  const words: Record<string, string> = { done: "Done", skipped: "Skipped", waiting: "Waiting", waiting_for_person: "Waiting for a person" };
+  const words: Record<string, string> = { done: "Done", skipped: "Skipped", waiting: "Waiting", waiting_for_person: "Needs you" };
   for (const [node, state] of Object.entries(frameStates())) {
     const frame = document.querySelector(`[data-node="${node}"][data-state]`)!;
     const badge = frame.querySelector(`span[data-state="${state}"]`);

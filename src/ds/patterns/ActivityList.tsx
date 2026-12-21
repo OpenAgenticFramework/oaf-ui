@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-import { Circle, CircleCheck, CircleX, Hand, LoaderCircle, type LucideIcon } from "lucide-react";
+import { Circle, CircleCheck, CircleX, Hand, LoaderCircle, TimerOff, type LucideIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { useT } from "../../i18n";
 import { cn } from "../cn";
 import { ActivitySpinner } from "./Loading";
 
-/** `needs_you`: the run waits for a person at this milestone (an approval, a form). */
-export type ActivityState = "done" | "current" | "needs_you" | "pending" | "failed";
+/**
+ * `needs_you`: the run waits for a person at this milestone (an approval, a form). `timed_out`: a limit
+ * stopped the run at this milestone (approved 7c: a warning with its own state, not a failure).
+ */
+export type ActivityState = "done" | "current" | "needs_you" | "pending" | "failed" | "timed_out";
 
 export interface ActivityItem {
   id: string;
@@ -32,6 +35,8 @@ const LOOK: Record<ActivityState, { Icon: LucideIcon; item: string; icon: string
   needs_you: { Icon: Hand, item: "text-needs-you font-medium", icon: "text-needs-you" },
   pending: { Icon: Circle, item: "text-fg-subtle", icon: "" },
   failed: { Icon: CircleX, item: "text-danger", icon: "text-danger" },
+  // Timed out: the warning tone and a stopped timer, its own word ("Timed out"), never the failure's red X.
+  timed_out: { Icon: TimerOff, item: "text-warning", icon: "text-warning" },
 };
 
 export type ActivityListProps = Omit<ComponentProps<"ol">, "children"> & {

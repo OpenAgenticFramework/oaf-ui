@@ -89,4 +89,14 @@ describe("LockLine", () => {
     view.rerender(<LockLine message="Luis Romero is editing" />);
     expect(screen.queryByRole("button")).toBeNull();
   });
+
+  test("Take over is busy while it is on its way: its gerund, aria-busy, and a press does nothing", async () => {
+    const onClick = vi.fn();
+    render(<LockLine message="Luis Romero is editing" takeOver={{ label: "Take over", onClick, busy: true, busyLabel: "Taking over" }} />);
+    const button = screen.getByRole("button", { name: /Taking over/ });
+    expect(button).toHaveAttribute("aria-busy", "true");
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    await userEvent.setup().click(button);
+    expect(onClick).not.toHaveBeenCalled();
+  });
 });

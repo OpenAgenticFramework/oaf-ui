@@ -1014,7 +1014,8 @@
       "current": "Ahora",
       "pending": "Todavía no",
       "failed": "Falló",
-      "needs_you": "Te necesita"
+      "needs_you": "Te necesita",
+      "timed_out": "Tiempo agotado"
     },
     "loading": {
       "label": "Cargando {thing}",
@@ -1046,7 +1047,8 @@
       "cancelling": "Cancelando",
       "downloading": "Descargando",
       "stopping": "Deteniendo",
-      "undoing": "Deshaciendo"
+      "undoing": "Deshaciendo",
+      "taking_over": "Tomando el control"
     },
     "needs_you": "Te necesita",
     "read_only": "Solo lectura",
@@ -1067,7 +1069,7 @@
       "reconnecting": "Reconectando",
       "try_now": "Intentar ahora",
       "back_online": "Conexión restablecida",
-      "live_paused": "Actualizaciones en vivo en pausa. Buscamos novedades cada 5 s."
+      "live_paused": "Actualizaciones en vivo en pausa. Buscamos novedades cada {seconds} s."
     },
     "no_match": {
       "sentence": "Nada coincide con \"{query}\".",
@@ -2240,7 +2242,6 @@
       "intro": "Unas preguntas rápidas para que el asistente prepare todo a tu manera.",
       "counter": "Pregunta {n} de máximo {max}",
       "starting": "Iniciando la conversación…",
-      "thinking": "El asistente está pensando…",
       "saving": "Guardando tus respuestas…",
       "not_saved": "Tus respuestas aún no se guardaron. Puedes seguir; el asistente todavía podría guardarlas.",
       "answer": "Tu respuesta",
@@ -2268,8 +2269,6 @@
       "message": "Escríbele al asistente",
       "send": "Enviar",
       "sending": "Enviando…",
-      "thinking": "El asistente está trabajando…",
-      "slow": "El asistente está tardando. Su respuesta aparecerá aquí cuando vuelvas.",
       "empty": "Cuéntale al asistente qué quieres construir.",
       "read_only": "Estás leyendo la conversación de otra persona. Solo esa persona puede escribir en ella.",
       "closed": "Esta conversación terminó.",

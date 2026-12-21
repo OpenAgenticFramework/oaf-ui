@@ -90,7 +90,7 @@ test("in a grid page or Connections, the empty state keeps to reading width (760
     const empty = page.locator("#main [data-card-grid-empty]");
     await expect(empty.getByRole("heading", { name: heading })).toBeVisible({ timeout: 15_000 });
     const box = (await empty.boundingBox())!;
-    const main = (await page.locator("#main > div").first().boundingBox())!;
+    const main = (await page.locator('#main > div:not([data-testid="offline-banner"])').first().boundingBox())!;
     expect(Math.round(box.width), path).toBe(760);
     // Centred: as much room on each side.
     const left = box.x - main.x;

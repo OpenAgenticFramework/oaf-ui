@@ -26,8 +26,7 @@
         "waiting_since": "Waiting since {time}",
         "needs_you_now": "Needs you: this run is waiting for your answer.",
         "timed_out_next": "Nothing broke. Try again, or give it a higher limit if it needs longer.",
-        "try_again": "Try again",
-        "live_paused": "Live updates paused. Checking for news every {seconds} s."
+        "try_again": "Try again"
       }
     }
   },
@@ -58,8 +57,7 @@
         "waiting_since": "Esperando desde {time}",
         "needs_you_now": "Te necesita: esta ejecución espera tu respuesta.",
         "timed_out_next": "No falló nada. Vuelve a intentarlo, o dale un límite mayor si necesita más.",
-        "try_again": "Reintentar",
-        "live_paused": "Actualizaciones en vivo en pausa. Buscamos novedades cada {seconds} s."
+        "try_again": "Reintentar"
       }
     }
   }
