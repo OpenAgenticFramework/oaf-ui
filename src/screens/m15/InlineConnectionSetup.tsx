@@ -18,7 +18,7 @@ import { Suspense, useState } from "react";
 import { asErrorBody, isApiErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
 import { Button } from "../../ds/components/button";
-import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { AnswerError } from "../shared/AnswerError";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/connectionForm.json";
@@ -79,7 +79,7 @@ export default function InlineConnectionSetup({ action, onAnswered }: { action: 
           {t("connection_form.not_connected")}
         </p>
       )}
-      {error && <ApiErrorMessage error={error} />}
+      {error && <AnswerError error={error} />}
       <div className="flex flex-wrap gap-2">
         <Button variant="ghost" size="sm" disabled={busy} onClick={() => void answer("approve")}>
           {t("connection_form.already")}

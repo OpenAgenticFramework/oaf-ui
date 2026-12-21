@@ -453,7 +453,7 @@ The table is `src/ds/canvas/shapes.ts` and nowhere else.
   gives the outline as one closed path; `shapeDetail` the agent's inner frame and the tool's bars.
 - **`NodeShape`** draws the outline as an SVG behind the content, sized to its parent with a `ResizeObserver`
   (layout sizes, so zoom does not distort it), `vector-effect: non-scaling-stroke`. Tones (`data-tone`): idle
-  `border-strong` on `surface`; problem `danger`; unused dashed `border` on `page`; each `RunNodeState` its
+  `border-strong` on `surface`; problem `danger`; unused dashed `border-strong` on `page`; each `RunNodeState` its
   `status-*` colour (skipped also on its dimmed fill). `selected` adds the accent ring as a second path; a running
   node gets the pulsing halo in its shape (motion-safe only). `stroke` is 2 on the canvas, 1 on the agent diagram.
   The host's own box draws no border, background or rectangular ring.

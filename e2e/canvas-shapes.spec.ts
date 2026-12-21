@@ -261,3 +261,41 @@ test("high_contrast_mode_shows_the_focus_outline_in_the_system_highlight", async
   const after = await node.getByRole("button").first().evaluate((b) => getComputedStyle(b, "::after").outlineStyle);
   expect(after).toBe("solid");
 });
+
+/** WCAG 2.2 SC 1.4.11 Non-text Contrast: "Visual information required to identify user interface components and states" needs at least 3:1 against adjacent colours. */
+const luminance = (rgb: number[]) => {
+  const [r, g, b] = rgb.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const ratio = (a: number[], b: number[]) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+const rgbOf = (colour: string) => colour.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+
+for (const theme of ["light", "dark"] as const) {
+  test(`unused_step_outline_reaches_3_to_1_on_the_canvas_and_stays_dashed_in_${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/ds-gallery.html");
+    await inTheme(page, theme);
+    const tones = page.getByTestId("node-shape-tones");
+    await expect(tones.locator('.oaf-shape[data-tone="unused"]')).toBeVisible({ timeout: FIRST_PAINT_MS });
+    const m = await page.evaluate(() => {
+      const outline = (sel: string) => getComputedStyle(document.querySelector(sel)!.querySelector(".oaf-shape__outline")!);
+      const unused = outline('[data-testid="node-shape-tones"] .oaf-shape[data-tone="unused"]');
+      const idle = outline('[data-testid="node-shapes"] .oaf-shape[data-tone="idle"]');
+      const probe = document.createElement("div");
+      probe.style.backgroundColor = "var(--oaf-color-bg-canvas)";
+      document.body.append(probe);
+      const canvas = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return { stroke: unused.stroke, fill: unused.fill, dash: unused.strokeDasharray, idleStroke: idle.stroke, idleDash: idle.strokeDasharray, canvas };
+    });
+    expect(ratio(rgbOf(m.stroke), rgbOf(m.canvas))).toBeGreaterThanOrEqual(3);
+    expect(ratio(rgbOf(m.stroke), rgbOf(m.fill))).toBeGreaterThanOrEqual(3);
+    // Same ink as an idle step; the dashes are what tell them apart.
+    expect(m.stroke).toBe(m.idleStroke);
+    expect(m.idleDash).toBe("none");
+    expect(m.dash).not.toBe("none");
+  });
+}

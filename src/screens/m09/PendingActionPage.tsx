@@ -27,7 +27,8 @@ import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
 import { useMe } from "../../api/react";
 import { Button, buttonVariants } from "../../ds/components/button";
-import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
+import { AnswerError } from "../shared/AnswerError";
 import { Banner } from "../../ds/patterns/Banner";
 import { copyText } from "../../ds/patterns/copy";
 import { Page, PageHeader } from "../../ds/patterns/Page";
@@ -133,7 +134,7 @@ function Request({ action, back }: { action: PendingAction; back: ReactNode }) {
       </div>
 
       {own && open && <OwnBanner />}
-      {error && <ApiErrorMessage error={error} />}
+      {error && <AnswerError error={error} />}
       {open ? action.deadline && <DeadlineLine action={action} /> : <AnsweredLine action={action} done={done} />}
       {answerable && <CommentDisclosure value={comment} onChange={setComment} disabled={busy !== null} />}
 

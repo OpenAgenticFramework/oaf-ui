@@ -69,6 +69,7 @@ import { PublishWithTests } from "./TestsPanel";
 import { tabFromUrl, tabsFor, WorkflowCanvasPage, type WorkflowTab } from "./WorkflowCanvasPage";
 import { useWorkflowVersion, versionToRead, writeVersionToUrl } from "./versionView";
 import { WorkflowMenu } from "./WorkflowMenu";
+import { mayShare } from "../shared/ShareAccess";
 import { workflowQuery, type Loaded } from "./workflowQuery";
 import { WorkflowRunsTab } from "./WorkflowRunsTab";
 import { WorkflowVersions } from "./WorkflowVersions";
@@ -623,6 +624,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     <WorkflowMenu
       workflow={workflow}
       allows={{
+        share: mayShare(me, workflow.created_by),
         // Assistant and Export work on the draft, not on the version being read.
         assistant: canEdit && viewing === null && actions.has(ASSISTANT_CONVERSE),
         // Export needs the edit action, as the list's own Export does: a file carries what people typed.

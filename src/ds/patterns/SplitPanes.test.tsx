@@ -53,3 +53,12 @@ test("showPane brings a pane on screen before its caller focuses inside it", () 
   expect(hidden("log")).toBe(false);
   expect(screen.getByRole("tab", { name: "What the assistant did" })).toHaveAttribute("aria-selected", "true");
 });
+
+test("a tab is 32 px on one line and keeps its 6 px of vertical padding when its label wraps", () => {
+  // jsdom draws no layout; the heights are measured in Chromium (see the pull request). Padding is a
+  // 4 px step plus a 2 px transparent border, so a wrapped label grows by its own height, not less.
+  draw();
+  const tab = screen.getByRole("tab", { name: "Conversation" });
+  expect(tab).toHaveClass("py-1", "border-y-2", "border-transparent");
+  expect(tab.className).not.toMatch(/min-h-8|py-1\.5/);
+});
