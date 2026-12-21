@@ -5,7 +5,9 @@
         "stop": "Unpublish",
         "stop_title": "Unpublish {name}?",
         "stop_body": "It becomes a draft again and its triggers turn off. Runs in progress finish unless you cancel them. Its versions are kept.",
-        "stop_cancel_running": "Also cancel runs in progress"
+        "stop_cancel_running": "Also cancel runs in progress",
+        "stopping": "Stopping",
+        "copy_needs_name": "Give the copy a name first."
       }
     },
     "errors": {
@@ -21,7 +23,9 @@
         "stop": "Despublicar",
         "stop_title": "¿Despublicar {name}?",
         "stop_body": "Vuelve a ser un borrador y sus disparadores se apagan. Las ejecuciones en curso terminan a menos que las canceles. Sus versiones se conservan.",
-        "stop_cancel_running": "Cancelar también las ejecuciones en curso"
+        "stop_cancel_running": "Cancelar también las ejecuciones en curso",
+        "stopping": "Deteniendo",
+        "copy_needs_name": "Primero ponle un nombre a la copia."
       }
     },
     "errors": {
