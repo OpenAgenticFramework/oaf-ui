@@ -39,6 +39,7 @@ import { useApi, useMe, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../ds/components/tabs";
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { AgentRobotAvatar } from "../../ds/avatar";
 import { Badge } from "../../ds/patterns/Badge";
 import { EditLockBanner } from "../../ds/patterns/EditLockBanner";
 import { Page, PageHeader } from "../../ds/patterns/Page";
@@ -748,6 +749,7 @@ export default function AgentProfile({
       <AgentCanvasPage
         agentId={agent.id}
         name={agent.name}
+        pictureFileId={agent.avatar_file_id}
         diagram={diagram}
         canEdit={canEdit}
         initialTab={tabFromUrl(window.location.search) ?? (canEdit && !published ? "edit" : "chat")}
@@ -865,7 +867,7 @@ export default function AgentProfile({
   // The builder's split view (oaf-ui#20) keeps the profile as a page of tabs beside the assistant.
   return (
     <Page width="full">
-      <PageHeader title={agent.name}>
+      <PageHeader title={agent.name} leading={<AgentRobotAvatar agentId={agent.id} pictureFileId={agent.avatar_file_id} size={32} />}>
         {unpublished ? (
           <Badge tone="warning" icon={PencilLine} data-testid="unpublished-changes">
             {t("agents.profile.unpublished_changes")}

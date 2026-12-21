@@ -1971,6 +1971,7 @@
       "handle": "Port"
     },
     "kind_unknown": "Unknown kind ({kind})",
+    "agent_step_kind": "{kind} · {name}",
     "input_port": "Input: {port}",
     "output_port": "Output: {port}",
     "port": {

@@ -48,6 +48,7 @@ import { Page, usePageTitle } from "../../ds/patterns/Page";
 import { MetaLine } from "../../ds/patterns/MetaLine";
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { StructuredValue } from "../../ds/patterns/StructuredValue";
+import { AgentRobotAvatar } from "../../ds/avatar";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import runPageWords from "../../i18n/lazy/runPage.json";
@@ -205,13 +206,19 @@ function RunMeta({ run, name }: { run: Run; name: string | undefined }) {
   const href = useDefinitionLinks(run).meta;
   const full = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "medium" });
   const items: ReactNode[] = [];
+  // An agent's run: the agent's avatar (decorative) before its name, on the meta line's own 20 px.
+  const avatar = kind === "agent" ? <AgentRobotAvatar agentId={run.definition.id} size={20} className="me-inline-xs align-bottom" /> : null;
   items.push(
     href ? (
       <Link key="what" href={href} data-testid={kind === "agent" ? "run-agent-link" : "run-workflow-link"} className="font-medium text-fg underline-offset-4 hover:text-accent hover:underline">
+        {avatar}
         {name}
       </Link>
     ) : (
-      <span key="what">{name}</span>
+      <span key="what">
+        {avatar}
+        {name}
+      </span>
     ),
   );
   if (kind === "agent" || kind === "workflow") {

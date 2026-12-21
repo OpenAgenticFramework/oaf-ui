@@ -83,6 +83,7 @@ import { Composer } from "./Composer";
 import { useFollowLatest } from "./followLatest";
 import { RUN_INPUT_FIELD } from "./runInput";
 import { TURNS_WAIT, holdsAnswerOf, useTurnsWait, writeHistory, type TurnsWait } from "./turnsWait";
+import { AgentRobotAvatar } from "../../ds/avatar";
 
 export { TURNS_WAIT, type TurnsWait };
 
@@ -279,12 +280,20 @@ function StepsLine({ steps }: { steps: ChatStep[] }) {
   );
 }
 
-function Turn({ role, text }: { role: ThreadMessage["role"]; text: string }) {
+function Turn({ role, text, agent }: { role: ThreadMessage["role"]; text: string; agent?: Pick<Agent, "id" | "avatar_file_id"> }) {
   const t = useT();
   const structured = role === "assistant" ? structuredReply(text) : undefined;
   return (
     <li data-role={role} className={role === "user" ? "grid justify-items-end gap-stack-xs" : "grid gap-stack-xs"}>
-      <span className="text-xs font-medium text-fg-muted">{role === "user" ? t("agents.chat.you") : t("agents.chat.agent")}</span>
+      {role !== "user" && agent ? (
+        // Who answers: the agent's avatar (decorative) before the same word as before.
+        <span className="flex items-center gap-inline-sm text-xs font-medium text-fg-muted">
+          <AgentRobotAvatar agentId={agent.id} pictureFileId={agent.avatar_file_id} size={20} />
+          {t("agents.chat.agent")}
+        </span>
+      ) : (
+        <span className="text-xs font-medium text-fg-muted">{role === "user" ? t("agents.chat.you") : t("agents.chat.agent")}</span>
+      )}
       {structured !== undefined ? (
         <div className="max-w-full rounded-lg border border-border px-3 py-2">
           <StructuredValue value={structured} label={t("agents.chat.agent")} />
@@ -609,7 +618,7 @@ export function Chat({
           <p className="text-sm text-fg-muted">{t("agents.chat.empty")}</p>
         ) : (
           <ol aria-label={t("agents.chat.history")} className="grid gap-3">
-            {chatEntries(history).map((entry) => (entry.kind === "steps" ? <StepsLine key={entry.key} steps={entry.steps} /> : <Turn key={entry.key} role={entry.role} text={entry.text} />))}
+            {chatEntries(history).map((entry) => (entry.kind === "steps" ? <StepsLine key={entry.key} steps={entry.steps} /> : <Turn key={entry.key} role={entry.role} text={entry.text} agent={agent} />))}
             {outgoing !== null && inFlight === null && (
               <>
                 <Turn role="user" text={outgoing} />

@@ -10,7 +10,7 @@ import { createRunTraceStore, runHighlight } from "./runTrace";
 const node = (id: string): DiagramNode => ({ id, icon: "tool", role: "tool", title: id, kind: "", notes: [], target: { section: "ai_tools" } });
 const DATA: AgentDiagramData = {
   inputs: [node("in-conversation"), node("in-api")],
-  agent: { id: "agent", title: "Bot", kind: "Agent", facets: [], target: { section: "configuration" } },
+  agent: { id: "agent", title: "Bot", kind: "Agent", facets: [], target: { section: "configuration" }, agentId: "agt_1", pictureFileId: "" },
   capabilities: [node("cap-tool-http.get"), node("cap-tool-email.send")],
   outputs: [node("out-format"), node("out-reply")],
 };

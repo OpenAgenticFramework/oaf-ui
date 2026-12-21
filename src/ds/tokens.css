@@ -54,6 +54,39 @@
   --oaf-ref-teal-700: #0f6a7a;
   --oaf-ref-teal-bg-light: #eaf5f7;
   --oaf-ref-teal-bg-dark: #11262a;
+  /* Avatar hues (agent robots only: never status, action or decoration elsewhere). OKLCH: ink L .47 / .80, tint L .94 / .30. */
+  --oaf-ref-avatar-rose-ink-light: #8c3d52;
+  --oaf-ref-avatar-rose-tint-light: #ffe3e8;
+  --oaf-ref-avatar-rose-ink-dark: #f5a3b5;
+  --oaf-ref-avatar-rose-tint-dark: #41242b;
+  --oaf-ref-avatar-copper-ink-light: #8c431f;
+  --oaf-ref-avatar-copper-tint-light: #fee5da;
+  --oaf-ref-avatar-copper-ink-dark: #f4a988;
+  --oaf-ref-avatar-copper-tint-dark: #41261a;
+  --oaf-ref-avatar-ochre-ink-light: #735601;
+  --oaf-ref-avatar-ochre-tint-light: #f6ead1;
+  --oaf-ref-avatar-ochre-ink-dark: #dbb970;
+  --oaf-ref-avatar-ochre-tint-dark: #382c11;
+  --oaf-ref-avatar-leaf-ink-light: #46661a;
+  --oaf-ref-avatar-leaf-tint-light: #e3f0d8;
+  --oaf-ref-avatar-leaf-ink-dark: #a8cb86;
+  --oaf-ref-avatar-leaf-tint-dark: #26321a;
+  --oaf-ref-avatar-jade-ink-light: #026b58;
+  --oaf-ref-avatar-jade-tint-light: #d4f3ea;
+  --oaf-ref-avatar-jade-ink-dark: #71d3ba;
+  --oaf-ref-avatar-jade-tint-dark: #10352c;
+  --oaf-ref-avatar-steel-ink-light: #046480;
+  --oaf-ref-avatar-steel-tint-light: #d3f1fd;
+  --oaf-ref-avatar-steel-ink-dark: #70ccee;
+  --oaf-ref-avatar-steel-tint-dark: #10323f;
+  --oaf-ref-avatar-violet-ink-light: #654a8f;
+  --oaf-ref-avatar-violet-tint-light: #eee7ff;
+  --oaf-ref-avatar-violet-ink-dark: #c7aff5;
+  --oaf-ref-avatar-violet-tint-dark: #312941;
+  --oaf-ref-avatar-plum-ink-light: #7f4073;
+  --oaf-ref-avatar-plum-tint-light: #fbe3f5;
+  --oaf-ref-avatar-plum-ink-dark: #e6a5d7;
+  --oaf-ref-avatar-plum-tint-dark: #3c2537;
   --oaf-ref-alpha-scrim-light: #1111114d;
   --oaf-ref-alpha-scrim-dark: #000000a6;
   --oaf-ref-alpha-shadow-light: #00000014;
@@ -307,6 +340,23 @@
   /* QR codes stay black on white in every theme: scanners read dark squares on a light ground. */
   --oaf-color-qr-light: var(--oaf-ref-gray-0);
   --oaf-color-qr-dark: var(--oaf-ref-gray-1000);
+  /* Agent avatars (AgentRobotAvatar): hue n's robot (ink) and its tile (tint). */
+  --oaf-avatar-0-ink: var(--oaf-ref-avatar-rose-ink-light);
+  --oaf-avatar-0-tint: var(--oaf-ref-avatar-rose-tint-light);
+  --oaf-avatar-1-ink: var(--oaf-ref-avatar-copper-ink-light);
+  --oaf-avatar-1-tint: var(--oaf-ref-avatar-copper-tint-light);
+  --oaf-avatar-2-ink: var(--oaf-ref-avatar-ochre-ink-light);
+  --oaf-avatar-2-tint: var(--oaf-ref-avatar-ochre-tint-light);
+  --oaf-avatar-3-ink: var(--oaf-ref-avatar-leaf-ink-light);
+  --oaf-avatar-3-tint: var(--oaf-ref-avatar-leaf-tint-light);
+  --oaf-avatar-4-ink: var(--oaf-ref-avatar-jade-ink-light);
+  --oaf-avatar-4-tint: var(--oaf-ref-avatar-jade-tint-light);
+  --oaf-avatar-5-ink: var(--oaf-ref-avatar-steel-ink-light);
+  --oaf-avatar-5-tint: var(--oaf-ref-avatar-steel-tint-light);
+  --oaf-avatar-6-ink: var(--oaf-ref-avatar-violet-ink-light);
+  --oaf-avatar-6-tint: var(--oaf-ref-avatar-violet-tint-light);
+  --oaf-avatar-7-ink: var(--oaf-ref-avatar-plum-ink-light);
+  --oaf-avatar-7-tint: var(--oaf-ref-avatar-plum-tint-light);
   --oaf-shadow-popover: 0 4px 16px 0 var(--oaf-ref-alpha-shadow-light-strong);
   --oaf-shadow-dialog: 0 12px 40px 0 var(--oaf-ref-alpha-shadow-light-strong);
   --oaf-shadow-toast: 0 6px 20px 0 var(--oaf-ref-alpha-shadow-light);
@@ -344,6 +394,23 @@
   /* The same in the dark theme on purpose: a QR code with light squares on dark does not scan. */
   --oaf-color-qr-light: var(--oaf-ref-gray-0);
   --oaf-color-qr-dark: var(--oaf-ref-gray-1000);
+  /* Agent avatars (AgentRobotAvatar): hue n's robot (ink) and its tile (tint). */
+  --oaf-avatar-0-ink: var(--oaf-ref-avatar-rose-ink-dark);
+  --oaf-avatar-0-tint: var(--oaf-ref-avatar-rose-tint-dark);
+  --oaf-avatar-1-ink: var(--oaf-ref-avatar-copper-ink-dark);
+  --oaf-avatar-1-tint: var(--oaf-ref-avatar-copper-tint-dark);
+  --oaf-avatar-2-ink: var(--oaf-ref-avatar-ochre-ink-dark);
+  --oaf-avatar-2-tint: var(--oaf-ref-avatar-ochre-tint-dark);
+  --oaf-avatar-3-ink: var(--oaf-ref-avatar-leaf-ink-dark);
+  --oaf-avatar-3-tint: var(--oaf-ref-avatar-leaf-tint-dark);
+  --oaf-avatar-4-ink: var(--oaf-ref-avatar-jade-ink-dark);
+  --oaf-avatar-4-tint: var(--oaf-ref-avatar-jade-tint-dark);
+  --oaf-avatar-5-ink: var(--oaf-ref-avatar-steel-ink-dark);
+  --oaf-avatar-5-tint: var(--oaf-ref-avatar-steel-tint-dark);
+  --oaf-avatar-6-ink: var(--oaf-ref-avatar-violet-ink-dark);
+  --oaf-avatar-6-tint: var(--oaf-ref-avatar-violet-tint-dark);
+  --oaf-avatar-7-ink: var(--oaf-ref-avatar-plum-ink-dark);
+  --oaf-avatar-7-tint: var(--oaf-ref-avatar-plum-tint-dark);
   --oaf-shadow-popover: 0 4px 16px 0 var(--oaf-ref-alpha-shadow-dark);
   --oaf-shadow-dialog: 0 12px 40px 0 var(--oaf-ref-alpha-shadow-dark-strong);
   --oaf-shadow-toast: 0 6px 20px 0 var(--oaf-ref-alpha-shadow-dark);

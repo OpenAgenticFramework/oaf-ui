@@ -64,6 +64,7 @@ import { problemsFor } from "./problems";
 import type { CanvasMode, CanvasNodeContentProps, CanvasProps } from "./types";
 import type { GraphProblem, WorkflowNode } from "./graph";
 import { NodeKindIcon } from "./nodeIcon";
+import { AgentStepAvatar, AgentStepKind, agentStepId } from "../avatar/AgentStep";
 import type { NodeKind } from "./nodeKinds";
 import type { RunNodeState } from "../patterns/StatusBadge";
 import { CanvasLegend, type LegendEdge } from "./CanvasLegend";
@@ -101,14 +102,21 @@ const AppearContext = createContext(false);
 /** The default inside of a node: its kind's icon, its name, its kind, its run state (oaf-ui#51). */
 export function DefaultNodeContent({ node, kind, state, unused }: CanvasNodeContentProps) {
   const t = useT();
+  // A published-agent step shows that agent: its avatar in the tile, its name after the kind.
+  const agentId = agentStepId(node);
+  const kindLabel = kind ? t(kind.label_key) : t("canvas.kind_unknown", { kind: `${node.kind.slug}@${node.kind.version}` });
   return (
     <div className="flex min-w-0 items-start gap-2">
-      <span className="grid size-8 shrink-0 place-items-center rounded-md bg-surface-muted text-fg-muted">
-        <NodeKindIcon kind={kind} />
-      </span>
+      {agentId ? (
+        <AgentStepAvatar agentId={agentId} />
+      ) : (
+        <span className="grid size-8 shrink-0 place-items-center rounded-md bg-surface-muted text-fg-muted">
+          <NodeKindIcon kind={kind} />
+        </span>
+      )}
       <div className="grid min-w-0 gap-1">
         <span className={cn("truncate", unused ? "text-fg-muted" : "font-medium text-fg")}>{node.id}</span>
-        <span className="truncate text-xs text-fg-muted">{kind ? t(kind.label_key) : t("canvas.kind_unknown", { kind: `${node.kind.slug}@${node.kind.version}` })}</span>
+        <span className="truncate text-xs text-fg-muted">{agentId ? <AgentStepKind agentId={agentId} kindLabel={kindLabel} /> : kindLabel}</span>
         {state && <StatusBadge state={state} />}
       </div>
     </div>

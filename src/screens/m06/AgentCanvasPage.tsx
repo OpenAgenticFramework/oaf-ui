@@ -49,6 +49,7 @@ import words from "../../i18n/lazy/agentPage.json";
 import { pickerItems, runFromUrl, runPickerLabels, useAddressMoves, useRecentRuns, useRunCheck, writeRunToUrl } from "../m09/recentRuns";
 import { Link } from "../../shell/router";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { AgentRobotAvatar } from "../../ds/avatar";
 import { asErrorBody } from "../../api/errors";
 import { AgentDiagram, nodeDomId, type OpenNode } from "./AgentDiagram";
 import { createRunTraceStore, runHighlight, useRunTrace, type RunTraceStore } from "./runTrace";
@@ -113,6 +114,8 @@ export interface CanvasPageProps {
   /** The agent: whose runs the picker lists. */
   agentId: string;
   name: string;
+  /** The agent's uploaded picture (`avatar_file_id`), shown in the head instead of its robot. */
+  pictureFileId?: string | null;
   diagram: AgentDiagramData;
   /** Edit and Versions: whoever may edit the agent. */
   canEdit: boolean;
@@ -494,7 +497,7 @@ export function AgentCanvasPage(props: CanvasPageProps) {
         labels={{ close: t("agent_page.close_panel"), wide: t("agent_page.wide_panel"), tabList: t("agent_page.views"), expand: t("agent_page.open_tab", { tab: tabLabel }) }}
         ribbon={{ flags }}
         returnFocus={() => (lastNode.current ? document.getElementById(nodeDomId(prefix, lastNode.current)) : null)}
-        header={<PanelHeader title={name} badges={badges} actions={menu} below={below} />}
+        header={<PanelHeader title={name} leading={<AgentRobotAvatar agentId={props.agentId} pictureFileId={props.pictureFileId} size={32} />} badges={badges} actions={menu} below={below} />}
       />
       <div className="oaf-agent-page__stage">
         {drawnId && <PickedRunFeed key={drawnId} runId={drawnId} store={pickedTrace} onRun={setDrawnRun} />}
