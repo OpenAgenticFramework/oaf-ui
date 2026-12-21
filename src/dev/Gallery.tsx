@@ -6,7 +6,7 @@
  * FakeApi. The browser checks (e2e/ds.spec.ts) run axe, keyboard walks and viewports against it. It is
  * not part of the build (ds-gallery.html is not a build input), so its sample text is not translated.
  */
-import { CircleAlert, CircleCheck, CircleDashed, FilePen, Pause, PencilLine } from "lucide-react";
+import { Bot, CircleAlert, CircleCheck, CircleDashed, FilePen, Pause, PencilLine } from "lucide-react";
 import { useState } from "react";
 import { uiError } from "../api/errors";
 import { Canvas, CanvasLegend, NODE_ROLES, NodeShape, SHAPE_PADDING, ShapeGlyph, type NodeRole, type NodeShapeProps, type WorkflowGraph } from "../ds/canvas";
@@ -51,9 +51,11 @@ import {
   TabsTrigger,
   Textarea,
   Tooltip,
+  useFormErrors,
   useToast,
 } from "../ds/components";
-import { ActivityList, ApiErrorBanner, ApiErrorMessage, Badge, Banner, Disclosure, DetailOnDemand, EditLockBanner, EmptyState, LockLine, Markdown, SectionLinks, StatusBadge } from "../ds/patterns";
+import { ActivityList, ApiErrorBanner, ApiErrorMessage, Badge, Banner, Disclosure, DetailOnDemand, EditLockBanner, EmptyState, ErrorSummary, LockLine, Markdown, NoMatch, SectionLinks, StatusBadge } from "../ds/patterns";
+import { BlockedState, CopyLinkButton } from "../shell/Blocked";
 
 import { SAMPLE_ANSWER } from "./sampleAnswer";
 
@@ -476,6 +478,7 @@ export function Gallery() {
           <Markdown source={SAMPLE_ANSWER} />
         </div>
       </Section>
+      <FeedbackNotices />
       <Section title="Patterns">
         <EditLockBanner holder="Ana" canTakeOver onTakeOver={() => toast({ title: "Taken over" })} />
         <DetailOnDemand summary={<span>Run run_1 finished.</span>} raw={{ id: "run_1", state: "done" }} />
@@ -484,5 +487,81 @@ export function Gallery() {
         <EmptyState titleKey="pages.agents.title" bodyKey="pages.agents.body" offerAssistant />
       </Section>
     </div>
+  );
+}
+
+/**
+ * Feedback states, the notices (approved 2026-12-20) where the browser checks and screenshots can reach
+ * them: busy buttons of three variants, a control disabled with its reason, a form that shows its
+ * ErrorSummary with two problems, every banner tone, the badge tones, the empty and no-match boxes and
+ * the blocked look. The offline banner is the shell's own (this page is drawn inside the shell): cut the
+ * browser's network to see it.
+ */
+function FeedbackNotices() {
+  const [name, setName] = useState("");
+  const [runs, setRuns] = useState("x");
+  const form = useFormErrors<"name" | "runs">(() => ({
+    name: name.trim() ? undefined : "Give the agent a name.",
+    runs: /^\d+$/.test(runs) ? undefined : "Enter a number from 1 to 50.",
+  }));
+  return (
+    <Section title="Feedback notices">
+      <div className="flex flex-wrap items-start gap-2" data-shot="buttons">
+        <Button busy busyLabel="Saving">
+          Save changes
+        </Button>
+        <Button variant="secondary" busy busyLabel="Testing">
+          Test key
+        </Button>
+        <Button variant="danger" busy busyLabel="Deleting">
+          Delete agent
+        </Button>
+        <Button disabled>Disabled</Button>
+        <Button disabledReason="Fix the fields with a problem first." data-testid="reasoned">
+          Publish
+        </Button>
+      </div>
+      <div className="grid gap-2" data-shot="banners">
+        {(["info", "success", "warning", "danger", "activity", "offline", "online", "blocked", "empty"] as const).map((tone) => (
+          <Banner key={tone} tone={tone} title={`Tone ${tone}`}>
+            <p>The body of a {tone} banner.</p>
+          </Banner>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2" data-shot="badges">
+        <Badge tone="ok">Saved</Badge>
+        <Badge tone="warning">Timed out</Badge>
+        <Badge tone="danger">Failed</Badge>
+        <Badge tone="activity">Importing</Badge>
+        <Badge tone="needs-you">Needs you</Badge>
+      </div>
+      <div data-shot="form">
+        <Form
+          aria-label="Validation sample"
+          onSubmit={(e) => {
+            e.preventDefault();
+            form.submit();
+          }}
+        >
+          <ErrorSummary {...form.summary} />
+          <Field label="Agent name" id={form.fieldId("name")} error={form.errors.name} announceError={form.announceFields}>
+            {(c) => <Input {...c} value={name} onChange={(e) => setName(e.target.value)} onBlur={() => form.blur("name")} />}
+          </Field>
+          <Field label="Runs a day" id={form.fieldId("runs")} error={form.errors.runs} announceError={form.announceFields}>
+            {(c) => <Input {...c} value={runs} onChange={(e) => setRuns(e.target.value)} onBlur={() => form.blur("runs")} />}
+          </Field>
+          <Button type="submit" className="w-fit">
+            Create
+          </Button>
+        </Form>
+      </div>
+      <div className="grid gap-2" data-shot="empty">
+        <EmptyState titleKey="pages.agents.title" bodyKey="pages.agents.body" icon={Bot} />
+        <NoMatch title='No agent matches "zzqx"' body="Try another word, or clear the search." onClearSearch={() => {}} />
+      </div>
+      <div data-shot="blocked">
+        <BlockedState data-testid="gallery-blocked" word="Can't open" title="We can't find this agent, or you can't open it" hint="Check the link, or ask the person who shared it with you." actions={<CopyLinkButton />} />
+      </div>
+    </Section>
   );
 }

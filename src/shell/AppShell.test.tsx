@@ -192,9 +192,10 @@ test("the step-up Confirm is busy while the code is checked, and the dialog stay
   fake.failNext("GET", "/v1/tenant", 403, "auth.step_up_required");
   let release: () => void = () => {};
   const held = new Promise<void>((resolve) => (release = resolve));
-  const fetch = async (input: Request) => {
-    if (input.url.endsWith("/v1/auth/step-up")) await held;
-    return fake.fetch(input);
+  const fetch: typeof globalThis.fetch = async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init);
+    if (request.url.endsWith("/v1/auth/step-up")) await held;
+    return fake.fetch(request);
   };
   const session = new SessionHolder({ baseUrl: fake.baseUrl, fetch, channel: null });
   await session.resume();
