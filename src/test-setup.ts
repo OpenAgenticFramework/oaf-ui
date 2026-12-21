@@ -5,6 +5,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, configure, getConfig } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 import { resetConfigCache } from "./api/config";
+import { resetNetworkStatus } from "./api/networkStatus";
 import { settleLazyLoads, trackLoad } from "./testing/lazyLoads";
 
 // jsdom has no matchMedia; the theme and reduced-motion hooks read it. Tests override per case.
@@ -73,6 +74,8 @@ configure({
 afterEach(() => {
   cleanup();
   resetConfigCache();
+  // A test that cut the fake's network (or reported a failed read) must not leave the next one offline.
+  resetNetworkStatus();
   localStorage.clear();
   sessionStorage.clear();
   document.documentElement.className = "";

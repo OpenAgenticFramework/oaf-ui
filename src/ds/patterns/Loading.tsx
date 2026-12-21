@@ -13,9 +13,9 @@
  *   longer than usual and offers Try again.
  *
  * Under reduced motion the bar is a still striped bar, the skeleton faintly striped and the spinner
- * still (feedback.css): the label and the stripes say it is still loading.
+ * a still dashed circle (`ActivitySpinner`): the label and the stripes say it is still loading.
  */
-import { LoaderCircle } from "lucide-react";
+import { CircleDashed, LoaderCircle } from "lucide-react";
 import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import { useT } from "../../i18n";
 import { Button } from "../components/button";
@@ -60,6 +60,21 @@ export function LoadingBar({ edge, className }: { edge?: boolean; className?: st
 }
 
 /**
+ * The activity spinner (d-activity working A): an open circle turning every 1.2 s, and under reduced motion
+ * its still twin of another shape, a dashed circle (as `Badge` and the busy face do), so a still spinner
+ * never reads as a finished or idle mark. Decorative: the words beside it say what is under way. Size and
+ * colour come from `className` (on both icons); the colour is the caller's (`text-activity` as a rule).
+ */
+export function ActivitySpinner({ className }: { className?: string }) {
+  return (
+    <>
+      <LoaderCircle aria-hidden data-spinner="" className={cn("size-3.5 shrink-0 fb-spin motion-reduce:hidden", className)} />
+      <CircleDashed aria-hidden data-static-twin="" className={cn("hidden size-3.5 shrink-0 motion-reduce:inline", className)} />
+    </>
+  );
+}
+
+/**
  * The spinner and "Loading <thing>" (`thing` in the reader's words, lower case: "agents"), as a polite
  * `role=status`. The region is mounted empty and filled just after, so screen readers announce it.
  */
@@ -70,7 +85,7 @@ export function LoadingLabel({ thing, className }: { thing?: string; className?:
     <p role="status" data-loading-label="" className={cn("m-0 inline-flex items-center gap-inline-xs text-caption font-medium text-activity", className)}>
       {filled && (
         <>
-          <LoaderCircle aria-hidden className="size-3.5 shrink-0 fb-spin" />
+          <ActivitySpinner />
           {thing ? t("ds.loading.label", { thing }) : t("ds.loading.generic")}
         </>
       )}

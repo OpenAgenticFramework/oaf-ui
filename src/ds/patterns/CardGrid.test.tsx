@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { readFileSync } from "node:fs";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { CardGrid, CardGridEmpty, CardGridLoading, LinkCard } from "./CardGrid";
 import { Page, PAGE_WIDTH } from "./Page";
 
@@ -67,12 +67,24 @@ describe("CardGrid", () => {
     expect(document.querySelector("[data-page]")).toHaveAttribute("data-width", "grid");
   });
 
-  test("loading: one status with its words, the placeholder cards out of the accessibility tree", () => {
-    render(<CardGridLoading label="Loading…" count={3} />);
-    const status = screen.getByRole("status", { name: "Loading…" });
-    expect(status.querySelector("ul")).toHaveAttribute("aria-hidden", "true");
-    expect(status.querySelectorAll("li")).toHaveLength(3);
-    expect(screen.queryByRole("list")).toBeNull();
+  test("loading: one busy status with its words; after 300 ms the bar and skeleton cards, out of the accessibility tree", () => {
+    vi.useFakeTimers();
+    try {
+      render(<CardGridLoading label="Loading…" count={3} />);
+      const status = screen.getByRole("status", { name: "Loading…" });
+      expect(status).toHaveAttribute("aria-busy", "true");
+      // Nothing yet: a fast answer never flashes the placeholders.
+      expect(status).toBeEmptyDOMElement();
+      act(() => vi.advanceTimersByTime(300));
+      expect(status.querySelector("[data-loading-bar]")).toHaveClass("fb-bar-indeterminate");
+      expect(status.querySelector("ul")).toHaveAttribute("aria-hidden", "true");
+      expect(status.querySelectorAll("li [data-skeleton]")).toHaveLength(3);
+      expect(status.querySelector("[data-skeleton]")).toHaveClass("fb-sheen", "bg-skeleton");
+      expect(status.querySelector(".motion-safe\\:animate-pulse")).toBeNull();
+      expect(screen.queryByRole("list")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test("an empty or no-match message keeps to reading width, centred in the uncapped page", () => {

@@ -37,6 +37,9 @@ test("test_loading_label_is_a_status_mounted_then_filled", () => {
   expect(status).toHaveTextContent("Loading");
   expect(status).toHaveClass("text-activity");
   expect(status.querySelector("svg")).toHaveClass("fb-spin");
+  // Its still twin of another shape, shown only under reduced motion (where the turning one hides).
+  expect(status.querySelector("[data-spinner]")).toHaveClass("motion-reduce:hidden");
+  expect(status.querySelector("[data-static-twin]")).toHaveClass("hidden", "motion-reduce:inline");
 });
 
 test("test_loading_bar_is_decoration", () => {
