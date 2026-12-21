@@ -269,6 +269,17 @@ function BuilderCanvas({
   const [reloaded, setReloaded] = useState(moved);
   if (moved !== reloaded && (draft === null || draft.status === "saved")) setReloaded(moved);
   const isEditing = lock.state.kind === "editing";
+  // Take over is busy while it is on its way, so a double click takes over once.
+  const [takingOver, setTakingOver] = useState(false);
+  const takeOver = async () => {
+    if (takingOver) return;
+    setTakingOver(true);
+    try {
+      await lock.takeOver();
+    } finally {
+      setTakingOver(false);
+    }
+  };
   const { lost } = lock;
   const draftError = draft?.error ?? null;
   useEffect(() => {
@@ -524,9 +535,9 @@ function BuilderCanvas({
         </Badge>
       )}
       {waiting && (
-        <Badge tone="warning" icon={Hand} data-testid="needs-you">
-          {t("builder_canvas.needs_you")}
-        </Badge>
+        <span data-testid="needs-you">
+          <Badge tone="needs-you">{t("builder_canvas.needs_you")}</Badge>
+        </span>
       )}
     </>
   );
@@ -534,7 +545,7 @@ function BuilderCanvas({
     <LockLine
       data-testid="workflow-lock"
       message={t("workflowCanvas.lock_holder", { name: holderName ?? t("workflows.editor.another_member") })}
-      takeOver={actions.has(WORKFLOW_LOCK_TAKEOVER) ? { label: t("workflowCanvas.take_over"), onClick: () => void lock.takeOver() } : undefined}
+      takeOver={actions.has(WORKFLOW_LOCK_TAKEOVER) ? { label: t("workflowCanvas.take_over"), onClick: () => void takeOver(), busy: takingOver, busyLabel: t("ds.busy.taking_over") } : undefined}
     />
   ) : workflow ? (
     <>
