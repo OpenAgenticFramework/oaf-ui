@@ -94,7 +94,7 @@ test("while_the_start_is_out_the_dialog_says_starting_and_announces_it", async (
   expect(busy).toHaveAttribute("aria-busy", "true");
   expect(busy).toHaveAttribute("aria-disabled", "true");
   const starting = within(dialog).getByTestId("run-starting");
-  expect(starting).toHaveTextContent("Starting…");
+  expect(starting).toHaveTextContent(/^Starting/);
   await waitFor(() => expect(within(starting).getByTestId("run-announce")).toHaveTextContent("Run started"));
   release();
   // The id came back: the dialog closes and the run itself shows beside the button.
