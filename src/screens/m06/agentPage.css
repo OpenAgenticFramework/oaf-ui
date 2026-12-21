@@ -75,8 +75,8 @@
   transition: stroke var(--oaf-motion-duration-fast) var(--oaf-motion-ease-out), opacity var(--oaf-motion-duration-fast) var(--oaf-motion-ease-out);
 }
 /* The diagram rule (as the workflow canvas, src/ds/canvas/canvas.css): every line always shows a calm flow from
-   its source to its target, the way the data goes, and an arrowhead at its target; under reduced motion the line
-   is solid and still and the arrowhead alone shows the direction (below). */
+   its source to its target, the way the data goes, and an arrowhead at its target; under reduced motion the dashes
+   stay, still, and a chevron at the middle of each line (`oaf-ad__mid`, shown only then) points the way (below). */
 @keyframes oaf-ad-edge-calm {
   from { stroke-dashoffset: calc(var(--oaf-diagram-edge-flow-calm-dash) + var(--oaf-diagram-edge-flow-calm-gap)); }
   to { stroke-dashoffset: 0; }
@@ -89,6 +89,11 @@
 .oaf-ad__line[data-dim] { stroke: var(--oaf-diagram-edge-color-dim); }
 .oaf-ad__head-mark { fill: var(--oaf-diagram-link-color); }
 .oaf-ad__head-mark--active { fill: var(--oaf-diagram-edge-color-active); }
+/* the mid-line chevron: an open "›" path at the line's midpoint, in the line's colour */
+.oaf-ad__mid { display: none; fill: none; stroke: var(--oaf-diagram-link-color); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.oaf-ad__mid[data-active], .oaf-ad__mid[data-run="run"], .oaf-ad__mid[data-run="live"] { stroke: var(--oaf-diagram-edge-color-active); }
+.oaf-ad__mid[data-run="failed"] { stroke: var(--oaf-diagram-edge-color-failed); }
+.oaf-ad__mid[data-dim] { stroke: var(--oaf-diagram-edge-color-dim); }
 
 .oaf-ad__stages {
   position: relative;
@@ -322,7 +327,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .oaf-ad__line, .oaf-ad__node { transition: none; }
-  .oaf-ad__line { stroke-dasharray: none; animation: none; }
+  .oaf-ad__line { animation: none; }
+  .oaf-ad__mid { display: inline; }
 }
 
 /*
@@ -330,7 +336,7 @@
  * stay highlighted, with the calm flow every line has; the edge it is on now is a solid highlighted line with
  * faster dashes travelling along it (the data's direction); the edge into a failed node is red and heavier. The
  * node it works in has an accent ring outside its border (the selected mark stays its own), a failed one a danger
- * ring. Reduced motion: no flow anywhere, the live edge is a static 2 px stroke.
+ * ring. Reduced motion: no flow anywhere, the live edge keeps still dashes in its 2 px stroke, with the mid-line chevron.
  */
 .oaf-ad__line[data-run="run"] { stroke: var(--oaf-diagram-edge-color-active); stroke-width: var(--oaf-diagram-edge-width-active); }
 .oaf-ad__line[data-run="live"] { stroke: var(--oaf-diagram-edge-color-active); stroke-dasharray: none; animation: none; }
@@ -352,7 +358,10 @@
 .oaf-ad__node[data-run="failed"] { outline: var(--oaf-diagram-edge-width-active) solid var(--oaf-diagram-edge-color-failed); outline-offset: var(--oaf-focus-ring-offset); }
 @media (prefers-reduced-motion: reduce) {
   .oaf-ad__flow { display: none; }
-  .oaf-ad__line[data-run="live"] { stroke-width: var(--oaf-diagram-edge-width-active); }
+  .oaf-ad__line[data-run="live"] {
+    stroke-width: var(--oaf-diagram-edge-width-active);
+    stroke-dasharray: var(--oaf-diagram-edge-flow-calm-dash) var(--oaf-diagram-edge-flow-calm-gap);
+  }
 }
 
 /* ---------- Chat (slice C3b): the composer (COMPONENTS.md "Chat target", Composer) */

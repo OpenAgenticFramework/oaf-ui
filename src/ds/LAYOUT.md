@@ -409,15 +409,19 @@ source to its target, not only during a run.
 - **An arrowhead** at the target of every edge (`MarkerType.ArrowClosed` in the line's colour on the canvas, the
   `-head` markers on the agent diagram).
 - **A run on top of it** (canvas `mode="run"` with `states`): an edge items have passed along takes the done colour,
-  2.5 px (`oaf-edge-passed`); one feeding a working step (or one waiting for a person) takes the accent, 3 px, and the
+  2.5 px (`oaf-edge-passed`); one feeding a working step (or one waiting for a person) takes the activity tone, 3 px, and the
   faster `--oaf-diagram-edge-flow-duration` (900 ms) (`oaf-edge-running`); each with its own arrowhead colour. The
   agent diagram keeps its run marks (taken, live with its own fast dashes on a solid line, failed in red). Colour is
   never the only sign: the steps' badges say their state in words.
-- **Reduced motion** (`prefers-reduced-motion: reduce`): the lines are solid and still (no dashes, no animation) and
-  the arrowheads alone show the direction; the run colours and widths stay.
+- **Reduced motion** (`prefers-reduced-motion: reduce`): nothing moves, and the direction still shows. The dashes
+  stay, still, and a chevron at the middle of each edge points towards the target, with the arrowhead at its end; the
+  run colours and widths stay (the agent diagram's live edge keeps still dashes too). The chevron is an open "›"
+  path drawn by the edge at its midpoint, in the edge's colour, hidden until reduced motion: `oaf-edge-mid` on the
+  canvas (`canvas.css`), `oaf-ad__mid` on the agent diagram (`agentPage.css`).
 
 A new diagram keeps this: draw each edge as one path from its source to its target, give it the calm dashes and
-animation from these tokens and an arrowhead, and stop both under reduced motion. Checked by
+animation from these tokens, an arrowhead and a mid-edge chevron, and under reduced motion stop the animation while
+the dashes and the chevron stay. Checked by
 `src/ds/canvas/edgeFlow.test.ts` and `e2e/diagram-flow.spec.ts`; shown in the gallery (`ds-gallery.html`, "Diagram
 edges", and `?canvas`, `?canvas=run`).
 
