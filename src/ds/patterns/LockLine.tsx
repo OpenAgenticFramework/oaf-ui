@@ -9,8 +9,12 @@ import { cn } from "../cn";
 export type LockLineProps = Omit<ComponentProps<"p">, "children"> & {
   /** "Luis Romero is editing" (translated by the caller). */
   message: string;
-  /** Offered only to a person who may take the lock over: its word and what it does. */
-  takeOver?: { label: string; onClick: () => void; disabled?: boolean };
+  /**
+   * Offered only to a person who may take the lock over: its word and what it does. `busy` while the take
+   * over is on its way (the busy button: the activity tint, `busyLabel`, a gerund such as "Taking over",
+   * and moving dots; a second press does nothing).
+   */
+  takeOver?: { label: string; onClick: () => void; disabled?: boolean; busy?: boolean; busyLabel?: string };
 };
 
 /**
@@ -33,7 +37,7 @@ export function LockLine({ message, takeOver, className, ...rest }: LockLineProp
         {message}
       </p>
       {takeOver && (
-        <Button size="sm" variant="secondary" className="ms-auto" disabled={takeOver.disabled} onClick={takeOver.onClick}>
+        <Button size="sm" variant="secondary" className="ms-auto" disabled={takeOver.disabled} busy={takeOver.busy} busyLabel={takeOver.busyLabel} onClick={takeOver.onClick}>
           {takeOver.label}
         </Button>
       )}

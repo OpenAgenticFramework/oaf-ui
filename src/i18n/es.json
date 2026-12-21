@@ -1047,7 +1047,8 @@
       "cancelling": "Cancelando",
       "downloading": "Descargando",
       "stopping": "Deteniendo",
-      "undoing": "Deshaciendo"
+      "undoing": "Deshaciendo",
+      "taking_over": "Tomando el control"
     },
     "needs_you": "Te necesita",
     "read_only": "Solo lectura",

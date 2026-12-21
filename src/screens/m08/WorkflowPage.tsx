@@ -163,7 +163,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     [queryClient, workflowId],
   );
   const lock = useWorkflowEditLock(workflowId, workflow, { etag: loaded.data?.etag ?? null, store, renewMs: lockRenewMs, pollMs: lockPollMs, canEdit });
-  // Take over is off while it is on its way, so a double click takes over once (LockLine has no busy face yet).
+  // Take over is busy while it is on its way, so a double click takes over once.
   const [takingOver, setTakingOver] = useState(false);
   const takeOver = async () => {
     if (takingOver) return;
@@ -637,7 +637,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
       <LockLine
         data-testid="workflow-lock"
         message={t("workflowCanvas.lock_holder", { name: holderName ?? t("workflows.editor.another_member") })}
-        takeOver={actions.has(WORKFLOW_LOCK_TAKEOVER) ? { label: t("workflowCanvas.take_over"), onClick: () => void takeOver(), disabled: takingOver } : undefined}
+        takeOver={actions.has(WORKFLOW_LOCK_TAKEOVER) ? { label: t("workflowCanvas.take_over"), onClick: () => void takeOver(), busy: takingOver, busyLabel: t("ds.busy.taking_over") } : undefined}
       />
     );
   }

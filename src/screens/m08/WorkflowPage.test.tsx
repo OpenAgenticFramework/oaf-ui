@@ -137,6 +137,29 @@ test("somebody else's lock is one line in the head with Take over, and Edit says
   await waitFor(() => expect(screen.queryByTestId("workflow-lock")).toBeNull());
 });
 
+test("Take over is busy while it is on its way, so a second press takes over once", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  seed(fake);
+  const wf = fake.workflows.draft("Intake", sample);
+  fake.workflows.plantLock(wf.id, "usr_2");
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  fake.on("POST", `/v1/workflows/${wf.id}/lock/takeover`, async (req) => {
+    await held;
+    return fake.answerUnheld(req);
+  });
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await heading("Intake");
+  await user.click(await screen.findByRole("button", { name: "Take over" }));
+  const busy = await screen.findByRole("button", { name: /Taking over/ });
+  expect(busy).toHaveAttribute("aria-busy", "true");
+  await user.click(busy);
+  release();
+  await waitFor(() => expect(screen.queryByTestId("workflow-lock")).toBeNull());
+  expect(fake.workflows.lockCalls.takeover).toBe(1);
+});
+
 test("⋯ carries the actions that are not the primary: Unpublish on a published workflow, Delete apart", async () => {
   const user = userEvent.setup();
   const fake = new FakeApi();
