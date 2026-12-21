@@ -2,6 +2,11 @@
   "en": {
     "runs": {
       "list_v1": {
+        "loading_thing": "runs",
+        "updated_one": "{name}: {status}",
+        "updated_many": "{count} runs have ended.",
+        "needs_you_more": "{count}+",
+        "waiting_for_you": "waiting for you",
         "meta_all": "Every agent and workflow run",
         "meta_all_in": "Every agent and workflow run in {name}",
         "meta_newest": "Newest first",
@@ -85,6 +90,11 @@
   "es": {
     "runs": {
       "list_v1": {
+        "loading_thing": "ejecuciones",
+        "updated_one": "{name}: {status}",
+        "updated_many": "Terminaron {count} ejecuciones.",
+        "needs_you_more": "{count}+",
+        "waiting_for_you": "esperando por ti",
         "meta_all": "Todas las ejecuciones de agentes y flujos de trabajo",
         "meta_all_in": "Todas las ejecuciones de agentes y flujos de trabajo en {name}",
         "meta_newest": "Las más recientes primero",

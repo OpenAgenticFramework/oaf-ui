@@ -7,7 +7,7 @@ import { expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import { plantE1Run } from "../../api/fake.workflowRuns";
-import RunsList, { RUNS_PAGE, RunsTable } from "./RunsList";
+import RunsList, { liveSeconds, RUNS_PAGE, RunsTable } from "./RunsList";
 import { WHAT_RAN_PAGE } from "./WhatRanPicker";
 
 /** A runs row's way in, by the run it opens: its words are the run's title, not its id. */
@@ -201,9 +201,13 @@ test("the_header_links_to_needs_you_with_how_many_wait", async () => {
   fake.plantPendingAction({ status: "approved" });
   await renderSignedIn(fake, () => <RunsList />);
   // One in the header from 600 px, one under the meta line on a phone (CSS picks; jsdom has both).
-  const links = await screen.findAllByRole("link", { name: "Needs you (2)" });
+  // The count is the Needs you pill (solid, with its slow ring until seen), "2 waiting for you" when heard.
+  const links = await screen.findAllByRole("link", { name: "Needs you 2 waiting for you" });
   expect(links).toHaveLength(2);
-  for (const link of links) expect(link).toHaveAttribute("href", "/runs/pending");
+  for (const link of links) {
+    expect(link).toHaveAttribute("href", "/runs/pending");
+    expect(within(link).getByTestId("needs-you-count")).toHaveClass("bg-needs-you", "fb-ring-attention");
+  }
 });
 
 test("needs_you_has_no_count_when_nothing_waits", async () => {
@@ -350,6 +354,8 @@ test("filters_that_leave_nothing_offer_clear_filters_which_brings_every_run_back
   const empty = await screen.findByTestId("runs-no-match");
   expect(within(empty).getByRole("heading", { name: "No runs match" })).toBeVisible();
   expect(empty).toHaveTextContent("Support bot has no run that matches.");
+  // The DS no-match box, said once politely.
+  await waitFor(() => expect(screen.getByTestId("no-match-status")).toHaveTextContent("No runs match"));
   // The phone's Filters button counts what is on.
   expect(screen.getByTestId("phone-filters")).toHaveTextContent("Filters (2)");
   await user.click(within(empty).getByRole("button", { name: "Clear filters" }));
@@ -374,6 +380,10 @@ test("the_first_load_is_shaped_like_the_list", async () => {
   const loading = await screen.findByTestId("runs-loading");
   expect(loading).toHaveAttribute("aria-busy", "true");
   expect(loading).toHaveAccessibleName("Loading runs");
+  // Loading A: after 300 ms the label and neutral skeleton rows with their sheen, no pulsing grey.
+  await waitFor(() => expect(within(loading).getByRole("status")).toHaveTextContent("Loading runs"));
+  expect(loading.querySelectorAll("[data-skeleton]").length).toBeGreaterThan(0);
+  expect(loading.querySelector(".animate-pulse")).toBeNull();
   release();
   await waitFor(() => expect(rows()).toHaveLength(1));
   expect(screen.queryByTestId("runs-loading")).toBeNull();
@@ -417,4 +427,45 @@ test("filter runs to the ones I started through the service (oaf-ui#224)", async
   await choose(user, "Started by", "Anyone");
   await waitFor(() => expect(rows()).toHaveLength(2));
   expect(fake.requestsTo("/v1/runs", "GET").at(-1)!.query.get("started_by")).toBeNull();
+});
+
+// ---- feedback states (approved 2026-12-20) -----------------------------------------------------------
+
+test("a_working_runs_duration_counts_up_and_an_ended_or_unstarted_one_does_not", () => {
+  const at = Date.parse("2026-12-21T10:00:00Z");
+  const started = "2026-12-21T09:59:18Z";
+  expect(liveSeconds({ status: "running", started_at: started, ended_at: null }, at)).toBe(42);
+  expect(liveSeconds({ status: "starting", started_at: started, ended_at: null }, at)).toBe(42);
+  // Waiting on a person, queued, or ended: no count.
+  expect(liveSeconds({ status: "waiting", started_at: started, ended_at: null }, at)).toBeNull();
+  expect(liveSeconds({ status: "queued", started_at: null, ended_at: null }, at)).toBeNull();
+  expect(liveSeconds({ status: "succeeded", started_at: started, ended_at: "2026-12-21T09:59:30Z" }, at)).toBeNull();
+});
+
+test("a_run_that_ends_while_the_list_is_open_is_said_once_and_its_badge_arrives", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot" });
+  const runId = fake.plantRun({ agentId: agent.id });
+  await renderSignedIn(fake, () => <RunsTable agentId={agent.id} refreshMs={30} />);
+  const status = () => rows()[0].querySelector("[data-run-status]")?.getAttribute("data-run-status");
+  await waitFor(() => expect(status()).toBe("queued"));
+  expect(screen.getByTestId("runs-updated")).toBeEmptyDOMElement();
+  fake.playRunToEnd(runId);
+  await waitFor(() => expect(status()).toBe("succeeded"));
+  await waitFor(() => expect(screen.getByTestId("runs-updated")).toHaveTextContent("Support bot: Done"));
+  // The check draws in with one ring: the badge saw the run end.
+  expect(rows()[0].querySelector('[data-state="done"]')).toHaveAttribute("data-arrived");
+});
+
+test("a_run_that_comes_onto_the_page_arrives_and_the_first_read_is_still", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot" });
+  fake.plantRun({ agentId: agent.id });
+  await renderSignedIn(fake, () => <RunsTable agentId={agent.id} refreshMs={30} />);
+  await waitFor(() => expect(rows()).toHaveLength(1));
+  expect(rows()[0]).not.toHaveAttribute("data-fresh");
+  fake.plantRun({ agentId: agent.id });
+  await waitFor(() => expect(rows()).toHaveLength(2), { timeout: 3000 });
+  expect(rows().filter((row) => row.hasAttribute("data-fresh"))).toHaveLength(1);
+  expect(rows().find((row) => row.hasAttribute("data-fresh"))).toHaveClass("fb-enter");
 });
