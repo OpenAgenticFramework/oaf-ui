@@ -46,7 +46,7 @@ export function MenuRadioItem({ className, children, ...props }: ComponentProps<
 }
 
 export function MenuLabel({ className, ...props }: ComponentProps<typeof MenuPrimitive.Label>) {
-  return <MenuPrimitive.Label className={cn("px-inline-sm py-stack-sm text-xs font-semibold text-fg-muted", className)} {...props} />;
+  return <MenuPrimitive.Label className={cn("border-y-2 border-transparent px-inline-sm py-1 text-xs font-semibold text-fg-muted", className)} {...props} />;
 }
 
 export function MenuSeparator({ className, ...props }: ComponentProps<typeof MenuPrimitive.Separator>) {

@@ -658,6 +658,8 @@
       "already_member": "Esta persona ya es miembro del espacio de trabajo.",
       "role_too_high": "No puedes asignar un rol más alto que el tuyo.",
       "team_not_found": "No se encontró el equipo.",
+      "action_not_shareable": "Ese permiso no se puede compartir.",
+      "resource_not_found": "No se encontró.",
       "invitation_code_invalid": "Ese código no funcionó. Revisa el correo, la contraseña y el código, o pide una nueva invitación."
     },
     "git": {
@@ -729,7 +731,8 @@
     },
     "tool": {
       "file_too_large": "Ese archivo es demasiado grande para leerlo.",
-      "path_outside_workspace": "Esa ruta está fuera del espacio de trabajo de la ejecución."
+      "path_outside_workspace": "Esa ruta está fuera del espacio de trabajo de la ejecución.",
+      "host_not_allowed": "Este agente no puede acceder a ese sitio. Agrega el sitio a los hosts permitidos del agente."
     },
     "vault": {
       "backup_invalid": "No se pudo abrir esta copia de seguridad con esa frase de contraseña, o es de otra clave.",
@@ -1486,6 +1489,8 @@
       "definition_draft": "{kind} {id}, borrador",
       "trigger": "Iniciada por",
       "trigger_value": "Disparador {kind} {id}",
+      "trigger_named": "Disparador {kind}",
+      "trigger_unknown": "Un disparador",
       "attempt": "Intento",
       "started": "Hora de inicio",
       "ended": "Fin",
@@ -1721,6 +1726,7 @@
       "at_step": "Falló en el paso {name}.",
       "step_failed": "Falló un paso de esta ejecución.",
       "fix_then_again": "Corrige ese paso y vuelve a ejecutarlo.",
+      "change_then_again": "Cámbialo y vuelve a ejecutarlo.",
       "reason": {
         "agent_not_pinned": "El agente de este paso no está publicado. Publícalo y vuelve a ejecutar."
       },

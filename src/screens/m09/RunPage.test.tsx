@@ -122,6 +122,22 @@ test("a failure reason with no translation says so in words, the run named in th
   expect(within(alert).getByTestId("banner-technical")).toHaveTextContent(new RegExp(`reference\\s+${runId}`));
 });
 
+test("a run that ended on a refused site names the cause and the fix, not a fault to report (OpenAgenticFramework#180)", async () => {
+  const fake = new FakeApi();
+  const runId = fake.plantRun({ outcome: "failed" });
+  fake.runs.get(runId)!.script.at(-1)!.events.find((e) => e.type === "run.run.failed")!.payload.reason = "tool.host_not_allowed";
+  fake.playRunToEnd(runId);
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+
+  const alert = await screen.findByRole("alert");
+  const en = i18n.getFixedT("en");
+  expect(alert.querySelector("p.font-semibold")?.textContent).toBe(en("errors.tool.host_not_allowed"));
+  expect(alert).not.toHaveTextContent("Something went wrong");
+  expect(alert).not.toHaveTextContent("tell whoever runs OAF");
+  expect(within(alert).getByText(en("runs.failure.change_then_again"))).toBeVisible();
+  expect(within(alert).getByTestId("banner-technical")).toHaveTextContent("tool.host_not_allowed");
+});
+
 test("a run that is not there says it can't be found, and nothing keeps polling", async () => {
   const fake = new FakeApi();
   await renderSignedIn(fake, () => <RunPage runId="run_missing" pollMs={POLL} />);

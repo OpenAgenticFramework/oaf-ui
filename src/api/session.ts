@@ -23,6 +23,13 @@ export const SESSION_HINT_KEY = "oaf.session_hint";
 export const REFRESH_LOCK = "oaf-refresh";
 export const SESSION_CHANNEL = "oaf-session";
 export const ENROLMENT_LOCK = "oaf-enrolment";
+/**
+ * Which pending two-factor setup this tab started, and whose (oaf-ui#223). Only the id, never the
+ * secret: without the code from the authenticator app it confirms nothing. Kept in `sessionStorage`
+ * so a reload can still finish the setup with the app entry the person already made, instead of only
+ * offering to start over. Forgotten when the setup is confirmed, cancelled, or the session ends.
+ */
+export const ENROLMENT_ID_KEY = "oaf.enrolment_id";
 /** How long a tab waits for another to answer with the enrolment it already started. */
 const ENROLMENT_ASK_MS = 150;
 /** How long a started enrolment is handed out again, after which the next start makes a new one. */
@@ -269,18 +276,35 @@ export class SessionHolder {
   }
 
   /**
+   * The id of the setup this tab started for `user`, even after a reload or once the secret was let
+   * go: enough to finish it with a code from the app, never enough to show the secret again.
+   */
+  pendingEnrolmentId(user: string): string | null {
+    const held = this.#keptEnrolment(user);
+    if (held) return held.enrollment_id;
+    try {
+      const kept = JSON.parse(this.#storage.getItem(ENROLMENT_ID_KEY) ?? "null") as { user?: unknown; id?: unknown } | null;
+      return kept && kept.user === user && typeof kept.id === "string" ? kept.id : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
    * The pending enrolment was cancelled (`cancelTwoFactorEnrollment`), to start over: the secret is
    * dead, here and in the other tabs, so the next start asks the server for a new one instead of
    * being answered with it.
    */
   enrolmentDropped(user: string): void {
     if (this.#enrolment?.user === user) this.#releaseEnrolment();
+    this.#forgetEnrolmentId(user);
     this.#channel?.postMessage({ type: "enrolment_dropped", user } satisfies ChannelMessage);
   }
 
   /** The code was confirmed: the secret is spent, here and in the other tabs. */
   enrolmentConfirmed(): void {
     this.#releaseEnrolment();
+    this.#forgetEnrolmentId();
     this.#channel?.postMessage({ type: "enrolled" } satisfies ChannelMessage);
   }
 
@@ -307,7 +331,25 @@ export class SessionHolder {
   #holdEnrolment(held: { user: string; value: PendingEnrolment; at: number }): void {
     this.#releaseEnrolment();
     this.#enrolment = held;
+    try {
+      this.#storage.setItem(ENROLMENT_ID_KEY, JSON.stringify({ user: held.user, id: held.value.enrollment_id }));
+    } catch {
+      // Storage full or refused: a reload then offers Start over, as before.
+    }
     this.#enrolmentExpiry = setTimeout(() => this.#releaseEnrolment(), Math.max(0, held.at + ENROLMENT_KEPT_MS - Date.now()));
+  }
+
+  /** Forgets the kept setup id; with `user`, only when it is that person's. */
+  #forgetEnrolmentId(user?: string): void {
+    try {
+      if (user !== undefined) {
+        const kept = JSON.parse(this.#storage.getItem(ENROLMENT_ID_KEY) ?? "null") as { user?: unknown } | null;
+        if (kept?.user !== user) return;
+      }
+      this.#storage.removeItem(ENROLMENT_ID_KEY);
+    } catch {
+      // Nothing kept to forget.
+    }
   }
 
   #releaseEnrolment(): void {
@@ -472,6 +514,7 @@ export class SessionHolder {
     // sign in on this page with an enrolment screen their own session never asked for.
     this.#enrolmentRequired = false;
     this.#releaseEnrolment();
+    this.#forgetEnrolmentId();
     this.#standing += 1;
     this.#setHint(false);
     if (broadcast) this.#channel?.postMessage({ type: "signed_out" } satisfies ChannelMessage);
@@ -502,8 +545,10 @@ export class SessionHolder {
       if (msg.type === "enrolment_started") this.#emit({ type: "enrolment_replaced" });
     } else if (msg?.type === "enrolment_dropped") {
       if (this.#enrolment?.user === msg.user) this.#releaseEnrolment();
+      this.#forgetEnrolmentId(msg.user);
     } else if (msg?.type === "enrolled") {
       this.#releaseEnrolment();
+      this.#forgetEnrolmentId();
       if (this.#state === "signed_out") return;
       this.#standing += 1;
       const wasRequired = this.#enrolmentRequired;

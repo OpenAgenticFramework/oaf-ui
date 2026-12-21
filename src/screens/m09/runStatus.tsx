@@ -83,6 +83,12 @@ export function failureOf(run: Run, events: readonly { type: string; payload?: u
   return { error: { code, message: code, message_key: reasonKey(code), details: failedDetails(events), request_id: run.id } };
 }
 
+/**
+ * Run reasons whose catalogued words already say what to change, with no failed step behind them: a
+ * site the agent may not reach (OpenAgenticFramework#180). `ownWordsOf` reads them as `run`.
+ */
+const RUN_REASONS_WITH_A_FIX = new Set(["tool.host_not_allowed"]);
+
 /** The failure code `failureOf` gives a run whose failed step said why: its words are the cause's. */
 export const STEP_FAILED = "run.step_failed";
 /** `status_reason`s that say how a run ended, not why. */
@@ -101,8 +107,9 @@ const GENERIC_REASONS = new Set(["step_failed", "run.failed"]);
  *
  * `null` for any other failure (a box that stopped, a limit).
  */
-export function ownWordsOf(failure: ApiErrorBody | null, events: readonly RunEvent[]): { code: string; from: "step" | "reason" } | null {
+export function ownWordsOf(failure: ApiErrorBody | null, events: readonly RunEvent[]): { code: string; from: "step" | "reason" | "run" } | null {
   if (!failure) return null;
+  if (RUN_REASONS_WITH_A_FIX.has(failure.error.code)) return { code: failure.error.code, from: "run" };
   const code = failureCause(events)?.code;
   if (!code) return null;
   if (failure.error.code === STEP_FAILED) return { code, from: "step" };
