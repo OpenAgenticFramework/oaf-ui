@@ -149,9 +149,10 @@ function InFlightTurn({
   const t = useT();
   const { run, events, error, stopped, retrying, offline, transport } = useLiveRun(runId, { intervalMs: pollMs });
   const settled = useRef(false);
-  // The stream fell back to the poll once it had been the transport: live updates are paused.
+  // The stream was in use and failed (retrying on it), then fell back to the poll: live updates are paused.
+  // A stream that was never served falls back at once and pauses nothing (as m09's `LiveReadState`).
   const [streamed, setStreamed] = useState(false);
-  if (transport === "stream" && !streamed) setStreamed(true);
+  if (retrying && transport === "stream" && !streamed) setStreamed(true);
   const paused = streamed && transport === "poll" && !stopped;
   useEffect(() => {
     if (run) trace?.set({ run, events });

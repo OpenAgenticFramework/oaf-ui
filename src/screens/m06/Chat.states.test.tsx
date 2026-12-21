@@ -44,6 +44,18 @@ test("the_turn_in_flight_is_a_run_card_with_the_activity_ring_the_spinner_and_th
   expect(state!.querySelector("[data-thinking-dots]")).toBeNull();
 });
 
+test("a_stream_never_served_is_no_pause_on_the_run_card", async () => {
+  // The fake serves no event stream: the card falls back to the poll at once, which pauses nothing.
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot", memory: true });
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} pollMs={60_000} />);
+  await ask("Slow one");
+  const card = await screen.findByTestId("chat-run-card");
+  await waitFor(() => expect(card.querySelector("[role=status]")).toHaveTextContent(/^Queued$/));
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(screen.queryByText(/Live updates paused/)).toBeNull();
+});
+
 test("a_turn_that_timed_out_is_a_warning_and_try_again_sends_the_same_message", async () => {
   const fake = new FakeApi();
   const agent = fake.publishAgent({ name: "Support bot", memory: true });
