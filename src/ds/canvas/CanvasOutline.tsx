@@ -12,6 +12,7 @@
  * that starts nothing (`unused`) has its title muted, as on the canvas (oaf-ui#134).
  */
 import { useTranslation } from "react-i18next";
+import { CircleAlert } from "lucide-react";
 import { createElement, useEffect, useId, useMemo, useRef, useState, type FormEvent, type RefObject } from "react";
 import { useT } from "../../i18n";
 import { Button } from "../components/button";
@@ -163,8 +164,9 @@ export function CanvasOutline(props: CanvasProps) {
         />
       )}
       {refusal && (
-        <p role="alert" className="text-sm text-danger">
-          {refusal}
+        <p role="alert" className="flex items-start gap-inline-sm text-sm text-danger">
+          <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+          <span>{refusal}</span>
         </p>
       )}
       <p role="status" aria-live="polite" className="sr-only">

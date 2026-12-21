@@ -108,4 +108,25 @@ describe("on the canvas", () => {
     await act(async () => {});
     expect(view.container.querySelector(".oaf-legend")).toBeNull();
   });
+
+  test("in_a_run_the_new_state_looks_are_shown_still", async () => {
+    const i18n = createI18n("en");
+    // The look words come with ds-notices' catalogue change; until then the test brings them.
+    i18n.addResourceBundle("en", "translation", { status: { starting: "Starting", queued: "Queued", timed_out: "Timed out" } }, true, false);
+    render(
+      <I18nextProvider i18n={i18n}>
+        <CanvasLegend roles={["agent"]} states={["running", "waiting_for_person"]} stateLabels={{ waiting_for_person: "Needs you" }} looks={["timed_out", "queued"]} />
+      </I18nextProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Legend" }));
+    const states = screen.getByRole("list", { name: "Run states" });
+    expect(within(states).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Running", "Needs you", "Queued", "Timed out"]);
+    const [working, needsYou, queued, timedOut] = [...states.querySelectorAll("[data-state]")];
+    expect(working).toHaveClass("bg-status-running-bg");
+    expect(working.querySelector("svg")).not.toHaveClass("fb-spin");
+    expect(needsYou).toHaveClass("bg-needs-you", "text-fg-on-needs-you");
+    expect(needsYou).not.toHaveClass("fb-ring-attention");
+    expect(queued).toHaveAttribute("data-look", "queued");
+    expect(timedOut).toHaveClass("bg-run-timed-out-bg");
+  });
 });
