@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-import { TriangleAlert } from "lucide-react";
+import { CircleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useT, type Translate } from "../../i18n";
 import type { GraphProblem, WorkflowGraph } from "./graph";
@@ -27,7 +27,10 @@ export function generalProblems(problems: readonly GraphProblem[] | undefined, g
   return (problems ?? []).filter((p) => !p.node_id || !names.has(p.node_id));
 }
 
-/** A list of problems with a warning icon and text: never colour alone. */
+/**
+ * A list of problems with an error icon and text: never colour alone. The circle is the DS's error
+ * mark (the triangle is a warning's), matching the danger colour these problems are shown in.
+ */
 export function ProblemList({ problems, id }: { problems: readonly GraphProblem[]; id?: string }) {
   const t = useT();
   const { i18n } = useTranslation();
@@ -36,7 +39,7 @@ export function ProblemList({ problems, id }: { problems: readonly GraphProblem[
     <ul id={id} className="grid gap-1 text-sm text-danger">
       {problems.map((p, i) => (
         <li key={`${p.reason}-${p.node_id ?? ""}-${p.edge_index ?? ""}-${i}`} className="flex items-start gap-inline-sm">
-          <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+          <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
           <span>{problemText(t, (k) => i18n.exists(k), p)}</span>
         </li>
       ))}
