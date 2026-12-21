@@ -3,7 +3,7 @@
 
 /**
  * **Workspace settings by address** (oaf-ui#109; audit W7). One page, `Workspace settings`, with its
- * sections as links like Connections' (`ConnectionsFrame`): General · Models · Runs · Usage · Alerts ·
+ * sections as links like Connections' (`ConnectionsFrame`): General · Models · Runs · Web access · Usage · Alerts ·
  * Notifications · Security · Delete workspace, each at its own address so a link, a reload, a new tab
  * and the browser's history all land on the same one, and `aria-current` says which is open.
  *
@@ -45,6 +45,7 @@ import { ActWithoutAskingSetting, ASSISTANT_SETTINGS_MANAGE } from "../m15/actWi
 import AlertRules, { ALERT_READ } from "./AlertRules";
 import { mayInvite } from "./mayInvite";
 import RunSettings from "./RunSettings";
+import WebAccess from "./WebAccess";
 import { About, DangerZone, Deleted } from "./Workspace";
 
 addCatalogue(settingsWords);
@@ -55,7 +56,7 @@ addCatalogue(settingsWords);
  */
 const RequireTwoFactor = lazyRoute(() => import("./RequireTwoFactor"));
 
-export type SettingsSection = "general" | "models" | "runs" | "usage" | "alerts" | "notifications" | "security" | "danger";
+export type SettingsSection = "general" | "models" | "runs" | "web" | "usage" | "alerts" | "notifications" | "security" | "danger";
 
 /** M04: the model defaults are read with this and changed with `provider.manage`. */
 const PROVIDER_READ = "provider.read";
@@ -66,6 +67,7 @@ export const SETTINGS_SECTIONS: { id: SettingsSection; path: string }[] = [
   { id: "general", path: "/settings" },
   { id: "models", path: "/settings/models" },
   { id: "runs", path: "/settings/runs" },
+  { id: "web", path: "/settings/web-access" },
   { id: "usage", path: "/settings/usage" },
   { id: "alerts", path: "/settings/alerts" },
   { id: "notifications", path: "/settings/notifications" },
@@ -84,6 +86,8 @@ function useSections(): Set<SettingsSection> {
     general: true,
     models: actions.has(PROVIDER_READ),
     runs: true,
+    // Everyone sees which sites agents may open; only an admin changes it (the section says so).
+    web: true,
     usage: actions.has(USAGE_READ),
     alerts: actions.has(ALERT_READ),
     notifications: actions.has(NOTIFICATION_SETTINGS_MANAGE),
@@ -117,6 +121,8 @@ function Section({ id }: { id: SettingsSection }) {
       return <ModelDefaults mayManage={actions.has(PROVIDER_MANAGE)} />;
     case "runs":
       return <RunSettings />;
+    case "web":
+      return <WebAccess />;
     case "usage":
       return <Usage />;
     case "alerts":

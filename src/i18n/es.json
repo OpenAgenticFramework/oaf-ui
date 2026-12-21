@@ -1595,7 +1595,20 @@
         "approve": "Responde antes de {when}. Si nadie lo hace, se aprueba.",
         "fail_run": "Responde antes de {when}. Si nadie lo hace, la ejecución falla."
       },
-      "comment_add": "Añadir un comentario"
+      "comment_add": "Añadir un comentario",
+      "site": {
+        "subject": "{agent} quiere abrir {site}",
+        "why": "El agente encontró esta dirección por su cuenta mientras trabajaba. Tú no la pediste por su nombre.",
+        "allow_once": "Permitir una vez",
+        "allow_always": "Siempre para este agente",
+        "deny": "Denegar",
+        "denied": "se deniega",
+        "deadline_line": "Responde antes de {when}. Si nadie responde, se deniega.",
+        "done_allowed": "Permitido.",
+        "done_denied": "Denegado. El agente no lo abrirá.",
+        "answered_approved": "Permitido por {name}.",
+        "answered_rejected": "Denegado por {name}."
+      }
     },
     "trace": {
       "title": "Pasos",

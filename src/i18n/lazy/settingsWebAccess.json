@@ -1,0 +1,54 @@
+{
+  "en": {
+    "settings": {
+      "web_access": {
+        "title": "Web access",
+        "question": "Which websites may agents open?",
+        "mode": {
+          "any_public": "Any public website",
+          "ask": "Ask me the first time an agent wants a new website",
+          "listed_only": "Only the websites listed on each agent",
+          "none": "No websites"
+        },
+        "mode_help": {
+          "any_public": "Agents open any public site without asking.",
+          "ask": "Agents open the sites listed on them. For any other site, a person is asked in Needs you and has 10 minutes to answer.",
+          "listed_only": "Any other site is refused, and nobody is asked.",
+          "none": "Agents open no sites. Connections with their own keys still work."
+        },
+        "private_blocked": "Private and internal addresses are always blocked.",
+        "admins_only": "Only an admin can change this.",
+        "saving": "Saving…",
+        "saved": "Saved.",
+        "failed": "Couldn't save",
+        "not_saved": "Not saved: the last saved choice still applies."
+      }
+    }
+  },
+  "es": {
+    "settings": {
+      "web_access": {
+        "title": "Acceso web",
+        "question": "¿Qué sitios web pueden abrir los agentes?",
+        "mode": {
+          "any_public": "Cualquier sitio web público",
+          "ask": "Preguntarme la primera vez que un agente quiera un sitio web nuevo",
+          "listed_only": "Solo los sitios web indicados en cada agente",
+          "none": "Ningún sitio web"
+        },
+        "mode_help": {
+          "any_public": "Los agentes abren cualquier sitio público sin preguntar.",
+          "ask": "Los agentes abren los sitios indicados en ellos. Para cualquier otro sitio, se pregunta a una persona en Te necesita, que tiene 10 minutos para responder.",
+          "listed_only": "Cualquier otro sitio se rechaza y no se pregunta a nadie.",
+          "none": "Los agentes no abren ningún sitio. Las conexiones con sus propias claves siguen funcionando."
+        },
+        "private_blocked": "Las direcciones privadas e internas siempre están bloqueadas.",
+        "admins_only": "Solo un administrador puede cambiar esto.",
+        "saving": "Guardando…",
+        "saved": "Guardado.",
+        "failed": "No se pudo guardar",
+        "not_saved": "No se guardó: sigue vigente la última opción guardada."
+      }
+    }
+  }
+}

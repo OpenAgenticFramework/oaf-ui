@@ -1595,7 +1595,20 @@
         "approve": "Answer by {when}. If nobody does, it is approved.",
         "fail_run": "Answer by {when}. If nobody does, the run fails."
       },
-      "comment_add": "Add a comment"
+      "comment_add": "Add a comment",
+      "site": {
+        "subject": "{agent} wants to open {site}",
+        "why": "The agent found this address itself while working. You did not ask for it by name.",
+        "allow_once": "Allow once",
+        "allow_always": "Always for this agent",
+        "deny": "Deny",
+        "denied": "denied",
+        "deadline_line": "Answer by {when}. If nobody does, it is denied.",
+        "done_allowed": "Allowed.",
+        "done_denied": "Denied. The agent will not open it.",
+        "answered_approved": "Allowed by {name}.",
+        "answered_rejected": "Denied by {name}."
+      }
     },
     "trace": {
       "title": "Steps",

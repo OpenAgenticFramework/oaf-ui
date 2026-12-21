@@ -1,0 +1,175 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * **Settings → Web access** (oaf-ui#222, OpenAgenticFramework#55, M09 `getWebAccess` /
+ * `updateWebAccess`): which websites agents may open in this workspace. Four choices, as the design
+ * words them, and the one rule no choice changes: private and internal addresses are always blocked.
+ *
+ * - **Saved when picked**, as Runs is saved when its field is left: no Save button, one status at the
+ *   head of the section. A refusal is said under the choices and the saved choice is shown again.
+ * - **Only an admin changes it** (an admin's session; the service refuses anyone else). Everyone else
+ *   sees the choice read-only, with the reason the choices are off said above them.
+ * - A workspace that never chose reads `listed_only`; that is the service's answer, not a default here.
+ *
+ * Its words load with it (`lazy/settingsWebAccess.json`).
+ */
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Check, CircleAlert, LoaderCircle, ShieldCheck } from "lucide-react";
+import { useId, useRef, useState } from "react";
+import { asErrorBody, type ApiErrorBody } from "../../api/errors";
+import { useApi, useMe } from "../../api/react";
+import type { components } from "../../api/schema";
+import { ChoiceCard } from "../../ds/components/choiceCard";
+import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import words from "../../i18n/lazy/settingsWebAccess.json";
+import { mayInvite } from "./mayInvite";
+
+addCatalogue(words);
+
+export type WebAccessMode = components["schemas"]["WebAccessSettings"]["mode"];
+
+/** The choices, in the design's order. */
+export const WEB_ACCESS_MODES: readonly WebAccessMode[] = ["any_public", "ask", "listed_only", "none"];
+
+export const WEB_ACCESS_KEY = ["settings", "web-access"] as const;
+
+type SaveState = "idle" | "saving" | "saved" | "failed";
+
+export default function WebAccess() {
+  const t = useT();
+  const client = useApi();
+  const me = useMe();
+  const query = useQuery({
+    queryKey: WEB_ACCESS_KEY,
+    queryFn: async () => {
+      const { data, error } = await client.GET("/v1/settings/web-access");
+      if (!data) throw error;
+      return data;
+    },
+  });
+  const [save, setSave] = useState<SaveState>("idle");
+
+  return (
+    <section className="grid gap-4" aria-labelledby="settings-web-access-title">
+      <div className="flex min-h-control-md flex-wrap items-center gap-3">
+        <h2 id="settings-web-access-title" className="mr-auto text-base font-semibold text-fg">
+          {t("settings.web_access.title")}
+        </h2>
+        <SaveStatus save={save} />
+      </div>
+      {query.isPending && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
+      {query.isError && <ApiErrorBanner error={asErrorBody(query.error)} onRetry={() => void query.refetch()} />}
+      {query.data && <ModeChoice current={query.data.mode} editable={mayInvite(me.role)} onSave={setSave} />}
+    </section>
+  );
+}
+
+/** The section's one status: mounted always, only its words change. */
+function SaveStatus({ save }: { save: SaveState }) {
+  const t = useT();
+  return (
+    <p role="status" data-state={save} className={save === "failed" ? "inline-flex items-center gap-inline-sm text-sm text-danger" : "inline-flex items-center gap-inline-sm text-sm text-fg-muted"}>
+      {save === "saving" && (
+        <>
+          <LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />
+          {t("settings.web_access.saving")}
+        </>
+      )}
+      {save === "saved" && (
+        <>
+          <Check aria-hidden className="size-4 text-success" />
+          {t("settings.web_access.saved")}
+        </>
+      )}
+      {save === "failed" && (
+        <>
+          <CircleAlert aria-hidden className="size-4" />
+          {t("settings.web_access.failed")}
+        </>
+      )}
+    </p>
+  );
+}
+
+function ModeChoice({ current, editable, onSave }: { current: WebAccessMode; editable: boolean; onSave(state: SaveState): void }) {
+  const t = useT();
+  const client = useApi();
+  const queryClient = useQueryClient();
+  const name = useId();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiErrorBody | null>(null);
+
+  // A pick made while another is saving is kept and sent next, so the last choice wins. A refused save
+  // drops it: the error shows and the saved choice stays.
+  const queued = useRef<WebAccessMode | null>(null);
+
+  const pick = async (mode: WebAccessMode) => {
+    if (busy) {
+      queued.current = mode;
+      return;
+    }
+    if (mode === current) return;
+    setBusy(true);
+    setError(null);
+    onSave("saving");
+    let next: WebAccessMode | null = mode;
+    try {
+      while (next !== null) {
+        const sending: WebAccessMode = next;
+        queued.current = null;
+        // A read still on its way must not overwrite the answer to this save.
+        await queryClient.cancelQueries({ queryKey: WEB_ACCESS_KEY });
+        const { data, error: refused } = await client.PUT("/v1/settings/web-access", { body: { mode: sending } });
+        if (!data) throw refused;
+        // Nor a read started while the save was on its way.
+        await queryClient.cancelQueries({ queryKey: WEB_ACCESS_KEY });
+        queryClient.setQueryData(WEB_ACCESS_KEY, data);
+        const savedMode: WebAccessMode = data.mode as WebAccessMode;
+        next = queued.current !== null && queued.current !== savedMode ? queued.current : null;
+      }
+      onSave("saved");
+    } catch (thrown) {
+      queued.current = null;
+      setError(asErrorBody(thrown));
+      onSave("failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <fieldset className="grid gap-2" disabled={!editable} aria-describedby={editable ? undefined : `${name}-admins`}>
+      <legend className="mb-2 text-sm font-medium text-fg">{t("settings.web_access.question")}</legend>
+      {/* Read-only says why before the choices, never only by greying them out. */}
+      {!editable && (
+        <p id={`${name}-admins`} className="text-sm text-fg-muted" data-testid="web-access-admins-only">
+          {t("settings.web_access.admins_only")}
+        </p>
+      )}
+      {WEB_ACCESS_MODES.map((mode) => (
+        <ChoiceCard
+          key={mode}
+          name={name}
+          value={mode}
+          checked={current === mode}
+          disabled={!editable}
+          title={t(`settings.web_access.mode.${mode}`)}
+          description={t(`settings.web_access.mode_help.${mode}`)}
+          onChange={() => void pick(mode)}
+        />
+      ))}
+      <p className="mt-1 inline-flex items-start gap-inline-sm text-sm text-fg">
+        <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-fg-muted" />
+        {t("settings.web_access.private_blocked")}
+      </p>
+      {error && (
+        <ApiErrorMessage error={error}>
+          <p className="text-fg">{t("settings.web_access.not_saved")}</p>
+        </ApiErrorMessage>
+      )}
+    </fieldset>
+  );
+}
