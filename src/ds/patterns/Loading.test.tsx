@@ -26,6 +26,7 @@ test("test_loading_shows_nothing_for_300_ms_then_bar_label_and_skeleton", () => 
   act(() => vi.advanceTimersByTime(0));
   expect(screen.getByRole("status")).toHaveTextContent("Loading agents");
   expect(region.querySelector("[data-loading-bar]")).toHaveClass("fb-bar-indeterminate", "absolute", "top-0");
+  expect(region.querySelector("[data-loading-bar]")).toHaveAttribute("data-edge");
   expect(region.querySelector("[data-skeleton]")).toHaveAttribute("aria-hidden", "true");
 });
 
@@ -48,6 +49,7 @@ test("test_loading_bar_is_decoration", () => {
   expect(bar).toHaveAttribute("aria-hidden", "true");
   expect(bar).toHaveClass("fb-bar-indeterminate");
   expect(bar).not.toHaveClass("absolute");
+  expect(bar).not.toHaveAttribute("data-edge");
 });
 
 test("test_skeleton_is_neutral_with_sheen", () => {

@@ -37,6 +37,12 @@ for (const theme of ["light", "dark"] as const) {
     });
     expect(tone).not.toBe(accent);
     expect(await running(page)).toBeGreaterThan(0);
+    // The region's bar lies over its top edge, out of the flow: the content does not move when it comes.
+    const edge = await page.locator("[data-section=loading] [data-loading] > [data-loading-bar]").first().evaluate((el) => {
+      const region = el.parentElement!.getBoundingClientRect();
+      return { position: getComputedStyle(el).position, top: el.getBoundingClientRect().top - region.top };
+    });
+    expect(edge).toEqual({ position: "absolute", top: 0 });
     const needsYou = page.locator("[data-section=badges] [data-state=waiting_for_person]");
     await expect(needsYou).toHaveClass(/fb-ring-attention/);
     // Pointer over it: seen at once, the loop stops.

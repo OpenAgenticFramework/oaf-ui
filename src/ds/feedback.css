@@ -142,6 +142,12 @@
   border-radius: var(--oaf-radius-pill);
   background: var(--oaf-activity-track);
 }
+/* on the edge of its region: this file is unlayered, so a Tailwind `absolute` on the same element would lose */
+.fb-bar-indeterminate[data-edge] {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 0;
+}
 .fb-bar-indeterminate::after {
   content: "";
   position: absolute;

@@ -56,7 +56,7 @@ export function useMounted(): boolean {
  * nearest positioned region; otherwise it is a block in the flow. Decoration: the label says the words.
  */
 export function LoadingBar({ edge, className }: { edge?: boolean; className?: string }) {
-  return <div aria-hidden data-loading-bar="" className={cn("fb-bar-indeterminate w-full", edge && "absolute inset-x-0 top-0 z-raised", className)} />;
+  return <div aria-hidden data-loading-bar="" data-edge={edge || undefined} className={cn("fb-bar-indeterminate w-full", edge && "absolute inset-x-0 top-0 z-raised", className)} />;
 }
 
 /**
