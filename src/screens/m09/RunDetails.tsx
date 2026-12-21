@@ -49,6 +49,9 @@ export function formatDuration(ms: number, language: string): string {
   return unit(seconds / 3600, "hour");
 }
 
+/** How a run names its trigger by reference rather than by the trigger's own kind. */
+const TRIGGER_REF = "trigger";
+
 /** A trigger reference's kind and id, when it names both as strings. */
 function triggerOf(run: Run): { kind: string; id: string } | null {
   const ref = run.trigger;
@@ -93,8 +96,30 @@ export function useWorkflowName(workflowId: string | null): string | undefined {
 export function useStarterLabel(run: Run): string {
   const t = useT();
   const { i18n } = useTranslation();
-  const trigger = triggerOf(run);
+  const ref = triggerOf(run);
+  // A run can name its trigger by reference (`kind: "trigger"`, oaf-ui#225); the kind a person knows it by
+  // (a schedule, a webhook) is the trigger's own, read once and cached. Its id names nothing to a reader.
+  const byRef = ref?.kind === TRIGGER_REF ? ref.id : null;
+  const client = useApi();
+  const read = useQuery({
+    queryKey: ["trigger-kind", byRef ?? ""],
+    enabled: byRef !== null,
+    staleTime: 5 * 60_000,
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await client.GET("/v1/triggers/{trigger_id}", { params: { path: { trigger_id: byRef! } } });
+      if (!data) throw error;
+      return data.kind;
+    },
+  });
   const starter = useMemberNames(run.started_by.kind === "user").data?.get(run.started_by.id);
+  if (byRef !== null) {
+    const kind = read.data;
+    const kindKey = `runs.details.trigger_kind.${kind ?? ""}`;
+    if (kind) return t("runs.details.trigger_named", { kind: i18n.exists(kindKey) ? t(kindKey) : kind });
+    return t("runs.details.trigger_unknown");
+  }
+  const trigger = ref;
   // M11's trigger kinds (`webhook`, `schedule`, `watcher`, `email`) have a label each; a kind this
   // build does not know yet is shown as the service sent it, as text.
   const triggerKindKey = `runs.details.trigger_kind.${trigger?.kind ?? ""}`;

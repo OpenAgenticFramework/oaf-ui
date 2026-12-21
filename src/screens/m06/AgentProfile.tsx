@@ -54,6 +54,7 @@ import { useMemberNames, usePublishedAgents, useTools } from "./catalogue";
 import { AgentCanvasPage, tabFromUrl, type PanelTabId } from "./AgentCanvasPage";
 import { agentDiagram } from "./agentDiagramModel";
 import { AgentMenu } from "./AgentMenu";
+import { mayShare } from "../shared/ShareAccess";
 import { useAgentTriggers, useEntryPermissions } from "./entryPoints";
 import type { RibbonFlag } from "../../ds/components/ribbon";
 import { Chat, type TurnsWait } from "./Chat";
@@ -777,6 +778,7 @@ export default function AgentProfile({
             // Copy copies a draft as well as a published agent (`copyAgent`). Delete is not offered
             // while somebody else is editing it.
             allows={{
+              share: mayShare(me, agent.created_by),
               export: actions.has(AGENT_EDIT),
               stop: published && actions.has(AGENT_STOP),
               copy: actions.has(AGENT_COPY),

@@ -9,11 +9,12 @@
  * (`listRoles`; the service decides every call), and each confirmation asked in its own dialog
  * (`WorkflowActions`), opened once the menu has closed so focus goes back to ⋯ after it.
  */
-import { Bot, CircleStop, Copy, Download, Ellipsis, Pause, Play, Trash2 } from "lucide-react";
+import { Bot, CircleStop, Copy, Download, Ellipsis, Pause, Play, Trash2, Share2 } from "lucide-react";
 import { useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
 import { Button } from "../../ds/components/button";
+import { ShareDialog } from "../shared/ShareAccess";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "../../ds/components/menu";
 import { useT } from "../../i18n";
 import { navigate } from "../../shell/router";
@@ -23,6 +24,8 @@ import { CopyWorkflow, DeleteWorkflow, StopWorkflow } from "./WorkflowActions";
 import type { Workflow } from "./workflows";
 
 export interface WorkflowMenuAllows {
+  /** Who sees it (oaf-api#154): its creator, an admin or the owner. */
+  share: boolean;
   assistant: boolean;
   export: boolean;
   copy: boolean;
@@ -48,9 +51,9 @@ export function WorkflowMenu({
 }) {
   const t = useT();
   const client = useApi();
-  const [action, setAction] = useState<"stop" | "copy" | "delete" | null>(null);
+  const [action, setAction] = useState<"share" | "stop" | "copy" | "delete" | null>(null);
   const [busy, setBusy] = useState(false);
-  const any = allows.assistant || allows.export || allows.copy || allows.triggers !== null || allows.unpublish || allows.delete;
+  const any = allows.share || allows.assistant || allows.export || allows.copy || allows.triggers !== null || allows.unpublish || allows.delete;
   if (!any) return null;
   const closed = (open: boolean) => !open && setAction(null);
 
@@ -68,7 +71,7 @@ export function WorkflowMenu({
       setBusy(false);
     }
   };
-  const before = allows.assistant || allows.export || allows.copy || allows.triggers !== null || allows.unpublish;
+  const before = allows.share || allows.assistant || allows.export || allows.copy || allows.triggers !== null || allows.unpublish;
 
   return (
     <>
@@ -79,6 +82,12 @@ export function WorkflowMenu({
           </Button>
         </MenuTrigger>
         <MenuContent align="end">
+          {allows.share && (
+            <MenuItem onSelect={() => setAction("share")}>
+              <Share2 aria-hidden />
+              {t("share.button")}
+            </MenuItem>
+          )}
           {allows.assistant && (
             <MenuItem disabled={busy} onSelect={() => void assistant()}>
               <Bot aria-hidden />
@@ -129,6 +138,7 @@ export function WorkflowMenu({
           )}
         </MenuContent>
       </Menu>
+      {action === "share" && <ShareDialog kind="workflow" id={workflow.id} name={workflow.name} createdBy={workflow.created_by} onClose={() => setAction(null)} />}
       {action === "copy" && <CopyWorkflow workflow={workflow} open onOpenChange={closed} />}
       {action === "stop" && <StopWorkflow workflow={workflow} onStopped={onStopped} open onOpenChange={closed} />}
       {action === "delete" && <DeleteWorkflow workflow={workflow} open onOpenChange={closed} />}

@@ -140,6 +140,28 @@ function Add({ onAdded }: { onAdded(): void }) {
   };
   const pending = status.data?.pending === true;
   const held = pending && session.pendingEnrolment(me.user_id) !== null;
+  // After a reload the secret is gone from memory but this tab still knows which setup it started
+  // (oaf-ui#223): the entry the person already added to their app finishes it, with no new QR code.
+  const keptId = pending && !held ? session.pendingEnrolmentId(me.user_id) : null;
+  const [code, setCode] = useState("");
+  const finish = async () => {
+    if (keptId === null) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const { response, error: refused } = await client.POST("/v1/me/two-factor/confirmation", {
+        body: { enrollment_id: keptId, code: code.replace(/\s/g, "") }, // apps show it as "123 456"
+      });
+      if (!response.ok) throw refused;
+      session.enrolmentConfirmed();
+      enrolled();
+    } catch (thrown) {
+      setError(asErrorBody(thrown));
+      setCode("");
+    } finally {
+      setBusy(false);
+    }
+  };
   // Drawn again when Continue finds the secret gone (it is let go ten minutes after its start, and
   // nothing redraws this page then): starting without it would replace the pending setup silently.
   const [, recheck] = useState(0);
@@ -177,13 +199,29 @@ function Add({ onAdded }: { onAdded(): void }) {
           <p className="text-sm text-fg">{t("two_factor.pending")}</p>
           <p className="text-sm text-fg-muted">{t("two_factor.pending_hint")}</p>
           {error && <ApiErrorMessage error={error} />}
+          {keptId !== null && (
+            <Form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!busy && code.trim()) void finish();
+              }}
+            >
+              <p className="text-sm text-fg">{t("two_factor.pending_finish")}</p>
+              <Field label={t("two_factor.remove_code")}>
+                {(p) => <Input {...p} value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" />}
+              </Field>
+              <Button type="submit" className="w-fit" disabled={busy || !code.trim()}>
+                {t("two_factor.finish")}
+              </Button>
+            </Form>
+          )}
           <div className="flex flex-wrap gap-2">
             {held && (
               <Button type="button" className="w-fit" onClick={continueSetup}>
                 {t("two_factor.continue")}
               </Button>
             )}
-            <Button type="button" variant={held ? "secondary" : undefined} className="w-fit" disabled={busy} onClick={() => void startOver()}>
+            <Button type="button" variant={held || keptId !== null ? "secondary" : undefined} className="w-fit" disabled={busy} onClick={() => void startOver()}>
               {t("two_factor.start_over")}
             </Button>
           </div>

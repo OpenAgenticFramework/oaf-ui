@@ -64,6 +64,19 @@ test("Not now rejects it", async () => {
   expect(answers(fake)).toEqual(["reject"]);
 });
 
+test("a refused Not now (403 auth.forbidden) says who can answer, takes the focus and keeps the buttons", async () => {
+  const fake = new FakeApi();
+  const id = ask(fake);
+  fake.failNext("POST", `/v1/pending-actions/${id}/reject`, 403, "auth.forbidden");
+  await renderSignedIn(fake, () => <PendingActionPage actionId={id} />);
+  await userEvent.click(await screen.findByRole("button", { name: "Not now" }));
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("You can't answer this one. Ask the person who started the run or an admin.");
+  await waitFor(() => expect(alert).toHaveFocus());
+  expect(statusOf(fake, id)).toBe("open");
+  expect(screen.getByRole("button", { name: "Not now" })).toBeEnabled();
+});
+
 test("what the operator must set up first is said up front, in Spanish too", async () => {
   const fake = new FakeApi();
   fake.connections.kindSetup.gmail = ["oauth_app", "public_https_address"];

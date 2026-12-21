@@ -1,0 +1,16 @@
+{
+  "en": {
+    "runs": {
+      "pending": {
+        "cannot_answer": "You can't answer this one. Ask the person who started the run or an admin."
+      }
+    }
+  },
+  "es": {
+    "runs": {
+      "pending": {
+        "cannot_answer": "No puedes responder esta. Pídele a quien inició la ejecución o a un administrador."
+      }
+    }
+  }
+}

@@ -378,3 +378,43 @@ test("the_first_load_is_shaped_like_the_list", async () => {
   await waitFor(() => expect(rows()).toHaveLength(1));
   expect(screen.queryByTestId("runs-loading")).toBeNull();
 });
+
+test("filter runs by kind through the service (oaf-ui#224)", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot" });
+  fake.plantRun({ agentId: agent.id });
+  const { runId } = plantE1Run(fake);
+  await renderSignedIn(fake, () => <RunsList />);
+  const user = userEvent.setup();
+  await waitFor(() => expect(rows()).toHaveLength(2));
+
+  await choose(user, "Kind", "Workflows");
+  await waitFor(() => expect(rows()).toHaveLength(1));
+  expect(runLinkIn(rows()[0], runId)).toBeVisible();
+  expect(fake.requestsTo("/v1/runs", "GET").at(-1)!.query.get("definition_kind")).toBe("workflow");
+
+  await choose(user, "Kind", "All kinds");
+  await waitFor(() => expect(rows()).toHaveLength(2));
+  expect(fake.requestsTo("/v1/runs", "GET").at(-1)!.query.get("definition_kind")).toBeNull();
+});
+
+test("filter runs to the ones I started through the service (oaf-ui#224)", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot" });
+  const mine = fake.plantRun({ agentId: agent.id });
+  const theirs = fake.plantRun({ agentId: agent.id });
+  fake.runs.get(theirs)!.run.started_by = { kind: "user", id: "usr_someone_else" };
+  await renderSignedIn(fake, () => <RunsList />);
+  const user = userEvent.setup();
+  await waitFor(() => expect(rows()).toHaveLength(2));
+
+  await choose(user, "Started by", "Me");
+  await waitFor(() => expect(rows()).toHaveLength(1));
+  expect(runLinkIn(rows()[0], mine)).toBeVisible();
+  expect(fake.requestsTo("/v1/runs", "GET").at(-1)!.query.get("started_by")).toBe(fake.me.user_id);
+
+  // Clear filters lets go of it with the rest.
+  await choose(user, "Started by", "Anyone");
+  await waitFor(() => expect(rows()).toHaveLength(2));
+  expect(fake.requestsTo("/v1/runs", "GET").at(-1)!.query.get("started_by")).toBeNull();
+});
