@@ -44,12 +44,21 @@ for (const theme of ["light", "dark"] as const) {
     await expect(needsYou).toHaveAttribute("data-seen", "");
     const bar = page.getByRole("progressbar", { name: "Migrating the copy" });
     await expect(bar).toHaveAttribute("aria-valuetext", "Step 3 of 4 · 62 %");
+    // The fill is drawn, at its fraction of the track.
+    await expect
+      .poll(() =>
+        bar.evaluate((el) => {
+          const fill = el.querySelector("[data-progress-fill]")!.getBoundingClientRect();
+          return fill.height > 0 ? Math.round((fill.width / el.getBoundingClientRect().width) * 100) : 0;
+        }),
+      )
+      .toBe(62);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/ds-activity-${theme}.png`, fullPage: true });
     await page.getByRole("button", { name: "Next step" }).click();
     await expect(bar).toHaveAttribute("aria-valuenow", "100");
     await expect(page.locator("[data-section=progress] [role=status]")).toHaveText("Finished");
     await page.getByRole("button", { name: "Next step" }).click();
     await expect(bar).toHaveAttribute("aria-valuetext", "Step 1 of 4 · 12 %");
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/ds-activity-${theme}.png`, fullPage: true });
     expect(await axe(page)).toEqual([]);
   });
 

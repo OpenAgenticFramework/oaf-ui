@@ -50,11 +50,11 @@ export function ProgressBar({ value, step, total, label, doneLabel, className }:
         aria-valuemax={100}
         aria-valuenow={percent}
         aria-valuetext={text}
-        className="relative h-1.5 overflow-hidden rounded-full bg-activity-track"
+        className="h-1.5 overflow-hidden rounded-full bg-activity-track"
       >
         <div
           data-progress-fill=""
-          className={cn("absolute inset-0 origin-left rounded-full bg-activity transition-transform duration-draw ease-out", !finished && "fb-sheen")}
+          className={cn("h-full w-full origin-left rounded-full bg-activity transition-transform duration-draw ease-out", !finished && "fb-sheen")}
           style={{ transform: `scaleX(${fraction})` }}
         />
       </div>
