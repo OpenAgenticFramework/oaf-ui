@@ -403,3 +403,21 @@ test("Space on a focused step of the diagram opens it, and focus goes into the p
   expect(await within(panel).findByRole("heading", { name: /^start / })).toBeVisible();
   await waitFor(() => expect(panel.contains(document.activeElement)).toBe(true));
 });
+
+test("Add step's search that matches nothing says so and offers Clear search, which brings every kind back and the focus to the search", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  seed(fake);
+  const wf = fake.workflows.draft("Intake", sample);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await editing();
+  const list = await addList(user);
+  const search = within(list).getByRole("searchbox");
+  await user.type(search, "zzzz");
+  expect(within(list).getByRole("status")).toHaveTextContent('No step matches "zzzz".');
+  await user.click(within(list).getByRole("button", { name: "Clear search" }));
+  expect(search).toHaveValue("");
+  expect(search).toHaveFocus();
+  expect(within(list).queryByRole("button", { name: "Clear search" })).toBeNull();
+  expect(within(list).getAllByRole("button", { name: /^Add / }).length).toBeGreaterThan(0);
+});

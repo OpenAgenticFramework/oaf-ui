@@ -88,7 +88,7 @@ export function UnpublishedAgents({ graph }: { graph: WorkflowGraph }) {
       title={drafts.length === 1 ? t("workflowCanvas.run.agent_unpublished_one", { name }) : t("workflowCanvas.run.agent_unpublished_many", { count: drafts.length })}
       actions={
         mayPublish ? (
-          <Button size="sm" variant="secondary" onClick={() => void publish()} disabled={busy}>
+          <Button size="sm" variant="secondary" onClick={() => void publish()} busy={busy} busyLabel={t("ds.busy.publishing")}>
             <Rocket aria-hidden />
             {t(drafts.length === 1 ? "workflowCanvas.run.agent_publish_one" : "workflowCanvas.run.agent_publish_many")}
           </Button>
