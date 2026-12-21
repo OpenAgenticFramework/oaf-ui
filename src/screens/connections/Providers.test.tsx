@@ -118,6 +118,8 @@ test("a key the provider refuses is added as failing, and the notice says so", a
   await user.click(within(dialog).getByRole("button", { name: "Add and test" }));
 
   expect(await screen.findByText(/Wrong key is added, but the provider refused the key\./)).toBeVisible();
+  // A warning, not a plain grey line (feedback states, F-059): the triangle in a polite status.
+  expect(screen.getByText(/Wrong key is added, but the provider refused the key\./).closest("[data-result]")).toHaveAttribute("data-result", "warning");
   expect(screen.queryByText(/Its key works/)).toBeNull();
   expect(fake.providers).toHaveLength(1);
   expect(fake.providers[0].status).toBe("failing");
@@ -209,7 +211,24 @@ test("testing a stored key reports what the provider answered", async () => {
   await user.click(await screen.findByRole("menuitem", { name: "Test the key" }));
 
   expect(await screen.findByText("OpenAI answered, and 3 models were found.")).toBeVisible();
+  expect(screen.getByText("OpenAI answered, and 3 models were found.").closest("[data-result]")).toHaveAttribute("data-result", "success");
   await waitFor(() => expect(rowOf(/OpenAI/)).toHaveTextContent("Key works"));
+});
+
+test("a stored key the provider refuses on a test is said as an alert, in the danger look (F-059)", async () => {
+  const fake = new FakeApi();
+  fake.rejectedKeys.add(KEY);
+  fake.addProvider({ kind: "openai", name: "OpenAI" }, KEY);
+  await renderSignedIn(fake, () => <Providers />);
+  const user = userEvent.setup();
+  await screen.findByRole("heading", { name: "AI providers" });
+
+  await user.click(screen.getByRole("button", { name: "Actions for OpenAI" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Test the key" }));
+
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("OpenAI did not accept its stored key.");
+  expect(alert).toHaveAttribute("data-result", "danger");
 });
 
 test("a provider that has no key is still offered a test, and not a key replacement", async () => {

@@ -27,6 +27,8 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
+import { Loading } from "../../ds/patterns/Loading";
+import { ResultLine } from "../m05/parts";
 import type { components } from "../../api/schema";
 import { Button } from "../../ds/components/button";
 import { Field, Form } from "../../ds/components/form";
@@ -74,7 +76,7 @@ export function SpendLimits({ mayManage }: { mayManage: boolean }) {
         {t("settings.spend_limits.title")}
       </h2>
       <p className="text-sm text-fg-muted">{t("settings.spend_limits.intro")}</p>
-      {limits.isPending && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
+      {limits.isPending && <Loading />}
       {limits.isError && <ApiErrorBanner error={asErrorBody(limits.error)} onRetry={() => void limits.refetch()} />}
       {limits.data && (
         <>
@@ -104,15 +106,16 @@ function LimitForm({ limits }: { limits: SpendLimit[] }) {
   const current = (p: Period) => limits.find((l) => l.period === p);
   const [period, setPeriod] = useState<Period>("month");
   const [typed, setTyped] = useState(() => (current("month") ? plain(current("month")!.amount) : ""));
-  const [busy, setBusy] = useState(false);
+  /** What is being sent: the amount (`save`) or a period's removal; `false` while idle. */
+  const [busy, setBusy] = useState<false | "save" | Period>(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const amount = parseAmount(typed);
   const invalid = typed.trim() !== "" && amount === null;
 
   /** Sends the whole list; `true` only when the service stored it. */
-  const send = async (next: SpendLimit[], saidAfter: (saved: SpendLimit[]) => string): Promise<boolean> => {
-    setBusy(true);
+  const send = async (action: "save" | Period, next: SpendLimit[], saidAfter: (saved: SpendLimit[]) => string): Promise<boolean> => {
+    setBusy(action);
     setError(null);
     setNotice(null);
     try {
@@ -137,7 +140,7 @@ function LimitForm({ limits }: { limits: SpendLimit[] }) {
     if (busy || amount === null) return;
     // The other period's limit goes back as it is: the list sent is the whole list.
     const others = limits.filter((l) => l.period !== period);
-    void send([...others, { period, amount, currency: "USD" }], (saved) => {
+    void send("save", [...others, { period, amount, currency: "USD" }], (saved) => {
       const stored = saved.find((l) => l.period === period);
       return t(`settings.spend_limits.saved_${period}`, { amount: formatUsd(stored?.amount ?? amount, i18n.language) });
     });
@@ -146,6 +149,7 @@ function LimitForm({ limits }: { limits: SpendLimit[] }) {
   const remove = (p: Period) => {
     if (busy) return;
     void send(
+      p,
       limits.filter((l) => l.period !== p),
       () => t(`settings.spend_limits.removed_${p}`),
     ).then((stored) => {
@@ -202,15 +206,13 @@ function LimitForm({ limits }: { limits: SpendLimit[] }) {
           )}
         </Field>
         {error && <ApiErrorMessage error={error} />}
-        <p role="status" className="text-sm text-fg empty:hidden">
-          {notice}
-        </p>
+        <ResultLine text={notice} />
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={busy || amount === null}>
+          <Button type="submit" disabled={busy === false ? amount === null : busy !== "save"} busy={busy === "save"} busyLabel={t("ds.busy.saving")}>
             {t("settings.spend_limits.save")}
           </Button>
           {PERIODS.filter((p) => current(p)).map((p) => (
-            <Button key={p} variant="secondary" disabled={busy} onClick={() => remove(p)}>
+            <Button key={p} variant="secondary" disabled={busy !== false && busy !== p} busy={busy === p} busyLabel={t("ds.busy.deleting")} onClick={() => remove(p)}>
               {t(`settings.spend_limits.remove_${p}`)}
             </Button>
           ))}

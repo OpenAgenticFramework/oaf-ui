@@ -13,7 +13,7 @@
  * The page shows it as its own block; the removal's confirm says the same in one short list
  * (`UsedByImpact`), with names and no links (a confirm leads nowhere else, decision 20).
  */
-import { Bot, Workflow } from "lucide-react";
+import { Bot, LoaderCircle, TriangleAlert, Workflow } from "lucide-react";
 import type { ReactNode } from "react";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
@@ -82,8 +82,22 @@ function Group({ label, icon, children }: { label: string; icon: ReactNode; chil
  */
 export function UsedByImpact({ usage, loading }: { usage: Connection["used_by"]; loading: boolean }) {
   const t = useT();
-  if (loading) return <p className="text-sm text-fg-muted">{t("connection_page.used_by_checking")}</p>;
-  if (usage == null) return <p className="text-sm text-fg-muted">{t("connection_page.used_by_unknown")}</p>;
+  // Still reading who uses it: the activity spinner beside the words (a polite status).
+  if (loading)
+    return (
+      <p role="status" data-checking="" className="inline-flex items-center gap-inline-xs text-sm font-medium text-activity">
+        <LoaderCircle aria-hidden className="fb-spin size-icon-sm shrink-0" />
+        {t("connection_page.used_by_checking")}
+      </p>
+    );
+  // Could not tell: a warning (the triangle), never read as "unused".
+  if (usage == null)
+    return (
+      <p className="flex items-start gap-inline-xs text-sm text-fg-muted">
+        <TriangleAlert aria-hidden className="mt-0.5 size-icon-sm shrink-0 text-warning" />
+        {t("connection_page.used_by_unknown")}
+      </p>
+    );
   if (usageCount(usage) === 0) return <p className="text-sm">{t("connection_page.remove_unused")}</p>;
   const named = [
     ...usage.agents.map((a) => ({ key: `a:${a.id}`, name: a.name, kind: t("connection_page.used_by_agent") })),

@@ -31,6 +31,7 @@ import { useT } from "../../i18n";
 import { ConfirmRemove, ConnectionList, ConnectionRow, RowWhen } from "../connections/ConnectionList";
 import { SectionHead } from "../connections/SectionHead";
 import { OAUTH_APPS_KEY, PAGE, readAll, type OAuthApp } from "./data";
+import { ResultLine } from "./parts";
 
 const PROVIDERS = ["google", "github"] as const;
 
@@ -67,9 +68,7 @@ export default function OAuthApps() {
     <>
       {/* One primary: the section's Add, in the empty state while there is nothing to list. */}
       <SectionHead title={t("connections.section.oauth_apps")} intro={t("connections.oauth_apps.body")} action={apps.length > 0 ? add : null} />
-      <p role="status" className="text-sm text-fg-muted empty:hidden">
-        {notice}
-      </p>
+      <ResultLine text={notice} />
       {apps.length === 0 ? (
         <CardGridEmpty>
           <EmptyState titleKey="connections.oauth_apps.empty_title" bodyKey="connections.oauth_apps.empty_body" action={add} />
@@ -197,7 +196,7 @@ function AddApp({ onDone, onCancel }: { onDone(app: OAuthApp): void; onCancel():
           <Button variant="secondary" onClick={onCancel}>
             {t("ds.cancel")}
           </Button>
-          <Button type="submit" disabled={busy || !ready}>
+          <Button type="submit" disabled={!busy && !ready} busy={busy} busyLabel={t("ds.busy.saving")}>
             {t("connections.oauth_apps.save")}
           </Button>
         </DialogFooter>

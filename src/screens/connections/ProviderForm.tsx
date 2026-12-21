@@ -42,6 +42,7 @@ import { Input } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
+import type { ResultTone } from "../m05/parts";
 
 export type Provider = components["schemas"]["Provider"];
 export type ProviderKind = Provider["kind"];
@@ -51,6 +52,8 @@ export type ProviderWithTest = components["schemas"]["ProviderWithTest"];
 export interface SaveNotice {
   key: string;
   vars: Record<string, unknown>;
+  /** How it came out (feedback states): success when left out; a refused key is a warning. */
+  tone?: ResultTone;
 }
 
 export const PROVIDERS_KEY = ["providers"] as const;
@@ -167,7 +170,7 @@ export function ProviderForm({
       },
     });
     if (!data) throw refused;
-    if (!data.test.ok) return [{ key: "connections.provider_form.added_refused", vars: { name: data.name } }, data];
+    if (!data.test.ok) return [{ key: "connections.provider_form.added_refused", vars: { name: data.name }, tone: "warning" }, data];
     return [{ key: "connections.provider_form.added", vars: { name: data.name, count: data.test.models_found } }, data];
   };
 
@@ -281,7 +284,7 @@ export function ProviderForm({
               {t("ds.cancel")}
             </Button>
           )}
-          <Button type="submit" disabled={busy || !ready}>
+          <Button type="submit" disabled={!busy && !ready} busy={busy} busyLabel={t(mode === "create" ? "ds.busy.creating" : "ds.busy.saving")}>
             {mode === "create" && sheet && <Plus aria-hidden />}
             {submitLabel}
           </Button>

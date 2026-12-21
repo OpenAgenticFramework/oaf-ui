@@ -19,8 +19,8 @@
  * load is at its budget.
  */
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { Eye, Globe, Link2, PencilLine, Plus } from "lucide-react";
-import { Suspense, useState } from "react";
+import { Eye, Globe, Link2, Lock, PencilLine, Plus } from "lucide-react";
+import { Suspense, useId, useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useMyActions } from "../../api/react";
 import type { components } from "../../api/schema";
@@ -34,10 +34,12 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { CardGridEmpty } from "../../ds/patterns/CardGrid";
 import { EmptyState } from "../../ds/patterns/EmptyState";
+import { RouteFallback } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { ConnectionList, ConnectionRow, RowWhen, hostOf } from "../connections/ConnectionList";
 import { SectionHead } from "../connections/SectionHead";
 import { PAGE, readAll, useConnections } from "./data";
+import { ResultLine } from "./parts";
 
 type Schemas = components["schemas"];
 type Entry = Schemas["ApiCatalogueEntryDetail"];
@@ -72,9 +74,7 @@ export default function Apis() {
     <>
       {/* One primary: the section's Add, in the empty state while there is nothing to list. */}
       <SectionHead title={t("apis.imported_title")} action={imports.length > 0 ? add : null} />
-      <p role="status" className="text-sm text-fg-muted empty:hidden">
-        {notice}
-      </p>
+      <ResultLine text={notice} />
       {imports.length === 0 ? (
         <CardGridEmpty>
           <EmptyState titleKey="apis.empty_title" bodyKey="apis.empty_body" offerAssistant action={add} />
@@ -110,7 +110,7 @@ export default function Apis() {
                 <TabsTrigger value="catalogue">{t("apis.from_catalogue")}</TabsTrigger>
                 <TabsTrigger value="description">{t("apis.from_description")}</TabsTrigger>
               </TabsList>
-              <Suspense fallback={null}>
+              <Suspense fallback={<RouteFallback />}>
                 <TabsContent value="catalogue">
                   <FromCatalogue
                     onCancel={() => setAdding(false)}
@@ -148,10 +148,18 @@ interface Done {
 /** One operation as a checkbox: its method, path and summary, and why it cannot be picked. */
 function Operation(props: { method: string; path: string; summary?: string | null; writes: boolean; checked: boolean; disabled: boolean; why?: string; onChange(on: boolean): void }) {
   const t = useT();
+  const whyId = useId();
   return (
     <li>
       <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-0.5 size-4 accent-accent" checked={props.checked} disabled={props.disabled} onChange={(e) => props.onChange(e.target.checked)} />
+        <input
+          type="checkbox"
+          className="mt-0.5 size-4 accent-accent"
+          checked={props.checked}
+          disabled={props.disabled}
+          aria-describedby={props.why ? whyId : undefined}
+          onChange={(e) => props.onChange(e.target.checked)}
+        />
         <span className="grid gap-stack-xs">
           <span className="font-mono text-xs">
             {props.method} {props.path}
@@ -167,7 +175,13 @@ function Operation(props: { method: string; path: string; summary?: string | nul
                 {t("apis.reads")}
               </Badge>
             )}
-            {props.why && <span className="text-xs text-fg-muted">{props.why}</span>}
+            {/* Why it cannot be picked (feedback states, blocked): the lock in the blocked tone and the reason. */}
+            {props.why && (
+              <span id={whyId} data-why="" className="inline-flex items-center gap-inline-xs text-xs text-fg-muted">
+                <Lock aria-hidden className="size-3.5 shrink-0 text-blocked" />
+                {props.why}
+              </span>
+            )}
           </span>
         </span>
       </label>
@@ -209,7 +223,7 @@ function FromCatalogue({ onDone, onCancel }: Done) {
           </Select>
         )}
       </Field>
-      <Suspense fallback={null}>
+      <Suspense fallback={<RouteFallback />}>
         <EntryForm key={slug} slug={slug} onDone={onDone} onCancel={onCancel} />
       </Suspense>
     </div>
@@ -309,7 +323,7 @@ function EntryForm({ slug, onDone, onCancel }: Done & { slug: string }) {
         <Button variant="secondary" onClick={onCancel}>
           {t("ds.cancel")}
         </Button>
-        <Button type="submit" disabled={busy || chosen.length === 0}>
+        <Button type="submit" disabled={!busy && chosen.length === 0} busy={busy} busyLabel={t("ds.busy.importing")}>
           {t("apis.submit")}
         </Button>
       </DialogFooter>
@@ -408,11 +422,11 @@ function FromDescription({ onDone, onCancel }: Done) {
           {t("ds.cancel")}
         </Button>
         {current ? (
-          <Button type="submit" disabled={busy || chosen.length === 0}>
+          <Button type="submit" disabled={!busy && chosen.length === 0} busy={busy} busyLabel={t("ds.busy.importing")}>
             {t("apis.submit")}
           </Button>
         ) : (
-          <Button type="submit" disabled={busy || !url.trim()}>
+          <Button type="submit" disabled={!busy && !url.trim()} busy={busy} busyLabel={t("ds.busy.checking")}>
             {t("apis.preview")}
           </Button>
         )}

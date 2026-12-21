@@ -31,6 +31,7 @@ import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { ConnectionList, ConnectionRow, RowWhen, StateReason, hostOf } from "./ConnectionList";
 import { ConnectionsFrame } from "./ConnectionsFrame";
+import { ResultLine } from "../m05/parts";
 import { SectionHead } from "./SectionHead";
 import { modelsKey } from "../m06/catalogue";
 import { PROVIDERS_KEY, ProviderForm, type Provider, type SaveNotice } from "./ProviderForm";
@@ -102,7 +103,7 @@ export default function Providers() {
 
   const test = async (provider: Provider) => {
     setError(null);
-    setNotice(null);
+    setNotice({ key: "ds.busy.testing", vars: {}, tone: "activity" });
     try {
       const { data, error: refused } = await client.POST("/v1/providers/{provider_id}/test", {
         params: { path: { provider_id: provider.id } },
@@ -113,9 +114,10 @@ export default function Providers() {
       setNotice(
         data.ok
           ? { key: "connections.providers.tested_ok", vars: { name: provider.name, count: data.models_found } }
-          : { key: "connections.providers.tested_failed", vars: { name: provider.name } },
+          : { key: "connections.providers.tested_failed", vars: { name: provider.name }, tone: "danger" },
       );
     } catch (thrown) {
+      setNotice(null);
       setError(asErrorBody(thrown));
     }
   };
@@ -140,9 +142,7 @@ export default function Providers() {
       />
       {/* Announced where it happened, and it stays on screen: a notice that fades is a notice the
           person who looked away never had. */}
-      <p role="status" className="text-sm text-fg-muted empty:hidden">
-        {notice ? t(notice.key, notice.vars) : ""}
-      </p>
+      <ResultLine tone={notice?.tone} text={notice ? t(notice.key, notice.vars) : null} />
       {error && <ApiErrorMessage error={error} />}
 
       {providers.length === 0 ? (
@@ -324,7 +324,7 @@ function RemoveDialog({ provider, onClose, onRemoved }: { provider: Provider; on
           <Button variant="secondary" onClick={onClose}>
             {t("ds.cancel")}
           </Button>
-          <Button variant="danger" disabled={busy} onClick={() => void remove()}>
+          <Button variant="danger" busy={busy} busyLabel={t("ds.busy.deleting")} onClick={() => void remove()}>
             {t("connections.providers.remove_submit")}
           </Button>
         </DialogFooter>
