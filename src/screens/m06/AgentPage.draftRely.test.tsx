@@ -49,7 +49,6 @@ test("someone who may only use the agent is not offered Copy, and the diagram do
   const actions = await menuActions(user);
   expect(actions).toContain("Delete");
   expect(actions).not.toContain("Copy");
-  expect(screen.queryByRole("button", { name: "Copy" })).toBeNull();
   expect(knowledgeReads(fake, agent.id)).toHaveLength(0);
 });
 
@@ -71,4 +70,19 @@ test("a refused knowledge read leaves the page as it was, with no error shown", 
   await waitFor(() => expect(knowledgeReads(fake, agent.id)).toHaveLength(1));
   await screen.findByRole("region", { name: "Agent diagram" });
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("inside the builder, the Copy button on a published agent is for people who may edit and test", async () => {
+  const drafter = new FakeApi();
+  const shown = drafter.publishAgent({ name: "Triage bot" });
+  const first = await renderSignedIn(drafter, () => <AgentProfile agentId={shown.id} liveFill={{ reloadKey: 0 }} {...CALM} />);
+  expect(await screen.findByRole("button", { name: "Copy" })).toBeVisible();
+  first.unmount();
+
+  const user = new FakeApi();
+  useOnly(user);
+  const hidden = user.publishAgent({ name: "Triage bot" });
+  await renderSignedIn(user, () => <AgentProfile agentId={hidden.id} liveFill={{ reloadKey: 0 }} {...CALM} />);
+  expect(await screen.findByRole("button", { name: "Delete" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Copy" })).toBeNull();
 });
