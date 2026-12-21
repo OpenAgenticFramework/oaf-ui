@@ -47,7 +47,7 @@ import { ICON_OF } from "./runStatus";
 import { durationWords, runSeconds, startedWords } from "./runsListFormat";
 import { RunTitle } from "./runTitle";
 import { definitionHref, RunTypeLabel, runTypeOf } from "./runsListType";
-import { StartedBy, useActorNames, useStarters } from "./runsListWho";
+import { StartedBy, starterOf, useActorNames } from "./runsListWho";
 import { mayOpen, readableName, useReadable } from "./readable";
 import { usePrimeWorkflowNames, WhatRanPicker, type WhatRan } from "./WhatRanPicker";
 
@@ -227,9 +227,8 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
 function RunRows({ items, language, boxed }: { items: RunSummary[]; language: string; boxed: boolean }) {
   const t = useT();
   const now = new Date();
-  // Who started each run on this page: one `getRun` per row, a few at a time (`runsListWho.tsx`).
-  const starters = useStarters(items.map((run) => run.id));
-  const names = useActorNames(starters);
+  // Who started each run: on the row itself (`runsListWho.tsx`); names read once for the page.
+  const names = useActorNames(items.map(starterOf));
   const readable = useReadable();
   const table = (
     <Table stack aria-label={t("runs.list.title")} className="[&>tbody>tr:last-child]:border-b-0">
@@ -273,7 +272,7 @@ function RunRows({ items, language, boxed }: { items: RunSummary[]; language: st
                 </div>
               </TableCell>
               <TableCell label={t("runs.list_v1.started_by_col")}>
-                <StartedBy starter={starters.get(run.id)} names={names} />
+                <StartedBy starter={starterOf(run)} names={names} />
               </TableCell>
               {/* No label on a card: "Today 10:41 AM" says what it is (the header names it for assistive tech). On a card it shares its line with the status. */}
               <TableCell slot="when" className="whitespace-nowrap">

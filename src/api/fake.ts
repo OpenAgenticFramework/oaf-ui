@@ -4878,7 +4878,7 @@ export class FakeApi {
   /**
    * `listRuns`, newest first, with the filters a screen in this repository sends (`agent_id`,
    * `status`) and the rest of M09's query held to the same equality. A run of another kind never
-   * matches `agent_id`.
+   * matches `agent_id`. `definition_kind` matches `definition.kind`, and `started_by` an actor id.
    */
   private listRuns(req: RecordedRequest): Response {
     const agentId = req.query.get("agent_id");
@@ -4911,6 +4911,7 @@ export class FakeApi {
         test: r.test,
         started_at: r.started_at,
         ended_at: r.ended_at,
+        started_by: r.started_by,
       }));
     return pageOf(rows, req, "rcur");
   }

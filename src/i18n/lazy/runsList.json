@@ -68,7 +68,6 @@
         "open_agent_named": "Open agent {name}",
         "open_workflow_named": "Open workflow {name}",
         "who": {
-          "loading": "Reading who started it",
           "unknown": "Not known",
           "user": "A member",
           "api_key": "API key",
@@ -152,7 +151,6 @@
         "open_agent_named": "Abrir agente {name}",
         "open_workflow_named": "Abrir flujo de trabajo {name}",
         "who": {
-          "loading": "Leyendo quién la inició",
           "unknown": "No se sabe",
           "user": "Un miembro",
           "api_key": "Clave de API",
