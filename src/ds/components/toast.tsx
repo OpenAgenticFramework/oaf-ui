@@ -4,10 +4,11 @@
 /** Toasts: short notices announced politely; errors use `ApiErrorMessage` inside one. */
 import { X } from "lucide-react";
 import { Toast as ToastPrimitive } from "radix-ui";
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useT } from "../../i18n";
 import { cn } from "../cn";
 import { Button } from "./button";
+import { isTypingTarget, modalIsOpen } from "./layoutShared";
 
 interface ToastItem {
   id: number;
@@ -18,7 +19,17 @@ interface ToastItem {
    * One button after the text (Undo). `altText` says how to do the same without the toast on screen; the
    * toast closes when it is pressed. A toast with an action stays longer (`duration`, 8 s unless given).
    */
-  action?: { label: string; altText: string; onPress(): void };
+  action?: {
+    label: string;
+    altText: string;
+    onPress(): void;
+    /**
+     * A letter that, with Ctrl or Cmd, presses the action while the toast is on screen (`"z"` for Undo); the
+     * newest such toast takes it. Not from a text field, a text area, a select, editable text or a text box (there
+     * the key is the field's own), not under a dialog, and not with Shift or Alt (Ctrl+Shift+Z is redo).
+     */
+    modKey?: string;
+  };
   /** How long it stays, in ms; hovering or focusing it holds it. */
   duration?: number;
 }
@@ -42,6 +53,27 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, []);
   const dismiss = useCallback((id: number) => setItems((xs) => xs.filter((x) => x.id !== id)), []);
   const value = useMemo(() => ({ show, dismiss }), [show, dismiss]);
+  // Read by the key listener, so it is added once per run of shortcut toasts rather than per render.
+  const shown = useRef(items);
+  useEffect(() => {
+    shown.current = items;
+  });
+  const withKeys = items.some((item) => item.action?.modKey);
+  useEffect(() => {
+    if (!withKeys) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.defaultPrevented || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
+      const key = e.key.toLowerCase();
+      const item = [...shown.current].reverse().find((x) => x.action?.modKey === key);
+      if (!item?.action || typingIn(e.target) || modalIsOpen()) return;
+      e.preventDefault();
+      // As pressing the button does: its action, then the toast closes.
+      item.action.onPress();
+      dismiss(item.id);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [withKeys, dismiss]);
   return (
     <ToastContext.Provider value={value}>
       <ToastPrimitive.Provider swipeDirection="right" label={t("ds.close")}>
@@ -62,7 +94,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             {item.body && <ToastPrimitive.Description className="text-sm text-fg-muted">{item.body}</ToastPrimitive.Description>}
             {item.action && (
               <ToastPrimitive.Action altText={item.action.altText} asChild onClick={item.action.onPress}>
-                <Button variant="secondary" size="sm" className="mt-1 w-fit">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="mt-1 w-fit"
+                  aria-keyshortcuts={item.action.modKey ? `Control+${item.action.modKey.toUpperCase()} Meta+${item.action.modKey.toUpperCase()}` : undefined}
+                >
                   {item.action.label}
                 </Button>
               </ToastPrimitive.Action>
@@ -76,6 +113,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       </ToastPrimitive.Provider>
     </ToastContext.Provider>
   );
+}
+
+/** A text field, or anything inside editable text or a text box, where Ctrl+Z belongs to the field. */
+function typingIn(target: EventTarget | null): boolean {
+  if (isTypingTarget(target)) return true;
+  return target instanceof Element && target.closest('[contenteditable]:not([contenteditable="false"]), [role="textbox"]') !== null;
 }
 
 /** Shows a toast and returns its id (for `useDismissToast`). */
