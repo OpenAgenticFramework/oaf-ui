@@ -8,7 +8,7 @@
  * session; the root decides what a signed-out visitor sees.
  */
 import { useQueryClient } from "@tanstack/react-query";
-import { Building2, LogOut, Menu as MenuIcon, MoreHorizontal, PanelLeftClose, PanelLeftOpen, ShieldCheck, UserRound } from "lucide-react";
+import { Building2, LoaderCircle, LogOut, Menu as MenuIcon, MoreHorizontal, PanelLeftClose, PanelLeftOpen, ShieldCheck, UserRound } from "lucide-react";
 import { Suspense, useCallback, useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../api/errors";
@@ -25,6 +25,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { useToast } from "../ds/components/toast";
 import { ApiErrorMessage } from "../ds/patterns/ApiErrorMessage";
 import { ReadErrorBoundary } from "../ds/patterns/ErrorBoundary";
+import { RouteFallback } from "../ds/patterns/Loading";
+import { OfflineBanner } from "../ds/patterns/OfflineBanner";
 import { cn } from "../ds/cn";
 import { useStoredTheme, useTheme, type ThemeChoice } from "../ds/theme";
 import { LANGUAGES, useT, type Language } from "../i18n";
@@ -36,12 +38,11 @@ import { SetUpTwoFactor } from "./SetUpTwoFactor";
 import "./shell.css";
 
 export function AppShell(props: { children: ReactNode }) {
-  const t = useT();
   return (
     <>
       {/* A read the shell needs failed (network, refusal): say why by message key and offer a retry. */}
       <ReadErrorBoundary>
-        <Suspense fallback={<p className="p-8 text-fg-muted">{t("shell.loading")}</p>}>
+        <Suspense fallback={<RouteFallback />}>
           <ShellFrame>{props.children}</ShellFrame>
         </Suspense>
       </ReadErrorBoundary>
@@ -171,10 +172,13 @@ function ShellFrame({ children }: { children: ReactNode }) {
           <DrawerBody rail={asRail} onNavigate={() => setOpen(false)} onLanguage={setLanguage} />
         </NavDrawer>
       </div>
-      <main id="main" tabIndex={-1} className="oaf-shell-main min-w-0 flex-1 px-gutter pt-stack-lg pb-stack-2xl">
+      <main id="main" tabIndex={-1} className="oaf-shell-main relative min-w-0 flex-1 px-gutter pt-stack-lg pb-stack-2xl">
+        {/* The one offline notice of the app (feedback states, offline A): drawn above every page while the
+            service cannot be reached, then "Back online"; nothing while all is well. */}
+        <OfflineBanner />
         {/* A page whose code is still loading keeps the shell on screen: only the page area waits
-            (OpenAgenticFramework#654), where before the whole frame was replaced by "Loading…". */}
-        <Suspense fallback={<p className="text-fg-muted">{t("shell.loading")}</p>}>{children}</Suspense>
+            (OpenAgenticFramework#654): nothing for 300 ms, then the activity bar on its top edge. */}
+        <Suspense fallback={<RouteFallback />}>{children}</Suspense>
       </main>
     </div>
   );
@@ -330,7 +334,15 @@ function WorkspaceSwitcher({ rail }: { rail: boolean }) {
             .filter((m) => m.state === "active" || m.state === "setting_up")
             .map((m) => (
               <SelectItem key={m.membership_id} value={m.membership_id} disabled={m.state === "setting_up"}>
-                {m.state === "setting_up" ? t("shell.workspace_setting_up", { name: m.workspace_name }) : m.workspace_name}
+                {m.state === "setting_up" ? (
+                  // Still being set up: the activity spinner beside the words (feedback states, F-073).
+                  <span className="inline-flex items-center gap-inline-xs">
+                    <LoaderCircle aria-hidden data-setting-up="" className="size-icon-sm shrink-0 fb-spin text-activity" />
+                    {t("shell.workspace_setting_up", { name: m.workspace_name })}
+                  </span>
+                ) : (
+                  m.workspace_name
+                )}
               </SelectItem>
             ))}
           {me.may_create_workspace && (
@@ -342,7 +354,7 @@ function WorkspaceSwitcher({ rail }: { rail: boolean }) {
       </Select>
       {current?.state === "setting_up" && <span className="sr-only">{t("shell.workspace_setting_up_notice")}</span>}
       {creating && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<RouteFallback />}>
           <CreateWorkspaceDialog onClose={() => setCreating(false)} />
         </Suspense>
       )}
@@ -444,6 +456,9 @@ function StepUpPrompt() {
   const [pending, setPending] = useState<((code: string | null) => void) | null>(null);
   const [code, setCode] = useState("");
   const [retry, setRetry] = useState(false);
+  // The code was sent and the service is checking it: the dialog stays, its Confirm busy, until the
+  // holder asks again (a wrong code) or the step-up is over (accepted, or refused for another reason).
+  const [checking, setChecking] = useState(false);
 
   useEffect(() => {
     session.setStepUpPrompter(
@@ -451,15 +466,23 @@ function StepUpPrompt() {
         new Promise<string | null>((resolve) => {
           setCode("");
           setRetry(retry);
+          setChecking(false);
           setPending(() => resolve);
         }),
     );
-    return () => session.setStepUpPrompter(null);
+    const off = session.subscribe((e) => {
+      if (e.state !== "step_up") setChecking(false);
+    });
+    return () => {
+      off();
+      session.setStepUpPrompter(null);
+    };
   }, [session]);
 
   const finish = (value: string | null) => {
     pending?.(value);
     setPending(null);
+    setChecking(value !== null);
   };
   // The holder asks again after a wrong code; say so on the second ask.
   const wrongCode = {
@@ -467,7 +490,7 @@ function StepUpPrompt() {
   };
 
   return (
-    <Dialog open={pending !== null} onOpenChange={(open) => !open && finish(null)}>
+    <Dialog open={pending !== null || checking} onOpenChange={(open) => !open && finish(null)}>
       <DialogContent>
         <DialogTitle>{t("ds.step_up.title")}</DialogTitle>
         <DialogDescription>{t("ds.step_up.body")}</DialogDescription>
@@ -475,7 +498,7 @@ function StepUpPrompt() {
         <Form
           onSubmit={(e) => {
             e.preventDefault();
-            if (code.trim()) finish(code.trim());
+            if (code.trim() && pending) finish(code.trim());
           }}
         >
           <Field label={t("ds.step_up.code")}>
@@ -485,7 +508,9 @@ function StepUpPrompt() {
             <Button variant="secondary" onClick={() => finish(null)}>
               {t("ds.cancel")}
             </Button>
-            <Button type="submit">{t("ds.step_up.submit")}</Button>
+            <Button type="submit" busy={checking} busyLabel={t("ds.busy.checking")}>
+              {t("ds.step_up.submit")}
+            </Button>
           </DialogFooter>
         </Form>
       </DialogContent>

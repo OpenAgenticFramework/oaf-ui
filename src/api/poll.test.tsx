@@ -712,6 +712,27 @@ test("test_retrying_is_true_during_failures_and_false_after_recovery", async () 
   unmount();
 });
 
+test("a retry because nobody answered is the offline kind; a busy service's retry is not", async () => {
+  const mode: { fail: Fail | null } = { fail: null };
+  const { wrapper } = await outageHarness(mode);
+  const { result, unmount } = renderHook(() => usePolledRun(RUN, { intervalMs: 1000 }), { wrapper });
+  await advance(1500);
+  expect(result.current.offline).toBe(false);
+  mode.fail = { kind: "status", status: 503 };
+  await advance(2500);
+  expect(result.current.retrying).toBe(true);
+  expect(result.current.offline).toBe(false);
+  mode.fail = { kind: "down" };
+  await advance(5000);
+  expect(result.current.retrying).toBe(true);
+  expect(result.current.offline).toBe(true);
+  mode.fail = null;
+  await advance(10_000);
+  expect(result.current.retrying).toBe(false);
+  expect(result.current.offline).toBe(false);
+  unmount();
+});
+
 test("an access token that expires while the run's events are polled is refreshed once, with the refresh cookie and no bearer, and the poll goes on (oaf-api#610)", async () => {
   const fake = new FakeApi();
   let expired: string | null = null;

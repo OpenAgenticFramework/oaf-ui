@@ -8,7 +8,7 @@
  * thing kept in `sessionStorage`, and only until the attempt ends.
  */
 import createClient from "openapi-fetch";
-import { asErrorBody, errorCodeOf, NetworkUnreachableError, type ApiErrorBody } from "./errors";
+import { asErrorBody, errorCodeOf, isApiErrorBody, NetworkUnreachableError, type ApiErrorBody } from "./errors";
 import type { paths } from "./paths";
 import { sha256Hex } from "./sha256";
 
@@ -655,12 +655,14 @@ export class SessionHolder {
       for (let retry = false; ; retry = true) {
         const code = await this.#prompter({ retry });
         if (code === null) return false;
-        const { response } = await this.#auth.POST("/v1/auth/step-up", { body: { code } });
+        const { response, error } = await this.#auth.POST("/v1/auth/step-up", { body: { code } });
         if (response.ok) {
           this.#stepUps += 1;
           return true;
         }
-        if ((await errorCodeOf(response)) !== "auth.second_factor_invalid") return false;
+        // The client has read the refusal's body already (`error`); reading the response again finds
+        // it spent, which ended the step-up on a mistyped code instead of asking for it again.
+        if (!isApiErrorBody(error) || error.error.code !== "auth.second_factor_invalid") return false;
       }
     } finally {
       this.#setState(previous === "step_up" ? "signed_in" : previous);

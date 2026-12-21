@@ -70,3 +70,48 @@
 .oaf-shell.oaf-shell[data-shell="immersive"] .oaf-shell-main:has(> [data-canvas-page]:first-child) {
   padding: 0;
 }
+
+/*
+ * The blocked tile (feedback states, d-state blocked B; Blocked.tsx): a 56 px square on the blocked tone's
+ * tint with its border and a 3 px stripe on the start edge. It settles into place (`fb-settle`); a lock's
+ * shackle then closes, 160 ms later. Durations collapse to 0 under reduced motion: the closed lock remains.
+ */
+.oaf-blocked-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--oaf-feedback-tile);
+  height: var(--oaf-feedback-tile);
+  border: 1px solid var(--oaf-color-blocked-border);
+  border-radius: var(--oaf-radius-lg);
+  background: var(--oaf-color-blocked-bg);
+  color: var(--oaf-color-blocked);
+}
+.oaf-blocked-tile::before {
+  content: "";
+  position: absolute;
+  inset-block: var(--oaf-space-stack-sm);
+  inset-inline-start: -1px;
+  width: var(--oaf-feedback-stripe-width);
+  background: var(--oaf-color-blocked);
+}
+.oaf-blocked-tile > svg {
+  width: calc(var(--oaf-feedback-tile) / 2);
+  height: calc(var(--oaf-feedback-tile) / 2);
+}
+/* lucide's lock: the rect is the body, the path the shackle */
+.oaf-blocked-tile[data-shackle] > svg > path {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: oaf-shackle-close var(--oaf-motion-duration-slow) var(--oaf-motion-ease-in) var(--oaf-motion-duration-fast) both;
+}
+@keyframes oaf-shackle-close {
+  from {
+    transform: translateY(calc(var(--oaf-motion-distance-sm) * -1));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .oaf-blocked-tile[data-shackle] > svg > path {
+    animation: none;
+  }
+}

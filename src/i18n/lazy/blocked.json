@@ -1,0 +1,18 @@
+{
+  "en": {
+    "blocked": {
+      "not_found": "Page not found",
+      "cant_open": "Can't open",
+      "copy_link": "Copy link",
+      "link_copied": "Link copied"
+    }
+  },
+  "es": {
+    "blocked": {
+      "not_found": "Página no encontrada",
+      "cant_open": "No se puede abrir",
+      "copy_link": "Copiar enlace",
+      "link_copied": "Enlace copiado"
+    }
+  }
+}

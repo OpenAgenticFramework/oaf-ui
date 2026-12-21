@@ -5,9 +5,10 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test } from "vitest";
 import { FakeApi } from "./fake";
 import { createApiClient, NetworkUnreachableError } from "./client";
+import { isOnline, resetNetworkStatus } from "./networkStatus";
 import { SessionHolder } from "./session";
 
 async function signedIn() {
@@ -18,6 +19,10 @@ async function signedIn() {
 }
 
 describe("api client", () => {
+  // The network status is the page's, shared by every client: a test that cuts the network must not
+  // leave the next one offline.
+  afterEach(() => resetNetworkStatus());
+
   test("test_every_call_sends_bearer_from_memory", async () => {
     const { fake, session, client } = await signedIn();
     await client.GET("/v1/me");
@@ -64,6 +69,36 @@ describe("api client", () => {
     fake.setNetworkDown(true);
     await expect(client.GET("/v1/me")).rejects.toBeInstanceOf(NetworkUnreachableError);
     await expect(client.GET("/v1/me")).rejects.toMatchObject({ body: { error: { code: "ui.network_unreachable" } } });
+  });
+
+  describe("network status (feedback states, offline A)", () => {
+    test("a read that reaches nobody reports the page offline, and the next answered read brings it back", async () => {
+      const { fake, client } = await signedIn();
+      expect(isOnline()).toBe(true);
+      fake.setNetworkDown(true);
+      await expect(client.GET("/v1/me")).rejects.toBeInstanceOf(NetworkUnreachableError);
+      expect(isOnline()).toBe(false);
+      fake.setNetworkDown(false);
+      await client.GET("/v1/me");
+      expect(isOnline()).toBe(true);
+    });
+
+    test("any answer counts as reached, a refusal included", async () => {
+      const { fake, client } = await signedIn();
+      fake.setNetworkDown(true);
+      await expect(client.GET("/v1/tenant")).rejects.toBeInstanceOf(NetworkUnreachableError);
+      fake.setNetworkDown(false);
+      const { response } = await client.GET("/v1/agents/{agent_id}", { params: { path: { agent_id: "agt_nobody" } } });
+      expect(response.ok).toBe(false);
+      expect(isOnline()).toBe(true);
+    });
+
+    test("a write that reaches nobody leaves the status to the reads", async () => {
+      const { fake, client } = await signedIn();
+      fake.setNetworkDown(true);
+      await expect(client.PATCH("/v1/me", { body: { theme: "dark" } })).rejects.toBeInstanceOf(NetworkUnreachableError);
+      expect(isOnline()).toBe(true);
+    });
   });
 
   test("a retried POST resends its body", async () => {
