@@ -62,6 +62,31 @@ test("the answer outlives a save, whose own answer carries no list", async () =>
   const after = await menuActions(user);
   expect(after).toContain("Copy");
   expect(after).not.toContain("Delete");
+  // Holding the lock takes edit, not publish: the list has no publish, so Publish is not offered.
+  expect(screen.queryByRole("button", { name: "Publish" })).toBeNull();
+});
+
+test("the list offers what it holds even where the role would not", async () => {
+  // A role with no agent action at all: everything offered here comes from the list.
+  const fake = new FakeApi();
+  fake.on(
+    "GET",
+    "/v1/roles",
+    async (req) => {
+      const roles = (await (await fake.answerUnheld(req)).json()) as { role: string; actions: string[] }[];
+      const kept = roles.map((r) => ({ ...r, actions: r.actions.filter((a) => !a.startsWith("agent.")) }));
+      return new Response(JSON.stringify(kept), { status: 200, headers: { "content-type": "application/json" } });
+    },
+    Infinity,
+  );
+  const agent = fake.publishAgent({ name: "Triage bot" });
+  fake.agentAllowedActions.set(agent.id, ["edit", "test", "draft", "run", "publish", "stop", "copy", "delete"]);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...CALM} />);
+  await screen.findByRole("heading", { level: 1, name: "Triage bot" });
+  const actions = await menuActions(userEvent.setup());
+  for (const offered of ["Copy", "Delete", "Unpublish", "Export"]) expect(actions).toContain(offered);
+  expect(screen.getByRole("tab", { name: "Edit" })).toBeVisible();
+  await waitFor(() => expect(knowledgeReads(fake, agent.id)).toHaveLength(1));
 });
 
 test("without the field (an older API), the role decides as before", async () => {

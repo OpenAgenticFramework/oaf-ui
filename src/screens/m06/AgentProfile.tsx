@@ -675,7 +675,8 @@ export default function AgentProfile({
   // person edits, Publish publishes what they saved. Publish over failing tests asks for a reason
   // (oaf-api#491). Publishing never needs a test run first.
   const draftShown = holding || ((!published || unpublished || (canvas && dirty)) && !heldByOther);
-  const canPublish = holding || (offerEdit && allowed.publish);
+  // Publish follows its own entry, the lock holder's too: holding the lock takes edit, not publish.
+  const canPublish = allowed.publish && (holding || offerEdit);
   const onPublished = async () => {
     dropEdit();
     // A publish ends the edit, the next version's as a first one's: the lock is given back.
