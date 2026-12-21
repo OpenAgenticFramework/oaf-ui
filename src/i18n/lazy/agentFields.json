@@ -66,7 +66,7 @@
         "host_grants_hint": "Sites a person allowed with Always for this agent when a run asked. Removing one means the agent asks again, or is refused, next time.",
         "host_grant_from": "allowed from run {run} by {person} on {date}",
         "host_grant_remove": "Remove permission for {host}",
-        "host_grant_removed": "{host} removed. The agent's next run will not open it without asking."
+        "host_grant_removed": "{host} removed. Always for this agent no longer covers it."
       }
     }
   },
@@ -137,7 +137,7 @@
         "host_grants_hint": "Sitios que una persona permitió con Siempre para este agente cuando una ejecución lo pidió. Si quitas uno, la próxima vez el agente vuelve a preguntar o se le rechaza.",
         "host_grant_from": "permitido desde la ejecución {run} por {person} el {date}",
         "host_grant_remove": "Quitar el permiso para {host}",
-        "host_grant_removed": "Se quitó {host}. La próxima ejecución del agente no lo abrirá sin preguntar."
+        "host_grant_removed": "Se quitó {host}. Siempre para este agente ya no lo cubre."
       }
     }
   }

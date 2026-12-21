@@ -16,7 +16,7 @@
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, CircleAlert, LoaderCircle, ShieldCheck } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useMe } from "../../api/react";
 import type { components } from "../../api/schema";
@@ -102,17 +102,34 @@ function ModeChoice({ current, editable, onSave }: { current: WebAccessMode; edi
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
 
+  // A pick made while another is saving is kept and sent next, so the last choice always wins.
+  const queued = useRef<WebAccessMode | null>(null);
+
   const pick = async (mode: WebAccessMode) => {
-    if (busy || mode === current) return;
+    if (busy) {
+      queued.current = mode;
+      return;
+    }
+    if (mode === current) return;
     setBusy(true);
     setError(null);
     onSave("saving");
+    let next: WebAccessMode | null = mode;
     try {
-      const { data, error: refused } = await client.PUT("/v1/settings/web-access", { body: { mode } });
-      if (!data) throw refused;
-      queryClient.setQueryData(WEB_ACCESS_KEY, data);
+      while (next !== null) {
+        const sending: WebAccessMode = next;
+        queued.current = null;
+        // A read still on its way must not overwrite the answer to this save.
+        await queryClient.cancelQueries({ queryKey: WEB_ACCESS_KEY });
+        const { data, error: refused } = await client.PUT("/v1/settings/web-access", { body: { mode: sending } });
+        if (!data) throw refused;
+        queryClient.setQueryData(WEB_ACCESS_KEY, data);
+        const savedMode: WebAccessMode = data.mode as WebAccessMode;
+        next = queued.current !== null && queued.current !== savedMode ? queued.current : null;
+      }
       onSave("saved");
     } catch (thrown) {
+      queued.current = null;
       setError(asErrorBody(thrown));
       onSave("failed");
     } finally {

@@ -81,3 +81,28 @@ test("the section has its own address in workspace settings", async () => {
   expect(link).toHaveAttribute("aria-current", "page");
   expect(await screen.findByRole("heading", { level: 2, name: "Web access" })).toBeVisible();
 });
+
+test("a pick made while another is saving is sent next, so the last pick wins", async () => {
+  const fake = asRole("admin");
+  await renderSignedIn(fake, () => <WebAccess />);
+  const user = userEvent.setup();
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  let first = true;
+  fake.on("PUT", "/v1/settings/web-access", async (req) => {
+    if (first) {
+      first = false;
+      await held;
+    }
+    return fake.answerUnheld(req);
+  });
+
+  await user.click(await screen.findByRole("radio", { name: "Any public website" }));
+  await waitFor(() => expect(fake.requestsTo("/v1/settings/web-access", "PUT")).toHaveLength(1));
+  await user.click(screen.getByRole("radio", { name: "No websites" }));
+  release();
+
+  await waitFor(() => expect(fake.webAccess).toBe("none"));
+  expect(fake.requestsTo("/v1/settings/web-access", "PUT").map((r) => r.body)).toEqual([{ mode: "any_public" }, { mode: "none" }]);
+  await waitFor(() => expect(screen.getByRole("radio", { name: "No websites" })).toBeChecked());
+});
