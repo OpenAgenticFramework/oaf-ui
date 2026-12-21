@@ -119,3 +119,14 @@ test("connecting the account is the answer: the request is approved with no seco
   await waitFor(() => expect(statusOf(fake, id)).toBe("approved"));
   expect(answers(fake)).toEqual(["approve"]);
 });
+
+test("the set-up form in a request card does not take the focus when it appears", async () => {
+  // It loads after the card: taking the focus then would pull it from wherever the person is, or
+  // from a refusal that has just taken it.
+  const fake = new FakeApi();
+  ask(fake);
+  const id = fake.pendingActions.at(-1)!.id;
+  await renderSignedIn(fake, () => <PendingActionPage actionId={id} />);
+  const name = await screen.findByRole("textbox", { name: "Name" });
+  expect(name).not.toHaveFocus();
+});
