@@ -696,12 +696,12 @@ test("a conversation whose run fails while the assistant is working says it stop
   let asked = 0;
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <AssistantChat conversation={{ ...conversation }} onNew={() => (asked += 1)} />);
-  expect(await screen.findByText("The assistant is working…")).toBeVisible();
+  expect(await screen.findByText("The assistant is working")).toBeVisible();
   // The run fails at its claim; the service's run-end job closes the conversation.
   fake.assistantRunFails(conversation.id, "platform.unavailable");
   expect(await screen.findByText("The assistant stopped before it could finish.")).toBeVisible();
   expect(screen.getByRole("alert")).toHaveTextContent("The service is not available right now. Try again shortly.");
-  expect(screen.queryByText("The assistant is working…")).toBeNull();
+  expect(screen.queryByText("The assistant is working")).toBeNull();
   expect(screen.queryByLabelText("Message the assistant")).toBeNull();
   await user.click(screen.getByRole("button", { name: "Start a new conversation" }));
   expect(asked).toBe(1);
@@ -866,11 +866,13 @@ test("a conversation whose last message has no reply resumes waiting after a rel
   // What a reload finds: the person's message stored, the assistant's reply not yet.
   const conversation = fake.plantConversation({ turns: [["user", "Make me a helper"]] });
   await renderSignedIn(fake, () => <AssistantChat conversation={conversation} />);
-  expect(await screen.findByText("The assistant is working…")).toBeVisible();
-  expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+  expect(await screen.findByText("The assistant is working")).toBeVisible();
+  // Send is held, and says why (feedback states, 7a: aria-disabled with the reason, never only greyed out).
+  expect(screen.getByRole("button", { name: "Send" })).toHaveAttribute("aria-disabled", "true");
+  expect(screen.getByText("The assistant reads a new message once it has answered this one.")).toBeVisible();
   fake.assistantSays(conversation.id, "Here is your helper.");
   expect(await screen.findByText("Here is your helper.", undefined, { timeout: 4000 })).toBeVisible();
-  expect(screen.queryByText("The assistant is working…")).toBeNull();
+  expect(screen.queryByText("The assistant is working")).toBeNull();
 });
 
 test("a later message's reply appears without a reload, though the run stores its turns late", async () => {

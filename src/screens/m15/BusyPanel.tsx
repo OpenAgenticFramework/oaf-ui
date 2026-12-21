@@ -16,12 +16,13 @@
  * Only the lazy builder routes import this, so it and its words load with them, not with the first
  * page (`lazy/builderBusy.json`).
  */
-import { LoaderCircle } from "lucide-react";
+import { Hand } from "lucide-react";
 import type { ReactNode } from "react";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/builderBusy.json";
 import { useT } from "../../i18n";
 import { awaitsAnswer } from "./AssistantChat";
+import { AssistantWorking } from "./AssistantWorking";
 import { unstoredOf, useTurns, type Conversation } from "./assistant";
 
 addCatalogue(words);
@@ -51,10 +52,17 @@ export function BusyPanel({ state, children }: { state: BusyState; children: Rea
       </div>
       {state && (
         <div className="pointer-events-none absolute inset-0 flex items-start justify-center pt-6">
-          <p role="status" data-testid="busy-status" className="flex items-center gap-2 rounded-md border border-border bg-surface px-3 py-2 text-sm text-fg shadow-md">
-            {state === "working" && <LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />}
-            {t(state === "working" ? "builder_busy.working" : "builder_busy.approval")}
-          </p>
+          {/* Working: the assistant-at-work look on the activity tint. Approval: the solid Needs you look. */}
+          {state === "working" ? (
+            <AssistantWorking data-testid="busy-status" className="fb-enter rounded-md border border-activity-border bg-activity-bg px-3 py-2 shadow-md">
+              {t("builder_busy.working")}
+            </AssistantWorking>
+          ) : (
+            <p role="status" data-testid="busy-status" className="fb-enter m-0 flex items-center gap-inline-sm rounded-md bg-needs-you px-3 py-2 text-ui font-medium text-fg-on-needs-you shadow-md">
+              <Hand aria-hidden className="size-icon-sm shrink-0" />
+              {t("builder_busy.approval")}
+            </p>
+          )}
         </div>
       )}
     </div>

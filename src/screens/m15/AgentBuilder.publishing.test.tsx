@@ -63,9 +63,10 @@ test("after an approved publish the builder says Publishing… until the version
 
   const publishing = await within(panel).findByTestId("builder-publishing");
   expect(publishing).toHaveAttribute("role", "status");
-  expect(publishing).toHaveTextContent("Publishing…");
+  expect(publishing).toHaveTextContent(/^Publishing/);
   expect(publishing).toHaveTextContent(/the assistant publishes .+ next/);
-  expect(within(panel).getByTestId("save-state")).toHaveTextContent("Publishing…");
+  expect(within(panel).getByTestId("save-state")).toHaveTextContent(/^Publishing/);
+  expect(within(panel).getByTestId("save-state")).toHaveAttribute("data-state", "publishing");
   // Nothing offers to publish again meanwhile, and the draft is not called ready.
   await new Promise((resolve) => setTimeout(resolve, 200));
   expect(within(panel).queryByTestId("builder-next-steps")).toBeNull();
@@ -77,5 +78,5 @@ test("after an approved publish the builder says Publishing… until the version
   held!();
   await waitFor(() => expect(within(panel).queryByTestId("builder-publishing")).toBeNull(), { timeout: 5000 });
   expect(await within(panel).findByText("Published v1")).toBeVisible();
-  expect(within(panel).getByTestId("save-state")).not.toHaveTextContent("Publishing…");
+  expect(within(panel).getByTestId("save-state")).not.toHaveTextContent(/Publishing/);
 });

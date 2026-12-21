@@ -147,7 +147,8 @@ test("in the builder it sits beside Send, once, and shows the conversation's sta
   const toggle = await screen.findByTestId("build-switch");
   expect(screen.getAllByTestId("build-switch")).toHaveLength(1);
   expect(toggle).toBeChecked();
-  expect(screen.getByRole("button", { name: "Send" }).parentElement).toContainElement(toggle);
+  // Send and the switch share the box's row (Send sits in its reason wrapper while the box is empty).
+  expect(screen.getByRole("button", { name: "Send" }).closest("[data-composer] > div:last-child")).toContainElement(toggle);
 });
 
 test("Send waits while the switch is being written, so the next turn runs under the new value", async () => {
@@ -168,13 +169,16 @@ test("Send waits while the switch is being written, so the next turn runs under 
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} />);
   await user.type(await screen.findByLabelText("Message the assistant"), "Make it more formal.");
-  const send = screen.getByRole("button", { name: "Send" });
-  await waitFor(() => expect(send).toBeEnabled());
+  // Read afresh each time: the button with a reason sits in a wrapper (DS Button), so it is a new node.
+  const send = () => screen.getByRole("button", { name: "Send" });
+  // Held means aria-disabled with its reason shown (feedback states, 7a).
+  await waitFor(() => expect(send()).not.toHaveAttribute("aria-disabled"));
   await user.click(screen.getByTestId("build-switch"));
-  await waitFor(() => expect(send).toBeDisabled());
+  await waitFor(() => expect(send()).toHaveAttribute("aria-disabled", "true"));
+  expect(screen.getByText("Wait until the current action finishes.")).toBeVisible();
   release();
   await waitFor(() => expect(screen.getByTestId("build-switch")).toBeChecked());
-  await waitFor(() => expect(send).toBeEnabled());
+  await waitFor(() => expect(send()).not.toHaveAttribute("aria-disabled"));
 });
 
 // ---- OpenAgenticFramework#572: the switch while the workspace's Act without asking is on --------

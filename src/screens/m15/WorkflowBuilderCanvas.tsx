@@ -33,7 +33,7 @@
  * Which workflow: the conversation's target (`change_workflow`), else the one its `createWorkflow` made.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Bot, CheckCircle2, Ellipsis, FilePen, Hand, History, List, LoaderCircle, Pencil, PencilLine, Plus, Rocket, Workflow as WorkflowIcon } from "lucide-react";
+import { ArrowLeft, Bot, CheckCircle2, Ellipsis, FilePen, Hand, History, List, Pencil, PencilLine, Plus, Rocket, Workflow as WorkflowIcon } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { asErrorBody } from "../../api/errors";
 import { hasUnpublishedChanges } from "../../api/liveVersion";
@@ -49,6 +49,7 @@ import type { RibbonFlag } from "../../ds/components/ribbon";
 import { PanelHeader, RightPanel, type PanelTab } from "../../ds/components/rightPanel";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
+import { Loading } from "../../ds/patterns/Loading";
 import { LockLine } from "../../ds/patterns/LockLine";
 import { Page, PageHeader, usePageTitle } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
@@ -83,6 +84,7 @@ import { BuilderModelLine } from "./BuilderModelLine";
 import { LastStep, RequestsDock } from "./builderPanelParts";
 import { BuildWithoutAskingSwitch } from "./buildWithoutAsking";
 import { BusyPanel, useBusyState } from "./BusyPanel";
+import { AssistantWorking, AssistantWorkingMark } from "./AssistantWorking";
 import { externalEffects } from "./externalEffects";
 import InlineConnectionSetup from "./InlineConnectionSetup";
 import { modelFailureOf } from "./modelFailure";
@@ -149,7 +151,7 @@ export default function WorkflowBuilderPage(props: WorkflowBuilderProps) {
         <ApiErrorMessage error={asErrorBody(conversation.error)} />
       </Page>
     );
-  if (!conversation.data) return <p className="p-6 text-sm text-fg-muted">{t("shell.loading")}</p>;
+  if (!conversation.data) return <Loading className="p-inset-lg" />;
   return <BuilderCanvas key={conversation.data.id} {...props} conversation={conversation.data} />;
 }
 
@@ -536,16 +538,24 @@ function BuilderCanvas({
     />
   ) : workflow ? (
     <>
-      <SaveStatus status={busy === "working" ? "saving" : (live?.status ?? "saved")} error={live?.error ?? null} onReload={() => setAttempt((n) => n + 1)} />
+      {/* While the assistant works the draft is its, not a save of the person's: the assistant-at-work
+          line, never "Saving". Otherwise the editor's own save state. */}
+      {busy === "working" ? (
+        <AssistantWorking data-testid="save-status" data-status="working" />
+      ) : (
+        <SaveStatus status={live?.status ?? "saved"} error={live?.error ?? null} onReload={() => setAttempt((n) => n + 1)} />
+      )}
       {offerPublish && (
-        <Button className="ms-auto" data-testid="builder-publish" onClick={publish} disabled={busy === "working"} title={t("builder_canvas.publish_hint")}>
-          <Rocket aria-hidden />
-          {t("builder_canvas.publish")}
-        </Button>
+        <div className="ms-auto">
+          <Button data-testid="builder-publish" onClick={publish} disabledReason={busy === "working" ? t("builder_busy.publish_wait") : undefined} title={t("builder_canvas.publish_hint")}>
+            <Rocket aria-hidden />
+            {t("builder_canvas.publish")}
+          </Button>
+        </div>
       )}
     </>
   ) : undefined;
-  const flags: RibbonFlag[] = waiting ? [{ id: "needs-you", icon: Hand, label: t("builder_canvas.needs_you"), description: t("builder_canvas.needs_you_long"), tone: "warning" }] : [];
+  const flags: RibbonFlag[] = waiting ? [{ id: "needs-you", icon: Hand, label: t("builder_canvas.needs_you"), description: t("builder_canvas.needs_you_long"), tone: "needs-you" }] : [];
   const menu = workflow && (
     <Menu modal={false}>
       <MenuTrigger asChild>
@@ -622,7 +632,7 @@ function BuilderCanvas({
           />
         </BusyPanel>
       ) : (
-        <p className="text-sm text-fg-muted">{workflowId ? t("shell.loading") : t("workflow_builder_canvas.edit_nothing")}</p>
+        workflowId ? <Loading /> : <p className="text-sm text-fg-muted">{t("workflow_builder_canvas.edit_nothing")}</p>
       )}
     </div>
   );
@@ -757,10 +767,10 @@ function BuilderCanvas({
 /** Before the assistant has made the workflow, the canvas says where it will appear. */
 function EmptyStage({ working, loading }: { working: boolean; loading: boolean }) {
   const t = useT();
-  if (loading) return <p className="p-6 text-sm text-fg-muted">{t("shell.loading")}</p>;
+  if (loading) return <Loading className="p-inset-lg" />;
   return (
     <div data-testid="builder-empty" className="mx-auto grid max-w-md justify-items-center gap-stack-sm px-inset-md pt-stack-2xl text-center">
-      {working ? <LoaderCircle aria-hidden className="size-8 text-fg-muted motion-safe:animate-spin" /> : <WorkflowIcon aria-hidden className="size-8 text-fg-muted" />}
+      {working ? <AssistantWorkingMark /> : <WorkflowIcon aria-hidden className="size-8 text-fg-muted" />}
       <h2 className="text-lg font-semibold text-fg">{t("workflow_builder_canvas.diagram_empty_title")}</h2>
       <p className="text-sm text-fg-muted">{t("workflow_builder_canvas.diagram_empty")}</p>
     </div>
