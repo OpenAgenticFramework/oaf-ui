@@ -7,7 +7,8 @@ import { expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import { plantE1Run } from "../../api/fake.workflowRuns";
-import RunsList, { liveSeconds, RUNS_PAGE, RunsTable } from "./RunsList";
+import RunsList, { RUNS_PAGE, RunsTable } from "./RunsList";
+import { liveSeconds } from "./RunsListRows";
 import { WHAT_RAN_PAGE } from "./WhatRanPicker";
 
 /** A runs row's way in, by the run it opens: its words are the run's title, not its id. */
