@@ -130,6 +130,14 @@ export function useSessionHolder(): SessionHolder {
   return useApiContext().session;
 }
 
+/**
+ * The client and session when an `ApiProvider` is above, else `null`: for a design-system part that
+ * reads the API only to enrich what it draws (an agent's picture or name) and must still draw without one.
+ */
+export function useOptionalApiContext(): { client: ApiClient; session: SessionHolder } | null {
+  return useContext(ApiContext);
+}
+
 /** The session holder's state, re-rendering on change. */
 export function useSessionState(): SessionState {
   const session = useSessionHolder();

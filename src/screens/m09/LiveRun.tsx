@@ -190,7 +190,18 @@ export function RunActivity({ run, events, waitOn }: { run: Run; events: readonl
 }
 
 /** A run's answer: its text as markdown (its headings under the card's "Answer" h3), or its structured value. */
-export function RunAnswer({ run, events, focusOnArrival = false }: { run: Run; events: readonly RunEvent[]; focusOnArrival?: boolean }) {
+export function RunAnswer({
+  run,
+  events,
+  focusOnArrival = false,
+  leading,
+}: {
+  run: Run;
+  events: readonly RunEvent[];
+  focusOnArrival?: boolean;
+  /** Before the "Answer" heading: who answered (the agent's avatar, decorative). */
+  leading?: ReactNode;
+}) {
   const t = useT();
   const answer = answerOf(run, events);
   const structured = answer === null ? structuredOf(run, events) : undefined;
@@ -202,7 +213,14 @@ export function RunAnswer({ run, events, focusOnArrival = false }: { run: Run; e
   if (!shown) return null;
   return (
     <section ref={ref} tabIndex={-1} aria-label={t("runs.live.answer")} data-testid="run-answer" className="grid gap-stack-sm outline-none">
-      <h3 className="text-sm font-medium text-fg">{t("runs.live.answer")}</h3>
+      {leading ? (
+        <div className="flex items-center gap-inline-sm">
+          {leading}
+          <h3 className="text-sm font-medium text-fg">{t("runs.live.answer")}</h3>
+        </div>
+      ) : (
+        <h3 className="text-sm font-medium text-fg">{t("runs.live.answer")}</h3>
+      )}
       {answer !== null ? <Markdown source={answer} headingFrom={4} testId="run-answer-markdown" /> : <StructuredValue value={structured} label={t("runs.live.answer")} />}
     </section>
   );
@@ -236,6 +254,7 @@ export function LiveRunCard({
   actions,
   steps,
   onProgress,
+  answerLeading,
 }: {
   runId: string;
   pollMs?: number;
@@ -243,6 +262,8 @@ export function LiveRunCard({
   actions?: ReactNode;
   steps?: (run: Run, events: readonly RunEvent[]) => ReactNode;
   onProgress?: (run: Run, events: readonly RunEvent[]) => void;
+  /** Before the answer's heading: who answered (the agent's avatar, decorative). */
+  answerLeading?: ReactNode;
 }) {
   const t = useT();
   const { run, events, error, stopped, retrying } = useLiveRun(runId, { intervalMs: pollMs });
@@ -286,7 +307,7 @@ export function LiveRunCard({
       {failure?.error.code === STEP_FAILED && <StepCause runId={runId} events={events} />}
       {run && steps?.(run, events)}
       <NeedsYouInCard run={run} events={events} />
-      {run && <RunAnswer run={run} events={events} />}
+      {run && <RunAnswer run={run} events={events} leading={answerLeading} />}
       {actions}
       <RunAnnouncer run={run} answered={answered} waitOn={waitOn} />
     </div>

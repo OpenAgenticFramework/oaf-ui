@@ -1632,7 +1632,8 @@
         "workflow_approval": "Aprobación de flujo de trabajo",
         "form": "Formulario",
         "assistant_change": "Cambio del asistente",
-        "unknown_outcome": "Resultado desconocido"
+        "unknown_outcome": "Resultado desconocido",
+        "host_access": "Acceso a un sitio"
       },
       "status": {
         "open": "Te necesita",
@@ -2039,6 +2040,7 @@
       "handle": "Puerto"
     },
     "kind_unknown": "Tipo desconocido ({kind})",
+    "agent_step_kind": "{kind} · {name}",
     "input_port": "Entrada: {port}",
     "output_port": "Salida: {port}",
     "port": {

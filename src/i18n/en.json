@@ -1632,7 +1632,8 @@
         "workflow_approval": "Workflow approval",
         "form": "Form",
         "assistant_change": "Assistant change",
-        "unknown_outcome": "Unknown outcome"
+        "unknown_outcome": "Unknown outcome",
+        "host_access": "Site access"
       },
       "status": {
         "open": "Needs you",
@@ -2039,6 +2040,7 @@
       "handle": "Port"
     },
     "kind_unknown": "Unknown kind ({kind})",
+    "agent_step_kind": "{kind} · {name}",
     "input_port": "Input: {port}",
     "output_port": "Output: {port}",
     "port": {

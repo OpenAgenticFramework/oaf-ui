@@ -253,6 +253,8 @@ export interface PanelHeaderProps {
    * 2 for a panel beside an ordinary page that has its own h1 (the run page's Explain).
    */
   level?: 1 | 2;
+  /** Before the heading, on the first row: the agent's avatar (decorative, `aria-hidden`). */
+  leading?: ReactNode;
   /** Status and version badges, beside the actions on the first row (stacked when narrow, in a row when wide). */
   badges?: ReactNode;
   /** The overflow menu (⋯) and any other own action on the first row; the panel adds wide and × after them. */
@@ -267,7 +269,7 @@ export interface PanelHeaderProps {
  * the panel's own wide toggle and × (level with the ribbon), then an optional second row. Inside a
  * `RightPanel` it reads the panel's state; elsewhere it is a plain header.
  */
-export function PanelHeader({ title, titleId, level = 1, badges, actions, below, className }: PanelHeaderProps) {
+export function PanelHeader({ title, titleId, level = 1, leading, badges, actions, below, className }: PanelHeaderProps) {
   const panel = useContext(PanelContext);
   const Heading = level === 2 ? "h2" : "h1";
   const closedDock = panel?.mode === "dock" && !panel.open;
@@ -275,6 +277,8 @@ export function PanelHeader({ title, titleId, level = 1, badges, actions, below,
     <header className={cn("oaf-panel-head", className)}>
       <div className="oaf-panel-head__row">
         <div className="oaf-panel-head__heading">
+          {/* Inside the heading's box, so its floor (--oaf-canvas-name-min) still holds: the actions never move. */}
+          {leading && <div className="oaf-panel-head__leading">{leading}</div>}
           {/* tabIndex -1: a page can put focus on its heading when the control that had it goes away. */}
           <Heading id={titleId} className="oaf-panel-head__title" title={title} tabIndex={-1}>
             {title}

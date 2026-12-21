@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * Agent avatars (`src/ds/avatar`, TOKENS.md "Agent avatars"): every agent has its robot, drawn from its id,
+ * beside its name. Decorative: hidden from assistive technology, the name always there. Checked on the
+ * places it ships in, against `FakeApi` through the gallery, with axe in both themes.
+ */
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { axe, settled } from "./helpers";
+
+const FIRST_PAINT_MS = 15_000;
+
+const gallery = (page: Page, seed: string, path: string, theme: "light" | "dark" = "light") =>
+  page.goto(`/ds-gallery.html?screens&${seed}&theme=${theme}&at=${encodeURIComponent(path)}`);
+
+/** Each avatar inside `scope` is hidden from assistive technology, square, `size` px, and drawn. */
+async function expectAvatars(scope: Locator, size: number, count?: number) {
+  const avatars = scope.getByTestId("agent-avatar");
+  if (count !== undefined) await expect(avatars).toHaveCount(count);
+  else await expect(avatars.first()).toBeVisible({ timeout: FIRST_PAINT_MS });
+  for (const avatar of await avatars.all()) {
+    await expect(avatar).toHaveAttribute("aria-hidden", "true");
+    const box = (await avatar.boundingBox())!;
+    expect(Math.round(box.width)).toBe(size);
+    expect(Math.round(box.height)).toBe(size);
+    expect(await avatar.locator("path, rect, circle").count()).toBeGreaterThan(1);
+  }
+}
+
+test("agent cards start with the agent's avatar; the link's name is still only the agent's name", async ({ page }) => {
+  await gallery(page, "chat_agent", "/agents");
+  const card = page.locator("#main").getByRole("listitem").filter({ has: page.getByRole("link", { name: "Support bot", exact: true }) });
+  await expect(card).toBeVisible({ timeout: FIRST_PAINT_MS });
+  await expectAvatars(card, 32, 1);
+  // The avatar sits before the title, on its first line.
+  const avatar = (await card.getByTestId("agent-avatar").boundingBox())!;
+  const title = (await card.getByRole("link", { name: "Support bot", exact: true }).boundingBox())!;
+  expect(avatar.x + avatar.width).toBeLessThanOrEqual(title.x);
+  expect(Math.abs(avatar.y - title.y)).toBeLessThan(8);
+  // Same agent, same robot: the card's drawing is the one the agent's page head shows at the same size.
+  const html = await card.getByTestId("agent-avatar").innerHTML();
+  await card.getByRole("link", { name: "Support bot", exact: true }).click();
+  const head = page.locator(".oaf-panel-head").getByTestId("agent-avatar");
+  await expect(head).toBeVisible({ timeout: FIRST_PAINT_MS });
+  expect(await head.innerHTML()).toBe(html);
+});
+
+test("the agent page's head and its diagram's agent node show the agent's avatar", async ({ page }) => {
+  await gallery(page, "chat_agent", "/agents");
+  await page.locator("#main").getByRole("link", { name: "Support bot", exact: true }).click();
+  const heading = page.getByRole("heading", { level: 1, name: "Support bot" });
+  await expect(heading).toBeVisible({ timeout: FIRST_PAINT_MS });
+  // The heading reads the name only.
+  await expect(heading).toHaveText("Support bot");
+  await expectAvatars(page.locator(".oaf-panel-head"), 32, 1);
+  await expectAvatars(page.locator('[data-node-id="agent"]'), 28, 1);
+});
+
+test("a narrow panel head keeps the name's room: the avatar steps aside and the close button stays inside", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await page.goto(`/ds-gallery.html?screens&path=${encodeURIComponent("/agents/agt_1")}&theme=light&chat_agent&lang=es`);
+  const panel = page.getByRole("region", { name: "Panel del agente" });
+  await expect(panel).toBeVisible({ timeout: FIRST_PAINT_MS });
+  await expect(panel.locator(".oaf-panel-head").getByTestId("agent-avatar")).toBeHidden();
+  const box = (await panel.boundingBox())!;
+  const close = (await panel.getByRole("button", { name: "Cerrar panel" }).boundingBox())!;
+  expect(close.x + close.width).toBeLessThanOrEqual(box.x + box.width + 1);
+  // Wider, the same head has room for it.
+  await page.setViewportSize({ width: 1366, height: 800 });
+  await expect(panel.locator(".oaf-panel-head").getByTestId("agent-avatar")).toBeVisible();
+});
+
+test("runs of an agent start with its avatar in the runs list and on the run's page", async ({ page }) => {
+  await gallery(page, "chat_agent", "/runs");
+  const title = page.getByTestId("run-title").first();
+  await expect(title).toBeVisible({ timeout: FIRST_PAINT_MS });
+  await expectAvatars(title, 20, 1);
+  await page.getByRole("link").filter({ has: title }).click();
+  const meta = page.getByTestId("run-meta");
+  await expect(meta).toBeVisible({ timeout: FIRST_PAINT_MS });
+  await expectAvatars(meta, 20, 1);
+  // The link to the agent is still named by the agent's name alone.
+  await expect(page.getByTestId("run-agent-link")).toHaveAccessibleName("Support bot");
+});
+
+test("a workflow's agent step shows the agent's robot and its name", async ({ page }) => {
+  await gallery(page, "unpublished_agent", "/workflows");
+  await page.locator("#main").getByRole("link", { name: "Website to CSV", exact: true }).click();
+  const step = page.locator('.react-flow__node[data-id="read"]');
+  await expect(step).toBeVisible({ timeout: FIRST_PAINT_MS });
+  await expect(step).toContainText("Agent · Page reader", { timeout: FIRST_PAINT_MS });
+  await expectAvatars(step, 32, 1);
+  // Other steps keep their kind's icon.
+  await expect(page.locator('.react-flow__node[data-id="start"]').getByTestId("agent-avatar")).toHaveCount(0);
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`pages with avatars pass axe (${theme})`, async ({ page }) => {
+    await gallery(page, "chat_agent", "/agents", theme);
+    await expect(page.locator("#main").getByTestId("agent-avatar").first()).toBeVisible({ timeout: FIRST_PAINT_MS });
+    await settled(page);
+    expect(await axe(page), `agents, ${theme}`).toEqual([]);
+    await gallery(page, "chat_agent", "/runs", theme);
+    await expect(page.getByTestId("run-title").first().getByTestId("agent-avatar")).toBeVisible({ timeout: FIRST_PAINT_MS });
+    await settled(page);
+    expect(await axe(page), `runs, ${theme}`).toEqual([]);
+  });
+}

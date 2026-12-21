@@ -1566,6 +1566,26 @@ export class FakeApi {
     return id;
   }
 
+  /** Plants an agent's picture (M18: owner `agent`) and names it on the agent, and answers its id. */
+  plantAgentPicture(agentId: string, opts: { contentType?: string; size?: number } = {}): string {
+    this.fileSeq += 1;
+    const id = `fil_${this.fileSeq}`;
+    this.files.set(id, {
+      id,
+      owner: { kind: "agent", id: agentId },
+      name: `picture-${this.fileSeq}.png`,
+      content_type: opts.contentType ?? "image/png",
+      size: opts.size ?? 68,
+      state: "stored",
+      pinned: false,
+      expires_at: null,
+      created_at: this.clock(),
+    });
+    const agent = this.agents.find((a) => a.id === agentId);
+    if (agent) agent.avatar_file_id = id;
+    return id;
+  }
+
   private newAgent(name: string): FakeAgent {
     this.agentSeq += 1;
     const row: FakeAgent = {
@@ -4722,6 +4742,19 @@ export class FakeApi {
       const rows = [...this.files.values()].filter((f) => f.owner.kind === kind && f.owner.id === id);
       return pageOf(rows, req, "fcur");
     }
+    // `getFile`: the file's metadata.
+    const meta = /^\/v1\/files\/([^/]+)$/.exec(path);
+    if (meta && req.method === "GET") {
+      const file = this.files.get(meta[1]);
+      return file ? json(file) : errorResponse(404, "file.not_found");
+    }
+    // The bytes, through a download link minted below (no bearer needed; the link's fields are checked).
+    const bytes = /^\/v1\/files\/([^/]+)\/content$/.exec(path);
+    if (bytes && req.method === "GET") {
+      const file = this.files.get(bytes[1]);
+      if (!file || req.query.get("link") !== `lnk_${file.id}` || !req.query.get("secret") || !req.query.get("sig")) return errorResponse(403, "file.link_invalid");
+      return new Response(new Uint8Array(file.size), { status: 200, headers: { "content-type": "application/octet-stream", "content-disposition": "attachment" } });
+    }
     const link = /^\/v1\/files\/([^/]+)\/download-link$/.exec(path);
     if (link && req.method === "POST") {
       const file = this.files.get(link[1]);
@@ -4845,7 +4878,7 @@ export class FakeApi {
   /**
    * `listRuns`, newest first, with the filters a screen in this repository sends (`agent_id`,
    * `status`) and the rest of M09's query held to the same equality. A run of another kind never
-   * matches `agent_id`.
+   * matches `agent_id`. `definition_kind` matches `definition.kind`, and `started_by` an actor id.
    */
   private listRuns(req: RecordedRequest): Response {
     const agentId = req.query.get("agent_id");
@@ -4878,6 +4911,7 @@ export class FakeApi {
         test: r.test,
         started_at: r.started_at,
         ended_at: r.ended_at,
+        started_by: r.started_by,
       }));
     return pageOf(rows, req, "rcur");
   }

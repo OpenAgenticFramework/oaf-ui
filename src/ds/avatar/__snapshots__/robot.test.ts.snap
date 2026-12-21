@@ -1,0 +1,52 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`known ids keep their robots (the approved mockups, .ux-redesign/avatars) 1`] = `
+[
+  {
+    "height": 6,
+    "rx": 1,
+    "tag": "rect",
+    "tone": "ink",
+    "width": 2.4,
+    "x": 0.8,
+    "y": 16,
+  },
+  {
+    "height": 6,
+    "rx": 1,
+    "tag": "rect",
+    "tone": "ink",
+    "width": 2.4,
+    "x": 28.8,
+    "y": 16,
+  },
+  {
+    "d": "M16 3.5l3.5 6.5h-7z",
+    "tag": "path",
+    "tone": "ink",
+  },
+  {
+    "d": "M9 10h14l5 5v8l-5 5H9l-5-5v-8z",
+    "tag": "path",
+    "tone": "ink",
+  },
+  {
+    "height": 4,
+    "rx": 2,
+    "tag": "rect",
+    "tone": "cut",
+    "width": 15,
+    "x": 8.5,
+    "y": 16,
+  },
+  {
+    "height": 1.6,
+    "rx": 0.8,
+    "tag": "rect",
+    "tone": "cut",
+    "width": 8,
+    "x": 12,
+    "y": 23.2,
+  },
+]
+`;

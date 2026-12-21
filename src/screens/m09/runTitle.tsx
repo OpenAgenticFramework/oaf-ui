@@ -20,6 +20,7 @@ import type { RunSummary } from "../../api/runs";
 import { useT } from "../../i18n";
 import { isConversationRun } from "./conversationRun";
 import { readableName, useReadable } from "./readable";
+import { AgentRobotAvatar } from "../../ds/avatar";
 
 export type RunSource = "test" | "workflow" | "trigger" | "chat" | "person";
 
@@ -89,6 +90,8 @@ export function RunTitle({ run }: { run: RunSummary }) {
   const { i18n } = useTranslation();
   return (
     <span data-testid="run-title">
+      {/* An agent's run starts with the agent's avatar (decorative), so runs of different agents part at a glance. */}
+      {run.definition.kind === "agent" && <AgentRobotAvatar agentId={run.definition.id} size={20} className="me-inline-sm align-bottom" />}
       <RunName run={run} />
       {" · "}
       <span data-testid="run-source">{t(`runs.list.source.${runSourceOf(run)}`)}</span>

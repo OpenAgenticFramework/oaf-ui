@@ -54,6 +54,7 @@ import { CanvasLegend, type LegendEdge } from "../../ds/canvas/CanvasLegend";
 import { NodeShape } from "../../ds/canvas/NodeShape";
 import { SHAPE_PADDING, type NodeRole } from "../../ds/canvas/shapes";
 import { cn } from "../../ds/cn";
+import { AgentRobotAvatar } from "../../ds/avatar";
 import { StatusBadge, type RunNodeState } from "../../ds/patterns/StatusBadge";
 import { useT, type Translate } from "../../i18n";
 import type { AgentDiagramData, AgentFacet, DiagramNode, NodeIcon } from "./agentDiagramModel";
@@ -391,9 +392,8 @@ function AgentDiagramView({
     >
       {shapeOf("agent", "agent", undefined)}
       <div className="oaf-ad__head">
-        <span className="oaf-ad__icon" aria-hidden>
-          <Bot />
-        </span>
+        {/* The agent's own avatar where the other nodes have their kind's icon: the same 28 px tile. */}
+        <AgentRobotAvatar agentId={data.agent.agentId} pictureFileId={data.agent.pictureFileId} size={28} />
         <div className="oaf-ad__body">
           <button
             type="button"

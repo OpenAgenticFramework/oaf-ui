@@ -85,7 +85,16 @@ export interface AgentFacet {
 
 export interface AgentDiagramData {
   inputs: DiagramNode[];
-  agent: { id: "agent"; title: string; kind: string; facets: AgentFacet[]; target: NodeTarget };
+  agent: {
+    id: "agent";
+    title: string;
+    kind: string;
+    facets: AgentFacet[];
+    target: NodeTarget;
+    /** The agent's own id and its picture as on the draft (`""` none): the node's avatar. */
+    agentId: string;
+    pictureFileId: string;
+  };
   capabilities: DiagramNode[];
   outputs: DiagramNode[];
 }
@@ -251,6 +260,8 @@ export function agentDiagram(input: DiagramInput, t: TFunction): AgentDiagramDat
       kind: published && agent.current_version ? t("agent_page.node.agent_kind_version", { version: agent.current_version }) : t("agent_page.node.agent_kind_draft"),
       facets,
       target: { section: "configuration", find: t("agents.profile.name") },
+      agentId: agent.id,
+      pictureFileId: values.avatarFileId,
     },
     capabilities,
     outputs,

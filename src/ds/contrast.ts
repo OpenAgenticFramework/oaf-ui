@@ -27,6 +27,8 @@ export const NODE_STATE_RUN_STATUS: Record<(typeof RUN_NODE_STATES)[number], str
 export const RUN_STATUSES = ["queued", "starting", "running", "waiting", "succeeded", "failed", "cancelled", "timed-out", "pending", "skipped"] as const;
 
 const FEEDBACK = ["success", "warning", "danger", "info"] as const;
+/** The agent avatar hues (`--oaf-avatar-0-*` … in tokens.css; `ROBOT_HUES` in avatar/robot.ts). */
+export const AVATAR_HUES = 8;
 const c = (name: string) => `color-${name}`;
 const on = (fg: string, bgs: readonly string[]): Pair[] => bgs.map((bg) => [fg, bg] as const);
 
@@ -100,6 +102,11 @@ export const NON_TEXT_PAIRS: Pair[] = [
   [c("blocked"), c("bg-disabled")],
   // A field's invalid border and error icon.
   ...on("field-error-border", [...BASE_SURFACES]),
+  // Agent avatars (AgentRobotAvatar): each robot against its own tile and, where a row is hovered or
+  // chosen, against the surfaces around it.
+  ...Array.from({ length: AVATAR_HUES }, (_, n) =>
+    on(`avatar-${n}-ink`, [`avatar-${n}-tint`, ...BASE_SURFACES, c("bg-hover"), c("bg-selected"), c("bg-canvas")]),
+  ).flat(),
 ];
 
 /**

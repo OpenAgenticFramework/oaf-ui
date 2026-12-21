@@ -1,0 +1,187 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+/**
+ * **The agent's robot** (style "Bolt"): a pure function from an agent id to a little robot, so people
+ * tell agents apart at a glance. Same id, same robot, on every screen and in every session; nothing is
+ * stored, nothing is asked of the network. It is decorative: the agent's name is always beside it.
+ *
+ * The algorithm is a contract, because a robot people have learned must not change under them:
+ *
+ * 1. `hash` = FNV-1a 32 bit over the UTF-16 code units of the id exactly as given (`agt_` and 32 hex, or
+ *    the fake API's `agt_1`): no trimming, no case folding.
+ * 2. A splitmix32 stream seeded with the hash gives one 32-bit word per feature, in this FIXED order:
+ *    hue, head, eyes, mouth, antenna, ears.
+ * 3. Each feature is `word % options`. The option lists below are frozen: appending one changes every
+ *    robot after it. A new look is a new style, not an edit of this one.
+ * 4. Colour is by class only (`oaf-avatar__ink`, `oaf-avatar__cut`, the tile) and the hue number; the
+ *    stylesheet maps them onto the `--oaf-avatar-<hue>-*` tokens, so a theme change needs no new drawing
+ *    and nothing is written inline.
+ * 5. Below 24 px (`small`) the mouth and ears are left out, the eyes grow by a quarter and the drawing
+ *    is scaled by 1.1, so the face still reads at 16 px.
+ *
+ * The drawing is on a 32 x 32 grid; the tile is the whole square. Measures behind the choices (8 hues,
+ * 15,360 robots, contrast in both themes): `.ux-redesign/avatars/report.md` (phase 1 of the work).
+ */
+
+/** The number of avatar hues (`--oaf-avatar-0-*` … `--oaf-avatar-7-*` in tokens.css). */
+export const ROBOT_HUES = 8;
+
+/** A size at or above this draws the full robot; below it, the simpler one. */
+export const ROBOT_FULL_FROM = 24;
+
+export interface RobotFeatures {
+  hue: number;
+  head: number;
+  eyes: number;
+  mouth: number;
+  antenna: number;
+  ears: number;
+}
+
+/** One shape of the drawing: `ink` is the robot, `cut` is drawn in the tile's colour over it. */
+export type RobotShape =
+  | { tag: "path"; tone: "ink" | "cut"; d: string }
+  | { tag: "circle"; tone: "ink" | "cut"; cx: number; cy: number; r: number }
+  | { tag: "rect"; tone: "ink" | "cut"; x: number; y: number; width: number; height: number; rx: number };
+
+export interface Robot {
+  features: RobotFeatures;
+  /** In drawing order. */
+  shapes: RobotShape[];
+  /** Whether this is the simpler drawing for small sizes (then scaled by `ROBOT_SMALL_SCALE` around the centre). */
+  small: boolean;
+}
+
+export const ROBOT_SMALL_SCALE = 1.1;
+
+export function fnv1a(text: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h >>> 0;
+}
+
+export function splitmix32(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x9e3779b9) >>> 0;
+    let z = s;
+    z = Math.imul(z ^ (z >>> 16), 0x85ebca6b) >>> 0;
+    z = Math.imul(z ^ (z >>> 13), 0xc2b2ae35) >>> 0;
+    return (z ^ (z >>> 16)) >>> 0;
+  };
+}
+
+// The option lists. FROZEN (see the module's notes): never reorder, never append.
+const HEADS = [
+  "M6 11h20a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V14a3 3 0 0 1 3-3z", // square
+  "M11 10h10a8 8 0 0 1 8 8v2a8 8 0 0 1-8 8H11a8 8 0 0 1-8-8v-2a8 8 0 0 1 8-8z", // round
+  "M4 12h24a1.5 1.5 0 0 1 1.5 1.5v12A1.5 1.5 0 0 1 28 27H4a1.5 1.5 0 0 1-1.5-1.5v-12A1.5 1.5 0 0 1 4 12z", // tv
+  "M4 28v-8a12 11 0 0 1 24 0v8z", // dome
+  "M10 9h12a3 3 0 0 1 3 3v13a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3V12a3 3 0 0 1 3-3z", // tall
+  "M9 10h14l5 5v8l-5 5H9l-5-5v-8z", // chamfer
+] as const;
+/** Where each head's top edge is, for the antenna. */
+const HEAD_TOP = [11, 10, 12, 9, 9, 10] as const;
+const EYES = 8; // dots, squares, visor, cyclops, slits, rings, odd pair, happy
+const MOUTHS = 4; // none, line, grille, smile
+const ANTENNAS = 5; // none, ball, two, spike, cap
+const EARS = 2; // none, side bolts
+
+/** The robot's features: the whole contract between an id and its picture. */
+export function robotFeatures(id: string): RobotFeatures {
+  const next = splitmix32(fnv1a(id));
+  return {
+    hue: next() % ROBOT_HUES,
+    head: next() % HEADS.length,
+    eyes: next() % EYES,
+    mouth: next() % MOUTHS,
+    antenna: next() % ANTENNAS,
+    ears: next() % EARS,
+  };
+}
+
+const r = (n: number) => Math.round(n * 1000) / 1000;
+const circle = (tone: "ink" | "cut", cx: number, cy: number, rad: number): RobotShape => ({ tag: "circle", tone, cx: r(cx), cy: r(cy), r: r(rad) });
+const rect = (tone: "ink" | "cut", x: number, y: number, width: number, height: number, rx: number): RobotShape => ({
+  tag: "rect",
+  tone,
+  x: r(x),
+  y: r(y),
+  width: r(width),
+  height: r(height),
+  rx: r(rx),
+});
+const path = (tone: "ink" | "cut", d: string): RobotShape => ({ tag: "path", tone, d });
+
+function eyes(kind: number, small: boolean): RobotShape[] {
+  const k = small ? 1.25 : 1;
+  const y = 18;
+  switch (kind) {
+    case 0:
+      return [circle("cut", 12, y, 2.4 * k), circle("cut", 20, y, 2.4 * k)];
+    case 1:
+      return [rect("cut", 12 - 2.2 * k, y - 2.2 * k, 4.4 * k, 4.4 * k, 0.6), rect("cut", 20 - 2.2 * k, y - 2.2 * k, 4.4 * k, 4.4 * k, 0.6)];
+    case 2:
+      return [rect("cut", 8.5, y - 2 * k, 15, 4 * k, 2 * k)];
+    case 3:
+      return [circle("cut", 16, y, 3.6 * k)];
+    case 4:
+      return [rect("cut", 9, y - k, 6, 2.2 * k, 1), rect("cut", 17, y - k, 6, 2.2 * k, 1)];
+    case 5:
+      return [circle("cut", 12, y, 3 * k), circle("cut", 20, y, 3 * k), circle("ink", 12, y, 1.2 * k), circle("ink", 20, y, 1.2 * k)];
+    case 6:
+      return [circle("cut", 11.5, y, 3.1 * k), circle("cut", 21, y, 1.7 * k)];
+    default: {
+      const h = r(4 * k);
+      return [path("cut", `M8.5 ${y + 1.5}l3.5-${h} 3.5 ${h}zM16.5 ${y + 1.5}l3.5-${h} 3.5 ${h}z`)];
+    }
+  }
+}
+
+function mouth(kind: number): RobotShape[] {
+  switch (kind) {
+    case 0:
+      return [];
+    case 1:
+      return [rect("cut", 12, 23.2, 8, 1.6, 0.8)];
+    case 2:
+      return [rect("cut", 11, 22.6, 2, 2.6, 0.4), rect("cut", 15, 22.6, 2, 2.6, 0.4), rect("cut", 19, 22.6, 2, 2.6, 0.4)];
+    default:
+      return [path("cut", "M11.5 22.5a4.5 3 0 0 0 9 0h-1.8a2.7 1.6 0 0 1-5.4 0z")];
+  }
+}
+
+function antenna(kind: number, top: number): RobotShape[] {
+  switch (kind) {
+    case 0:
+      return [];
+    case 1:
+      return [rect("ink", 15.2, top - 5, 1.6, 5, 0), circle("ink", 16, top - 5.5, 2.2)];
+    case 2:
+      return [path("ink", `M10.2 ${top}l-2.6-5 1.4-.8 2.8 5.2zM21.8 ${top}l2.6-5-1.4-.8-2.8 5.2z`), circle("ink", 8.2, top - 5.5, 1.6), circle("ink", 23.8, top - 5.5, 1.6)];
+    case 3:
+      return [path("ink", `M16 ${top - 6.5}l3.5 6.5h-7z`)];
+    default:
+      return [rect("ink", 10, top - 3.2, 12, 2.2, 1.1), rect("ink", 15.2, top - 1.4, 1.6, 1.6, 0)];
+  }
+}
+
+const ears = (kind: number): RobotShape[] => (kind ? [rect("ink", 0.8, 16, 2.4, 6, 1), rect("ink", 28.8, 16, 2.4, 6, 1)] : []);
+
+/** The robot for `id` drawn for `size` CSS pixels (the size only picks the full or the simpler drawing). */
+export function robot(id: string, size: number): Robot {
+  const features = robotFeatures(id);
+  const small = size < ROBOT_FULL_FROM;
+  const shapes = [
+    ...(small ? [] : ears(features.ears)),
+    ...antenna(features.antenna, HEAD_TOP[features.head]),
+    path("ink", HEADS[features.head]),
+    ...eyes(features.eyes, small),
+    ...(small ? [] : mouth(features.mouth)),
+  ];
+  return { features, shapes, small };
+}

@@ -4,12 +4,19 @@
 import { act, fireEvent, render } from "@testing-library/react";
 import { createRef } from "react";
 import { I18nextProvider } from "react-i18next";
-import { describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { createI18n } from "../../i18n";
 import { Canvas, DefaultNodeContent } from "./Canvas";
+import { personMoved } from "./follow";
 import { CATALOGUE_V1 } from "./fixtures";
 import type { WorkflowGraph } from "./graph";
 import type { CanvasHandle, CanvasNodeContentProps, CanvasProps } from "./types";
+
+// The real follow rules, with `personMoved` watched: what the canvas reports as the person's move.
+vi.mock("./follow", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./follow")>();
+  return { ...real, personMoved: vi.fn(real.personMoved) };
+});
 
 const GRAPH: WorkflowGraph = {
   nodes: ["a", "b"].map((id, i) => ({ id, kind: { slug: "data.set", version: 1 }, settings: {}, position: { x: i * 300, y: 0 }, mode: "per_item" as const })),
@@ -97,5 +104,54 @@ describe("Canvas focusNode", () => {
     expect(el).toBe(node(view.container, "b"));
     expect(document.activeElement).toBe(node(view.container, "b"));
     expect(ref.current!.focusNode("nope")).toBeNull();
+  });
+});
+
+describe("Canvas a step picked by the person stops following the run", () => {
+  const RUN = { attend: true, attendKey: "run-1", mode: "run" as const, states: { a: "done" as const, b: "running" as const } };
+  beforeEach(() => vi.mocked(personMoved).mockClear());
+
+  test("a click on a step counts as the person moving, while a run is attended", async () => {
+    const onNodeClick = vi.fn();
+    const view = render(draw({ ...RUN, onNodeClick }));
+    await act(async () => {});
+    vi.mocked(personMoved).mockClear();
+    fireEvent.click(node(view.container, "a"));
+    expect(onNodeClick).toHaveBeenCalledWith("a");
+    expect(personMoved).toHaveBeenCalledTimes(1);
+    expect(personMoved).toHaveBeenLastCalledWith(expect.anything(), true);
+  });
+
+  test("a click on a control inside the step counts too, and the control keeps the click", async () => {
+    const onNodeClick = vi.fn();
+    const view = render(draw({ ...RUN, onNodeClick }));
+    await act(async () => {});
+    vi.mocked(personMoved).mockClear();
+    fireEvent.click(view.getByText("Add after a"));
+    expect(onNodeClick).not.toHaveBeenCalled();
+    expect(personMoved).toHaveBeenLastCalledWith(expect.anything(), true);
+  });
+
+  test("Enter or Space on a step (the keyboard's click) counts the same; other keys do not", async () => {
+    const view = render(draw(RUN));
+    await act(async () => {});
+    vi.mocked(personMoved).mockClear();
+    fireEvent.keyDown(node(view.container, "b"), { key: "ArrowDown" });
+    fireEvent.keyDown(node(view.container, "b"), { key: "Escape" });
+    expect(personMoved).not.toHaveBeenCalled();
+    fireEvent.keyDown(node(view.container, "b"), { key: "Enter" });
+    expect(personMoved).toHaveBeenLastCalledWith(expect.anything(), true);
+    vi.mocked(personMoved).mockClear();
+    fireEvent.keyDown(node(view.container, "a"), { key: " " });
+    expect(personMoved).toHaveBeenLastCalledWith(expect.anything(), true);
+  });
+
+  test("with no run attended, a click is no run's move", async () => {
+    const onNodeClick = vi.fn();
+    const view = render(draw({ onNodeClick }));
+    await act(async () => {});
+    vi.mocked(personMoved).mockClear();
+    fireEvent.click(node(view.container, "a"));
+    expect(personMoved).toHaveBeenLastCalledWith(expect.anything(), false);
   });
 });

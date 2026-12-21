@@ -5,6 +5,7 @@ import { expect, test } from "vitest";
 import en from "./en.json";
 import es from "./es.json";
 import { pickLanguage, translate } from "./index";
+import type { components } from "../api/schema";
 
 function flatten(obj: Record<string, unknown>, prefix = ""): Record<string, string> {
   const out: Record<string, string> = {};
@@ -41,6 +42,23 @@ test("lazy catalogues have the same keys and placeholders in both languages, and
       expect(holes(esFlat[k]), `${file} ${k}`).toEqual(holes(v));
       expect(main.has(k), `${file} ${k} is also in en.json`).toBe(false);
     }
+  }
+});
+
+// Every pending action kind the contract names has a badge in both languages (a kind without one shows its raw key).
+const PENDING_KINDS = {
+  tool_approval: true,
+  workflow_approval: true,
+  form: true,
+  assistant_change: true,
+  unknown_outcome: true,
+  host_access: true,
+} satisfies Record<components["schemas"]["PendingAction"]["kind"], true>;
+
+test("every pending action kind in the contract has a label in en and es", () => {
+  for (const kind of Object.keys(PENDING_KINDS)) {
+    expect(flatten(en)[`runs.pending.kind.${kind}`], `en ${kind}`).toBeTruthy();
+    expect(flatten(es)[`runs.pending.kind.${kind}`], `es ${kind}`).toBeTruthy();
   }
 });
 

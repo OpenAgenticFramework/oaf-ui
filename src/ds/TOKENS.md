@@ -76,6 +76,8 @@ Lines: `border-border` is decorative (card edges, dividers). `border-border-stro
 (input, select, checkbox, composer; ≥ 3:1). `border-success-border` etc. edge a tinted banner. Focus:
 `outline-focus` / `ring-focus`, but the global `:focus-visible` rule already draws the ring (`focus-ring` utility for a
 wrapper).
+A canvas step's outline is a non-text part of the interface (WCAG 2.2 SC 1.4.11, 3:1), so it is `border-strong`, never `border`:
+an idle step is solid on `surface`, an unused one dashed on `page`; both measure the `border-strong` / `bg-canvas` pair.
 
 Fills that are actions: `bg-accent hover:bg-accent-hover text-fg-on-accent` (one primary action per region),
 `bg-danger hover:bg-danger-hover text-fg-on-danger` (destructive confirm).
@@ -135,6 +137,23 @@ Diagram lines (component use only): `stroke-diagram-link`, `-edge-dim`, `-edge-a
 and an arrowhead; under reduced motion both durations are 0 and the dashes stay, still, with a chevron at the middle of
 each edge (LAYOUT.md, "Diagram edges").
 QR codes: `bg-qr-light` / `fill-qr-dark`, black on white in both themes on purpose.
+
+### Agent avatars
+
+Every agent has an avatar: the picture its makers uploaded (`avatar_file_id`), else a robot drawn from its id
+(`src/ds/avatar/robot.ts`, the algorithm is written there). Use `AgentRobotAvatar` from `src/ds/avatar`; never draw
+one by hand.
+
+- **Decorative.** It sits beside the agent's name, which is always shown; it is `aria-hidden` and its `<img>` has
+  `alt=""`. It never replaces the name, a status or an action.
+- **Sizes** (`size`): 16 or 20 inline (a meta line, a chat label), 24 in rows and canvas steps, 28 in the agent's
+  diagram tile, 32 in cards and headers; 48 and 64 exist for an empty state or a large head.
+- **Colours** are component tokens, read only by `avatar/avatar.css`: `--oaf-avatar-<0..7>-ink` (the robot) and
+  `-tint` (its tile), eight hues in both themes, chosen apart from the accent's blue. They are for avatars only:
+  never a status, an action, a heading or another illustration. `contrast.ts` checks each ink against its tint and
+  the surfaces (`bg-page`, `bg-surface`, `bg-subtle`, `bg-hover`, `bg-selected`, `bg-canvas`), ≥ 3:1 (measured ≥ 5.3:1).
+- **Frozen.** The robot's option lists and their order are part of the contract: changing them changes every
+  agent's face. A new look is a new style.
 
 ## Space (4 px base)
 
