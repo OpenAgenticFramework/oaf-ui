@@ -1018,6 +1018,8 @@ export class FakeApi {
    * The default ignores the history; a test that wants to see the preload arrive replaces it.
    */
   threadAnswer: (question: string, history: readonly FakeThreadMessage[]) => string = () => FAKE_RUN_ANSWER;
+  /** What an `explain` conversation about an agent answers, when set (the harness's `?markdown_answers`). */
+  explainAnswer: ((agent: { name: string; state: string; prompt: string }) => string) | null = null;
   /**
    * The tool calls a thread run makes before it answers (OpenAgenticFramework#608), stored as M09
    * stores them: an assistant message holding only the call, then the tool's result. None by default.
@@ -5424,7 +5426,12 @@ export class FakeApi {
     this.appendTurn(conversation, { role: "tool", parts: [{ type: "tool_result", tool_call_id: callId, content: JSON.stringify({ found: agent !== undefined }), is_error: false }] });
     this.appendTurn(conversation, {
       role: "assistant",
-      parts: [{ type: "text", text: agent ? `${agent.name} is a ${agent.state} agent. Its instructions are: ${agent.prompt || "none yet"}.` : "I can't find that agent." }],
+      parts: [
+        {
+          type: "text",
+          text: !agent ? "I can't find that agent." : (this.explainAnswer?.(agent) ?? `${agent.name} is a ${agent.state} agent. Its instructions are: ${agent.prompt || "none yet"}.`),
+        },
+      ],
     });
   }
 

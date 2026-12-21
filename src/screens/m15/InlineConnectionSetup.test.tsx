@@ -130,3 +130,16 @@ test("the set-up form in a request card does not take the focus when it appears"
   const name = await screen.findByRole("textbox", { name: "Name" });
   expect(name).not.toHaveFocus();
 });
+
+test("the request's reason is drawn as markdown, not raw markers", async () => {
+  const fake = new FakeApi();
+  const id = fake.plantPendingAction({ kind: "form", subject: "Connect an account: gmail", description: "To read the **mail** in `inbox`:\n\n- unread only", run_id: "run_1", created_by_kind: "run", created_by_run: "run_1", form_schema: SCHEMA });
+  await renderSignedIn(fake, () => <PendingActionPage actionId={id} />);
+  const setup = await screen.findByTestId("inline-connection-setup");
+  await waitFor(() => expect(within(setup).getByTestId("connection-description").dataset.markdown).toBe("ready"));
+  const reason = within(setup).getByTestId("connection-description");
+  expect(within(reason).getByText("mail").tagName).toBe("STRONG");
+  expect(within(reason).getByText("inbox").tagName).toBe("CODE");
+  expect(within(reason).getAllByRole("listitem")).toHaveLength(1);
+  expect(reason.textContent).not.toMatch(/\*\*|`/);
+});

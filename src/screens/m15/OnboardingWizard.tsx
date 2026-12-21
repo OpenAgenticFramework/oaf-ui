@@ -34,6 +34,7 @@ import { Textarea } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Banner } from "../../ds/patterns/Banner";
 import { LockLine } from "../../ds/patterns/LockLine";
+import { Markdown, preloadMarkdown } from "../../ds/patterns/Markdown";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/buildChoice.json";
@@ -210,6 +211,8 @@ export default function OnboardingWizard() {
 }
 
 function Questions({ conversation, onRestart }: { conversation: Conversation; onRestart(): void }) {
+  // The assistant's questions are markdown: start loading the renderer with the conversation.
+  useEffect(preloadMarkdown, []);
   const t = useT();
   const client = useApi();
   const queryClient = useQueryClient();
@@ -294,15 +297,13 @@ function Questions({ conversation, onRestart }: { conversation: Conversation; on
         {view.shown.map((turn) => (
           <li key={turn.seq} data-role={turn.message.role} className={turn.message.role === "user" ? "grid justify-items-end gap-stack-xs" : "grid gap-stack-xs"}>
             <span className="text-xs font-medium text-fg-muted">{turn.message.role === "user" ? t("assistant.chat.you") : t("assistant.chat.assistant")}</span>
-            <p
-              className={
-                turn.message.role === "user"
-                  ? "max-w-[85%] rounded-lg bg-surface-muted px-3 py-2 text-sm whitespace-pre-wrap text-fg"
-                  : "max-w-[85%] rounded-lg border border-border px-3 py-2 text-sm whitespace-pre-wrap text-fg"
-              }
-            >
-              {textOf(turn)}
-            </p>
+            {turn.message.role === "user" ? (
+              <p className="max-w-[85%] rounded-lg bg-surface-muted px-3 py-2 text-sm whitespace-pre-wrap text-fg">{textOf(turn)}</p>
+            ) : (
+              <div className="max-w-[85%] min-w-0 rounded-lg border border-border px-3 py-2">
+                <Markdown source={textOf(turn)} compact testId="assistant-answer" />
+              </div>
+            )}
           </li>
         ))}
       </ol>
