@@ -1487,6 +1487,8 @@
       "definition_draft": "{kind} {id}, borrador",
       "trigger": "Iniciada por",
       "trigger_value": "Disparador {kind} {id}",
+      "trigger_named": "Disparador {kind}",
+      "trigger_unknown": "Un disparador",
       "attempt": "Intento",
       "started": "Hora de inicio",
       "ended": "Fin",
