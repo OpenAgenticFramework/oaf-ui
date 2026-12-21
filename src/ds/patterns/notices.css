@@ -84,6 +84,11 @@
   background: var(--oaf-color-empty-bg);
   color: var(--oaf-color-empty);
 }
+/* the icon is half the tile (28 px on 56 px), as in the empty mockup */
+.oaf-feedback-tile > svg {
+  width: calc(var(--oaf-feedback-tile) / 2);
+  height: calc(var(--oaf-feedback-tile) / 2);
+}
 
 @media (prefers-reduced-motion: reduce) {
   .oaf-notice,
