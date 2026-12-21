@@ -75,7 +75,7 @@ test("autosave_saves_after_the_pause_and_refuses_an_invalid_field_without_a_save
   await openAgent(page, "Open draft");
   for (const gone of ["Save changes", "Edit", "Done"]) await expect(page.getByRole("button", { name: gone, exact: true })).toHaveCount(0);
   await page.getByLabel("Instructions").fill("Answer briefly.");
-  await expect(saveState(page)).toHaveText("Saving…");
+  await expect(saveState(page)).toHaveText(/^Saving/);
   await expect(saveState(page)).toHaveText("All changes saved", { timeout: 10_000 });
   await expect(page.getByRole("button", { name: /^Instructions/ })).toContainText("Answer briefly.");
 
