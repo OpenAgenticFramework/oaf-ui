@@ -39,6 +39,19 @@ export function useElapsed(ms: number, enabled = true): boolean {
 }
 
 /**
+ * False on the first render and true just after: a live region mounted empty and filled a moment later
+ * is announced, where one mounted with its words often is not.
+ */
+export function useMounted(): boolean {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setMounted(true), 0);
+    return () => clearTimeout(timer);
+  }, []);
+  return mounted;
+}
+
+/**
  * The 3 px indeterminate activity bar (`fb-bar-indeterminate`). `edge` lays it over the top edge of the
  * nearest positioned region; otherwise it is a block in the flow. Decoration: the label says the words.
  */
@@ -52,8 +65,7 @@ export function LoadingBar({ edge, className }: { edge?: boolean; className?: st
  */
 export function LoadingLabel({ thing, className }: { thing?: string; className?: string }) {
   const t = useT();
-  const [filled, setFilled] = useState(false);
-  useEffect(() => setFilled(true), []);
+  const filled = useMounted();
   return (
     <p role="status" data-loading-label="" className={cn("m-0 inline-flex items-center gap-inline-xs text-caption font-medium text-activity", className)}>
       {filled && (

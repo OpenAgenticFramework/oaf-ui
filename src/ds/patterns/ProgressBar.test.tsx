@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
 import { expect, test } from "vitest";
@@ -32,10 +32,12 @@ test("test_progress_bar_is_a_progressbar_with_value_and_words", () => {
   expect(fill()).toHaveClass("bg-activity", "fb-sheen", "duration-draw", "origin-left");
 });
 
-test("test_progress_bar_announces_steps_not_percents", () => {
+test("test_progress_bar_announces_steps_not_percents", async () => {
   const { rerender } = render(wrap(<ProgressBar label="Migrating" value={0.1} step={1} total={4} />));
   const status = screen.getByRole("status");
-  expect(status).toHaveTextContent("Step 1 of 4");
+  // Mounted empty, then filled, so the first step is announced.
+  expect(status).toBeEmptyDOMElement();
+  await waitFor(() => expect(status).toHaveTextContent("Step 1 of 4"));
   rerender(wrap(<ProgressBar label="Migrating" value={0.2} step={1} total={4} />));
   expect(status).toHaveTextContent("Step 1 of 4");
   expect(status).not.toHaveTextContent("20");
@@ -43,23 +45,24 @@ test("test_progress_bar_announces_steps_not_percents", () => {
   expect(status).toHaveTextContent("Step 2 of 4");
 });
 
-test("test_progress_bar_announces_the_end_once_and_stops_the_sheen", () => {
+test("test_progress_bar_announces_the_end_once_and_stops_the_sheen", async () => {
   const { rerender } = render(wrap(<ProgressBar label="Migrating" value={0.9} step={4} total={4} />));
   rerender(wrap(<ProgressBar label="Migrating" value={1} step={4} total={4} doneLabel="Copy migrated" />));
-  expect(screen.getByRole("status")).toHaveTextContent("Copy migrated");
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Copy migrated"));
   expect(fill()).not.toHaveClass("fb-sheen");
 });
 
-test("test_progress_bar_without_steps_says_the_percent_and_clamps", () => {
+test("test_progress_bar_without_steps_says_the_percent_and_clamps", async () => {
   render(wrap(<ProgressBar label="Uploading" value={1.7} />));
   const bar = screen.getByRole("progressbar", { name: "Uploading" });
   expect(bar).toHaveAttribute("aria-valuenow", "100");
   expect(bar).toHaveAttribute("aria-valuetext", "100 %");
   expect(fill().style.transform).toBe("scaleX(1)");
-  expect(screen.getByRole("status")).toHaveTextContent("Finished");
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Finished"));
 });
 
-test("test_progress_bar_without_steps_is_silent_until_the_end", () => {
+test("test_progress_bar_without_steps_is_silent_until_the_end", async () => {
   render(wrap(<ProgressBar label="Uploading" value={0.4} />));
+  await new Promise((r) => setTimeout(r, 10));
   expect(screen.getByRole("status")).toBeEmptyDOMElement();
 });

@@ -25,6 +25,7 @@ test("test_loading_shows_nothing_for_300_ms_then_bar_label_and_skeleton", () => 
   act(() => vi.advanceTimersByTime(LOADING_DELAY_MS - 1));
   expect(region).toBeEmptyDOMElement();
   act(() => vi.advanceTimersByTime(1));
+  act(() => vi.advanceTimersByTime(0));
   expect(screen.getByRole("status")).toHaveTextContent("Loading agents");
   expect(region.querySelector("[data-loading-bar]")).toHaveClass("fb-bar-indeterminate", "absolute", "top-0");
   expect(region.querySelector("[data-skeleton]")).toHaveAttribute("aria-hidden", "true");
@@ -33,6 +34,8 @@ test("test_loading_shows_nothing_for_300_ms_then_bar_label_and_skeleton", () => 
 test("test_loading_label_is_a_status_mounted_then_filled", () => {
   render(wrap(<LoadingLabel />));
   const status = screen.getByRole("status");
+  expect(status).toBeEmptyDOMElement();
+  act(() => vi.advanceTimersByTime(0));
   expect(status).toHaveTextContent("Loading");
   expect(status).toHaveClass("text-activity");
   expect(status.querySelector("svg")).toHaveClass("fb-spin");

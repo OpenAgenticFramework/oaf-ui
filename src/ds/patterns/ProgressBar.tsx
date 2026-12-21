@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-import { useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { cn } from "../cn";
+import { useMounted } from "./Loading";
 
 export interface ProgressBarProps {
   /** How much is done, from 0 to 1. Only when the real fraction is known; otherwise show Working. */
@@ -36,20 +36,10 @@ export function ProgressBar({ value, step, total, label, doneLabel, className }:
   const text = hasSteps ? t("ds.progress.step_percent", { current: step, total, percent }) : t("ds.progress.percent", { percent });
   const finished = percent >= 100;
 
-  // What the status says: the step when it changes, the end once. Mounted empty, so the first step is
-  // announced too.
-  const [said, setSaid] = useState("");
-  const lastStep = useRef<number | undefined>(undefined);
-  useEffect(() => {
-    if (finished) {
-      setSaid(doneLabel ?? t("ds.progress.done"));
-      return;
-    }
-    if (hasSteps && step !== lastStep.current) {
-      lastStep.current = step;
-      setSaid(t("ds.progress.step", { current: step, total }));
-    }
-  }, [finished, hasSteps, step, total, doneLabel, t]);
+  // What the status says: the step, and the end once. It changes only when the step does, so the
+  // percent moving never re-announces it; mounted empty so the first step is announced too.
+  const mounted = useMounted();
+  const said = !mounted ? "" : finished ? (doneLabel ?? t("ds.progress.done")) : hasSteps ? t("ds.progress.step", { current: step, total }) : "";
 
   return (
     <div data-progress="" className={cn("grid gap-stack-xs", className)}>
