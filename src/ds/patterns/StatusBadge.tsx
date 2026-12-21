@@ -85,6 +85,8 @@ export interface StatusBadgeProps {
    * while the badge is shown, so a list of finished runs stays still.
    */
   arrived?: boolean;
+  /** A sample of the look that never moves (a diagram's legend): no spin, no ring, no arrival mark. */
+  still?: boolean;
 }
 
 /**
@@ -99,16 +101,16 @@ export interface StatusBadgeProps {
  * warning that tilts its icon once. Under reduced motion nothing moves: the icons are still, Needs you
  * keeps a 3 px static ring and an arrival a static ring for 4 s (feedback.css).
  */
-export function StatusBadge({ state, className, label, icon, look, arrived: arrivedOnMount = false }: StatusBadgeProps) {
+export function StatusBadge({ state, className, label, icon, look, arrived: arrivedOnMount = false, still = false }: StatusBadgeProps) {
   const t = useT();
   const Icon = icon ?? (look ? LOOK_ICONS[look] : ICONS[state]);
   const needsYou = state === "waiting_for_person";
-  const { ref } = useSeen<HTMLSpanElement>({ enabled: needsYou });
-  const arrived = useArrival(`${state}/${look ?? ""}`, arrivedOnMount);
+  const { ref } = useSeen<HTMLSpanElement>({ enabled: needsYou && !still });
+  const arrived = useArrival(`${state}/${look ?? ""}`, arrivedOnMount) && !still;
   const outcome = state === "done" || state === "failed" || look === "timed_out";
-  const working = Icon === LoaderCircle && (state === "running" || look === "starting");
+  const working = !still && Icon === LoaderCircle && (state === "running" || look === "starting");
   const drawn = (state === "done" || state === "failed") && look === undefined && arrived;
-  const iconClass = cn("size-3.5", working && "fb-spin", look === "queued" && "fb-spin-slow", look === "timed_out" && arrived && "fb-tilt-once");
+  const iconClass = cn("size-3.5", working && "fb-spin", look === "queued" && !still && "fb-spin-slow", look === "timed_out" && arrived && "fb-tilt-once");
   return (
     <span
       ref={needsYou ? ref : undefined}
@@ -118,7 +120,7 @@ export function StatusBadge({ state, className, label, icon, look, arrived: arri
       className={cn(
         "inline-flex w-fit items-center justify-self-start gap-inline-xs rounded-full border px-2 py-0.5 text-xs font-medium",
         look ? LOOK_STYLES[look] : STYLES[state],
-        needsYou && "fb-ring-attention",
+        needsYou && !still && "fb-ring-attention",
         outcome && arrived && "fb-ring-once",
         className,
       )}

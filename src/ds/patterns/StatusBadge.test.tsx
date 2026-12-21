@@ -118,3 +118,15 @@ test("test_a_working_state_never_rings", () => {
   rerender(wrap(<StatusBadge state="running" />));
   expect(badge()).not.toHaveClass("fb-ring-once");
 });
+
+test("test_still_shows_the_look_without_motion", () => {
+  const { rerender } = render(wrap(<StatusBadge state="running" still />));
+  expect(icon()).not.toHaveClass("fb-spin");
+  rerender(wrap(<StatusBadge state="waiting_for_person" still />));
+  expect(badge()).toHaveClass("bg-needs-you");
+  expect(badge()).not.toHaveClass("fb-ring-attention");
+  rerender(wrap(<StatusBadge state="waiting" look="queued" still />));
+  expect(icon()).not.toHaveClass("fb-spin-slow");
+  rerender(wrap(<StatusBadge state="done" still />));
+  expect(badge()).not.toHaveClass("fb-ring-once");
+});
