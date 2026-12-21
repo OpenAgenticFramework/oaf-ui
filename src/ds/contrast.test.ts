@@ -3,7 +3,21 @@
 
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { checkContrast, contrastRatio, mixSrgb, NODE_STATE_RUN_STATUS, NON_TEXT_PAIRS, parseTokens, RUN_NODE_STATES, RUN_STATUSES, TEXT_PAIRS } from "./contrast";
+import {
+  checkContrast,
+  checkDistinctness,
+  contrastRatio,
+  DISTINCT_FROM_ACCENT,
+  hueDistance,
+  mixSrgb,
+  NODE_STATE_RUN_STATUS,
+  NON_TEXT_PAIRS,
+  oklch,
+  parseTokens,
+  RUN_NODE_STATES,
+  RUN_STATUSES,
+  TEXT_PAIRS,
+} from "./contrast";
 
 const tokens = parseTokens(readFileSync("src/ds/tokens.css", "utf8"));
 const results = checkContrast(tokens);
@@ -72,4 +86,76 @@ test("derived colours are computed like the browser's color-mix and match the mo
   // Dark is a full set: the root's light values are overridden, not left behind.
   expect(tokens.dark["color-bg-page"]).toBe("#111111");
   expect(tokens.light["color-bg-page"]).toBe("#fafafa");
+});
+
+test("the feedback roles resolve to the approved colours in both themes", () => {
+  expect(tokens.light["color-activity"]).toBe("#a8237a");
+  expect(tokens.dark["color-activity"]).toBe("#fbb0e0");
+  expect(tokens.light["color-activity-bg"]).toBe("#fbeef6");
+  expect(tokens.dark["color-activity-bg"]).toBe("#2a1424");
+  expect(tokens.light["color-needs-you"]).toBe("#0f6a7a");
+  expect(tokens.dark["color-needs-you"]).toBe("#5ec4d4");
+  expect(tokens.light["color-fg-on-needs-you"]).toBe("#ffffff");
+  expect(tokens.dark["color-fg-on-needs-you"]).toBe("#111111");
+  for (const theme of ["light", "dark"] as const) {
+    const t = tokens[theme];
+    // Working, starting and queued read the activity tone; the diagram's live edge too.
+    for (const s of ["running", "starting", "queued"]) {
+      expect(t[`run-status-${s}-icon`]).toBe(t["color-activity"]);
+      expect(t[`run-status-${s}-bg`]).toBe(t["color-activity-bg"]);
+    }
+    expect(t["diagram-edge-color-active"]).toBe(t["color-activity"]);
+    // A step not reached yet stays neutral; Needs you is solid; timed out is a warning.
+    expect(t["run-status-pending-icon"]).toBe(t["color-fg-muted"]);
+    expect(t["run-status-waiting-fill"]).toBe(t["color-needs-you"]);
+    expect(t["run-status-waiting-on-fill"]).toBe(t["color-fg-on-needs-you"]);
+    expect(t["run-status-timed-out-icon"]).toBe(t["color-warning"]);
+    // Aliases.
+    expect(t["color-empty"]).toBe(t["color-info"]);
+    expect(t["color-blocked"]).toBe(t["color-warning"]);
+    expect(t["color-offline"]).toBe(t["color-warning"]);
+    expect(t["color-online"]).toBe(t["color-success"]);
+  }
+});
+
+test("the feedback pairs of the design notes are measured", () => {
+  const has = (list: readonly (readonly [string, string])[], fg: string, bg: string) => list.some(([f, b]) => f === fg && b === bg);
+  for (const bg of ["color-bg-page", "color-bg-surface", "color-bg-subtle", "color-activity-bg"]) expect(has(TEXT_PAIRS, "color-activity", bg), bg).toBe(true);
+  for (const bg of ["color-bg-page", "color-bg-surface", "color-bg-subtle", "color-needs-you-bg"]) expect(has(TEXT_PAIRS, "color-needs-you", bg), bg).toBe(true);
+  for (const fg of ["color-fg", "color-fg-muted"]) {
+    expect(has(TEXT_PAIRS, fg, "color-activity-bg")).toBe(true);
+    expect(has(TEXT_PAIRS, fg, "color-needs-you-bg")).toBe(true);
+  }
+  expect(has(TEXT_PAIRS, "color-fg-on-needs-you", "color-needs-you")).toBe(true);
+  for (const bg of ["color-bg-page", "color-bg-surface", "color-bg-subtle"]) {
+    expect(has(TEXT_PAIRS, "field-error-color", bg), bg).toBe(true);
+    expect(has(NON_TEXT_PAIRS, "field-error-border", bg), bg).toBe(true);
+  }
+  expect(has(NON_TEXT_PAIRS, "color-activity", "activity-track")).toBe(true);
+  expect(has(NON_TEXT_PAIRS, "canvas-node-ring-needs-you", "color-bg-canvas")).toBe(true);
+  // Every stripe tone on every ground and on its own tint.
+  for (const tone of ["success", "warning", "danger", "info", "activity", "needs-you", "empty", "blocked", "offline", "online"])
+    for (const bg of ["color-bg-page", "color-bg-surface", "color-bg-subtle", "color-bg-canvas", `color-${tone}-bg`])
+      expect(has(NON_TEXT_PAIRS, `color-${tone}`, bg), `${tone} on ${bg}`).toBe(true);
+});
+
+test("OKLCH hues match reference values", () => {
+  expect(oklch("#ff0000")[2]).toBeCloseTo(29.2, 0);
+  expect(oklch("#0000ff")[2]).toBeCloseTo(264.1, 0);
+  expect(oklch("#ffffff")[0]).toBeCloseTo(1, 3);
+  // The way round the circle is the short one.
+  expect(hueDistance("#ff0000", "#ff00ff")).toBeLessThan(180);
+});
+
+test("every status colour stays at least 40 degrees in hue from the accent in both themes", () => {
+  const hues = checkDistinctness(tokens);
+  expect(hues).toHaveLength(DISTINCT_FROM_ACCENT.length * 2);
+  expect(hues.filter((h) => !h.ok)).toEqual([]);
+});
+
+test("a brand accent too close to a status colour is reported", () => {
+  // An installation rebrands to a pink accent: activity (magenta) now collides with it.
+  const branded = parseTokens(readFileSync("src/ds/tokens.css", "utf8") + "\n:root { --oaf-brand-accent: #b0307f; --oaf-brand-accent-dark: #f5a3d8; }");
+  const close = checkDistinctness(branded).filter((h) => !h.ok);
+  expect(close.map((h) => `${h.theme} ${h.token}`)).toEqual(expect.arrayContaining(["light color-activity", "dark color-activity"]));
 });
