@@ -658,6 +658,8 @@
       "already_member": "Esta persona ya es miembro del espacio de trabajo.",
       "role_too_high": "No puedes asignar un rol más alto que el tuyo.",
       "team_not_found": "No se encontró el equipo.",
+      "action_not_shareable": "Ese permiso no se puede compartir.",
+      "resource_not_found": "No se encontró.",
       "invitation_code_invalid": "Ese código no funcionó. Revisa el correo, la contraseña y el código, o pide una nueva invitación."
     },
     "git": {

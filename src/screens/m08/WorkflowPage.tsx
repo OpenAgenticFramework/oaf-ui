@@ -69,6 +69,7 @@ import { PublishWithTests } from "./TestsPanel";
 import { tabFromUrl, tabsFor, WorkflowCanvasPage, type WorkflowTab } from "./WorkflowCanvasPage";
 import { useWorkflowVersion, versionToRead, writeVersionToUrl } from "./versionView";
 import { WorkflowMenu } from "./WorkflowMenu";
+import { ShareButton } from "../shared/ShareAccess";
 import { workflowQuery, type Loaded } from "./workflowQuery";
 import { WorkflowRunsTab } from "./WorkflowRunsTab";
 import { WorkflowVersions } from "./WorkflowVersions";
@@ -615,7 +616,7 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     flags.push({ id: "problem", icon: TriangleAlert, label: t("workflowCanvas.flag_problem", { count: problems.length }), description: t("workflowCanvas.flag_problem_long"), tone: "danger" });
   if (paused) flags.push({ id: "paused", icon: Pause, label: t("workflowCanvas.flag_paused"), description: t("workflowCanvas.flag_paused_long"), tone: "warning" });
 
-  const menu = (
+  const moreMenu = (
     <WorkflowMenu
       workflow={workflow}
       allows={{
@@ -633,6 +634,12 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
       onTriggers={(on) => void switchTriggers(on)}
       onError={setMenuError}
     />
+  );
+  const menu = (
+    <>
+      <ShareButton kind="workflow" id={workflow.id} name={workflow.name} createdBy={workflow.created_by} />
+      {moreMenu}
+    </>
   );
 
   // ---- the tabs -------------------------------------------------------------------------------------------

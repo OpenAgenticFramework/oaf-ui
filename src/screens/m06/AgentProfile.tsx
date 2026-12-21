@@ -54,6 +54,7 @@ import { useMemberNames, usePublishedAgents, useTools } from "./catalogue";
 import { AgentCanvasPage, tabFromUrl, type PanelTabId } from "./AgentCanvasPage";
 import { agentDiagram } from "./agentDiagramModel";
 import { AgentMenu } from "./AgentMenu";
+import { ShareButton } from "../shared/ShareAccess";
 import { useAgentTriggers, useEntryPermissions } from "./entryPoints";
 import type { RibbonFlag } from "../../ds/components/ribbon";
 import { Chat, type TurnsWait } from "./Chat";
@@ -770,20 +771,23 @@ export default function AgentProfile({
           </>
         }
         menu={
-          <AgentMenu
-            agent={agent}
-            // Export needs the edit action, as the lists' own Export does: a file carries every
-            // value a person typed into the agent, which is more than its page shows a reader.
-            // Copy copies a draft as well as a published agent (`copyAgent`). Delete is not offered
-            // while somebody else is editing it.
-            allows={{
-              export: actions.has(AGENT_EDIT),
-              stop: published && actions.has(AGENT_STOP),
-              copy: actions.has(AGENT_COPY),
-              delete: actions.has(AGENT_DELETE) && !heldByOther,
-            }}
-            onStopped={reload}
-          />
+          <>
+            <ShareButton kind="agent" id={agent.id} name={agent.name} createdBy={agent.created_by} />
+            <AgentMenu
+              agent={agent}
+              // Export needs the edit action, as the lists' own Export does: a file carries every
+              // value a person typed into the agent, which is more than its page shows a reader.
+              // Copy copies a draft as well as a published agent (`copyAgent`). Delete is not offered
+              // while somebody else is editing it.
+              allows={{
+                export: actions.has(AGENT_EDIT),
+                stop: published && actions.has(AGENT_STOP),
+                copy: actions.has(AGENT_COPY),
+                delete: actions.has(AGENT_DELETE) && !heldByOther,
+              }}
+              onStopped={reload}
+            />
+          </>
         }
         below={below || undefined}
         flags={flags}
