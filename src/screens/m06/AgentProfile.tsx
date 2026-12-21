@@ -43,6 +43,7 @@ import { AgentRobotAvatar } from "../../ds/avatar";
 import { Badge } from "../../ds/patterns/Badge";
 import { EditLockBanner } from "../../ds/patterns/EditLockBanner";
 import { Banner } from "../../ds/patterns/Banner";
+import { useResendsWhenBack } from "../../ds/patterns/offlineResend";
 import { Loading } from "../../ds/patterns/Loading";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
@@ -428,9 +429,11 @@ export default function AgentProfile({
       return body.error.code === "ui.network_unreachable" ? { kind: "network", error: body } : { kind: "refused", error: body };
     }
   };
+  /** Autosave may write now: this person holds the lock, with nothing parked or in conflict. */
+  const writing = holding && !parked && conflict === null;
   const autosave = useAutosave({
     enabled: canvas && canEdit,
-    holding: holding && !parked && conflict === null,
+    holding: writing,
     // A field typed into but not sendable yet (a half-typed limit `draftChange` leaves out) is still a
     // change: it shows "fix the marked field" and warns on leaving rather than passing for saved.
     changed: dirty || (!valid && edits !== null && Object.keys(edits).length > 0),
@@ -442,6 +445,11 @@ export default function AgentProfile({
   useEffect(() => {
     flushRef.current = autosave.flush;
   });
+  // While this editor's autosave can write (the lock held, nothing parked or in conflict), it sends the
+  // changes again by itself when the connection is back, which the page's offline banner may then
+  // promise. Not before the lock is held: a first change made offline cannot take it, and nothing
+  // takes it again once the connection is back.
+  useResendsWhenBack(canvas && canEdit && writing);
   // The lock came back (a takeover, or the person saved their kept edits): autosave picks up again,
   // and "Save my changes" writes at once rather than after the pause.
   const { resume, flush } = autosave;
@@ -500,7 +508,8 @@ export default function AgentProfile({
   };
   const setValues = (update: (v: DraftValues) => DraftValues) => {
     setHeld((h) => (h.session === held.session ? { ...h, edits: nextEdits(base, h.edits, update) } : h));
-    if (canvas && !holding) void takeLock();
+    // Offline, the lock cannot be taken: the change stays here and the next one asks again.
+    if (canvas && !holding) void takeLock().catch(() => undefined);
   };
 
   const save = async () => {
