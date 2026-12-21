@@ -30,7 +30,7 @@
  * Live like Chat's run card: one `useLiveRun` read follows the run's event stream (ADR 0015), falling
  * back to polling from the same position when the stream is refused or stays down.
  */
-import { ArrowLeft, CircleSlash, Copy, ExternalLink, GitPullRequest, MessageCircle, MessageSquare, Network, RotateCcw, Workflow } from "lucide-react";
+import { ArrowLeft, CircleSlash, Copy, ExternalLink, GitPullRequest, Globe, MessageCircle, MessageSquare, Network, RotateCcw, Workflow } from "lucide-react";
 import { Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
@@ -61,7 +61,7 @@ import { DefinitionUnavailable, isUnavailable } from "../shared/DefinitionUnavai
 import { AgentTrace } from "./AgentTrace";
 import { answerOf, structuredOf } from "./answer";
 import { CancelRun } from "./CancelRun";
-import { conversationPath, isConversationRun, pendingEventsOf, useConversationOf, useOpenAction, useWaitOn, WaitAwareBadge } from "./conversationRun";
+import { asksAPerson, conversationPath, isConversationRun, pendingEventsOf, useConversationOf, useOpenAction, useWaitOn, WaitAwareBadge } from "./conversationRun";
 import { ranEmpty } from "./emptyOutput";
 import { pullRequestOf } from "./events";
 import { RunNeedsYou } from "./PendingActionInline";
@@ -346,7 +346,7 @@ function WaitingOn({ run, openAction, seen }: { run: Run; openAction: string | n
   const idle = isConversationRun(run) && run.status === "waiting" && openAction === null;
   const conversation = useConversationOf(run, idle);
   const [asked, setAsked] = useState(false);
-  if (typeof openAction === "string" && run.status === "waiting" && !asked) setAsked(true);
+  if (typeof openAction === "string" && asksAPerson(run.status, seen) && !asked) setAsked(true);
   if (asked && !idle)
     return (
       <div data-testid="run-waiting-on" data-waiting-on="person" className="grid gap-2">
@@ -432,6 +432,36 @@ function AnswerSection({ run, events, stopped, pollMs, onShowAllFiles }: { run: 
   );
 }
 
+/**
+ * The sites the run could not open (oaf-ui#222, OpenAgenticFramework#55), one plain line each beside
+ * the answer: the ones refused outright (`refused_hosts`) and the ones a person denied when asked
+ * (`denied_hosts`). Both are omitted by the service when empty. A note, not a failure: the run's status
+ * is what it is, and nothing here is coloured as an error.
+ */
+function HostsNotOpened({ run }: { run: Run }) {
+  const t = useT();
+  // Omitted when empty (the service's shape), whatever the generated type says.
+  const refused: readonly string[] = (run.refused_hosts as string[] | undefined) ?? [];
+  const denied: readonly string[] = (run.denied_hosts as string[] | undefined) ?? [];
+  if (refused.length === 0 && denied.length === 0) return null;
+  return (
+    <div className="grid gap-1 text-sm text-fg-muted" data-testid="run-hosts-not-opened">
+      {refused.length > 0 && (
+        <p className="flex items-start gap-inline-sm" data-testid="run-hosts-refused">
+          <Globe aria-hidden className="mt-0.5 size-4 shrink-0" />
+          <span className="min-w-0 break-words">{t("run_page.hosts.refused", { count: refused.length, hosts: refused.join(", ") })}</span>
+        </p>
+      )}
+      {denied.length > 0 && (
+        <p className="flex items-start gap-inline-sm" data-testid="run-hosts-denied">
+          <Globe aria-hidden className="mt-0.5 size-4 shrink-0" />
+          <span className="min-w-0 break-words">{t("run_page.hosts.denied", { count: denied.length, hosts: denied.join(", ") })}</span>
+        </p>
+      )}
+    </div>
+  );
+}
+
 export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string; pollMs?: number }) {
   const t = useT();
   // `pollMs` is the harness's seam: a browser check and a unit test should exercise this screen's own
@@ -446,7 +476,8 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
   // A waiting run's open pending action, asked of the service whenever the status changes: it is what
   // tells a conversation between messages from a run waiting on a person (OpenAgenticFramework#594).
   const actionEvents = pendingEventsOf(events);
-  const openAction = useOpenAction(runId, run?.status ?? "queued", run?.status === "waiting", actionEvents);
+  // A running run too, once it has had a card: a site card never holds its run (OpenAgenticFramework#55).
+  const openAction = useOpenAction(runId, run?.status ?? "queued", asksAPerson(run?.status ?? "queued", actionEvents), actionEvents);
   const idleConversation = run !== undefined && isConversationRun(run) && run.status === "waiting" && openAction === null;
   // "Needs you" only when a person has something to answer: a workflow waiting for its agent step reads
   // as working (oaf-ui#142, A2).
@@ -590,6 +621,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
 
       {run && <DataNotKept run={run} />}
       <AnswerSection run={run} events={events} stopped={stopped} pollMs={pollMs} onShowAllFiles={showAllFiles} />
+      {run && <HostsNotOpened run={run} />}
 
       {run && !workflow && <AgentTrace run={run} events={events} pollMs={pollMs} conversationIdle={idleConversation} />}
       {run && !workflow && details(<RawTimeline run={run} events={events} error={error !== null} reveal={reveal} />)}

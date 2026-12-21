@@ -106,6 +106,7 @@ const SIGNED_IN_PATHS = (ids: { agentId: string; runId: string; actionId: string
     // Every settings section (oaf-ui#109).
     "/settings/models",
     "/settings/runs",
+    "/settings/web-access",
     "/settings/usage",
     "/settings/alerts",
     "/settings/notifications",

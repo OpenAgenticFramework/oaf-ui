@@ -50,7 +50,7 @@ import { CauseWords, ShowInTimeline } from "./CauseWords";
 import { failureCause } from "./failureCause";
 import { addCatalogue } from "../../i18n/lazy";
 import liveRunWords from "../../i18n/lazy/liveRun.json";
-import { pendingEventsOf, useWaitOn, WaitAwareBadge, type WaitOn } from "./conversationRun";
+import { asksAPerson, pendingEventsOf, useWaitOn, WaitAwareBadge, type WaitOn } from "./conversationRun";
 import { RunNeedsYou } from "./PendingActionInline";
 
 addCatalogue(liveRunWords);
@@ -61,10 +61,12 @@ addCatalogue(liveRunWords);
  */
 export function NeedsYouInCard({ run, events }: { run: Run | undefined; events: readonly RunEvent[] }) {
   const [asked, setAsked] = useState(false);
-  if (run?.status === "waiting" && !asked) setAsked(true);
+  const seen = pendingEventsOf(events);
+  // A running run with a card too: a site card never holds its run (OpenAgenticFramework#55).
+  if (run && asksAPerson(run.status, seen) && !asked) setAsked(true);
   if (!run || !asked) return null;
   return (
-    <RunNeedsYou runId={run.id} status={run.status} seen={pendingEventsOf(events)} />
+    <RunNeedsYou runId={run.id} status={run.status} seen={seen} />
   );
 }
 

@@ -37,7 +37,7 @@ import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { useTools } from "../m06/catalogue";
-import { useActionSubject, type PendingActionWithTool } from "./approvalSubject";
+import { useSubject, type PendingActionWithTool } from "./approvalSubject";
 import { ChildRunRow } from "./ChildRunRow";
 import { LlmCallRow } from "./LlmCallRow";
 import { milestoneDuration, milestonesOf, shortDuration, type Milestone } from "./runSteps";
@@ -251,10 +251,13 @@ function StepDetail({ step, pollMs, toolName }: { step: TraceStep; pollMs: numbe
   );
 }
 
+function ActionSubject({ action }: { action: PendingActionWithTool }) {
+  return <span>{useSubject(action)}</span>;
+}
+
 function ApprovalRow({ approval }: { approval: Approval }) {
   const t = useT();
   const client = useApi();
-  const subjectOf = useActionSubject();
   const action = useQuery({
     queryKey: ["pending-actions", "one", approval.pendingActionId],
     retry: false,
@@ -274,7 +277,7 @@ function ApprovalRow({ approval }: { approval: Approval }) {
           <span className="font-medium">{t(`runs.trace.approval_${approval.status}`)}</span>
         </>
       )}
-      {action.data && <span>{subjectOf(action.data)}</span>}
+      {action.data && <ActionSubject action={action.data} />}
       <Link href={`/runs/pending/${encodeURIComponent(approval.pendingActionId)}`} className="text-accent underline-offset-4 hover:underline">
         {approval.status === "open" ? t("runs.trace.approval_open") : t("runs.trace.approval_view")}
       </Link>

@@ -15,6 +15,9 @@
  *   and **read from the draft**: the row used to be rendered off the frozen version alone, so the
  *   one copy a person could still change was the one copy never shown.
  *
+ * - Beside them, the sites a person allowed from a run with **Always for this agent** (`HostGrants`,
+ *   oaf-ui#222), on a draft and a published agent alike: a grant is the agent's, not a version's.
+ *
  * Runner labels (oaf-ui#25) have a ticket of their own and stay read-only here: a published version
  * shows what it froze.
  */
@@ -25,6 +28,7 @@ import { DetailOnDemand } from "../../ds/patterns/DetailOnDemand";
 import { DETAILS_CLASS, DETAILS_ROW_CLASS } from "../../ds/patterns/Details";
 import { useT } from "../../i18n";
 import { AllowedHosts } from "./AllowedHosts";
+import { HostGrants } from "./HostGrants";
 import { wholeCountValid } from "./draft";
 import type { ProfileTabProps } from "./profile";
 import { SettingSwitch } from "./SettingSwitch";
@@ -50,6 +54,7 @@ export function RunSettingsSection({ agent, version, values, setValues, editable
             <Row label={t("agents.profile.idle_pause")}>{frozen.limits.idle_pause_s}</Row>
             <Row label={t("agents.profile.output_schema")}>{frozen.output_schema ? t("agents.profile.output_schema_set") : none}</Row>
           </dl>
+          <HostGrants agentId={agent.id} />
           {technicalLevel === "technical" && frozen.output_schema && (
             <DetailOnDemand summary={<p className="text-sm text-fg-muted">{t("agents.profile.output_schema")}</p>} raw={frozen.output_schema} />
           )}
@@ -58,6 +63,8 @@ export function RunSettingsSection({ agent, version, values, setValues, editable
         <div className="grid gap-3">
           {/* Keyed by the edit: a host typed and never added does not wait for the next one. */}
           <AllowedHosts key={editable ? "edit" : "read"} hosts={values.allowedHosts} editable={editable} onChange={(allowedHosts) => setValues((v) => ({ ...v, allowedHosts }))} />
+          {/* The sites allowed from a run sit beside the listed ones; they are the agent's, not the draft's. */}
+          <HostGrants agentId={agent.id} />
           <SettingSwitch
             label={t("agents.profile.summary_only")}
             hint={t("agents.profile.summary_only_hint")}

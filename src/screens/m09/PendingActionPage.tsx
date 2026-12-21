@@ -39,10 +39,10 @@ import { Link } from "../../shell/router";
 import { DefinitionUnavailable, isUnavailable } from "../shared/DefinitionUnavailable";
 import { addCatalogue } from "../../i18n/lazy";
 import needsYouWords from "../../i18n/lazy/needsYou.json";
-import { useActionSubject } from "./approvalSubject";
+import { useSiteAsk, useSubject } from "./approvalSubject";
 import { connectionKindOf } from "./connectionForm";
 import { FormAnswer } from "./FormAnswer";
-import { AnsweredHere, ChangeDiff, CommentDisclosure, answeredLine, useAnswer, usePendingAction, usePersonName, type Done } from "./PendingActionInline";
+import { AnsweredHere, ChangeDiff, CommentDisclosure, SiteAnswerButtons, answeredLine, useAnswer, usePendingAction, usePersonName, type Done } from "./PendingActionInline";
 import { askedByText, useHeldRun, useWhatRan } from "./PendingActions";
 import { ANSWERED_BADGE, PENDING_KEY, PendingStatusBadge, heldRunLink, isOwnAction, type PendingAction } from "./PendingActionShared";
 import { RunStatusBadge } from "./runStatus";
@@ -96,7 +96,9 @@ export function PendingActionPage({ actionId }: { actionId: string }) {
 function Request({ action, back }: { action: PendingAction; back: ReactNode }) {
   const t = useT();
   const me = useMe();
-  const subjectOf = useActionSubject();
+  const subject = useSubject(action);
+  const site = useSiteAsk(action);
+  const isSite = action.kind === "host_access";
   const queryClient = useQueryClient();
   const run = useHeldRun(action.run_id);
   const what = useWhatRan(run.data);
@@ -117,7 +119,12 @@ function Request({ action, back }: { action: PendingAction; back: ReactNode }) {
 
   // Below 600 px the two answers sit under the title and its meta, each half the width (the mockup's
   // phone layout); from 600 px they sit at the header's end.
-  const actions = answerable && (
+  // A site card: Allow once, Always for this agent (an agent's run only) and Deny (OpenAgenticFramework#55).
+  const actions = answerable && isSite ? (
+    <div role="group" aria-label={t("runs.pending.answered")}>
+      <SiteAnswerButtons site={site} busy={busy} onAnswer={(decision, scope) => void decide(decision, comment, scope)} />
+    </div>
+  ) : answerable && (
     <div className="flex w-full gap-2 tablet:w-auto" role="group" aria-label={t("runs.pending.answered")}>
       {/* The pressed answer is busy, the other says why it waits (F-028). */}
       <Button
@@ -150,7 +157,7 @@ function Request({ action, back }: { action: PendingAction; back: ReactNode }) {
         {back}
         <div className="flex flex-wrap items-start gap-3">
           <div className="grid min-w-0 flex-[1_1_20rem] gap-1">
-            <PageHeader title={subjectOf(action)}>
+            <PageHeader title={subject}>
               <PendingStatusBadge status={action.status} />
             </PageHeader>
             <PendingMeta action={action} what={what} />
@@ -170,7 +177,7 @@ function Request({ action, back }: { action: PendingAction; back: ReactNode }) {
           <h2 id="pending-asked-title" className="text-lg font-semibold text-fg">
             {t("runs.pending.description")}
           </h2>
-          {action.description && <p className="text-sm whitespace-pre-wrap text-fg">{action.description}</p>}
+          {isSite ? <p className="text-sm text-fg">{t("runs.pending.site.why")}</p> : action.description && <p className="text-sm whitespace-pre-wrap text-fg">{action.description}</p>}
           {action.change_diff && <ChangeDiff diff={action.change_diff} level={3} />}
           {open && action.kind === "form" && !connection && <FormAnswer action={action} disabled={own} onAnswered={(next) => answered(next, "submitted")} />}
           {open && connection && (
@@ -228,9 +235,11 @@ function DeadlineLine({ action }: { action: PendingAction }) {
     <p className="flex items-start gap-2 text-sm text-fg" data-testid="pending-deadline">
       <Clock aria-hidden className="mt-0.5 size-4 shrink-0 text-fg-muted" />
       <span>
-        {t(`runs.pending.deadline_line.${action.deadline_outcome ?? "none"}`, {
-          when,
-        })}
+        {action.kind === "host_access" && action.deadline_outcome === "reject"
+          ? t("runs.pending.site.deadline_line", { when })
+          : t(`runs.pending.deadline_line.${action.deadline_outcome ?? "none"}`, {
+              when,
+            })}
       </span>
     </p>
   );
@@ -254,7 +263,7 @@ function AnsweredLine({ action, done }: { action: PendingAction; done: Done | nu
     <div className="grid gap-stack-sm" data-testid="pending-answer">
       {/* Answered here: what was said, with its own mark (the check draws in for an approval). */}
       {done ? (
-        <AnsweredHere done={done} />
+        <AnsweredHere done={done} site={action.kind === "host_access"} />
       ) : (
         <div className="flex items-start gap-2 text-sm text-fg">
           {/* Approved in the success tone (it went on); every other ending neutral. */}

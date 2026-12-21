@@ -64,7 +64,13 @@
         "downloading": "Downloading"
       },
       "loading_title": "Loading the run",
-      "loading_thing": "the run"
+      "loading_thing": "the run",
+      "hosts": {
+        "refused_one": "Could not open {count} site: {hosts}",
+        "refused_other": "Could not open {count} sites: {hosts}",
+        "denied_one": "Denied when asked, {count} site: {hosts}",
+        "denied_other": "Denied when asked, {count} sites: {hosts}"
+      }
     }
   },
   "es": {
@@ -132,7 +138,13 @@
         "downloading": "Descargando"
       },
       "loading_title": "Cargando la ejecución",
-      "loading_thing": "la ejecución"
+      "loading_thing": "la ejecución",
+      "hosts": {
+        "refused_one": "No se pudo abrir {count} sitio: {hosts}",
+        "refused_other": "No se pudieron abrir {count} sitios: {hosts}",
+        "denied_one": "Denegado al preguntar, {count} sitio: {hosts}",
+        "denied_other": "Denegados al preguntar, {count} sitios: {hosts}"
+      }
     }
   }
 }
