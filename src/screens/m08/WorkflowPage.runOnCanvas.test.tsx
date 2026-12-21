@@ -314,6 +314,8 @@ test("a run picked while Run follows its own stays picked as Run's run moves on 
   window.history.pushState(null, "", `/workflows/${workflowId}?tab=run`);
   await renderSignedIn(fake, () => <WorkflowPage workflowId={workflowId} {...FAST} />);
   const form = await screen.findByTestId("run-form", {}, SLOW);
+  // Run waits, saying why, while the published version's triggers are read.
+  await waitFor(() => expect(within(form).getByRole("button", { name: "Run" })).not.toHaveAttribute("aria-disabled"), SLOW);
   await user.click(within(form).getByRole("button", { name: "Run" }));
   await screen.findByTestId("live-run", {}, SLOW);
   // Pick the older run while Run's own keeps going.

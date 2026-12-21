@@ -22,7 +22,7 @@
  * - Each attempt carries one `Idempotency-Key` per distinct input, so a double click starts one run.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, CircleCheck, CircleDashed, FilePen, Hand, ListChecks, LoaderCircle, Minus, Pause, Pencil, Play, RotateCcw, XCircle } from "lucide-react";
+import { CheckCircle2, CircleAlert, CircleCheck, CircleDashed, FilePen, Hand, ListChecks, LoaderCircle, Minus, Pause, Pencil, Play, RotateCcw, XCircle } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -131,6 +131,16 @@ const STATE_ICON: Record<RunNodeState, typeof CheckCircle2> = {
   waiting_for_person: Hand,
 };
 
+/** Each step state's icon tone (feedback states): working in activity (turning), waiting on a person in its teal. */
+const STATE_TONE: Record<RunNodeState, string> = {
+  waiting: "text-fg-muted",
+  running: "fb-spin text-activity",
+  done: "text-success",
+  failed: "text-danger",
+  skipped: "text-fg-muted",
+  waiting_for_person: "text-needs-you",
+};
+
 /** The steps a run reached, in the order it reached them: the compact list inside its card. */
 function RunSteps({ events }: { events: readonly RunEvent[] }) {
   const t = useT();
@@ -145,7 +155,7 @@ function RunSteps({ events }: { events: readonly RunEvent[] }) {
         const Icon = STATE_ICON[state];
         return (
           <li key={row.nodeId} className="flex items-center gap-2" data-state={state}>
-            <Icon aria-hidden className={`size-4 shrink-0 ${state === "failed" ? "text-danger" : state === "done" ? "text-status-done" : "text-fg-muted"} ${state === "running" ? "motion-safe:animate-spin" : ""}`} />
+            <Icon aria-hidden className={`size-4 shrink-0 ${STATE_TONE[state]}`} />
             <span className="text-fg">{t("workflowCanvas.run.step_line", { name: row.nodeId, state: t(`workflowCanvas.run.state.${state}`) })}</span>
           </li>
         );
@@ -461,11 +471,12 @@ export function RunTab(props: RunTabProps) {
                     label={t(mode === "payload" && target === "published" ? "workflows.run_now.payload" : "workflows.test_run.input")}
                     description={target === "draft" ? t("workflows.test_run.input_hint") : undefined}
                     error={tried && parsed === null ? t("workflows.run_now.payload_invalid") : undefined}
+                    announceError
                   >
                     {(p) => <Textarea {...p} rows={4} className="font-mono" value={payload} onChange={(e) => setPayload(e.target.value)} />}
                   </Field>
                 ) : mode === "form" ? (
-                  fields.length > 0 && <SchemaForm fields={fields} values={values} problems={problems} onChange={setValues} disabled={busy} />
+                  fields.length > 0 && <SchemaForm fields={fields} values={values} problems={problems} onChange={setValues} disabled={busy} announceErrors />
                 ) : mode === "fire" ? (
                   <p className="text-sm text-fg-muted">{t("workflowCanvas.run.fire_hint")}</p>
                 ) : mode === "unavailable" && target === "published" ? (
@@ -476,7 +487,8 @@ export function RunTab(props: RunTabProps) {
               </>
             )}
             {failedReason !== undefined ? (
-              <p role="alert" className="text-sm text-danger" data-testid="test-run-sample-failed">
+              <p role="alert" className="flex items-start gap-inline-xs text-sm text-fg" data-testid="test-run-sample-failed">
+                <CircleAlert aria-hidden className="fb-pop mt-0.5 size-4 shrink-0 text-danger" />
                 {t("workflows.test_run.sample_failed", { reason: i18n.exists(`errors.${String(failedReason)}`) ? t(`errors.${String(failedReason)}`) : String(failedReason) })}
               </p>
             ) : (
@@ -502,7 +514,10 @@ export function RunTab(props: RunTabProps) {
                 type="submit"
                 size="sm"
                 className="ms-auto"
-                disabled={busy || !allowed || !node || (target === "published" && mode === "unavailable") || (viaTrigger && !triggers.isSuccess) || missing}
+                busy={busy}
+                busyLabel={t("ds.busy.starting")}
+                disabled={!allowed || !node || (target === "published" && mode === "unavailable") || missing}
+                disabledReason={viaTrigger && !triggers.isSuccess && !triggers.isError ? t("workflowCanvas.run.reading_triggers") : undefined}
                 aria-describedby={target === "published" && mode === "unavailable" ? `${id}-reason` : missing ? `${id}-missing` : undefined}
               >
                 <Play aria-hidden />
@@ -557,7 +572,8 @@ function RunCard({
                 {t("workflowCanvas.run.save_as_test")}
               </Button>
             )}
-            <Button size="sm" variant="ghost" onClick={onAgain} disabled={busy}>
+            {/* After a failure or a limit, Try again is the card's main action (approved 8). */}
+            <Button size="sm" variant={failed ? "secondary" : "ghost"} onClick={onAgain} disabledReason={busy ? t("ds.disabled.busy") : undefined}>
               {failed ? <RotateCcw aria-hidden /> : <Play aria-hidden />}
               {t(failed ? "workflowCanvas.run.try_again" : "workflowCanvas.run.run_again")}
             </Button>
@@ -583,7 +599,7 @@ export function PausedNotice({ onStart, busy, canStart }: { onStart(): void; bus
       title={t("workflowCanvas.run.paused_title")}
       actions={
         canStart && (
-          <Button size="sm" variant="secondary" onClick={onStart} disabled={busy}>
+          <Button size="sm" variant="secondary" onClick={onStart} busy={busy} busyLabel={t("ds.busy.starting")}>
             <Play aria-hidden />
             {t("workflowCanvas.run.start_triggers")}
           </Button>
