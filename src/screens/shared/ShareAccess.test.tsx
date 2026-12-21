@@ -29,14 +29,25 @@ function seed(role: FakeApi["me"]["role"] = "builder"): FakeApi {
   return fake;
 }
 
-const share = () => screen.queryByRole("button", { name: "Share" });
+/** Share sits in the page's More actions menu, so the header stays as narrow as it was. */
+async function share(): Promise<HTMLElement | null> {
+  const more = screen.queryByRole("button", { name: "More actions" });
+  if (!more) return null;
+  await userEvent.setup().click(more);
+  const item = await screen.findAllByRole("menuitem").then(
+    (items) => items.find((i) => i.textContent === "Share") ?? null,
+    () => null,
+  );
+  await userEvent.setup().keyboard("{Escape}");
+  return item;
+}
 
 test("the agent page offers Share to its creator and to an admin, not to another builder", async () => {
   const mine = seed("builder");
   const agent = mine.publishAgent({ name: "Support bot" });
   const first = await renderSignedIn(mine, () => <AgentPage agentId={agent.id} />);
   expect(await screen.findByRole("heading", { name: "Support bot" })).toBeVisible();
-  expect(share()).toBeVisible();
+  expect(await share()).not.toBeNull();
   first.unmount();
 
   const other = seed("builder");
@@ -44,7 +55,7 @@ test("the agent page offers Share to its creator and to an admin, not to another
   theirs.created_by = "usr_nina";
   const second = await renderSignedIn(other, () => <AgentPage agentId={theirs.id} />);
   expect(await screen.findByRole("heading", { name: "Their bot" })).toBeVisible();
-  expect(share()).toBeNull();
+  expect(await share()).toBeNull();
   second.unmount();
 
   const admin = seed("admin");
@@ -52,7 +63,7 @@ test("the agent page offers Share to its creator and to an admin, not to another
   hers.created_by = "usr_nina";
   await renderSignedIn(admin, () => <AgentPage agentId={hers.id} />);
   expect(await screen.findByRole("heading", { name: "Her bot" })).toBeVisible();
-  expect(share()).toBeVisible();
+  expect(await share()).not.toBeNull();
 });
 
 test("the workflow page offers Share to its creator and to an admin, not to another builder", async () => {
@@ -62,7 +73,7 @@ test("the workflow page offers Share to its creator and to an admin, not to anot
     if (createdBy) fake.workflows.rows.find((w) => w.id === wf.id)!.created_by = createdBy;
     const view = await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} />);
     expect(await screen.findByRole("heading", { level: 1, name: "Intake" }, { timeout: 5_000 })).toBeVisible();
-    const shown = share() !== null;
+    const shown = (await share()) !== null;
     view.unmount();
     return shown;
   };

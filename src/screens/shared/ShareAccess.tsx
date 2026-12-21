@@ -84,7 +84,7 @@ export function ShareButton(props: Props) {
   );
 }
 
-function ShareDialog({ kind, id, name, onClose }: Props & { onClose(): void }) {
+export function ShareDialog({ kind, id, name, onClose }: Props & { onClose(): void }) {
   const t = useT();
   const client = useApi();
   const access = useQuery({

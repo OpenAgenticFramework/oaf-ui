@@ -69,7 +69,7 @@ import { PublishWithTests } from "./TestsPanel";
 import { tabFromUrl, tabsFor, WorkflowCanvasPage, type WorkflowTab } from "./WorkflowCanvasPage";
 import { useWorkflowVersion, versionToRead, writeVersionToUrl } from "./versionView";
 import { WorkflowMenu } from "./WorkflowMenu";
-import { ShareButton } from "../shared/ShareAccess";
+import { mayShare } from "../shared/ShareAccess";
 import { workflowQuery, type Loaded } from "./workflowQuery";
 import { WorkflowRunsTab } from "./WorkflowRunsTab";
 import { WorkflowVersions } from "./WorkflowVersions";
@@ -616,10 +616,11 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
     flags.push({ id: "problem", icon: TriangleAlert, label: t("workflowCanvas.flag_problem", { count: problems.length }), description: t("workflowCanvas.flag_problem_long"), tone: "danger" });
   if (paused) flags.push({ id: "paused", icon: Pause, label: t("workflowCanvas.flag_paused"), description: t("workflowCanvas.flag_paused_long"), tone: "warning" });
 
-  const moreMenu = (
+  const menu = (
     <WorkflowMenu
       workflow={workflow}
       allows={{
+        share: mayShare(me, workflow.created_by),
         // Assistant and Export work on the draft, not on the version being read.
         assistant: canEdit && viewing === null && actions.has(ASSISTANT_CONVERSE),
         // Export needs the edit action, as the list's own Export does: a file carries what people typed.
@@ -634,12 +635,6 @@ export default function WorkflowPage({ workflowId, lockRenewMs, lockPollMs, save
       onTriggers={(on) => void switchTriggers(on)}
       onError={setMenuError}
     />
-  );
-  const menu = (
-    <>
-      <ShareButton kind="workflow" id={workflow.id} name={workflow.name} createdBy={workflow.created_by} />
-      {moreMenu}
-    </>
   );
 
   // ---- the tabs -------------------------------------------------------------------------------------------
