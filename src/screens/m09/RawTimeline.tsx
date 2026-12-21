@@ -10,12 +10,17 @@
  * its code in the catalogue. A tool call is a row with the tool's name, its state and, for `files.*`, the
  * path. What a repository supplied — a path, a code — is rendered as text and never as markup. A type
  * this build has no words for is shown as the service named it rather than dropped.
+ *
+ * A row that arrives while the page is open enters once (`fb-enter`, feedback states); the Steps list
+ * above is what says it aloud, so the record stays quiet.
  */
 import { useTranslation } from "react-i18next";
 import { isRunOver, type Run, type RunEvent } from "../../api/runs";
+import { cn } from "../../ds/cn";
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { useT } from "../../i18n";
 import { closedToolStarts, detailText, eventDetail, eventKey, quotableCode, toolRowOf } from "./events";
+import { useFreshIds } from "./trace";
 import { StepRow } from "./StepRow";
 import { revealRowOf, type StepReveal } from "./stepReveal";
 
@@ -25,6 +30,7 @@ export function RawTimeline({ run, events, error, reveal }: { run: Run | undefin
   const time = new Intl.DateTimeFormat(i18n.language, { timeStyle: "medium" });
   const closed = closedToolStarts(events);
   const target = reveal ? revealRowOf(events, reveal.step) : null;
+  const fresh = useFreshIds(events.map((e) => e.id));
   if (events.length === 0)
     // Nothing to say about events when the read itself was refused: the alert above says why, and
     // "waiting for the first events" would be a claim that something is still coming.
@@ -37,41 +43,43 @@ export function RawTimeline({ run, events, error, reveal }: { run: Run | undefin
         const tool = toolRowOf(event);
         return (
           <StepRow key={event.id} event={event} reveal={reveal} target={event.id === target}>
-            <time dateTime={event.time} className="font-mono text-xs text-fg-muted">
-              {time.format(new Date(event.time))}
-            </time>
-            <span className="text-sm text-fg">{i18n.exists(key) ? t(key) : event.type}</span>
-            {tool && (
-              <>
-                <span data-testid="tool-name" className="font-mono text-xs text-fg">
-                  {tool.toolId}
-                </span>
-                {tool.path !== null && (
-                  <span data-testid="tool-path" className="font-mono text-xs break-all text-fg-muted">
-                    {tool.path}
+            <span data-fresh={fresh.has(event.id) || undefined} className={cn("flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-stack-xs", fresh.has(event.id) && "fb-enter")}>
+              <time dateTime={event.time} className="font-mono text-xs text-fg-muted">
+                {time.format(new Date(event.time))}
+              </time>
+              <span className="text-sm text-fg">{i18n.exists(key) ? t(key) : event.type}</span>
+              {tool && (
+                <>
+                  <span data-testid="tool-name" className="font-mono text-xs text-fg">
+                    {tool.toolId}
                   </span>
-                )}
-                {/* A start row is a moment: it says "Running" only while its call is open and the run
+                  {tool.path !== null && (
+                    <span data-testid="tool-path" className="font-mono text-xs break-all text-fg-muted">
+                      {tool.path}
+                    </span>
+                  )}
+                  {/* A start row is a moment: it says "Running" only while its call is open and the run
                     is still going. Once the call ends, its own row carries the result. */}
                 {(tool.state !== "running" || (!closed.has(event.id) && run !== undefined && !isRunOver(run))) && <StatusBadge state={tool.state} />}
                 {/* A code this build knows reads through the catalogue. Any other failure reads "The
                     tool failed", with the code (filtered and capped) as a reference. */}
-                {tool.state === "failed" &&
-                  (tool.errorCode !== null && i18n.exists(`errors.${tool.errorCode}`) ? (
-                    <span className="text-sm text-fg-muted">{t(`errors.${tool.errorCode}`)}</span>
-                  ) : (
-                    <span className="flex items-baseline gap-2 text-sm text-fg-muted">
-                      {t("runs.run.tool_failed")}
-                      {tool.errorCode !== null && quotableCode(tool.errorCode) !== null && (
-                        <code data-testid="tool-error-code" className="font-mono text-xs">
-                          {quotableCode(tool.errorCode)}
-                        </code>
-                      )}
-                    </span>
-                  ))}
-              </>
-            )}
-            {detail && <span className={`text-sm text-fg-muted ${detail.kind === "text" ? "" : "wrap-break-word"}`}>{detailText(detail, t, (key) => i18n.exists(key))}</span>}
+                  {tool.state === "failed" &&
+                    (tool.errorCode !== null && i18n.exists(`errors.${tool.errorCode}`) ? (
+                      <span className="text-sm text-fg-muted">{t(`errors.${tool.errorCode}`)}</span>
+                    ) : (
+                      <span className="flex items-baseline gap-2 text-sm text-fg-muted">
+                        {t("runs.run.tool_failed")}
+                        {tool.errorCode !== null && quotableCode(tool.errorCode) !== null && (
+                          <code data-testid="tool-error-code" className="font-mono text-xs">
+                            {quotableCode(tool.errorCode)}
+                          </code>
+                        )}
+                      </span>
+                    ))}
+                </>
+              )}
+              {detail && <span className={`text-sm text-fg-muted ${detail.kind === "text" ? "" : "wrap-break-word"}`}>{detailText(detail, t, (key) => i18n.exists(key))}</span>}
+            </span>
           </StepRow>
         );
       })}

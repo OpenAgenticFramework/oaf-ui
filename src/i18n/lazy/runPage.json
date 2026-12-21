@@ -55,6 +55,11 @@
       "unread": "Run {id}",
       "files": {
         "more": "More files in Details"
+      },
+      "feedback": {
+        "steps": "the run's steps",
+        "progress": "How far the run has got",
+        "progress_done": "The run has ended"
       }
     }
   },
@@ -114,6 +119,11 @@
       "unread": "Ejecución {id}",
       "files": {
         "more": "Más archivos en Detalles"
+      },
+      "feedback": {
+        "steps": "los pasos de la ejecución",
+        "progress": "Avance de la ejecución",
+        "progress_done": "La ejecución terminó"
       }
     }
   }

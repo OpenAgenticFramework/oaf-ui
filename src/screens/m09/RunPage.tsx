@@ -8,19 +8,19 @@
  */
 import { Suspense } from "react";
 import { RUN_POLL_MS } from "../../api/poll";
+import { RouteFallback } from "../../ds/patterns/Loading";
 import { Page } from "../../ds/patterns/Page";
-import { useT } from "../../i18n";
 import { lazyRoute } from "../../lazyRoute";
 
 export { structuredOf } from "./answer";
 
 const RunView = lazyRoute(() => import("./RunView"));
 
+/** While the page's code arrives: nothing for 300 ms, then the activity bar on the page's top edge (feedback states, loading A). */
 function Loading() {
-  const t = useT();
   return (
     <Page width="content">
-      <p className="text-sm text-fg-muted">{t("shell.loading")}</p>
+      <RouteFallback />
     </Page>
   );
 }

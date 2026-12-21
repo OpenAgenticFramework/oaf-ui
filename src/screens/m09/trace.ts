@@ -10,6 +10,7 @@
  * engine's `message`) is never read. Model names reach the page only in the shape M09 admits for
  * them (`MODEL_NAME`), the same pattern `appendRunEvents` holds `run.llm_call.started` to.
  */
+import { useEffect, useRef, useState } from "react";
 import type { RunEvent } from "../../api/runs";
 
 /** M09's pattern for a model name on `run.llm_call.started` (amended 2026-11-18, oaf-kernel#176). */
@@ -260,4 +261,28 @@ export function limitOf(run: { limit_hit?: string | null; status: string }, even
   if (run.limit_hit) return run.limit_hit;
   const last = [...events].reverse().find((e) => e.type === "run.run.timed_out" || e.type === "run.limit.reached");
   return last ? str(payloadOf(last).limit) : null;
+}
+
+/**
+ * The ids that appeared after the list was first drawn with steps in it: those are the news. The steps
+ * already there when the page opened (or when the first ones arrived together) are not.
+ */
+export function useFreshIds(ids: readonly string[]): ReadonlySet<string> {
+  const known = useRef<Set<string> | null>(null);
+  const [fresh, setFresh] = useState<ReadonlySet<string>>(() => new Set());
+  const key = ids.join("\u0000");
+  useEffect(() => {
+    if (known.current === null) {
+      if (ids.length > 0) known.current = new Set(ids);
+      return;
+    }
+    const seen = known.current;
+    const added = ids.filter((id) => !seen.has(id));
+    if (added.length === 0) return;
+    for (const id of added) seen.add(id);
+    setFresh((prev) => new Set([...prev, ...added]));
+    // `key` stands for `ids`: the effect runs when the list's ids change, not on every new array.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return fresh;
 }
