@@ -149,7 +149,7 @@ export function NotesPanel({
             const scope = note.thread_id ? threadLabel(note.thread_id) : null;
             return (
               <li key={note.id} className="grid gap-1 rounded-md border border-border p-3 text-sm" data-testid="note">
-                <Markdown source={note.text} compact headingFrom={4} />
+                <Markdown source={note.text} compact />
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-muted">
                   <span>
                     {scope ? t("agents.notes.scope_thread", { thread: scope }) : t("agents.notes.scope_agent")}

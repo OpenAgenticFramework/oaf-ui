@@ -229,3 +229,11 @@ test("the screenshot's answer: bold labels, inline code and '- ' items render, n
   expect(root.textContent).not.toMatch(/\*\*|`/);
   expect(root.textContent).not.toMatch(/^- /m);
 });
+
+test("compact text keeps a single line break as a break, as a bubble or card showed it before", async () => {
+  const view = render(<Markdown source={"line one\nline two"} compact testId="md-compact" />);
+  await expect.poll(() => screen.getByTestId("md-compact").dataset.markdown).toBe("ready");
+  const root = view.getByTestId("md-compact");
+  expect(root).toHaveClass("whitespace-pre-line");
+  expect(root.querySelector("p")!.textContent).toBe("line one\nline two");
+});

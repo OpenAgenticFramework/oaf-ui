@@ -26,8 +26,11 @@ export interface MarkdownProps {
  */
 export const MARKDOWN_ROOT = "grid min-w-0 max-w-prose gap-stack-md text-sm leading-relaxed wrap-anywhere text-fg";
 
-/** The root's classes for `compact` text: no reading width of its own (the box has one), closer blocks. */
-export const MARKDOWN_ROOT_COMPACT = "grid min-w-0 gap-stack-sm text-sm leading-relaxed wrap-anywhere text-fg";
+/**
+ * The root's classes for `compact` text: no reading width of its own (the box has one), closer blocks,
+ * and a single line break kept as one (`whitespace-pre-line`), as these boxes showed the text before.
+ */
+export const MARKDOWN_ROOT_COMPACT = "grid min-w-0 gap-stack-sm text-sm leading-relaxed wrap-anywhere whitespace-pre-line text-fg";
 
 export const markdownRoot = (compact?: boolean) => (compact ? MARKDOWN_ROOT_COMPACT : MARKDOWN_ROOT);
 
