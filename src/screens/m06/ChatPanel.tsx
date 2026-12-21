@@ -53,6 +53,7 @@ import { topLevelRun, type Run, type RunEvent, type RunStatus } from "../../api/
 import { Button } from "../../ds/components/button";
 import { Segmented } from "../../ds/components/segmented";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Loading } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import liveRunWords from "../../i18n/lazy/liveRun.json";
@@ -207,7 +208,7 @@ export function ChatPanel({
   return (
     <div data-chat-target={target} data-explaining={explaining || undefined}>
       {explaining && (
-        <Suspense fallback={<p className="text-sm text-fg-muted">{t("shell.loading")}</p>}>
+        <Suspense fallback={<Loading />}>
           <ExplainChatView
             session={explainSession}
             onBack={() => {
@@ -448,7 +449,8 @@ export function RunChat({
         <p className="min-w-0 flex-1 text-sm text-fg-muted" data-testid={draft ? "draft-memory" : "chat-memory"}>
           {t(remembers ? "agent_page.chat.draft_memory_on" : "agent_page.chat.draft_memory_off")}
         </p>
-        <Button variant="secondary" size="sm" disabled={busy || turns.length === 0} onClick={restart}>
+        {/* Held while the agent answers, saying why (feedback states, 7a); with nothing said yet there is nothing to restart. */}
+        <Button variant="secondary" size="sm" disabled={!busy && turns.length === 0} disabledReason={busy ? t("ds.disabled.busy") : undefined} onClick={restart}>
           <MessageSquarePlus aria-hidden />
           {t("agents.chat.new_chat")}
         </Button>
@@ -471,7 +473,10 @@ export function RunChat({
                     pollMs={pollMs}
                     onSettled={() => settled(turn.key)}
                     onProgress={(run, events) => progress(turn.key, run, events)}
-                    steps={draft ? (run, events) => <DraftRunSteps run={run} events={events} pollMs={pollMs} /> : undefined}
+                    // A run a limit stopped offers to send the same message again (approved 7c, F-055).
+                    onTryAgain={() => send(turn.question)}
+                    // The steps under the running turn, to the draft and to a published version alike (F-006).
+                    steps={(run, events) => <DraftRunSteps run={run} events={events} pollMs={pollMs} />}
                     answerLeading={<AgentRobotAvatar agentId={agent.id} pictureFileId={agent.avatar_file_id} size={20} />}
                     actions={draft && saveTest && turn.status === "succeeded" ? <SaveRunAsTest agentId={agent.id} runId={turn.runId} ensureLock={saveTest.ensureLock} /> : undefined}
                   />
@@ -530,7 +535,7 @@ function SaveRunAsTest({ agentId, runId, ensureLock }: { agentId: string; runId:
   return (
     <div className="grid gap-2">
       <div className="flex flex-wrap items-center gap-3">
-        <Button size="sm" variant="secondary" onClick={() => void save()} disabled={busy || saved !== null}>
+        <Button size="sm" variant="secondary" onClick={() => void save()} busy={busy} busyLabel={t("ds.busy.saving")} disabled={saved !== null}>
           <Save aria-hidden />
           {t("agents.tests.save_as_test")}
         </Button>

@@ -26,8 +26,10 @@ import { useCopy, useLatestRequest, useStoreTrigger, type EntryPermissions, type
 import { SecretOnce } from "../../ds/patterns/SecretOnce";
 import { addCatalogue } from "../../i18n/lazy";
 import agentTriggersWords from "../../i18n/lazy/agentTriggers.json";
+import feedbackWords from "../../i18n/lazy/agentFeedback.json";
 
 addCatalogue(agentTriggersWords);
+addCatalogue(feedbackWords);
 
 export { SecretOnce };
 
@@ -160,7 +162,13 @@ export function WebhookCard({ trigger, permissions }: { trigger: Trigger; permis
           <Field label={t("agents.entry.test_message")} className="min-w-48 flex-1">
             {(p) => <Input {...p} value={message} onChange={(e) => setMessage(e.target.value)} />}
           </Field>
-          <Button size="sm" onClick={() => void test()} disabled={busy || !trigger.enabled || message.trim() === ""}>
+          <Button
+            size="sm"
+            onClick={() => void test()}
+            busy={busy}
+            busyLabel={t("ds.busy.testing")}
+            disabledReason={!trigger.enabled ? t("agent_feedback.webhook_off") : message.trim() === "" ? t("agent_feedback.test_message_first") : undefined}
+          >
             <Play aria-hidden />
             {t("agents.entry.test")}
           </Button>
@@ -175,7 +183,7 @@ export function WebhookCard({ trigger, permissions }: { trigger: Trigger; permis
         </p>
       )}
       {permissions.edit && (
-        <Button size="sm" variant="ghost" className="w-fit" disabled={rotating.pending} onClick={() => void rotate()}>
+        <Button size="sm" variant="ghost" className="w-fit" busy={rotating.pending} busyLabel={t("ds.busy.updating")} onClick={() => void rotate()}>
           <KeyRound aria-hidden />
           {t("agents.entry.rotate")}
         </Button>

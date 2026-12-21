@@ -10,6 +10,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "../../ds/components/button";
+import { LOADING_DELAY_MS, LoadingLabel, useElapsed } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { usePager, type Pager } from "../shared/Pager";
 
@@ -40,17 +41,38 @@ export function useRunsPager(filterKey: string): RunsPager {
 /**
  * The range on screen and the two buttons. Nothing when one page holds every run. A button that
  * cannot go anywhere stays in place, disabled, so the other does not jump.
+ *
+ * While a page is being read for longer than `LOADING_DELAY_MS` the range gives way to "Loading" with
+ * the activity spinner (feedback states, loading A); the quick refresh every few seconds says nothing.
  */
-export function RunsPagerControls({ pager, pageSize, shown, nextCursor, busy }: { pager: RunsPager; pageSize: number; shown: number; nextCursor: string | null | undefined; busy?: boolean }) {
+export function RunsPagerControls({
+  pager,
+  pageSize,
+  shown,
+  nextCursor,
+  busy,
+  paging = busy,
+}: {
+  pager: RunsPager;
+  pageSize: number;
+  shown: number;
+  nextCursor: string | null | undefined;
+  busy?: boolean;
+  /** A page the person asked for is being read (not the refresh of the page on screen): only then "Loading". */
+  paging?: boolean;
+}) {
   const t = useT();
   const id = useId();
   if (!pager.hasPrevious && !nextCursor) return null;
   const from = pager.index * pageSize + 1;
   return (
     <nav aria-label={t("runs.list_v1.pager")} className="flex flex-wrap items-center justify-between gap-inline-md" data-testid="runs-pager">
-      <p id={`${id}-range`} className="text-caption text-fg-muted">
-        {t("runs.list_v1.range", { from, to: from + Math.max(shown, 1) - 1 })}
-      </p>
+      <div className="flex flex-wrap items-center gap-inline-md">
+        <p id={`${id}-range`} className="text-caption text-fg-muted">
+          {t("runs.list_v1.range", { from, to: from + Math.max(shown, 1) - 1 })}
+        </p>
+        {paging && <SlowPage />}
+      </div>
       <div className="flex items-center gap-inline-xs">
         <Button variant="ghost" size="sm" disabled={!pager.hasPrevious || busy} onClick={pager.previous} aria-describedby={`${id}-range`}>
           <ChevronLeft aria-hidden />
@@ -63,4 +85,14 @@ export function RunsPagerControls({ pager, pageSize, shown, nextCursor, busy }: 
       </div>
     </nav>
   );
+}
+
+/** "Loading" once a page read has taken longer than a blink; mounted only while it is read. */
+function SlowPage() {
+  const slow = useElapsed(LOADING_DELAY_MS);
+  return slow ? (
+    <span data-testid="runs-pager-loading">
+      <LoadingLabel />
+    </span>
+  ) : null;
 }

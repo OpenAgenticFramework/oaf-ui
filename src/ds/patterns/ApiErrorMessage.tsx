@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-import { CircleAlert, Copy } from "lucide-react";
+import { Check, CircleAlert, Copy, WifiOff } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { ApiErrorBody } from "../../api/errors";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { Button } from "../components/button";
-import { Banner } from "./Banner";
+import { cn } from "../cn";
+import { Banner, drawIconRef } from "./Banner";
 import { useCopy } from "./copy";
 
 /**
@@ -43,10 +44,15 @@ function SecretLink({ secret }: { secret: Secret }) {
  * `inTitle`: for the banner's title, which says what went wrong in words only; the reference of an
  * unknown error is in the banner's technical layer and its report, not in the title (oaf-ui#140).
  */
-function useApiErrorText(error: ApiErrorBody, inTitle = false): { text: string; known: boolean; secret: Secret | null; requestId: string } {
+function useApiErrorText(error: ApiErrorBody, inTitle = false): { text: string; known: boolean; secret: Secret | null; requestId: string; offline: boolean } {
   const t = useT();
   const { i18n } = useTranslation();
   const { message_key: key, request_id: requestId } = error.error;
+  const offline = isNetworkError(error);
+  // The browser knows it has no network: say so plainly. Otherwise the service is what cannot be reached.
+  if (offline && typeof navigator !== "undefined" && navigator.onLine === false) {
+    return { text: t("ds.offline.title"), known: true, secret: null, requestId, offline };
+  }
   // `ui.unknown_error_key` is itself in the catalogue, but is never shown bare: it needs the id.
   const known = key !== "ui.unknown_error_key" && i18n.exists(key);
   const secret = known ? notAssigned(error) : null;
@@ -59,7 +65,12 @@ function useApiErrorText(error: ApiErrorBody, inTitle = false): { text: string; 
         : requestId
           ? t("ui.unknown_error_key", { request_id: requestId })
           : t("ui.unknown_error_no_reference");
-  return { text, known, secret, requestId };
+  return { text, known, secret, requestId, offline };
+}
+
+/** A failure to reach the service at all (no answer came back), as opposed to a refusal. */
+export function isNetworkError(error: ApiErrorBody): boolean {
+  return error.error.code === "ui.network_unreachable";
 }
 
 /**
@@ -74,16 +85,28 @@ function useApiErrorText(error: ApiErrorBody, inTitle = false): { text: string; 
  *
  * `children` add what the caller knows beyond the code, inside the same alert (the run page puts the
  * step a run failed at and its own words there, OpenAgenticFramework#652).
+ *
+ * Feedback states (error B): it arrives once (`fb-enter`) and its icon pops. A network failure is the
+ * offline variant (amber, WifiOff, "what you entered is still here"), not a red refusal: nothing was refused.
  */
 export function ApiErrorMessage({ error, children }: { error: ApiErrorBody; children?: ReactNode }) {
   const t = useT();
   const [showRef, setShowRef] = useState(false);
-  const { text, known, secret, requestId } = useApiErrorText(error);
+  const { text, known, secret, requestId, offline } = useApiErrorText(error);
+  const Icon = offline ? WifiOff : CircleAlert;
   return (
-    <div role="alert" className="flex items-start gap-2 rounded-md border border-danger bg-surface px-3 py-2 text-sm text-danger">
-      <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+    <div
+      role="alert"
+      data-tone={offline ? "offline" : "danger"}
+      className={cn(
+        "fb-enter flex items-start gap-2 rounded-md border bg-surface px-3 py-2 text-sm",
+        offline ? "border-warning text-fg" : "border-danger text-danger",
+      )}
+    >
+      <Icon aria-hidden className={cn("fb-pop mt-0.5 size-4 shrink-0", offline && "text-offline")} />
       <div className="grid min-w-0 flex-1 gap-1 wrap-anywhere">
-        <p>{text}</p>
+        <p className={offline ? "font-medium" : undefined}>{text}</p>
+        {offline && <p className="text-fg-muted">{t("ds.offline.action_body")}</p>}
         {secret && <SecretLink secret={secret} />}
         {known && requestId && (
           showRef ? (
@@ -111,6 +134,9 @@ export function ApiErrorMessage({ error, children }: { error: ApiErrorBody; chil
  *
  * Use `ApiErrorMessage` for a refusal inside a form or a dialog, where the person fixes it in place.
  * `children` add what the caller knows beyond the code, in the body (the step a run failed at).
+ *
+ * A network failure takes the offline tone (amber, WifiOff); its next step stays the usual one, since
+ * the service itself may be what is down.
  */
 export function ApiErrorBanner({
   error,
@@ -134,7 +160,7 @@ export function ApiErrorBanner({
   "data-testid"?: string;
 }) {
   const t = useT();
-  const { text, secret, requestId } = useApiErrorText(error, true);
+  const { text, secret, requestId, offline } = useApiErrorText(error, true);
   const [copied, copy] = useCopy();
   const { code } = error.error;
   const lines: [string, string][] = [[t("ds.banner.code"), code]];
@@ -143,7 +169,10 @@ export function ApiErrorBanner({
     copy([...lines, [t("ds.banner.page"), window.location.pathname], [t("ds.banner.at"), new Date().toISOString()]].map(([k, v]) => `${k}: ${v}`).join("\n"));
   return (
     <Banner
-      tone="danger"
+      tone={offline ? "offline" : "danger"}
+      // A page's error pops a CircleAlert, as the d-outcome error B mockup and the inline message do; the
+      // danger CircleX stays the mark of a failed run or step. Offline keeps its WifiOff.
+      icon={offline ? undefined : CircleAlert}
       urgent
       page={page}
       title={text}
@@ -157,7 +186,7 @@ export function ApiErrorBanner({
           )}
           {actions}
           <Button size="sm" variant="secondary" onClick={report}>
-            <Copy aria-hidden />
+            {copied ? <Check aria-hidden ref={drawIconRef} data-copied className="fb-draw text-success" /> : <Copy aria-hidden />}
             {copied ? t("ds.banner.copied") : t("ds.banner.copy_report")}
           </Button>
         </>

@@ -20,7 +20,7 @@
  * frozen field is.
  */
 import { Plus, Trash2, TriangleAlert } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "../../ds/components/button";
 import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
@@ -30,6 +30,7 @@ import { MAX_ALLOWED_HOSTS, storedHostProblem } from "./draft";
 
 export function AllowedHosts({ hosts, editable, onChange }: { hosts: string[]; editable: boolean; onChange(hosts: string[]): void }) {
   const t = useT();
+  const inputId = useId();
   const [adding, setAdding] = useState("");
   // Host names are case-insensitive, and the allowlist is matched in lower case: "API.example.com"
   // and "api.example.com" are one host, so a typed one is read as the list already holds it.
@@ -40,7 +41,10 @@ export function AllowedHosts({ hosts, editable, onChange }: { hosts: string[]; e
   const refused = typed === "" ? null : !hostValid(typed) ? "invalid" : hosts.includes(typed) ? "twice" : null;
   const stored = storedHostProblem(hosts);
 
+  // Add is never greyed out (feedback states, 7a): with nothing typed it takes the person to the box,
+  // and a refused host already says why under the box.
   const add = () => {
+    if (typed === "") document.getElementById(inputId)?.focus();
     if (refused || typed === "" || full) return;
     onChange([...hosts, typed]);
     setAdding("");
@@ -71,7 +75,8 @@ export function AllowedHosts({ hosts, editable, onChange }: { hosts: string[]; e
       )}
       {stored !== null && (
         <p role="status" className="inline-flex items-start gap-inline-sm text-sm text-fg">
-          <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" />
+          {/* A warning (the save waits for a fix), so the warning icon in the warning tone, not danger. */}
+          <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
           {t(stored.reason === "twice" ? "agents.profile.allowed_hosts_stored_twice" : "agents.profile.allowed_hosts_stored_invalid", { host: stored.host })}
         </p>
       )}
@@ -87,6 +92,7 @@ export function AllowedHosts({ hosts, editable, onChange }: { hosts: string[]; e
             }}
           >
             <Field
+              id={inputId}
               label={t("agents.profile.allowed_hosts_add")}
               error={
                 refused === "invalid"
@@ -98,7 +104,7 @@ export function AllowedHosts({ hosts, editable, onChange }: { hosts: string[]; e
             >
               {(p) => <Input {...p} value={adding} onChange={(e) => setAdding(e.target.value)} inputMode="url" autoComplete="off" spellCheck={false} />}
             </Field>
-            <Button type="submit" variant="secondary" disabled={typed === "" || refused !== null}>
+            <Button type="submit" variant="secondary">
               <Plus aria-hidden />
               {t("agents.profile.allowed_hosts_add_button")}
             </Button>

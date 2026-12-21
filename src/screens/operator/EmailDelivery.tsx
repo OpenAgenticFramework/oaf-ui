@@ -15,6 +15,7 @@
  * after its last attempt is counted for the last day with the newest failure's kind and reason, so a
  * dropped message is not silent. Those fields are read only when the service sends them.
  */
+import { CircleAlert, CircleCheck, TriangleAlert } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -27,6 +28,9 @@ import { Input } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Banner } from "../../ds/patterns/Banner";
+import { cn } from "../../ds/cn";
+import { Loading } from "../../ds/patterns/Loading";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { OperatorFrame } from "./OperatorFrame";
 import { useT } from "../../i18n";
 import words from "../../i18n/lazy/emailDelivery.json";
@@ -91,7 +95,7 @@ export default function EmailDelivery() {
     <OperatorFrame current="email">
       <p className="text-sm text-fg-muted">{t("email_delivery.intro")}</p>
       {query.isPending ? (
-        <p className="text-sm text-fg-muted">{t("shell.loading")}</p>
+        <Loading />
       ) : query.isError ? (
         <ApiErrorBanner error={asErrorBody(query.error)} onRetry={() => void query.refetch()} />
       ) : (
@@ -117,8 +121,11 @@ function Status({ view }: { view: EmailDeliveryView }) {
       {view.configured ? (
         <>
           <p className="text-sm">{t("email_delivery.on", { from: view.from_address ?? "", host: view.host ?? "", port: view.port ?? "" })}</p>
-          <p className="text-sm text-fg-muted">
-            {view.last_test_ok === true ? t("email_delivery.test_ok") : view.last_test_ok === false ? t("email_delivery.test_failed") : t("email_delivery.test_never")}
+          {/* The last test's outcome in its tone, with its icon (feedback states, F-040): never colour alone. */}
+          <p data-test-outcome={view.last_test_ok === true ? "ok" : view.last_test_ok === false ? "failed" : "never"} className={cn("inline-flex items-start gap-inline-xs text-sm", view.last_test_ok === true ? "text-success" : view.last_test_ok === false ? "text-danger" : "text-fg-muted")}>
+            {view.last_test_ok === true && <CircleCheck aria-hidden className="mt-0.5 size-icon-sm shrink-0" />}
+            {view.last_test_ok === false && <CircleAlert aria-hidden className="mt-0.5 size-icon-sm shrink-0" />}
+            <span>{view.last_test_ok === true ? t("email_delivery.test_ok") : view.last_test_ok === false ? t("email_delivery.test_failed") : t("email_delivery.test_never")}</span>
           </p>
         </>
       ) : (
@@ -231,7 +238,13 @@ function SettingsForm({ stored }: { stored: EmailDeliveryView }) {
               ))}
             </SelectContent>
           </Select>
-          {tls === "none" && <p className="text-xs text-fg-muted">{t("email_delivery.tls_none_help")}</p>}
+          {/* A real risk, so a warning (feedback states, F-067): the triangle in the warning tone beside the words. */}
+          {tls === "none" && (
+            <p data-tone="warning" className="inline-flex items-start gap-inline-xs text-xs text-fg">
+              <TriangleAlert aria-hidden className="mt-px size-icon-sm shrink-0 text-warning" />
+              <span>{t("email_delivery.tls_none_help")}</span>
+            </p>
+          )}
         </div>
         <Field label={t("email_delivery.port")} description={t("email_delivery.port_help")}>
           {(p) => (
@@ -289,10 +302,15 @@ function SettingsForm({ stored }: { stored: EmailDeliveryView }) {
           )}
         </Field>
         {error && <ApiErrorMessage error={error}>{reason && <p>{t("email_delivery.failed_because", { reason: t(reason) })}</p>}</ApiErrorMessage>}
-        <p role="status" className="text-sm text-fg-muted empty:hidden">
-          {saved ? t("email_delivery.saved") : ""}
+        <p role="status" className="inline-flex items-center gap-inline-xs text-sm text-success empty:hidden">
+          {saved && (
+            <>
+              <DrawIcon icon={CircleCheck} className="size-icon-sm shrink-0" />
+              {t("email_delivery.saved")}
+            </>
+          )}
         </p>
-        <Button type="submit" className="w-fit" disabled={busy || !ready}>
+        <Button type="submit" className="w-fit" busy={busy} busyLabel={t("ds.busy.saving")} disabled={!ready}>
           {t("email_delivery.save")}
         </Button>
       </Form>
@@ -333,7 +351,6 @@ function TestForm({ configured }: { configured: boolean }) {
   return (
     <section className="grid gap-4 rounded-lg border border-border bg-surface p-4">
       <h2 className="text-base font-semibold">{t("email_delivery.test_title")}</h2>
-      {!configured && <p className="text-sm text-fg-muted">{t("email_delivery.test_needs_settings")}</p>}
       <Form onSubmit={(e) => void send(e)}>
         <Field label={t("email_delivery.test_to")}>
           {(p) => (
@@ -365,10 +382,15 @@ function TestForm({ configured }: { configured: boolean }) {
           </Select>
         </div>
         {error && <ApiErrorMessage error={error}>{reason && <p>{t("email_delivery.failed_because", { reason: t(reason) })}</p>}</ApiErrorMessage>}
-        <p role="status" className="text-sm text-fg-muted empty:hidden">
-          {sentTo ? t("email_delivery.test_sent", { to: sentTo }) : ""}
+        <p role="status" className="inline-flex items-center gap-inline-xs text-sm text-success empty:hidden">
+          {sentTo && (
+            <>
+              <DrawIcon icon={CircleCheck} className="size-icon-sm shrink-0" />
+              {t("email_delivery.test_sent", { to: sentTo })}
+            </>
+          )}
         </p>
-        <Button type="submit" className="w-fit" disabled={busy || !configured || to.trim() === ""}>
+        <Button type="submit" className="w-fit" busy={busy} busyLabel={t("ds.busy.sending")} disabled={configured && to.trim() === ""} disabledReason={configured ? undefined : t("email_delivery.test_needs_settings")}>
           {t("email_delivery.test_send")}
         </Button>
       </Form>

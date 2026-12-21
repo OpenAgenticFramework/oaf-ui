@@ -22,34 +22,39 @@
  * one page of open ones is counted, and a fuller page reads "25+".
  */
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRight, Bot, ChevronDown, Hand, ListFilter, Search, X } from "lucide-react";
-import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Bot, ChevronDown, Hand, ListFilter, X } from "lucide-react";
+import { Suspense, useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
 import { TENANT_KEY, useApi, useMe, type CurrentTenant } from "../../api/react";
-import { isRunOver, type RunStatus, type RunSummary } from "../../api/runs";
+import { isRunOver, type RunStatus } from "../../api/runs";
 import { Button } from "../../ds/components/button";
 import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "../../ds/components/menu";
 import { Popover, PopoverContent, PopoverTrigger } from "../../ds/components/popover";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
 import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
-import { EmptyState } from "../../ds/patterns/EmptyState";
+import { cn } from "../../ds/cn";
+import { EmptyState, NoMatch as NoMatchBox, NoMatchStatus } from "../../ds/patterns/EmptyState";
+import { Loading, Skeleton } from "../../ds/patterns/Loading";
+import { useSeen } from "../../ds/patterns/useSeen";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import runsListWords from "../../i18n/lazy/runsList.json";
+import { lazyRoute } from "../../lazyRoute";
 import { helpUrl } from "../../shell/help";
 import { Link } from "../../shell/router";
-import { useWaitOn, WaitAwareBadge } from "./conversationRun";
 import { PENDING_KEY, PENDING_PAGE } from "./PendingActionShared";
 import { RunsPagerControls, useRunsPager } from "./RunsPager";
 import { ICON_OF } from "./runStatus";
-import { durationWords, runSeconds, startedWords } from "./runsListFormat";
-import { RunTitle } from "./runTitle";
-import { definitionHref, RunTypeLabel, runTypeOf } from "./runsListType";
-import { StartedBy, starterOf, useActorNames } from "./runsListWho";
 import { mayOpen, readableName, useReadable } from "./readable";
 import { usePrimeWorkflowNames, WhatRanPicker, type WhatRan } from "./WhatRanPicker";
+
+/**
+ * The rows, in a chunk of their own (`RunsListRows.tsx`): the list is part of the first load, and the
+ * rows' code (who started each run, the live duration, what changed) is only needed once there are runs
+ * to draw. While it loads, the same skeleton as the first read stands in.
+ */
+const RunRows = lazyRoute(() => import("./RunsListRows"));
 
 addCatalogue(runsListWords);
 
@@ -93,16 +98,6 @@ const ANY_TIME: TimeFilter = { window: "any", since: undefined };
 export function AgentName({ agentId }: { agentId: string }) {
   const name = readableName(useReadable(), { kind: "agent", id: agentId });
   return <span data-testid="run-agent">{name ?? agentId}</span>;
-}
-
-/**
- * A row's status. A waiting run asks the service whether it waits on a pending action, its own or one
- * of its waiting steps' (one cached read per run): with none, an assistant run reads as an idle
- * conversation (OpenAgenticFramework#594) and any other as working, waiting for a step (oaf-ui#142,
- * A2), rather than as work waiting on a person. Every other run is M09's status as it stands.
- */
-function RowStatus({ run }: { run: RunSummary }) {
-  return <WaitAwareBadge status={run.status} waitOn={useWaitOn(run)} />;
 }
 
 /**
@@ -204,7 +199,9 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
         )}
       </div>
       {runs.isError && <ApiErrorBanner error={asErrorBody(runs.error)} onRetry={() => void runs.refetch()} />}
-      {(runs.isPending || (!known && !runs.isError)) && <RunsSkeleton />}
+      {(runs.isPending || (!known && !runs.isError)) && <RunsSkeleton onRetry={() => void runs.refetch()} />}
+      {/* Said politely when filters leave nothing (the box below is what the eye reads). */}
+      <NoMatchStatus query={active > 0 && items?.length === 0 && !pageHidden ? "filters" : ""} matches={items?.length ?? 1} sentence={t("runs.list.no_match_title")} />
       {pageHidden ? (
         <p className="text-sm text-fg-muted" data-testid="runs-page-hidden">
           {t("runs.list_v1.page_none_yours")}
@@ -212,147 +209,64 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
       ) : items && items.length === 0 ? (
         <NoMatch what={filters.what} onClear={clear} />
       ) : (
-        items && <RunRows items={items} language={i18n.language} boxed={agentId === undefined} />
+        items && (
+          <Suspense fallback={<RunsSkeleton onRetry={() => void runs.refetch()} />}>
+            <RunRows items={items} language={i18n.language} boxed={agentId === undefined} />
+          </Suspense>
+        )
       )}
-      <RunsPagerControls pager={pager} pageSize={RUNS_PAGE} shown={items?.length ?? 0} nextCursor={runs.data?.next_cursor} busy={runs.isFetching} />
+      <RunsPagerControls pager={pager} pageSize={RUNS_PAGE} shown={items?.length ?? 0} nextCursor={runs.data?.next_cursor} busy={runs.isFetching} paging={runs.isFetching && runs.isPlaceholderData} />
     </section>
   );
 }
 
 /**
- * The rows. `boxed` (the runs page) draws them in one bordered box from 600 px, as the mockup's list;
- * the agent page's tab sits in a panel already. The column names are for assistive tech only: the
- * mockup draws none, and each value says what it is.
+ * The first load, shaped like the list (mockup V1 "loading"; feedback states, loading A): nothing for
+ * 300 ms, then the activity bar, "Loading runs" and neutral skeleton rows with a slow sheen (striped and
+ * still under reduced motion); after ten seconds, Try again.
  */
-function RunRows({ items, language, boxed }: { items: RunSummary[]; language: string; boxed: boolean }) {
-  const t = useT();
-  const now = new Date();
-  // Who started each run: on the row itself (`runsListWho.tsx`); names read once for the page.
-  const names = useActorNames(items.map(starterOf));
-  const readable = useReadable();
-  const table = (
-    <Table stack aria-label={t("runs.list.title")} className="[&>tbody>tr:last-child]:border-b-0">
-      <TableHeader className="text-caption">
-        <TableRow className="hover:bg-transparent">
-          <TableHead>{t("runs.list_v1.type_col")}</TableHead>
-          <TableHead>{t("runs.list.run")}</TableHead>
-          <TableHead>{t("runs.list_v1.started_by_col")}</TableHead>
-          <TableHead>{t("runs.list.started")}</TableHead>
-          <TableHead className="text-end max-desktop:!hidden">{t("runs.list_v1.duration")}</TableHead>
-          <TableHead className="text-end">{t("runs.list.status")}</TableHead>
-          <TableHead>
-            <span className="sr-only">{t("runs.list_v1.open_col")}</span>
-          </TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {items.map((run) => {
-          const seconds = runSeconds(run);
-          const type = runTypeOf(run);
-          const href = definitionHref(run);
-          const name = readableName(readable, run.definition);
-          return (
-            <TableRow key={run.id} data-run-id={run.id}>
-              {/* A column of its own; on a card the run and its status lead and the type is the first line under them. */}
-              <TableCell label={t("runs.list_v1.type_col")} className="whitespace-nowrap">
-                <RunTypeLabel type={type} />
-              </TableCell>
-              {/* From 600 px of the table's own box the title takes what the other columns leave, as the
-                  mockup's minmax(0, 1fr); a card keeps the stacked layout's own widths. */}
-              <TableCell slot="title" className="@min-[600px]:w-full">
-                <div className="grid">
-                  {/* The row's way in is a real link, so it opens from the keyboard and in a new tab. Its
-                      words are the run's title; the id is the line below, plain text to copy. */}
-                  <Link href={`/runs/${encodeURIComponent(run.id)}`} className="w-fit font-medium text-fg underline-offset-4 hover:underline">
-                    <RunTitle run={run} />
-                  </Link>
-                  <span data-testid="run-id" className="w-fit select-all font-mono text-caption text-fg-muted">
-                    {run.id}
-                  </span>
-                </div>
-              </TableCell>
-              <TableCell label={t("runs.list_v1.started_by_col")}>
-                <StartedBy starter={starterOf(run)} names={names} />
-              </TableCell>
-              {/* No label on a card: "Today 10:41 AM" says what it is (the header names it for assistive tech). On a card it shares its line with the status. */}
-              <TableCell slot="when" className="whitespace-nowrap">
-                {run.started_at ? (
-                  <time dateTime={run.started_at} className="text-fg-muted">
-                    {startedWords(run.started_at, language, t, now)}
-                  </time>
-                ) : (
-                  <span className="text-fg-muted">{t("runs.list.not_started")}</span>
-                )}
-              </TableCell>
-              <TableCell label={t("runs.list_v1.duration")} className="whitespace-nowrap text-end tabular-nums text-fg-muted max-desktop:!hidden" data-testid="run-duration">
-                {seconds === null ? (
-                  <>
-                    <span aria-hidden="true">—</span>
-                    <span className="sr-only">{t("runs.list_v1.duration_running")}</span>
-                  </>
-                ) : (
-                  durationWords(seconds, t)
-                )}
-              </TableCell>
-              <TableCell slot="status" className="whitespace-nowrap text-end">
-                <RowStatus run={run} />
-              </TableCell>
-              {/* The way back to what ran: the agent's page, the workflow's canvas. Assistant and system runs
-                  are of neither, so their cell is empty. */}
-              <TableCell slot="actions" className="whitespace-nowrap text-end">
-                {href && (
-                  <Link
-                    href={href}
-                    data-testid="run-definition-link"
-                    aria-label={name ? t(`runs.list_v1.open_${type}_named`, { name }) : undefined}
-                    title={name ? t(`runs.list_v1.open_${type}_named`, { name }) : t(`runs.list_v1.open_${type}`)}
-                    className="inline-flex items-center justify-center gap-inline-xs text-accent underline-offset-4 hover:underline @min-[600px]:max-desktop:size-control-md"
-                  >
-                    {/* A table too narrow for the word keeps the arrow, and the link its name. */}
-                    <span className="@min-[600px]:max-desktop:sr-only">{t(`runs.list_v1.open_${type}`)}</span>
-                    <ArrowUpRight aria-hidden className="size-icon-sm" />
-                  </Link>
-                )}
-              </TableCell>
-            </TableRow>
-          );
-        })}
-      </TableBody>
-    </Table>
-  );
-  return boxed ? <div className="tablet:rounded-lg tablet:border tablet:border-border tablet:bg-surface tablet:px-inset-sm">{table}</div> : table;
-}
-
-/** The first load, shaped like the list (mockup V1 "loading"). */
-function RunsSkeleton() {
+function RunsSkeleton({ onRetry }: { onRetry: () => void }) {
   const t = useT();
   const widths = ["w-1/2", "w-1/3", "w-2/3", "w-1/2"];
   return (
-    <div aria-busy="true" aria-label={t("runs.list_v1.loading")} role="status" data-testid="runs-loading">
-      <ul aria-hidden="true" className="grid">
-        {widths.map((w, i) => (
-          <li key={i} className="grid gap-2 border-b border-border py-inset-sm">
-            <span className={`block h-4 rounded-sm bg-surface-muted motion-safe:animate-pulse ${w}`} />
-            <span className="block h-3 w-1/3 rounded-sm bg-surface-muted motion-safe:animate-pulse" />
-          </li>
-        ))}
-      </ul>
-    </div>
+    <Loading
+      aria-label={t("runs.list_v1.loading")}
+      data-testid="runs-loading"
+      thing={t("runs.list_v1.loading_thing")}
+      onRetry={onRetry}
+      skeleton={
+        <ul aria-hidden="true" className="m-0 grid list-none p-0">
+          {widths.map((w, i) => (
+            <li key={i} className="grid gap-2 border-b border-border py-inset-sm">
+              <Skeleton className={cn("h-4", w)} />
+              <Skeleton className="h-3 w-1/3" />
+            </li>
+          ))}
+        </ul>
+      }
+    />
   );
 }
 
-/** Filters that leave nothing: what happened, and one way out (mockup V1 "no-match"). */
+/**
+ * Filters that leave nothing: what happened, and one way out (mockup V1 "no-match"; feedback states,
+ * empty: the DS no-match box, its mark drawn once on the teal tile). The list's `NoMatchStatus` says it.
+ */
 function NoMatch({ what, onClear }: { what: WhatRan | null; onClear(): void }) {
   const t = useT();
   return (
-    <div className="flex flex-col items-center gap-stack-sm rounded-lg border border-dashed border-border-strong bg-surface px-inset-lg py-stack-2xl text-center" data-testid="runs-no-match">
-      <Search aria-hidden className="size-icon-md text-fg-muted" />
-      <h2 className="text-title font-semibold text-fg">{t("runs.list.no_match_title")}</h2>
-      <p className="max-w-prose text-sm text-fg-muted">{what ? t("runs.list_v1.no_match_body_one", { name: what.name }) : t("runs.list.no_match_body")}</p>
-      <Button variant="secondary" onClick={onClear}>
-        {t("runs.list_v1.clear_filters")}
-      </Button>
-    </div>
+    <NoMatchBox
+      data-testid="runs-no-match"
+      icon={ListFilter}
+      title={t("runs.list.no_match_title")}
+      body={what ? t("runs.list_v1.no_match_body_one", { name: what.name }) : t("runs.list.no_match_body")}
+      action={
+        <Button variant="secondary" onClick={onClear}>
+          <X aria-hidden />
+          {t("runs.list_v1.clear_filters")}
+        </Button>
+      }
+    />
   );
 }
 
@@ -527,14 +441,37 @@ function NeedsYouLink({ className }: { className?: string }) {
   });
   const count = open.data?.items.length ?? 0;
   const more = Boolean(open.data?.next_cursor);
-  const text = count === 0 ? t("runs.pending.link") : t(more ? "runs.pending.link_count_more" : "runs.pending.link_count", { count });
   return (
     <Button asChild variant="secondary" className={className}>
       <Link href="/runs/pending" data-testid="needs-you-link" data-count={count}>
         <Hand aria-hidden />
-        {text}
+        {t("ds.needs_you")}
+        {/* A space for the name a screen reader hears: "Needs you 2 waiting for you". */}
+        {count > 0 && " "}
+        {count > 0 && <NeedsYouCount count={count} more={more} />}
       </Link>
     </Button>
+  );
+}
+
+/**
+ * How many requests wait, in the Needs you look (d-outcome waiting B): the solid pill, the one solid
+ * status, with its slow ring until it was seen (`useSeen`); a 3 px static ring under reduced motion.
+ * "2 waiting for you" for a screen reader.
+ */
+function NeedsYouCount({ count, more }: { count: number; more: boolean }) {
+  const t = useT();
+  const { ref } = useSeen<HTMLSpanElement>();
+  return (
+    <span
+      ref={ref}
+      data-testid="needs-you-count"
+      className="fb-ring-attention inline-flex min-w-5 items-center justify-center rounded-full bg-needs-you px-1.5 text-caption font-semibold text-fg-on-needs-you tabular-nums [--fb-tone:var(--oaf-color-needs-you)]"
+    >
+      {more ? t("runs.list_v1.needs_you_more", { count }) : count}
+      {" "}
+      <span className="sr-only">{t("runs.list_v1.waiting_for_you", { count })}</span>
+    </span>
   );
 }
 

@@ -42,11 +42,14 @@ import { Button } from "../../ds/components/button";
 import { Field, Form } from "../../ds/components/form";
 import { Textarea } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Banner } from "../../ds/patterns/Banner";
 import { DetailOnDemand } from "../../ds/patterns/DetailOnDemand";
+import { LockLine } from "../../ds/patterns/LockLine";
 import { StickyScroll } from "../../ds/patterns/StickyScroll";
 import { useT } from "../../i18n";
 import { useCardTitle } from "./cardTitle";
 import { AssistantStopped, useConversationEnd, useSendInNew } from "./AssistantStopped";
+import { AssistantWorking } from "./AssistantWorking";
 import type { ModelFailure } from "./modelFailure";
 import { toolLabel } from "./assistantTools";
 import {
@@ -278,19 +281,32 @@ export function AssistantChat({
   const target = built ?? null;
   const elsewhere = useSendInNew(conversation, target);
 
-  const box = (onSend: () => void, disabled: boolean, sending: boolean, extra?: ReactNode) => (
+  /**
+   * The answer box. Send is never simply greyed out (feedback states, 7a): while the message leaves it is
+   * busy ("Sending"); when it cannot be used it says why under it (`held`); with an empty box it takes
+   * the person to the box.
+   */
+  const box = (onSend: () => void, held: ReactNode, sending: boolean, extra?: ReactNode) => (
     <Form
       data-composer=""
       onSubmit={(e) => {
         e.preventDefault();
-        onSend();
+        // Send is not greyed out for an empty box (feedback states, 7a): pressed, it takes the person there.
+        if (text.trim() === "") boxRef.current?.focus();
+        else onSend();
       }}
     >
       <Field label={t("assistant.chat.message")}>{(p) => <Textarea {...p} ref={boxRef} value={text} onChange={(e) => setText(e.target.value)} maxLength={20_000} />}</Field>
       <div className="flex flex-wrap items-center gap-4">
-        <Button type="submit" className="w-fit" disabled={disabled || text.trim() === ""}>
+        <Button
+          type="submit"
+          className="w-fit"
+          busy={sending}
+          busyLabel={t("ds.busy.sending")}
+          disabledReason={sending ? undefined : held}
+        >
           <Send aria-hidden />
-          {sending ? t("assistant.chat.sending") : t("assistant.chat.send")}
+          {t("assistant.chat.send")}
         </Button>
         {extra}
       </div>
@@ -318,25 +334,24 @@ export function AssistantChat({
         </ol>
       )}
       {!closed && waitingForYou}
-      {waiting && !heldByPerson && (
-        <p role="status" className="text-sm text-fg-muted">
-          {t("assistant.chat.thinking")}
-        </p>
-      )}
-      {slow && !heldByPerson && (
-        <p role="status" className="text-sm text-fg-muted">
-          {t("assistant.chat.slow")}
-        </p>
-      )}
+      {/* One look for the assistant at work (activity tone, spinner, gerund and dots). After the fast
+          reads it still works, and an info notice says it is taking a while. */}
+      {(waiting || slow) && !heldByPerson && <AssistantWorking data-testid="assistant-working" />}
+      {slow && !heldByPerson && <Banner tone="info" data-testid="assistant-slow" title={t("builder_busy.slow_title")}>{t("builder_busy.slow_body")}</Banner>}
       {footer}
       </History>
       {pinned}
       {error && <ApiErrorMessage error={error} />}
 
       {!own ? (
-        <p className="text-sm text-fg-muted">{t("assistant.chat.read_only")}</p>
+        // Blocked (feedback states, blocked B): the lock in its tone, and the words say why.
+        <div>
+          <LockLine message={t("assistant.chat.read_only")} />
+        </div>
       ) : !mayConverse ? (
-        <p className="text-sm text-fg-muted">{t("assistant.chat.not_allowed")}</p>
+        <div>
+          <LockLine message={t("assistant.chat.not_allowed")} />
+        </div>
       ) : closed ? (
         <>
           <AssistantStopped end={end} onNew={onNew} reason={modelFailure} retryAny={builder} retry={built === undefined || lastAsked === null ? null : { conversation, text: lastAsked, target: built }} />
@@ -344,12 +359,12 @@ export function AssistantChat({
             <>
               {elsewhere.error && <ApiErrorMessage error={elsewhere.error} />}
               <p className="text-sm text-fg-muted">{t("builder_words.box_after_end")}</p>
-              {box(() => void elsewhere.send(text.trim()), elsewhere.busy, elsewhere.busy)}
+              {box(() => void elsewhere.send(text.trim()), undefined, elsewhere.busy)}
             </>
           )}
         </>
       ) : (
-        box(() => void send(), Boolean(busy || waiting || inFlight || switching), busy, besideSend)
+        box(() => void send(), switching ? t("ds.disabled.busy") : heldByPerson && (waiting || inFlight) ? t("builder_busy.answer_first") : waiting || inFlight ? t("builder_busy.send_wait") : undefined, busy, besideSend)
       )}
     </section>
   );

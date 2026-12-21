@@ -48,6 +48,9 @@ test("a longer retention saves at once; a shorter one asks first", async () => {
   await user.type(field, "90");
   await user.tab();
   await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Saved. Ended runs are kept for 90 days."));
+  // Saved in the success look, its check drawn (feedback states, saving A), not grey.
+  expect(screen.getByRole("status")).toHaveClass("text-success");
+  expect(screen.getByRole("status").querySelector("[data-draw-icon]")).not.toBeNull();
   expect(fake.retentionDays).toBe(90);
 
   await user.clear(field);

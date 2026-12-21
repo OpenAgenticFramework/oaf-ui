@@ -1,0 +1,334 @@
+/*
+ * Feedback motion (src/ds/TOKENS.md "Motion" and "Feedback classes"): the loops of an in-progress state and the
+ * one-off gestures of an outcome, as plain classes any component may use (fb-*). Values come from tokens.css only.
+ *
+ * Rules kept here:
+ * - transform and opacity only; stroke-dashoffset for an icon drawing in (fb-draw).
+ * - loops (fb-spin, fb-spin-slow, fb-sweep-ring, fb-dots, fb-bar-indeterminate, fb-sheen, fb-ring-attention) run at
+ *   duration-loop (1.2 s) or duration-loop-slow (2.4 s), only while a state is in progress (or, for Needs you, until
+ *   it is seen); no luminance change faster than one cycle a second.
+ * - one-off gestures (fb-enter, fb-settle, fb-pop, fb-draw, fb-ring-once, fb-tilt-once, fb-shake-once) last at most
+ *   duration-cue (480 ms), or duration-illustrate (640 ms) for an empty state's drawing.
+ * - the base style is the end state, so no animation leaves the final picture.
+ * - under prefers-reduced-motion every animation stops and every loop shows a static twin of a different shape
+ *   (bottom of this file): a dashed ring, still dots, static stripes, a thick static ring. Nothing relies on motion.
+ *
+ * Rings (fb-ring-once, fb-ring-static, fb-ring-attention) draw on the host's ::after in `--fb-tone` (default the
+ * host's currentColor); fb-sweep-ring and fb-sheen use their host's ::before / ::after: do not use that pseudo-element
+ * for anything else on the same element.
+ */
+
+@keyframes fb-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes fb-sweep {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+@keyframes fb-dot {
+  0%, 60%, 100% { opacity: 0.3; }
+  30% { opacity: 1; }
+}
+@keyframes fb-travel {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(340%); }
+}
+@keyframes fb-shimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+@keyframes fb-enter {
+  from { opacity: 0; transform: translateY(var(--oaf-motion-distance-sm)) scale(var(--oaf-motion-scale-from)); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fb-settle {
+  from { opacity: 0; transform: translateY(calc(var(--oaf-feedback-enter-distance) * -1)) scale(var(--oaf-motion-scale-from)); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fb-pop {
+  0% { opacity: 0; transform: scale(0.5); }
+  60% { opacity: 1; transform: scale(1.15); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes fb-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes fb-ring-once {
+  0% { opacity: 0.75; transform: scale(1); }
+  100% { opacity: 0; transform: scale(var(--fb-ring-scale, var(--oaf-attention-ring-scale-to))); }
+}
+@keyframes fb-ring-loop {
+  0% { opacity: 0.7; transform: scale(1); }
+  55%, 100% { opacity: 0; transform: scale(var(--fb-ring-scale, var(--oaf-attention-ring-scale-to))); }
+}
+@keyframes fb-tilt {
+  0%, 100% { transform: rotate(0deg); }
+  20% { transform: rotate(-12deg); }
+  45% { transform: rotate(10deg); }
+  70% { transform: rotate(-6deg); }
+}
+@keyframes fb-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+
+/* ---------- loops: in-progress states only ---------- */
+
+/* a spinner icon turning (1.2 s); fb-spin-slow (2.4 s) for the queued hourglass and a reconnecting icon */
+.fb-spin {
+  animation: fb-spin var(--oaf-motion-duration-loop) linear infinite;
+  transform-origin: center;
+}
+.fb-spin-slow {
+  animation: fb-spin var(--oaf-motion-duration-loop-slow) linear infinite;
+  transform-origin: center;
+}
+
+/* Working: a 2 px activity ring with a bright head sweeping round it every 2.4 s (a rotating conic gradient). On a
+   card or node; its children sit on the surface inside the ring. */
+.fb-sweep-ring {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: var(--oaf-activity-ring-width);
+  border: 0;
+  border-radius: var(--oaf-radius-lg);
+  background: var(--oaf-color-activity-border);
+}
+.fb-sweep-ring::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: 50%;
+  width: 300%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  background: conic-gradient(from 0deg, transparent 0 62%, var(--oaf-activity-sheen) 86%, transparent 100%);
+  animation: fb-sweep var(--oaf-motion-duration-loop-slow) linear infinite;
+  pointer-events: none;
+}
+.fb-sweep-ring > * {
+  position: relative;
+  border-radius: calc(var(--oaf-radius-lg) - var(--oaf-activity-ring-width));
+  background: var(--oaf-color-bg-surface);
+}
+
+/* animated dots after a gerund ("Thinking..."): a span with three children */
+.fb-dots {
+  display: inline-flex;
+  gap: 1px;
+  margin-inline-start: 1px;
+}
+.fb-dots > * {
+  animation: fb-dot var(--oaf-motion-duration-loop) linear infinite;
+}
+.fb-dots > :nth-child(2) {
+  animation-delay: calc(var(--oaf-motion-duration-loop) / 6);
+}
+.fb-dots > :nth-child(3) {
+  animation-delay: calc(var(--oaf-motion-duration-loop) / 3);
+}
+
+/* indeterminate loading bar: one element draws the track and the travelling segment */
+.fb-bar-indeterminate {
+  position: relative;
+  overflow: hidden;
+  height: var(--oaf-activity-bar-height);
+  border-radius: var(--oaf-radius-pill);
+  background: var(--oaf-activity-track);
+}
+/* on the edge of its region: this file is unlayered, so a Tailwind `absolute` on the same element would lose */
+.fb-bar-indeterminate[data-edge] {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 0;
+}
+.fb-bar-indeterminate::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 30%;
+  border-radius: var(--oaf-radius-pill);
+  background: var(--oaf-color-activity);
+  animation: fb-travel var(--oaf-motion-duration-loop-slow) var(--oaf-motion-ease-in-out) infinite;
+}
+
+/* a neutral sheen sweeping a skeleton block (the block's own background is the component's: bg-skeleton) */
+.fb-sheen {
+  position: relative;
+  overflow: hidden;
+}
+.fb-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, var(--oaf-activity-skeleton-sheen), transparent);
+  animation: fb-shimmer var(--oaf-motion-duration-loop-slow) var(--oaf-motion-ease-in-out) infinite;
+  pointer-events: none;
+}
+
+/* ---------- one-off gestures ---------- */
+
+/* something arrives: fade, 4 px rise, scale from 0.96 */
+.fb-enter {
+  animation: fb-enter var(--oaf-motion-duration-enter) var(--oaf-motion-ease-out) both;
+}
+/* a tile settles into place from above (empty, blocked) */
+.fb-settle {
+  animation: fb-settle var(--oaf-motion-duration-slow) var(--oaf-motion-ease-out) both;
+}
+/* an icon pops with a small overshoot (an error's alert icon, a field error's icon) */
+.fb-pop {
+  animation: fb-pop var(--oaf-motion-duration-slow) var(--oaf-motion-ease-emphasis) both;
+  transform-origin: center;
+}
+/* an icon draws in: on the <svg>, its shapes carry pathLength="1"; later strokes follow 120 ms apart.
+   fb-draw-illustrate: an empty state's drawing, 640 ms. */
+.fb-draw :is(path, line, polyline, polygon, circle, rect, ellipse) {
+  stroke-dasharray: 1;
+  animation: fb-draw var(--oaf-motion-duration-draw) var(--oaf-motion-ease-out) both;
+}
+.fb-draw.fb-draw-illustrate :is(path, line, polyline, polygon, circle, rect, ellipse) {
+  animation-duration: var(--oaf-motion-duration-illustrate);
+  animation-timing-function: var(--oaf-motion-ease-in-out);
+}
+.fb-draw :is(path, line, polyline, polygon, circle, rect, ellipse):nth-child(2) {
+  animation-delay: var(--oaf-motion-duration-fast);
+}
+.fb-draw :is(path, line, polyline, polygon, circle, rect, ellipse):nth-child(n + 3) {
+  animation-delay: calc(var(--oaf-motion-duration-fast) * 2);
+}
+/* a warning icon tilts once (timed out, warning) */
+.fb-tilt-once {
+  animation: fb-tilt var(--oaf-motion-duration-cue) var(--oaf-motion-ease-in-out) var(--oaf-motion-duration-normal) both;
+  transform-origin: 50% 80%;
+}
+/* a refusal shakes once (pressing a blocked control) */
+.fb-shake-once {
+  animation: fb-shake var(--oaf-motion-duration-cue) var(--oaf-motion-ease-in-out) both;
+}
+
+/* ---------- rings: an outcome that just arrived, and Needs you ---------- */
+
+.fb-ring-once,
+.fb-ring-static,
+.fb-ring-attention {
+  position: relative;
+}
+.fb-ring-once::after,
+.fb-ring-attention::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--oaf-attention-ring-offset) * -1);
+  border: var(--oaf-attention-ring-width) solid var(--fb-tone, currentColor);
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+}
+/* a ring on a large host (node, row, card) travels less */
+.fb-ring-large {
+  --fb-ring-scale: var(--oaf-attention-ring-scale-to-large);
+}
+/* one ring as the outcome lands (done, failed). Remove the class after 4 s: under reduced motion it is the static
+   ring below while present. */
+.fb-ring-once::after {
+  animation: fb-ring-once var(--oaf-motion-duration-cue) var(--oaf-motion-ease-out) var(--oaf-motion-duration-fast) both;
+}
+/* the static 2 px ring with a gap, in any mode (reduced motion draws it for fb-ring-once by itself) */
+.fb-ring-static {
+  box-shadow:
+    0 0 0 var(--oaf-attention-ring-offset) var(--oaf-color-bg-surface),
+    0 0 0 calc(var(--oaf-attention-ring-offset) + var(--oaf-attention-ring-width)) var(--fb-tone, currentColor);
+}
+/* Needs you: a slow ring every 2.4 s until seen ([data-seen] on the host or an ancestor), then a quiet 1 px ring
+   stays until the person answers */
+.fb-ring-attention::after {
+  animation: fb-ring-loop var(--oaf-motion-duration-loop-slow) var(--oaf-motion-ease-out) infinite;
+}
+.fb-ring-attention[data-seen]::after,
+[data-seen] .fb-ring-attention::after {
+  animation: none;
+  opacity: 0;
+}
+.fb-ring-attention[data-seen],
+[data-seen] .fb-ring-attention {
+  box-shadow:
+    0 0 0 var(--oaf-attention-ring-offset) var(--oaf-color-bg-surface),
+    0 0 0 calc(var(--oaf-attention-ring-offset) + var(--oaf-border-width)) var(--fb-tone, currentColor);
+}
+
+/* ---------- reduced motion: nothing moves, every loop has a static twin of a different shape ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .fb-spin,
+  .fb-spin-slow,
+  .fb-dots > *,
+  .fb-enter,
+  .fb-settle,
+  .fb-pop,
+  .fb-tilt-once,
+  .fb-shake-once,
+  .fb-draw :is(path, line, polyline, polygon, circle, rect, ellipse) {
+    animation: none;
+  }
+  /* the drawing is complete */
+  .fb-draw :is(path, line, polyline, polygon, circle, rect, ellipse) {
+    stroke-dashoffset: 0;
+  }
+  /* sweeping ring -> a 2 px dashed activity ring (no other state is dashed) */
+  .fb-sweep-ring {
+    padding: 0;
+    border: var(--oaf-activity-ring-width) dashed var(--oaf-color-activity);
+    background: transparent;
+  }
+  .fb-sweep-ring::before {
+    display: none;
+  }
+  /* animated dots -> still dots */
+  .fb-dots > * {
+    opacity: 1;
+  }
+  /* travelling segment -> static stripes along the whole bar */
+  .fb-bar-indeterminate::after {
+    width: 100%;
+    border-radius: 0;
+    background: repeating-linear-gradient(135deg, var(--oaf-color-activity) 0 4px, transparent 4px 8px);
+    animation: none;
+  }
+  /* sweeping sheen -> faint static stripes on the skeleton */
+  .fb-sheen::after {
+    transform: none;
+    background: repeating-linear-gradient(135deg, transparent 0 6px, var(--oaf-activity-skeleton-sheen) 6px 8px);
+    animation: none;
+  }
+  /* one ring -> a static 2 px ring while the class is present (the component removes it after 4 s) */
+  .fb-ring-once::after {
+    animation: none;
+    opacity: 0;
+  }
+  .fb-ring-once {
+    box-shadow:
+      0 0 0 var(--oaf-attention-ring-offset) var(--oaf-color-bg-surface),
+      0 0 0 calc(var(--oaf-attention-ring-offset) + var(--oaf-attention-ring-width)) var(--fb-tone, currentColor);
+  }
+  /* Needs you's slow ring -> a 3 px static ring with a gap, seen or not, until answered */
+  .fb-ring-attention::after,
+  .fb-ring-attention[data-seen]::after,
+  [data-seen] .fb-ring-attention::after {
+    animation: none;
+    opacity: 0;
+  }
+  .fb-ring-attention,
+  .fb-ring-attention[data-seen],
+  [data-seen] .fb-ring-attention {
+    box-shadow:
+      0 0 0 var(--oaf-attention-ring-offset) var(--oaf-color-bg-surface),
+      0 0 0 calc(var(--oaf-attention-ring-offset) + var(--oaf-attention-ring-width-static)) var(--fb-tone, currentColor);
+  }
+}

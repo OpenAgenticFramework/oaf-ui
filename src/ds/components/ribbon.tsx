@@ -6,7 +6,7 @@ import type { ComponentProps, Ref } from "react";
 import { cn } from "../cn";
 import "./layout.css";
 
-export type RibbonFlagTone = "neutral" | "info" | "warning" | "danger";
+export type RibbonFlagTone = "neutral" | "info" | "warning" | "danger" | "needs-you";
 
 /** What must not hide while a container is closed: an icon and a short word, with the full phrase for screen readers. */
 export interface RibbonFlag {
@@ -41,7 +41,14 @@ const FLAG_TONE: Record<RibbonFlagTone, string> = {
   info: "border-info-border bg-info-bg text-fg [&_svg]:text-info",
   warning: "border-warning-border bg-warning-bg text-fg [&_svg]:text-warning",
   danger: "border-danger-border bg-danger-bg text-fg [&_svg]:text-danger",
+  // Needs you is the one solid status (feedback states, waiting on a person B): the teal fill, its own text.
+  "needs-you": "border-transparent bg-needs-you text-fg-on-needs-you [&_svg]:text-fg-on-needs-you",
 };
+
+/** A flag with the id "needs-you" always wears the Needs you treatment, whatever tone its caller gave it. */
+function flagTone(flag: RibbonFlag): RibbonFlagTone {
+  return flag.id === "needs-you" ? "needs-you" : (flag.tone ?? "neutral");
+}
 
 /**
  * A tab attached to a screen edge that reopens its container (the right panel, the nav drawer). It sits at
@@ -76,7 +83,7 @@ export function Ribbon({ side, label, icon: Icon, flags = [], expanded, controls
       {flags.length > 0 && (
         <span className="oaf-ribbon__flags">
           {flags.map((f) => (
-            <span key={f.id} data-flag={f.id} className={cn("inline-flex items-center gap-inline-xs rounded-sm border px-inline-xs text-caption font-medium", FLAG_TONE[f.tone ?? "neutral"])}>
+            <span key={f.id} data-flag={f.id} data-tone={flagTone(f)} className={cn("inline-flex items-center gap-inline-xs rounded-sm border px-inline-xs text-caption font-medium", FLAG_TONE[flagTone(f)])}>
               <f.icon aria-hidden className="size-icon-sm shrink-0" />
               <span aria-hidden className="oaf-ribbon__flag-text">
                 {f.label}

@@ -485,7 +485,7 @@ test("in the chat, flipping the switch beside Send changes what the next turn do
 
 // ---- OpenAgenticFramework#624: while the assistant works, the page says so ------------------------
 
-test("a turn still being written shows as saving with Publish held, and the reply frees it", async ({ page }) => {
+test("a turn still being written shows the assistant at work with Publish held, and the reply frees it", async ({ page }) => {
   await visit(page, "theme=light&turn_ms=2500");
   await build(page, PLAIN);
   await reject(page, card(page));
@@ -493,7 +493,7 @@ test("a turn still being written shows as saving with Publish held, and the repl
   await chat(page).getByLabel("Message the assistant").fill("Make it more formal.");
   await chat(page).getByRole("button", { name: "Send" }).click();
   await expect(canvas(page)).toHaveAttribute("data-busy", "working");
-  await expect(panel(page).getByTestId("save-state")).toHaveText("Saving…");
+  await expect(panel(page).getByTestId("save-state")).toHaveText(/^The assistant is working/);
   await expect(panel(page).getByTestId("builder-publish")).toBeDisabled();
   // The chat stays usable meanwhile.
   await expect(chat(page).getByLabel("Message the assistant")).toBeEditable();

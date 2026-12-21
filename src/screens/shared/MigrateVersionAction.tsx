@@ -15,6 +15,7 @@
 import { ArrowUpCircle } from "lucide-react";
 import { Suspense, useState } from "react";
 import { Button } from "../../ds/components/button";
+import { RouteFallback } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/versions.json";
@@ -65,14 +66,16 @@ export function MigrateVersionAction({
         variant="secondary"
         aria-disabled={busy || undefined}
         aria-describedby={busy ? migrationNoteId(target) : undefined}
-        className={busy ? "opacity-60" : undefined}
+        // The disabled look of the DS rather than a faded copy (feedback states, 7a); the reason is the
+        // progress section above, which every row's button points at (not repeated under each row).
+        className={busy ? "cursor-not-allowed border-border bg-disabled text-fg-disabled hover:bg-disabled" : undefined}
         onClick={() => !busy && setOpen(true)}
       >
         <ArrowUpCircle aria-hidden />
         {t("versions.move_to_current")}
       </Button>
       {open && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<RouteFallback />}>
           <MigrateGenerationDialog
             version={version}
             testNames={testNames}

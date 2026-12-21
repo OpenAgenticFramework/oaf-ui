@@ -89,9 +89,12 @@ test("while_the_start_is_out_the_dialog_says_starting_and_announces_it", async (
   const dialog = await screen.findByRole("dialog", { name: "Run Slow starter" });
   await user.click(within(dialog).getByRole("button", { name: "Start the run" }));
   // At once, before the service has answered: a busy button, the starting card, and an announcement.
-  expect(await within(dialog).findByRole("button", { name: "Starting…" })).toBeDisabled();
+  // Busy (feedback states, saving A): the gerund, aria-busy and aria-disabled, focus kept on it.
+  const busy = await within(dialog).findByRole("button", { name: "Starting" });
+  expect(busy).toHaveAttribute("aria-busy", "true");
+  expect(busy).toHaveAttribute("aria-disabled", "true");
   const starting = within(dialog).getByTestId("run-starting");
-  expect(starting).toHaveTextContent("Starting…");
+  expect(starting).toHaveTextContent(/^Starting/);
   await waitFor(() => expect(within(starting).getByTestId("run-announce")).toHaveTextContent("Run started"));
   release();
   // The id came back: the dialog closes and the run itself shows beside the button.
@@ -241,4 +244,65 @@ test("an_agent_with_no_declared_input_has_no_run_button_on_its_page_and_a_chat_m
   const live = await within(turn).findByTestId("live-run");
   await waitFor(() => expect(live).toHaveAttribute("aria-busy", "false"));
   expect(within(live).getByTestId("run-answer")).toHaveTextContent(FAKE_RUN_ANSWER);
+});
+
+test("a_form_sent_with_two_problems_shows_the_summary_and_one_problem_takes_focus_to_its_field", async () => {
+  const fake = new FakeApi();
+  const both = {
+    type: "object",
+    properties: { topic: { type: "string", title: "Topic" }, count: { type: "integer", title: "How many" } },
+    required: ["topic", "count"],
+  };
+  const agent = fake.publishAgent({ name: "Feed reader", inputSchema: both });
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  const user = userEvent.setup();
+  await user.click(await runButton("Run with the input form"));
+  const dialog = await screen.findByRole("dialog", { name: "Run Feed reader" });
+
+  // Two problems: the summary (validation B) says them once and takes focus; each links to its field.
+  await user.click(within(dialog).getByRole("button", { name: "Start the run" }));
+  const summary = await within(dialog).findByTestId("error-summary");
+  await waitFor(() => expect(summary).toHaveFocus());
+  expect(within(summary).getAllByRole("link")).toHaveLength(2);
+  // The field messages are not a second alert while the summary speaks.
+  expect(within(dialog).getAllByRole("alert")).toHaveLength(1);
+
+  // One problem left: no summary, and focus goes to that field.
+  await user.type(within(dialog).getByLabelText("Topic (required)"), "Licensing");
+  await user.click(within(dialog).getByRole("button", { name: "Start the run" }));
+  await waitFor(() => expect(within(dialog).queryByTestId("error-summary")).toBeNull());
+  await waitFor(() => expect(within(dialog).getByLabelText("How many (required)")).toHaveFocus());
+  expect(fake.requestsTo("/v1/runs", "POST")).toHaveLength(0);
+});
+
+test("a_marked_field_loses_its_message_as_soon_as_it_is_fixed_so_nothing_moves_when_it_is_left", async () => {
+  // A message that went only on blur moved the checkbox under it while the pointer was on its way, and
+  // the click landed on nothing (e2e m06-run). A fix clears it as it is typed; a new problem waits for blur.
+  const fake = new FakeApi();
+  const schema = {
+    type: "object",
+    properties: { count: { type: "integer", title: "How many" }, sources: { type: "boolean", title: "Include the sources" } },
+  };
+  const agent = fake.publishAgent({ name: "Feed reader", inputSchema: schema });
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  const user = userEvent.setup();
+  await user.click(await runButton("Run with the input form"));
+  const dialog = await screen.findByRole("dialog", { name: "Run Feed reader" });
+  const count = within(dialog).getByLabelText("How many");
+  await user.type(count, "2.5");
+  await user.click(within(dialog).getByRole("button", { name: "Start the run" }));
+  expect(await within(dialog).findByText("Enter a whole number.")).toBeVisible();
+  await waitFor(() => expect(count).toHaveFocus());
+  await user.clear(count);
+  // Empty is fine for an optional number: the message goes at once, focus still in the field.
+  await waitFor(() => expect(within(dialog).queryByText("Enter a whole number.")).toBeNull());
+  expect(count).toHaveFocus();
+  // A new problem typed is not said until the field is left.
+  await user.type(count, "1.5");
+  expect(within(dialog).queryByText("Enter a whole number.")).toBeNull();
+  await user.clear(count);
+  await user.type(count, "3");
+  await user.click(within(dialog).getByLabelText("Include the sources"));
+  expect(within(dialog).getByLabelText("Include the sources")).toBeChecked();
+  expect(fake.requestsTo("/v1/runs", "POST")).toHaveLength(0);
 });

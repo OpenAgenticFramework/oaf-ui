@@ -17,9 +17,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ME_KEY, useApi, useSessionHolder, type Me } from "../../api/react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { Button } from "../../ds/components/button";
-import { Field, Form } from "../../ds/components/form";
+import { Field, Form, useFormErrors } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { ErrorSummary } from "../../ds/patterns/ErrorSummary";
 import { usePageTitle } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { Link, navigate } from "../../shell/router";
@@ -37,6 +38,10 @@ export default function RecoverAccess({ token }: { token: string }) {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  // Validation B: the mismatch is said on submit, then again as the marked field loses focus.
+  const form = useFormErrors<"confirm">(() => ({
+    confirm: confirmPassword !== password ? t("auth.sign_up.password_mismatch") : undefined,
+  }));
   const [error, setError] = useState<ApiErrorBody | null>(null);
 
   const submit = async () => {
@@ -70,10 +75,12 @@ export default function RecoverAccess({ token }: { token: string }) {
     <RecoveryFrame>
       <p className="text-sm text-fg-muted">{t("setup.recovery.body")}</p>
       {error && <ApiErrorMessage error={error} />}
+      <ErrorSummary {...form.summary} />
       <Form
         onSubmit={(e) => {
           e.preventDefault();
-          if (!busy && email && password && password === confirmPassword) void submit();
+          if (busy || !form.submit()) return;
+          if (email && password) void submit();
         }}
       >
         <Field label={t("setup.recovery.email")} description={t("setup.recovery.email_hint")}>
@@ -86,7 +93,9 @@ export default function RecoverAccess({ token }: { token: string }) {
         </Field>
         <Field
           label={t("auth.sign_up.password_confirm")}
-          error={confirmPassword && confirmPassword !== password ? t("auth.sign_up.password_mismatch") : undefined}
+          id={form.fieldId("confirm")}
+          error={form.errors.confirm}
+          announceError={form.announceFields}
         >
           {(p) => (
             <Input
@@ -95,10 +104,11 @@ export default function RecoverAccess({ token }: { token: string }) {
               autoComplete="new-password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
+              onBlur={() => form.blur("confirm")}
             />
           )}
         </Field>
-        <Button type="submit" disabled={busy || password !== confirmPassword}>
+        <Button type="submit" busy={busy} busyLabel={t("ds.busy.saving")}>
           {t("setup.recovery.submit")}
         </Button>
       </Form>

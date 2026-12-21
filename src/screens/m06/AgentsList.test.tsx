@@ -85,6 +85,25 @@ test("test_agents_list_search_is_sent_to_the_service", async () => {
   expect(screen.queryByRole("heading", { name: "No agents yet" })).toBeNull();
 });
 
+test("a_search_with_no_match_is_said_once_it_rests_and_clear_search_brings_the_list_back", async () => {
+  const fake = new FakeApi();
+  fake.draftAgent("Billing helper");
+  await renderSignedIn(fake, () => <AgentsList />);
+  const user = userEvent.setup();
+  await waitFor(() => expect(names()).toEqual(["Billing helper"]));
+  // The polite status is on the page from the start, empty, so a screen reader hears it fill.
+  expect(screen.getByTestId("no-match-status")).toBeEmptyDOMElement();
+
+  await user.type(screen.getByRole("searchbox", { name: "Search agents" }), "nothing like it");
+  expect(await screen.findByRole("heading", { name: "No agent matches" })).toBeVisible();
+  await waitFor(() => expect(screen.getByTestId("no-match-status")).toHaveTextContent('Nothing matches "nothing like it".'));
+
+  await user.click(screen.getByRole("button", { name: "Clear search" }));
+  expect(screen.getByRole("searchbox", { name: "Search agents" })).toHaveValue("");
+  await waitFor(() => expect(names()).toEqual(["Billing helper"]));
+  await waitFor(() => expect(screen.getByTestId("no-match-status")).toBeEmptyDOMElement());
+});
+
 test("test_agents_list_empty_state_offers_new_agent", async () => {
   const fake = new FakeApi();
   await renderSignedIn(fake, () => <AgentsList />);

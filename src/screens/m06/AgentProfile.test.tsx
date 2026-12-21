@@ -119,8 +119,12 @@ test("test_agent_page_busy_run_disables_ask", async () => {
 
   expect(await screen.findByTestId("chat-in-flight")).toBeVisible();
   await fillIn(user, screen.getByLabelText("Your message"), "Another");
-  expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
-  expect(screen.getByRole("button", { name: "New chat" })).toBeDisabled();
+  // Send is held and says why (aria-disabled with its reason, feedback states 7a).
+  expect(screen.getByRole("button", { name: "Send" })).toHaveAttribute("aria-disabled", "true");
+  expect(screen.getByText("Wait for the answer before sending another message.")).toBeVisible();
+  // New chat is held too, with its own reason.
+  expect(screen.getByRole("button", { name: "New chat" })).toHaveAttribute("aria-disabled", "true");
+  expect(screen.getByText("Wait until the current action finishes.")).toBeVisible();
   // The question being worked on is on screen as the person's turn, with a way to the run.
   expect(history()).toEqual(["user: Slow one"]);
   expect(screen.getByRole("link", { name: "Open the run" })).toHaveAttribute("href", `/runs/${[...fake.runs.keys()][0]}`);
@@ -399,7 +403,9 @@ test("test_agent_page_a_lost_poll_keeps_the_turn_and_checks_again", async () => 
   const observer = new MutationObserver(() => {
     const status = document.querySelector('[data-testid="chat-in-flight"] [role="status"]')?.textContent;
     const send = [...document.querySelectorAll("button")].find((b) => b.textContent === "Send");
-    if (status && seen.at(-1)?.status !== status) seen.push({ status, sendDisabled: send?.disabled ?? false });
+    // Held is `disabled` or `aria-disabled` with its reason (feedback states, 7a).
+    const held = send ? send.disabled || send.getAttribute("aria-disabled") === "true" : false;
+    if (status && seen.at(-1)?.status !== status) seen.push({ status, sendDisabled: held });
   });
   observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
   await ask(user, "Are you there?");
@@ -407,7 +413,7 @@ test("test_agent_page_a_lost_poll_keeps_the_turn_and_checks_again", async () => 
   // Only a terminal status ends the turn: the answer arrives, from the one run started.
   await waitFor(() => expect(history()).toEqual(["user: Are you there?", "assistant: Lima is the capital of Peru."]), { timeout: 5000 });
   observer.disconnect();
-  expect(seen).toContainEqual({ status: "Still checking how this turn ended…", sendDisabled: true });
+  expect(seen).toContainEqual({ status: "Still checking how this turn ended...", sendDisabled: true });
   expect(fake.requestsTo("/v1/runs", "POST")).toHaveLength(1);
   expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.queryByTestId("chat-turn-end")).toBeNull();
@@ -694,7 +700,11 @@ test("test_agent_page_warns_before_publish_when_the_draft_has_no_model", async (
   const draft = fake.draftAgent("No model yet");
   await renderSignedIn(fake, () => <AgentPage agentId={draft.id} pollMs={POLL} />);
   await renderFully(fake);
-  expect(await screen.findByTestId("agent-no-model")).toHaveTextContent("This agent has no model, so it cannot answer.");
+  const notice = await screen.findByTestId("agent-no-model");
+  expect(notice).toHaveTextContent("This agent has no model, so it cannot answer.");
+  // A warning in its own tone (F-041): amber, not the danger red of a failure.
+  expect(notice).toHaveAttribute("data-tone", "warning");
+  expect(notice).toHaveAttribute("role", "status");
 });
 
 test("test_agent_page_no_model_warning_is_absent_once_a_model_is_chosen", async () => {

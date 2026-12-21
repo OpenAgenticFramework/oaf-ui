@@ -106,3 +106,35 @@ test("a pick made while another is saving is sent next, so the last pick wins", 
   expect(fake.requestsTo("/v1/settings/web-access", "PUT").map((r) => r.body)).toEqual([{ mode: "any_public" }, { mode: "none" }]);
   await waitFor(() => expect(screen.getByRole("radio", { name: "No websites" })).toBeChecked());
 });
+
+test("saving is said in the activity tone and saved in success with its check drawn; the first read is the DS loading", async () => {
+  const fake = asRole("admin");
+  let releaseRead!: () => void;
+  const read = new Promise<void>((r) => (releaseRead = r));
+  fake.on("GET", "/v1/settings/web-access", async (req) => {
+    await read;
+    return fake.answerUnheld(req);
+  });
+  let releaseSave!: () => void;
+  const saved = new Promise<void>((r) => (releaseSave = r));
+  fake.on("PUT", "/v1/settings/web-access", async (req) => {
+    await saved;
+    return fake.answerUnheld(req);
+  });
+  await renderSignedIn(fake, () => <WebAccess />);
+  // The read under way: the DS Loading region (aria-busy), not a plain "Loading..." line.
+  await waitFor(() => expect(document.querySelector('[data-loading][aria-busy="true"]')).not.toBeNull());
+  expect(screen.queryByText("Loading…")).toBeNull();
+  releaseRead();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("radio", { name: "No websites" }));
+  const status = screen.getByRole("status");
+  await waitFor(() => expect(status).toHaveAttribute("data-state", "saving"));
+  expect(status).toHaveClass("text-activity");
+  expect(status.querySelector("[data-spinner]")).not.toBeNull();
+  expect(status.querySelector("[data-static-twin]")).not.toBeNull();
+  releaseSave();
+  await waitFor(() => expect(status).toHaveAttribute("data-state", "saved"));
+  expect(status).toHaveClass("text-success");
+  expect(status.querySelector("svg")).toHaveClass("fb-draw");
+});

@@ -4,6 +4,7 @@
 import type { ReactNode } from "react";
 import { Link } from "../../shell/router";
 import { cn } from "../cn";
+import { LOADING_DELAY_MS, LoadingBar, Skeleton, useElapsed } from "./Loading";
 import "./cardGrid.css";
 
 /**
@@ -109,18 +110,28 @@ export function CardGridEmpty({ children }: { children: ReactNode }) {
 }
 
 /**
- * The grid while its first page loads: `count` quiet blocks the size of a card, out of the accessibility
- * tree, under one `status` that says `label` ("Loading…"). Paging keeps the page on screen instead
- * (`keepPreviousData`), so this shows only before anything has arrived.
+ * The grid while its first page loads (d-activity loading A): nothing for 300 ms (`LOADING_DELAY_MS`, so a
+ * fast answer never flashes), then the 3 px activity bar on its top edge and `count` neutral skeleton cards
+ * with a slow sheen (`Skeleton`; faintly striped and still under reduced motion), out of the accessibility
+ * tree, under one busy `status` that says `label` ("Loading agents"). Paging keeps the page on screen
+ * instead (`keepPreviousData`), so this shows only before anything has arrived.
  */
-export function CardGridLoading({ label, count = 6 }: { label: string; count?: number }) {
+export function CardGridLoading({ label, count = 6, delayMs = LOADING_DELAY_MS }: { label: string; count?: number; delayMs?: number }) {
+  const shown = useElapsed(delayMs);
   return (
-    <div role="status" aria-label={label} data-testid="card-grid-loading">
-      <ul aria-hidden="true" className="oaf-card-grid">
-        {Array.from({ length: count }, (_, i) => (
-          <li key={i} className="h-24 rounded-lg border border-border bg-subtle motion-safe:animate-pulse" />
-        ))}
-      </ul>
+    <div role="status" aria-label={label} aria-busy="true" data-testid="card-grid-loading" data-shown={shown || undefined} className="relative pt-stack-xs">
+      {shown && (
+        <>
+          <LoadingBar edge />
+          <ul aria-hidden="true" className="oaf-card-grid">
+            {Array.from({ length: count }, (_, i) => (
+              <li key={i}>
+                <Skeleton className="h-24 rounded-lg border border-border" />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </div>
   );
 }

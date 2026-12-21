@@ -23,7 +23,7 @@
  * Its words load with it (`lazy/settingsRuns.json`).
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, CircleAlert, LoaderCircle } from "lucide-react";
+import { CircleAlert, CircleCheck, LoaderCircle } from "lucide-react";
 import { useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
@@ -32,6 +32,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } f
 import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { cn } from "../../ds/cn";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
+import { Loading } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/settingsRuns.json";
@@ -69,33 +72,36 @@ export default function RunSettings() {
         </h2>
         <SaveStatus save={save} days={query.data?.retention_days} />
       </div>
-      {query.isPending && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
+      {query.isPending && <Loading />}
       {query.isError && <ApiErrorBanner error={asErrorBody(query.error)} onRetry={() => void query.refetch()} />}
       {query.data && <RetentionForm current={query.data.retention_days} onSave={setSave} />}
     </section>
   );
 }
 
+/** Saving in the activity tone, saved in success with its check drawn, failed in danger (feedback states, saving A). */
+const SAVE_TONE: Record<SaveState, string> = { idle: "text-fg-muted", saving: "text-activity", saved: "text-success", failed: "text-danger" };
+
 /** The section's one status: mounted always, only its words change. */
 function SaveStatus({ save, days }: { save: SaveState; days: number | undefined }) {
   const t = useT();
   return (
-    <p role="status" data-state={save} className={save === "failed" ? "inline-flex items-center gap-inline-sm text-sm text-danger" : "inline-flex items-center gap-inline-sm text-sm text-fg-muted"}>
+    <p role="status" data-state={save} className={cn("inline-flex items-center gap-inline-sm text-sm", SAVE_TONE[save])}>
       {save === "saving" && (
         <>
-          <LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />
+          <LoaderCircle aria-hidden data-spinner="" className="size-4 fb-spin" />
           {t("settings.runs.saving")}
         </>
       )}
       {save === "saved" && days !== undefined && (
         <>
-          <Check aria-hidden className="size-4 text-success" />
+          <DrawIcon icon={CircleCheck} className="size-4" />
           {t("settings.runs.saved", { days })}
         </>
       )}
       {save === "failed" && (
         <>
-          <CircleAlert aria-hidden className="size-4" />
+          <CircleAlert aria-hidden className="size-4 fb-pop" />
           {t("settings.runs.failed")}
         </>
       )}
@@ -204,7 +210,7 @@ function RetentionForm({ current, onSave }: { current: number; onSave(state: Sav
               >
                 {t("settings.runs.keep")}
               </Button>
-              <Button variant="danger" onClick={() => void save(confirming)} disabled={busy}>
+              <Button variant="danger" onClick={() => void save(confirming)} busy={busy} busyLabel={t("ds.busy.saving")}>
                 {t("settings.runs.confirm", { days: confirming })}
               </Button>
             </DialogFooter>

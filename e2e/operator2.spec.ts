@@ -70,11 +70,11 @@ test("Server is not in the navigation of somebody who is not the operator", asyn
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Server" })).toHaveCount(0);
 });
 
-test("somebody who is not the operator who opens the maintenance address gets Home, and nothing is read", async ({ page }) => {
+test("somebody who is not the operator who opens the maintenance address gets the not-found page, and nothing is read", async ({ page }) => {
   await page.goto(`${HARNESS}?screens&upgrade_check=failed&at=${encodeURIComponent("/operator/maintenance")}`);
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
-  // What any path outside somebody's navigation gives (Buyers outside a publisher workspace): Home.
-  await expect(page.getByRole("heading", { name: "Home", level: 1 })).toBeVisible();
+  // What any path outside somebody's navigation gives: the not-found page, not a silent fall to Home.
+  await expect(page.getByRole("heading", { name: "We can't find this page", level: 1 })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Server" })).toHaveCount(0);
   await expect(page.getByRole("dialog", { name: "Confirm it's you" })).toHaveCount(0);
   await expect(page.getByText("Did not pass")).toHaveCount(0);

@@ -65,7 +65,8 @@ export const ANSWERED_BADGE: Record<Exclude<PendingStatus, "open">, { tone: Badg
  */
 export function PendingStatusBadge({ status }: { status: PendingStatus }) {
   const t = useT();
-  const label = t(`runs.pending.status.${status}`);
+  // Open is the DS's own "Needs you" (`ds.needs_you`), the solid pill with its slow ring until seen.
+  const label = status === "open" ? t("ds.needs_you") : t(`runs.pending.status.${status}`);
   if (status === "open")
     return (
       <span data-pending-status={status} className="inline-flex">

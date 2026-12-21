@@ -287,6 +287,11 @@ test("a_new_source_shows_processing_until_its_set_is_built_and_failed_if_it_fail
   await user.click(section().getByRole("button", { name: "Add" }));
   await waitFor(() => expect(section().getByTestId("knowledge-source")).toHaveTextContent(/Processing.*7 tokens/));
   expect(section().getByTestId("knowledge-source")).not.toHaveTextContent("Ready");
+  // In progress is the activity chip (feedback states, working A): a turning loader with a static twin,
+  // and the set's size is counted in the activity look.
+  const processing = within(section().getByTestId("knowledge-source")).getByText("Processing");
+  expect(processing.closest("[data-tone]") ?? processing.parentElement).toHaveAttribute("data-tone", "activity");
+  expect(section().getByText("Counting…").closest("[data-activity-line]")).toHaveClass("text-activity");
 
   fake.knowledgeBuildReads = 1;
   fake.knowledgeFailure = "ingestion_run_mismatch";

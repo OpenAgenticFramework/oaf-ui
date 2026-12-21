@@ -13,6 +13,7 @@
  * the page's canvas and keeps the panel open; the row drawn says so (`aria-pressed`).
  */
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { History } from "lucide-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
@@ -22,6 +23,8 @@ import { Badge } from "../../ds/patterns/Badge";
 import { Button } from "../../ds/components/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { EmptyState } from "../../ds/patterns/EmptyState";
+import { Loading, Skeleton } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import workflowPageWords from "../../i18n/lazy/workflowPage.json";
@@ -81,10 +84,23 @@ export function WorkflowRunsTab({
         <p className="text-sm text-fg-muted">{t("workflowPage.runs.intro")}</p>
       </div>
       {runs.isError && <ApiErrorMessage error={asErrorBody(runs.error)} />}
+      {runs.isPending && (
+        <Loading
+          data-testid="workflow-runs-loading"
+          thing={t("workflowPage.runs.loading_thing")}
+          onRetry={() => void runs.refetch()}
+          skeleton={
+            <div className="grid gap-stack-sm">
+              {[0, 1, 2].map((n) => (
+                <Skeleton key={n} className="h-10 w-full" />
+              ))}
+            </div>
+          }
+        />
+      )}
       {items && items.length === 0 && !pager.hasPrevious && (
-        <div className="grid gap-1 rounded-lg border border-dashed border-border-strong p-6 text-center" data-testid="workflow-runs-empty">
-          <h3 className="text-base font-semibold text-fg">{t("workflowPage.runs.empty_title")}</h3>
-          <p className="text-sm text-fg-muted">{t("workflowPage.runs.empty_body")}</p>
+        <div data-testid="workflow-runs-empty">
+          <EmptyState icon={History} titleKey="workflowPage.runs.empty_title" bodyKey="workflowPage.runs.empty_body" />
         </div>
       )}
       {items && items.length > 0 && (

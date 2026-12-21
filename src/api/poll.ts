@@ -109,6 +109,11 @@ export interface PolledRun {
   stopped: boolean;
   /** True while reads are failing and being tried again, so the page can say it is reconnecting. */
   retrying: boolean;
+  /**
+   * True while retrying because the last read reached nobody (no answer at all, not a refusal or a busy
+   * service): the page draws its reconnecting line in the offline look (feedback states, offline A).
+   */
+  offline: boolean;
   /** How the events arrive: the event stream, or the poll (asked for, or fallen back to). */
   transport: RunTransport;
 }
@@ -116,7 +121,7 @@ export interface PolledRun {
 export type RunTransport = "stream" | "poll";
 
 /** Shared because it is never written to: the state before the first answer, and between runs. */
-const NOTHING_YET: PolledRun = Object.freeze({ run: undefined, events: [], error: null, stopped: false, retrying: false, transport: "poll" as RunTransport });
+const NOTHING_YET: PolledRun = Object.freeze({ run: undefined, events: [], error: null, stopped: false, retrying: false, offline: false, transport: "poll" as RunTransport });
 
 /**
  * While the stream is the transport, how often the run itself is re-read anyway. The stream carries
@@ -444,7 +449,7 @@ export function usePolledRun(runId: string, opts: RunReadOptions = {}): PolledRu
           update(() => ({ error: asErrorBody(thrown instanceof Refusal ? thrown.body : thrown), stopped: true, retrying: false }));
           return;
         }
-        update(() => ({ retrying: true }));
+        update(() => ({ retrying: true, offline: thrown instanceof NetworkUnreachableError }));
         // 1, 2, 4 ... times the interval up to the cap; a service that said how long it wants is
         // never asked sooner than that.
         const backoff = Math.min(intervalMs * 2 ** (missed - 1), maxBackoff);
@@ -595,7 +600,15 @@ export function usePolledRun(runId: string, opts: RunReadOptions = {}): PolledRu
 
   // A different run starts empty rather than showing the last one's timeline for a tick.
   if (state.key !== runId) return NOTHING_YET;
-  return { run: state.run, events: state.events, error: state.error, stopped: state.stopped, retrying: state.retrying, transport: state.transport };
+  return {
+    run: state.run,
+    events: state.events,
+    error: state.error,
+    stopped: state.stopped,
+    retrying: state.retrying,
+    offline: state.retrying && state.offline,
+    transport: state.transport,
+  };
 }
 
 /**

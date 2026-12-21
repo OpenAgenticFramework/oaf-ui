@@ -27,6 +27,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { Badge } from "../../ds/patterns/Badge";
 import { CardGridEmpty } from "../../ds/patterns/CardGrid";
 import { EmptyState } from "../../ds/patterns/EmptyState";
+import { RouteFallback } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { ConnectionList, ConnectionRow, RowWhen } from "../connections/ConnectionList";
@@ -34,7 +35,7 @@ import { ConnectionsFrame, type ConnectionsSection } from "../connections/Connec
 import { SectionHead } from "../connections/SectionHead";
 import Providers from "../connections/Providers";
 import { ConnectionSetup } from "./ConnectionSetup";
-import { CONNECTION_MANAGE, ConnectionStatus, useMayManage } from "./parts";
+import { CONNECTION_MANAGE, ConnectionStatus, ResultLine, useMayManage, type ResultTone } from "./parts";
 import { connectionPage, useConnectionKinds, useConnections, type Connection } from "./data";
 import { waitsForRequests } from "./requestRules";
 import Extensions from "./Extensions";
@@ -77,7 +78,7 @@ export default function Connections({ path }: { path: string }) {
   const page = SERVICE_PAGE.exec(path);
   if (page) {
     return (
-      <Suspense fallback={null}>
+      <Suspense fallback={<RouteFallback />}>
         <ConnectionPage key={page[1]} connectionId={pageId(page[1])} />
       </Suspense>
     );
@@ -86,7 +87,7 @@ export default function Connections({ path }: { path: string }) {
   if (section === "providers" || (section === "oauth_apps" && !actions.has("oauth_app.manage"))) return <Providers />;
   return (
     <ConnectionsFrame current={section}>
-      <Suspense fallback={null}>
+      <Suspense fallback={<RouteFallback />}>
         {section === "services" && <Services />}
         {section === "mcp" && <McpServers />}
         {section === "apis" && <Apis />}
@@ -105,11 +106,13 @@ function Services() {
   const connections = useConnections();
   const mayManage = useMayManage();
   const [open, setOpen] = useState<Open | null>(null);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<{ text: string; tone: ResultTone }>({ text: "", tone: "success" });
 
   const finished = (connection: Connection) => {
     setOpen(null);
-    setNotice(t(waitsForRequests(connection) ? "connection_limits.ready" : "connections.services.ready", { name: connection.name }));
+    // Saved but usable by nothing until its requests are chosen: a warning, with what to do next.
+    const waits = waitsForRequests(connection);
+    setNotice({ text: t(waits ? "connection_limits.ready" : "connections.services.ready", { name: connection.name }), tone: waits ? "warning" : "success" });
   };
 
   const add = actions.has(CONNECTION_MANAGE) ? (
@@ -127,9 +130,7 @@ function Services() {
         intro={connections.length > 0 ? t("connections.list.services_body") : undefined}
         action={connections.length > 0 ? add : null}
       />
-      <p role="status" className="text-sm text-fg-muted empty:hidden">
-        {notice}
-      </p>
+      <ResultLine tone={notice.tone} text={notice.text} />
       {connections.length === 0 ? (
         <CardGridEmpty>
           <EmptyState titleKey="connections.services.empty_title" bodyKey="connections.services.empty_body" offerAssistant action={add} />
@@ -197,7 +198,7 @@ function Services() {
           <DialogContent>
             <DialogTitle>{t("connections.services.add")}</DialogTitle>
             <DialogDescription>{t("connections.services.add_body")}</DialogDescription>
-            <Suspense fallback={null}>
+            <Suspense fallback={<RouteFallback />}>
               <AddConnection onDone={finished} onCancel={() => setOpen(null)} />
             </Suspense>
           </DialogContent>
@@ -207,7 +208,7 @@ function Services() {
         <Dialog open onOpenChange={(o) => !o && setOpen(null)}>
           <DialogContent>
             <DialogTitle className="sr-only">{t("connections.services.reconnect", { name: open.connection.name })}</DialogTitle>
-            <Suspense fallback={null}>
+            <Suspense fallback={<RouteFallback />}>
               <ConnectionSetup kind={open.connection.kind} connection={open.connection} onDone={finished} onCancel={() => setOpen(null)} />
             </Suspense>
           </DialogContent>

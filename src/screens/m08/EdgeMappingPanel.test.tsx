@@ -212,3 +212,27 @@ test("a draft whose latest test passed shows no gate, and a service that sends n
   await screen.findByTestId("publish-with-tests");
   expect(screen.queryByTestId("publish-test-gate")).toBeNull();
 });
+
+test("a field name's problem is not said while typing; on leaving the name it is one alert with its icon, and it goes when fixed", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const ids = plantLeadRouting(fake);
+  await panel(fake, ids.leads);
+  const row = await screen.findByTestId("mapping-row");
+  const name = within(row).getByRole("textbox", { name: "Field name" });
+  await user.clear(name);
+  await user.type(name, "9 bad");
+  const words = "Use letters, digits and underscores, starting with a letter or underscore (64 at most).";
+  expect(within(row).queryByText(words)).toBeNull();
+  expect(name).not.toHaveAttribute("aria-invalid");
+  await user.tab();
+  const message = await within(row).findByText(words);
+  expect(message.closest("[data-field-error]")).toHaveAttribute("role", "alert");
+  expect(message.closest("[data-field-error]")!.querySelector("svg")).not.toBeNull();
+  expect(name).toHaveAttribute("aria-invalid", "true");
+  expect(name).toHaveAccessibleDescription(words);
+  await user.clear(name);
+  await user.type(name, "lead_email");
+  await waitFor(() => expect(within(row).queryByText(words)).toBeNull());
+  expect(name).not.toHaveAttribute("aria-invalid");
+});

@@ -80,3 +80,58 @@ test("test_disclosure_opens_at_the_technical_level_and_bare_drops_the_rule", () 
   expect(details).toHaveAttribute("open");
   expect(details).not.toHaveClass("border-t");
 });
+
+test("test_activity_list_current_step_is_the_activity_tone_and_failed_icon_is_danger", () => {
+  render(
+    wrap(
+      <ActivityList
+        aria-label="Activity"
+        items={[
+          { id: "1", state: "current", label: "Thinking" },
+          { id: "2", state: "failed", label: "Used files.list" },
+        ]}
+      />,
+    ),
+  );
+  const [current, failed] = within(screen.getByRole("list", { name: "Activity" })).getAllByRole("listitem");
+  expect(current).toHaveClass("text-activity");
+  expect(current).not.toHaveClass("text-accent");
+  const spinner = current.querySelector("[data-spinner]")!;
+  expect(spinner).toHaveClass("text-activity", "fb-spin");
+  expect(spinner).not.toHaveClass("text-accent");
+  // Under reduced motion a still dashed circle, not a still spinner.
+  expect(current.querySelector("[data-static-twin]")).toHaveClass("text-activity", "motion-reduce:inline");
+  expect(failed.querySelector("svg")).toHaveClass("text-danger");
+});
+
+test("needs you: the hand in the Needs you tone, said in words, and the step the run stands at", () => {
+  render(
+    wrap(
+      <ActivityList
+        aria-label="Activity"
+        items={[
+          { id: "1", state: "done", label: "Thinking" },
+          { id: "2", state: "needs_you", label: "Approve the refund" },
+        ]}
+      />,
+    ),
+  );
+  const [, waiting] = within(screen.getByRole("list", { name: "Activity" })).getAllByRole("listitem");
+  expect(waiting).toHaveAttribute("data-state", "needs_you");
+  expect(waiting).toHaveAttribute("aria-current", "step");
+  expect(waiting).toHaveClass("text-needs-you");
+  expect(waiting).toHaveTextContent("Needs you: Approve the refund");
+  expect(waiting.querySelector("svg")).toHaveClass("text-needs-you");
+});
+
+test("timed out: a stopped timer in the warning tone, its own word, not the failure's red X (approved 7c)", () => {
+  render(wrap(<ActivityList aria-label="Activity" items={[{ id: "1", state: "timed_out", label: "Thinking" }]} />));
+  const [stopped] = within(screen.getByRole("list", { name: "Activity" })).getAllByRole("listitem");
+  expect(stopped).toHaveAttribute("data-state", "timed_out");
+  expect(stopped).not.toHaveAttribute("aria-current");
+  expect(stopped).toHaveClass("text-warning");
+  expect(stopped).toHaveTextContent("Timed out: Thinking");
+  const icon = stopped.querySelector("svg")!;
+  expect(icon).toHaveClass("text-warning");
+  expect(icon).toHaveClass("lucide-timer-off");
+});

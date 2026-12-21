@@ -318,3 +318,21 @@ test("a run's state wins over unused in the outline", () => {
   const { container } = renderIn(<CanvasOutline graph={graph} kinds={CATALOGUE_V1} mode="run" label="Flow" states={{ [first.id]: "running" }} unused={new Set([first.id])} />);
   expect(container.querySelector(`li[data-node="${first.id}"]`)).not.toHaveAttribute("data-status");
 });
+
+test("a refused edit and the problems say so with an error icon, not red text alone", async () => {
+  const user = userEvent.setup();
+  const problems: GraphProblem[] = [{ code: "workflow.graph_invalid", reason: "no_entry_trigger", message_key: "graph.no_entry_trigger" }];
+  renderIn(<Host initial={{ nodes: [], edges: [] }} problems={problems} />);
+  const problem = screen.getByText("The workflow needs a trigger to start it.").closest("li")!;
+  expect(problem.querySelector("svg")).toHaveClass("lucide-circle-alert");
+  for (let i = 0; i < 2; i++) {
+    await user.selectOptions(screen.getByLabelText("Kind"), "Manual start");
+    await user.click(screen.getByLabelText("Kind"));
+    await user.keyboard("{Tab}start{Enter}");
+  }
+  const alert = screen.getByRole("alert");
+  expect(alert).toHaveClass("text-danger");
+  expect(alert.querySelector("svg")).toHaveClass("lucide-circle-alert");
+  expect(alert.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+  expect(alert.textContent).not.toBe("");
+});

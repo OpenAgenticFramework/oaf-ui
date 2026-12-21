@@ -27,7 +27,7 @@
  * thing), beside the failing boxes it explains. Maintenance says where it is and links there.
  */
 import { useQuery } from "@tanstack/react-query";
-import { CheckCircle2, XCircle } from "lucide-react";
+import { CheckCircle2, Lock, XCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { i18n as I18n } from "i18next";
 import { asErrorBody, isApiErrorBody } from "../../api/errors";
@@ -35,6 +35,7 @@ import { useApi } from "../../api/react";
 import type { components } from "../../api/schema";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
+import { Loading } from "../../ds/patterns/Loading";
 import { OperatorFrame } from "./OperatorFrame";
 import { useT, type Translate } from "../../i18n";
 import { Link } from "../../shell/router";
@@ -117,7 +118,7 @@ export function UpgradeCheck() {
   const t = useT();
   const query = useLastUpgradeCheck();
 
-  if (query.isPending) return <p className="text-sm text-fg-muted">{t("shell.loading")}</p>;
+  if (query.isPending) return <Loading />;
   if (query.isError) return <ApiErrorMessage error={asErrorBody(query.error)} />;
 
   const check = query.data;
@@ -214,7 +215,11 @@ function Commands({ check }: { check: LastUpgradeCheck }) {
       ) : (
         <div className="grid gap-stack-sm">
           <h3 className="text-sm font-semibold">{t("operator.upgrade_check.check_label")}</h3>
-          <p className="text-sm text-fg-muted">{t("operator.upgrade_check.upgrade_blocked")}</p>
+          {/* Blocked until a check passes (feedback states, F-091): the closed lock in the blocked tone, then the words. */}
+          <p data-blocked-reason="" className="inline-flex items-start gap-inline-xs text-sm text-fg">
+            <Lock aria-hidden className="mt-0.5 size-icon-sm shrink-0 text-blocked" />
+            <span>{t("operator.upgrade_check.upgrade_blocked")}</span>
+          </p>
           <Command text={t("operator.upgrade_check.cmd_check", { version })} />
         </div>
       )}

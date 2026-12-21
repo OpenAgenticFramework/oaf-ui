@@ -76,7 +76,10 @@ test("test_every_component_keyboard_walk", async ({ page }) => {
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("menuitem", { name: "Rename" })).toBeFocused();
   await page.keyboard.press("ArrowDown");
-  await expect(page.getByRole("menuitem", { name: "Rename" })).toBeFocused(); // Archive is disabled: skipped
+  // Archive is disabled: skipped. Delete says why it is blocked, so it stays in the walk (MenuItem disabledReason).
+  await expect(page.getByRole("menuitem", { name: "Delete" })).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(page.getByRole("menuitem", { name: "Rename" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("menu-choice")).toHaveText("Menu: rename");
   await expect(menuButton).toBeFocused();

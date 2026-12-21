@@ -14,8 +14,12 @@
  *
  * The link is offered with `provider.manage`, which changing the model defaults needs. Anybody else
  * sees the model and no link.
+ *
+ * It is information, so it says so in the info tone (F-074): the info icon before the words, which stay
+ * in the muted text colour.
  */
 import { useQuery } from "@tanstack/react-query";
+import { Info } from "lucide-react";
 import { useApi, useMyActions } from "../../api/react";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
@@ -49,7 +53,10 @@ export function BuilderModelLine({ centered = false }: { centered?: boolean }) {
   return (
     <div className={centered ? "grid justify-items-center gap-2 text-center" : "grid gap-2"}>
       <p className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-fg-muted${centered ? " justify-center" : ""}`}>
-        <span>{t("assistant.model_line.builds_with", { model: model.model_name, provider })}</span>
+        <span className="inline-flex items-center gap-inline-xs" data-tone="info">
+          <Info aria-hidden className="size-icon-sm shrink-0 text-info" />
+          <span>{t("assistant.model_line.builds_with", { model: model.model_name, provider })}</span>
+        </span>
         {mayManage && (
           <Link href={MODEL_SETTINGS_PATH} className="text-accent underline-offset-4 hover:underline">
             {t("assistant.model_line.change")}

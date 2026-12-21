@@ -27,28 +27,53 @@ import {
 } from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "../../ds/components/button";
+import { Banner } from "../../ds/patterns/Banner";
 import { copyText } from "../../ds/patterns/copy";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
+import { ThinkingDots } from "../../ds/patterns/ThinkingDots";
+import { useSeen } from "../../ds/patterns/useSeen";
 import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
+import { ActivitySpinner } from "./ActivityLine";
 import type { Agent } from "./agents";
 import type { SaveStatus } from "./autosave";
 import { draftChange, type DraftChange, type DraftValues } from "./draft";
 
+/**
+ * Each state's look (feedback states, saving A): Saving in the activity tone with a turning spinner and
+ * moving dots; Saved in the success tone, its check drawn in as it arrives; Offline in the offline look
+ * (amber, a cloud crossed out); a change to confirm in the solid Needs you look; the rest in their
+ * warning or danger tone. Icon and words always, never colour alone.
+ */
 const LOOK: Record<
   SaveStatus["kind"],
   { icon: LucideIcon; tone: string; spin?: boolean }
 > = {
   idle: { icon: Check, tone: "text-fg-muted" },
-  pending: { icon: LoaderCircle, tone: "text-fg-muted", spin: true },
-  saving: { icon: LoaderCircle, tone: "text-fg-muted", spin: true },
-  saved: { icon: Check, tone: "text-fg-muted" },
-  offline: { icon: CloudOff, tone: "text-warning" },
+  pending: { icon: LoaderCircle, tone: "text-activity", spin: true },
+  saving: { icon: LoaderCircle, tone: "text-activity", spin: true },
+  saved: { icon: Check, tone: "text-success" },
+  offline: { icon: CloudOff, tone: "text-offline" },
   conflict: { icon: TriangleAlert, tone: "text-warning" },
   lock_lost: { icon: Lock, tone: "text-danger" },
   invalid: { icon: AlertCircle, tone: "text-warning" },
-  needs_confirmation: { icon: Hand, tone: "text-warning" },
+  needs_confirmation: {
+    icon: Hand,
+    tone: "fb-ring-attention rounded-pill bg-needs-you px-2 text-fg-on-needs-you [--fb-tone:var(--oaf-color-needs-you)]",
+  },
   error: { icon: AlertCircle, tone: "text-danger" },
 };
+
+/** True for a while after `kind` became `to` while shown (not when it mounted so): the moment to draw a mark. */
+function useArrivedAt(kind: string, to: string): boolean {
+  const [last, setLast] = useState(kind);
+  const [arrived, setArrived] = useState(false);
+  if (last !== kind) {
+    setLast(kind);
+    setArrived(kind === to);
+  }
+  return arrived;
+}
 
 export function SaveIndicator({
   status,
@@ -62,10 +87,11 @@ export function SaveIndicator({
   const t = useT();
   const look = LOOK[status.kind];
   const Icon = look.icon;
+  const saving = status.kind === "pending" || status.kind === "saving";
   const words: Record<SaveStatus["kind"], string> = {
     idle,
-    pending: t("agent_page.save_state_saving"),
-    saving: t("agent_page.save_state_saving"),
+    pending: t("ds.busy.saving"),
+    saving: t("ds.busy.saving"),
     saved: t("agent_page.save_state_saved"),
     offline: t("agent_page.save_state_offline"),
     conflict: t("agent_page.save_state_conflict"),
@@ -76,25 +102,33 @@ export function SaveIndicator({
     needs_confirmation: t("agent_page.save_state_confirm"),
     error: t("agent_page.save_state_error"),
   };
+  // The check draws in when the save lands, not when the page opens on a saved draft.
+  const justSaved = useArrivedAt(status.kind, "saved");
+  // Needs you's slow ring stops once the person has seen it.
+  const { ref } = useSeen<HTMLSpanElement>({ enabled: status.kind === "needs_confirmation" });
   // `idle` without a change this visit: the draft's own state (Draft, Unpublished changes), no icon.
   const plain = status.kind === "idle";
+  const iconClass = "size-4 shrink-0";
   return (
     <span
+      ref={status.kind === "needs_confirmation" ? ref : undefined}
       role="status"
       data-testid="save-state"
       data-state={status.kind}
-      className={cn("inline-flex items-center gap-inline-sm text-sm", look.tone)}
+      className={cn("inline-flex items-center gap-inline-sm text-sm", look.tone, (status.kind === "saved" || status.kind === "offline") && "fb-enter")}
     >
-      {!plain && (
-        <Icon
-          aria-hidden
-          className={cn(
-            "size-4 shrink-0",
-            look.spin && "motion-safe:animate-spin",
-          )}
-        />
-      )}
-      {words[status.kind]}
+      {!plain &&
+        (look.spin ? (
+          <ActivitySpinner className={iconClass} />
+        ) : status.kind === "saved" && justSaved ? (
+          <DrawIcon icon={Icon} className={iconClass} />
+        ) : (
+          <Icon aria-hidden className={iconClass} />
+        ))}
+      <span>
+        {words[status.kind]}
+        {saving && <ThinkingDots />}
+      </span>
     </span>
   );
 }
@@ -132,16 +166,15 @@ export function KeptEdits({
   const t = useT();
   const [copied, setCopied] = useState(false);
   return (
-    <div
-      role="alert"
+    // Work at risk (the lock went elsewhere with unsaved changes): the error notice, said at once.
+    <Banner
+      tone="danger"
+      urgent
       data-testid="kept-edits"
-      className="grid gap-2 rounded-md border border-danger bg-surface px-3 py-2 text-sm text-fg"
-    >
-      <p className="font-medium">{t("agent_page.kept_title")}</p>
-      <p className="text-fg-muted">
-        {t(canSave ? "agent_page.kept_body_free" : "agent_page.kept_body")}
-      </p>
-      <div className="flex flex-wrap items-center gap-2">
+      icon={Lock}
+      title={t("agent_page.kept_title")}
+      actions={
+        <>
         <Button
           size="sm"
           variant="secondary"
@@ -162,8 +195,11 @@ export function KeptEdits({
         <Button size="sm" variant="ghost" onClick={onDiscard}>
           {t("agent_page.kept_discard")}
         </Button>
-      </div>
-    </div>
+        </>
+      }
+    >
+      {t(canSave ? "agent_page.kept_body_free" : "agent_page.kept_body")}
+    </Banner>
   );
 }
 
@@ -192,15 +228,13 @@ export function ConflictNotice({
       data-testid="save-conflict"
       className="grid gap-2"
     >
-      <div
-        role="alert"
-        className="grid gap-2 rounded-md border border-warning bg-surface px-3 py-2 text-sm text-fg"
-      >
-        <p id={`${id}-title`} className="font-medium">
-          {t("agent_page.conflict_title")}
-        </p>
-        <p className="text-fg-muted">{t("agent_page.conflict_body")}</p>
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Autosave is paused until the person chooses: the warning notice, said at once. */}
+      <Banner
+        tone="warning"
+        urgent
+        title={<span id={`${id}-title`}>{t("agent_page.conflict_title")}</span>}
+        actions={
+          <>
           <Button
             size="sm"
             variant="secondary"
@@ -219,8 +253,11 @@ export function ConflictNotice({
           <Button size="sm" variant="ghost" onClick={onUseTheirs}>
             {t("agent_page.conflict_use_theirs")}
           </Button>
-        </div>
-      </div>
+          </>
+        }
+      >
+        {t("agent_page.conflict_body")}
+      </Banner>
       {open && (
         <div
           id={`${id}-diff`}

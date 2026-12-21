@@ -23,8 +23,10 @@ export const ANSWER_FORBIDDEN = "auth.forbidden";
  * general message (`ApiErrorMessage`).
  *
  * The plain message is an alert, so it is read out when it appears, and it takes the focus: the
- * button that was pressed was off while the answer was on its way, and focus on a disabled button is
- * lost. The buttons stay on the page, so the person can still move on from here.
+ * button that was pressed was busy while the answer was on its way, and the refusal is what the person
+ * needs next. The buttons stay on the page, so the person can still move on from here.
+ *
+ * Feedback states (error B): the same arrival as `ApiErrorMessage`, an entry and the icon's pop.
  */
 export function AnswerError({ error }: { error: ApiErrorBody }) {
   if (error.error.code === ANSWER_FORBIDDEN) return <CannotAnswer />;
@@ -41,9 +43,11 @@ function CannotAnswer() {
       role="alert"
       tabIndex={-1}
       data-testid="answer-forbidden"
-      className="flex items-start gap-2 rounded-md border border-danger bg-surface px-3 py-2 text-sm text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      data-tone="danger"
+      className="fb-enter flex items-start gap-2 rounded-md border border-danger bg-surface px-3 py-2 text-sm text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
-      <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+      {/* Arrives once and its icon pops, as every inline error does (d-outcome error B); still under reduced motion. */}
+      <CircleAlert aria-hidden className="fb-pop mt-0.5 size-4 shrink-0" />
       <p className="min-w-0 flex-1 wrap-anywhere">{t("runs.pending.cannot_answer")}</p>
     </div>
   );

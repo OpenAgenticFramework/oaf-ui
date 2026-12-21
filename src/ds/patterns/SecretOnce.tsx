@@ -6,11 +6,12 @@
  * needs: copying to the clipboard on any origin, and one request at a time for an answer that carries
  * a one-time secret. Used by an agent's webhooks (m06) and a published workflow's webhook step (m08).
  */
-import { Copy, KeyRound } from "lucide-react";
+import { Check, Copy, KeyRound } from "lucide-react";
 import { useCallback, useId, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { Button } from "../components/button";
 import { Input } from "../components/input";
+import { drawIconRef } from "./Banner";
 
 /**
  * Puts `text` on the clipboard. `navigator.clipboard` exists only in a secure context, so a page
@@ -83,15 +84,20 @@ export function useLatestRequest(): { pending: boolean; run<T>(request: () => Pr
   return { pending, run };
 }
 
-/** Shows a secret once, with Copy, until it is closed; then it is gone from the page. */
+/**
+ * Shows a secret once, with Copy, until it is closed; then it is gone from the page. In the warning tone
+ * (feedback states): losing it means making a new one, so it reads as a caution, not as news (info) nor as
+ * a person waiting (Needs you's teal fill is for that). The key icon in the warning colour and the words
+ * "shown only once" carry it, never the colour alone. It arrives once; Copied draws its check.
+ */
 export function SecretOnce({ secret, onClose }: { secret: string; onClose(): void }) {
   const t = useT();
   const id = useId();
   const [copied, copy] = useCopy();
   return (
-    <div role="alert" className="grid gap-2 rounded-md border border-status-waiting_for_person bg-status-waiting_for_person-bg p-3 text-sm text-status-waiting_for_person-fg">
+    <div role="alert" data-tone="warning" className="fb-enter grid gap-2 rounded-md border border-warning-border bg-warning-bg p-3 text-sm text-fg">
       <p className="flex items-center gap-2 font-medium">
-        <KeyRound aria-hidden className="size-4" />
+        <KeyRound aria-hidden className="size-4 shrink-0 text-warning" />
         {t("agents.entry.secret_once")}
       </p>
       <label htmlFor={id} className="sr-only">
@@ -100,7 +106,7 @@ export function SecretOnce({ secret, onClose }: { secret: string; onClose(): voi
       <Input id={id} readOnly value={secret} className="font-mono text-xs" data-testid="webhook-secret" onFocus={(e) => e.currentTarget.select()} />
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="secondary" onClick={() => void copy(secret)}>
-          <Copy aria-hidden />
+          {copied ? <Check aria-hidden ref={drawIconRef} data-copied className="fb-draw text-success" /> : <Copy aria-hidden />}
           {copied ? t("agents.entry.copied") : t("agents.entry.copy_secret")}
         </Button>
         <Button size="sm" onClick={onClose}>

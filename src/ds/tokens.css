@@ -54,6 +54,11 @@
   --oaf-ref-teal-700: #0f6a7a;
   --oaf-ref-teal-bg-light: #eaf5f7;
   --oaf-ref-teal-bg-dark: #11262a;
+  /* magenta: the activity tone (OKLCH hue 346 light / 341 dark, 80 / 73 deg from the ink accent) */
+  --oaf-ref-magenta-300: #fbb0e0;
+  --oaf-ref-magenta-700: #a8237a;
+  --oaf-ref-magenta-bg-light: #fbeef6;
+  --oaf-ref-magenta-bg-dark: #2a1424;
   /* Avatar hues (agent robots only: never status, action or decoration elsewhere). OKLCH: ink L .47 / .80, tint L .94 / .30. */
   --oaf-ref-avatar-rose-ink-light: #8c3d52;
   --oaf-ref-avatar-rose-tint-light: #ffe3e8;
@@ -198,12 +203,23 @@
   --oaf-motion-duration-normal: 160ms;
   --oaf-motion-duration-slow: 200ms;
   --oaf-motion-duration-loop: 1200ms;
+  /* feedback (TOKENS.md "Motion"): draw = an icon's stroke drawing in; cue = a one-off gesture (ring, tilt,
+     shake); illustrate = an empty state's drawing; loop-slow = a slow loop while an in-progress state lasts */
+  --oaf-motion-duration-draw: var(--oaf-motion-duration-slow);
+  --oaf-motion-duration-cue: 480ms;
+  --oaf-motion-duration-illustrate: 640ms;
+  --oaf-motion-duration-loop-slow: 2400ms;
+  /* Needs you: two slow rings in view with the tab visible count as seen, so the ring stops within 5 s.
+     Not a duration of motion: it stays under reduced motion. */
+  --oaf-motion-attention-seen-after: 4800ms;
   --oaf-motion-duration-enter: var(--oaf-motion-duration-slow);
   --oaf-motion-duration-exit: 140ms;
   --oaf-motion-duration-swap: var(--oaf-motion-duration-fast);
   --oaf-motion-ease-out: cubic-bezier(0.2, 0, 0, 1);
   --oaf-motion-ease-in: cubic-bezier(0.4, 0, 1, 1);
   --oaf-motion-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  /* a small overshoot, for an icon's pop */
+  --oaf-motion-ease-emphasis: cubic-bezier(0.3, 1.3, 0.5, 1);
   --oaf-motion-distance-sm: var(--oaf-ref-space-1);
   --oaf-motion-distance-md: var(--oaf-ref-space-2);
   --oaf-motion-scale-from: 0.96;
@@ -260,6 +276,25 @@
   --oaf-run-card-radius: var(--oaf-radius-lg);
   --oaf-composer-min-height: 96px;
   --oaf-composer-radius: var(--oaf-radius-lg);
+
+  /* component: feedback (src/ds/feedback.css). Activity: the run card's sweeping ring, spinner, loading bar and
+     thinking dots. Attention: the ring of an outcome that just arrived and of Needs you. Feedback: the tone
+     stripe and the enter of banners and toasts, the empty and blocked tile. */
+  --oaf-activity-ring-width: 2px;
+  --oaf-activity-spinner-size: var(--oaf-ref-size-20);
+  --oaf-activity-bar-height: 3px;
+  --oaf-activity-dot-size: 6px;
+  --oaf-attention-ring-width: 2px;
+  --oaf-attention-ring-width-static: 3px;
+  --oaf-attention-ring-offset: 2px;
+  --oaf-attention-ring-scale-to: 1.45;
+  --oaf-attention-ring-scale-to-large: 1.12;
+  --oaf-feedback-stripe-width: 3px;
+  --oaf-feedback-enter-distance: var(--oaf-motion-distance-md);
+  --oaf-feedback-tile: var(--oaf-ref-size-56);
+  --oaf-toast-icon-tile: var(--oaf-ref-size-28);
+  --oaf-toast-duration-default: 5000ms;
+  --oaf-field-error-icon-size: var(--oaf-ref-size-16);
 
   /* component: diagram (the agent diagram and the edit canvas) */
   --oaf-diagram-link-gap: var(--oaf-ref-space-16);
@@ -337,6 +372,11 @@
   --oaf-color-danger-bg: var(--oaf-ref-red-bg-light);
   --oaf-color-info: var(--oaf-ref-teal-700);
   --oaf-color-info-bg: var(--oaf-ref-teal-bg-light);
+  --oaf-color-activity: var(--oaf-ref-magenta-700);
+  --oaf-color-activity-bg: var(--oaf-ref-magenta-bg-light);
+  --oaf-color-needs-you: var(--oaf-ref-teal-700);
+  --oaf-color-needs-you-bg: var(--oaf-ref-teal-bg-light);
+  --oaf-color-fg-on-needs-you: var(--oaf-ref-gray-0);
   /* QR codes stay black on white in every theme: scanners read dark squares on a light ground. */
   --oaf-color-qr-light: var(--oaf-ref-gray-0);
   --oaf-color-qr-dark: var(--oaf-ref-gray-1000);
@@ -391,6 +431,11 @@
   --oaf-color-danger-bg: var(--oaf-ref-red-bg-dark);
   --oaf-color-info: var(--oaf-ref-teal-300);
   --oaf-color-info-bg: var(--oaf-ref-teal-bg-dark);
+  --oaf-color-activity: var(--oaf-ref-magenta-300);
+  --oaf-color-activity-bg: var(--oaf-ref-magenta-bg-dark);
+  --oaf-color-needs-you: var(--oaf-ref-teal-300);
+  --oaf-color-needs-you-bg: var(--oaf-ref-teal-bg-dark);
+  --oaf-color-fg-on-needs-you: var(--oaf-ref-gray-950);
   /* The same in the dark theme on purpose: a QR code with light squares on dark does not scan. */
   --oaf-color-qr-light: var(--oaf-ref-gray-0);
   --oaf-color-qr-dark: var(--oaf-ref-gray-1000);
@@ -430,22 +475,53 @@
   --oaf-color-danger-hover: color-mix(in srgb, var(--oaf-color-danger) 80%, var(--oaf-color-fg));
   --oaf-color-danger-border: color-mix(in srgb, var(--oaf-color-danger) 40%, var(--oaf-color-bg-surface));
   --oaf-color-info-border: color-mix(in srgb, var(--oaf-color-info) 40%, var(--oaf-color-bg-surface));
+  /* activity: the system is busy for you (working, starting, queued, loading, saving, progress). Never the accent. */
+  --oaf-color-activity-border: color-mix(in srgb, var(--oaf-color-activity) 40%, var(--oaf-color-bg-surface));
+  /* needs you: a person must act. Teal like info today, its own role so info can move without it. */
+  --oaf-color-needs-you-border: color-mix(in srgb, var(--oaf-color-needs-you) 40%, var(--oaf-color-bg-surface));
+  /* aliases of existing tones: empty = info; blocked and offline = warning; back online = success */
+  --oaf-color-empty: var(--oaf-color-info);
+  --oaf-color-empty-bg: var(--oaf-color-info-bg);
+  --oaf-color-blocked: var(--oaf-color-warning);
+  --oaf-color-blocked-bg: var(--oaf-color-warning-bg);
+  --oaf-color-blocked-border: var(--oaf-color-warning-border);
+  --oaf-color-offline: var(--oaf-color-warning);
+  --oaf-color-offline-bg: var(--oaf-color-warning-bg);
+  --oaf-color-offline-border: var(--oaf-color-warning-border);
+  --oaf-color-online: var(--oaf-color-success);
+  --oaf-color-online-bg: var(--oaf-color-success-bg);
   --oaf-input-border: var(--oaf-color-border-strong);
   --oaf-composer-border-draft: var(--oaf-color-warning);
 
+  /* activity components: the sheen head, the bar's track, the neutral skeleton and its sheen */
+  --oaf-activity-sheen: var(--oaf-color-activity);
+  --oaf-activity-track: var(--oaf-color-bg-active);
+  --oaf-activity-skeleton: var(--oaf-color-bg-subtle);
+  --oaf-activity-skeleton-sheen: var(--oaf-color-bg-active);
+  /* a field's error message, icon and invalid border */
+  --oaf-field-error-color: var(--oaf-color-danger);
+  --oaf-field-error-border: var(--oaf-color-danger);
+  /* a canvas node waiting for a person */
+  --oaf-canvas-node-ring-needs-you: var(--oaf-color-needs-you);
+
   /* run status (proposal §2, TOKENS.md §5): fg = text on bg, icon = icon and line (≥ 3:1) */
-  --oaf-run-status-queued-fg: var(--oaf-color-fg-muted);
-  --oaf-run-status-queued-bg: var(--oaf-color-bg-subtle);
-  --oaf-run-status-queued-icon: var(--oaf-color-fg-muted);
-  --oaf-run-status-starting-fg: var(--oaf-color-fg-muted);
-  --oaf-run-status-starting-bg: var(--oaf-color-bg-subtle);
-  --oaf-run-status-starting-icon: var(--oaf-color-fg-muted);
-  --oaf-run-status-running-fg: var(--oaf-color-accent);
-  --oaf-run-status-running-bg: var(--oaf-color-bg-selected);
-  --oaf-run-status-running-icon: var(--oaf-color-accent);
-  --oaf-run-status-waiting-fg: var(--oaf-color-info);
-  --oaf-run-status-waiting-bg: var(--oaf-color-info-bg);
-  --oaf-run-status-waiting-icon: var(--oaf-color-info);
+  /* queued, starting and running: the activity tone (the system is busy), told apart by icon and word */
+  --oaf-run-status-queued-fg: var(--oaf-color-activity);
+  --oaf-run-status-queued-bg: var(--oaf-color-activity-bg);
+  --oaf-run-status-queued-icon: var(--oaf-color-activity);
+  --oaf-run-status-starting-fg: var(--oaf-color-activity);
+  --oaf-run-status-starting-bg: var(--oaf-color-activity-bg);
+  --oaf-run-status-starting-icon: var(--oaf-color-activity);
+  --oaf-run-status-running-fg: var(--oaf-color-activity);
+  --oaf-run-status-running-bg: var(--oaf-color-activity-bg);
+  --oaf-run-status-running-icon: var(--oaf-color-activity);
+  /* waiting = Needs you: tinted uses read fg/bg/icon; the badge is the one solid status (fill, on-fill, ring) */
+  --oaf-run-status-waiting-fg: var(--oaf-color-needs-you);
+  --oaf-run-status-waiting-bg: var(--oaf-color-needs-you-bg);
+  --oaf-run-status-waiting-icon: var(--oaf-color-needs-you);
+  --oaf-run-status-waiting-fill: var(--oaf-color-needs-you);
+  --oaf-run-status-waiting-on-fill: var(--oaf-color-fg-on-needs-you);
+  --oaf-run-status-waiting-ring: var(--oaf-color-needs-you);
   --oaf-run-status-succeeded-fg: var(--oaf-color-success);
   --oaf-run-status-succeeded-bg: var(--oaf-color-success-bg);
   --oaf-run-status-succeeded-icon: var(--oaf-color-success);
@@ -458,6 +534,10 @@
   --oaf-run-status-timed-out-fg: var(--oaf-color-warning);
   --oaf-run-status-timed-out-bg: var(--oaf-color-warning-bg);
   --oaf-run-status-timed-out-icon: var(--oaf-color-warning);
+  /* App addition: a workflow step a run has not reached yet. Neutral: nothing is busy with it. */
+  --oaf-run-status-pending-fg: var(--oaf-color-fg-muted);
+  --oaf-run-status-pending-bg: var(--oaf-color-bg-subtle);
+  --oaf-run-status-pending-icon: var(--oaf-color-fg-muted);
   /* App addition: a node a run skipped. Dimmed in its fill (the page colour), never in its line or text. */
   --oaf-run-status-skipped-fg: var(--oaf-color-fg-subtle);
   --oaf-run-status-skipped-bg: var(--oaf-color-bg-page);
@@ -465,7 +545,7 @@
 
   /* diagram lines (non-text, ≥ 3:1 on the canvas) */
   --oaf-diagram-link-color: var(--oaf-color-border-strong);
-  --oaf-diagram-edge-color-active: var(--oaf-color-accent);
+  --oaf-diagram-edge-color-active: var(--oaf-color-activity);
   --oaf-diagram-edge-color-failed: var(--oaf-color-danger);
   --oaf-diagram-edge-color-passed: var(--oaf-color-success);
   --oaf-diagram-dot-color: var(--oaf-color-border);
@@ -491,13 +571,19 @@
   }
 }
 
-/* Reduced motion: every duration collapses; nothing relies on motion to be understood. */
+/* Reduced motion: every duration collapses (attention-seen-after is a wait, not motion, and stays); nothing relies
+   on motion to be understood: every loop has a static twin of a different shape (feedback.css). */
 @media (prefers-reduced-motion: reduce) {
   :root {
     --oaf-motion-duration-fast: 0ms;
     --oaf-motion-duration-normal: 0ms;
     --oaf-motion-duration-slow: 0ms;
     --oaf-motion-duration-exit: 0ms;
+    --oaf-motion-duration-draw: 0ms;
+    --oaf-motion-duration-cue: 0ms;
+    --oaf-motion-duration-illustrate: 0ms;
+    --oaf-motion-duration-loop: 0ms;
+    --oaf-motion-duration-loop-slow: 0ms;
     --oaf-diagram-edge-flow-duration: 0ms;
     --oaf-diagram-edge-flow-calm-duration: 0ms;
   }

@@ -171,3 +171,61 @@ test("a_refused_answer_in_the_card_(403_auth.forbidden)_says_who_can_answer_and_
   await waitFor(() => expect(alert).toHaveFocus());
   expect(within(inline).getByRole("button", { name: "Approve" })).toBeEnabled();
 });
+
+// ---- feedback states (approved 2026-12-20, F-028) ----------------------------------------------------
+
+test("approve_is_busy_while_the_answer_is_on_its_way_and_reject_says_why_it_waits_then_the_check_draws_in", async () => {
+  const fake = new FakeApi();
+  const { runId, actionId } = fake.plantWaitingRun({ action: { subject: "Send the weekly report" } });
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  fake.on("POST", `/v1/pending-actions/${actionId}/approve`, async (req) => {
+    await held;
+    return fake.answerUnheld(req);
+  });
+  await renderSignedIn(fake, () => <LiveRunCard runId={runId} pollMs={POLL} />);
+  const user = userEvent.setup();
+  const inline = await screen.findByTestId("pending-inline");
+  // Open, in the Needs you look: its edge and the solid pill.
+  expect(inline).toHaveClass("border-needs-you");
+  const approve = within(inline).getByRole("button", { name: "Approve" });
+  await user.click(approve);
+  await waitFor(() => expect(approve).toHaveAttribute("aria-busy", "true"));
+  expect(approve).toHaveTextContent("Sending");
+  expect(approve).toHaveFocus();
+  // The other answer waits and says why when pressed; nothing is sent twice.
+  const reject = within(inline).getByRole("button", { name: "Reject" });
+  expect(reject).toHaveAttribute("aria-disabled", "true");
+  expect(reject).toHaveAccessibleDescription("Wait until the current action finishes.");
+  await user.click(reject);
+  expect(fake.requestsTo(`/v1/pending-actions/${actionId}/reject`)).toHaveLength(0);
+  release();
+  const said = (await within(screen.getByTestId("pending-inline")).findByText("Approved. The run it was holding goes on.")).closest('[role="status"]')!;
+  // A success the person just made: the success tone, its check drawn in.
+  expect(said).toHaveAttribute("data-tone", "success");
+  expect(said.querySelector("svg")).toHaveClass("fb-draw", "text-success");
+  expect(fake.requestsTo(`/v1/pending-actions/${actionId}/approve`)).toHaveLength(1);
+});
+
+test("a_request_page_says_loading_the_request_after_a_moment_and_an_approval_made_elsewhere_reads_in_the_success_tone", async () => {
+  const fake = new FakeApi();
+  const id = fake.plantPendingAction({ subject: "Send the weekly report", status: "approved", answered_by: { kind: "user", id: "usr_2" }, answered_at: "2026-12-20T10:00:00.000Z" });
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  fake.on(
+    "GET",
+    `/v1/pending-actions/${id}`,
+    async (req) => {
+      await held;
+      return fake.answerUnheld(req);
+    },
+    100,
+  );
+  await renderSignedIn(fake, () => <PendingActionPage actionId={id} />);
+  const loading = await screen.findByTestId("pending-loading");
+  expect(loading).toHaveAttribute("aria-busy", "true");
+  await waitFor(() => expect(within(loading).getByRole("status")).toHaveTextContent("Loading the request"));
+  release();
+  const answer = await screen.findByTestId("pending-answer");
+  expect(answer.querySelector("svg")).toHaveClass("text-success");
+});

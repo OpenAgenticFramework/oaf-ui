@@ -168,7 +168,7 @@ export function ScheduleEditor({ agent, onDone }: { agent: Agent; onDone(): void
       </Field>
       {error && <ApiErrorMessage error={error} />}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={busy || !valid}>
+        <Button type="submit" busy={busy} busyLabel={t("ds.busy.saving")} disabledReason={!valid ? t("ds.disabled.fix_errors") : undefined}>
           <Plus aria-hidden />
           {t("agents.entry.add_schedule")}
         </Button>

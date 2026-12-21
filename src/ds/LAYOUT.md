@@ -134,8 +134,10 @@ Agents, workflows and templates use it.
   its own markup inside `CardGrid`'s `li`, as Templates does.
 - **Facts are named** (`dt`/`dd`, labels muted): a card has no column header. Leave a fact out when there is nothing
   to say, rather than an empty line.
-- **Loading:** `CardGridLoading` draws quiet blocks (out of the accessibility tree) under one `status` with its
-  words, only before the first page arrives; paging keeps the page on screen (`keepPreviousData`).
+- **Loading:** `CardGridLoading` waits 300 ms (`LOADING_DELAY_MS`), then draws the 3 px activity bar on its top
+  edge and `Skeleton` cards (neutral, slow sheen; faintly striped and still under reduced motion, out of the
+  accessibility tree) under one busy `status` with its words ("Loading agents"), only before the first page
+  arrives; paging keeps the page on screen (`keepPreviousData`).
 - **Empty:** the page's `EmptyState` or `NoMatch` inside `CardGridEmpty`: reading width (`max-w-content`, 760)
   and centred, since the page has no cap. The grid is not drawn empty.
 
@@ -409,15 +411,23 @@ source to its target, not only during a run.
 - **An arrowhead** at the target of every edge (`MarkerType.ArrowClosed` in the line's colour on the canvas, the
   `-head` markers on the agent diagram).
 - **A run on top of it** (canvas `mode="run"` with `states`): an edge items have passed along takes the done colour,
-  2.5 px (`oaf-edge-passed`); one feeding a working step (or one waiting for a person) takes the accent, 3 px, and the
+  2.5 px (`oaf-edge-passed`); one feeding a working step (or one waiting for a person) takes the activity tone, 3 px, and the
   faster `--oaf-diagram-edge-flow-duration` (900 ms) (`oaf-edge-running`); each with its own arrowhead colour. The
   agent diagram keeps its run marks (taken, live with its own fast dashes on a solid line, failed in red). Colour is
   never the only sign: the steps' badges say their state in words.
-- **Reduced motion** (`prefers-reduced-motion: reduce`): the lines are solid and still (no dashes, no animation) and
-  the arrowheads alone show the direction; the run colours and widths stay.
+- **Reduced motion** (`prefers-reduced-motion: reduce`): nothing moves, and the direction still shows. The dashes
+  stay, still, and a chevron at the middle of each edge points towards the target, with the arrowhead at its end; the
+  run colours and widths stay (the agent diagram's live edge keeps still dashes too). The chevron is an open "›"
+  path at the edge's midpoint, turned along it, in the edge's colour, drawn only under reduced motion by the shared
+  `EdgeMidChevron` (`src/ds/canvas/edgeMid.tsx`, exported from `src/ds/canvas`): give it the edge's path
+  (`<EdgeMidChevron d={edge.d} className="oaf-ad__mid" />` on the agent diagram), or none, and it measures the
+  sibling `.react-flow__edge-path` (the canvas wraps every edge type, a caller's `edgeComponent` too, with
+  `withMidChevron`). `oaf-edge-mid` on the canvas (`canvas.css`), `oaf-ad__mid` on the agent diagram
+  (`agentPage.css`).
 
 A new diagram keeps this: draw each edge as one path from its source to its target, give it the calm dashes and
-animation from these tokens and an arrowhead, and stop both under reduced motion. Checked by
+animation from these tokens, an arrowhead and a mid-edge chevron, and under reduced motion stop the animation while
+the dashes and the chevron stay. Checked by
 `src/ds/canvas/edgeFlow.test.ts` and `e2e/diagram-flow.spec.ts`; shown in the gallery (`ds-gallery.html`, "Diagram
 edges", and `?canvas`, `?canvas=run`).
 
@@ -454,8 +464,16 @@ The table is `src/ds/canvas/shapes.ts` and nowhere else.
 - **`NodeShape`** draws the outline as an SVG behind the content, sized to its parent with a `ResizeObserver`
   (layout sizes, so zoom does not distort it), `vector-effect: non-scaling-stroke`. Tones (`data-tone`): idle
   `border-strong` on `surface`; problem `danger`; unused dashed `border-strong` on `page`; each `RunNodeState` its
-  `status-*` colour (skipped also on its dimmed fill). `selected` adds the accent ring as a second path; a running
-  node gets the pulsing halo in its shape (motion-safe only). `stroke` is 2 on the canvas, 1 on the agent diagram.
+  `status-*` colour (skipped also on its dimmed fill), a step not reached yet `run-status-pending-icon`, `look="timed_out"`
+  the warning tone. `selected` adds the accent ring as a second path. **Run rings** (feedback states), stacked outwards
+  after the selection ring, each in the node's own shape: running, the activity sweep (a 2 px track with a bright head
+  going round, `data-ring="sweep"`); waiting for a person, the Needs you ring (`canvas-node-ring-needs-you`, a slow
+  ring until seen, `useSeen`, then 1 px); done or failed, one ring as the outcome lands (only on a change, for 4 s).
+  Under reduced motion: the sweep's track stays, dotted in the activity tone, its head hidden; the Needs you ring is a
+  static 3 px line; the outcome ring a static one. `stroke` is 2 on the canvas, 1 on the agent diagram.
+- **Run words in a node**: the badge says "Needs you" (not "Waiting for a person") on one line, never wrapped into a
+  circle (`StatusBadge ringless`: the node's ring is the motion, not the badge's). `CanvasProps.looks` (step id ->
+  `StatusLook`, e.g. `timed_out`) refines a step's state for its badge, tone and the legend.
   The host's own box draws no border, background or rectangular ring.
 - **Padding**: add `SHAPE_PADDING[role]` to the node's inline padding on each side, so text never touches a
   slanted, pointed or round side.
@@ -603,8 +621,26 @@ by default at the technical level ("Technical details").
 `Banner` props: `tone` (`info`, the default · `success` · `warning` · `danger`) · `title` (bold, the message) ·
 `children` (the body: the next step) · `actions` (small buttons) · `technical?` (the operator's layer; leave it out for
 someone who has nothing to do with it) · `urgent` (`role="alert"` when work is blocked or lost; else `role="status"`)
-· `page` (full bleed under a page header) · `icon?` · any `div` prop. Icon and title per tone, never colour alone; one
-banner per surface at a time.
+· `note` (`role="note"`: a standing notice that is not news, such as "You're offline" while it lasts, so it does not
+collide with the page's own `status`; `urgent` wins) · `page` (full bleed under a page header) · `icon?` · any `div`
+prop. Icon and title per tone, never colour alone; one banner per surface at a time.
+
+### Toast
+
+A short notice that comes and goes (`useToast()` inside `ToastProvider`; `useToastIfProvided()` where there may be none):
+`toast({ title, body?, tone?, action?, duration? })`. Tones `neutral` (default) · `info` · `success` · `warning` ·
+`danger` · `activity`, with the banner's anatomy: a 3 px stripe on the start edge in the tone's colour and, except
+neutral, the tone's icon on a tile (`toast-icon-tile`, 28 px). It enters like the banner (a short slide from the end
+edge) and leaves with the banner's exit; under reduced motion it appears and goes. Duration: the token
+`--oaf-toast-duration-default` (5 s), 8 s with an action, and a danger toast stays until closed. At most three at a
+time. "Back online" is a success toast (`OfflineBanner backOnline="toast"`).
+
+### Loading and empty inside a container
+
+`Page`, `SplitPanes` and `RightPanel` have no loading or empty state of their own: what fills them draws it, with the
+primitives and nothing hand-made. A region waiting for its data renders `Loading` (bar, label, skeleton; nothing for
+300 ms), a lazy part's `Suspense` takes `RouteFallback`, a label inline takes `LoadingLabel`, and a region with nothing
+to show takes `EmptyState` or `NoMatch`. Never a bare "Loading…" line, and never `fallback={null}`.
 
 `ApiErrorBanner` props: `error` (an `ApiErrorBody`) · `nextStep?` (else "Try again. If it keeps failing, tell whoever
 runs OAF and give them the report.") · `actions?` (yours first; Copy report is always last) · `technical?` (more of
@@ -648,8 +684,11 @@ A run's human milestones as one list (mockup `oaf-activity`): Starting · Thinki
 ]} />
 ```
 
-Props: `items` (`{ id, state, label, time?, dateTime? }`; states `done` (success check) · `current` (accent spinner,
-`aria-current="step"`, still under reduced motion) · `pending` (subtle circle) · `failed` (danger)) · `inline` (one
+Props: `items` (`{ id, state, label, time?, dateTime? }`; states `done` (success check) · `current` (activity
+spinner, `ActivitySpinner`: a still dashed circle under reduced motion; `aria-current="step"`) · `needs_you` (the hand
+in the Needs you tone, said "Needs you", `aria-current="step"`: the run waits for a person there) · `pending` (subtle
+circle) · `failed` (danger) · `timed_out` (a stopped timer in the warning tone, said "Timed out": a limit
+stopped the run there; approved 7c, never the failure red)) · `inline` (one
 wrapping row, inside a run card) · any `ol` prop (give it an `aria-label`). Each item's state is also said in words to
 assistive technology. The caller picks the milestones: internal events ("sealed box", "engine") never appear. It is
 not a live region; the card or page holding it announces changes.

@@ -143,3 +143,26 @@ test("the language is not chosen here: it is in the account menu only", async ()
   expect(screen.queryByRole("combobox")).toBeNull();
   expect(screen.queryByLabelText("Language")).toBeNull();
 });
+
+test("Save is busy while the name is sent, and Saved is the success look in a polite status", async () => {
+  const fake = new FakeApi();
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  fake.on("PATCH", "/v1/me", async (req) => {
+    await held;
+    return fake.answerUnheld(req);
+  });
+  await renderSignedIn(fake, () => <Profile />);
+  const user = userEvent.setup();
+  const name = await screen.findByLabelText("Your name");
+  await user.clear(name);
+  await user.type(name, "Ana P.");
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect(await screen.findByRole("button", { name: /Saving/ })).toHaveAttribute("aria-busy", "true");
+  release();
+  const saved = screen.getByTestId("profile-saved");
+  await waitFor(() => expect(saved).toHaveTextContent("Saved"));
+  expect(saved).toHaveAttribute("role", "status");
+  expect(saved).toHaveClass("text-success");
+  expect(saved.querySelector("[data-draw-icon]")).not.toBeNull();
+});

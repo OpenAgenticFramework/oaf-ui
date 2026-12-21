@@ -52,6 +52,8 @@ test("the creator adds and removes requests, and Save sends the whole list and n
   expect(patches(fake)).toEqual([]);
   await user.click(dialog.getByRole("button", { name: "Save the requests" }));
   await dialog.findByText("The requests Billing API may make are saved.");
+  // Said in the success look: its check beside the words.
+  expect(dialog.getByText("The requests Billing API may make are saved.").closest("[data-result]")).toHaveAttribute("data-result", "success");
   expect(patches(fake)).toEqual([{ limits: [ITEMS, { method: "GET", path: "/v1/users", query_keys: ["page", "q"] }] }]);
   expect(fake.connections.connections[0].limits).toHaveLength(2);
   // Saved as it is shown: nothing left to save.
@@ -76,6 +78,8 @@ test("a request typed and not added is saved with the rest; one that breaks a ru
   await user.type(dialog.getByLabelText("Path"), "/v1/items");
   await user.click(dialog.getByRole("button", { name: "Save the requests" }));
   await dialog.findByText("The requests Billing API may make are saved.");
+  // Said in the success look: its check beside the words.
+  expect(dialog.getByText("The requests Billing API may make are saved.").closest("[data-result]")).toHaveAttribute("data-result", "success");
   expect(patches(fake)).toEqual([{ limits: [{ method: "GET", path: "/v1/items", query_keys: [] }] }]);
 
   // The same request twice is refused here, not sent.
@@ -119,8 +123,18 @@ function expectLocked() {
   expect(block.getByLabelText("Query names (optional)")).toBeDisabled();
   expect(block.getByRole("combobox", { name: "Method" })).toBeDisabled();
   const buttons = block.getAllByRole("button");
-  expect(buttons.map((b) => b.textContent)).toEqual(expect.arrayContaining(["Add this request", "Save the requests"]));
-  for (const b of buttons) expect(b).toBeDisabled();
+  expect(buttons.map((b) => b.textContent)).toEqual(expect.arrayContaining(["Add this request"]));
+  // Every button waits: disabled, or (the Save that was pressed, when its page says so) busy, which keeps its focus.
+  for (const b of buttons) {
+    if (b.getAttribute("aria-busy") === "true") expect(b).toHaveAttribute("aria-disabled", "true");
+    else expect(b).toBeDisabled();
+  }
+}
+
+/** On the connection's own page the Save pressed shows busy: the activity tint and "Saving". */
+function expectSaveBusy() {
+  const save = within(screen.getByTestId("connection-limits")).getByRole("button", { name: /Saving/ });
+  expect(save).toHaveAttribute("aria-busy", "true");
 }
 
 test("while a save is under way nothing can be removed, added or left, and what the service kept is shown", async () => {
@@ -165,8 +179,11 @@ test("the connection's page is held in the same way, and shows the list the serv
   await user.click(dialog.getByRole("button", { name: "Save the requests" }));
   await waitFor(() => expect(dialog.getByRole("button", { name: "Remove GET /v1/users" })).toBeDisabled());
   expectLocked();
+  expectSaveBusy();
   release();
   await dialog.findByText("The requests Billing API may make are saved.");
+  // Said in the success look: its check beside the words.
+  expect(dialog.getByText("The requests Billing API may make are saved.").closest("[data-result]")).toHaveAttribute("data-result", "success");
   expect(dialog.queryByText("GET /v1/users")).toBeNull();
   expect(dialog.getByText("GET /v1/items")).toBeVisible();
 });

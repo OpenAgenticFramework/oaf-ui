@@ -27,7 +27,7 @@
  * (`check:bundle-size`).
  */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, FlaskConical, ListChecks, LoaderCircle, Pencil, Play, Plus, Trash2, XCircle } from "lucide-react";
+import { CheckCircle2, FlaskConical, ListChecks, Pencil, Play, Plus, Trash2, XCircle } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -54,8 +54,10 @@ import { AssertionEditor, assertionProblems, assertionsOf, blankDraft, draftOf, 
 import { AGENT_EDIT, type ProfileTabProps } from "./profile";
 import { addCatalogue } from "../../i18n/lazy";
 import agentTestsWords from "../../i18n/lazy/agentTests.json";
+import feedbackWords from "../../i18n/lazy/agentFeedback.json";
 
 addCatalogue(agentTestsWords);
+addCatalogue(feedbackWords);
 
 export function TestsPanel({ agent, editable, ensureLock, testInChat, pollMs = RESULTS_POLL_MS }: ProfileTabProps & { pollMs?: number }) {
   const t = useT();
@@ -76,11 +78,15 @@ export function TestsPanel({ agent, editable, ensureLock, testInChat, pollMs = R
   };
   const stopEditing = () => setEditing(null);
   // Once the list is back (and its buttons enabled again), focus goes back to the one that opened the form.
+  // A toolbar button held while the form was open is drawn afresh when it is free again (it said why it
+  // was held), so it is found again by its mark when the one that was pressed is gone.
   useEffect(() => {
     if (editing !== null || !opener.current) return;
     const back = opener.current;
     opener.current = null;
-    if (back.isConnected) back.focus();
+    const mark = back.getAttribute("data-opener");
+    const again = back.isConnected ? back : mark ? document.querySelector<HTMLElement>(`[data-opener="${mark}"]`) : null;
+    again?.focus();
   }, [editing]);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const changed = useTestsChanged(agent.id);
@@ -115,19 +121,25 @@ export function TestsPanel({ agent, editable, ensureLock, testInChat, pollMs = R
       </div>
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("agents.tests.actions")}>
         {canRun && testInChat && (
-          <Button onClick={() => testInChat("", false)} disabled={editing !== null}>
+          <Button data-opener="test" onClick={() => testInChat("", false)} disabledReason={editing !== null ? t("agent_feedback.finish_editing") : undefined}>
             <FlaskConical aria-hidden />
             {t("agents.tests.test")}
           </Button>
         )}
         {canRun && list.length > 0 && (
-          <Button variant="secondary" onClick={() => runAll.mutate()} disabled={runAll.isPending || editing !== null}>
+          <Button
+            variant="secondary"
+            onClick={() => runAll.mutate()}
+            busy={runAll.isPending}
+            busyLabel={t("ds.busy.testing")}
+            disabledReason={editing !== null ? t("agent_feedback.finish_editing") : undefined}
+          >
             <ListChecks aria-hidden />
             {t("agents.tests.run_tests")}
           </Button>
         )}
         {canWrite && (
-          <Button variant="secondary" onClick={() => startEditing("new")} disabled={editing !== null}>
+          <Button data-opener="new-test" variant="secondary" onClick={() => startEditing("new")} disabledReason={editing !== null ? t("agent_feedback.finish_editing") : undefined}>
             <Plus aria-hidden />
             {t("agents.tests.new_test")}
           </Button>
@@ -164,9 +176,8 @@ function ResultBadge({ result, stale }: { result: AgentTestResult | undefined; s
   if (!result) return <Badge>{stale ? t("agents.tests.not_run_at_revision") : t("agents.tests.not_run")}</Badge>;
   if (result.status === "pending")
     return (
-      <Badge icon={LoaderCircle} className="[&_[data-icon]]:motion-safe:animate-spin">
-        {t("agents.tests.result_pending")}
-      </Badge>
+      // Under way: the activity chip (a turning loader; a dashed circle under reduced motion).
+      <Badge tone="activity">{t("agents.tests.result_pending")}</Badge>
     );
   return result.status === "passed" ? (
     <Badge tone="ok" icon={CheckCircle2}>
@@ -354,7 +365,7 @@ function TestEditor({
           <Button variant="secondary" onClick={onClose} disabled={busy}>
             {t("ds.cancel")}
           </Button>
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" busy={busy} busyLabel={t("ds.busy.saving")}>
             {t("agents.tests.save")}
           </Button>
         </div>

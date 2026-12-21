@@ -593,7 +593,10 @@
     "done": "Listo",
     "failed": "Con error",
     "skipped": "Omitido",
-    "waiting_for_person": "Esperando a una persona"
+    "waiting_for_person": "Esperando a una persona",
+    "starting": "Preparando",
+    "queued": "En cola",
+    "timed_out": "Tiempo agotado"
   },
   "ui": {
     "api_origin_cleartext": "La dirección de la API de esta instalación usa http:// en una dirección pública, así que la página no enviará tu sesión por ella. Quien opera la instalación debe configurar una dirección https://.",
@@ -1010,7 +1013,81 @@
       "done": "Hecho",
       "current": "Ahora",
       "pending": "Todavía no",
-      "failed": "Falló"
+      "failed": "Falló",
+      "needs_you": "Te necesita",
+      "timed_out": "Tiempo agotado"
+    },
+    "loading": {
+      "label": "Cargando {thing}",
+      "generic": "Cargando",
+      "slow": "Esto está tardando más de lo habitual."
+    },
+    "progress": {
+      "step": "Paso {current} de {total}",
+      "step_percent": "Paso {current} de {total} · {percent} %",
+      "percent": "{percent} %",
+      "done": "Terminado"
+    },
+    "busy": {
+      "saving": "Guardando",
+      "publishing": "Publicando",
+      "sending": "Enviando",
+      "deleting": "Eliminando",
+      "starting": "Iniciando",
+      "creating": "Creando",
+      "connecting": "Conectando",
+      "testing": "Probando",
+      "importing": "Importando",
+      "exporting": "Exportando",
+      "updating": "Actualizando",
+      "loading": "Cargando",
+      "checking": "Revisando",
+      "working": "Trabajando",
+      "signing_in": "Iniciando sesión",
+      "cancelling": "Cancelando",
+      "downloading": "Descargando",
+      "stopping": "Deteniendo",
+      "undoing": "Deshaciendo",
+      "taking_over": "Tomando el control"
+    },
+    "needs_you": "Te necesita",
+    "read_only": "Solo lectura",
+    "saved": {
+      "done": "Guardado",
+      "all": "Todos los cambios guardados"
+    },
+    "not_found": {
+      "title": "No encontramos esta página",
+      "body": "La dirección {path} no lleva a ninguna parte. Puede estar incompleta o desactualizada.",
+      "go_home": "Ir al inicio",
+      "back": "Volver"
+    },
+    "offline": {
+      "title": "Estás sin conexión",
+      "body": "Los cambios que hagas se guardan en esta pestaña y se envían cuando vuelva la conexión.",
+      "action_body": "Lo que escribiste sigue aquí. Vuelve a intentarlo cuando vuelva la conexión.",
+      "reconnecting": "Reconectando",
+      "try_now": "Intentar ahora",
+      "back_online": "Conexión restablecida",
+      "live_paused": "Actualizaciones en vivo en pausa. Buscamos novedades cada {seconds} s."
+    },
+    "no_match": {
+      "sentence": "Nada coincide con \"{query}\".",
+      "clear_search": "Borrar búsqueda"
+    },
+    "error_summary": {
+      "title_one": "1 campo necesita corrección",
+      "title_other": "{count} campos necesitan corrección"
+    },
+    "disabled": {
+      "busy": "Espera a que termine la acción en curso.",
+      "offline": "Estás sin conexión. Vuelve a intentarlo cuando vuelva la conexión.",
+      "no_permission": "No tienes permiso para hacer esto. Pídeselo a quien administra este espacio de trabajo.",
+      "read_only": "Solo puedes leer esto.",
+      "locked": "{holder} está editando. Toma el control de la edición para cambiarlo.",
+      "fix_errors": "Primero corrige los campos con un problema.",
+      "nothing_changed": "Todavía no hay cambios.",
+      "fill_required": "Primero completa los campos obligatorios."
     }
   },
   "setup": {
@@ -2165,7 +2242,6 @@
       "intro": "Unas preguntas rápidas para que el asistente prepare todo a tu manera.",
       "counter": "Pregunta {n} de máximo {max}",
       "starting": "Iniciando la conversación…",
-      "thinking": "El asistente está pensando…",
       "saving": "Guardando tus respuestas…",
       "not_saved": "Tus respuestas aún no se guardaron. Puedes seguir; el asistente todavía podría guardarlas.",
       "answer": "Tu respuesta",
@@ -2193,8 +2269,6 @@
       "message": "Escríbele al asistente",
       "send": "Enviar",
       "sending": "Enviando…",
-      "thinking": "El asistente está trabajando…",
-      "slow": "El asistente está tardando. Su respuesta aparecerá aquí cuando vuelvas.",
       "empty": "Cuéntale al asistente qué quieres construir.",
       "read_only": "Estás leyendo la conversación de otra persona. Solo esa persona puede escribir en ella.",
       "closed": "Esta conversación terminó.",

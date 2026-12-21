@@ -93,7 +93,7 @@ export function TriggersAndApiTab({ agent, mcpServer = null }: { agent: Agent; m
               </ul>
             )}
             {canAdd && (
-              <Button variant="secondary" className="w-fit" disabled={adding.pending} onClick={() => void addWebhook()}>
+              <Button variant="secondary" className="w-fit" busy={adding.pending} busyLabel={t("ds.busy.creating")} onClick={() => void addWebhook()}>
                 <Plus aria-hidden />
                 {t("agents.entry.add_webhook")}
               </Button>

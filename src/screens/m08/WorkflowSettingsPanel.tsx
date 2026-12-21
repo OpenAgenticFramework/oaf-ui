@@ -25,14 +25,16 @@
  * list is kept as a choice, so opening the panel never silently clears it.
  */
 import { useQuery } from "@tanstack/react-query";
-import { Save } from "lucide-react";
+import { CircleCheck, LoaderCircle, Save } from "lucide-react";
 import { useId, useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
 import { Button } from "../../ds/components/button";
-import { Field } from "../../ds/components/form";
+import { Field, useFormErrors } from "../../ds/components/form";
 import { Input, Textarea } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
+import { ErrorSummary } from "../../ds/patterns/ErrorSummary";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/workflowSettings.json";
@@ -174,6 +176,22 @@ export function WorkflowSettingsPanel({
 
   const problemText = (problem: SettingsProblem | undefined) =>
     problem === undefined ? undefined : t(`workflows.settings.${problem.reason}`, { host: problem.host ?? "", min: MAX_RUN_TIME.minimum, max: MAX_RUN_TIME.maximum });
+  // Validation B: nothing said while typing. With Save, every problem on the press (a summary for two or
+  // more), then again on leaving a marked field. With autosave there is no press: a field's problem is
+  // said once it has been left, and goes away as soon as it is fixed.
+  const form = useFormErrors<SettingsField>(() => ({
+    allowed_hosts: problemText(problemOf("allowed_hosts")),
+    vars: problemText(problemOf("vars")),
+    max_run_time_s: problemText(problemOf("max_run_time_s")),
+  }));
+  const [left, setLeft] = useState<ReadonlySet<SettingsField>>(new Set());
+  const errorOf = (field: SettingsField) => (autosave ? (left.has(field) ? problemText(problemOf(field)) : undefined) : form.errors[field]);
+  const leave = (field: SettingsField) => {
+    if (autosave) setLeft((s) => (s.has(field) ? s : new Set([...s, field])));
+    else form.blur(field);
+    commit();
+  };
+  const announce = autosave || form.announceFields;
   const others = (choices.data ?? []).filter((w) => w.id !== workflow.id);
   const current = draft.error_workflow_id;
   const unlisted = current !== "" && !others.some((w) => w.id === current);
@@ -184,15 +202,22 @@ export function WorkflowSettingsPanel({
         {t("workflows.settings.title")}
       </h2>
       {!editable && <p className="text-sm text-fg-muted">{readOnlyNote ?? t("workflows.settings.read_only")}</p>}
+      {!autosave && <ErrorSummary {...form.summary} />}
       {/* In the workflow page's panel (autosave) one column: two would not fit its width. */}
       <div className={autosave ? "grid gap-4" : "grid gap-4 lg:grid-cols-2"}>
-        <Field label={t("workflows.settings.allowed_hosts")} description={t("workflows.settings.allowed_hosts_hint")} error={problemText(problemOf("allowed_hosts"))}>
+        <Field
+          label={t("workflows.settings.allowed_hosts")}
+          description={t("workflows.settings.allowed_hosts_hint")}
+          id={form.fieldId("allowed_hosts")}
+          error={errorOf("allowed_hosts")}
+          announceError={announce}
+        >
           {(p) => (
-            <Textarea {...p} rows={4} className="font-mono" value={draft.allowed_hosts} readOnly={locked} onChange={(e) => set({ allowed_hosts: e.target.value })} onBlur={() => commit()} />
+            <Textarea {...p} rows={4} className="font-mono" value={draft.allowed_hosts} readOnly={locked} onChange={(e) => set({ allowed_hosts: e.target.value })} onBlur={() => leave("allowed_hosts")} />
           )}
         </Field>
-        <Field label={t("workflows.settings.vars")} description={t("workflows.settings.vars_hint")} error={problemText(problemOf("vars"))}>
-          {(p) => <Textarea {...p} rows={4} className="font-mono" value={draft.vars} readOnly={locked} onChange={(e) => set({ vars: e.target.value })} onBlur={() => commit()} />}
+        <Field label={t("workflows.settings.vars")} description={t("workflows.settings.vars_hint")} id={form.fieldId("vars")} error={errorOf("vars")} announceError={announce}>
+          {(p) => <Textarea {...p} rows={4} className="font-mono" value={draft.vars} readOnly={locked} onChange={(e) => set({ vars: e.target.value })} onBlur={() => leave("vars")} />}
         </Field>
         <Field label={t("workflows.settings.error_workflow")} description={t("workflows.settings.error_workflow_hint")}>
           {(p) => (
@@ -208,8 +233,14 @@ export function WorkflowSettingsPanel({
             </select>
           )}
         </Field>
-        <Field label={t("workflows.settings.max_run_time")} description={t("workflows.settings.max_run_time_hint", { max: MAX_RUN_TIME.maximum })} error={problemText(problemOf("max_run_time_s"))}>
-          {(p) => <Input {...p} inputMode="numeric" value={draft.max_run_time_s} readOnly={locked} onChange={(e) => set({ max_run_time_s: e.target.value })} onBlur={() => commit()} />}
+        <Field
+          label={t("workflows.settings.max_run_time")}
+          description={t("workflows.settings.max_run_time_hint", { max: MAX_RUN_TIME.maximum })}
+          id={form.fieldId("max_run_time_s")}
+          error={errorOf("max_run_time_s")}
+          announceError={announce}
+        >
+          {(p) => <Input {...p} inputMode="numeric" value={draft.max_run_time_s} readOnly={locked} onChange={(e) => set({ max_run_time_s: e.target.value })} onBlur={() => leave("max_run_time_s")} />}
         </Field>
       </div>
       <div className="grid gap-stack-sm">
@@ -221,18 +252,28 @@ export function WorkflowSettingsPanel({
       </div>
       {error && <ApiErrorMessage error={error} />}
       {editable && autosave && (busy || saved) && (
-        <p role="status" className="text-sm text-fg-muted" data-testid="settings-autosave">
-          {busy ? t("workflows.settings.saving") : t("workflows.settings.saved")}
+        <p role="status" className={`inline-flex items-center gap-inline-xs text-sm ${busy ? "text-activity" : "text-success"}`} data-testid="settings-autosave" data-look={busy ? "saving" : "saved"}>
+          {busy ? <LoaderCircle aria-hidden className="fb-spin size-4 shrink-0" /> : <DrawIcon icon={CircleCheck} className="size-4 shrink-0" />}
+          <span className="text-fg">{busy ? t("workflows.settings.saving") : t("workflows.settings.saved")}</span>
         </p>
       )}
       {editable && !autosave && (
         <div className="flex flex-wrap items-center gap-3">
-          <Button onClick={() => void save()} disabled={busy || problems.length > 0 || !changedSettings(settings, draft)}>
+          <Button
+            onClick={() => {
+              if (form.submit()) void save();
+            }}
+            busy={busy}
+            busyLabel={t("ds.busy.saving")}
+            // A field with a problem counts as a change: the press says the problem rather than "nothing changed".
+            disabledReason={problems.length === 0 && !changedSettings(settings, draft) ? t("ds.disabled.nothing_changed") : undefined}
+          >
             <Save aria-hidden />
             {t("workflows.settings.save")}
           </Button>
           {saved && (
-            <p role="status" className="text-sm text-fg-muted">
+            <p role="status" className="inline-flex items-center gap-inline-xs text-sm text-fg" data-look="saved">
+              <DrawIcon icon={CircleCheck} className="size-4 shrink-0 text-success" />
               {t("workflows.settings.saved")}
             </p>
           )}

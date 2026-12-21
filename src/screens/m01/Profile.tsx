@@ -26,7 +26,9 @@ import type { ApiErrorBody } from "../../api/errors";
 import { Button } from "../../ds/components/button";
 import { Field, Form, Label } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
+import { CircleCheck } from "lucide-react";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
@@ -106,10 +108,18 @@ export default function Profile() {
           <p className="text-sm text-fg">{me.email}</p>
         </div>
         <div className="flex items-center gap-3">
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" busy={busy} busyLabel={t("ds.busy.saving")}>
             {t("auth.account.save")}
           </Button>
-          {saved && <p className="text-sm text-fg-muted">{t("auth.account.saved")}</p>}
+          {/* Saved in the success look, the check drawn once; a polite status mounted empty, so it is said. */}
+          <p role="status" data-testid="profile-saved" className="inline-flex items-center gap-inline-xs text-sm font-medium text-success">
+            {saved && (
+              <>
+                <DrawIcon icon={CircleCheck} className="size-icon-sm shrink-0" />
+                {t("auth.account.saved")}
+              </>
+            )}
+          </p>
         </div>
       </Form>
       {/* The places under the account: one list of links, stack-md apart, the page gap above it. */}

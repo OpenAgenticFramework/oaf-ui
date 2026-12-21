@@ -18,6 +18,7 @@
  * The workspaces to choose from are `listWorkspacesForOperator`, every page, deleted ones left out
  * (they run nothing).
  */
+import { CircleCheck } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -30,6 +31,7 @@ import { Field, Form, Label } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { OperatorFrame } from "./OperatorFrame";
 import { useT } from "../../i18n";
 import { wholeNumber } from "../settings/RunSettings";
@@ -87,7 +89,8 @@ function DefaultCap({ onChange, notice }: { onChange(change: Change): void; noti
           {(p) => <Input {...p} className="w-32" inputMode="numeric" value={typed} onChange={(e) => setTyped(e.target.value)} />}
         </Field>
         {notice && (
-          <p role="status" className="text-sm text-fg">
+          <p role="status" className="inline-flex items-center gap-inline-xs text-sm text-success">
+            <DrawIcon icon={CircleCheck} className="size-icon-sm shrink-0" />
             {notice}
           </p>
         )}
@@ -151,7 +154,8 @@ function WorkspaceCap({ onChange, notice }: { onChange(change: Change): void; no
           {(p) => <Input {...p} className="w-32" inputMode="numeric" value={typed} onChange={(e) => setTyped(e.target.value)} />}
         </Field>
         {notice && (
-          <p role="status" className="text-sm text-fg">
+          <p role="status" className="inline-flex items-center gap-inline-xs text-sm text-success">
+            <DrawIcon icon={CircleCheck} className="size-icon-sm shrink-0" />
             {notice}
           </p>
         )}
@@ -216,7 +220,7 @@ function ConfirmChange({ change, onClose, onDone }: { change: Change; onClose():
           <Button variant="secondary" onClick={onClose} disabled={busy}>
             {t("operator.run_cap.keep")}
           </Button>
-          <Button onClick={() => void send()} disabled={busy}>
+          <Button onClick={() => void send()} busy={busy} busyLabel={t("ds.busy.saving")}>
             {t("operator.run_cap.confirm")}
           </Button>
         </DialogFooter>

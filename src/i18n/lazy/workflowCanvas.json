@@ -1,6 +1,7 @@
 {
   "en": {
     "workflowCanvas": {
+      "loading_workflow": "the workflow",
       "panel": "Workflow panel",
       "views": "Workflow views",
       "close_panel": "Close panel",
@@ -109,7 +110,8 @@
         "agent_unpublished_body_ask": "A run stops at the step that uses it. Ask whoever made it to publish it.",
         "agent_publish_one": "Publish the agent",
         "agent_publish_many": "Publish the agents",
-        "agent_open": "Open the agent"
+        "agent_open": "Open the agent",
+        "reading_triggers": "Wait while this workflow's triggers are read."
       },
       "add": {
         "button": "Add step",
@@ -150,7 +152,9 @@
         "no_drawing": "The graph this run ran could not be read. Its steps are on the run page.",
         "other_workflow": "This run is of another workflow.",
         "not_found": "We can't find this run, or you can't open it.",
-        "reading": "Reading the run…"
+        "reading": "Reading the run…",
+        "loading_thing": "the run",
+        "timed_out_because": "Stopped by a limit: {reason}"
       },
       "undo": {
         "removed_one": "Removed step {name}",
@@ -170,6 +174,7 @@
   "es": {
     "workflowCanvas": {
       "panel": "Panel del flujo de trabajo",
+      "loading_workflow": "el flujo de trabajo",
       "views": "Vistas del flujo de trabajo",
       "close_panel": "Cerrar panel",
       "wide_panel": "Panel ancho",
@@ -277,7 +282,8 @@
         "agent_unpublished_body_ask": "Una ejecución se detiene en el paso que lo usa. Pide a quien lo creó que lo publique.",
         "agent_publish_one": "Publicar el agente",
         "agent_publish_many": "Publicar los agentes",
-        "agent_open": "Abrir el agente"
+        "agent_open": "Abrir el agente",
+        "reading_triggers": "Espera mientras se leen los activadores de este flujo de trabajo."
       },
       "add": {
         "button": "Añadir paso",
@@ -318,7 +324,9 @@
         "no_drawing": "No se pudo leer el grafo que ejecutó. Sus pasos están en la página de la ejecución.",
         "other_workflow": "Esta ejecución es de otro workflow.",
         "not_found": "No encontramos esta ejecución, o no puedes abrirla.",
-        "reading": "Leyendo la ejecución…"
+        "reading": "Leyendo la ejecución…",
+        "loading_thing": "la ejecución",
+        "timed_out_because": "Detenida por un límite: {reason}"
       },
       "undo": {
         "removed_one": "Se quitó el paso {name}",

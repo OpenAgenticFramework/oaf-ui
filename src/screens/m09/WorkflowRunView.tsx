@@ -19,6 +19,10 @@
  * - **The pending action** the run waits on is read (`getPendingAction`) when the waiting event does not
  *   name its step, so only the node that owns it shows as waiting for a person.
  *
+ * - **How far it has got** (feedback states, progress A): while the run moves, a bar under the title
+ *   says "Step 3 of 4 · 62 %" from the steps that have settled; it is the one place the fraction is
+ *   known. A run already over when the page opened shows no bar: its steps say how it ended.
+ *
  * Loaded lazily: it carries the canvas, which the initial bundle does not.
  */
 import { useQuery } from "@tanstack/react-query";
@@ -30,6 +34,9 @@ import { useApi } from "../../api/react";
 import { isRunOver, type Run, type RunEvent } from "../../api/runs";
 import { indexKinds, kindOf, type WorkflowGraph } from "../../ds/canvas";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { LoadingLabel, Skeleton } from "../../ds/patterns/Loading";
+import { ProgressBar } from "../../ds/patterns/ProgressBar";
+import type { RunNodeState } from "../../ds/patterns/StatusBadge";
 import { useT } from "../../i18n";
 import { listAllNodeKinds, NODE_KINDS_KEY } from "../m08/workflows";
 import { Placement } from "../m15/placement";
@@ -158,7 +165,13 @@ export default function WorkflowRunView({
         </h2>
         {!drawable && <p className="text-sm text-fg-muted">{t("runs.workflow.no_drawing")}</p>}
         {(pinned.isError || kinds.isError) && <ApiErrorMessage error={asErrorBody(pinned.error ?? kinds.error)} />}
-        {drawable && !pinned.isError && !kinds.isError && (!graph || !kinds.data) && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
+        {graph && <RunProgress states={states} over={over} />}
+        {drawable && !pinned.isError && !kinds.isError && (!graph || !kinds.data) && (
+          <div aria-busy="true" className="grid gap-stack-sm" data-testid="workflow-run-loading">
+            <LoadingLabel thing={t("run_page.feedback.steps")} />
+            <Skeleton className="h-48 w-full" />
+          </div>
+        )}
         {/* The step's panel takes a column beside the drawing only while a step is open: until then the
             drawing has the page's whole width, and the hint is a line above it. */}
         {graph && opened === null && <p className="text-sm text-fg-muted">{t("runs.workflow.open_hint")}</p>}
@@ -188,4 +201,24 @@ export default function WorkflowRunView({
       {details ? details(<RunTimeline events={events} model={model} onOpenNode={setOpened} reveal={reveal} />) : <RunTimeline events={events} model={model} onOpenNode={setOpened} reveal={reveal} />}
     </div>
   );
+}
+
+/** The steps that have settled: what "Step n of m" counts as done. */
+const SETTLED: ReadonlySet<RunNodeState> = new Set(["done", "failed", "skipped"]);
+
+/**
+ * "Step n of m" for a workflow run that moves while the page is open: n is the step being worked on
+ * (settled + 1), the fill is the share settled. Shown from the moment the run is seen moving, and kept
+ * to its end so the finish is said once; never for a run that was already over.
+ */
+export function RunProgress({ states, over }: { states: Readonly<Record<string, RunNodeState>>; over: boolean }) {
+  const t = useT();
+  const [live, setLive] = useState(!over);
+  if (!over && !live) setLive(true);
+  const all = Object.values(states);
+  const total = all.length;
+  if (!live || total === 0) return null;
+  const settled = all.filter((s) => SETTLED.has(s)).length;
+  const value = over ? 1 : settled / total;
+  return <ProgressBar value={value} step={Math.min(settled + 1, total)} total={total} label={t("run_page.feedback.progress")} doneLabel={t("run_page.feedback.progress_done")} className="max-w-md" />;
 }

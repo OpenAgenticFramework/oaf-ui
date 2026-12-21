@@ -26,6 +26,7 @@ import { Field } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
+import { ActivitySpinner } from "./ActivityLine";
 
 /** The image types the picker offers. M18 stores any file; these are the ones a picture may be. */
 export const AVATAR_TYPES: readonly string[] = ["image/png", "image/jpeg", "image/webp", "image/gif"];
@@ -101,7 +102,9 @@ export function AgentAvatar({
         </Field>
       )}
       <div className="flex flex-wrap items-center gap-3 text-sm text-fg-muted">
-        <span>
+        {/* Uploading is the activity look: a turning spinner and the words, in the activity tone. */}
+        <span role="status" className={busy ? "inline-flex items-center gap-inline-xs font-medium text-activity" : undefined}>
+          {busy && <ActivitySpinner className="size-icon-sm shrink-0" />}
           {busy
             ? t("agents.profile.avatar_uploading")
             : picked !== null && set

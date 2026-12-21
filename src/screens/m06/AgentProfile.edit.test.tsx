@@ -171,8 +171,9 @@ test("a_save_sends_only_what_changed_with_the_revision_it_was_read_at", async ()
   const before = fake.agentRevisions.get(agent.id);
   await fillIn(user, instructions(), "Answer briefly.");
   await waitFor(() => expect(fake.agentLocks.get(agent.id)?.holder).toBe(fake.me.user_id));
-  // Publishing waits for the save.
-  expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+  // Publishing waits for the save, and says so (aria-disabled with its reason, feedback states 7a).
+  expect(screen.getByRole("button", { name: "Publish" })).toHaveAttribute("aria-disabled", "true");
+  expect(screen.getByText("Wait until your changes are saved.")).toBeVisible();
   await user.click(screen.getByLabelText("Guidelines"));
   await allSaved();
   expect(fake.agents[0].prompt).toBe("Answer briefly.");

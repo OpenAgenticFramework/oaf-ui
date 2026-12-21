@@ -257,11 +257,15 @@ test("while the addresses are being saved nothing can be added or removed, and w
   });
   await user.click(dialog.getByRole("button", { name: "Save the addresses" }));
 
+  await dialog.findByRole("button", { name: /Saving/ });
   const remove = dialog.getByRole("button", { name: "Remove api.billing.example.test" });
   await waitFor(() => expect(remove).toBeDisabled());
   expect(dialog.getByRole("button", { name: "Remove billing.example.test" })).toBeDisabled();
   expect(dialog.getByRole("button", { name: "Add" })).toBeDisabled();
-  expect(dialog.getByRole("button", { name: "Save the addresses" })).toBeDisabled();
+  // The Save pressed is busy (focus stays on it), not disabled.
+  const saving = dialog.getByRole("button", { name: /Saving/ });
+  expect(saving).toHaveAttribute("aria-busy", "true");
+  expect(saving).toHaveAttribute("aria-disabled", "true");
   expect(address).toBeDisabled();
   await user.click(remove);
   expect(dialog.getByText("api.billing.example.test")).toBeVisible();
@@ -486,6 +490,19 @@ test("the control: an address that needs the key still reads Working (OpenAgenti
   expect(screen.queryByText("Key not checked")).toBeNull();
 });
 
+test("a connection's own Test that the service refuses says so in the danger look, as an alert (F-059)", async () => {
+  const fake = new FakeApi();
+  const { id } = fake.connections.plant({ name: "Router", kind: "http_bearer", status: "ok" });
+  fake.connections.failingTests.set(id, "rejected");
+  await renderConnections(fake);
+  const user = userEvent.setup();
+  await openSettings(user, "Router");
+  await user.click(await screen.findByRole("button", { name: "Test" }));
+  const failed = await screen.findByText("Router did not accept its stored key.");
+  expect(failed.closest("[data-result]")).toHaveAttribute("role", "alert");
+  expect(failed.closest("[data-result]")).toHaveAttribute("data-result", "danger");
+});
+
 test("a connection's own Test says when the key was not checked (OpenAgenticFramework#757)", async () => {
   const fake = new FakeApi();
   fake.connections.plant({ name: "Router", kind: "http_bearer", status: "ok", settings: { repository: null, base_url: "https://public.example.test" }, secret_hosts: ["public.example.test"] });
@@ -500,6 +517,10 @@ test("a connection's own Test says when the key was not checked (OpenAgenticFram
     ),
   ).toBeVisible();
   expect(screen.queryByText("Router did not accept its stored key.")).toBeNull();
+  // A warning, not a success and not a failure (feedback states, F-059): the triangle and the polite status.
+  const said = screen.getByText(/Router answered, but its key was not checked/).closest("[data-result]");
+  expect(said).toHaveAttribute("data-result", "warning");
+  expect(said).toHaveAttribute("role", "status");
   // The "Working" from an earlier test does not stand beside it.
   await waitFor(() => expect(screen.queryByText("Working")).toBeNull());
   expect(fake.connections.connections[0].status).toBe("untested");
@@ -610,7 +631,10 @@ describe("a connection's own page (oaf-ui#103)", () => {
     await user.click(page.getByRole("button", { name: "Remove this connection" }));
     confirm = await screen.findByRole("dialog", { name: "Remove Billing API?" });
     await user.click(within(confirm).getByRole("button", { name: "Remove it" }));
-    expect(await screen.findByText("Billing API is removed.")).toBeVisible();
+    const removed = await screen.findByText("Billing API is removed.");
+    expect(removed).toBeVisible();
+    // A success toast, not the neutral grey one (F-069).
+    expect(removed.closest("[data-tone]")).toHaveAttribute("data-tone", "success");
     expect(await screen.findByRole("heading", { level: 1, name: "Connections" })).toBeVisible();
     expect(window.location.pathname).toBe("/connections/services");
     await waitFor(() => expect(queryRow(/Billing API/)).toBeNull());
@@ -674,6 +698,10 @@ describe("a connection's own page (oaf-ui#103)", () => {
   ])("%s says so, with the way back", async (_, path) => {
     await renderConnections(new FakeApi(), path);
     expect(await screen.findByRole("heading", { level: 1, name: "Connection not found" })).toBeVisible();
+    // The blocked look (feedback states): the tile, the word "Can't open", and Copy link beside the way back.
+    const page = screen.getByTestId("connection-not-found");
+    expect(page).toHaveTextContent("Can't open");
+    expect(screen.getByRole("button", { name: "Copy link" })).toBeVisible();
     expect(screen.getByRole("link", { name: "All connections" })).toHaveAttribute("href", "/connections/services");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -693,3 +721,26 @@ describe("a connection's own page (oaf-ui#103)", () => {
     }
   });
 });
+
+test("an MCP server still importing its tools is in the activity tone, and the list reads again until it is done (F-009)", async () => {
+  const fake = new FakeApi();
+  const now = new Date().toISOString();
+  fake.connections.mcpServers.push({
+    id: "mcps_9001",
+    name: "Docs",
+    url: "https://mcp.example.test/mcp",
+    connection_id: null,
+    status: "importing",
+    read_tools: [],
+    current_snapshot_id: "snap_9001",
+    tool_count: 0,
+    created_by: "usr_1",
+    created_at: now,
+    updated_at: now,
+  });
+  await renderSignedIn(fake, () => <Connections path="/connections/mcp" />);
+  const badge = await screen.findByText("Importing");
+  expect(badge.closest("[data-tone]")).toHaveAttribute("data-tone", "activity");
+  fake.connections.mcpServers[0].status = "ok";
+  await waitFor(() => expect(screen.queryByText("Importing")).toBeNull(), { timeout: 5000 });
+}, 10_000);

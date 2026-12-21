@@ -6,11 +6,12 @@
  * way to the card, which is in another pane. The run goes no further until it is answered, so the
  * chat never says the assistant is working meanwhile, and Send stays held: a message would not be
  * read until the card is answered. Rejecting the card is how to ask the assistant something else
- * first, and the chat says so (OpenAgenticFramework#779).
+ * first, and the chat says so (OpenAgenticFramework#779). Each request is marked with the solid Needs
+ * you badge.
  */
-import { Hourglass } from "lucide-react";
 import { Button } from "../../ds/components/button";
 import { showPane } from "../../ds/patterns/SplitPanes";
+import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/waitingForYou.json";
@@ -25,8 +26,9 @@ export function WaitingForYou({ actions }: { actions: readonly PendingAction[] }
   return (
     <div role="status" data-testid="waiting-for-you" className="grid gap-1 text-sm text-fg">
       {actions.map((action) => (
-        <p key={action.id} className="flex flex-wrap items-baseline gap-x-inline-sm">
-          <Hourglass aria-hidden className="size-3.5 self-center" />
+        <p key={action.id} className="flex flex-wrap items-baseline gap-x-inline-sm gap-y-stack-xs">
+          {/* The one solid status, its slow ring stopped once seen (StatusBadge's Needs you). */}
+          <StatusBadge state="waiting_for_person" label={t("ds.needs_you")} className="self-center" />
           <span>{t("waiting_for_you.line")}</span>
           <CardLink action={action} />
         </p>

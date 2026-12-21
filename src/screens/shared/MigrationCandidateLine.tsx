@@ -33,7 +33,8 @@ export function MigrationCandidateLine({ candidate }: { candidate: MigrationCand
     switch (candidate.status) {
       case "pending":
         return (
-          <Badge icon={LoaderCircle} className="[&_[data-icon]]:motion-safe:animate-spin">
+          // Still running, in the activity tone (F-030): the spinner turns, not a grey chip.
+          <Badge tone="activity" icon={LoaderCircle}>
             {t("versions.candidate_pending", { done: candidate.tests_passed + candidate.tests_failed, total })}
           </Badge>
         );

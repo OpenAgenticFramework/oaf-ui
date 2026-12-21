@@ -28,7 +28,7 @@
  * when the file has them — an agent that may reach nothing says nothing.
  */
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, FileUp, TriangleAlert, Upload } from "lucide-react";
+import { ArrowLeft, CircleCheck, FileUp, Lock, TriangleAlert, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
@@ -36,6 +36,8 @@ import { modelOptionsQuery } from "../m04/modelOptions";
 import { Button } from "../../ds/components/button";
 import { Field, Form } from "../../ds/components/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
+import { LoadingLabel } from "../../ds/patterns/Loading";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
@@ -73,6 +75,8 @@ export default function ImportScreen({ area }: { area: Area }) {
   const [problem, setProblem] = useState<FileProblem | null>(null);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const [busy, setBusy] = useState(false);
+  // "Read the file" pressed with no file chosen: said under the field (validation B), not silence (F-063).
+  const [noFile, setNoFile] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
   const startAgain = () => {
@@ -87,6 +91,7 @@ export default function ImportScreen({ area }: { area: Area }) {
 
   /** Another file was chosen: what is on screen belongs to the last one, and Create would make it. */
   const chooseAnother = () => {
+    setNoFile(false);
     setBundle(null);
     setPreview(null);
     setAnswers(noAnswers());
@@ -96,7 +101,11 @@ export default function ImportScreen({ area }: { area: Area }) {
 
   const read = async () => {
     const file = input.current?.files?.[0];
-    if (!file) return;
+    if (!file) {
+      setNoFile(true);
+      input.current?.focus();
+      return;
+    }
     setBusy(true);
     setProblem(null);
     setError(null);
@@ -168,12 +177,14 @@ export default function ImportScreen({ area }: { area: Area }) {
           if (!busy) void read();
         }}
       >
-        <Field label={t("portability.file_label")} description={t("portability.file_help")}>
+        <Field label={t("portability.file_label")} description={t("portability.file_help")} error={noFile ? t("portability.no_file") : undefined} announceError>
           {(p) => <input {...p} ref={input} type="file" accept="application/json,.json" className="text-sm text-fg" disabled={busy} onChange={chooseAnother} />}
         </Field>
-        <Button type="submit" variant="secondary" className="w-fit" disabled={busy}>
+        {/* Busy while the file is read and the preview asked for (F-016): the activity tint, a spinner and
+            the gerund, focus kept. */}
+        <Button type="submit" variant="secondary" className="w-fit" busy={busy && !preview} busyLabel={t("portability.reading_busy")}>
           <FileUp aria-hidden />
-          {busy && !preview ? t("portability.reading") : t("portability.read")}
+          {t("portability.read")}
         </Button>
       </Form>
 
@@ -187,7 +198,13 @@ export default function ImportScreen({ area }: { area: Area }) {
           {!blocked && <Blanks preview={preview} answers={answers} onAnswers={setAnswers} />}
           {error && <Refusal error={error} />}
           {!blocked && (
-            <Button className="w-fit" disabled={busy || !answersComplete(preview, answers)} onClick={() => void create()}>
+            <Button
+              className="w-fit"
+              busy={busy}
+              busyLabel={t("ds.busy.creating")}
+              disabledReason={answersComplete(preview, answers) ? undefined : t("portability.blanks_unanswered")}
+              onClick={() => void create()}
+            >
               <Upload aria-hidden />
               {t("portability.create")}
             </Button>
@@ -238,12 +255,11 @@ function WillMake({ preview, bundle }: { preview: ImportPreview; bundle: Definit
         )}
       </section>
       {secrets.length > 0 && (
-        <section
-          role="alert"
-          className="grid gap-2 rounded-lg border border-status-waiting_for_person bg-status-waiting_for_person-bg p-4 text-status-waiting_for_person-fg"
-        >
+        // A warning (F-048): the warning tone with its stripe and its triangle, which tilts once as it
+        // arrives; no longer the Needs you teal.
+        <section role="alert" data-tone="warning" className="oaf-notice grid gap-2 rounded-lg border border-warning-border bg-warning-bg p-4 text-fg">
           <h2 className="flex items-center gap-2 text-base font-semibold">
-            <TriangleAlert aria-hidden className="size-4 shrink-0" />
+            <TriangleAlert aria-hidden className="fb-tilt-once size-4 shrink-0 text-warning" />
             {t("portability.secrets_title")}
           </h2>
           <p className="text-sm">{t("portability.secrets_body")}</p>
@@ -264,8 +280,13 @@ function WillMake({ preview, bundle }: { preview: ImportPreview; bundle: Definit
 function Missing({ preview }: { preview: ImportPreview }) {
   const t = useT();
   return (
-    <section role="alert" className="grid gap-2 rounded-lg border border-danger bg-surface p-4">
-      <h2 className="text-base font-semibold text-danger">{t("portability.missing_title")}</h2>
+    // Blocked, not failed (F-091): nothing went wrong, this server lacks a part. The blocked tone, its
+    // stripe and a lock that settles.
+    <section role="alert" data-tone="blocked" className="oaf-notice grid gap-2 rounded-lg border border-blocked-border bg-blocked-bg p-4">
+      <h2 className="flex items-center gap-2 text-base font-semibold text-fg">
+        <Lock aria-hidden className="fb-settle size-4 shrink-0 text-blocked" />
+        {t("portability.missing_title")}
+      </h2>
       <p className="text-sm text-fg">{t("portability.missing_body")}</p>
       <ul className="grid list-disc gap-1 pl-5 text-sm text-fg">
         {(preview.missing ?? []).map((item) => (
@@ -345,9 +366,9 @@ function ModelBlankField({ blank, value, onChange }: { blank: ModelBlank; value:
         if (options.isError) return <Refusal error={asErrorBody(options.error)} />;
         if (!options.data)
           return (
-            <p id={control.id} className="text-sm text-fg-muted">
-              {t("shell.loading")}
-            </p>
+            <div id={control.id} aria-busy="true">
+              <LoadingLabel />
+            </div>
           );
         if (options.data.models.length === 0)
           return (
@@ -381,8 +402,12 @@ function ModelBlankField({ blank, value, onChange }: { blank: ModelBlank; value:
 function Made({ made, onAgain }: { made: ImportedDefinitions; onAgain(): void }) {
   const t = useT();
   return (
-    <section role="status" className="grid gap-3 rounded-lg border border-border bg-surface p-4">
-      <h2 className="text-base font-semibold text-fg">{t("portability.done_title")}</h2>
+    // Done (success B): the success tone and its stripe, the check drawn once.
+    <section role="status" data-tone="success" className="oaf-notice grid gap-3 rounded-lg border border-success-border bg-success-bg p-4">
+      <h2 className="flex items-center gap-2 text-base font-semibold text-fg">
+        <DrawIcon icon={CircleCheck} className="size-4 shrink-0 text-success" />
+        {t("portability.done_title")}
+      </h2>
       <p className="text-sm text-fg-muted">{t("portability.done_body")}</p>
       <ul className="grid list-disc gap-2 pl-5 text-sm">
         {(made.agents ?? []).map((agent) => (

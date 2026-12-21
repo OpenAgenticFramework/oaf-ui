@@ -18,13 +18,14 @@
  * Offered only while a version is live (a stopped target is published again by publishing) and to a
  * role with the publish action; the service decides the call, and a refusal is shown by its key.
  */
-import { CheckCircle2, PlugZap, Undo2 } from "lucide-react";
+import { CheckCircle2, CircleCheck, PlugZap, Undo2 } from "lucide-react";
 import { useId, useState } from "react";
 import type { ApiErrorBody } from "../../api/errors";
 import { Button } from "../../ds/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../../ds/components/dialog";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/versions.json";
@@ -80,7 +81,8 @@ export function LiveVersionAction({
           size="sm"
           variant="secondary"
           className="w-fit"
-          disabled={busy}
+          busy={busy}
+          busyLabel={t("ds.busy.connecting")}
           aria-describedby={triggers ? hintId : undefined}
           onClick={async () => {
             setReconnected(false);
@@ -96,7 +98,9 @@ export function LiveVersionAction({
           </p>
         )}
         {reconnected && (
-          <p role="status" className="text-sm text-fg-muted">
+          // Done, in the success look (F-040): the check draws once beside the words.
+          <p role="status" className="flex items-start gap-inline-xs text-sm text-fg">
+            <DrawIcon icon={CircleCheck} className="mt-0.5 size-icon-sm shrink-0 text-success" />
             {t(triggers ? "versions.reconnected_triggers" : "versions.reconnected")}
           </p>
         )}
@@ -124,11 +128,12 @@ export function LiveVersionAction({
             <DialogDescription>{t("versions.make_live_body")}</DialogDescription>
             {error && <ApiErrorMessage error={error} />}
             <DialogFooter>
-              <Button variant="secondary" onClick={() => setOpen(false)} disabled={busy}>
+              <Button variant="secondary" onClick={() => setOpen(false)} disabledReason={busy ? t("ds.disabled.busy") : undefined}>
                 {t("ds.cancel")}
               </Button>
               <Button
-                disabled={busy}
+                busy={busy}
+                busyLabel={t("ds.busy.updating")}
                 onClick={async () => {
                   if (await run()) setOpen(false);
                 }}

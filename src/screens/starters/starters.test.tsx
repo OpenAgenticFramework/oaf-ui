@@ -90,7 +90,10 @@ test("somebody who cannot edit workflows gets no form from its address either", 
   const fake = new FakeApi();
   fake.me.role = "viewer";
   await renderSignedIn(fake, () => <Templates path="/templates/newsletter" />);
-  expect(await screen.findByText(/Someone who can edit both/, {}, SLOW)).toBeVisible();
+  const note = await screen.findByText(/Someone who can edit both/, {}, SLOW);
+  expect(note).toBeVisible();
+  // The blocked look: its lock beside the reason.
+  expect(note.querySelector("svg.text-blocked")).not.toBeNull();
   expect(screen.queryByRole("button", { name: /^Create/ })).toBeNull();
 });
 
@@ -99,7 +102,9 @@ test("Create waits for every required field, sends lists as lists, and ends on t
   const fake = withAccount();
   await renderSignedIn(fake, () => <UseStarter slug="newsletter" />);
   expect(await screen.findByLabelText(/^Name/, {}, SLOW)).toHaveValue("Newsletter");
-  expect(screen.getByRole("button", { name: "Create workflow" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Create workflow" })).toHaveAttribute("aria-disabled", "true");
+  // Why, under it (the DisabledReason rule).
+  expect(screen.getByRole("button", { name: "Create workflow" })).toHaveAccessibleDescription("Fill in every required field first.");
   await fill(user);
   await user.click(screen.getByRole("button", { name: "Create workflow" }));
 
@@ -107,6 +112,10 @@ test("Create waits for every required field, sends lists as lists, and ends on t
   const reader = fake.agents.at(-1)!;
   expect(within(next).getByRole("link", { name: "Newsletter: feed reader" })).toHaveAttribute("href", `/agents/${reader.id}`);
   expect(within(next).getByText("Newsletter is ready as a draft.")).toBeVisible();
+  // Done in the success look: its tone, and the check drawn in.
+  const done = within(next).getByRole("status");
+  expect(done).toHaveAttribute("data-tone", "success");
+  expect(done.querySelector("[data-draw-icon]")).not.toBeNull();
   const readerRow = within(next).getByRole("link", { name: "Newsletter: feed reader" }).closest("li")!;
   expect(within(readerRow).getByText("Draft")).toBeVisible();
   const made = fake.workflows.rows.at(-1)!;
@@ -184,7 +193,7 @@ test("only accounts the template can use are offered", async () => {
 test("with no account that fits, the form points at Connections", async () => {
   await renderSignedIn(new FakeApi(), () => <UseStarter slug="newsletter" />);
   expect(await screen.findByRole("link", { name: "Add one in Connections" }, SLOW)).toHaveAttribute("href", "/connections/services");
-  expect(screen.getByRole("button", { name: "Create workflow" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Create workflow" })).toHaveAttribute("aria-disabled", "true");
 });
 
 test("a refused value is said under its field, and what was typed is kept", async () => {
@@ -250,6 +259,7 @@ test("a template for an outside service asks for the key alone and makes the con
   await renderSignedIn(fake, () => <UseStarter slug="lead-finder" />);
   expect(await screen.findByRole("link", { name: "Get a key from Maps" }, SLOW)).toHaveAttribute("href", "https://maps.example/keys");
   expect(screen.getByLabelText(/^Maps key/)).toHaveAccessibleDescription(/Your own key.*never shown again/);
+  expect(screen.getByRole("button", { name: "Save key" })).toHaveAccessibleDescription(/Paste the key first/);
   await pasteKey(user, " k-good ");
   await user.click(screen.getByRole("button", { name: "Save key" }));
   // The other service's connection was never offered, and the new one is already picked.

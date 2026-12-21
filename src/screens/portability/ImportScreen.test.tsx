@@ -89,7 +89,9 @@ test("a file exported elsewhere is read, shown, filled in and imported as drafts
   expect(screen.getByRole("alert")).toHaveTextContent("Digest: settings.vars.api_key, fetch.args.token");
 
   // Nothing is created until both blanks are answered.
-  expect(screen.getByRole("button", { name: "Create the drafts" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Create the drafts" })).toHaveAttribute("aria-disabled", "true");
+  // Why, under it (the DisabledReason rule).
+  expect(screen.getByRole("button", { name: "Create the drafts" })).toHaveAccessibleDescription("Choose an answer for every blank first.");
   await user.click(screen.getByRole("combobox", { name: "account-billing-api" }));
   await user.click(await screen.findByRole("option", { name: "Our billing key" }));
   await user.click(screen.getByRole("combobox", { name: "model-model-1" }));
@@ -173,7 +175,7 @@ test("a blank whose kind nothing fits points at Connections instead of an empty 
   await renderSignedIn(fake, () => <ImportScreen area="agents" />);
   await choose(user, await exportedFile());
   expect(await screen.findByRole("link", { name: "Add one in Connections" }, SLOW)).toHaveAttribute("href", "/connections/services");
-  expect(screen.getByRole("button", { name: "Create the drafts" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Create the drafts" })).toHaveAttribute("aria-disabled", "true");
 });
 
 test("a blank says who used it and the kind it needs, so three of them can be told apart", async () => {
@@ -217,7 +219,7 @@ test("the import is in Spanish for somebody reading in Spanish", async () => {
   await user.upload(await screen.findByLabelText("El archivo", {}, SLOW), asFile(file));
   await user.click(screen.getByRole("button", { name: "Leer el archivo" }));
   expect(await screen.findByRole("heading", { name: "Qué va a crear esto" }, SLOW)).toBeVisible();
-  expect(screen.getByRole("button", { name: "Crear los borradores" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Crear los borradores" })).toHaveAttribute("aria-disabled", "true");
 });
 
 test("choosing another file clears what the last one would make", async () => {
@@ -230,4 +232,39 @@ test("choosing another file clears what the last one would make", async () => {
   await user.upload(screen.getByLabelText("The file"), asFile("{}", "another.json"));
   expect(screen.queryByRole("button", { name: "Create the drafts" })).toBeNull();
   expect(screen.queryByRole("heading", { name: "What this will make" })).toBeNull();
+});
+
+test("Read the file with no file chosen says so under the field, as an alert, and reads nothing", async () => {
+  const user = userEvent.setup();
+  const fake = receiver();
+  await renderSignedIn(fake, () => <ImportScreen area="agents" />);
+  await user.click(await screen.findByRole("button", { name: "Read the file" }, SLOW));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Choose the file to read first.");
+  expect(screen.getByLabelText("The file")).toHaveAttribute("aria-invalid", "true");
+  expect(fake.requestsTo("/v1/definitions/import/preview", "POST")).toHaveLength(0);
+  // Choosing a file clears it.
+  await user.upload(screen.getByLabelText("The file"), asFile(await exportedFile()));
+  expect(screen.queryByText("Choose the file to read first.")).toBeNull();
+});
+
+test("while the file is read the button is busy, keeps its focus, and says so", async () => {
+  const user = userEvent.setup();
+  const fake = receiver();
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const fetch = fake.fetch;
+  Object.assign(fake, {
+    fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (input instanceof Request && input.url.endsWith("/v1/definitions/import/preview")) await held;
+      return fetch(input, init);
+    },
+  });
+  await renderSignedIn(fake, () => <ImportScreen area="agents" />);
+  await user.upload(await screen.findByLabelText("The file", {}, SLOW), asFile(await exportedFile()));
+  await user.click(screen.getByRole("button", { name: "Read the file" }));
+  const button = await screen.findByRole("button", { name: /Reading the file/ });
+  expect(button).toHaveAttribute("aria-busy", "true");
+  expect(button).not.toBeDisabled();
+  release();
+  expect(await screen.findByRole("heading", { name: "What this will make" }, SLOW)).toBeVisible();
 });

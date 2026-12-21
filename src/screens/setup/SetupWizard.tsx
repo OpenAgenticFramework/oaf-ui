@@ -15,12 +15,14 @@
  */
 import { Suspense, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, CircleDashed, Loader } from "lucide-react";
+import { Check, CircleDashed, LoaderCircle } from "lucide-react";
 import { useApi, useMe, useSessionState } from "../../api/react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { Button } from "../../ds/components/button";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { ReadErrorBoundary } from "../../ds/patterns/ErrorBoundary";
+import { RouteFallback } from "../../ds/patterns/Loading";
+import { ProgressBar } from "../../ds/patterns/ProgressBar";
 import { usePageTitle } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { cn } from "../../ds/cn";
@@ -45,7 +47,6 @@ import {
 } from "./setup";
 
 export default function SetupWizard() {
-  const t = useT();
   // The link's token comes out of the address bar here, on the wizard's first render and before
   // anything below can make a call or choose a branch. Only `FirstAdmin` ever uses it; every other
   // branch (a failed status read, a session that already exists, a later step, a finished install)
@@ -71,7 +72,7 @@ export default function SetupWizard() {
     // failed `getSetupStatus` — a server still starting up is the likely case — would unwind to the
     // root and leave a blank page in front of somebody installing the product.
     <ReadErrorBoundary>
-      <Suspense fallback={<p className="p-8 text-fg-muted">{t("shell.loading")}</p>}>
+      <Suspense fallback={<RouteFallback />}>
         <Wizard token={token} />
       </Suspense>
     </ReadErrorBoundary>
@@ -79,7 +80,6 @@ export default function SetupWizard() {
 }
 
 function Wizard({ token }: { token: string | null }) {
-  const t = useT();
   const status = useSetupStatus();
   // The finish's refusal outlives the finish screen: when it sends the person back to step 6, the
   // step is drawn with the words of the refusal that put it there (see `FinishStep`).
@@ -90,7 +90,7 @@ function Wizard({ token }: { token: string | null }) {
     <SetupFrame place={place} states={stateByStep(status)}>
       {/* Its own boundary, so a step's read suspends the step and not the chrome: the list of where
           we are must not vanish and come back every time a step loads what it needs. */}
-      <Suspense fallback={<p className="text-sm text-fg-muted">{t("shell.loading")}</p>}>
+      <Suspense fallback={<RouteFallback />}>
         <StepBody place={place} token={token} finishRefusal={finishRefusal} onFinishRefused={setFinishRefusal} />
       </Suspense>
     </SetupFrame>
@@ -125,6 +125,7 @@ function SetupFrame({ place, states, children }: { place: Place; states: Record<
   usePageTitle(t("setup.title"));
   const stepNumbers = [1, 2, 3, 4, 5, 6, 7] as const;
   const currentNumber = place === "finish" ? 7 : place;
+  const settled = stepNumbers.filter((step) => states[step] === "done" || states[step] === "skipped").length;
   return (
     <main className="mx-auto grid w-full max-w-2xl gap-6 p-6 md:p-8">
       <header className="grid gap-1">
@@ -132,21 +133,34 @@ function SetupFrame({ place, states, children }: { place: Place; states: Record<
         <h1 className="text-2xl font-semibold text-fg">{t("setup.title")}</h1>
         {/* The one line a test and a person both read for "where am I": the current step's name. */}
         <p className="text-sm text-fg-muted">
-          {t("setup.progress", { current: currentNumber, total: stepNumbers.length })} ·{" "}
           <span data-testid="setup-step" className="font-medium text-fg">
             {t(stepNameKey(place))}
           </span>
         </p>
       </header>
+      {/* Progress A: the activity bar fills with the settled steps, "Step 3 of 7 · 29 %" under it, and a
+          polite status says each new step (never each percent). */}
+      <ProgressBar label={t("setup.steps_label")} value={settled / stepNumbers.length} step={currentNumber} total={stepNumbers.length} />
       <ol className="grid gap-1" aria-label={t("setup.steps_label")}>
         {stepNumbers.map((step) => {
           const done = states[step] === "done" || states[step] === "skipped";
           const current = step === currentNumber;
-          // State is never colour alone: each one carries its own icon beside its own words.
-          const Icon = done ? Check : current ? Loader : CircleDashed;
+          // State is never colour alone: each one carries its own icon beside its own words. The step under
+          // way turns in the activity tone (still under reduced motion: its word "now" says it); a
+          // done one is the success check.
+          const Icon = done ? Check : current ? LoaderCircle : CircleDashed;
           return (
-            <li key={step} className={cn("flex items-center gap-2 text-sm", current ? "font-medium text-fg" : "text-fg-muted")}>
-              <Icon aria-hidden data-icon className="size-4 shrink-0" />
+            <li
+              key={step}
+              aria-current={current ? "step" : undefined}
+              data-step-state={done ? "done" : current ? "current" : "later"}
+              className={cn("flex items-center gap-2 text-sm", current ? "font-medium text-fg" : "text-fg-muted")}
+            >
+              <Icon
+                aria-hidden
+                data-icon
+                className={cn("size-4 shrink-0", current && !done && "fb-spin text-activity", done && states[step] === "done" && "text-success")}
+              />
               <span>{t(`setup.step.${STEP_NAMES[step]}`)}</span>
               <span className="text-xs">
                 {t(`setup.state.${states[step] === "skipped" ? "skipped" : done ? "done" : current ? "current" : "later"}`)}
@@ -212,7 +226,7 @@ function FinishStep({ onRefused }: { onRefused: (refusal: ApiErrorBody | null) =
       <p className="text-sm text-fg-muted">{t("setup.finish.body", { name: me.name })}</p>
       <p className="text-sm text-fg-muted">{t("setup.finish.runner_ok")}</p>
       {error && <ApiErrorMessage error={error} />}
-      <Button className="w-fit" disabled={busy} onClick={() => void finish()}>
+      <Button className="w-fit" busy={busy} busyLabel={t("ds.busy.working")} onClick={() => void finish()}>
         {t("setup.finish.submit")}
       </Button>
     </>

@@ -13,8 +13,9 @@ import { SessionHolder, type FragmentLogin } from "./api/session";
 import { TooltipProvider } from "./ds/components/tooltip";
 import { ToastProvider } from "./ds/components/toast";
 import { ReadErrorBoundary } from "./ds/patterns/ErrorBoundary";
+import { RouteFallback } from "./ds/patterns/Loading";
 import { ThemeProvider } from "./ds/theme";
-import { i18n, useT } from "./i18n";
+import { i18n } from "./i18n";
 import HealthPage from "./screens/health/HealthPage";
 import Home from "./screens/home/Home";
 import Profile from "./screens/m01/Profile";
@@ -103,6 +104,8 @@ const OperatorConsole = lazyRoute(() => import("./screens/operator/OperatorConso
 const AcceptInvitation = lazyRoute(() => import("./screens/m01/AcceptInvitation"));
 // The agent builder's split view (oaf-ui#20) loads when first opened, like the workflow builder.
 const AgentBuilder = lazyRoute(loadAgentBuilder);
+// An address that leads nowhere (feedback states, approved 7b): rare, so its page and words load with it.
+const NotFoundPage = lazyRoute(() => import("./shell/Blocked"));
 
 /**
  * The route chunks fetched shortly after sign-in (OpenAgenticFramework#654): opening a workflow or a
@@ -201,7 +204,6 @@ function SignedOutRoutes({ path, notice }: { path: string; notice?: ApiErrorBody
  * into the app, into the challenge, or back to the form with the reason it did not work.
  */
 function CallbackRoute({ login, signedIn }: { login: FragmentLogin; signedIn: boolean }) {
-  const t = useT();
   const challenge = login.outcome === "second_factor" && !signedIn;
   // Read once on the first render, and forgotten in the effect: StrictMode runs effects twice.
   const [back] = useState(returnPath);
@@ -215,11 +217,10 @@ function CallbackRoute({ login, signedIn }: { login: FragmentLogin; signedIn: bo
     redirect(signedIn ? back : "/sign-in");
   }, [challenge, signedIn, back]);
   if (challenge) return <SecondFactor onSignedIn={() => redirect(back)} onStartAgain={() => redirect("/sign-in")} />;
-  return <p className="p-8 text-fg-muted">{t("shell.loading")}</p>;
+  return <RouteFallback />;
 }
 
 export function Routes({ session, apiBaseUrl }: { session: SessionHolder; apiBaseUrl: string }) {
-  const t = useT();
   const path = routePath(usePath());
   const [booted, setBooted] = useState(false);
   const [login, setLogin] = useState<FragmentLogin>({ outcome: "no_code" });
@@ -270,7 +271,7 @@ export function Routes({ session, apiBaseUrl }: { session: SessionHolder; apiBas
   if (approval) {
     const credential = takeApprovalLink();
     return (
-      <Suspense fallback={<p className="p-8 text-fg-muted">{t("shell.loading")}</p>}>
+      <Suspense fallback={<RouteFallback />}>
         <ApprovalLinkPage key={approval[1]} actionId={decodeURIComponent(approval[1])} credential={credential} session={session} />
       </Suspense>
     );
@@ -278,14 +279,14 @@ export function Routes({ session, apiBaseUrl }: { session: SessionHolder; apiBas
   // The setup link's token leaves the address bar now, while the session is still being resumed,
   // rather than once the wizard first draws (rule 2). It is held in memory for the wizard.
   if (path === "/setup") takeSetupToken();
-  if (!booted) return <p className="p-8 text-fg-muted">{t("shell.loading")}</p>;
+  if (!booted) return <RouteFallback />;
   // First run (M17). Before the signed-out branch, because the wizard runs on both sides of a
   // sign-in: its first step has no session and its later steps act with the operator's. And
   // outside `AppShell`, because until the first admin confirms two-factor enrolment their session
   // cannot read the workspace the shell's top bar draws (M01's first-admin exception).
   if (path === "/setup")
     return (
-      <Suspense fallback={<p className="p-8 text-fg-muted">{t("shell.loading")}</p>}>
+      <Suspense fallback={<RouteFallback />}>
         <SetupWizard />
       </Suspense>
     );
@@ -324,10 +325,9 @@ export function Routes({ session, apiBaseUrl }: { session: SessionHolder; apiBas
  * a member's screen, which cannot record the setup step their install is waiting on.
  */
 function EnrolmentGate({ children }: { children: ReactNode }) {
-  const t = useT();
   return (
     <ReadErrorBoundary>
-      <Suspense fallback={<p className="p-8 text-fg-muted">{t("shell.loading")}</p>}>
+      <Suspense fallback={<RouteFallback />}>
         <MeGate>{children}</MeGate>
       </Suspense>
     </ReadErrorBoundary>
@@ -351,11 +351,10 @@ function MeGate({ children }: { children: ReactNode }) {
  * `/setup` is where enrolment is, open or finished.
  */
 function SetupGate() {
-  const t = useT();
   useEffect(() => {
     redirect("/setup");
   }, []);
-  return <p className="p-8 text-fg-muted">{t("shell.loading")}</p>;
+  return <RouteFallback />;
 }
 
 /** The tabs later tasks add to the agent profile (oaf-ui#17: Triggers & API; oaf-ui#18: Tests). */
@@ -462,9 +461,8 @@ function SignedInPage({ path }: { path: string }) {
   // Operator console (oaf-ui#127): Server, one page whose sections are Health, Maintenance, Run limits,
   // Telemetry, Trust, Sign-up, Email, Workspaces and Users, each at its own address. Every read in it is
   // refused by the API for anybody but the operator with a recent second factor. Somebody who is not
-  // the operator gets what a role-gated entry gives everyone outside the role (Buyers outside a
-  // publisher workspace): the path is not one of their navigation entries, so it falls through to Home
-  // below, and no screen and no read start.
+  // the operator gets what any address outside their navigation gets: the not-found page below, and
+  // no screen and no read start.
   // Chat notifications is not a section: in no menu, and says Telegram is not available yet (oaf-api#534).
   if (path === "/operator/notifications" && me.is_operator) return <TelegramUnavailable />;
   if (path.startsWith("/operator/") && me.is_operator) return <OperatorConsole path={path} />;
@@ -474,12 +472,14 @@ function SignedInPage({ path }: { path: string }) {
   if (path === "/verify-email") return <VerifyEmail />;
   if (path === "/reset-password") return <ResetPassword />;
 
-  const items = navItems(tenant.is_publisher, me.is_operator);
-  const item = activeItem(items, redirected ? "/" : path) ?? items[0];
-  // Home (M15, phase 3) is the assistant's place, and where every path that is not one of this
-  // person's entries falls through to.
-  if (item.id === "home") return <Home />;
-  return <PlaceholderPage id={item.id} />;
+  // Home (M15, phase 3) is the assistant's place.
+  if (redirected || path === "/") return <Home />;
+  // An entry whose screens have not landed answers with its placeholder, at its own address.
+  const item = activeItem(navItems(tenant.is_publisher, me.is_operator), path);
+  if (item && item.path === path) return item.id === "home" ? <Home /> : <PlaceholderPage id={item.id} />;
+  // Anything else leads nowhere, and says so (feedback states, approved 7b), where before it showed
+  // Home without a word: a mistyped or out-of-date link, a section this person has no entry for.
+  return <NotFoundPage path={path} />;
 }
 
 /** `/agents/build`, the builder's retired start form: the New agent modal (`/agents?new=1`), the rest of the query kept. */

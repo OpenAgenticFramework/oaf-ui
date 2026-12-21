@@ -15,13 +15,16 @@
  * Its words load with it (`lazy/settingsWebAccess.json`).
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, CircleAlert, LoaderCircle, ShieldCheck } from "lucide-react";
+import { CircleAlert, CircleCheck, ShieldCheck } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useMe } from "../../api/react";
 import type { components } from "../../api/schema";
 import { ChoiceCard } from "../../ds/components/choiceCard";
+import { cn } from "../../ds/cn";
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
+import { ActivitySpinner, Loading } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/settingsWebAccess.json";
@@ -60,33 +63,36 @@ export default function WebAccess() {
         </h2>
         <SaveStatus save={save} />
       </div>
-      {query.isPending && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
+      {query.isPending && <Loading />}
       {query.isError && <ApiErrorBanner error={asErrorBody(query.error)} onRetry={() => void query.refetch()} />}
       {query.data && <ModeChoice current={query.data.mode} editable={mayInvite(me.role)} onSave={setSave} />}
     </section>
   );
 }
 
-/** The section's one status: mounted always, only its words change. */
+/** Saving in the activity tone, saved in success with its check drawn, failed in danger (feedback states, saving A). */
+const SAVE_TONE: Record<SaveState, string> = { idle: "text-fg-muted", saving: "text-activity", saved: "text-success", failed: "text-danger" };
+
+/** The section's one status: mounted always, only its words change (as Settings → Runs). */
 function SaveStatus({ save }: { save: SaveState }) {
   const t = useT();
   return (
-    <p role="status" data-state={save} className={save === "failed" ? "inline-flex items-center gap-inline-sm text-sm text-danger" : "inline-flex items-center gap-inline-sm text-sm text-fg-muted"}>
+    <p role="status" data-state={save} className={cn("inline-flex items-center gap-inline-sm text-sm", SAVE_TONE[save])}>
       {save === "saving" && (
         <>
-          <LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />
+          <ActivitySpinner className="size-4" />
           {t("settings.web_access.saving")}
         </>
       )}
       {save === "saved" && (
         <>
-          <Check aria-hidden className="size-4 text-success" />
+          <DrawIcon icon={CircleCheck} className="size-4" />
           {t("settings.web_access.saved")}
         </>
       )}
       {save === "failed" && (
         <>
-          <CircleAlert aria-hidden className="size-4" />
+          <CircleAlert aria-hidden className="size-4 fb-pop" />
           {t("settings.web_access.failed")}
         </>
       )}

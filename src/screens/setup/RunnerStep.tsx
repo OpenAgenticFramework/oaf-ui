@@ -24,6 +24,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ApiErrorBody } from "../../api/errors";
+import { LoaderCircle } from "lucide-react";
 import { Button } from "../../ds/components/button";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
@@ -67,11 +68,19 @@ export default function RunnerStep({ finishRefusal = null }: { finishRefusal?: A
           <p className="text-sm text-fg-muted">{t("setup.runner.finish_refused")}</p>
         </div>
       )}
-      {check.busy && <p className="text-sm text-fg-muted">{t("runner.check.takes_time")}</p>}
+      {/* The check under way: the activity spinner beside its words, a polite status. */}
+      <p role="status" data-testid="runner-checking" className="m-0 inline-flex items-start gap-inline-xs text-sm text-fg-muted">
+        {check.busy && (
+          <>
+            <LoaderCircle aria-hidden className="mt-0.5 size-icon-sm shrink-0 fb-spin text-activity" />
+            {t("runner.check.takes_time")}
+          </>
+        )}
+      </p>
       <RunnerCheckResult report={check.report} error={check.error} />
       {failed && <p className="text-sm text-fg-muted">{t("setup.runner.failed")}</p>}
-      <Button className="w-fit" disabled={check.busy} onClick={() => void runCheck()}>
-        {check.busy ? t("runner.check.checking") : ran ? t("runner.check.run_again") : t("runner.check.run")}
+      <Button className="w-fit" busy={check.busy} busyLabel={t("runner.check.checking")} onClick={() => void runCheck()}>
+        {ran ? t("runner.check.run_again") : t("runner.check.run")}
       </Button>
     </>
   );

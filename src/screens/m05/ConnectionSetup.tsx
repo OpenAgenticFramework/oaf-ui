@@ -28,7 +28,7 @@
  * are instead of being left on a button that no longer exists.
  */
 import { useQueryClient } from "@tanstack/react-query";
-import { CircleAlert, CircleCheck, CircleHelp, ExternalLink } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleHelp, ExternalLink, LoaderCircle } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
@@ -42,6 +42,7 @@ import connectionWords from "../../i18n/lazy/connectionForm.json";
 import { ConnectionError, KEY_NOT_CHECKED } from "./ConnectionError";
 import { ConnectionLimits } from "./ConnectionLimits";
 import { ConnectionUsers } from "./ConnectionUsers";
+import { ResultLine } from "./parts";
 import { admitsNothing, cannotBeTested, hasNoRoute, keyPage, takesLimits, type ConnectionLimit } from "./requestRules";
 import { CONNECTIONS_KEY, OAUTH_DONE_PATH, httpsUrl, secretFieldsOf, settingFieldsOf, useConnectionKinds, type Connection, type SecretField, type SettingField } from "./data";
 
@@ -76,7 +77,9 @@ export function ConnectionSetup({ kind: kindName, connection: existing, onDone, 
   const [settings, setSettings] = useState<Partial<Record<SettingField, string>>>({});
   const [sendOnly, setSendOnly] = useState(false);
   const [secret, setSecret] = useState<Partial<Record<SecretField, string>>>({});
-  const [busy, setBusy] = useState(false);
+  /** What is being sent (the form, a test, the requests), so only its own button shows busy. */
+  const [doing, setBusy] = useState<false | "submit" | "test" | "limits">(false);
+  const busy = doing !== false;
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const [limitsDirty, setLimitsDirty] = useState(false);
   const [limitsSaved, setLimitsSaved] = useState(false);
@@ -169,7 +172,7 @@ export function ConnectionSetup({ kind: kindName, connection: existing, onDone, 
   };
 
   const submit = async () => {
-    setBusy(true);
+    setBusy("submit");
     setError(null);
     try {
       let conn = connection;
@@ -207,7 +210,7 @@ export function ConnectionSetup({ kind: kindName, connection: existing, onDone, 
 
   const test = async () => {
     if (!connection) return;
-    setBusy(true);
+    setBusy("test");
     setError(null);
     try {
       const { data, error: refused } = await client.POST("/v1/connections/{connection_id}/test", { params: { path: { connection_id: connection.id } } });
@@ -228,7 +231,7 @@ export function ConnectionSetup({ kind: kindName, connection: existing, onDone, 
 
   const saveLimits = async (limits: ConnectionLimit[]) => {
     if (!connection) return null;
-    setBusy(true);
+    setBusy("limits");
     setError(null);
     setLimitsSaved(false);
     try {
@@ -257,7 +260,9 @@ export function ConnectionSetup({ kind: kindName, connection: existing, onDone, 
           <ExternalLink aria-hidden className="size-4" />
           {t("connections.setup.open_sign_in")}
         </a>
-        <p role="status" className="text-sm text-fg-muted">
+        {/* Waiting on the person's sign-in in the other window: the activity spinner and its words (F-037). */}
+        <p role="status" data-waiting="" className="inline-flex items-center gap-inline-xs text-sm font-medium text-activity">
+          <LoaderCircle aria-hidden className="fb-spin size-icon-sm shrink-0" />
           {t("connections.setup.waiting_status")}
         </p>
         {onCancel && (
@@ -275,6 +280,11 @@ export function ConnectionSetup({ kind: kindName, connection: existing, onDone, 
     return (
       <Section>
         {title("connection_form.saved_title", { name: connection?.name ?? name })}
+        <p role="status">
+          <Badge tone="ok" icon={CircleCheck}>
+            {t("ds.saved.done")}
+          </Badge>
+        </p>
         <p className="text-sm text-fg-muted">{t("connection_form.saved_body")}</p>
         <Actions>
           <Button onClick={() => connection && onDone(connection)}>{t("connections.setup.done")}</Button>
@@ -290,7 +300,7 @@ export function ConnectionSetup({ kind: kindName, connection: existing, onDone, 
         <p className="text-sm text-fg-muted">{t("connections.setup.test_body")}</p>
         {errorBox}
         <Actions>
-          <Button disabled={busy} onClick={() => void test()}>
+          <Button busy={doing === "test"} busyLabel={t("ds.busy.testing")} onClick={() => void test()}>
             {t("connections.setup.test")}
           </Button>
         </Actions>
@@ -314,7 +324,7 @@ export function ConnectionSetup({ kind: kindName, connection: existing, onDone, 
               {t("connections.status.ok")}
             </Badge>
           ) : unchecked ? (
-            <Badge tone="neutral" icon={CircleHelp}>
+            <Badge tone="warning" icon={CircleHelp}>
               {t("connection_test.key_not_checked.badge")}
             </Badge>
           ) : (
@@ -328,10 +338,8 @@ export function ConnectionSetup({ kind: kindName, connection: existing, onDone, 
         {editsLimits && connection?.limits && (
           <section className="grid gap-2 border-t border-border pt-3">
             <h3 className="text-sm font-semibold text-fg">{t("connection_limits.title")}</h3>
-            <ConnectionLimits limits={connection.limits} busy={busy} onSave={saveLimits} onDirty={setLimitsDirty} />
-            <p role="status" className="text-sm text-fg-muted empty:hidden">
-              {limitsSaved && !limitsDirty ? t("connection_limits.saved", { name: connection.name }) : ""}
-            </p>
+            <ConnectionLimits limits={connection.limits} busy={busy} saving={doing === "limits"} onSave={saveLimits} onDirty={setLimitsDirty} />
+            <ResultLine text={limitsSaved && !limitsDirty ? t("connection_limits.saved", { name: connection.name }) : ""} />
             {errorBox}
           </section>
         )}
@@ -340,7 +348,7 @@ export function ConnectionSetup({ kind: kindName, connection: existing, onDone, 
         {connection?.assignment_required && !existing && <ConnectionUsers connection={connection} />}
         <Actions>
           {unchecked && editsLimits && (
-            <Button variant="secondary" disabled={busy || limitsDirty} onClick={() => void test()}>
+            <Button variant="secondary" disabled={(busy && doing !== "test") || limitsDirty} busy={doing === "test"} busyLabel={t("ds.busy.testing")} onClick={() => void test()}>
               {t("connection_test.key_not_checked.test_again")}
             </Button>
           )}
@@ -424,7 +432,7 @@ export function ConnectionSetup({ kind: kindName, connection: existing, onDone, 
               {t("ds.cancel")}
             </Button>
           )}
-          <Button type="submit" disabled={busy || !ready}>
+          <Button type="submit" disabled={!busy && !ready} busy={doing === "submit"} busyLabel={t(oauth ? "ds.busy.connecting" : "ds.busy.saving")}>
             {t(oauth ? "connections.setup.sign_in" : existing ? "connections.setup.save_key" : "connections.setup.save")}
           </Button>
         </Actions>

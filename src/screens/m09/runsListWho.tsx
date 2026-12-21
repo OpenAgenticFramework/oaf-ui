@@ -19,6 +19,7 @@ import type { components } from "../../api/schema";
 import { useT } from "../../i18n";
 import { useMemberNames } from "../m06/catalogue";
 import { Link } from "../../shell/router";
+import { Skeleton } from "../../ds/patterns/Loading";
 
 export type Actor = components["schemas"]["Actor"];
 
@@ -32,6 +33,11 @@ export function starterOf(run: Pick<RunSummary, "started_by">): Starter {
 
 /** The names of API keys, by id: one cached read, only `enabled` when a row needs one. */
 export function useApiKeyNames(enabled: boolean): ReadonlyMap<string, string> | undefined {
+  return useApiKeyNamesRead(enabled).names;
+}
+
+/** `useApiKeyNames`, and whether the names are still being read. */
+function useApiKeyNamesRead(enabled: boolean): { names: ReadonlyMap<string, string> | undefined; reading: boolean } {
   const client = useApi();
   const query = useQuery({
     queryKey: ["api-key-names"],
@@ -45,7 +51,7 @@ export function useApiKeyNames(enabled: boolean): ReadonlyMap<string, string> | 
     },
   });
   // A re-read refused (the role changed) hides the names read before: only what the person may read now shows.
-  return query.isError ? undefined : query.data;
+  return { names: query.isError ? undefined : query.data, reading: enabled && query.isPending };
 }
 
 /** The words for an actor kind, as `runs.list_v1.who.<kind>`; a kind this build does not know shows as sent. */
@@ -56,8 +62,9 @@ export function useActorNames(actors: readonly Starter[]) {
   const memberNames = useMemberNames(actors.some((a) => a?.kind === "user"));
   // As for API keys: names read before a refused re-read are not shown.
   const members = memberNames.isError ? undefined : memberNames.data;
-  const keys = useApiKeyNames(actors.some((a) => a?.kind === "api_key"));
-  return { members, keys };
+  const keys = useApiKeyNamesRead(actors.some((a) => a?.kind === "api_key"));
+  // While a name is still being read its cell shows a placeholder, not the kind it would replace (F-024).
+  return { members, keys: keys.names, readingMembers: memberNames.isPending && actors.some((a) => a?.kind === "user"), readingKeys: keys.reading };
 }
 
 export type ActorNames = ReturnType<typeof useActorNames>;
@@ -80,6 +87,16 @@ export function StartedBy({ starter, names }: { starter: Starter; names: ActorNa
   }
   const kind = KINDS.has(starter.kind) ? t(`runs.list_v1.who.${starter.kind}`) : starter.kind;
   const name = starter.kind === "user" ? names.members?.get(starter.id) : starter.kind === "api_key" ? names.keys?.get(starter.id) : undefined;
+  // The name is on its way: a neutral placeholder the width of a name (loading A), and the words for a
+  // screen reader, so it never reads as a dash or as the kind it is about to become.
+  if (name === undefined && ((starter.kind === "user" && names.readingMembers) || (starter.kind === "api_key" && names.readingKeys))) {
+    return (
+      <span data-testid="run-started-by" data-kind={starter.kind} data-state="reading" className="grid">
+        <Skeleton className="h-3 w-24" />
+        <span className="sr-only">{t("runs.list_v1.who.reading")}</span>
+      </span>
+    );
+  }
   if (starter.kind === "run") {
     return (
       <span data-testid="run-started-by" data-kind="run" className="grid">

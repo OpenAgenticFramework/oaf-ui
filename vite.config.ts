@@ -20,7 +20,26 @@ export default defineConfig({
   // scripts/bundle-size.ts reads the manifest to find what the first load fetches.
   build: {
     manifest: true,
-    ...(cspE2e ? { outDir: "dist-csp", rollupOptions: { input: { index: "index.html", gallery: "ds-gallery.html" } } } : {}),
+    ...(cspE2e ? { outDir: "dist-csp" } : {}),
+    rolldownOptions: {
+      ...(cspE2e ? { input: { index: "index.html", gallery: "ds-gallery.html", activity: "feedback-activity.html" } } : {}),
+      // What the first load imports statically (Rolldown's `$initial` tag) goes into two chunks, the
+      // libraries and the app, instead of the fifty-odd small shared chunks automatic splitting made:
+      // each small chunk paid its own gzip header and import glue, and nothing shared a dictionary.
+      // Measured 21 Dec 2026: initial JavaScript 298.3 KB gzip in 54 chunks to 277.1 KB in 3 (one
+      // chunk would be 275.9 KB; the libraries stay apart so a release that changes only app code
+      // keeps them cached). Lazy screens keep automatic splitting. The entry modules stay out of the
+      // app chunk: with the CSP run's second page in the build, both entries would land in one shared
+      // chunk and each page would start both.
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: "vendor", test: /[\\/]node_modules[\\/]/, tags: ["$initial"], priority: 2 },
+            { name: "initial", test: (id) => !/\.html$|[\\/]src[\\/](main\.tsx|dev[\\/])/.test(id), tags: ["$initial"], priority: 1 },
+          ],
+        },
+      },
+    },
   },
   test: {
     environment: "jsdom",

@@ -5,7 +5,8 @@
  * The agent run view (oaf-ui#16, phase 3 Task 5f) over `FakeApi`: the step trace, the answered
  * model, child runs, the limit that ended a run, approvals by tool, usage, and the runs filter.
  */
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
@@ -293,4 +294,59 @@ test("an ended run that reported no usage says so, not 'yet' (oaf-ui#144, N3)", 
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   await openRunDetails();
   expect(await screen.findByTestId("run-usage-own")).toHaveTextContent(/^Not reported$/);
+});
+
+test("a step that arrives while the page is open enters once and is said politely; the ones already there are not", async () => {
+  const fake = new FakeApi();
+  const agent = seed(fake);
+  const runId = fake.plantTraceRun({
+    agentId: agent.id,
+    steps: [
+      { type: "run.llm_call.completed", payload: { provider: "prv_1", requested_model: "model-1", latency_ms: 300 } },
+      { type: "run.tool_call.started", payload: { tool_call_id: "tc_1", tool_id: "web.fetch" } },
+      { type: "run.tool_call.completed", payload: { tool_call_id: "tc_1", tool_id: "web.fetch", status: "ok" } },
+    ],
+  });
+  const all = fake.runs.get(runId)!.events;
+  const ending = (type: string) => type === "run.run.succeeded" || type === "run.run.completed";
+  const firstEvents = all.filter((e) => !e.type.startsWith("run.tool_call.") && !ending(e.type));
+  const run = { id: runId, status: "running", limit_hit: null, started_at: all[0].time } as unknown as Run;
+  let show: (next: typeof all) => void = () => {};
+  function Holder() {
+    const [events, setEvents] = useState(firstEvents);
+    show = setEvents;
+    return <AgentTrace run={run} events={events} pollMs={POLL} />;
+  }
+  await renderSignedIn(fake, () => <Holder />);
+  const announce = screen.getByTestId("trace-announce");
+  expect(announce).toHaveAttribute("role", "status");
+  expect(announce).toHaveTextContent("");
+  for (const step of screen.getAllByTestId("run-step")) expect(step).not.toHaveClass("fb-enter");
+
+  act(() => show(all.filter((e) => !ending(e.type))));
+  await waitFor(() => expect(screen.getAllByTestId("run-step").filter((s) => s.hasAttribute("data-fresh"))).toHaveLength(1));
+  const fresh = screen.getAllByTestId("run-step").find((s) => s.hasAttribute("data-fresh"))!;
+  expect(fresh).toHaveAttribute("data-kind", "tool");
+  expect(fresh).toHaveClass("fb-enter");
+  expect(announce).toHaveTextContent(/web\.fetch/);
+});
+
+test("a limit that ended the run is a warning whose icon tilts once, not a failure", async () => {
+  const fake = new FakeApi();
+  const agent = seed(fake);
+  const runId = fake.plantTraceRun({ agentId: agent.id, steps: [{ type: "run.limit.reached", payload: { limit: "max_steps" } }], status: "timed_out", limitHit: "max_steps" });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  const limit = await screen.findByTestId("trace-limit");
+  expect(limit).toHaveAttribute("data-tone", "warning");
+  expect(limit.querySelector("svg")).toHaveClass("text-warning", "fb-tilt-once");
+  // The step it stopped at is timed out in the warning tone with its own words, not failed in red (approved 7c).
+  const list = screen.getByRole("list", { name: "Steps" });
+  const last = within(list).getAllByTestId("run-step").at(-1)!;
+  expect(last).toHaveAttribute("data-state", "timed_out");
+  expect(last).toHaveTextContent("a limit stopped it here");
+  const item = last.closest("li")!;
+  expect(item).toHaveAttribute("data-state", "timed_out");
+  expect(item).toHaveClass("text-warning");
+  expect(item).not.toHaveClass("text-danger");
+  expect(item).toHaveTextContent("Timed out:");
 });

@@ -37,13 +37,15 @@ import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { useToast } from "../../ds/components/toast";
 import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
+import { Loading, RouteFallback } from "../../ds/patterns/Loading";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import pageWords from "../../i18n/lazy/connectionPage.json";
+import { BlockedState, CopyLinkButton } from "../../shell/Blocked";
 import { Link, redirect } from "../../shell/router";
 import { ConnectionSetup } from "./ConnectionSetup";
-import { ConnectionStatus, ENTERS_BOX, When, useMayManage } from "./parts";
+import { ConnectionStatus, ENTERS_BOX, ResultLine, When, useMayManage, type ResultTone } from "./parts";
 import { ConnectionError, KEY_NOT_CHECKED } from "./ConnectionError";
 import { ConnectionLimits } from "./ConnectionLimits";
 import { ConnectionUsers } from "./ConnectionUsers";
@@ -82,14 +84,39 @@ export default function ConnectionPage({ connectionId }: { connectionId: string 
       {t("connection_page.back")}
     </Link>
   );
-  if (connectionId === null || loaded.isError) {
+  // An address that names no connection, or one this person cannot read: the blocked look (feedback
+  // states, blocked B) with the way back. Any other failed read keeps its banner and Try again.
+  if (connectionId === null || (loaded.isError && asErrorBody(loaded.error).error.code === "connection.not_found")) {
+    return (
+      <Page width="content">
+        <BlockedState
+          data-testid="connection-not-found"
+          word={t("blocked.cant_open")}
+          title={t("connection_page.not_found_title")}
+          hint={t("connection_page.not_found_body")}
+          actions={
+            <>
+              <Button asChild size="sm">
+                <Link href={SERVICES_PATH}>
+                  <ArrowLeft aria-hidden />
+                  {t("connection_page.back")}
+                </Link>
+              </Button>
+              <CopyLinkButton />
+            </>
+          }
+        />
+      </Page>
+    );
+  }
+  if (loaded.isError) {
     return (
       <Page width="content">
         <div className="grid gap-stack-xs">
           {back}
           <PageHeader title={t("connection_page.not_found_title")} />
         </div>
-        {loaded.isError ? <ApiErrorBanner error={asErrorBody(loaded.error)} onRetry={() => void loaded.refetch()} /> : <p className="text-sm text-fg-muted">{t("connection_page.not_found_body")}</p>}
+        <ApiErrorBanner error={asErrorBody(loaded.error)} onRetry={() => void loaded.refetch()} />
       </Page>
     );
   }
@@ -97,14 +124,12 @@ export default function ConnectionPage({ connectionId }: { connectionId: string 
     return (
       <Page width="content">
         {back}
-        <p role="status" className="text-sm text-fg-muted">
-          {t("shell.loading")}
-        </p>
+        <Loading />
       </Page>
     );
   }
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<RouteFallback />}>
       <Loaded connection={loaded.data} back={back} onGone={() => setGone(true)} />
     </Suspense>
   );
@@ -122,9 +147,11 @@ function Loaded({ connection, back, onGone }: { connection: Connection; back: Re
   const kind = useConnectionKinds().find((k) => k.kind === connection.kind);
   const [renew, setRenew] = useState(false);
   const [removing, setRemoving] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<{ text: string; tone: ResultTone }>({ text: "", tone: "success" });
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Which action is under way, so only its own button shows busy. */
+  const [doing, setDoing] = useState<"test" | "hosts" | "limits" | "enters_box" | "remove" | null>(null);
   // What a Save or a Test answered is said beside the control that asked: the requests block is far
   // down the page from the Test button.
   const [saidAt, setSaidAt] = useState<"top" | "limits" | "remove">("top");
@@ -135,17 +162,19 @@ function Loaded({ connection, back, onGone }: { connection: Connection; back: Re
     await queryClient.invalidateQueries({ queryKey: CONNECTIONS_KEY });
   };
 
-  const run = async (work: () => Promise<void>, at: "top" | "limits" | "remove" = "top") => {
+  const run = async (work: () => Promise<void>, at: "top" | "limits" | "remove" = "top", what: NonNullable<typeof doing> = "test") => {
     setBusy(true);
+    setDoing(what);
     setSaidAt(at);
     setError(null);
-    setNotice("");
+    setNotice({ text: "", tone: "success" });
     try {
       await work();
     } catch (thrown) {
       setError(asErrorBody(thrown));
     } finally {
       setBusy(false);
+      setDoing(null);
     }
   };
 
@@ -155,19 +184,26 @@ function Loaded({ connection, back, onGone }: { connection: Connection; back: Re
       if (!data) throw refused;
       await refresh();
       const unchecked = takesLimits(connection.kind) ? "connection_test.key_not_checked.notice" : "connection_test.key_not_checked.notice_basic";
-      const said = data.ok ? "connections.detail.tested_ok" : data.reason_code === KEY_NOT_CHECKED ? unchecked : "connections.detail.tested_failed";
-      setNotice(t(said, { name: connection.name }));
+      // Answered without a key check is a warning; a key it did not accept is a failure (F-059).
+      const notChecked = !data.ok && data.reason_code === KEY_NOT_CHECKED;
+      const said = data.ok ? "connections.detail.tested_ok" : notChecked ? unchecked : "connections.detail.tested_failed";
+      setNotice({ text: t(said, { name: connection.name }), tone: data.ok ? "success" : notChecked ? "warning" : "danger" });
     });
 
-  const patch = async (body: { secret_hosts?: string[]; enters_box?: boolean; limits?: ConnectionLimit[] }, done: string, at?: "top" | "limits") => {
+  const patch = async (
+    body: { secret_hosts?: string[]; enters_box?: boolean; limits?: ConnectionLimit[] },
+    done: string,
+    at: "top" | "limits" = "top",
+    what: "hosts" | "limits" | "enters_box" = "hosts",
+  ) => {
     let answered: Connection | null = null;
     await run(async () => {
       const { data, error: refused } = await client.PATCH("/v1/connections/{connection_id}", { params: { path: { connection_id: connectionId } }, body });
       if (!data) throw refused;
       answered = data;
       await refresh(data);
-      setNotice(t(done, { name: data.name }));
-    }, at);
+      setNotice({ text: t(done, { name: data.name }), tone: "success" });
+    }, at, what);
     return answered as Connection | null;
   };
 
@@ -176,12 +212,12 @@ function Loaded({ connection, back, onGone }: { connection: Connection; back: Re
       const { response, error: refused } = await client.DELETE("/v1/connections/{connection_id}", { params: { path: { connection_id: connectionId } } });
       if (!response.ok) throw refused;
       onGone();
-      toast({ title: t("connections.detail.removed", { name: connection.name }) });
+      toast({ title: t("connections.detail.removed", { name: connection.name }), tone: "success" });
       // Replaced, not pushed: Back must not lead to a page that no longer exists.
       redirect(SERVICES_PATH);
       queryClient.removeQueries({ queryKey: key, exact: true });
       await queryClient.invalidateQueries({ queryKey: CONNECTIONS_KEY, exact: true });
-    }, "remove");
+    }, "remove", "remove");
 
   /**
    * Removing asks with its impact (oaf-ui#138, mockup V4): what uses the connection is read again as
@@ -218,7 +254,7 @@ function Loaded({ connection, back, onGone }: { connection: Connection; back: Re
             manage && (
               <div className="flex flex-wrap gap-2">
                 {!oauth && !cannotBeTested(connection.kind) && (
-                  <Button variant="secondary" disabled={busy} onClick={() => void test()}>
+                  <Button variant="secondary" disabled={busy && doing !== "test"} busy={doing === "test"} busyLabel={t("ds.busy.testing")} onClick={() => void test()}>
                     <TestTube aria-hidden />
                     {t("connections.detail.test")}
                   </Button>
@@ -257,9 +293,7 @@ function Loaded({ connection, back, onGone }: { connection: Connection; back: Re
             </>
           )}
         </dl>
-        <p role="status" className="text-sm text-fg-muted empty:hidden">
-          {saidAt === "top" ? notice : ""}
-        </p>
+        <ResultLine tone={notice.tone} text={saidAt === "top" ? notice.text : ""} />
         {saidAt === "top" && error && <ConnectionError error={error} />}
         {cannotBeTested(connection.kind) && <p className="text-sm text-fg-muted">{t("connection_form.saved_body")}</p>}
       </section>
@@ -269,14 +303,12 @@ function Loaded({ connection, back, onGone }: { connection: Connection; back: Re
         <Block id="connection-used-by" title={t("connection_page.used_by_title")}>
           <UsedByList usage={connection.used_by} />
         </Block>
-        {manage && <SecretHosts hosts={connection.secret_hosts} busy={busy} onSave={async (hosts) => (await patch({ secret_hosts: hosts }, "connections.detail.hosts_saved"))?.secret_hosts ?? null} />}
+        {manage && <SecretHosts hosts={connection.secret_hosts} busy={busy} saving={doing === "hosts"} onSave={async (hosts) => (await patch({ secret_hosts: hosts }, "connections.detail.hosts_saved"))?.secret_hosts ?? null} />}
         <ConnectionUsers connection={connection} headingLevel={2} className={SECTION_CLASS} />
         {manage && takesLimits(connection.kind) && connection.limits && (
           <Block id="connection-limits" title={t("connection_limits.title")} className="xl:col-span-2">
-            <ConnectionLimits limits={connection.limits} busy={busy} onSave={async (limits) => (await patch({ limits }, "connection_limits.saved", "limits"))?.limits ?? null} />
-            <p role="status" className="text-sm text-fg-muted empty:hidden">
-              {saidAt === "limits" ? notice : ""}
-            </p>
+            <ConnectionLimits limits={connection.limits} busy={busy} saving={doing === "limits"} onSave={async (limits) => (await patch({ limits }, "connection_limits.saved", "limits", "limits"))?.limits ?? null} />
+            <ResultLine tone={notice.tone} text={saidAt === "limits" ? notice.text : ""} />
             {saidAt === "limits" && error && <ConnectionError error={error} />}
           </Block>
         )}
@@ -299,13 +331,13 @@ function Loaded({ connection, back, onGone }: { connection: Connection; back: Re
                   // The switch moves at once and settles on what the service answers: a refusal puts it back.
                   const on = e.target.checked;
                   setEntersBox(on);
-                  void patch({ enters_box: on }, on ? "connections.detail.enters_box_on" : "connections.detail.enters_box_off").finally(() => setEntersBox(null));
+                  void patch({ enters_box: on }, on ? "connections.detail.enters_box_on" : "connections.detail.enters_box_off", "top", "enters_box").finally(() => setEntersBox(null));
                 }}
               />
               {t("connections.detail.enters_box_label")}
             </label>
             <p id="enters-box-warning" className="flex items-start gap-2 text-sm text-fg-muted">
-              <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+              <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
               {t("connections.detail.enters_box_warning")}
             </p>
           </Block>
@@ -328,7 +360,7 @@ function Loaded({ connection, back, onGone }: { connection: Connection; back: Re
         <Dialog open onOpenChange={(o) => !o && setRenew(false)}>
           <DialogContent>
             <DialogTitle className="sr-only">{t("connection_page.renew_title", { action: renewLabel, name: connection.name })}</DialogTitle>
-            <Suspense fallback={null}>
+            <Suspense fallback={<RouteFallback />}>
               <ConnectionSetup
                 kind={connection.kind}
                 connection={connection}
@@ -353,7 +385,7 @@ function Loaded({ connection, back, onGone }: { connection: Connection; back: Re
               <Button variant="secondary" onClick={() => setRemoving(false)}>
                 {t("ds.cancel")}
               </Button>
-              <Button variant="danger" disabled={busy} onClick={() => void remove()}>
+              <Button variant="danger" busy={doing === "remove"} busyLabel={t("ds.busy.deleting")} onClick={() => void remove()}>
                 {t("connections.detail.remove_submit")}
               </Button>
             </div>
@@ -380,7 +412,7 @@ function Block({ id, title, className, children }: { id: string; title: string; 
  * save is under way nothing here can be changed: what is on screen is what was sent, and then what the
  * service answered it kept. `onSave` answers that list, or `null` when it refused.
  */
-function SecretHosts({ hosts: saved, busy, onSave }: { hosts: string[]; busy: boolean; onSave(hosts: string[]): Promise<string[] | null> }) {
+function SecretHosts({ hosts: saved, busy, saving, onSave }: { hosts: string[]; busy: boolean; saving: boolean; onSave(hosts: string[]): Promise<string[] | null> }) {
   const t = useT();
   const [hosts, setHosts] = useState(saved);
   const [draft, setDraft] = useState("");
@@ -423,7 +455,7 @@ function SecretHosts({ hosts: saved, busy, onSave }: { hosts: string[]; busy: bo
         </Button>
       </Form>
       <div className="flex justify-end">
-        <Button disabled={busy || !changed} onClick={() => void save()}>
+        <Button disabled={!saving && (busy || !changed)} busy={saving} busyLabel={t("ds.busy.saving")} onClick={() => void save()}>
           {t("connections.detail.hosts_save")}
         </Button>
       </div>

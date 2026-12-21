@@ -17,7 +17,7 @@
  *   The run page is not embedded here: the builder's chunk is shared with the first load, and a lazy
  *   canvas inside it costs the first load more than its budget allows.
  */
-import { FlaskConical, Play } from "lucide-react";
+import { CircleAlert, FlaskConical, Play } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { components } from "../../api/schema";
@@ -76,7 +76,7 @@ export function WorkflowTestRun({ workflow, sync }: { workflow: Workflow; sync: 
 
   return (
     <div className="grid gap-3" data-testid="workflow-test-run">
-      <Button variant="secondary" className="w-fit" onClick={() => void run(null)} disabled={busy}>
+      <Button variant="secondary" className="w-fit" onClick={() => void run(null)} busy={busy && !asking} busyLabel={t("ds.busy.starting")} disabledReason={busy && asking ? t("ds.disabled.busy") : undefined}>
         <FlaskConical aria-hidden />
         {t("workflows.test_run.button")}
       </Button>
@@ -89,17 +89,18 @@ export function WorkflowTestRun({ workflow, sync }: { workflow: Workflow; sync: 
             if (parsed !== null) void run(parsed);
           }}
         >
-          <Field label={t("workflows.test_run.input")} description={t("workflows.test_run.input_hint")} error={tried && parsed === null ? t("workflows.test_run.input_invalid") : undefined}>
+          <Field label={t("workflows.test_run.input")} description={t("workflows.test_run.input_hint")} error={tried && parsed === null ? t("workflows.test_run.input_invalid") : undefined} announceError>
             {(p) => <Textarea {...p} rows={4} className="font-mono" value={input} onChange={(e) => setInput(e.target.value)} />}
           </Field>
-          <Button type="submit" className="w-fit" disabled={busy}>
+          <Button type="submit" className="w-fit" busy={busy} busyLabel={t("ds.busy.starting")}>
             <Play aria-hidden />
             {t("workflows.test_run.start")}
           </Button>
         </Form>
       )}
       {failedReason !== undefined ? (
-        <p role="alert" className="rounded-md border border-danger bg-surface px-3 py-2 text-sm text-danger" data-testid="test-run-sample-failed">
+        <p role="alert" className="flex items-start gap-inline-xs rounded-md border border-danger bg-surface px-3 py-2 text-sm text-fg" data-testid="test-run-sample-failed">
+          <CircleAlert aria-hidden className="fb-pop mt-0.5 size-4 shrink-0 text-danger" />
           {t("workflows.test_run.sample_failed", { reason: i18n.exists(`errors.${String(failedReason)}`) ? t(`errors.${String(failedReason)}`) : String(failedReason) })}
         </p>
       ) : (

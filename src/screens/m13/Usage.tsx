@@ -27,7 +27,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { TriangleAlert } from "lucide-react";
 import { asErrorBody } from "../../api/errors";
 import { walkPages } from "../../api/paging";
 import { useApi, useMyActions } from "../../api/react";
@@ -36,6 +35,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { Table, TableBody, TableCaption, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "../../ds/components/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../ds/components/tabs";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Banner } from "../../ds/patterns/Banner";
+import { Loading } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { PROVIDERS_KEY, type Provider } from "../connections/ProviderForm";
@@ -149,29 +150,22 @@ function SoftLimitBanner({ limit, mayReadAlerts, clock }: { limit: SpendLimit; m
   if (!usage.data) return null;
   const totals = totalsOf(usage.data);
   if (!reaches(totals.estimated_spend, limit.amount)) return null;
+  // A warning (feedback states, F-046): the warning tone, its triangle tilts once; not the running tone.
   return (
-    <div
-      role="status"
-      data-testid={`soft-limit-banner-${limit.period}`}
-      className="flex items-start gap-inline-md rounded-lg border border-status-running bg-status-running-bg p-inset-md text-sm text-status-running-fg"
-    >
-      <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-      <div className="grid gap-1">
-        <p className="font-semibold">{t(`settings.usage.banner_title_${limit.period}`)}</p>
-        <p>
-          {t(`settings.usage.banner_body_${limit.period}`, {
-            spent: formatUsd(totals.estimated_spend, i18n.language),
-            limit: formatUsd(limit.amount, i18n.language),
-          })}
-        </p>
-        {totals.unknown_usage_calls > 0 && <p>{t("settings.usage.banner_unpriced", { count: totals.unknown_usage_calls })}</p>}
-        {mayReadAlerts && (
-          <Link href="/settings/alerts" className="w-fit underline underline-offset-4">
-            {t("settings.usage.banner_alerts")}
-          </Link>
-        )}
-      </div>
-    </div>
+    <Banner tone="warning" data-testid={`soft-limit-banner-${limit.period}`} title={t(`settings.usage.banner_title_${limit.period}`)}>
+      <p>
+        {t(`settings.usage.banner_body_${limit.period}`, {
+          spent: formatUsd(totals.estimated_spend, i18n.language),
+          limit: formatUsd(limit.amount, i18n.language),
+        })}
+      </p>
+      {totals.unknown_usage_calls > 0 && <p>{t("settings.usage.banner_unpriced", { count: totals.unknown_usage_calls })}</p>}
+      {mayReadAlerts && (
+        <Link href="/settings/alerts" className="w-fit underline underline-offset-4">
+          {t("settings.usage.banner_alerts")}
+        </Link>
+      )}
+    </Banner>
   );
 }
 
@@ -229,7 +223,7 @@ function UsageTable({ group, from }: { group: Group; from: string | undefined })
   const usage = useUsageRows(group, from);
   const numbers = new Intl.NumberFormat(i18n.language);
 
-  if (usage.isPending) return <p className="text-sm text-fg-muted">{t("shell.loading")}</p>;
+  if (usage.isPending) return <Loading />;
   if (usage.isError) return <ApiErrorMessage error={asErrorBody(usage.error)} />;
   const rows = usage.data;
   const totals = totalsOf(rows);

@@ -159,7 +159,9 @@ test("coming back waits for a new read rather than offering Set up from the earl
   const answer = () => held.splice(0).forEach((release) => release());
   fake.on("GET", "/v1/me/two-factor", (req) => new Promise<Response>((resolve) => held.push(() => resolve(fake.answerUnheld(req)))), 10);
   await user.click(screen.getByRole("button", { name: "toggle" }));
-  expect(await screen.findByText("Loading…")).toBeVisible();
+  // The read in flight is the loading region (busy; its label after 300 ms), never a stale Set up.
+  expect(await screen.findByText("Loading")).toBeVisible();
+  expect(screen.getByText("Loading").closest("[aria-busy]")).toHaveAttribute("aria-busy", "true");
   expect(screen.queryByRole("button", { name: "Set up" })).toBeNull();
 
   answer();
@@ -399,6 +401,8 @@ test("the operator is told their own enrolment is the installation's, without re
 
   expect(await screen.findByText(/The operator of this server must always use two-factor verification/)).toBeVisible();
   expect(screen.queryByLabelText("Code from the app")).toBeNull();
+  // Not allowed here: the blocked tone's lock beside the reason (feedback states, F-089).
+  expect(screen.getByTestId("two-factor-kept").querySelector("svg")).toHaveClass("text-blocked");
 });
 
 test("a refusal that arrives anyway is shown as the reason, not as a bare refusal", async () => {

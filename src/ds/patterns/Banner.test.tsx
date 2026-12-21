@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
-import { expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { createI18n } from "../../i18n";
 import { TechnicalLevelContext, type TechnicalLevel } from "../technicalLevel";
 import { ApiErrorBanner } from "./ApiErrorMessage";
@@ -57,6 +57,14 @@ test("test_banner_is_a_status_unless_work_is_blocked_and_never_colour_alone", ()
   expect(screen.queryByTestId("banner-technical")).toBeNull();
 });
 
+test("a standing note is a note, not a live region; urgent still wins", () => {
+  const { rerender } = render(wrap(<Banner note tone="warning" title="Keep the passphrase safe." />));
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.getByRole("note")).toHaveTextContent("Keep the passphrase safe.");
+  rerender(wrap(<Banner note urgent tone="danger" title="Lost." />));
+  expect(screen.getByRole("alert")).toHaveTextContent("Lost.");
+});
+
 test("test_api_error_banner_shows_the_message_the_next_step_and_the_reference_as_technical_detail", async () => {
   const user = userEvent.setup();
   render(wrap(<ApiErrorBanner error={{ error: { code: "auth.forbidden", message: "x", message_key: "errors.auth.forbidden", details: {}, request_id: "req_42" } }} />));
@@ -99,4 +107,73 @@ test("test_banner_wraps_long_unbroken_words_in_its_title_body_and_technical_laye
   const column = banner.querySelector("p.font-semibold")!.parentElement!;
   expect(column).toHaveClass("min-w-0", "wrap-anywhere");
   expect(column).toContainElement(screen.getByTestId("banner-technical"));
+});
+
+describe("feedback states: tones, stripe, gestures and exit", () => {
+  const tones = [
+    ["info", "text-info", "ring"],
+    ["success", "text-success", "draw"],
+    ["warning", "text-warning", "tilt"],
+    ["danger", "text-danger", "pop"],
+    ["activity", "text-activity", "spin"],
+    ["offline", "text-offline", "tilt"],
+    ["online", "text-success", "draw"],
+    ["blocked", "text-blocked", "settle"],
+    ["empty", "text-info", "draw"],
+  ] as const;
+
+  test.each(tones)("%s: the stripe class, the tone's icon colour and its one gesture", (tone, colour, cue) => {
+    render(wrap(<Banner tone={tone} title="Title" />));
+    const banner = screen.getByRole("status");
+    expect(banner).toHaveAttribute("data-tone", tone);
+    expect(banner).toHaveClass("oaf-notice");
+    const marked = banner.querySelector(`[data-cue="${cue}"]`);
+    expect(marked).not.toBeNull();
+    expect(marked?.getAttribute("class")).toContain(colour);
+  });
+
+  test("success draws its check: every shape of the icon has pathLength 1 and the svg has fb-draw", () => {
+    render(wrap(<Banner tone="success" title="Published v4." />));
+    const svg = screen.getByRole("status").querySelector("svg");
+    expect(svg).toHaveClass("fb-draw");
+    const shapes = svg?.querySelectorAll("path, circle") ?? [];
+    expect(shapes.length).toBeGreaterThan(0);
+    for (const shape of shapes) expect(shape).toHaveAttribute("pathLength", "1");
+  });
+
+  test("activity's turning icon has a static twin of another shape for reduced motion", () => {
+    render(wrap(<Banner tone="activity" title="Importing" />));
+    const banner = screen.getByRole("status");
+    expect(banner.querySelector(".fb-spin")).toHaveClass("motion-reduce:hidden");
+    expect(banner.querySelector("[data-static-twin]")).toHaveClass("hidden", "motion-reduce:inline");
+  });
+
+  test("info's ring is dropped after 4 s (under reduced motion it is a static ring while on)", () => {
+    vi.useFakeTimers();
+    try {
+      render(wrap(<Banner tone="info" title="Heads up" />));
+      const ring = screen.getByRole("status").querySelector('[data-cue="ring"]');
+      expect(ring).toHaveClass("fb-ring-once");
+      act(() => vi.advanceTimersByTime(4000));
+      expect(ring).not.toHaveClass("fb-ring-once");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("open=false fades it out (data-state closed), then it is gone", () => {
+    vi.useFakeTimers();
+    try {
+      const view = render(wrap(<Banner open title="Back online" tone="online" />));
+      expect(screen.getByRole("status")).toHaveAttribute("data-state", "open");
+      view.rerender(wrap(<Banner open={false} title="Back online" tone="online" />));
+      expect(screen.getByRole("status")).toHaveAttribute("data-state", "closed");
+      act(() => vi.advanceTimersByTime(200));
+      expect(screen.queryByRole("status")).toBeNull();
+      view.rerender(wrap(<Banner open title="Back online" tone="online" />));
+      expect(screen.getByRole("status")).toHaveAttribute("data-state", "open");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

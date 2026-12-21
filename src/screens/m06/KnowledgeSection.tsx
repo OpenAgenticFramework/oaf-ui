@@ -21,7 +21,7 @@
  * - While a set is building, the section reads it again every `pollMs` until it is ready or failed.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, FileText, Globe, LoaderCircle, Plus, Trash2, Type, XCircle, type LucideIcon } from "lucide-react";
+import { CheckCircle2, FileText, Globe, LoaderCircle, Plus, Trash2, TriangleAlert, Type, XCircle, type LucideIcon } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -34,10 +34,12 @@ import { Input, Textarea } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge, type BadgeTone } from "../../ds/patterns/Badge";
+import { Loading, Skeleton } from "../../ds/patterns/Loading";
 import { DETAILS_CLASS, DETAILS_ROW_CLASS } from "../../ds/patterns/Details";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/agentKnowledge.json";
+import { ActivityLine } from "./ActivityLine";
 import type { Agent } from "./agents";
 
 /**
@@ -104,14 +106,16 @@ export function knowledgeSearch(k: AgentKnowledge): KnowledgeSearch | null {
 }
 
 const KIND_ICON: Record<SourceKind, LucideIcon> = { text: Type, file: FileText, url: Globe };
+// In progress is the activity chip (a turning loader, a dashed circle under reduced motion), as the
+// tests' Working is: one look for work under way (feedback states, working A).
 const SOURCE_STATUS: Record<KnowledgeSource["status"], { tone: BadgeTone; icon: LucideIcon }> = {
-  pending: { tone: "neutral", icon: LoaderCircle },
+  pending: { tone: "activity", icon: LoaderCircle },
   ready: { tone: "ok", icon: CheckCircle2 },
   failed: { tone: "danger", icon: XCircle },
 };
 const SET_STATUS: Record<AgentKnowledge["status"], { tone: BadgeTone; icon: LucideIcon | undefined }> = {
   none: { tone: "neutral", icon: undefined },
-  building: { tone: "neutral", icon: LoaderCircle },
+  building: { tone: "activity", icon: LoaderCircle },
   ready: { tone: "ok", icon: CheckCircle2 },
   failed: { tone: "danger", icon: XCircle },
 };
@@ -185,7 +189,16 @@ export function KnowledgeSection({
         <p className="text-sm text-fg-muted">{t("agents.knowledge.intro")}</p>
       </div>
       {knowledge.isError && <ApiErrorMessage error={asErrorBody(knowledge.error)} />}
-      {!k && !knowledge.isError && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
+      {!k && !knowledge.isError && (
+        <Loading
+          skeleton={
+            <div className="grid gap-2">
+              <Skeleton className="h-4 w-2/3" />
+              <Skeleton className="h-4 w-1/2" />
+            </div>
+          }
+        />
+      )}
       {k && (
         <>
           {k.status === "none" ? (
@@ -208,7 +221,15 @@ export function KnowledgeSection({
               )}
               <div className={DETAILS_ROW_CLASS}>
                 <dt className="text-fg-muted">{t("agents.knowledge.size")}</dt>
-                <dd>{k.status === "building" ? t("agents.knowledge.counting") : t("agents.knowledge.tokens", { n: number.format(k.token_count) })}</dd>
+                <dd>
+                  {k.status === "building" ? (
+                    <ActivityLine role={null} gerund={false} className="text-sm">
+                      {t("agents.knowledge.counting")}
+                    </ActivityLine>
+                  ) : (
+                    t("agents.knowledge.tokens", { n: number.format(k.token_count) })
+                  )}
+                </dd>
               </div>
               {k.mode && (
                 <div className={DETAILS_ROW_CLASS}>
@@ -225,9 +246,13 @@ export function KnowledgeSection({
                         {t("agents.knowledge.search_vectors")} <span className="font-mono text-xs">{search.model}</span>
                       </>
                     ) : (
-                      <>
-                        <span className="font-medium">{t("agents.knowledge.search_text_only")}</span> {t(`agents.knowledge.reason_${search.reason}`)}
-                      </>
+                      // A weaker search than asked for: a warning, with the warning icon in its tone.
+                      <span className="inline-flex items-start gap-inline-xs">
+                        <TriangleAlert aria-hidden className="mt-0.5 size-icon-sm shrink-0 text-warning" />
+                        <span>
+                          <span className="font-medium">{t("agents.knowledge.search_text_only")}</span> {t(`agents.knowledge.reason_${search.reason}`)}
+                        </span>
+                      </span>
                     )}
                   </dd>
                 </div>
@@ -257,7 +282,9 @@ export function KnowledgeSection({
                         variant="ghost"
                         size="sm"
                         aria-label={t("agents.knowledge.remove", { name: source.name })}
-                        disabled={removing !== null}
+                        // The one being removed is busy; the others wait while it goes (a moment).
+                        busy={removing === source.id}
+                        disabled={removing !== null && removing !== source.id}
                         onClick={() => void remove(source)}
                       >
                         <Trash2 aria-hidden />
@@ -423,9 +450,9 @@ function AddSource({ agentId, onAdded, ensureLock }: { agentId: string; onAdded(
         </Field>
       </div>
       {error && <ApiErrorMessage error={error} />}
-      <Button type="submit" className="w-fit" disabled={busy}>
+      <Button type="submit" className="w-fit" busy={busy} busyLabel={t(kind === "file" ? "ds.busy.importing" : "ds.busy.saving")}>
         <Plus aria-hidden />
-        {busy && kind === "file" ? t("agents.knowledge.uploading") : t("agents.knowledge.add")}
+        {t("agents.knowledge.add")}
       </Button>
     </Form>
   );

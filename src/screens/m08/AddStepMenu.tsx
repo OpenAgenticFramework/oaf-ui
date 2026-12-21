@@ -11,7 +11,7 @@
  * since a trigger starts a workflow and never follows a step.
  */
 import { Pause, Plus, Search, Square } from "lucide-react";
-import { createContext, useContext, useId, useState, type ReactNode } from "react";
+import { createContext, useContext, useId, useRef, useState, type ReactNode } from "react";
 import { DefaultNodeContent, portText, type CanvasNodeContentProps } from "../../ds/canvas";
 import type { WorkflowGraph } from "../../ds/canvas/graph";
 import { NodeKindIcon } from "../../ds/canvas/nodeIcon";
@@ -35,6 +35,7 @@ export function AddStepList({ kinds, onAdd, noTriggers }: AddStepListProps) {
   const t = useT();
   const id = useId();
   const [query, setQuery] = useState("");
+  const search = useRef<HTMLInputElement>(null);
   const q = query.trim().toLocaleLowerCase();
   const addable = addableKinds(kinds).filter((k) => !(noTriggers && k.group === "trigger"));
   const matches = (k: NodeKind) => q === "" || t(k.label_key).toLocaleLowerCase().includes(q) || k.slug.toLocaleLowerCase().includes(q);
@@ -47,13 +48,27 @@ export function AddStepList({ kinds, onAdd, noTriggers }: AddStepListProps) {
       <label className="relative block">
         <span className="sr-only">{t("workflowCanvas.add.search")}</span>
         <Search aria-hidden className="pointer-events-none absolute start-2 top-1/2 size-4 -translate-y-1/2 text-fg-muted" />
-        <Input type="search" className="ps-8" placeholder={t("workflowCanvas.add.search")} value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />
+        <Input ref={search} type="search" className="ps-8" placeholder={t("workflowCanvas.add.search")} value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />
       </label>
       <div className="grid max-h-80 gap-3 overflow-auto" role="group" aria-label={t("workflowCanvas.add.kinds")}>
         {groups.length === 0 && (
-          <p role="status" className="text-sm text-fg-muted">
-            {t("workflowCanvas.add.none", { query: query.trim() })}
-          </p>
+          <div className="grid justify-items-start gap-1">
+            <p role="status" className="text-sm text-fg-muted">
+              {t("workflowCanvas.add.none", { query: query.trim() })}
+            </p>
+            <Button
+              size="sm"
+              variant="link"
+              className="h-auto p-0"
+              onClick={() => {
+                setQuery("");
+                search.current?.focus();
+              }}
+              data-testid="add-step-clear"
+            >
+              {t("ds.no_match.clear_search")}
+            </Button>
+          </div>
         )}
         {groups.map(({ group, items }) => (
           <section key={group} aria-labelledby={`${id}-${group}`} className="grid gap-1">

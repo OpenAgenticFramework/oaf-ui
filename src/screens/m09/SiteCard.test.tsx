@@ -132,3 +132,33 @@ test("Needs you lists the card by the agent's name and the site", async () => {
   expect(link).toHaveAttribute("href", `/runs/pending/${actionId}`);
   expect(screen.getByTestId("pending-meta")).toHaveTextContent("Site access");
 });
+
+test("the waiting card is in the Needs you look, and the pressed answer is busy while the others say why they wait", async () => {
+  const fake = new FakeApi();
+  const { runId, actionId } = siteCard(fake);
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  fake.on("POST", `/v1/pending-actions/${actionId}/approve`, async (req) => {
+    await held;
+    return fake.answerUnheld(req);
+  });
+  await renderSignedIn(fake, () => <LiveRunCard runId={runId} pollMs={POLL} />);
+  const user = userEvent.setup();
+
+  const card = await screen.findByTestId("pending-inline");
+  // Needs you's edge and its solid pill, as every open card.
+  expect(card).toHaveClass("border-needs-you");
+  expect(within(card).getByText("Needs you").closest("[data-state]")).toHaveAttribute("data-state", "waiting_for_person");
+
+  const once = within(card).getByRole("button", { name: "Allow once" });
+  await user.click(once);
+  const busy = await within(card).findByRole("button", { name: /Sending/ });
+  expect(busy).toHaveAttribute("aria-busy", "true");
+  const deny = within(card).getByRole("button", { name: "Deny" });
+  expect(deny).toHaveAttribute("aria-disabled", "true");
+  expect(deny).toHaveAccessibleDescription("Wait until the current action finishes.");
+  await user.click(deny);
+  release();
+  await waitFor(() => expect(approves(fake, actionId)).toEqual([{ comment: null, host_scope: "once" }]));
+  expect(rejects(fake, actionId)).toEqual([]);
+});

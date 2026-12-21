@@ -10,7 +10,6 @@
  * views in their own chunk; only the tab's id and label key stay in the entry.
  */
 import { Suspense, type ComponentType } from "react";
-import { useT } from "../../i18n";
 import { lazyRoute } from "../../lazyRoute";
 import type { ProfileTab, ProfileTabProps } from "./profile";
 
@@ -19,10 +18,22 @@ export function lazyTab(id: string, labelKey: string, load: () => Promise<{ defa
   return { id, labelKey, render: (props) => <LazyTabBody body={Body} props={props} /> };
 }
 
+/**
+ * The shared loading look (`RouteFallback`: nothing for 300 ms, then the bar) loads with the tab, not
+ * with the first page (`check:bundle-size`): a chunk of its own, fetched beside the tab's body. Until it
+ * is there nothing shows, and its 300 ms start once it is, so a slow tab gets its bar a moment later.
+ */
+const Fallback = lazyRoute(() => import("../../ds/patterns/Loading").then((m) => ({ default: m.RouteFallback })));
+
 function LazyTabBody({ body: Body, props }: { body: ComponentType<ProfileTabProps>; props: ProfileTabProps }) {
-  const t = useT();
   return (
-    <Suspense fallback={<p className="text-sm text-fg-muted">{t("shell.loading")}</p>}>
+    <Suspense
+      fallback={
+        <Suspense fallback={null}>
+          <Fallback />
+        </Suspense>
+      }
+    >
       <Body {...props} />
     </Suspense>
   );

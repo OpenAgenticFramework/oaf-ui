@@ -25,12 +25,13 @@ import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { Field, Form } from "../../ds/components/form";
+import { LOADING_DELAY_MS, Loading } from "../../ds/patterns/Loading";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/connectionUsers.json";
 import { ConnectionError } from "./ConnectionError";
-import { When } from "./parts";
+import { BlockedNote, ReadFailed, ResultLine, When } from "./parts";
 import { CONNECTIONS_KEY, PAGE, readAll, TARGET_CONNECTIONS_KEY, type Connection, type TargetKind } from "./data";
 
 addCatalogue(words);
@@ -109,7 +110,9 @@ function Restricted({ connection, headingLevel, className }: { connection: Conne
   });
   const names = useTargetNames();
   const [choice, setChoice] = useState("");
-  const [busy, setBusy] = useState(false);
+  /** The change under way: an assignment added (`PUT`) or taken away (`DELETE`); `false` while idle. */
+  const [doing, setBusy] = useState<false | "PUT" | "DELETE">(false);
+  const busy = doing !== false;
   const [notice, setNotice] = useState("");
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const may = connection.may_assign === true;
@@ -120,7 +123,7 @@ function Restricted({ connection, headingLevel, className }: { connection: Conne
   const offered = [...(names.data?.values() ?? [])].filter((n) => !assigned.has(`${n.kind}:${n.id}`));
 
   const change = async (method: "PUT" | "DELETE", target: TargetRef) => {
-    setBusy(true);
+    setBusy(method);
     setError(null);
     setNotice("");
     const path = { connection_id: connection.id, target_kind: target.target_kind, target_id: target.target_id };
@@ -152,8 +155,9 @@ function Restricted({ connection, headingLevel, className }: { connection: Conne
     <section className={className} aria-labelledby="connection-users-title">
       <UsersHeading level={headingLevel} />
       <p className="text-sm text-fg-muted">{t("connection_users.body")}</p>
-      {!may && <p className="text-sm text-fg-muted">{t(madeWithKey(connection) ? "connection_users.only_admin" : "connection_users.only_owner")}</p>}
-      {assignments.isError && <p className="text-sm text-danger">{t("connection_users.loading_failed")}</p>}
+      {!may && <BlockedNote>{t(madeWithKey(connection) ? "connection_users.only_admin" : "connection_users.only_owner")}</BlockedNote>}
+      {assignments.isPending && <Loading delayMs={LOADING_DELAY_MS} />}
+      {assignments.isError && <ReadFailed text={t("connection_users.loading_failed")} onRetry={() => void assignments.refetch()} />}
       {/* The service leaves out the agents and workflows this viewer may not read, and says nothing
           of how many: so the screen never claims the secret is used by nothing. */}
       {assignments.data && assignments.data.length === 0 && <p className="text-sm text-fg-muted">{t("connection_users.empty")}</p>}
@@ -191,14 +195,7 @@ function Restricted({ connection, headingLevel, className }: { connection: Conne
           })}
         </ul>
       )}
-      {may && names.isError && (
-        <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-danger">
-          <span>{t("connection_users.names_failed")}</span>
-          <Button variant="secondary" size="sm" onClick={() => void names.refetch()}>
-            {t("connection_users.retry")}
-          </Button>
-        </div>
-      )}
+      {may && names.isError && <ReadFailed text={t("connection_users.names_failed")} onRetry={() => void names.refetch()} />}
       {may && names.data && (offered.length === 0 ? (
         <p className="text-sm text-fg-muted">{t("connection_users.none_left")}</p>
       ) : (
@@ -226,15 +223,13 @@ function Restricted({ connection, headingLevel, className }: { connection: Conne
             )}
           </Field>
           {/* Not before the list is read: the picker leaves out what is assigned, and cannot know yet. */}
-          <Button type="submit" variant="secondary" disabled={busy || choice === "" || !assignments.isSuccess}>
+          <Button type="submit" variant="secondary" disabled={doing === "DELETE" || (!busy && (choice === "" || !assignments.isSuccess))} busy={doing === "PUT"} busyLabel={t("ds.busy.saving")}>
             <Plus aria-hidden />
             {t("connection_users.add")}
           </Button>
         </Form>
       ))}
-      <p role="status" className="text-sm text-fg-muted empty:hidden">
-        {notice}
-      </p>
+      <ResultLine text={notice} />
       {error && <ConnectionError error={error} />}
     </section>
   );

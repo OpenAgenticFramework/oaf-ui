@@ -239,7 +239,7 @@ test("read-only and run modes offer no edit and change nothing", async ({ page }
     await expect(page.getByTestId("opened")).toHaveText("Opened step triage");
   }
   // Run mode shows each state with its label, never colour alone.
-  await expect(page.locator('.react-flow__node[data-id="approve"]').getByText("Waiting for a person")).toBeVisible();
+  await expect(page.locator('.react-flow__node[data-id="approve"]').getByText("Needs you")).toBeVisible();
 });
 
 test("React Flow's own labels are translated", async ({ page }) => {

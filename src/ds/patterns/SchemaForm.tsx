@@ -7,7 +7,12 @@
  * submit is attempted and what is sent.
  *
  * A required field is marked in its label as well as by `aria-required`, so the mark is never the only
- * cue; a problem is shown under its field and announced with it (`Field`'s wiring).
+ * cue; a problem is shown under its field, wired to its control (`Field`'s wiring).
+ *
+ * Validation timing is the caller's (validation B: on submit, then on blur for a field already marked):
+ * `onFieldBlur` says which field lost focus. `idPrefix` gives each control the id `schemaFieldId(prefix,
+ * name)`, so an `ErrorSummary` can link to it; `announceErrors` makes a problem that appears after
+ * submit an alert (off by default, and off while that summary says them).
  */
 import { Field } from "../components/form";
 import { Input, Textarea } from "../components/input";
@@ -21,6 +26,9 @@ export function SchemaForm(props: {
   problems?: Partial<Record<string, FieldProblem>>;
   onChange(values: FieldValues): void;
   disabled?: boolean;
+  idPrefix?: string;
+  onFieldBlur?(name: string): void;
+  announceErrors?: boolean;
 }) {
   const t = useT();
   const set = (name: string, value: string | boolean) => props.onChange({ ...props.values, [name]: value });
@@ -32,13 +40,17 @@ export function SchemaForm(props: {
           field.name === WHOLE_INPUT ? t("ds.schema_form.whole_input") : field.name === OTHER_INPUT ? t("ds.schema_form.other_input") : field.label;
         const label = field.required ? t("ds.schema_form.required_label", { label: named }) : named;
         const description = field.kind === "json" ? (field.description ?? t("ds.schema_form.json_hint")) : field.description;
+        const id = props.idPrefix ? schemaFieldId(props.idPrefix, field.name) : undefined;
+        const blur = props.onFieldBlur ? () => props.onFieldBlur?.(field.name) : undefined;
         if (field.kind === "boolean") {
           return (
             <label key={field.name} className="flex items-start gap-2 text-sm text-fg">
               <input
                 type="checkbox"
+                id={id}
                 className="mt-0.5 size-4 accent-accent"
                 name={field.name}
+                onBlur={blur}
                 checked={props.values[field.name] === true}
                 disabled={props.disabled}
                 onChange={(e) => set(field.name, e.target.checked)}
@@ -52,12 +64,19 @@ export function SchemaForm(props: {
         }
         const text = typeof props.values[field.name] === "string" ? (props.values[field.name] as string) : "";
         return (
-          <Field key={field.name} label={label} description={description} error={problem ? t(`ds.schema_form.${problem}`) : undefined}>
+          <Field
+            key={field.name}
+            id={id}
+            label={label}
+            description={description}
+            error={problem ? t(`ds.schema_form.${problem}`) : undefined}
+            announceError={props.announceErrors}
+          >
             {(control) => {
               if (field.kind === "choice") {
                 return (
                   <Select value={text} disabled={props.disabled} onValueChange={(v) => set(field.name, v)}>
-                    <SelectTrigger {...control} aria-required={field.required || undefined}>
+                    <SelectTrigger {...control} aria-required={field.required || undefined} onBlur={blur}>
                       <SelectValue placeholder={t("ds.select.placeholder")} />
                     </SelectTrigger>
                     <SelectContent>
@@ -80,6 +99,7 @@ export function SchemaForm(props: {
                     className={field.kind === "json" ? "font-mono" : undefined}
                     aria-required={field.required || undefined}
                     disabled={props.disabled}
+                    onBlur={blur}
                     onChange={(e) => set(field.name, e.target.value)}
                   />
                 );
@@ -93,6 +113,7 @@ export function SchemaForm(props: {
                   inputMode={numeric ? (field.kind === "integer" ? "numeric" : "decimal") : undefined}
                   aria-required={field.required || undefined}
                   disabled={props.disabled}
+                  onBlur={blur}
                   onChange={(e) => set(field.name, e.target.value)}
                 />
               );
@@ -102,4 +123,9 @@ export function SchemaForm(props: {
       })}
     </div>
   );
+}
+
+/** The id `SchemaForm` gives a field's control under `idPrefix` (for an `ErrorSummary` link). */
+export function schemaFieldId(prefix: string, name: string): string {
+  return `${prefix}-${name.replace(/[^A-Za-z0-9_-]/g, "_")}`;
 }

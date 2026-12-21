@@ -248,8 +248,8 @@ test("while the poll is retrying the page says it is reconnecting, and stops say
   for (let i = 0; i < 5; i++) fake.failNext("GET", `/v1/runs/${runId}/events`, 503, "platform.database_unreachable");
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
 
-  expect(await screen.findByText("Reconnecting…")).toBeVisible();
-  await waitFor(() => expect(screen.queryByText("Reconnecting…")).toBeNull());
+  expect(await screen.findByTestId("run-reconnecting")).toHaveTextContent("Reconnecting...");
+  await waitFor(() => expect(screen.queryByTestId("run-reconnecting")).toBeNull());
 });
 
 /** The `run.tool_call.completed` events of a planted tools run, to plant hostile values in. */
@@ -851,4 +851,73 @@ test("an answer in before the run's status caught up reads Finishing, not Workin
   expect(status).not.toHaveTextContent("Working");
   expect(status.querySelector("[data-answered]")).not.toBeNull();
   expect(screen.getAllByTestId("run-step").at(-1)).toHaveAttribute("data-kind", "answered");
+});
+
+// ---- feedback states (approved 2026-12-20) -----------------------------------------------------------
+
+test("a timed-out run is a warning that names its limit, and plain Try again is its main action", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot" });
+  const runId = fake.plantRun({ agentId: agent.id, outcome: "timed_out" });
+  fake.playRunToEnd(runId);
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveAttribute("data-run-status", "timed_out"));
+  const warning = screen.getByTestId("run-timed-out");
+  expect(warning).toHaveAttribute("data-tone", "warning");
+  expect(warning).toHaveTextContent("This run was stopped by a limit: longest run time.");
+  // Not a failure: no danger banner, no Explain.
+  expect(screen.queryByTestId("run-failure")).toBeNull();
+  const again = screen.getByTestId("run-try-again");
+  expect(again).toHaveAccessibleName("Try again");
+  expect(again).toHaveClass(...buttonVariants({ variant: "primary" }).split(" "));
+});
+
+test("Try again is busy while the new run starts: Starting, and one press starts one run", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot" });
+  const runId = fake.plantRun({ agentId: agent.id, outcome: "failed" });
+  fake.playRunToEnd(runId);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  fake.on("POST", "/v1/runs", async (req) => {
+    await held;
+    return fake.answerUnheld(req);
+  });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  const again = await screen.findByTestId("run-try-again");
+  const user = userEvent.setup();
+  await user.click(again);
+  await waitFor(() => expect(again).toHaveAttribute("aria-busy", "true"));
+  expect(again).toHaveTextContent("Starting");
+  await user.click(again);
+  release();
+  await waitFor(() => expect(window.location.pathname).toMatch(/^\/runs\/run_/));
+  expect(fake.requestsTo("/v1/runs", "POST")).toHaveLength(1);
+  window.history.pushState(null, "", "/");
+});
+
+test("while the run is read the page says Loading the run, after a moment, with placeholders", async () => {
+  const fake = new FakeApi();
+  const runId = fake.plantRun();
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  // Every read of the run, not only the first: StrictMode mounts the page twice.
+  fake.on(
+    "GET",
+    `/v1/runs/${runId}`,
+    async (req) => {
+      await held;
+      return fake.answerUnheld(req);
+    },
+    100,
+  );
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  const loading = await screen.findByTestId("run-loading", {}, { timeout: 5000 });
+  expect(loading).toHaveAttribute("aria-busy", "true");
+  // The heading's words are there for a screen reader from the start; the label comes after 300 ms.
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Loading the run");
+  await waitFor(() => expect(within(loading).getByRole("status")).toHaveTextContent("Loading the run"));
+  expect(loading.querySelector("[data-skeleton]")).not.toBeNull();
+  release();
+  await waitFor(() => expect(screen.queryByTestId("run-loading")).toBeNull());
 });

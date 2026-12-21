@@ -15,8 +15,10 @@ import { Textarea } from "../../ds/components/input";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/agentPage.json";
+import feedbackWords from "../../i18n/lazy/agentFeedback.json";
 
 addCatalogue(words);
+addCatalogue(feedbackWords);
 
 export function Composer({
   label,
@@ -54,6 +56,8 @@ export function Composer({
   const empty = value.trim() === "";
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    // Send is not greyed out for an empty box (feedback states, 7a): pressed, it takes the person there.
+    if (empty) document.getElementById(`${id}-text`)?.focus();
     if (!disabled && !busy && !empty) onSend();
   };
   const keys = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -101,17 +105,22 @@ export function Composer({
           <span className="oaf-composer__hint" aria-hidden>
             {t("agent_page.chat.send_hint")}
           </span>
+          <div className="ms-auto">
           <Button
             type="submit"
             size="sm"
             variant="secondary"
-            className="ms-auto"
-            disabled={disabled || busy || empty}
-            aria-busy={sending}
+            // Nothing can be typed yet: held as the box is, for that moment. Sending: busy. An answer
+            // still owed: held, saying why.
+            disabled={disabled}
+            busy={sending}
+            busyLabel={t("ds.busy.sending")}
+            disabledReason={busy && !sending ? t("agent_feedback.wait_answer") : undefined}
           >
             <Send aria-hidden />
-            {sending ? t("agents.chat.sending") : t("agents.chat.send")}
+            {t("agents.chat.send")}
           </Button>
+          </div>
         </div>
       </form>
     </div>

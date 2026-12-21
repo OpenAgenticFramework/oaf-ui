@@ -30,7 +30,7 @@
  * A **form** is not answered through a link (M01 admits a link only to approve or reject), so a form
  * says to open it in the workspace, where `FormAnswer` takes it with the person's session.
  */
-import { Check, CircleAlert, CircleCheck, Clock, X } from "lucide-react";
+import { Check, CircleCheck, Clock, Lock, TimerOff, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { createLinkClient } from "../../api/approvalLink";
@@ -38,8 +38,11 @@ import { asErrorBody, isApiErrorBody, type ApiErrorBody } from "../../api/errors
 import type { components } from "../../api/schema";
 import type { SessionHolder } from "../../api/session";
 import { Button } from "../../ds/components/button";
+import { cn } from "../../ds/cn";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { usePageTitle } from "../../ds/patterns/Page";
+import { Loading } from "../../ds/patterns/Loading";
 import { useT, type Translate } from "../../i18n";
 import { Link } from "../../shell/router";
 import { ChangeDiff, CommentDisclosure } from "../m09/PendingActionInline";
@@ -91,6 +94,29 @@ function Frame({ title, badge, children }: { title: string; badge?: ReactNode; c
   );
 }
 
+/**
+ * Why a link cannot be used, in the look of its cause (feedback states, F-060): a link out of time is a
+ * warning (amber, a stopped timer, which tilts once); a link already used, not for this person, or missing
+ * its key is blocked (amber tint, a lock that settles). Neither is a failure, so neither is the red alert;
+ * the page's title says it and this says why, politely.
+ */
+function LinkNotice({ messageKey, testId }: { messageKey: string; testId: string }) {
+  const t = useT();
+  const expired = messageKey === "approval_link.expired";
+  const Icon = expired ? TimerOff : Lock;
+  return (
+    <div
+      role="status"
+      data-testid={testId}
+      data-tone={expired ? "warning" : "blocked"}
+      className={cn("fb-enter flex items-start gap-2 rounded-md border px-3 py-2 text-sm text-fg", expired ? "border-warning-border bg-warning-bg" : "border-blocked-border bg-blocked-bg")}
+    >
+      <Icon aria-hidden className={cn("mt-0.5 size-4 shrink-0", expired ? "fb-tilt-once text-warning" : "fb-settle text-blocked")} />
+      <p>{t(messageKey)}</p>
+    </div>
+  );
+}
+
 /** A refusal that ends the page: what happened, in one plain sentence, and nothing to press. */
 function Refused({ error, testId }: { error: ApiErrorBody | null; testId: string }) {
   const t = useT();
@@ -98,10 +124,7 @@ function Refused({ error, testId }: { error: ApiErrorBody | null; testId: string
   return (
     <Frame title={t("approval_link.cannot_use_title")}>
       {key ? (
-        <div role="alert" data-testid={testId} className="flex items-start gap-2 rounded-md border border-danger bg-surface px-3 py-2 text-sm text-danger">
-          <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-          <p>{t(key)}</p>
-        </div>
+        <LinkNotice messageKey={key} testId={testId} />
       ) : (
         <ApiErrorMessage error={error!} />
       )}
@@ -144,7 +167,7 @@ function WithLink({ actionId, credential, session }: { actionId: string; credent
   const [answered, setAnswered] = useState<PendingAction | null>(null);
 
   if (read.error) return <Refused error={read.error} testId="approval-link-refused" />;
-  if (!read.data) return <Frame title={t("approval_link.title")}>{<p className="text-sm text-fg-muted">{t("shell.loading")}</p>}</Frame>;
+  if (!read.data) return <Frame title={t("approval_link.title")}>{<Loading />}</Frame>;
   if (refusal && LINK_REFUSALS[refusal.error.code]) return <Refused error={refusal} testId="approval-link-refused" />;
 
   const action = answered ?? read.data;
@@ -190,21 +213,22 @@ function WithLink({ actionId, credential, session }: { actionId: string; credent
       </section>
 
       {answered ? (
-        <div role="status" data-testid="approval-done" className="flex items-start gap-2 rounded-md border border-border bg-surface px-3 py-2 text-sm text-fg">
-          <CircleCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-status-done" />
+        <div role="status" data-testid="approval-done" className="fb-enter flex items-start gap-2 rounded-md border border-success-border bg-success-bg px-3 py-2 text-sm text-fg">
+          <DrawIcon icon={CircleCheck} className="mt-0.5 size-4 shrink-0 text-success" />
           <p>{t(answered.status === "approved" ? "approval_link.done_approved" : "approval_link.done_rejected")}</p>
         </div>
       ) : action.status !== "open" ? (
-        <div role="alert" data-testid="approval-link-refused" className="flex items-start gap-2 rounded-md border border-danger bg-surface px-3 py-2 text-sm text-danger">
-          <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-          <p>{t("approval_link.used")}</p>
-        </div>
+        <LinkNotice messageKey="approval_link.used" testId="approval-link-refused" />
       ) : action.kind === "form" ? (
-        <p className="text-sm text-fg-muted" data-testid="approval-form-note">
-          {t("approval_link.form_note")}{" "}
-          <Link href={`/runs/pending/${encodeURIComponent(action.id)}`} className="text-accent underline underline-offset-4">
-            {t("approval_link.form_open")}
-          </Link>
+        // Not answerable through a link (F-091): the blocked look, a lock beside the words and the way to the workspace.
+        <p className="inline-flex items-start gap-2 text-sm text-fg" data-testid="approval-form-note">
+          <Lock aria-hidden className="mt-0.5 size-4 shrink-0 text-blocked" />
+          <span>
+            {t("approval_link.form_note")}{" "}
+            <Link href={`/runs/pending/${encodeURIComponent(action.id)}`} className="text-accent underline underline-offset-4">
+              {t("approval_link.form_open")}
+            </Link>
+          </span>
         </p>
       ) : (
         <section className="grid gap-3" aria-labelledby="approval-answer">
@@ -215,11 +239,11 @@ function WithLink({ actionId, credential, session }: { actionId: string; credent
           {refusal && <ApiErrorMessage error={refusal} />}
           <CommentDisclosure value={comment} onChange={setComment} disabled={busy !== null} />
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={() => void decide("reject")} disabled={busy !== null} aria-busy={busy === "reject" || undefined}>
+            <Button variant="secondary" onClick={() => void decide("reject")} busy={busy === "reject"} busyLabel={t("ds.busy.sending")} disabled={busy === "approve"}>
               <X aria-hidden />
               {t("runs.pending.reject")}
             </Button>
-            <Button onClick={() => void decide("approve")} disabled={busy !== null} aria-busy={busy === "approve" || undefined}>
+            <Button onClick={() => void decide("approve")} busy={busy === "approve"} busyLabel={t("ds.busy.sending")} disabled={busy === "reject"}>
               <Check aria-hidden />
               {t("runs.pending.approve")}
             </Button>

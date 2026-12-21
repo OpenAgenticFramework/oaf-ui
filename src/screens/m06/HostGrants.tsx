@@ -14,7 +14,7 @@
  *   A list that could not be read says so, since an empty list would read as "none".
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Trash2 } from "lucide-react";
+import { CircleCheck, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -22,6 +22,7 @@ import { useApi, useMyActions } from "../../api/react";
 import type { components } from "../../api/schema";
 import { Button } from "../../ds/components/button";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { useMemberNames } from "./catalogue";
@@ -88,8 +89,14 @@ export function HostGrants({ agentId }: { agentId: string }) {
         </ul>
       )}
       {error && <ApiErrorMessage error={error} />}
-      <p role="status" className="text-sm text-fg-muted">
-        {removed !== null && t("agents.profile.host_grant_removed", { host: removed })}
+      {/* Mounted always, filled once a site is removed: a success, its check drawn (feedback states). */}
+      <p role="status" className="inline-flex items-center gap-inline-xs text-sm text-success" data-testid="host-grant-removed">
+        {removed !== null && (
+          <>
+            <DrawIcon icon={CircleCheck} className="size-4" />
+            {t("agents.profile.host_grant_removed", { host: removed })}
+          </>
+        )}
       </p>
     </div>
   );
@@ -115,8 +122,16 @@ function GrantRow({ grant, mayEdit, busy, onRemove }: { grant: HostGrant; mayEdi
         </span>
       </span>
       {mayEdit && (
-        <Button variant="ghost" size="icon" aria-label={t("agents.profile.host_grant_remove", { host: grant.host })} onClick={onRemove} disabled={busy !== null} aria-busy={busy === grant.host || undefined}>
-          <Trash2 aria-hidden />
+        // The one being removed is busy (the activity tint, its spinner in the bin's place); the others wait.
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={t("agents.profile.host_grant_remove", { host: grant.host })}
+          onClick={onRemove}
+          busy={busy === grant.host}
+          disabled={busy !== null && busy !== grant.host}
+        >
+          {busy !== grant.host && <Trash2 aria-hidden />}
         </Button>
       )}
     </li>

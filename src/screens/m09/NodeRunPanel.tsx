@@ -13,11 +13,13 @@
  * each is collapsed, masked and capped (`payload.ts`), with a copy button. A failure is shown by its
  * code through the catalogue, and the step's own error message beside it as text (never parsed).
  */
-import { X } from "lucide-react";
+import { CircleAlert, CircleCheck, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ReactNode } from "react";
 import { Button } from "../../ds/components/button";
 import { DETAILS_CLASS, DETAILS_ROW_CLASS } from "../../ds/patterns/Details";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
+import { ProgressBar } from "../../ds/patterns/ProgressBar";
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
@@ -68,7 +70,14 @@ function Json({ value, label, testId }: { value: unknown; label: string; testId:
       <summary className="cursor-pointer text-sm text-accent">{label}</summary>
       <div className="mt-1 grid gap-1">
         <Button variant="ghost" size="sm" className="w-fit" onClick={() => void copy(text)} aria-label={t("runs.workflow.panel.copy_named", { name: label })}>
-          {copied ? t("runs.workflow.panel.copied") : t("runs.workflow.panel.copy")}
+          {copied ? (
+            <>
+              <DrawIcon icon={CircleCheck} className="text-success" />
+              {t("runs.workflow.panel.copied")}
+            </>
+          ) : (
+            t("runs.workflow.panel.copy")
+          )}
         </Button>
         <pre tabIndex={0} role="group" aria-label={label} className="max-h-64 overflow-auto rounded-md bg-surface-muted p-2 font-mono text-xs whitespace-pre-wrap break-all text-fg">{text}</pre>
         {truncated && (
@@ -106,9 +115,12 @@ function AttemptRow({ attempt, row, dataKept }: { attempt: StepAttempt; row: Ste
       </div>
       {(attempt.errorCode !== null || attempt.errorMessage !== null) && (
         <div data-testid="node-error" className="grid gap-1">
-          <p className="text-sm text-fg-muted">
-            {attempt.errorCode !== null ? <ErrorText code={attempt.errorCode} /> : t("runs.workflow.panel.step_failed")}
-            {attempt.willRetry && <span className="ml-2">{t("runs.workflow.panel.will_retry")}</span>}
+          <p className="flex items-start gap-inline-xs text-sm text-fg">
+            <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" />
+            <span>
+              {attempt.errorCode !== null ? <ErrorText code={attempt.errorCode} /> : t("runs.workflow.panel.step_failed")}
+              {attempt.willRetry && <span className="ml-2 text-fg-muted">{t("runs.workflow.panel.will_retry")}</span>}
+            </span>
           </p>
           {attempt.errorMessage !== null && (
             <p data-testid="node-error-message" className="rounded-md border border-border bg-surface-muted p-2 font-mono text-xs break-all whitespace-pre-wrap text-fg">
@@ -167,13 +179,17 @@ export function NodeRunPanel(props: {
       </div>
 
       <span className="flex flex-wrap items-center gap-2">
-        <StatusBadge state={state} />
+        <StatusBadge state={state} label={state === "waiting_for_person" ? t("ds.needs_you") : undefined} />
         {progress && (
           <span data-testid="node-progress" className="text-sm text-fg-muted">
             {t("runs.workflow.items_progress", { done: progress.done, total: progress.total })}
           </span>
         )}
       </span>
+      {/* Items through a per-item step: the one fraction known while it works (progress A). */}
+      {progress && state === "running" && progress.total > 0 && (
+        <ProgressBar value={progress.done / progress.total} label={t("runs.workflow.items_progress", { done: progress.done, total: progress.total })} className="max-w-xs" />
+      )}
 
       {props.stepsError && (
         <div data-testid="node-steps-error" className="grid gap-2">

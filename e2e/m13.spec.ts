@@ -138,7 +138,11 @@ test("test_form_answer_validates_before_submit", async ({ page }) => {
   // number has no value at all, so it is missing.
   await expect(form.getByLabel("Reason (required)")).toHaveAccessibleDescription("This value is shorter than 3 characters.");
   await expect(form.getByLabel("Copies (required)")).toHaveAccessibleDescription("Fill this in.");
-  // The first field with a problem has the focus.
+  // Two problems (validation B): the summary above Send lists them and has the focus; each link goes to its field.
+  const summary = form.getByTestId("error-summary");
+  await expect(summary).toBeFocused();
+  await expect(summary.getByRole("link")).toHaveCount(2);
+  await summary.getByRole("link").first().click();
   await expect(form.getByLabel("Reason (required)")).toBeFocused();
 
   await form.getByLabel("Reason (required)").fill("ok");

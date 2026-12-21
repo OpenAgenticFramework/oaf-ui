@@ -12,6 +12,7 @@
  * Below it, **who can create workspaces** once signed in (`getWorkspaceCreation`,
  * `updateWorkspaceCreation`): anyone, or only the operator. Saved on its own.
  */
+import { CircleCheck } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -20,6 +21,8 @@ import type { components } from "../../api/schema";
 import { Button } from "../../ds/components/button";
 import { Field, Form, Label } from "../../ds/components/form";
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Loading } from "../../ds/patterns/Loading";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { OperatorFrame } from "./OperatorFrame";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
@@ -62,7 +65,7 @@ export default function SignUpPolicy() {
     <OperatorFrame current="sign_up">
       <p className="text-sm text-fg-muted">{t("operator.sign_up.intro")}</p>
       {policy.isError && <ApiErrorBanner error={asErrorBody(policy.error)} onRetry={() => void policy.refetch()} />}
-      {!policy.isError && !(policy.data && policy.isFetchedAfterMount) && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
+      {!policy.isError && !(policy.data && policy.isFetchedAfterMount) && <Loading />}
       {policy.data && policy.isFetchedAfterMount && !policy.isError && <PolicyForm initial={policy.data} />}
       <WorkspaceCreation />
     </OperatorFrame>
@@ -149,11 +152,12 @@ function PolicyForm({ initial }: { initial: components["schemas"]["SignUpPolicy"
           )}
         </Field>
         {saved && (
-          <p role="status" className="text-sm text-fg">
+          <p role="status" className="inline-flex items-center gap-inline-xs text-sm text-success">
+            <DrawIcon icon={CircleCheck} className="size-icon-sm shrink-0" />
             {t("operator.sign_up.saved")}
           </p>
         )}
-        <Button type="submit" className="w-fit" disabled={busy}>
+        <Button type="submit" className="w-fit" busy={busy} busyLabel={t("ds.busy.saving")}>
           {t("operator.sign_up.save")}
         </Button>
       </Form>
@@ -235,11 +239,12 @@ function CreationForm({ initial }: { initial: CreationMode }) {
           ))}
         </fieldset>
         {saved && (
-          <p role="status" className="text-sm text-fg">
+          <p role="status" className="inline-flex items-center gap-inline-xs text-sm text-success">
+            <DrawIcon icon={CircleCheck} className="size-icon-sm shrink-0" />
             {t("workspaces.policy.saved")}
           </p>
         )}
-        <Button type="submit" className="w-fit" disabled={busy}>
+        <Button type="submit" className="w-fit" busy={busy} busyLabel={t("ds.busy.saving")}>
           {t("workspaces.policy.save")}
         </Button>
       </Form>

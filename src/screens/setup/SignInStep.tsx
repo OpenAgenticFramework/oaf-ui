@@ -45,7 +45,7 @@ export default function SignInStep() {
       <p className="text-sm text-fg-muted">{t("setup.sign_in.body")}</p>
       <p className="text-sm text-fg-muted">{t("setup.sign_in.not_yet")}</p>
       {error && <ApiErrorMessage error={error} />}
-      <Button className="w-fit" variant="secondary" disabled={busy} onClick={() => void skip()}>
+      <Button className="w-fit" variant="secondary" busy={busy} busyLabel={t("ds.busy.saving")} onClick={() => void skip()}>
         {t("setup.sign_in.skip")}
       </Button>
     </>

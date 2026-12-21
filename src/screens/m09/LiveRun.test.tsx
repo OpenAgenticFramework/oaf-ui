@@ -6,13 +6,14 @@
  * run's own status words in both languages, the activity line, and the live card's announcements.
  */
 import { act, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { FAKE_RUN_ANSWER, FakeApi } from "../../api/fake";
 import { RUN_STATUSES, type Run, type RunEvent, type RunStatus } from "../../api/runs";
 import en from "../../i18n/en.json";
 import es from "../../i18n/es.json";
 import { renderScreen, renderSignedIn } from "../harness";
-import { LiveRunCard, RunActivity, RunStarting, waitingSinceOf } from "./LiveRun";
+import { LiveReadState, LiveRunCard, RunActivity, runCardLook, RunStarting, waitingSinceOf } from "./LiveRun";
 import { RunStatusBadge } from "./runStatus";
 
 afterEach(() => vi.useRealTimers());
@@ -27,8 +28,11 @@ test("the_starting_card_says_starting_announces_it_and_says_when_the_start_is_sl
       vi.advanceTimersByTime(ms);
     });
   const card = screen.getByTestId("run-starting");
-  expect(card).toHaveTextContent("Starting…");
+  expect(card).toHaveTextContent("Starting");
   expect(card).toHaveAttribute("aria-busy", "true");
+  // Working A: the sweeping ring on the card and the 20 px spinner with the word, in the activity tone.
+  expect(card).toHaveClass("fb-sweep-ring");
+  expect(within(card).getByTestId("run-working")).toHaveClass("text-activity");
   expect(within(card).getByTestId("run-announce")).toBeEmptyDOMElement();
   pass(50);
   expect(within(card).getByTestId("run-announce")).toHaveTextContent("Run started");
@@ -36,6 +40,8 @@ test("the_starting_card_says_starting_announces_it_and_says_when_the_start_is_sl
   expect(screen.queryByTestId("run-slow-start")).toBeNull();
   pass(1);
   expect(screen.getByTestId("run-slow-start")).toHaveTextContent("Starting is taking longer than usual.");
+  // Slow is news, said in the info look: an icon and the words, not a problem.
+  expect(screen.getByTestId("run-slow-start")).toHaveAttribute("data-tone", "info");
   pass(50);
   expect(within(card).getByTestId("run-announce")).toHaveTextContent("Starting is taking longer than usual.");
 });
@@ -107,9 +113,12 @@ test("the_activity_line_says_what_a_working_run_is_doing_now", async () => {
       ))}
     </ul>
   ));
-  expect(screen.getByTestId("thinking")).toHaveTextContent("Thinking…");
-  expect(screen.getByTestId("tool")).toHaveTextContent("Using web_search…");
-  expect(screen.getByTestId("closed")).toHaveTextContent("Working on it…");
+  // A gerund that goes on is followed by the moving dots (ThinkingDots, hidden from assistive tech).
+  expect(screen.getByTestId("thinking")).toHaveTextContent("Thinking...");
+  expect(screen.getByTestId("tool")).toHaveTextContent("Using web_search...");
+  expect(screen.getByTestId("closed")).toHaveTextContent("Working on it...");
+  for (const name of ["thinking", "tool", "closed"]) expect(screen.getByTestId(name).querySelector("[data-thinking-dots]")).not.toBeNull();
+  expect(screen.getByTestId("queued").querySelector("[data-thinking-dots]")).toBeNull();
   expect(screen.getByTestId("queued")).toHaveTextContent("Waiting for a free slot.");
   expect(screen.getByTestId("done")).toHaveTextContent("Took 12 seconds.");
   // Why a run failed is the alert's to say, once; the activity line says nothing.
@@ -182,4 +191,133 @@ test("waiting_since_is_the_latest_request_or_else_the_latest_event", () => {
   expect(waitingSinceOf([])).toBeNull();
   expect(waitingSinceOf([at("run.run.started", "2026-12-14T10:00:00Z"), at("run.pending_action.created", "2026-12-14T10:01:00Z"), at("run.log", "2026-12-14T10:02:00Z")])).toBe("2026-12-14T10:01:00Z");
   expect(waitingSinceOf([at("run.run.started", "2026-12-14T10:00:00Z"), at("run.log", "2026-12-14T10:02:00Z")])).toBe("2026-12-14T10:02:00Z");
+});
+
+// ---- feedback states (approved 2026-12-20): the card's look is LiveRun's alone ---------------------------
+
+test("a_working_run_card_wears_the_sweeping_ring_and_the_20px_spinner_then_its_done_check_draws_in", async () => {
+  const fake = new FakeApi();
+  fake.publishAgent({ name: "Trial agent" });
+  fake.holdRuns = true;
+  const runId = fake.plantRun();
+  await renderSignedIn(fake, () => <LiveRunCard runId={runId} pollMs={5} />);
+  const card = await screen.findByTestId("live-run");
+  // Held: queued, the system working on it. The ring, and the hourglass turning slowly in the activity tone.
+  await waitFor(() => expect(within(card).getByTestId("run-working")).toHaveAttribute("data-run-status", "queued"));
+  expect(card).toHaveAttribute("data-look", "working");
+  expect(card).toHaveClass("fb-sweep-ring");
+  const working = within(card).getByTestId("run-working");
+  expect(working).toHaveTextContent("Queued");
+  expect(working.querySelector("svg")).toHaveClass("size-icon-md", "fb-spin-slow");
+  fake.holdRuns = false;
+  // Done while the card watched: the success border, and the badge draws its check in with one ring.
+  await waitFor(() => expect(card).toHaveAttribute("data-look", "done"), { timeout: 8000 });
+  expect(card).not.toHaveClass("fb-sweep-ring");
+  expect(card).toHaveClass("border-success-border");
+  const badge = card.querySelector('[data-state="done"]');
+  expect(badge).toHaveAttribute("data-arrived");
+  expect(badge).toHaveClass("fb-ring-once");
+});
+
+test("a_card_that_opens_on_a_run_long_over_stays_still", async () => {
+  const fake = new FakeApi();
+  fake.publishAgent({ name: "Trial agent" });
+  const runId = fake.plantRun({ ended: true });
+  await renderSignedIn(fake, () => <LiveRunCard runId={runId} pollMs={5} />);
+  const card = await screen.findByTestId("live-run");
+  await waitFor(() => expect(card).toHaveAttribute("data-look", "done"));
+  expect(card.querySelector('[data-state="done"]')).not.toHaveAttribute("data-arrived");
+});
+
+test("a_timed_out_run_is_a_warning_that_names_its_limit_and_offers_try_again_only_with_a_way_to", async () => {
+  const fake = new FakeApi();
+  fake.publishAgent({ name: "Trial agent" });
+  const runId = fake.plantRun({ outcome: "timed_out" });
+  let tries = 0;
+  let release!: () => void;
+  const onTryAgain = () => {
+    tries += 1;
+    return new Promise<void>((resolve) => (release = resolve));
+  };
+  const { unmount } = await renderSignedIn(fake, () => <LiveRunCard runId={runId} pollMs={5} onTryAgain={onTryAgain} />);
+  const card = await screen.findByTestId("live-run");
+  await waitFor(() => expect(card).toHaveAttribute("data-look", "timed_out"), { timeout: 8000 });
+  expect(card).toHaveClass("border-warning-border");
+  const warning = within(card).getByTestId("run-timed-out");
+  expect(warning).toHaveAttribute("data-tone", "warning");
+  expect(warning).toHaveAttribute("role", "status");
+  expect(warning).toHaveTextContent("This run was stopped by a limit: longest run time.");
+  // A limit is not a failure: no alert in the card.
+  expect(within(card).queryByRole("alert")).toBeNull();
+  const again = within(warning).getByRole("button", { name: "Try again" });
+  await act(async () => again.click());
+  expect(tries).toBe(1);
+  // Busy until the new start settles: one press, one try.
+  await waitFor(() => expect(within(warning).getByTestId("run-timed-out-again")).toHaveAttribute("aria-busy", "true"));
+  await act(async () => within(warning).getByTestId("run-timed-out-again").click());
+  expect(tries).toBe(1);
+  await act(async () => release());
+  await waitFor(() => expect(within(warning).getByTestId("run-timed-out-again")).not.toHaveAttribute("aria-busy"));
+  unmount();
+  // Without a way to try again, the warning offers none.
+  await renderSignedIn(fake, () => <LiveRunCard runId={runId} pollMs={5} />);
+  const plain = await screen.findByTestId("run-timed-out");
+  expect(within(plain).queryByRole("button")).toBeNull();
+});
+
+test("a_run_that_comes_to_need_a_person_says_so_in_words", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Report bot" });
+  const { runId } = fake.plantWaitingRun({ agentId: agent.id });
+  await renderSignedIn(fake, () => <LiveRunCard runId={runId} pollMs={5} />);
+  const card = await screen.findByTestId("live-run");
+  await waitFor(() => expect(card).toHaveAttribute("data-look", "needs_you"));
+  expect(card).toHaveClass("border-needs-you-border");
+  await waitFor(() => expect(within(card).getByTestId("run-announce")).toHaveTextContent("Needs you: this run is waiting for your answer."));
+});
+
+test("reconnecting_is_drawn_in_the_offline_look_and_a_dropped_stream_says_live_updates_paused", async () => {
+  type Read = Parameters<typeof LiveReadState>[0];
+  let set!: (next: Read) => void;
+  function Probe() {
+    const [read, setRead] = useState<Read>({ retrying: true, offline: true, transport: "stream", over: false, pollMs: 1000 });
+    set = setRead;
+    return <LiveReadState {...read} />;
+  }
+  await renderSignedIn(new FakeApi(), () => <Probe />);
+  const line = screen.getByTestId("run-reconnecting");
+  expect(line).toHaveAttribute("role", "status");
+  expect(line).toHaveAttribute("data-tone", "offline");
+  expect(line).toHaveClass("text-offline");
+  // The turning refresh icon and its still twin of another shape, shown under reduced motion.
+  expect(line.querySelector("[data-reconnecting]")).toHaveClass("fb-spin-slow", "motion-reduce:hidden");
+  expect(line.querySelector("[data-static-twin]")).toHaveClass("motion-reduce:inline");
+  // A read that failed but reached somebody: reconnecting, in the muted look.
+  act(() => set({ retrying: true, offline: false, transport: "stream", over: false, pollMs: 1000 }));
+  expect(screen.getByTestId("run-reconnecting")).not.toHaveAttribute("data-tone");
+  // The stream fell back to the poll after that drop: paused, with how often it looks.
+  act(() => set({ retrying: false, offline: false, transport: "poll", over: false, pollMs: 1000 }));
+  expect(screen.queryByTestId("run-reconnecting")).toBeNull();
+  expect(screen.getByTestId("run-live-paused")).toHaveTextContent("Live updates paused. Checking for news every 1 s.");
+  // Over: nothing more to update.
+  act(() => set({ retrying: false, offline: false, transport: "poll", over: true, pollMs: 1000 }));
+  expect(screen.queryByTestId("run-live-paused")).toBeNull();
+});
+
+test("a_stream_never_served_is_no_pause", async () => {
+  await renderSignedIn(new FakeApi(), () => <LiveReadState retrying={false} offline={false} transport="poll" over={false} pollMs={1000} />);
+  expect(screen.queryByTestId("run-live-paused")).toBeNull();
+});
+
+test("the_card_look_for_each_status", () => {
+  const r = (status: RunStatus) => run(status);
+  expect(runCardLook(undefined, undefined)).toBe("working");
+  for (const status of ["queued", "starting", "running"] as const) expect(runCardLook(r(status), undefined)).toBe("working");
+  expect(runCardLook(r("waiting"), "step")).toBe("working");
+  expect(runCardLook(r("waiting"), "person")).toBe("needs_you");
+  expect(runCardLook(r("waiting"), "conversation")).toBe("idle");
+  expect(runCardLook(r("succeeded"), undefined)).toBe("done");
+  expect(runCardLook(r("failed"), undefined)).toBe("failed");
+  expect(runCardLook(r("timed_out"), undefined)).toBe("timed_out");
+  expect(runCardLook(r("cancelled"), undefined)).toBe("idle");
 });

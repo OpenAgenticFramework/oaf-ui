@@ -30,6 +30,7 @@ import { Button, buttonVariants } from "../../ds/components/button";
 import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
 import { AnswerError } from "../shared/AnswerError";
 import { Banner } from "../../ds/patterns/Banner";
+import { Loading, Skeleton } from "../../ds/patterns/Loading";
 import { copyText } from "../../ds/patterns/copy";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
@@ -62,7 +63,24 @@ export function PendingActionPage({ actionId }: { actionId: string }) {
       {t("runs.pending.back")}
     </Link>
   );
-  if (query.isPending) return <p className="text-sm text-fg-muted">{t("shell.loading")}</p>;
+  // Loading A: nothing for 300 ms, then the bar, "Loading the request" and the shape of its header.
+  if (query.isPending)
+    return (
+      <Page width="content">
+        {back}
+        <Loading
+          data-testid="pending-loading"
+          thing={t("runs.pending.loading_request")}
+          onRetry={() => void query.refetch()}
+          skeleton={
+            <div className="grid gap-stack-sm">
+              <Skeleton className="h-8 w-2/3" />
+              <Skeleton className="h-4 w-1/2" />
+            </div>
+          }
+        />
+      </Page>
+    );
   // A request that is not there or that this person may not open: one page for both, with no code or id.
   if (query.isError && isUnavailable("pending_action", query.error)) return <DefinitionUnavailable kind="pending_action" />;
   if (query.isError)
@@ -108,17 +126,25 @@ function Request({ action, back }: { action: PendingAction; back: ReactNode }) {
     </div>
   ) : answerable && (
     <div className="flex w-full gap-2 tablet:w-auto" role="group" aria-label={t("runs.pending.answered")}>
+      {/* The pressed answer is busy, the other says why it waits (F-028). */}
       <Button
         className="flex-1 tablet:flex-none"
         variant="secondary"
         onClick={() => void decide("reject", comment)}
-        disabled={busy !== null}
-        aria-busy={busy === "reject" || undefined}
+        busy={busy === "reject"}
+        busyLabel={t("ds.busy.sending")}
+        disabledReason={busy === "approve" ? t("ds.disabled.busy") : undefined}
       >
         <X aria-hidden />
         {t("runs.pending.reject")}
       </Button>
-      <Button className="flex-1 tablet:flex-none" onClick={() => void decide("approve", comment)} disabled={busy !== null} aria-busy={busy === "approve" || undefined}>
+      <Button
+        className="flex-1 tablet:flex-none"
+        onClick={() => void decide("approve", comment)}
+        busy={busy === "approve"}
+        busyLabel={t("ds.busy.sending")}
+        disabledReason={busy === "reject" ? t("ds.disabled.busy") : undefined}
+      >
         <Check aria-hidden />
         {t("runs.pending.approve")}
       </Button>
@@ -235,11 +261,13 @@ function AnsweredLine({ action, done }: { action: PendingAction; done: Done | nu
     }).format(new Date(action.answered_at));
   return (
     <div className="grid gap-stack-sm" data-testid="pending-answer">
-      <div className="flex items-start gap-2 text-sm text-fg">
-        <Icon aria-hidden className={action.status === "approved" ? "mt-0.5 size-4 shrink-0 text-status-done" : "mt-0.5 size-4 shrink-0 text-fg-muted"} />
-        {done ? (
-          <AnsweredHere done={done} site={action.kind === "host_access"} />
-        ) : (
+      {/* Answered here: what was said, with its own mark (the check draws in for an approval). */}
+      {done ? (
+        <AnsweredHere done={done} site={action.kind === "host_access"} />
+      ) : (
+        <div className="flex items-start gap-2 text-sm text-fg">
+          {/* Approved in the success tone (it went on); every other ending neutral. */}
+          <Icon aria-hidden className={action.status === "approved" ? "mt-0.5 size-4 shrink-0 text-success" : "mt-0.5 size-4 shrink-0 text-fg-muted"} />
           <p>
             {line}
             {at && (
@@ -251,8 +279,8 @@ function AnsweredLine({ action, done }: { action: PendingAction; done: Done | nu
               </>
             )}
           </p>
-        )}
-      </div>
+        </div>
+      )}
       {action.comment && (
         <p className="ps-6 text-sm text-fg">
           <span className="text-fg-muted">{t("runs.pending.comment")}: </span>

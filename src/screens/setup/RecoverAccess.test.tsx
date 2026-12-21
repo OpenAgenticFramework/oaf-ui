@@ -111,10 +111,10 @@ test("the password is not reset while the two passwords differ", async () => {
   await screen.findByRole("heading", { name: "Recover operator access" });
   const user = await fillForm(fake.me.email, NEW_PASSWORD, `${NEW_PASSWORD}!`);
 
-  expect(screen.getByText(en.auth.sign_up.password_mismatch)).toBeVisible();
   const submit = screen.getByRole("button", { name: "Reset password and continue" });
-  expect(submit).toBeDisabled();
   await user.click(submit);
+  // Said on submit (validation B), as an alert; nothing is sent.
+  expect(await screen.findByRole("alert")).toHaveTextContent(en.auth.sign_up.password_mismatch);
   expect(fake.requestsTo("/v1/setup/recovery", "POST")).toHaveLength(0);
   expect(fake.recoveryToken).toBe(FAKE_RECOVERY_TOKEN);
 });

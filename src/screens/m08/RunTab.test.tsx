@@ -127,9 +127,9 @@ test("only the live version's trigger is fired: an older version's row leaves Ru
   const trigger = fake.triggers.find((tr) => tr.spec_view.source_node_id === "start")!;
   trigger.target = { ...trigger.target, version: 0 };
   await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
-  const button = await runButton();
-  await waitFor(() => expect(button).toHaveAccessibleDescription("This workflow's published version has no trigger yet, so it cannot run now. Reload the page in a moment."));
-  expect(button).toBeDisabled();
+  // Read again each time: while the triggers are read the button carries its reason line, then not.
+  await waitFor(async () => expect(await runButton()).toHaveAccessibleDescription("This workflow's published version has no trigger yet, so it cannot run now. Reload the page in a moment."));
+  expect(await runButton()).toBeDisabled();
 });
 
 test("with unpublished changes, the live version's entry decides, not the next version's draft", async () => {
@@ -405,4 +405,23 @@ test("when a test of the draft ends before the service has recorded it, the head
   // Recorded a moment later: the head reads again and drops the gate, with no reload.
   fake.workflows.lastTests.set(wf.id, { run_id: "run_passed2", outcome: "passed", finished_at: new Date().toISOString() });
   await waitFor(() => expect(screen.queryByTestId("publish-test-gate")).toBeNull(), { timeout: 8_000 });
+});
+
+test("while the published version's triggers are read, Run says why it waits; a press starts nothing", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const wf = published(fake, "trigger.watcher", RSS);
+  let release!: () => void;
+  const gate = new Promise<void>((go) => (release = go));
+  fake.on("GET", "/v1/triggers", async (req) => {
+    await gate;
+    return fake.answerUnheld(req);
+  });
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await waitFor(async () => expect(await runButton()).toHaveAccessibleDescription("Wait while this workflow's triggers are read."));
+  expect(await runButton()).toHaveAttribute("aria-disabled", "true");
+  await user.click(await runButton());
+  expect(fake.triggerTests).toHaveLength(0);
+  release();
+  await waitFor(async () => expect(await runButton()).not.toHaveAttribute("aria-disabled"));
 });

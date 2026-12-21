@@ -33,9 +33,10 @@ import { useApi, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { ChoiceCard } from "../../ds/components/choiceCard";
 import { CreateDialog } from "../../ds/components/dialog";
-import { Field } from "../../ds/components/form";
+import { Field, FieldError } from "../../ds/components/form";
 import { Input, Textarea } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Loading, Skeleton } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/newWorkflow.json";
@@ -197,15 +198,10 @@ export default function NewWorkflowDialog({ onClose, initialWay }: NewWorkflowDi
     }
   };
 
-  const submitLabel = busy
-    ? t(assistant ? "workflows.new_workflow.starting" : "workflows.new_workflow.creating")
-    : t(
-        assistant
-          ? "workflows.new_workflow.submit_assistant"
-          : way === "blank"
-            ? "workflows.new_workflow.submit_blank"
-            : "workflows.new_workflow.submit_template_form",
-      );
+  const busyLabel = t(assistant ? "workflows.new_workflow.starting" : "workflows.new_workflow.creating");
+  const idleLabel = t(assistant ? "workflows.new_workflow.submit_assistant" : way === "blank" ? "workflows.new_workflow.submit_blank" : "workflows.new_workflow.submit_template_form");
+  // Said by the dialog's status line while the call is out; the button keeps its idle words under its busy face.
+  const submitLabel = busy ? busyLabel : idleLabel;
   const SubmitIcon = assistant ? Bot : way === "blank" ? FilePlus2 : LayoutTemplate;
   const nearLimit = name.length >= COUNT_FROM;
   const nameHint = nearLimit ? t("workflows.new_workflow.name_count", { used: name.length, max: NAME_MAX }) : assistant ? t("workflows.new_workflow.name_hint_assistant") : undefined;
@@ -223,12 +219,12 @@ export default function NewWorkflowDialog({ onClose, initialWay }: NewWorkflowDi
       onSubmit={() => void submit()}
       footer={
         <>
-          <Button variant="secondary" onClick={close} disabled={busy}>
+          <Button variant="secondary" onClick={close} disabledReason={busy ? t("ds.disabled.busy") : undefined}>
             {t("ds.cancel")}
           </Button>
-          <Button type="submit" aria-busy={busy} disabled={busy}>
+          <Button type="submit" busy={busy} busyLabel={busyLabel}>
             <SubmitIcon aria-hidden />
-            {submitLabel}
+            {idleLabel}
           </Button>
         </>
       }
@@ -259,6 +255,7 @@ export default function NewWorkflowDialog({ onClose, initialWay }: NewWorkflowDi
           label={t("workflows.new_workflow.describe")}
           mark={t("workflows.new_workflow.required")}
           error={missing === "sentence" ? t("workflows.new_workflow.describe_missing") : undefined}
+          announceError
           description={t("workflows.new_workflow.describe_hint")}
         >
           {(p) => (
@@ -285,6 +282,7 @@ export default function NewWorkflowDialog({ onClose, initialWay }: NewWorkflowDi
           label={t("workflows.new_workflow.name")}
           mark={t(assistant ? "workflows.new_workflow.optional" : "workflows.new_workflow.required")}
           error={missing === "name" ? t("workflows.new_workflow.name_missing") : undefined}
+          announceError
           description={nameHint}
         >
           {(p) => (
@@ -360,7 +358,20 @@ function TemplateChoice({
     <fieldset ref={fieldsetRef} className="grid gap-2" aria-describedby={missing ? `${ids}-err` : undefined}>
       <legend className="mb-stack-sm text-sm font-medium text-fg">{t("workflows.new_workflow.templates")}</legend>
       {starters.isError && <ApiErrorMessage error={asErrorBody(starters.error)} />}
-      {starters.isPending && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
+      {starters.isPending && (
+        <Loading
+          data-testid="templates-loading"
+          thing={t("workflows.new_workflow.templates_loading")}
+          onRetry={() => void starters.refetch()}
+          skeleton={
+            <div className="grid gap-2 sm:grid-cols-2">
+              {[0, 1, 2, 3].map((n) => (
+                <Skeleton key={n} className="h-16 w-full" />
+              ))}
+            </div>
+          }
+        />
+      )}
       {workflows?.length === 0 && <p className="text-sm text-fg-muted">{t("workflows.new_workflow.no_templates")}</p>}
       {workflows && workflows.length > 0 && (
         <div className="grid max-h-56 gap-2 overflow-y-auto sm:grid-cols-2">
@@ -378,9 +389,11 @@ function TemplateChoice({
         </div>
       )}
       {missing && (
-        <p id={`${ids}-err`} data-inline-error="" className="scroll-my-4 text-sm text-danger">
-          {t("workflows.new_workflow.template_missing")}
-        </p>
+        <div data-inline-error="" className="scroll-my-4">
+          <FieldError id={`${ids}-err`} announce>
+            {t("workflows.new_workflow.template_missing")}
+          </FieldError>
+        </div>
       )}
       {chosen && <p className="text-sm text-fg-muted">{t("workflows.new_workflow.template_form")}</p>}
     </fieldset>

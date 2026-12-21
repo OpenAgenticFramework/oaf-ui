@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { FAKE_PASSWORD, FAKE_STEP_UP_CODE, FakeApi } from "../../api/fake";
@@ -97,11 +97,15 @@ test("an unconfirmed address, with nothing known about email, is told what is tr
   renderScreen(fake, () => <SignIn />);
   await signInAs(email);
 
-  const alert = await screen.findByRole("alert");
-  expect(alert).toHaveTextContent("Your email address is not confirmed yet. If you got an email to confirm it, open its link. If you were given an invite code, enter it below.");
-  expect(alert).not.toHaveTextContent("We sent you a link");
+  // A situation to act on, not a failure: the info tone, not the red danger box (F-077). It answers the
+  // person's own Sign in, so it is said at once: the one alert on the page.
+  const notice = await screen.findByTestId("sign-in-notice");
+  expect(notice).toHaveAttribute("data-tone", "info");
+  expect(screen.getAllByRole("alert")).toEqual([notice]);
+  expect(notice).toHaveTextContent("Your email address is not confirmed yet. If you got an email to confirm it, open its link. If you were given an invite code, enter it below.");
+  expect(notice).not.toHaveTextContent("We sent you a link");
   // The service's code and reference stay: only the words are this screen's.
-  expect(screen.getByRole("button", { name: "Show reference" })).toBeVisible();
+  expect(within(notice).getByText("Show technical details")).toBeVisible();
   expect(screen.getByLabelText("Invite code")).toBeVisible();
 });
 
@@ -114,9 +118,9 @@ test("after a sign-up told the server sends no email, the refusal says so and po
   expect(await screen.findByLabelText("Email")).toHaveValue(email);
   await signInAs(email);
 
-  const alert = await screen.findByRole("alert");
-  expect(alert).toHaveTextContent("Your email address is not confirmed yet, and this server does not send email. Enter the invite code you were given below, or ask your administrator to confirm your account.");
-  expect(alert).not.toHaveTextContent("We sent you a link");
+  const notice = await screen.findByTestId("sign-in-notice");
+  expect(notice).toHaveTextContent("Your email address is not confirmed yet, and this server does not send email. Enter the invite code you were given below, or ask your administrator to confirm your account.");
+  expect(notice).not.toHaveTextContent("We sent you a link");
 });
 
 test("after a sign-up told a link was sent, the service's own sentence is the true one", async () => {
@@ -126,7 +130,7 @@ test("after a sign-up told a link was sent, the service's own sentence is the tr
   renderScreen(fake, () => <SignIn />);
   await signInAs(email);
 
-  expect(await screen.findByRole("alert")).toHaveTextContent("Confirm your email address first. We sent you a link.");
+  expect(await screen.findByTestId("sign-in-notice")).toHaveTextContent("Confirm your email address first. We sent you a link.");
 });
 
 test("the password is in the login body and in nothing else, and in no input afterwards", async () => {
@@ -364,4 +368,34 @@ test("a superseded attempt does not send the person home from wherever they went
 
   await waitFor(() => expect(session.state).toBe("signed_in"));
   expect(window.location.pathname).toBe("/reset-password");
+});
+
+// ---- Feedback states (F-066, F-077, saving A) ----
+
+test("a session that ended is said in the info tone, as a polite status, not a red alert", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  renderScreen(fake, () => <SignIn notice={{ error: { code: "ui.session_expired", message: "", message_key: "ui.session_expired", details: {}, request_id: "" } }} />);
+  const notice = await screen.findByTestId("sign-in-notice");
+  expect(notice).toHaveAttribute("data-tone", "info");
+  expect(notice).toHaveAttribute("role", "status");
+  expect(notice).toHaveTextContent("Your session has ended. Sign in again to continue.");
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("Sign in is busy while the password is checked, and keeps its focus", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  let answer: (r: Response) => void = () => {};
+  let held: Parameters<typeof fake.answerUnheld>[0] | undefined;
+  fake.on("POST", "/v1/auth/login/password", (req) => {
+    held = req;
+    return new Promise<Response>((resolve) => (answer = resolve));
+  });
+  renderScreen(fake, () => <SignIn />);
+  await signInAs("someone@example.com");
+  const button = await screen.findByRole("button", { name: /Checking/ });
+  expect(button).toHaveAttribute("aria-busy", "true");
+  expect(button).not.toBeDisabled();
+  answer(await fake.answerUnheld(held!));
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Sign in" })).not.toHaveAttribute("aria-busy");
 });

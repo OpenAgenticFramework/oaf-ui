@@ -31,6 +31,7 @@
  */
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { CircleCheck } from "lucide-react";
 import { useApi } from "../../api/react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { Button } from "../../ds/components/button";
@@ -38,6 +39,7 @@ import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Banner } from "../../ds/patterns/Banner";
 import { useT } from "../../i18n";
 import { needsBaseUrl, needsKey, OFFERED_KINDS, type Provider, type ProviderKind } from "../connections/ProviderForm";
 import { useCompleteStep } from "./setup";
@@ -51,6 +53,8 @@ export default function ProviderStep() {
   const [baseUrl, setBaseUrl] = useState("");
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
+  /** Which action `busy` belongs to: its own button says so, the other waits. */
+  const [acting, setActing] = useState<"adopt" | "submit" | null>(null);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   /** A provider this screen stored whose test was refused: it exists, the step is not done, and a retry replaces it. */
   const [refused, setRefused] = useState<{ id: string; name: string } | null>(null);
@@ -69,6 +73,7 @@ export default function ProviderStep() {
 
   const adoptPassing = async () => {
     setBusy(true);
+    setActing("adopt");
     setError(null);
     try {
       await completeStep(4, "done");
@@ -85,6 +90,7 @@ export default function ProviderStep() {
 
   const submit = async () => {
     setBusy(true);
+    setActing("submit");
     setError(null);
     try {
       if (refused !== null) {
@@ -123,11 +129,15 @@ export default function ProviderStep() {
       <h2 className="text-lg font-semibold">{t("setup.provider.title")}</h2>
       <p className="text-sm text-fg-muted">{t("setup.provider.body")}</p>
       {error && <ApiErrorMessage error={error} />}
-      {refused !== null && <p className="text-sm text-fg-muted">{t("setup.provider.refused", { name: refused.name })}</p>}
+      {/* Saved, but its test did not pass: what to do next, in the warning tone (F-059's shape). */}
+      {refused !== null && <Banner tone="warning" title={t("setup.provider.refused", { name: refused.name })} data-testid="provider-refused" />}
       {passing && (
         <div className="grid gap-2 rounded-md border border-border px-3 py-2">
-          <p className="text-sm text-fg">{t("setup.provider.already_passing", { name: passing.name })}</p>
-          <Button className="w-fit" disabled={busy} onClick={() => void adoptPassing()}>
+          <p className="inline-flex items-start gap-inline-xs text-sm text-fg">
+            <CircleCheck aria-hidden className="mt-0.5 size-icon-sm shrink-0 text-success" />
+            {t("setup.provider.already_passing", { name: passing.name })}
+          </p>
+          <Button className="w-fit" busy={busy && acting === "adopt"} busyLabel={t("ds.busy.saving")} disabled={busy && acting !== "adopt"} onClick={() => void adoptPassing()}>
             {t("setup.provider.use_existing", { name: passing.name })}
           </Button>
         </div>
@@ -171,7 +181,7 @@ export default function ProviderStep() {
         ) : (
           <p className="text-sm text-fg-muted">{t("connections.provider_form.key_not_needed")}</p>
         )}
-        <Button type="submit" disabled={busy || !ready}>
+        <Button type="submit" busy={busy && acting === "submit"} busyLabel={t("ds.busy.testing")} disabled={(busy && acting !== "submit") || !ready}>
           {t("setup.provider.submit")}
         </Button>
       </Form>

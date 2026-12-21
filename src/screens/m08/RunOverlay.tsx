@@ -14,13 +14,18 @@
  *   the run skipped, and "Not reached" for one it never reached once it is over (oaf-ui#175). A step that
  *   runs once per item adds "3 of 10 items". The canvas and the list view draw the same meta.
  * - Nothing here touches the draft or the edit lock: "No run" draws the editable graph again as it was.
+ * - Feedback states: the read shows the loading bar and "Loading the run" after 300 ms; a failure on the
+ *   line has its icon and is said politely when it arrives (a status mounted with the line); a run stopped
+ *   by a limit is a warning, not a failure (approved 7c). Steps waiting on a person say "Needs you".
  */
+import { CircleAlert, TimerOff } from "lucide-react";
 import { createContext, useContext, useEffect, useMemo, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import type { Run } from "../../api/runs";
 import { asErrorBody } from "../../api/errors";
 import { Canvas, CanvasOutline, DefaultNodeContent, type CanvasHandle, type CanvasNodeContentProps, type NodeKind } from "../../ds/canvas";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Loading } from "../../ds/patterns/Loading";
 import { StatusBadge, type RunNodeState } from "../../ds/patterns/StatusBadge";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
@@ -28,6 +33,7 @@ import { formatDuration, useRunForCanvas, type CanvasRun } from "../m09/recentRu
 import { failureOf, ownWordsOf } from "../m09/runStatus";
 import { causeText, ShowInTimeline } from "../m09/CauseWords";
 import { failureCause } from "../m09/failureCause";
+import { limitOf } from "../m09/trace";
 import type { Workflow } from "./workflows";
 
 /** The run's words for each node state (`runs.status.*`, decision 9); `null`: the node state's own. */
@@ -36,7 +42,7 @@ const RUN_WORD: Record<RunNodeState, string | null> = {
   running: "runs.status.running",
   done: "runs.status.succeeded",
   failed: "runs.status.failed",
-  waiting_for_person: "runs.status.waiting",
+  waiting_for_person: "ds.needs_you",
   skipped: null,
 };
 
@@ -119,7 +125,10 @@ export function RunOverlay({ runId, workflow, kinds, listView, canvasRef, onRun 
   const ran = run?.definition.version ?? null;
   const current = workflow.published_version ?? null;
   const versionLine = !run ? null : run.test ? t("workflowCanvas.run_picker.ran_on_test") : ran !== null && current !== null && ran !== current ? t("workflowCanvas.run_picker.ran_on", { ran, current }) : null;
-  const failed = run ? failureWords(run, canvasRun, t, (key) => i18n.exists(key)) : null;
+  // A run stopped by a limit names the limit (the run page's words for it) when the failure has none of its own.
+  const limit = run?.status === "timed_out" ? limitOf(run, canvasRun.events) : null;
+  const limitWords = limit !== null && i18n.exists(`runs.trace.limit.${limit}`) ? t(`runs.trace.limit.${limit}`) : null;
+  const failed = run ? (failureWords(run, canvasRun, t, (key) => i18n.exists(key)) ?? limitWords) : null;
   const label = t("workflowCanvas.run_picker.canvas_label", { name: workflow.name });
   // Only nodes the run's graph has: a state for a node it does not have would never be drawn.
   const shared = useMemo(
@@ -131,11 +140,22 @@ export function RunOverlay({ runId, workflow, kinds, listView, canvasRef, onRun 
     <RunContext.Provider value={canvasRun}>
       <div className="oaf-wf-page__runline" role="group" aria-label={t("workflowCanvas.run_picker.line")} data-testid="canvas-run-line" data-run={runId} data-run-status={run?.status}>
         {versionLine && <span data-testid="canvas-run-version">{versionLine}</span>}
-        {failed && (
-          <span className="text-danger" data-testid="canvas-run-failure">
-            {t("workflowCanvas.run_picker.failed_because", { reason: failed })}
-          </span>
-        )}
+        {failed &&
+          (run?.status === "timed_out" ? (
+            <span aria-hidden className="inline-flex items-center gap-inline-xs text-warning" data-testid="canvas-run-failure" data-tone="warning">
+              <TimerOff aria-hidden className="fb-tilt-once size-4 shrink-0" />
+              {t("workflowCanvas.run_picker.timed_out_because", { reason: failed })}
+            </span>
+          ) : (
+            <span aria-hidden className="inline-flex items-center gap-inline-xs text-danger" data-testid="canvas-run-failure" data-tone="danger">
+              <CircleAlert aria-hidden className="fb-pop size-4 shrink-0" />
+              {t("workflowCanvas.run_picker.failed_because", { reason: failed })}
+            </span>
+          ))}
+        {/* The same words for assistive technology, in a status mounted with the line: said once, politely, when the run fails. */}
+        <span role="status" className="sr-only" data-testid="canvas-run-said">
+          {failed && t(run?.status === "timed_out" ? "workflowCanvas.run_picker.timed_out_because" : "workflowCanvas.run_picker.failed_because", { reason: failed })}
+        </span>
         {/* A code step's failure: the run page, opened on that step's rows in its timeline (no dialog, decision 20). */}
         {run?.status === "failed" && <ShowInTimeline runId={runId} cause={failureCause(canvasRun.events)} />}
         <Link href={`/runs/${encodeURIComponent(runId)}`} className="text-accent underline underline-offset-4" data-testid="canvas-run-open">
@@ -151,7 +171,11 @@ export function RunOverlay({ runId, workflow, kinds, listView, canvasRef, onRun 
           {pinned.isError && <ApiErrorMessage error={asErrorBody(pinned.error)} />}
         </div>
       )}
-      {(!run || pinned.isLoading) && !canvasRun.error && <p className="oaf-wf-page__list text-sm text-fg-muted">{t("shell.loading")}</p>}
+      {(!run || pinned.isLoading) && !canvasRun.error && (
+        <div className="oaf-wf-page__list">
+          <Loading thing={t("workflowCanvas.run_picker.loading_thing")} data-testid="canvas-run-loading" />
+        </div>
+      )}
       {shared &&
         (listView ? (
           <div className="oaf-wf-page__list" data-testid="canvas-run-list">

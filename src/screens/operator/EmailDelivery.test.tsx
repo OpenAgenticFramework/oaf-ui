@@ -34,7 +34,10 @@ test("an operator sets up the mail server and sends a test email", async () => {
   await renderSignedIn(fake, () => <EmailDelivery />);
 
   expect(await screen.findByText("Email is not set up. Nothing is sent.")).toBeVisible();
-  expect(screen.getByRole("button", { name: "Send test email" })).toBeDisabled();
+  // Not usable until the server is saved, and says why under it (feedback states, approved 7a).
+  const send = screen.getByRole("button", { name: "Send test email" });
+  expect(send).toHaveAttribute("aria-disabled", "true");
+  expect(send).toHaveAccessibleDescription("Save the mail server first.");
 
   await fillServer(user);
   await user.click(screen.getByRole("button", { name: "Save" }));
@@ -70,6 +73,8 @@ test("choosing TLS moves the port to 465, and no security says the login is not 
   expect(screen.getByLabelText("Port")).toHaveValue("465");
   await choose(user, "Security", "None (only a server on this install's own network)");
   expect(screen.getByText(/the login is never sent/)).toBeVisible();
+  // Said as a warning, with the warning triangle (feedback states, F-067), not as a muted caption.
+  expect(screen.getByText(/the login is never sent/).closest("[data-tone]")).toHaveAttribute("data-tone", "warning");
 });
 
 test("a failed test email says why in plain words", async () => {

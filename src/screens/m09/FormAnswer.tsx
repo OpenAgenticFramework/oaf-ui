@@ -23,9 +23,10 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import { asErrorBody, isApiErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
 import { Button } from "../../ds/components/button";
-import { Field, Form } from "../../ds/components/form";
+import { Field, FieldError, Form } from "../../ds/components/form";
 import { Input, Textarea } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
+import { ErrorSummary } from "../../ds/patterns/ErrorSummary";
 import { AnswerError } from "../shared/AnswerError";
 import { useT, type Translate } from "../../i18n";
 import { checkValue, type SchemaProblem } from "../m08/schemaCheck";
@@ -118,6 +119,10 @@ export function FormAnswer({ action, disabled, onAnswered, framed = true }: { ac
   const [draft, setDraft] = useState<Draft>({});
   const [comment, setComment] = useState("");
   const [problems, setProblems] = useState<Map<string, string>>(new Map());
+  // Validation B (approved 8): with 2 or more problems at Send, a summary above the button lists them and
+  // takes the focus; with one, focus goes to its field. The summary stays while problems are left.
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const fieldId = (name: string) => `${formId}-field-${fields.findIndex((f) => f.name === name)}`;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -165,8 +170,15 @@ export function FormAnswer({ action, disabled, onAnswered, framed = true }: { ac
     const found = problemsByField(fields, checkValue(schema, values), t);
     for (const [name, key] of unreadable) found.set(name, t(key));
     setProblems(found);
+    const inFields = fields.filter((f) => found.has(f.name)).length;
+    setSummaryOpen(inFields >= 2);
     if (found.size > 0) {
-      // The first field with a problem gets the focus, so a keyboard user lands where the fix is.
+      if (inFields >= 2) {
+        // After the summary is drawn: it is the alert, and the focus lands on it.
+        setTimeout(() => document.getElementById(`${formId}-summary`)?.focus(), 0);
+        return;
+      }
+      // The field with the problem gets the focus, so a keyboard user lands where the fix is.
       const first = fields.find((f) => found.has(f.name));
       if (first) formRef.current?.querySelector<HTMLElement>(`[data-form-field="${CSS.escape(first.name)}"]`)?.focus();
       return;
@@ -198,6 +210,21 @@ export function FormAnswer({ action, disabled, onAnswered, framed = true }: { ac
   };
 
   const general = problems.get("");
+  // Each item: the field's own label, then its problem, as the field shows it.
+  const summary = summaryOpen
+    ? fields
+        .filter((f) => problems.has(f.name))
+        .map((f) => ({
+          id: fieldId(f.name),
+          message: (
+            <>
+              {labelOf(schema, f.name)}: {problems.get(f.name)}
+            </>
+          ),
+        }))
+    : [];
+  // The summary is the one alert while it shows; otherwise each message is said as it appears.
+  const summaryShown = summary.length >= 2;
   return (
     <section className={framed ? "grid gap-3 rounded-lg border border-border bg-surface p-4" : "grid gap-3"} aria-labelledby={`${formId}-title`}>
       {framed ? (
@@ -212,17 +239,25 @@ export function FormAnswer({ action, disabled, onAnswered, framed = true }: { ac
       <p className="text-sm text-fg-muted">{t("runs.form.intro")}</p>
       <Form ref={formRef} onSubmit={(e) => void submit(e)} aria-labelledby={`${formId}-title`}>
         {fields.map((field) => (
-          <FormField key={field.name} field={field} label={labelOf(schema, field.name)} help={helpOf(schema, field.name)} value={draft[field.name]} problem={problems.get(field.name)} disabled={busy || disabled} onChange={(v) => set(field.name, v)} />
+          <FormField
+            key={field.name}
+            id={fieldId(field.name)}
+            field={field}
+            label={labelOf(schema, field.name)}
+            help={helpOf(schema, field.name)}
+            value={draft[field.name]}
+            problem={problems.get(field.name)}
+            announce={!summaryShown}
+            disabled={busy || disabled}
+            onChange={(v) => set(field.name, v)}
+          />
         ))}
         {fields.length === 0 && <p className="text-sm text-fg-muted">{t("runs.form.no_fields")}</p>}
         <Field label={t("runs.pending.comment_label")}>{(p) => <Textarea {...p} rows={2} value={comment} disabled={busy || disabled} onChange={(e) => setComment(e.target.value)} />}</Field>
-        {general && (
-          <p role="alert" className="text-sm text-danger">
-            {general}
-          </p>
-        )}
+        {general && <FieldError announce={!summaryShown}>{general}</FieldError>}
+        <ErrorSummary id={`${formId}-summary`} open={summaryShown} errors={summary} />
         {problems.size > 0 && (
-          <p role="alert" className="text-sm text-danger" data-testid="form-problems">
+          <p role={summaryShown ? undefined : "alert"} className="text-sm text-danger" data-testid="form-problems">
             {t("runs.form.fix_first")}
           </p>
         )}
@@ -230,12 +265,13 @@ export function FormAnswer({ action, disabled, onAnswered, framed = true }: { ac
         {unknown && (
           <div className="flex flex-wrap items-center gap-2" data-testid="form-unknown">
             <p className="text-sm text-fg">{t("runs.form.unknown")}</p>
-            <Button variant="secondary" size="sm" disabled={busy} onClick={() => void recheck()}>
+            <Button variant="secondary" size="sm" busy={busy} busyLabel={t("ds.busy.checking")} onClick={() => void recheck()}>
               {t("runs.form.check_again")}
             </Button>
           </div>
         )}
-        <Button type="submit" className="w-fit" disabled={busy || disabled || unknown}>
+        {/* Busy while the answer is on its way ("Sending" and its dots; focus stays on it, F-028). */}
+        <Button type="submit" className="w-fit" disabled={disabled || unknown} busy={busy} busyLabel={t("ds.busy.sending")}>
           <Send aria-hidden />
           {t("runs.form.submit")}
         </Button>
@@ -245,24 +281,28 @@ export function FormAnswer({ action, disabled, onAnswered, framed = true }: { ac
 }
 
 function FormField({
+  id,
   field,
   label,
   help,
   value,
   problem,
+  announce,
   disabled,
   onChange,
 }: {
+  id: string;
   field: FieldSpec;
   label: string;
   help?: string;
   value: string | boolean | undefined;
   problem?: string;
+  /** Say the problem as an alert when it appears (off while the summary says them all). */
+  announce: boolean;
   disabled: boolean;
   onChange(value: string | boolean): void;
 }) {
   const t = useT();
-  const id = useId();
   const shown = field.required ? t("runs.form.required_label", { label }) : label;
   if (field.kind === "boolean") {
     const describedBy = [help ? `${id}-desc` : null, problem ? `${id}-err` : null].filter(Boolean).join(" ") || undefined;
@@ -271,6 +311,7 @@ function FormField({
         <label className="flex items-center gap-2 text-sm font-medium text-fg">
           <input
             type="checkbox"
+            id={id}
             data-form-field={field.name}
             className="size-4 accent-accent"
             checked={value === true}
@@ -287,16 +328,16 @@ function FormField({
           </p>
         )}
         {problem && (
-          <p id={`${id}-err`} className="text-sm text-danger">
+          <FieldError id={`${id}-err`} announce={announce}>
             {problem}
-          </p>
+          </FieldError>
         )}
       </div>
     );
   }
   const text = typeof value === "string" ? value : "";
   return (
-    <Field label={shown} description={help} error={problem}>
+    <Field id={id} label={shown} description={help} error={problem} announceError={announce}>
       {(p) =>
         field.kind === "enum" ? (
           <Select value={text} onValueChange={onChange} disabled={disabled}>

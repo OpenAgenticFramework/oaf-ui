@@ -17,8 +17,9 @@ is (rationale, motion rules, diagram and panel anatomy): the mockups'
 3. **Missing a value?** Add a token to `tokens.css` (both themes if it is a colour), map it in `index.css`, list its
    pairs in `contrast.ts`, document it here. Never write the value in place.
 4. **Colour never carries meaning alone.** Every status also has an icon and a word.
-5. **One accent.** `accent` is for the primary action, links, focus and the current item, and the Working state.
-   Never decoration, headings or illustrations.
+5. **One accent.** `accent` is for the primary action, links, focus and the current item.
+   Never decoration, headings or illustrations. Working, starting, queued, loading, saving and progress use
+   `activity`, never `accent`.
 6. **Brand.** An installation may override only `--oaf-brand-accent`, `--oaf-brand-accent-dark`,
    `--oaf-brand-radius-scale`, `--oaf-brand-font-sans`, `--oaf-brand-font-display`. Accent hover, selected fill,
    selection and focus derive from the accent through `color-mix`.
@@ -47,6 +48,12 @@ Background classes (`bg-*`), and where they go:
 | `bg-overlay` | Scrim behind modal dialogs and sheets | Behind popovers and menus |
 | `bg-canvas` | The diagram / edit canvas ground | Anything else |
 | `bg-success-bg` `bg-warning-bg` `bg-danger-bg` `bg-info-bg` | Tint behind a banner or badge of that tone | Large areas |
+| `bg-activity-bg` | Tint behind something busy for the person: a working badge, a busy button, a loading label | Done or idle states |
+| `bg-needs-you-bg` | Tint behind a Needs you banner or row | The Needs you badge (solid, below) |
+| `bg-needs-you` | The solid Needs you badge, with `text-fg-on-needs-you` (the one solid status) | Any other status |
+| `bg-blocked-bg` `bg-offline-bg` `bg-online-bg` `bg-empty-bg` | Tints of the aliases below (warning, warning, success, info) | Large areas |
+| `bg-activity-track` | The track of a loading or progress bar | Anything else |
+| `bg-skeleton` | A skeleton block while content loads (neutral; `fb-sheen` adds the sheen) | Empty states |
 
 Text and icon classes (`text-*`, also `fill-*`/`stroke-*`):
 
@@ -60,6 +67,10 @@ Text and icon classes (`text-*`, also `fill-*`/`stroke-*`):
 | `text-fg-on-danger` | On `bg-danger` / `bg-danger-hover` | Anywhere else |
 | `text-accent` | Links, the current item's label | Headings, decoration |
 | `text-success` `text-warning` `text-danger` `text-info` | Outcome text and icons, with a word or icon | Primary actions (accent), validation before the person acted |
+| `text-activity` | Working, starting, queued, loading, saving, progress: the gerund, its spinner, the bar | Done, the current item (accent) |
+| `text-needs-you` | A person must act: "Needs you", the hand icon, the waiting ring | Neutral information (info) |
+| `text-fg-on-needs-you` | On `bg-needs-you` only | Anywhere else |
+| `text-blocked` `text-offline` `text-online` `text-empty` | Aliases: blocked and offline = warning, back online = success, empty = info. Use the alias that names the state, so a later change of tone is one token | Other meanings of that tone |
 
 Lines: `border-border` is decorative (card edges, dividers). `border-border-strong` marks a control a person must find
 (input, select, checkbox, composer; ≥ 3:1). `border-success-border` etc. edge a tinted banner. Focus:
@@ -76,41 +87,53 @@ Fills that are actions: `bg-accent hover:bg-accent-hover text-fg-on-accent` (one
 
 | On | Text | Icons, control edges (≥ 3:1) |
 |---|---|---|
-| `page`, `surface`, `subtle`, `canvas` | `fg`, `fg-muted`, `fg-subtle`, `accent`, `success/warning/danger/info` (not on canvas) | `border-strong`, `accent`, `focus`, status colours |
+| `page`, `surface`, `subtle`, `canvas` | `fg`, `fg-muted`, `fg-subtle`, `accent`, `success/warning/danger/info`, `activity`, `needs-you`, the aliases (not on canvas) | `border-strong`, `accent`, `focus`, status colours, `activity`, `needs-you`, every tone stripe |
 | `surface-hover`, `inset`, `selected` | `fg`, `fg-muted` (`accent` on `selected`) | `border-strong` (not on `selected`), `focus` |
 | `surface-active` | `fg` only | — |
 | `accent`, `accent-hover` | `fg-on-accent` | — |
 | `danger`, `danger-hover` | `fg-on-danger` | — |
-| `success-bg` … `info-bg` | `fg`, `fg-muted`, the matching tone | the matching tone |
+| `success-bg` … `info-bg`, `activity-bg`, `needs-you-bg`, the alias tints | `fg`, `fg-muted`, the matching tone | the matching tone |
+| `needs-you` (the solid badge) | `fg-on-needs-you` | none |
 | `fg` (inverted chip, tooltip) | `page`, `surface` | — |
 
 A pair that is not listed is not allowed: add it to `contrast.ts` and make it pass first.
+
+**Distinct from the accent.** `check:contrast` also checks that `activity`, `needs-you`, `success`, `warning`, `danger`
+and `info` each sit at least 40 degrees of OKLCH hue from `accent`, in both themes (today: activity 80 / 73, needs you
+and info 52 / 58, success 115 / 112, danger 123 / 119, warning 161 / 171). An installation checks its brand override
+with `pnpm check:contrast its-brand.css`; if a status fails, change the accent, not the status.
 
 ### Run and node status
 
 One vocabulary (mockups TOKENS.md §5). Each state has three colours: `run-<state>` (icon and line, ≥ 3:1), `run-<state>-bg`
 (fill), `run-<state>-fg` (text on that fill).
 
-| API state | Classes | Label | Tone |
-|---|---|---|---|
-| `queued` | `run-queued*` | Queued | neutral |
-| `starting` | `run-starting*` | Starting | neutral |
-| `running` | `run-running*` | Working | accent |
-| `waiting` | `run-waiting*` | Needs you | info |
-| `succeeded` | `run-succeeded*` | Done | success |
-| `failed` | `run-failed*` | Failed | danger |
-| `timed_out` | `run-timed-out*` | Timed out | warning |
-| `cancelled` | `run-cancelled*` | Cancelled | neutral |
-| (node) `skipped` | `run-skipped*` | Skipped | neutral, fill dimmed |
+| API state | Classes | Label | Tone | Icon and motion (reduced motion) |
+|---|---|---|---|---|
+| `queued` | `run-queued*` | Queued | activity | hourglass turning, `fb-spin-slow` (still) |
+| `starting` | `run-starting*` | Starting | activity | spinner, `fb-spin` (still) |
+| `running` | `run-running*` | Working | activity | spinner `fb-spin` (`ActivitySpinner`: still dashed circle); card `fb-sweep-ring`, node the sweep in its shape (dotted track) |
+| `waiting` | `run-waiting*` | Needs you | needs you, solid: `--oaf-run-status-waiting-fill` / `-on-fill` / `-ring` | hand; `fb-ring-attention` until seen (3 px static ring) |
+| `succeeded` | `run-succeeded*` | Done | success | check `fb-draw` + `fb-ring-once` (static 2 px ring for 4 s) |
+| `failed` | `run-failed*` | Failed | danger | circle-x `fb-draw` + `fb-ring-once` (static 2 px ring for 4 s) |
+| `timed_out` | `run-timed-out*` | Timed out | warning, its own state (not failed) | timer-off `fb-tilt-once` (none) |
+| `cancelled` | `run-cancelled*` | Cancelled | neutral | none |
+| (node) not reached yet | `status-waiting` (`--oaf-run-status-pending-*`) | Waiting | neutral | none |
+| (node) `skipped` | `run-skipped*` | Skipped | neutral, fill dimmed | none |
 
-The workflow node states keep their classes, which map onto the same tokens: `status-waiting` → queued,
+Queued and starting share the activity tone with running: the icon and the word tell them apart. Needs you is the
+only solid status badge: a shape cue that survives colour blindness and a rebrand.
+
+The workflow node states keep their classes, which map onto the same tokens: `status-waiting` → pending (a step not
+reached yet, neutral),
 `status-running` → running, `status-done` → succeeded, `status-failed` → failed, `status-skipped` → skipped,
 `status-waiting_for_person` → waiting. Use `StatusBadge` rather than composing these by hand.
 
-Diagram lines (component use only): `stroke-diagram-link`, `-edge-dim`, `-edge-active`, `-edge-failed`, `-edge-passed`.
-Every diagram edge always shows a calm flow towards its target (`--oaf-diagram-edge-flow-calm-dash` / `-gap` /
-`-duration`, 12 / 4 / 1600 ms; a run's edge into a working step uses `--oaf-diagram-edge-flow-duration`, 900 ms) and an
-arrowhead; under reduced motion both durations are 0 and the lines are still (LAYOUT.md, "Diagram edges").
+Diagram lines (component use only): `stroke-diagram-link`, `-edge-dim`, `-edge-active` (the activity tone), `-edge-failed`,
+`-edge-passed`. Every diagram edge always shows a calm flow towards its target (`--oaf-diagram-edge-flow-calm-dash` /
+`-gap` / `-duration`, 12 / 4 / 1600 ms; a run's edge into a working step uses `--oaf-diagram-edge-flow-duration`, 900 ms)
+and an arrowhead; under reduced motion both durations are 0 and the dashes stay, still, with a chevron at the middle of
+each edge (LAYOUT.md, "Diagram edges").
 QR codes: `bg-qr-light` / `fill-qr-dark`, black on white in both themes on purpose.
 
 ### Agent avatars
@@ -197,16 +220,60 @@ Legacy aliases (existing screens; new code uses the role): `text-xs` = caption, 
 
 ## Motion
 
-Only to show a change of state or where something comes from or goes. Animate `transform` and `opacity` only.
+Only to show a change of state or where something comes from or goes. Animate `transform` and `opacity` only, and
+`stroke-dashoffset` to draw an icon's or an illustration's lines in (`fb-draw`) and for the diagrams' edge flow.
 
 - Durations: `duration-fast` 120 (small exits, swaps), `duration-normal` 160 (menus enter; the default transition),
   `duration-slow` 200, `duration-enter` 200 (panels, sheets, dialogs enter), `duration-exit` 140 (they leave: exit is
-  always faster), `duration-swap` 120 (tab content crossfade). Never above `duration-slow`; nothing loops except spinners,
-  skeletons and the diagrams' edge flow (below). The numeric `duration-300` etc. still exist for existing screens; new code uses the names.
-- Easings: `ease-out` (entering), `ease-in` (leaving), `ease-in-out` (moving between two places).
-- `prefers-reduced-motion: reduce` collapses every duration token to 0 and a global rule cuts any other animation:
-  still write `motion-safe:` on decorative animations (`motion-safe:animate-spin`). No surface may rely on motion.
+  always faster), `duration-swap` 120 (tab content crossfade). Transitions never go above `duration-slow`. The numeric
+  `duration-300` etc. still exist for existing screens; new code uses the names.
+- Feedback durations: `duration-draw` 200 (an icon draws in), `duration-cue` 480 (a one-off gesture: one ring, a tilt,
+  a shake), `duration-illustrate` 640 (an empty state's drawing). One-off gestures go up to 480 and 640 ms and play once.
+- Loops: `duration-loop` 1200 and `duration-loop-slow` 2400, only while an in-progress state lasts (spinner, sweeping
+  ring, dots, loading bar, skeleton sheen, the diagrams' edge flow) and for the Needs you ring until it is seen
+  (`--oaf-motion-attention-seen-after`, 4800 ms: two rings in view with the tab visible). Nothing else loops, and no
+  luminance changes more than once a second.
+- Easings: `ease-out` (entering), `ease-in` (leaving), `ease-in-out` (moving between two places), and
+  `--oaf-motion-ease-emphasis` (a small overshoot, an icon's pop; CSS only).
+- `prefers-reduced-motion: reduce` collapses every duration token to 0 (not `attention-seen-after`, a wait) and a global
+  rule cuts any other animation: still write `motion-safe:` on decorative animations (`motion-safe:animate-spin`). No
+  surface may rely on motion.
+- **Every looping signal has a static twin of a different shape** under reduced motion, so the state still shows: a
+  dashed ring (working), still dots, static stripes (loading bar, skeleton), a 3 px static ring (Needs you), a static
+  2 px ring for 4 s (an outcome that just arrived), still dashes and a mid-edge chevron (diagram edges). The classes
+  below do it by themselves.
 - Component CSS may read `--oaf-motion-distance-sm/md` and `--oaf-motion-scale-from` (enter from 4/8 px, scale 0.96).
+
+### Feedback classes
+
+[`feedback.css`](./feedback.css), imported by `index.css`: plain classes any component may put on an element. They read
+only tokens. Rings draw on the host's `::after` in `--fb-tone` (default the host's `currentColor`); `fb-sweep-ring` uses
+`::before` and `fb-bar-indeterminate` and `fb-sheen` use `::after`: leave that pseudo-element to the class.
+
+| Class | What it does | Speed | Under reduced motion |
+|---|---|---|---|
+| `fb-spin` / `fb-spin-slow` | Turns an icon (spinner; the queued hourglass, a reconnecting icon) | loop / loop-slow | still |
+| `fb-sweep-ring` | 2 px activity ring with a bright head sweeping round a card or node; its children sit on the surface | loop-slow | 2 px dashed activity ring |
+| `fb-dots` | Dots after a gerund ("Thinking"): a span with three children, lighting in turn | loop | still dots |
+| `fb-bar-indeterminate` | One element: the track and a travelling activity segment, `--oaf-activity-bar-height` high | loop-slow | static stripes along the bar |
+| `fb-sheen` | A neutral sheen across a skeleton block (`bg-skeleton`) | loop-slow | faint static stripes |
+| `fb-enter` | Arrives: fade, 4 px rise, scale from 0.96 | enter | none |
+| `fb-settle` | A tile settles from above (empty, blocked) | slow | none |
+| `fb-pop` | An icon pops with a small overshoot (an error's icon) | slow | none |
+| `fb-draw` (+ `fb-draw-illustrate`) | On an `<svg>` whose shapes have `pathLength="1"`: the lines draw in, 120 ms apart | draw (illustrate) | complete drawing |
+| `fb-ring-once` (+ `fb-ring-large`) | One ring out from an outcome that just landed; remove the class after 4 s | cue | static 2 px ring while present |
+| `fb-ring-static` | The static 2 px ring with a gap, in any mode | none | same |
+| `fb-ring-attention` (+ `fb-ring-large`) | Needs you: a slow ring every 2.4 s; `data-seen` on the host or an ancestor stops it and leaves a 1 px ring | loop-slow | 3 px static ring |
+| `fb-tilt-once` | A warning icon tilts once (timed out) | cue | none |
+| `fb-shake-once` | A refusal shakes once (pressing a blocked control) | cue | none |
+
+Component tokens these and the feedback patterns read: `--oaf-activity-ring-width` 2, `-spinner-size` 20, `-bar-height` 3,
+`-dot-size` 6, `-track`, `-skeleton`, `-skeleton-sheen`, `-sheen`; `--oaf-attention-ring-width` 2, `-width-static` 3,
+`-offset` 2, `-scale-to` 1.45, `-scale-to-large` 1.12; `--oaf-feedback-stripe-width` 3 (the tone stripe of a banner
+and a toast), `--oaf-feedback-enter-distance` 8 (banner and toast enter), `--oaf-feedback-tile` 56 (empty and blocked
+tile); `--oaf-toast-icon-tile` 28, `--oaf-toast-duration-default` 5000 ms; `--oaf-field-error-color`, `-border`,
+`-icon-size` 16; `--oaf-canvas-node-ring-needs-you` (a canvas node's Needs you ring; the running node's sweep reads
+`--oaf-activity-ring-width` and `--oaf-activity-sheen`).
 
 ## Focus
 

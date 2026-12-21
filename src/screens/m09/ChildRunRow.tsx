@@ -45,7 +45,7 @@ export function ChildRunRow({ child, pollMs }: { child: ChildCall; pollMs: numbe
   if (refused)
     return (
       <div className="flex flex-wrap items-center gap-2 text-sm text-fg-muted" data-testid="trace-child">
-        <Lock aria-hidden className="size-4" />
+        <Lock aria-hidden className="size-4 shrink-0 text-blocked" />
         {t("runs.trace.child_hidden")}
       </div>
     );

@@ -19,11 +19,12 @@
  * never got an answer, is shown in the panel.
  */
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { FlaskConical, Pin, PinOff } from "lucide-react";
+import { CircleCheck, FlaskConical, Pin, PinOff } from "lucide-react";
 import { useId, useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
 import { Button } from "../../ds/components/button";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
 import { dataKept, nodeOutputItems, samplesKey, useLastRun, useSamples, workflowTestsKey, type DraftSync, type PinnedSample } from "./samples";
@@ -105,7 +106,8 @@ export function SamplesPanel({
       {lastRun.isError && <ApiErrorMessage error={asErrorBody(lastRun.error)} />}
       {error && <ApiErrorMessage error={error} />}
       {made && (
-        <p role="status" className="text-sm text-fg">
+        <p role="status" className="inline-flex items-center gap-inline-xs text-sm text-fg" data-tone="success">
+          <DrawIcon icon={CircleCheck} className="size-4 shrink-0 text-success" />
           {t("workflows.samples.test_made", { name: made })}
         </p>
       )}
@@ -119,7 +121,7 @@ export function SamplesPanel({
           ) : output === null ? (
             <p className="text-sm text-fg-muted">{t("workflows.samples.no_output", { step: nodeId })}</p>
           ) : canPin ? (
-            <Button variant="secondary" size="sm" className="w-fit" onClick={() => pin.mutate()} disabled={pin.isPending}>
+            <Button variant="secondary" size="sm" className="w-fit" onClick={() => pin.mutate()} busy={pin.isPending} busyLabel={t("ds.busy.saving")}>
               <Pin aria-hidden />
               {t("workflows.samples.pin", { count: output.length })}
             </Button>

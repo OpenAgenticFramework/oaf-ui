@@ -7,12 +7,13 @@
  * and on immersive routes an overlay opened by the left "Menu" ribbon. jsdom's viewport is 1024 px wide
  * (`test-setup.ts` answers width queries for it); a test narrows it with `viewport`.
  */
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StrictMode, Suspense } from "react";
 import { afterEach, expect, test } from "vitest";
 import { Providers } from "../App";
-import { FakeApi } from "../api/fake";
+import { FAKE_STEP_UP_CODE, FakeApi } from "../api/fake";
+import { reportReadFailure, reportReadSuccess, resetNetworkStatus } from "../api/networkStatus";
 import { SessionHolder } from "../api/session";
 import { AppShell } from "./AppShell";
 import { isImmersive } from "./nav";
@@ -26,6 +27,7 @@ function viewport(width: number) {
 afterEach(() => {
   viewport(WIDE);
   window.localStorage.clear();
+  resetNetworkStatus();
 });
 
 async function shell(fake: FakeApi, path: string) {
@@ -164,4 +166,84 @@ test("immersive routes are the canvas pages and split views, not the pages besid
   expect(isImmersive("/agents/build/conv_1")).toBe(true);
   for (const path of ["/", "/agents", "/agents/new", "/agents/export", "/agents/import", "/agents/export/agt_1", "/agents/build", "/workflows", "/workflows/build", "/workflows/export", "/workflows/import", "/workflows/export/wf_1", "/runs/run_1"])
     expect(isImmersive(path), path).toBe(false);
+});
+
+test("the shell carries the one offline banner, mounted always: shown while reads reach nobody, then a Back online toast", async () => {
+  await shell(new FakeApi(), "/agents");
+  // Mounted from the start and drawing nothing while all is well: an empty live region with no status
+  // role, so the page's own status is still the one `getByRole("status")` finds.
+  const holder = screen.getByTestId("offline-banner");
+  expect(holder).toHaveAttribute("data-phase", "hidden");
+  expect(screen.getByTestId("offline-live")).toBeEmptyDOMElement();
+  expect(screen.getByTestId("offline-live")).not.toHaveAttribute("role");
+  expect(within(holder).queryByRole("note")).toBeNull();
+  expect(within(holder).queryByRole("status")).toBeNull();
+
+  act(() => reportReadFailure());
+  expect(holder).toHaveAttribute("data-phase", "offline");
+  expect(within(holder).getAllByText("You're offline").length).toBeGreaterThan(0);
+  expect(within(holder).getByRole("button", { name: "Try now" })).toBeVisible();
+  // Once, inside the page's main area, above the page.
+  expect(screen.getAllByTestId("offline-banner")).toHaveLength(1);
+  expect(screen.getByRole("main")).toContainElement(holder);
+  expect(screen.getByRole("main").firstElementChild).toBe(holder);
+
+  // Back online is a success toast (d-state offline A), and the banner's part is over at once.
+  act(() => reportReadSuccess());
+  expect(holder).toHaveAttribute("data-phase", "hidden");
+  const back = await screen.findByText("Back online", { selector: "[data-tone] *" });
+  expect(back.closest("[data-tone]")).toHaveAttribute("data-tone", "success");
+});
+
+test("the step-up Confirm is busy while the code is checked, and the dialog stays until the answer", async () => {
+  const fake = new FakeApi();
+  fake.failNext("GET", "/v1/tenant", 403, "auth.step_up_required");
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const fetch: typeof globalThis.fetch = async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init);
+    if (request.url.endsWith("/v1/auth/step-up")) await held;
+    return fake.fetch(request);
+  };
+  const session = new SessionHolder({ baseUrl: fake.baseUrl, fetch, channel: null });
+  await session.resume();
+  render(
+    <Providers session={session}>
+      <AppShell>
+        <h1>Page</h1>
+      </AppShell>
+    </Providers>,
+  );
+  const dialog = await screen.findByRole("dialog", { name: "Confirm it's you" });
+  await userEvent.type(within(dialog).getByLabelText("Code"), FAKE_STEP_UP_CODE);
+  await userEvent.click(within(dialog).getByRole("button", { name: "Confirm" }));
+
+  const confirm = within(dialog).getByRole("button", { name: /Checking/ });
+  expect(confirm).toHaveAttribute("aria-busy", "true");
+  expect(confirm).toHaveAttribute("aria-disabled", "true");
+  expect(screen.getByRole("dialog", { name: "Confirm it's you" })).toBeVisible();
+
+  release();
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Confirm it's you" })).toBeNull());
+  expect(await screen.findByRole("heading", { level: 1, name: "Page" })).toBeVisible();
+});
+
+test("a wrong code asks again with Confirm ready, not busy", async () => {
+  const fake = new FakeApi();
+  fake.failNext("GET", "/v1/tenant", 403, "auth.step_up_required");
+  const session = new SessionHolder({ baseUrl: fake.baseUrl, fetch: fake.fetch, channel: null });
+  await session.resume();
+  render(
+    <Providers session={session}>
+      <AppShell>
+        <h1>Page</h1>
+      </AppShell>
+    </Providers>,
+  );
+  const dialog = await screen.findByRole("dialog", { name: "Confirm it's you" });
+  await userEvent.type(within(dialog).getByLabelText("Code"), "000000");
+  await userEvent.click(within(dialog).getByRole("button", { name: "Confirm" }));
+  const again = await screen.findByRole("dialog", { name: "Confirm it's you" });
+  expect(await within(again).findByText("That code is not valid. Try again.")).toBeVisible();
+  expect(within(again).getByRole("button", { name: "Confirm" })).not.toHaveAttribute("aria-busy");
 });

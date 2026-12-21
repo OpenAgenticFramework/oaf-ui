@@ -10,7 +10,7 @@
  * `<pre>`), never as markup. A summary-only run keeps neither, so the row shows no detail. A failure
  * reads through its code in the catalogue; the error's `message` is the agent's and is never shown.
  */
-import { ShieldAlert, Wrench } from "lucide-react";
+import { CircleAlert, ShieldAlert, Wrench } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "../../ds/patterns/Badge";
 import { DetailOnDemand } from "../../ds/patterns/DetailOnDemand";
@@ -32,21 +32,24 @@ export function ToolCallRow({ call, toolName }: { call: ToolCall; toolName: stri
         {/* A call the run ended under is not still running, and the tool did not say it failed. */}
         {call.state === "stopped" ? <StatusBadge state="skipped" label={t("runs.trace.tool_stopped")} /> : <StatusBadge state={call.state} />}
         {call.untrusted && (
-          <Badge icon={ShieldAlert} className="border-status-waiting_for_person">
+          <Badge tone="warning" icon={ShieldAlert}>
             {t("runs.trace.untrusted")}
           </Badge>
         )}
       </p>
       {call.state === "failed" && (
-        <p className="text-sm text-fg-muted">
-          {call.errorCode !== null && i18n.exists(`errors.${call.errorCode}`) ? (
-            t(`errors.${call.errorCode}`)
-          ) : (
-            <>
-              {t("runs.run.tool_failed")}{" "}
-              {call.errorCode !== null && quotableCode(call.errorCode) !== null && <code className="font-mono text-xs">{quotableCode(call.errorCode)}</code>}
-            </>
-          )}
+        <p className="flex items-start gap-inline-xs text-sm text-fg" data-testid="trace-tool-failure">
+          <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" />
+          <span>
+            {call.errorCode !== null && i18n.exists(`errors.${call.errorCode}`) ? (
+              t(`errors.${call.errorCode}`)
+            ) : (
+              <>
+                {t("runs.run.tool_failed")}{" "}
+                {call.errorCode !== null && quotableCode(call.errorCode) !== null && <code className="font-mono text-xs">{quotableCode(call.errorCode)}</code>}
+              </>
+            )}
+          </span>
         </p>
       )}
       {call.state === "stopped" && (

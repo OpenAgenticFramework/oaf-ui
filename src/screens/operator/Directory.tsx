@@ -11,7 +11,7 @@
  * it reaches past the first page. More rows load on request.
  */
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { Search } from "lucide-react";
+import { Building2, Search, Users } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
@@ -22,6 +22,8 @@ import { Input } from "../../ds/components/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
 import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
 import { Badge, type BadgeTone } from "../../ds/patterns/Badge";
+import { EmptyState, NoMatch, NoMatchStatus } from "../../ds/patterns/EmptyState";
+import { Loading } from "../../ds/patterns/Loading";
 import { OperatorFrame } from "./OperatorFrame";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
@@ -62,7 +64,7 @@ export default function Directory({ view }: { view: DirectoryView }) {
         <Search aria-hidden className="pointer-events-none absolute left-2 top-1/2 size-4 -translate-y-1/2 text-fg-muted" />
         <Input id={searchId} type="search" className="pl-8" placeholder={t(`directory.${view}.search`)} value={typed} onChange={(e) => setTyped(e.target.value)} />
       </div>
-      {view === "workspaces" ? <WorkspaceList search={search} /> : <UserList search={search} />}
+      {view === "workspaces" ? <WorkspaceList search={search} onClearSearch={() => setTyped("")} /> : <UserList search={search} onClearSearch={() => setTyped("")} />}
     </OperatorFrame>
   );
 }
@@ -94,13 +96,13 @@ function More({ query }: { query: { hasNextPage: boolean; isFetchingNextPage: bo
   const t = useT();
   if (!query.hasNextPage) return null;
   return (
-    <Button variant="secondary" className="justify-self-start" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
+    <Button variant="secondary" className="justify-self-start" busy={query.isFetchingNextPage} busyLabel={t("ds.busy.loading")} onClick={() => void query.fetchNextPage()}>
       {t("directory.more")}
     </Button>
   );
 }
 
-function WorkspaceList({ search }: { search: string }) {
+function WorkspaceList({ search, onClearSearch }: { search: string; onClearSearch(): void }) {
   const t = useT();
   const date = useDate();
   const client = useApi();
@@ -109,12 +111,25 @@ function WorkspaceList({ search }: { search: string }) {
     if (!data) throw error;
     return data;
   });
-  if (query.isPending) return <p className="text-sm text-fg-muted">{t("shell.loading")}</p>;
+  if (query.isPending) return <Loading />;
   if (query.isError) return <ApiErrorBanner error={asErrorBody(query.error)} onRetry={() => void query.refetch()} />;
   const rows = query.data.pages.flatMap((p) => p.items);
-  if (rows.length === 0) return <p className="text-sm text-fg-muted">{t(search ? "directory.no_match" : "directory.workspaces.empty")}</p>;
+  // Nothing at all, or nothing that matches (feedback states, empty A): the teal tile whose icon draws once; a
+  // search that matches nothing offers Clear search, and one polite line says it for a screen reader.
+  if (rows.length === 0)
+    return (
+      <>
+        <NoMatchStatus query={search} matches={0} />
+        {search ? (
+          <NoMatch title={t("directory.no_match")} body={t("ds.no_match.sentence", { query: search })} onClearSearch={onClearSearch} />
+        ) : (
+          <EmptyState icon={Building2} titleKey="directory.workspaces.empty" bodyKey="directory.workspaces.empty_body" />
+        )}
+      </>
+    );
   return (
     <>
+      <NoMatchStatus query={search} matches={rows.length} />
       <Table stack>
         <TableHeader>
           <TableRow>
@@ -156,7 +171,7 @@ function WorkspaceList({ search }: { search: string }) {
   );
 }
 
-function UserList({ search }: { search: string }) {
+function UserList({ search, onClearSearch }: { search: string; onClearSearch(): void }) {
   const t = useT();
   const date = useDate();
   const client = useApi();
@@ -165,12 +180,25 @@ function UserList({ search }: { search: string }) {
     if (!data) throw error;
     return data;
   });
-  if (query.isPending) return <p className="text-sm text-fg-muted">{t("shell.loading")}</p>;
+  if (query.isPending) return <Loading />;
   if (query.isError) return <ApiErrorBanner error={asErrorBody(query.error)} onRetry={() => void query.refetch()} />;
   const rows = query.data.pages.flatMap((p) => p.items);
-  if (rows.length === 0) return <p className="text-sm text-fg-muted">{t(search ? "directory.no_match" : "directory.users.empty")}</p>;
+  // Nothing at all, or nothing that matches (feedback states, empty A): the teal tile whose icon draws once; a
+  // search that matches nothing offers Clear search, and one polite line says it for a screen reader.
+  if (rows.length === 0)
+    return (
+      <>
+        <NoMatchStatus query={search} matches={0} />
+        {search ? (
+          <NoMatch title={t("directory.no_match")} body={t("ds.no_match.sentence", { query: search })} onClearSearch={onClearSearch} />
+        ) : (
+          <EmptyState icon={Users} titleKey="directory.users.empty" bodyKey="directory.users.empty_body" />
+        )}
+      </>
+    );
   return (
     <>
+      <NoMatchStatus query={search} matches={rows.length} />
       <Table stack>
         <TableHeader>
           <TableRow>

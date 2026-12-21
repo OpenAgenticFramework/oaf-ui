@@ -42,6 +42,7 @@ import { isRunOver, topLevelRun, type Run, type RunEvent } from "../../api/runs"
 import { Button } from "../../ds/components/button";
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Disclosure } from "../../ds/patterns/Disclosure";
+import { Loading, LOADING_DELAY_MS, RouteFallback, Skeleton, useElapsed } from "../../ds/patterns/Loading";
 import { Markdown } from "../../ds/patterns/Markdown";
 import { useCopy } from "../../ds/patterns/copy";
 import { Page, usePageTitle } from "../../ds/patterns/Page";
@@ -70,6 +71,7 @@ import { RunAnswerFiles, RunArtifacts, useKeptFileCount } from "./RunArtifacts";
 import { DataNotKept, RunDetails, useStarterLabel } from "./RunDetails";
 import { CauseWords, ShowInTimeline } from "./CauseWords";
 import { failureCause } from "./failureCause";
+import { LiveReadState, RunTimedOut } from "./LiveRun";
 import { mayOpen, readableName, readablePicture, useReadable } from "./readable";
 import { failureOf, ownWordsOf } from "./runStatus";
 import { relativeTime, runSourceOf } from "./runTitle";
@@ -130,7 +132,7 @@ function useTryAgain(run: Run | undefined) {
   // One key per page: a double click starts one run.
   const key = useRef(newId());
   const start = async () => {
-    if (!run) return;
+    if (!run || busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -196,6 +198,21 @@ function useDefinitionLinks(run: Run | undefined): { meta: string | null; back: 
     back: known ? page : null,
     diagram: known ? runOnDiagramPath(run) : null,
   };
+}
+
+/**
+ * While the run is read (F-022, loading A): nothing for 300 ms, then "Loading the run" with the activity
+ * spinner (a polite status) and a placeholder for the meta line. The page says `aria-busy` meanwhile.
+ */
+function RunLoading() {
+  const t = useT();
+  return <Loading data-testid="run-loading" thing={t("run_page.loading_thing")} skeleton={<Skeleton className="h-4 w-2/3" />} />;
+}
+
+/** The heading's placeholder, after the same 300 ms as the rest of the loading look, so a fast read never flashes it. */
+function HeadingSkeleton() {
+  const shown = useElapsed(LOADING_DELAY_MS);
+  return shown ? <Skeleton className="h-8 w-80 max-w-full" /> : null;
 }
 
 function RunMeta({ run, name }: { run: Run; name: string | undefined }) {
@@ -287,10 +304,18 @@ function HeaderActions({ run, tryAgain }: { run: Run; tryAgain: ReturnType<typeo
   const done = run.status === "succeeded";
   const again = canTryAgain(run);
   const conversation = run.definition.kind === "agent";
+  // A run a limit stopped: nothing broke, so its main action is plainly "Try again" (approved 8).
   const tryButton = again && (
-    <Button key="again" variant={done ? "secondary" : "primary"} disabled={tryAgain.busy} onClick={() => void tryAgain.start()} data-testid="run-try-again">
+    <Button
+      key="again"
+      variant={done ? "secondary" : "primary"}
+      busy={tryAgain.busy}
+      busyLabel={t("ds.busy.starting")}
+      onClick={() => void tryAgain.start()}
+      data-testid="run-try-again"
+    >
       <RotateCcw aria-hidden />
-      {tryAgain.busy ? t("run_page.actions.starting") : done ? t("run_page.actions.try_again") : t("run_page.actions.try_again_same")}
+      {done || run.status === "timed_out" ? t("run_page.actions.try_again") : t("run_page.actions.try_again_same")}
     </Button>
   );
   const continueButton = conversation && (
@@ -443,7 +468,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
   const t = useT();
   // `pollMs` is the harness's seam: a browser check and a unit test should exercise this screen's own
   // polling rather than a copy of it, and neither can wait a second a tick.
-  const { run, events, error, stopped, retrying } = useLiveRun(runId, { intervalMs: pollMs });
+  const { run, events, error, stopped, retrying, offline, transport } = useLiveRun(runId, { intervalMs: pollMs });
   const failure = run ? failureOf(run, events) : null;
   const ownWords = ownWordsOf(failure, events);
   // A code step's failure links to its rows in the timeline (below), where the full line stays.
@@ -528,9 +553,12 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
             <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
               <h1 className="min-w-0 text-2xl font-semibold wrap-anywhere text-fg" data-testid="run-heading">
                 <span className="sr-only">{t("run_page.heading_prefix")}</span>
-                {/* A run that cannot be read is named by the only thing known about it, its id. */}
-                {heading ?? (error ? t("run_page.unread", { id: runId }) : t("run_page.loading"))}
+                {/* A run that cannot be read is named by the only thing known about it, its id. While it
+                    loads the heading is a placeholder the width of a title, and its words are for
+                    screen readers (F-022): the label under it says what is loading. */}
+                {heading ?? (error ? t("run_page.unread", { id: runId }) : <span className="sr-only">{t("run_page.loading_title")}</span>)}
               </h1>
+              {heading === undefined && !error && <HeadingSkeleton />}
               {run && (
                 <span data-testid="run-status" data-run-status={run.status} data-conversation={idleConversation ? "idle" : undefined} data-waiting-on={waitOn === "step" ? "step" : undefined} className="flex items-center gap-2">
                   <WaitAwareBadge status={run.status} waitOn={idleConversation ? "conversation" : waitOn} answered={answeredBeforeOver(run, events)} />
@@ -542,7 +570,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
                 </span>
               )}
             </div>
-            {run && <RunMeta run={run} name={name} />}
+            {run ? <RunMeta run={run} name={name} /> : !error && <RunLoading />}
           </div>
           {run && (
             // `empty:hidden`: a run with nothing to offer (an ended diagnostic run, say) leaves no empty row of its own
@@ -555,17 +583,16 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
         {tryAgain.error && <ApiErrorMessage error={tryAgain.error} />}
       </header>
 
-      {retrying && (
-        <p role="status" data-testid="run-reconnecting" className="text-sm text-fg-muted">
-          {t("runs.run.reconnecting")}
-        </p>
-      )}
+      <LiveReadState retrying={retrying} offline={offline} transport={transport} over={run !== undefined && isRunOver(run)} pollMs={pollMs} />
       {/* The read's own refusal before anything else: a run that could not be read at all is a page that
           failed (the banner); a later read refused while the run is on the page stays a line. */}
       {error && (run ? <ApiErrorMessage error={error} /> : <ApiErrorBanner error={error} data-testid="run-unread" />)}
       {/* The failure, once (proposal §4.6): the run's own words for everyone, where it failed for the
           operator, and Explain (oaf-ui#21) beside the run. */}
-      {failure && (
+      {/* A limit stopped it (approved 7c): a warning that names the limit, not a failure. Try again is the
+          header's main action. */}
+      {run?.status === "timed_out" && <RunTimedOut run={run} events={events} />}
+      {failure && run?.status !== "timed_out" && (
         <ApiErrorBanner
           error={failure}
           data-testid="run-failure"
@@ -574,7 +601,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
           nextStep={ownWords && (ownWords.from === "step" ? <CauseWords code={ownWords.code} exceptionType={cause?.exceptionType ?? null} /> : t(ownWords.from === "run" ? "runs.failure.change_then_again" : "runs.failure.fix_then_again"))}
           actions={run?.status === "failed" && <ExplainButton ref={explainButton} onOpen={explain.open} expanded={explain.openedAt !== null} controls={explain.id} />}
           technical={
-            <Suspense fallback={null}>
+            <Suspense fallback={<RouteFallback />}>
               <RunFailureCause events={events} part="where" titleCode={failure.error.code} />
             </Suspense>
           }
@@ -584,7 +611,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
           {ownWords?.from === "step" ? (
             <p data-testid="run-failure-next">{t("runs.failure.fix_then_again")}</p>
           ) : ownWords?.from === "reason" || ownWords?.from === "run" ? null : (
-            <Suspense fallback={null}>
+            <Suspense fallback={<RouteFallback />}>
               <RunFailureCause events={events} part="words" titleCode={failure.error.code} />
             </Suspense>
           )}
@@ -602,14 +629,14 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
       {run && !workflow && details(<RawTimeline run={run} events={events} error={error !== null} reveal={reveal} />)}
 
       {run && workflow && (
-        <Suspense fallback={<p className="text-sm text-fg-muted">{t("shell.loading")}</p>}>
+        <Suspense fallback={<RouteFallback />}>
           <WorkflowRunView run={run} events={events} pollMs={pollMs} details={details} reveal={reveal} />
         </Suspense>
       )}
 
       {/* Fixed beside the page, out of its flow; the page ends at the panel's edge while it is open. */}
       {run?.status === "failed" && explain.openedAt !== null && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<RouteFallback />}>
           <ExplainSidePanel session={explain.session} id={explain.id} openedAt={explain.openedAt} onClose={explain.close} />
         </Suspense>
       )}

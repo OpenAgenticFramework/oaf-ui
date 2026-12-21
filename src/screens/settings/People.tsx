@@ -36,7 +36,7 @@
  * titled with the workspace's name: sharing a workspace is inviting people to it.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy } from "lucide-react";
+import { CircleCheck, Copy } from "lucide-react";
 import { useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { walkPages } from "../../api/paging";
@@ -51,6 +51,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from ".
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useCopy } from "../../ds/patterns/SecretOnce";
+import { Loading } from "../../ds/patterns/Loading";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import deliveryWords from "../../i18n/lazy/emailDelivery.json";
@@ -169,7 +171,7 @@ function InviteForm({ myRole, takenBack, focus }: { myRole: Role; takenBack: rea
             </SelectContent>
           </Select>
         </div>
-        <Button type="submit" className="w-fit" disabled={busy || !email.trim()}>
+        <Button type="submit" className="w-fit" busy={busy} busyLabel={t("ds.busy.sending")} disabled={!email.trim()}>
           {t("settings.people.send")}
         </Button>
       </Form>
@@ -184,7 +186,8 @@ function Made({ invitation }: { invitation: Invitation }) {
   const [copied, copy] = useCopy();
   if (!invitation.link) {
     return (
-      <p role="status" className="text-sm text-fg">
+      <p role="status" className="inline-flex items-center gap-inline-xs text-sm text-success">
+        <DrawIcon icon={CircleCheck} className="size-icon-sm shrink-0" />
         {t("settings.people.sent", { email: invitation.email })}
       </p>
     );
@@ -281,7 +284,7 @@ function PendingInvites({ onTakenBack }: { onTakenBack(id: string): void }) {
       {invites.isError && <ApiErrorBanner error={asErrorBody(invites.error)} onRetry={() => void invites.refetch()} />}
       {error && <ApiErrorMessage error={error} />}
       {resent && <Made invitation={resent} />}
-      {invites.isPending && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
+      {invites.isPending && <Loading />}
       {invites.data && invites.data.length === 0 && <p className="text-sm text-fg-muted">{t("settings.people.pending_none")}</p>}
       {invites.data && invites.data.length > 0 && (
         <Table stack>
@@ -315,7 +318,9 @@ function PendingInvites({ onTakenBack }: { onTakenBack(id: string): void }) {
                     <Button
                       variant="secondary"
                       className="mr-2"
-                      disabled={resending !== null}
+                      busy={resending === inv.invitation_id}
+                      busyLabel={t("ds.busy.sending")}
+                      disabled={resending !== null && resending !== inv.invitation_id}
                       onClick={() => void resend(inv)}
                       aria-label={t(inv.delivery_error ? "email_delivery.invite.resend_named" : "settings.people.new_link_named", { email: inv.email })}
                     >
@@ -380,7 +385,7 @@ function ConfirmRevoke({ invitation, onTakenBack, onClose }: { invitation: Invit
           <Button variant="secondary" onClick={onClose} disabled={busy}>
             {t("settings.people.keep")}
           </Button>
-          <Button variant="danger" onClick={() => void revoke()} disabled={busy}>
+          <Button variant="danger" onClick={() => void revoke()} busy={busy} busyLabel={t("ds.busy.deleting")}>
             {t("settings.people.revoke")}
           </Button>
         </DialogFooter>
@@ -429,11 +434,12 @@ function Members({ myRole, myMembership }: { myRole: Role; myMembership: string 
       {members.isError && <ApiErrorBanner error={asErrorBody(members.error)} onRetry={() => void members.refetch()} />}
       {error && <ApiErrorMessage error={error} />}
       {note && (
-        <p role="status" className="text-sm text-fg">
+        <p role="status" className="inline-flex items-center gap-inline-xs text-sm text-success">
+          <DrawIcon icon={CircleCheck} className="size-icon-sm shrink-0" />
           {note}
         </p>
       )}
-      {members.isPending && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
+      {members.isPending && <Loading />}
       {members.data && others.length === 0 && <p className="text-sm text-fg-muted">{t("password.reset.members_none")}</p>}
       {others.length > 0 && (
         <Table stack>
@@ -655,7 +661,7 @@ function ConfirmRemove({ member, onRemoved, onClose }: { member: Member; onRemov
           <Button variant="secondary" onClick={onClose} disabled={busy}>
             {t("members.remove_keep")}
           </Button>
-          <Button variant="danger" onClick={() => void remove()} disabled={busy}>
+          <Button variant="danger" onClick={() => void remove()} busy={busy} busyLabel={t("ds.busy.deleting")}>
             {t("members.remove")}
           </Button>
         </DialogFooter>
@@ -698,7 +704,8 @@ function ResetPassword({ member, onClose }: { member: Member; onClose(): void })
         {!made && <DialogDescription>{t("password.reset.body")}</DialogDescription>}
         {error && <ApiErrorMessage error={error} />}
         {made && !link && (
-          <p role="status" className="text-sm text-fg">
+          <p role="status" className="inline-flex items-center gap-inline-xs text-sm text-success">
+            <DrawIcon icon={CircleCheck} className="size-icon-sm shrink-0" />
             {t("password.reset.sent", { email: member.email })}
           </p>
         )}
@@ -723,7 +730,7 @@ function ResetPassword({ member, onClose }: { member: Member; onClose(): void })
               <Button variant="secondary" onClick={onClose} disabled={busy}>
                 {t("password.reset.cancel")}
               </Button>
-              <Button onClick={() => void reset()} disabled={busy}>
+              <Button onClick={() => void reset()} busy={busy} busyLabel={t("ds.busy.sending")}>
                 {t("password.reset.confirm")}
               </Button>
             </>

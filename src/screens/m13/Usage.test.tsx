@@ -135,6 +135,8 @@ test("soft_limit_banner_after_passing", async () => {
   await renderSignedIn(fake, () => <Usage />);
   const banner = await screen.findByTestId("soft-limit-banner-month");
   expect(banner).toHaveAttribute("role", "status");
+  // A warning, in the warning tone (feedback states, F-046), not the running tone.
+  expect(banner).toHaveAttribute("data-tone", "warning");
   expect(banner).toHaveTextContent("This month's soft spend limit was passed");
   expect(banner).toHaveTextContent(`Estimated spend this month (UTC) is ${formatUsd("0.5", "en")}, which reaches the soft limit of ${formatUsd("0.5", "en")}.`);
   expect(banner).toHaveTextContent("Nothing was stopped");

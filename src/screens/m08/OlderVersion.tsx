@@ -16,7 +16,7 @@
  * Nothing here touches the draft or the edit lock, and the Versions list keeps its own actions ("Make this
  * version live", "Move to the current release").
  */
-import { History, Undo2 } from "lucide-react";
+import { History, Radio, Undo2 } from "lucide-react";
 import { useMemo, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
@@ -25,6 +25,7 @@ import { Canvas, CanvasOutline, indexKinds, kindOf, type CanvasHandle, type Node
 import type { WorkflowGraph } from "../../ds/canvas/graph";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
+import { LoadingLabel, Skeleton } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/versions.json";
@@ -98,7 +99,8 @@ export function OlderVersionStage({ workflow, version, kinds, listView, canvasRe
         {/* The marks say what the service has confirmed: a version it does not have gets only the error and the way back. */}
         {!read.isError && (
           <>
-            <Badge icon={History} data-testid="version-badge">
+            {/* The live version is the one runs use: the success tone and its own icon, never colour alone. */}
+            <Badge icon={isLive ? Radio : History} tone={isLive ? "ok" : "neutral"} data-testid="version-badge">
               {isLive ? t("versions.live_version") : t("versions.older_version")}
             </Badge>
             <span className="font-medium text-fg" data-testid="version-number">
@@ -122,7 +124,12 @@ export function OlderVersionStage({ workflow, version, kinds, listView, canvasRe
           <ApiErrorMessage error={asErrorBody(read.error)} />
         </div>
       )}
-      {read.isPending && !read.isError && <p className="oaf-wf-page__list text-sm text-fg-muted">{t("shell.loading")}</p>}
+      {read.isPending && !read.isError && (
+        <div className="oaf-wf-page__list grid gap-2" aria-busy="true" data-testid="version-loading">
+          <LoadingLabel thing={t("versions.version_n", { version })} />
+          <Skeleton className="h-48 w-full" />
+        </div>
+      )}
       {shared &&
         (listView ? (
           <div className="oaf-wf-page__list" data-testid="version-list">

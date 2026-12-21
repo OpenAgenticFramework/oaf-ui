@@ -13,6 +13,7 @@ import "@xyflow/react/dist/style.css";
 import "./canvas.css";
 import {
   Background,
+  BezierEdge,
   ControlButton,
   Controls,
   Handle,
@@ -36,6 +37,7 @@ import { ScanText, TriangleAlert } from "lucide-react";
 import {
   createContext,
   createElement,
+  type ComponentProps,
   memo,
   useCallback,
   useContext,
@@ -66,7 +68,8 @@ import type { GraphProblem, WorkflowNode } from "./graph";
 import { NodeKindIcon } from "./nodeIcon";
 import { AgentStepAvatar, AgentStepKind, agentStepId } from "../avatar/AgentStep";
 import type { NodeKind } from "./nodeKinds";
-import type { RunNodeState } from "../patterns/StatusBadge";
+import type { RunNodeState, StatusLook } from "../patterns/StatusBadge";
+import { EdgeMidChevron } from "./edgeMid";
 import { CanvasLegend, type LegendEdge } from "./CanvasLegend";
 import { NodeShape } from "./NodeShape";
 import { SHAPE_PADDING, edgeInsetAt, roleOf, type NodeRole } from "./shapes";
@@ -100,7 +103,7 @@ const MetaContext = createContext<CanvasProps["nodeMeta"]>(undefined);
 const AppearContext = createContext(false);
 
 /** The default inside of a node: its kind's icon, its name, its kind, its run state (oaf-ui#51). */
-export function DefaultNodeContent({ node, kind, state, unused }: CanvasNodeContentProps) {
+export function DefaultNodeContent({ node, kind, state, look, unused }: CanvasNodeContentProps) {
   const t = useT();
   // A published-agent step shows that agent: its avatar in the tile, its name after the kind.
   const agentId = agentStepId(node);
@@ -117,7 +120,8 @@ export function DefaultNodeContent({ node, kind, state, unused }: CanvasNodeCont
       <div className="grid min-w-0 gap-1">
         <span className={cn("truncate", unused ? "text-fg-muted" : "font-medium text-fg")}>{node.id}</span>
         <span className="truncate text-xs text-fg-muted">{agentId ? <AgentStepKind agentId={agentId} kindLabel={kindLabel} /> : kindLabel}</span>
-        {state && <StatusBadge state={state} />}
+        {/* The node rings its own shape (NodeShape), so its badge does not ring as well; Needs you says so in two words. */}
+        {state && <StatusBadge state={state} look={look} ringless label={state === "waiting_for_person" && !look ? t("ds.needs_you") : undefined} />}
       </div>
     </div>
   );
@@ -197,11 +201,12 @@ function PortHandles({ ports, type, role, size }: { ports: string[]; type: "targ
 
 /**
  * The node frame draws its outline in its role's shape (`NodeShape`; canvas design note, section 1). A
- * run's state colours it (6.8: waiting grey, running orange, done green, failed red, skipped dimmed with
- * its outline kept, waiting for a person blue); a running step is also ringed and the ring pulses
- * (motion-safe only), so a live run reads at a glance which step is moving (OpenAgenticFramework#652).
- * Only the ring: pulsing the whole node faded its words to half and it read as disabled (oaf-ui#142,
- * A11). A step that starts nothing as things stand (`CanvasProps.unused`; mockup
+ * run's state colours it (6.8, feedback states: waiting not reached grey, running in the activity tone,
+ * done green, failed red, timed out amber, skipped dimmed with its outline kept, waiting for a person in
+ * the Needs you teal) and rings it (`NodeShape`): a running step has a ring with a head sweeping round, a
+ * step that needs a person a slow ring until it was seen, an outcome one ring as it lands, so a live run
+ * reads at a glance which step is moving (OpenAgenticFramework#652). Only the ring: pulsing the whole node
+ * faded its words to half and it read as disabled (oaf-ui#142, A11). A step that starts nothing as things stand (`CanvasProps.unused`; mockup
  * `[data-status="unused"]`) has a dashed outline in `border-strong` on the page colour, its name muted,
  * and its meta says why in words. Neither the colour nor the shape is ever the only sign: the state's
  * badge, with its icon and label, is inside every node in run mode, and the kind is written in words.
@@ -242,7 +247,7 @@ const FrameNode = memo(function FrameNode({ id, data, selected }: NodeProps<Flow
       className={cn("relative isolate w-56 py-3 text-sm", appear && "oaf-canvas-appear")}
       style={{ minHeight: `${minHeight}px`, paddingInlineStart: 16 + pad.start, paddingInlineEnd: 16 + pad.end }}
     >
-      <NodeShape role={role} state={content.state} problem={content.problems.length > 0} unused={unused} selected={selected} size={size} />
+      <NodeShape role={role} state={content.state} look={content.look} problem={content.problems.length > 0} unused={unused} selected={selected} size={size} />
       <PortHandles ports={inputs} type="target" role={role} size={size} />
       <div className={cn(inputs.some((p) => p !== "main") && "pl-10", outputs.some((p) => p !== "main") && "pr-14")}>
         {createElement(contentComponent, content)}
@@ -375,6 +380,7 @@ interface NodeInputs {
   kind: NodeKind | undefined;
   problems: GraphProblem[];
   state: RunNodeState | undefined;
+  look: StatusLook | undefined;
   mode: CanvasMode;
   unused: boolean;
   selected: boolean;
@@ -392,6 +398,7 @@ function sameInputs(prev: FlowNode, next: NodeInputs): boolean {
     d.node === next.node &&
     d.kind === next.kind &&
     d.state === next.state &&
+    d.look === next.look &&
     d.mode === next.mode &&
     (d.unused ?? false) === next.unused &&
     prev.selected === next.selected &&
@@ -414,7 +421,7 @@ function sameInputs(prev: FlowNode, next: NodeInputs): boolean {
 function toFlowNodes(
   graph: WorkflowGraph,
   kinds: NodeKindIndex,
-  props: Pick<CanvasProps, "problems" | "states" | "mode" | "unused">,
+  props: Pick<CanvasProps, "problems" | "states" | "looks" | "mode" | "unused">,
   t: Translate,
   selected: ReadonlySet<string>,
   drag: Readonly<Record<string, XYPosition>>,
@@ -432,6 +439,7 @@ function toFlowNodes(
       kind,
       problems: problemsFor(props.problems, node.id),
       state: props.states?.[node.id],
+      look: props.states?.[node.id] ? props.looks?.[node.id] : undefined,
       mode: props.mode,
       unused: props.unused?.has(node.id) ?? false,
       selected: selected.has(node.id),
@@ -453,7 +461,7 @@ function toFlowNodes(
       // The focus ring is the shape's (`NodeShape`), not the wrapper's rectangle (canvas.css).
       className: "oaf-shape-focus",
       ariaLabel: t("canvas.node_label", { name: node.id, kind: kind ? t(kind.label_key) : node.kind.slug }),
-      data: { node, kind, problems: inputs.problems, state: inputs.state, mode: inputs.mode, unused: inputs.unused, inputs: ports.inputs, outputs: ports.outputs },
+      data: { node, kind, problems: inputs.problems, state: inputs.state, look: inputs.look, mode: inputs.mode, unused: inputs.unused, inputs: ports.inputs, outputs: ports.outputs },
     };
     cache.set(node.id, next);
     out.push(next);
@@ -462,7 +470,7 @@ function toFlowNodes(
   return out;
 }
 
-function toFlowEdges(graph: WorkflowGraph, t: Translate, edgeType: string | undefined): Edge[] {
+function toFlowEdges(graph: WorkflowGraph, t: Translate, edgeType: string): Edge[] {
   return graph.edges.map((e, i) => ({
     id: `${i}:${edgeKey(e)}`,
     source: e.from_node,
@@ -487,9 +495,10 @@ const ARROW: Record<EdgeLook, { type: MarkerType; color: string; width: number; 
 /**
  * Every edge always carries the calm flow, from its source to its target (the diagram rule: the
  * direction of the data is always shown; `canvas.css`, `oaf-edge-flow`), and an arrowhead at its
- * target, which is what shows the direction under `prefers-reduced-motion`. In run mode an edge items
- * have passed along turns the done colour (its source finished and its target started), and one
- * feeding a working step turns the accent, heavier, with a faster flow (OpenAgenticFramework#652).
+ * target, with the mid-edge chevron, which show the direction under `prefers-reduced-motion`
+ * (`EdgeMidChevron`). In run mode an edge items have passed along turns the done colour (its source
+ * finished and its target started), and one feeding a working step turns the activity tone, heavier, with
+ * a faster flow (OpenAgenticFramework#652).
  * Colour is never the only sign: each node's badge says its state in words.
  */
 function edgeLook(states: Readonly<Record<string, RunNodeState>> | undefined, source: string, target: string): EdgeLook {
@@ -505,6 +514,26 @@ const EDGE_CLASS: Record<EdgeLook, string> = {
   passed: "oaf-edge-flow oaf-edge-passed",
   running: "oaf-edge-flow oaf-edge-running",
 };
+
+/**
+ * An edge component with the mid-edge chevron added (`EdgeMidChevron`): under reduced motion it points the
+ * way at the middle of whatever path the edge drew. Exported for its unit test.
+ */
+type EdgeComponent = NonNullable<CanvasProps["edgeComponent"]>;
+export function withMidChevron(Edge: EdgeComponent): EdgeComponent {
+  const WithMid = memo(function WithMid(props: ComponentProps<EdgeComponent>) {
+    return (
+      <>
+        <Edge {...props} />
+        <EdgeMidChevron />
+      </>
+    );
+  });
+  return WithMid;
+}
+
+/** The canvas's own edge: React Flow's bezier, with the mid-edge chevron. */
+const FLOW_EDGE = withMidChevron(BezierEdge);
 
 /** The class and arrowhead an edge is drawn with (exported for its unit test). */
 export function edgeFlow(states: Readonly<Record<string, RunNodeState>> | undefined, source: string, target: string) {
@@ -570,22 +599,32 @@ export function Canvas({ ref, ...props }: CanvasProps) {
   // Drawn nodes by id, reused while their inputs are unchanged. A new translation function (the
   // language changed) starts a new cache, since every node's label is in it.
   const nodeCache = useMemo(() => ({ for: t, nodes: new Map<string, FlowNode>() }), [t]);
-  const { problems, states, unused } = props;
+  const { problems, states, looks, unused } = props;
   const nodes = useMemo(
-    () => toFlowNodes(graph, kinds, { problems, states, mode, unused }, t, selected, drag, measured, nodeCache.nodes),
-    [graph, kinds, problems, states, mode, unused, t, selected, drag, measured, nodeCache],
+    () => toFlowNodes(graph, kinds, { problems, states, looks, mode, unused }, t, selected, drag, measured, nodeCache.nodes),
+    [graph, kinds, problems, states, looks, mode, unused, t, selected, drag, measured, nodeCache],
   );
 
   const edges = useMemo(
-    () => toFlowEdges(graph, t, edgeComponent ? "caller" : undefined).map((e) => ({ ...e, selected: selectedEdges.has(e.id), ...edgeFlow(states, e.source, e.target) })),
+    () => toFlowEdges(graph, t, edgeComponent ? "caller" : "oaf").map((e) => ({ ...e, selected: selectedEdges.has(e.id), ...edgeFlow(states, e.source, e.target) })),
     [graph, t, edgeComponent, selectedEdges, states],
   );
-  const edgeTypes = useMemo(() => (edgeComponent ? { caller: edgeComponent } : undefined), [edgeComponent]);
+  // A caller's edge gets the mid-edge chevron too, with no change on its side.
+  const edgeTypes = useMemo(() => {
+    const types: Record<string, EdgeComponent> = { oaf: FLOW_EDGE };
+    if (edgeComponent) types.caller = withMidChevron(edgeComponent);
+    return types;
+  }, [edgeComponent]);
 
   // What the legend lists: the roles drawn and, in a run, the states and edge marks drawn.
   const showLegend = props.legend ?? true;
   const legendRoles = useMemo(() => new Set<NodeRole>(nodes.map((n) => roleOf(n.data.kind))), [nodes]);
-  const legendStates = useMemo(() => (mode === "run" && states ? new Set(nodes.map((n) => states[n.id]).filter((s): s is RunNodeState => s !== undefined)) : undefined), [mode, states, nodes]);
+  // A node drawn in a finer look is listed by its look, not by its state.
+  const legendStates = useMemo(
+    () => (mode === "run" && states ? new Set(nodes.filter((n) => !n.data.look).map((n) => states[n.id]).filter((s): s is RunNodeState => s !== undefined)) : undefined),
+    [mode, states, nodes],
+  );
+  const legendLooks = useMemo(() => (mode === "run" ? new Set(nodes.map((n) => n.data.look).filter((l): l is StatusLook => l !== undefined)) : undefined), [mode, nodes]);
   const legendEdges = useMemo(() => {
     if (mode !== "run" || !states) return undefined;
     const looks = new Set<LegendEdge>();
@@ -773,7 +812,7 @@ export function Canvas({ ref, ...props }: CanvasProps) {
               </Controls>
               {showLegend && graph.nodes.length > 0 && (
                 <Panel position="top-right" className="oaf-legend-dock">
-                  <CanvasLegend roles={legendRoles} states={legendStates} edges={legendEdges} placement="down" />
+                  <CanvasLegend roles={legendRoles} states={legendStates} looks={legendLooks} edges={legendEdges} stateLabels={{ waiting_for_person: t("ds.needs_you") }} placement="down" />
                 </Panel>
               )}
             </ReactFlow>

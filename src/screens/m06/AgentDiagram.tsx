@@ -55,9 +55,10 @@ import { NodeShape } from "../../ds/canvas/NodeShape";
 import { SHAPE_PADDING, type NodeRole } from "../../ds/canvas/shapes";
 import { cn } from "../../ds/cn";
 import { AgentRobotAvatar } from "../../ds/avatar";
-import { StatusBadge, type RunNodeState } from "../../ds/patterns/StatusBadge";
+import { StatusBadge, type RunNodeState, type StatusLook } from "../../ds/patterns/StatusBadge";
+import type { RunStatus } from "../../api/runs";
 import { useT, type Translate } from "../../i18n";
-import type { AgentDiagramData, AgentFacet, DiagramNode, NodeIcon } from "./agentDiagramModel";
+import { midChevron, type AgentDiagramData, type AgentFacet, type DiagramNode, type NodeIcon } from "./agentDiagramModel";
 import { edgeKey, type EdgeRun, type NodeRun, type RunHighlight } from "./runTrace";
 import "./agentPage.css";
 
@@ -110,16 +111,28 @@ export function runDuration(ms: number, t: Translate): string {
   return rest === 0 ? t("agent_page.run.minutes", { count: m }) : t("agent_page.run.minutes_seconds", { m, s: rest });
 }
 
-/** The word for a run's state in a node ("Working", "Done", "Stopped", "Needs you"). */
-function runWord(mark: NodeRun, t: Translate): string {
+/**
+ * The finer look of the agent node's mark from the run's own status (feedback states): Queued and Starting
+ * are the system working on it (activity tone, an hourglass or a spinner), Timed out is a warning of its own.
+ */
+export function agentLook(mark: NodeRun | undefined, status: RunStatus | undefined): StatusLook | undefined {
+  if (!mark || mark.stopped) return undefined;
+  if (mark.state === "running" && (status === "queued" || status === "starting")) return status;
+  if (mark.state === "failed" && status === "timed_out") return "timed_out";
+  return undefined;
+}
+
+/** The word for a run's state in a node ("Working", "Done", "Stopped", "Needs you", "Queued"). */
+function runWord(mark: NodeRun, t: Translate, look?: StatusLook): string {
   if (mark.stopped) return t("agent_page.run.stopped");
+  if (look) return t(`status.${look}`);
   if (mark.state === "running") return t("agent_page.run.working");
   if (mark.state === "waiting_for_person") return t("agent_page.run.needs_you");
   return t(`status.${mark.state}`);
 }
 
 /** What a run did in a node: its state's badge, with the time it took or, while it works, ticking. */
-function RunMark({ mark }: { mark: NodeRun }) {
+function RunMark({ mark, look }: { mark: NodeRun; look?: StatusLook }) {
   const t = useT();
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -128,9 +141,9 @@ function RunMark({ mark }: { mark: NodeRun }) {
     return () => clearInterval(timer);
   }, [mark.since]);
   const ms = mark.since !== undefined ? Math.max(0, now - mark.since) : mark.ms;
-  const word = runWord(mark, t);
+  const word = runWord(mark, t, look);
   const label = ms === null ? word : t("agent_page.run.with_time", { state: word, time: runDuration(ms, t) });
-  return <StatusBadge state={mark.state} label={label} className="oaf-ad__run" />;
+  return <StatusBadge state={mark.state} look={look} label={label} className="oaf-ad__run" />;
 }
 
 /** The legend's edge mark for each way a run took an edge. */
@@ -157,6 +170,7 @@ export const AgentDiagram = memo(
     a.listView === b.listView &&
     a.idPrefix === b.idPrefix &&
     a.onOpen === b.onOpen &&
+    a.runStatus === b.runStatus &&
     JSON.stringify(a.run ?? null) === JSON.stringify(b.run ?? null) &&
     JSON.stringify(a.data) === JSON.stringify(b.data),
 );
@@ -169,6 +183,7 @@ function AgentDiagramView({
   onOpen,
   toolbar,
   run = null,
+  runStatus,
 }: {
   data: AgentDiagramData;
   /** Prefix of every node's element id, so focus can be sent back to the node that opened the panel. */
@@ -180,6 +195,8 @@ function AgentDiagramView({
   toolbar: ReactNode;
   /** Where the latest draft run is, from Chat (`runHighlight`). */
   run?: RunHighlight | null;
+  /** That run's own status, for the agent node's finer look (Queued, Starting, Timed out). */
+  runStatus?: RunStatus;
 }) {
   const t = useT();
   const [hover, setHover] = useState<string | null>(null);
@@ -270,6 +287,7 @@ function AgentDiagramView({
   const runOf = (edge: Edge) => run?.edges[edgeKey(edge.from, edge.to)];
   const nodeRun = (id: string) => (run?.live === id ? "live" : run?.failed === id ? "failed" : undefined);
   const markOf = (id: string): NodeRun | undefined => run?.nodes[id];
+  const lookOf = (id: string): StatusLook | undefined => (id === "agent" ? agentLook(markOf("agent"), runStatus) : undefined);
   /** Once a run is over, a node it provably did not use: quiet, and it says so (`RunHighlight.unused`). */
   const notUsed = (id: string) => !!run?.unused.includes(id);
   /**
@@ -278,7 +296,7 @@ function AgentDiagramView({
    */
   const runSays = (id: string): string | null => {
     const mark = markOf(id);
-    if (mark) return runWord(mark, t);
+    if (mark) return runWord(mark, t, lookOf(id));
     return notUsed(id) ? t("agent_page.run.not_used") : null;
   };
   const describedBy = (id: string, kindId: string) => (runSays(id) === null ? kindId : `${kindId} ${nodeDomId(idPrefix, id)}-run`);
@@ -296,7 +314,7 @@ function AgentDiagramView({
       return (
         <>
           <span aria-hidden className="contents">
-            <RunMark key={mark.since ?? "over"} mark={mark} />
+            <RunMark key={mark.since ?? "over"} mark={mark} look={lookOf(id)} />
           </span>
           {description}
         </>
@@ -491,6 +509,7 @@ function AgentDiagramView({
               const taken = runOf(edge);
               const lit = active(edge) || taken === "run" || taken === "live";
               const head = taken === "failed" ? "-failed" : lit ? "-active" : "";
+              const mid = midChevron(edge.d);
               return (
                 <g key={edgeKey(edge.from, edge.to)}>
                   <path
@@ -503,6 +522,19 @@ function AgentDiagramView({
                   />
                   {/* The run is on this edge now: dashes travel along it, in the data's direction. */}
                   {taken === "live" && <path d={edge.d} className="oaf-ad__flow" data-testid="edge-flow" />}
+                  {/* Under reduced motion the dashes stand still and this chevron, at the middle of the line's longest
+                      run, points the data's way (approved; agentPage.css shows it only then). */}
+                  {mid && (
+                    <path
+                      d="M-3,-4 L1,0 L-3,4"
+                      className="oaf-ad__mid"
+                      data-testid="edge-mid"
+                      transform={`translate(${mid.x} ${mid.y}) rotate(${mid.angle})`}
+                      data-active={active(edge) || undefined}
+                      data-run={taken}
+                      data-dim={(hover !== null && !active(edge) && taken === undefined) || undefined}
+                    />
+                  )}
                 </g>
               );
             })}
@@ -527,6 +559,8 @@ function AgentDiagramView({
           // A stopped node's badge says "Stopped", not its state's word: the legend lists the states as the nodes say them.
           states={run ? Object.values(run.nodes).filter((m) => !m.stopped).map((m) => m.state) : undefined}
           stateLabels={{ running: t("agent_page.run.working"), waiting_for_person: t("agent_page.run.needs_you") }}
+          // Queued, Starting and Timed out as the agent node draws them (feedback states, run mode).
+          looks={run ? [lookOf("agent")].filter((look): look is StatusLook => look !== undefined) : undefined}
           edges={run ? Object.values(run.edges).map((e) => EDGE_MARK[e]) : undefined}
           align="start"
           placement="up"

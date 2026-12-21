@@ -14,9 +14,13 @@ import { useState } from "react";
 import { useApi } from "../../api/react";
 import type { ApiErrorBody } from "../../api/errors";
 import { Button } from "../../ds/components/button";
-import { Field, Form } from "../../ds/components/form";
+import { CircleCheck, Lock, MailCheck } from "lucide-react";
+import { Field, Form, useFormErrors } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Banner } from "../../ds/patterns/Banner";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
+import { ErrorSummary } from "../../ds/patterns/ErrorSummary";
 import { useT } from "../../i18n";
 import { asErrorBody, SignedOutFrame, SignInLink, useLinkToken } from "./signed-out";
 
@@ -34,6 +38,10 @@ export default function ResetPassword() {
   const [spent, setSpent] = useState(false);
   /** Asking for a fresh link, which is the same screen with its dead token put down. */
   const [restart, setRestart] = useState(false);
+  // Validation B: the mismatch is said on submit, then as the marked field loses focus.
+  const form = useFormErrors<"confirm">(() => ({
+    confirm: confirmPassword !== password ? t("auth.sign_up.password_mismatch") : undefined,
+  }));
 
   const request = async () => {
     setBusy(true);
@@ -79,7 +87,11 @@ export default function ResetPassword() {
   if (done?.kind === "changed") {
     return (
       <SignedOutFrame title={t("auth.reset.done_title")}>
-        <p className="text-sm text-fg-muted">{t("auth.reset.done_body")}</p>
+        {/* Done in the success look: the check draws once, then the next step (feedback states, success B). */}
+        <p role="status" data-testid="reset-done" className="inline-flex items-start gap-inline-xs text-sm text-fg">
+          <DrawIcon icon={CircleCheck} className="mt-0.5 size-icon-sm shrink-0 text-success" />
+          {t("auth.reset.done_body")}
+        </p>
         <SignInLink labelKey="auth.reset.sign_in" />
       </SignedOutFrame>
     );
@@ -88,7 +100,9 @@ export default function ResetPassword() {
   if (done?.kind === "requested") {
     return (
       <SignedOutFrame title={t("auth.reset.sent_title")}>
-        <p className="text-sm text-fg-muted">{t("auth.reset.sent_body", { email: done.email })}</p>
+        <Banner tone="info" icon={MailCheck} data-testid="reset-sent">
+          <p>{t("auth.reset.sent_body", { email: done.email })}</p>
+        </Banner>
         <SignInLink labelKey="auth.reset.sign_in" />
       </SignedOutFrame>
     );
@@ -98,7 +112,11 @@ export default function ResetPassword() {
     return (
       <SignedOutFrame title={t("auth.reset.new_title")}>
         {error && <ApiErrorMessage error={error} />}
-        <p className="text-sm text-fg-muted">{t("auth.reset.spent_body")}</p>
+        {/* A link that cannot be used again: the blocked tone's lock beside the words (F-058). */}
+        <p data-testid="reset-spent" className="inline-flex items-start gap-inline-xs text-sm text-fg">
+          <Lock aria-hidden className="mt-0.5 size-icon-sm shrink-0 text-blocked" />
+          {t("auth.reset.spent_body")}
+        </p>
         {/*
           A link to this same path would do nothing — the address is already `/reset-password`
           after the token was scrubbed out of it, so navigating there keeps this very component and
@@ -122,10 +140,12 @@ export default function ResetPassword() {
     return (
       <SignedOutFrame title={t("auth.reset.new_title")}>
         {error && <ApiErrorMessage error={error} />}
+        <ErrorSummary {...form.summary} />
         <Form
           onSubmit={(e) => {
             e.preventDefault();
-            if (!busy && password && password === confirmPassword) void confirm();
+            if (busy || !form.submit()) return;
+            if (password) void confirm();
           }}
         >
           <Field label={t("auth.reset.new_password")} description={t("auth.sign_up.password_hint")}>
@@ -142,7 +162,9 @@ export default function ResetPassword() {
           </Field>
           <Field
             label={t("auth.sign_up.password_confirm")}
-            error={confirmPassword && confirmPassword !== password ? t("auth.sign_up.password_mismatch") : undefined}
+            id={form.fieldId("confirm")}
+            error={form.errors.confirm}
+            announceError={form.announceFields}
           >
             {(p) => (
               <Input
@@ -151,10 +173,11 @@ export default function ResetPassword() {
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
+                onBlur={() => form.blur("confirm")}
               />
             )}
           </Field>
-          <Button type="submit" disabled={busy || password !== confirmPassword}>
+          <Button type="submit" busy={busy} busyLabel={t("ds.busy.saving")}>
             {t("auth.reset.new_submit")}
           </Button>
         </Form>
@@ -184,7 +207,7 @@ export default function ResetPassword() {
             />
           )}
         </Field>
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" busy={busy} busyLabel={t("ds.busy.sending")}>
           {t("auth.reset.request_submit")}
         </Button>
       </Form>

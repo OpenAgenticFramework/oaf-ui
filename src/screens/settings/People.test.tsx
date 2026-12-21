@@ -235,8 +235,9 @@ test("on a server with no email, the code the admin passed on confirms the addre
 
   // The first try is refused as unconfirmed, and the code field is offered beside it.
   // In the screen's own words: this server sends no email, so no link was sent (oaf-ui#143, A5).
-  expect(await screen.findByRole("alert")).toHaveTextContent("this server does not send email");
-  expect(screen.getByRole("alert")).not.toHaveTextContent("We sent you a link");
+  // Not a failure: the sign-in screen says it in the info tone (feedback states, F-077), not as an alert.
+  expect(await screen.findByTestId("sign-in-notice")).toHaveTextContent("this server does not send email");
+  expect(screen.getByTestId("sign-in-notice")).not.toHaveTextContent("We sent you a link");
   await user.type(screen.getByLabelText("Invite code"), code.toLowerCase().replace("-", ""));
   await user.click(screen.getByRole("button", { name: "Confirm and sign in" }));
 

@@ -39,6 +39,34 @@ test("a host where isolation works says so", async () => {
   expect(await screen.findByText("Isolation works.")).toBeVisible();
   expect(screen.queryByRole("list", { name: "What needs fixing" })).toBeNull();
   expect(screen.getByRole("button", { name: "Run the check again" })).toBeVisible();
+  // Said once, as it arrives (feedback states, F-015): the result sits in the shared check's one status.
+  expect(screen.getByText("Isolation works.").closest("[role=status]")).toHaveAttribute("data-runner-check");
+});
+
+test("while the check runs its button is busy, focus stays on it, and the section shows the activity bar", async () => {
+  const fake = operatorFake();
+  // Hold the check's answer until the busy look has been looked at.
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const real = fake.fetch;
+  Object.defineProperty(fake, "fetch", {
+    value: async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input instanceof Request ? input.url : input).endsWith("/v1/setup/runner-check")) await held;
+      return real(input, init);
+    },
+  });
+  await renderSignedIn(fake, () => <PlatformHealth />);
+  const user = userEvent.setup();
+
+  const button = await screen.findByRole("button", { name: "Run the check" });
+  await user.click(button);
+  // Busy at once, before the service answers: aria-busy, not disabled, so focus is not lost.
+  expect(button).toHaveAttribute("aria-busy", "true");
+  expect(button).not.toBeDisabled();
+  expect(button.closest("section")?.querySelector("[data-loading-bar]")).not.toBeNull();
+  release();
+  expect(await screen.findByText("Isolation works.")).toBeVisible();
+  expect(button).not.toHaveAttribute("aria-busy");
 });
 
 test("operator_runner_check_names_each_problem_and_changes_no_setup_step", async () => {

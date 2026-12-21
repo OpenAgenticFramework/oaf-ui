@@ -2,7 +2,7 @@
   "en": {
     "runs": {
       "live": {
-        "starting": "Starting…",
+        "starting": "Starting",
         "started": "Run started",
         "slow_start": "Starting is taking longer than usual.",
         "elapsed": "{seconds} s",
@@ -10,12 +10,12 @@
         "answer": "Answer",
         "open_run": "Open the run",
         "status_now": "Status: {status}",
-        "using_tool": "Using {tool}…",
-        "thinking": "Thinking…",
+        "using_tool": "Using {tool}",
+        "thinking": "Thinking",
         "supporting": {
           "queued": "Waiting for a free slot.",
           "starting": "Getting the agent ready.",
-          "running": "Working on it…",
+          "running": "Working on it",
           "waiting": "Needs your approval or an answer.",
           "waiting_step": "Waiting for a step to finish.",
           "succeeded": "Took {duration}.",
@@ -23,14 +23,17 @@
           "cancelled": "The run was cancelled.",
           "timed_out": "The run reached its time limit."
         },
-        "waiting_since": "Waiting since {time}"
+        "waiting_since": "Waiting since {time}",
+        "needs_you_now": "Needs you: this run is waiting for your answer.",
+        "timed_out_next": "Nothing broke. Try again, or give it a higher limit if it needs longer.",
+        "try_again": "Try again"
       }
     }
   },
   "es": {
     "runs": {
       "live": {
-        "starting": "Iniciando…",
+        "starting": "Iniciando",
         "started": "Ejecución iniciada",
         "slow_start": "El arranque está tardando más de lo habitual.",
         "elapsed": "{seconds} s",
@@ -38,12 +41,12 @@
         "answer": "Respuesta",
         "open_run": "Abrir la ejecución",
         "status_now": "Estado: {status}",
-        "using_tool": "Usando {tool}…",
-        "thinking": "Pensando…",
+        "using_tool": "Usando {tool}",
+        "thinking": "Pensando",
         "supporting": {
           "queued": "Esperando un hueco libre.",
           "starting": "Preparando el entorno del agente.",
-          "running": "Trabajando en ello…",
+          "running": "Trabajando en ello",
           "waiting": "Necesita tu aprobación o una respuesta.",
           "waiting_step": "Esperando a que termine un paso.",
           "succeeded": "Tardó {duration}.",
@@ -51,7 +54,10 @@
           "cancelled": "La ejecución se canceló.",
           "timed_out": "La ejecución alcanzó su límite de tiempo."
         },
-        "waiting_since": "Esperando desde {time}"
+        "waiting_since": "Esperando desde {time}",
+        "needs_you_now": "Te necesita: esta ejecución espera tu respuesta.",
+        "timed_out_next": "No falló nada. Vuelve a intentarlo, o dale un límite mayor si necesita más.",
+        "try_again": "Reintentar"
       }
     }
   }

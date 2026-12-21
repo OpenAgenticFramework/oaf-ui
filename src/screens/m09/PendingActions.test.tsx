@@ -369,3 +369,29 @@ test("a_refused_form_answer_(403_auth.forbidden)_says_who_can_answer_and_keeps_w
   expect(await screen.findByTestId("answer-forbidden")).toHaveTextContent("You can't answer this one. Ask the person who started the run or an admin.");
   expect(screen.getByLabelText("Note (required)")).toHaveValue("all good");
 });
+
+test("while the first page is read the inbox shows the loading bar, label and skeleton, busy, then the rows", async () => {
+  const { fake } = seeded();
+  let answer: () => void = () => {};
+  const gate = new Promise<void>((resolve) => (answer = resolve));
+  // Both reads of the page (the shown list and the open count) wait for the gate.
+  fake.on(
+    "GET",
+    "/v1/pending-actions",
+    async (req) => {
+      await gate;
+      return fake.answerUnheld(req);
+    },
+    2,
+  );
+  await renderSignedIn(fake, () => <PendingActions />);
+  const loading = screen.getByTestId("pending-loading");
+  expect(loading).toHaveAttribute("aria-busy", "true");
+  await waitFor(() => expect(within(loading).getByRole("status")).toHaveTextContent("Loading requests"));
+  expect(loading.querySelectorAll("[data-skeleton]")).toHaveLength(3);
+  answer();
+  expect(await screen.findByRole("table", { name: "Requests" })).toBeVisible();
+  expect(screen.queryByTestId("pending-loading")).toBeNull();
+  // The open request's word is the solid Needs you pill.
+  expect(document.querySelector("[data-pending-status] [data-state]")).toHaveClass("bg-needs-you");
+});

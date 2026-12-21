@@ -219,7 +219,9 @@ test("a lock lost with changes not yet saved says they were discarded", async ()
   const add = within(await addList(user)).getByRole("button", { name: "Add Filter" });
   fake.workflows.plantLock(wf.id, "usr_2");
   await user.click(add);
-  expect(await screen.findByText(/^You no longer hold the lock on this workflow, so your unsaved changes were discarded\./)).toHaveAttribute("role", "alert");
+  // Said at once, as a warning banner (feedback states: work was lost, nothing broke).
+  const discarded = (await screen.findByText(/^You no longer hold the lock on this workflow, so your unsaved changes were discarded\./)).closest('[role="alert"]');
+  expect(discarded).toHaveAttribute("data-tone", "warning");
   await lockedBy("Bruno Díaz");
   // The read-only canvas shows what was saved, not the discarded step.
   expect(within(await asList(user, "Intake")).queryByRole("heading", { name: /filter/ })).toBeNull();
@@ -290,11 +292,14 @@ test("a published workflow's webhook step gives its address, says it has no secr
   const trigger = fake.triggers.find((tr) => tr.target.kind === "workflow" && tr.target.id === wf.id)!;
   expect(await within(hook).findByTestId("webhook-url")).toHaveTextContent(trigger.url!);
   expect(within(hook).getByTestId("webhook-credential")).toHaveTextContent("No signing secret yet: calls are refused until you create one.");
+  // A missing secret is a warning with its triangle, not words alone; a secret that exists is success.
+  expect(within(hook).getByTestId("webhook-credential")).toHaveAttribute("data-tone", "warning");
   await user.click(within(hook).getByRole("button", { name: "Create signing secret" }));
   const secret = (await within(hook).findByTestId("webhook-secret")) as HTMLInputElement;
   expect(secret.value).toBe(fake.webhookSecrets.get(trigger.id));
   expect(fake.requestsTo(`/v1/triggers/${trigger.id}/rotate-secret`, "POST")).toHaveLength(1);
   await waitFor(() => expect(within(hook).getByTestId("webhook-credential")).toHaveTextContent(/^A signing secret exists/));
+  expect(within(hook).getByTestId("webhook-credential")).toHaveAttribute("data-tone", "success");
   expect(within(hook).getByRole("button", { name: "New signing secret" })).toBeVisible();
   await user.click(within(hook).getByRole("button", { name: "I've saved it" }));
   expect(within(hook).queryByTestId("webhook-secret")).toBeNull();
@@ -399,4 +404,22 @@ test("Space on a focused step of the diagram opens it, and focus goes into the p
   const panel = await screen.findByTestId("edit-step");
   expect(await within(panel).findByRole("heading", { name: /^start / })).toBeVisible();
   await waitFor(() => expect(panel.contains(document.activeElement)).toBe(true));
+});
+
+test("Add step's search that matches nothing says so and offers Clear search, which brings every kind back and the focus to the search", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  seed(fake);
+  const wf = fake.workflows.draft("Intake", sample);
+  await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
+  await editing();
+  const list = await addList(user);
+  const search = within(list).getByRole("searchbox");
+  await user.type(search, "zzzz");
+  expect(within(list).getByRole("status")).toHaveTextContent('No step matches "zzzz".');
+  await user.click(within(list).getByRole("button", { name: "Clear search" }));
+  expect(search).toHaveValue("");
+  expect(search).toHaveFocus();
+  expect(within(list).queryByRole("button", { name: "Clear search" })).toBeNull();
+  expect(within(list).getAllByRole("button", { name: /^Add / }).length).toBeGreaterThan(0);
 });

@@ -302,3 +302,29 @@ test.each([
     await i18n.changeLanguage("en");
   }
 });
+
+test("while the cancel is sent, its button is busy and Keep running says why it waits", async () => {
+  const fake = new FakeApi();
+  fake.publishAgent({ name: "Trial agent" });
+  const runId = fake.plantRun();
+  fake.holdRuns = true;
+  let answer: (r: Response) => void = () => {};
+  fake.on("POST", `/v1/runs/${runId}/cancel`, () => new Promise<Response>((resolve) => (answer = resolve)));
+  const user = userEvent.setup();
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+
+  await user.click(await screen.findByTestId("run-cancel"));
+  const dialog = await screen.findByRole("dialog");
+  const confirm = within(dialog).getByRole("button", { name: "Cancel run" });
+  await user.click(confirm);
+  await waitFor(() => expect(confirm).toHaveAttribute("aria-busy", "true"));
+  expect(confirm).toHaveTextContent("Cancelling");
+  const keep = within(dialog).getByRole("button", { name: "Keep running" });
+  expect(keep).toHaveAttribute("aria-disabled", "true");
+  expect(keep).toHaveAccessibleDescription("Wait until the current action finishes.");
+  // A second press while it is busy sends nothing more.
+  await user.click(confirm);
+  expect(fake.requestsTo(`/v1/runs/${runId}/cancel`).filter((r) => r.method === "POST")).toHaveLength(1);
+  answer(new Response(JSON.stringify({ error: { code: "run.not_cancellable", message: "x", message_key: "errors.run.not_cancellable", details: {}, request_id: "req_1" } }), { status: 409, headers: { "content-type": "application/json" } }));
+  await waitFor(() => expect(confirm).not.toHaveAttribute("aria-busy"));
+});

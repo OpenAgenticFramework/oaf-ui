@@ -1,0 +1,150 @@
+/*
+ * Notices (feedback states, d-state "system" and d-outcome "validation"): the banner's tone stripe, its arrival
+ * and its exit, the invalid field's 2 px edge, and the feedback tile of an empty or blocked state. Values come
+ * from tokens.css only (var(--oaf-*)); the shared gestures (fb-enter, fb-pop, fb-draw, fb-tilt-once, fb-spin...)
+ * live in src/ds/feedback.css. The base style is the end state: with no animation the final picture remains.
+ */
+
+/* ---------- tone: one stripe colour (and tile tint) per data-tone (banner, page banner, toast) ---------- */
+.oaf-notice[data-tone="info"],
+.oaf-notice[data-tone="empty"],
+.oaf-toast[data-tone="info"] {
+  --notice-tone: var(--oaf-color-info);
+  --notice-tint: var(--oaf-color-info-bg);
+}
+.oaf-notice[data-tone="success"],
+.oaf-notice[data-tone="online"],
+.oaf-toast[data-tone="success"] {
+  --notice-tone: var(--oaf-color-success);
+  --notice-tint: var(--oaf-color-success-bg);
+}
+.oaf-notice[data-tone="warning"],
+.oaf-toast[data-tone="warning"] {
+  --notice-tone: var(--oaf-color-warning);
+  --notice-tint: var(--oaf-color-warning-bg);
+}
+.oaf-notice[data-tone="blocked"] {
+  --notice-tone: var(--oaf-color-blocked);
+}
+.oaf-notice[data-tone="offline"] {
+  --notice-tone: var(--oaf-color-offline);
+}
+.oaf-notice[data-tone="danger"],
+.oaf-toast[data-tone="danger"] {
+  --notice-tone: var(--oaf-color-danger);
+  --notice-tint: var(--oaf-color-danger-bg);
+}
+.oaf-notice[data-tone="activity"],
+.oaf-toast[data-tone="activity"] {
+  --notice-tone: var(--oaf-color-activity);
+  --notice-tint: var(--oaf-color-activity-bg);
+}
+/* a plain toast: the stripe in the strong border colour (3:1 on the surface), no tone icon */
+.oaf-toast[data-tone="neutral"] {
+  --notice-tone: var(--oaf-color-border-strong);
+}
+
+/* ---------- banner: the stripe on the start edge, an 8 px slide down on arrival, a fade on exit ---------- */
+.oaf-notice {
+  position: relative;
+  overflow: hidden;
+  padding-inline-start: calc(var(--oaf-space-inset-md) + var(--oaf-feedback-stripe-width));
+  animation: oaf-notice-enter var(--oaf-motion-duration-enter) var(--oaf-motion-ease-out) both;
+}
+.oaf-notice::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: var(--oaf-feedback-stripe-width);
+  background: var(--notice-tone, var(--oaf-color-info));
+}
+.oaf-notice[data-state="closed"] {
+  animation: oaf-notice-exit var(--oaf-motion-duration-exit) var(--oaf-motion-ease-in) both;
+}
+@keyframes oaf-notice-enter {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--oaf-feedback-enter-distance) * -1));
+  }
+}
+@keyframes oaf-notice-exit {
+  to {
+    opacity: 0;
+  }
+}
+
+/* ---------- toast: the same stripe on the surface, an 8 px slide in from the end edge, a fade on exit ---------- */
+.oaf-toast {
+  position: relative;
+  overflow: hidden;
+  padding-inline-start: calc(var(--oaf-space-inset-md) + var(--oaf-feedback-stripe-width));
+  animation: oaf-toast-enter var(--oaf-motion-duration-enter) var(--oaf-motion-ease-out) both;
+}
+.oaf-toast::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: var(--oaf-feedback-stripe-width);
+  background: var(--notice-tone);
+}
+.oaf-toast[data-state="closed"] {
+  animation: oaf-notice-exit var(--oaf-motion-duration-exit) var(--oaf-motion-ease-in) both;
+}
+/* the tone icon in its 28 px tinted tile */
+.oaf-toast__tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--oaf-toast-icon-tile);
+  height: var(--oaf-toast-icon-tile);
+  border-radius: var(--oaf-radius-pill);
+  background: var(--notice-tint);
+  color: var(--notice-tone);
+}
+@keyframes oaf-toast-enter {
+  from {
+    opacity: 0;
+    transform: translateX(var(--oaf-feedback-enter-distance));
+  }
+}
+
+/* ---------- field error: a 2 px edge in the field-error colour, the padding one pixel in so the text stays put ---------- */
+.oaf-field-control[aria-invalid="true"] {
+  border-width: 2px;
+  border-color: var(--oaf-field-error-border);
+  padding-inline: calc(var(--oaf-input-padding-x) - 1px);
+}
+.oaf-field-error {
+  color: var(--oaf-field-error-color);
+}
+.oaf-field-error > svg {
+  width: var(--oaf-field-error-icon-size);
+  height: var(--oaf-field-error-icon-size);
+}
+
+/* ---------- feedback tile: the round mark of an empty state ---------- */
+.oaf-feedback-tile {
+  display: grid;
+  place-items: center;
+  width: var(--oaf-feedback-tile);
+  height: var(--oaf-feedback-tile);
+  border-radius: var(--oaf-radius-pill);
+  background: var(--oaf-color-empty-bg);
+  color: var(--oaf-color-empty);
+}
+/* the icon is half the tile (28 px on 56 px), as in the empty mockup */
+.oaf-feedback-tile > svg {
+  width: calc(var(--oaf-feedback-tile) / 2);
+  height: calc(var(--oaf-feedback-tile) / 2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oaf-notice,
+  .oaf-notice[data-state="closed"],
+  .oaf-toast,
+  .oaf-toast[data-state="closed"] {
+    animation: none;
+  }
+}
