@@ -4726,6 +4726,12 @@ export class FakeApi {
       const rows = [...this.files.values()].filter((f) => f.owner.kind === kind && f.owner.id === id);
       return pageOf(rows, req, "fcur");
     }
+    // `getFile`: the file's metadata.
+    const meta = /^\/v1\/files\/([^/]+)$/.exec(path);
+    if (meta && req.method === "GET") {
+      const file = this.files.get(meta[1]);
+      return file ? json(file) : errorResponse(404, "file.not_found");
+    }
     // The bytes, through a download link minted below (no bearer needed; the link's fields are checked).
     const bytes = /^\/v1\/files\/([^/]+)\/content$/.exec(path);
     if (bytes && req.method === "GET") {

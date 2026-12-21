@@ -14,7 +14,7 @@
  *    hue, head, eyes, mouth, antenna, ears.
  * 3. Each feature is `word % options`. The option lists below are frozen: appending one changes every
  *    robot after it. A new look is a new style, not an edit of this one.
- * 4. Colour is by class only (`oaf-robot__ink`, `oaf-robot__cut`, the tile) and the hue number; the
+ * 4. Colour is by class only (`oaf-avatar__ink`, `oaf-avatar__cut`, the tile) and the hue number; the
  *    stylesheet maps them onto the `--oaf-avatar-<hue>-*` tokens, so a theme change needs no new drawing
  *    and nothing is written inline.
  * 5. Below 24 px (`small`) the mouth and ears are left out, the eyes grow by a quarter and the drawing
