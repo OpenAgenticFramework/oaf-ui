@@ -34,7 +34,7 @@ import { Input } from "../../ds/components/input";
 import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { CardGrid, CardGridEmpty, CardGridLoading, LinkCard, type CardFact } from "../../ds/patterns/CardGrid";
-import { EmptyState, NoMatch } from "../../ds/patterns/EmptyState";
+import { EmptyState, NoMatch, NoMatchStatus } from "../../ds/patterns/EmptyState";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
@@ -183,6 +183,8 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
             className="max-w-sm flex-1 basis-60"
           />
           <AuthorFilter value={filter} onChange={setFilter} />
+          {/* Says "Nothing matches" once the search rests on no result (feedback states, empty: no results). */}
+          <NoMatchStatus query={q} matches={items?.length ?? 1} />
         </div>
         {agents.isError && <ApiErrorBanner error={asErrorBody(agents.error)} onRetry={() => void agents.refetch()} />}
         {items && items.length === 0 ? (
@@ -192,7 +194,7 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
             </CardGridEmpty>
           ) : (
             <CardGridEmpty>
-              <NoMatch title={t("agents.list.no_match_title")} body={t("agents.list.no_match_body")} />
+              <NoMatch title={t("agents.list.no_match_title")} body={t("agents.list.no_match_body")} onClearSearch={q !== "" ? () => setSearch("") : undefined} />
             </CardGridEmpty>
           )
         ) : (
@@ -222,6 +224,7 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
             </CardGrid>
           )
         )}
+        {/* First load: the DS's card grid placeholder (its approved look, bar + label + sheen, is the DS's own). */}
         {!items && agents.isPending && <CardGridLoading label={t("shell.loading")} />}
         <PagerControls pager={pager} nextCursor={agents.data?.next_cursor} busy={agents.isFetching} />
       </div>
