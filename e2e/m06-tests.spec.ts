@@ -52,13 +52,22 @@ test("a_draft_run_streams_inline_with_steps_moves_on_the_diagram_and_saves_as_a_
   await expect(page.locator('.oaf-ad__line[data-run="live"]')).toHaveCount(1);
   await expect(page.getByTestId("edge-flow")).toHaveCount(1);
   await expect(turn.getByTestId("draft-step").first()).toBeVisible({ timeout: 15_000 });
-  // Done: the answer, the path it took stays (to its tools and its output), nothing works any more.
+  // Done: the answer, nothing works any more, and the path it took stays marked: the way in and the ways out.
+  // Each tool it calls has a pair of lines, the call and the result, and with the run over neither is the moment:
+  // both are dim, except a result that came back failed, which stays red.
   await expect(turn.getByTestId("run-answer")).toContainText("Re: Where is my order?", { timeout: 30_000 });
   await expect(turn.getByTestId("live-run")).toHaveAttribute("aria-busy", "false", { timeout: 30_000 });
   await expect(turn.getByTestId("live-run").getByText("Done", { exact: true }).first()).toBeVisible();
   await expect(page.locator('.oaf-ad__node[data-run="live"]')).toHaveCount(0);
   await expect(page.getByTestId("edge-flow")).toHaveCount(0);
-  expect(await page.locator('.oaf-ad__line[data-run="run"]').count()).toBeGreaterThanOrEqual(4);
+  expect(await page.locator('g:not([data-pair]) > .oaf-ad__line[data-run="run"]').count()).toBeGreaterThanOrEqual(3);
+  const calls = await page.locator('g[data-pair="call"]').count();
+  expect(calls).toBeGreaterThan(0);
+  await expect(page.locator('g[data-pair="result"]')).toHaveCount(calls);
+  await expect(page.locator('g[data-pair] > .oaf-ad__line[data-moment]')).toHaveCount(0);
+  await expect(page.locator('g[data-pair] > .oaf-ad__line[data-run="live"]')).toHaveCount(0);
+  await expect(page.locator('g[data-pair="result"] > .oaf-ad__line[data-run="failed"]')).toHaveCount(1);
+  await expect(page.locator('g[data-pair] > .oaf-ad__line:not([data-run]):not([data-dim="true"])')).toHaveCount(0);
   // The way to the whole trace.
   await expect(turn.getByRole("link", { name: "Open the run" })).toHaveAttribute("href", /^\/runs\//);
   // A step's details open in place (already open for whoever chose technical details).
