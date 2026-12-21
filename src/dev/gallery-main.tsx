@@ -509,6 +509,31 @@ if (params.has("agent_trace")) {
   const waiting = fake.plantWaitingRun({ agentId: bot.id, action: { tool_id: "email.send", subject: "Approve email.send" } }).runId;
   (window as unknown as { __oafTraceRuns: Record<string, string> }).__oafTraceRuns = { parent, child, limited, waiting };
 }
+// ---- a tool call and its result on the agent diagram ------------------------------------------
+// `?tool_moments` plants "Research bot" (tools web.fetch and files.read) and one run held at each moment of a
+// tool call, so a spec opens `/agents/<id>?run=<id>` and reads which edge of a tool's pair is live: a call in
+// flight, its result back, the agent's next step, two calls side by side, a call that failed, and a run over.
+// Their ids are on `window.__oafToolMoments`.
+if (params.has("tool_moments")) {
+  fake.tools.push(
+    { tool_id: "web.fetch", name: "Fetch a web page", description: "", effect: "read", source: "builtin", schema_version: 1, connection_kind: null, general: false },
+    { tool_id: "files.read", name: "Read a file", description: "", effect: "read", source: "builtin", schema_version: 1, connection_kind: null, general: false },
+  );
+  const bot = fake.publishAgent({ name: "Research bot", tools: ["web.fetch", "files.read"] });
+  const think = { type: "run.llm_call.started", payload: { provider: "prv_1", requested_model: "model-1" } };
+  const call = (tool: string) => ({ type: "run.tool_call.started", payload: { tool_id: tool, schema_version: 1, input: {}, untrusted: false } });
+  const back = (tool: string) => ({ type: "run.tool_call.completed", payload: { tool_id: tool, schema_version: 1, output: { text: "ok" }, untrusted: false } });
+  const broke = (tool: string) => ({ type: "run.tool_call.completed", payload: { tool_id: tool, schema_version: 1, error: { code: "tool.failed" }, untrusted: false } });
+  const held = (steps: { type: string; payload: Record<string, unknown> }[], status: "running" | "succeeded" = "running") => fake.plantTraceRun({ agentId: bot.id, status, steps });
+  (window as unknown as { __oafToolMoments: Record<string, string> }).__oafToolMoments = {
+    call: held([think, call("web.fetch")]),
+    result: held([think, call("web.fetch"), back("web.fetch")]),
+    next: held([think, call("web.fetch"), back("web.fetch"), think]),
+    parallel: held([think, call("web.fetch"), call("files.read"), back("web.fetch")]),
+    failed: held([think, call("files.read"), broke("files.read")]),
+    over: held([think, call("web.fetch"), back("web.fetch"), think], "succeeded"),
+  };
+}
 // ---- a failed run with long words (oaf-ui#140) --------------------------------------------------
 // `?run_overflow` plants a failed run whose id is a real one's length, whose failure code this build has no
 // words for (so its banner falls back to "Something went wrong." with the run as the reference), and whose
