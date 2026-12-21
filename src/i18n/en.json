@@ -658,6 +658,8 @@
       "already_member": "This person is already a member of the workspace.",
       "role_too_high": "You cannot give a role higher than your own.",
       "team_not_found": "Team not found.",
+      "action_not_shareable": "That permission cannot be shared.",
+      "resource_not_found": "Not found.",
       "invitation_code_invalid": "That code did not work. Check the email, password and code, or ask for a new invite."
     },
     "git": {
