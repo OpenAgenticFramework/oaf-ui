@@ -95,6 +95,46 @@ test("a workflow's agent step shows the agent's robot and its name", async ({ pa
   await expect(page.locator('.react-flow__node[data-id="start"]').getByTestId("agent-avatar")).toHaveCount(0);
 });
 
+/** The avatar in `scope` shows the uploaded picture, drawn, in place of the robot, still hidden and `size` px. */
+async function expectPicture(scope: Locator, size: number) {
+  const avatar = scope.getByTestId("agent-avatar");
+  const picture = avatar.getByTestId("agent-avatar-picture");
+  await expect(picture).toHaveAttribute("data-loaded", "true", { timeout: FIRST_PAINT_MS });
+  await expect(avatar.getByTestId("agent-avatar-robot")).toHaveCount(0);
+  await expect(avatar).toHaveAttribute("aria-hidden", "true");
+  await expect(picture).toHaveAttribute("alt", "");
+  expect(await picture.getAttribute("src")).toMatch(/^blob:/);
+  expect(await picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  const box = (await avatar.boundingBox())!;
+  expect(Math.round(box.width)).toBe(size);
+  expect(Math.round(box.height)).toBe(size);
+}
+
+test("an agent's uploaded picture shows on its card, in the runs list and on the run's page; axe passes", async ({ page }) => {
+  await gallery(page, "chat_agent&agent_picture", "/agents");
+  const card = page.locator("#main").getByRole("listitem").filter({ has: page.getByRole("link", { name: "Support bot", exact: true }) });
+  await expect(card).toBeVisible({ timeout: FIRST_PAINT_MS });
+  await expectPicture(card, 32);
+  // An agent without a picture keeps its robot.
+  const draft = page.locator("#main").getByRole("listitem").filter({ has: page.getByRole("link", { name: "Draft helper", exact: true }) });
+  await expect(draft.getByTestId("agent-avatar-robot")).toBeVisible();
+  await expect(draft.getByTestId("agent-avatar-picture")).toHaveCount(0);
+  await settled(page);
+  expect(await axe(page), "agents with a picture").toEqual([]);
+
+  await gallery(page, "chat_agent&agent_picture", "/runs");
+  const title = page.getByTestId("run-title").first();
+  await expect(title).toBeVisible({ timeout: FIRST_PAINT_MS });
+  await expectPicture(title, 20);
+  await settled(page);
+  expect(await axe(page), "runs with a picture").toEqual([]);
+  await page.getByRole("link").filter({ has: title }).click();
+  const meta = page.getByTestId("run-meta");
+  await expect(meta).toBeVisible({ timeout: FIRST_PAINT_MS });
+  await expectPicture(meta, 20);
+  await expect(page.getByTestId("run-agent-link")).toHaveAccessibleName("Support bot");
+});
+
 for (const theme of ["light", "dark"] as const) {
   test(`pages with avatars pass axe (${theme})`, async ({ page }) => {
     await gallery(page, "chat_agent", "/agents", theme);

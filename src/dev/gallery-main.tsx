@@ -19,6 +19,9 @@ import { e1Script, lineRows, lineScript, plantE1Run } from "../api/fake.workflow
 import { plantLeadRouting } from "../api/fake.workflowSamples";
 import { SAMPLE_ANSWER } from "./sampleAnswer";
 
+/** An 8 x 8 PNG of one colour: the gallery's uploaded agent picture (`?agent_picture`). */
+const AGENT_PICTURE_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR42mO4Ga+NFTEMLQkA2UZYwclwBUYAAAAASUVORK5CYII=";
+
 const params = new URLSearchParams(window.location.search);
 const signedOut = params.has("signedout");
 const fake = new FakeApi({ publisher: params.get("publisher") === "1", signedIn: !signedOut });
@@ -139,6 +142,9 @@ if (params.has("chat_agent")) {
   fake.draftAgent("Draft helper");
   fake.plantRun({ agentId: agent.id });
   fake.threadAnswer = (question, history) => `Re: ${question} (${history.length} earlier turns)`;
+  // `?agent_picture`: the agent has an uploaded picture (a real 8 x 8 PNG), so the places that show
+  // avatars can be seen with the picture in place of the robot.
+  if (params.has("agent_picture")) fake.plantAgentPicture(agent.id, { contentType: "image/png", bytes: Uint8Array.from(atob(AGENT_PICTURE_PNG), (c) => c.charCodeAt(0)) });
 }
 // `?unreadable_run` (oaf-ui#142, A8): a run of somebody else's agent, which this person's `listAgents`
 // does not answer and whose `getAgent` is refused, as a Builder sees another member's runs.
