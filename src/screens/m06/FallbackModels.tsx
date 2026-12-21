@@ -22,10 +22,14 @@ import { useId } from "react";
 import { Button } from "../../ds/components/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import feedbackWords from "../../i18n/lazy/agentFeedback.json";
 import { ModelListContent } from "../m04/ModelListContent";
 import { sortedByName } from "../m04/modelOptions";
 import { useProviderModels, useProviders } from "./catalogue";
 import { fallbackValid, MAX_FALLBACK_MODELS, type FallbackChoice, type ModelChoice } from "./draft";
+
+addCatalogue(feedbackWords);
 
 const TENANT = "use_tenant";
 const OWN = "own";
@@ -86,7 +90,7 @@ export function FallbackModels({ fallback, onChange }: { fallback: FallbackChoic
               // A new row names the first provider and no model yet; the gate holds the save until
               // one is chosen, rather than this control inventing a model nobody picked.
               onClick={() => set([...own, { provider_id: sortedByName(providers.data ?? [], (p) => p.name)[0]?.id ?? "", model_name: "" }])}
-              disabled={(providers.data ?? []).length === 0}
+              disabledReason={(providers.data ?? []).length === 0 ? t("agent_feedback.connect_provider_first") : undefined}
             >
               <Plus aria-hidden />
               {t("agents.profile.fallback_add")}

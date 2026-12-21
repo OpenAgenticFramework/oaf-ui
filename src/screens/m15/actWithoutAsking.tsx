@@ -28,6 +28,7 @@ import type { components } from "../../api/schema";
 import { Button } from "../../ds/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../../ds/components/dialog";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Banner as DsBanner } from "../../ds/patterns/Banner";
 import { useT } from "../../i18n";
 import { useMemberNames } from "../m06/catalogue";
 
@@ -112,32 +113,33 @@ function Banner({ settings }: { settings: AssistantSettings }) {
   const { set, busy, error } = useSetActWithoutAsking();
   // A role that may not list members still learns who: the id is the attribution the audit keeps.
   const who = settings.changed_by == null ? "" : (names.data?.get(settings.changed_by) ?? settings.changed_by);
+  // The DS info notice (inventory F-078): its own tone, not the Needs you one, with the shield icon.
   return (
-    <div
-      role="status"
-      data-testid="yolo-banner"
-      className="grid gap-stack-sm rounded-lg border border-status-waiting_for_person bg-status-waiting_for_person-bg p-inset-md text-sm text-status-waiting_for_person-fg"
-    >
-      <div className="flex flex-wrap items-center gap-3">
-        <ShieldAlert aria-hidden className="size-4 shrink-0" />
-        <p className="flex-1">
-          {settings.ends_at
+    <>
+      <DsBanner
+        tone="info"
+        icon={ShieldAlert}
+        data-testid="yolo-banner"
+        title={
+          settings.ends_at
             ? t("assistant.act_without_asking.banner_until", {
                 name: who,
                 ends: new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }).format(new Date(settings.ends_at)),
               })
-            : t("assistant.act_without_asking.banner", { name: who })}
-        </p>
-        {mayManage ? (
-          <Button size="sm" variant="secondary" data-testid="yolo-turn-off" disabled={busy} onClick={() => void set(false)}>
-            {t("assistant.act_without_asking.turn_off")}
-          </Button>
-        ) : (
-          <p>{t("assistant.act_without_asking.ask_admin")}</p>
-        )}
-      </div>
+            : t("assistant.act_without_asking.banner", { name: who })
+        }
+        actions={
+          mayManage ? (
+            <Button size="sm" variant="secondary" data-testid="yolo-turn-off" busy={busy} busyLabel={t("ds.busy.updating")} onClick={() => void set(false)}>
+              {t("assistant.act_without_asking.turn_off")}
+            </Button>
+          ) : undefined
+        }
+      >
+        {!mayManage && <p>{t("assistant.act_without_asking.ask_admin")}</p>}
+      </DsBanner>
       {error && <ApiErrorMessage error={error} />}
-    </div>
+    </>
   );
 }
 
@@ -185,7 +187,8 @@ export function ActWithoutAskingSetting() {
               </Button>
               <Button
                 variant="danger"
-                disabled={busy}
+                busy={busy}
+                busyLabel={t("ds.busy.updating")}
                 onClick={async () => {
                   await set(true);
                   setConfirming(false);

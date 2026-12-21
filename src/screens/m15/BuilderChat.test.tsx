@@ -103,12 +103,12 @@ test("while the run waits on the person its card is in the conversation, and the
   await user.click(within(chat).getByRole("button", { name: "Send" }));
   await waitFor(() => expect(within(chat).getByLabelText("Message the assistant")).toHaveValue(""));
   expect(within(chat).getByTestId("approval-card")).toBeVisible();
-  expect(within(chat).queryByText("The assistant is working…")).toBeNull();
+  expect(within(chat).queryByText("The assistant is working")).toBeNull();
   expect(within(chat).queryByText(/taking a while/)).toBeNull();
 
   // Nothing waits any more: the answer still owed is the assistant's again.
   for (const action of fake.pendingActions) Object.assign(action, { status: "cancelled" });
-  expect(await within(chat).findByText("The assistant is working…", {}, { timeout: 5_000 })).toBeVisible();
+  expect(await within(chat).findByText("The assistant is working", {}, { timeout: 5_000 })).toBeVisible();
   expect(within(chat).queryByTestId("approval-card")).toBeNull();
 });
 
@@ -128,7 +128,8 @@ test("on a phone the chat says what waits and goes to the card, pinned above the
     await user.click(screen.getByRole("button", { name: "Open Assistant" }));
     const chat = (await screen.findAllByRole("region", { name: "Conversation with the assistant" }))[0];
     const waiting = await within(chat).findByTestId("waiting-for-you", {}, { timeout: 5_000 });
-    expect(waiting).toHaveTextContent(/^Waiting for you:\s*Test /);
+    // The Needs you badge leads (the solid status pill), then the line.
+    expect(waiting).toHaveTextContent(/^Needs you\s*Waiting for you:\s*Test /);
     const card = within(chat).getByTestId("approval-card");
     // Pinned: out of the conversation's scroll, just above the box.
     expect(within(chat).getByRole("region", { name: "Messages" })).not.toContainElement(card);
@@ -155,7 +156,7 @@ test("the time a person takes to answer is not counted as the assistant taking a
   await new Promise((r) => setTimeout(r, 1_500));
   expect(within(chat).queryByText(/taking a while/)).toBeNull();
   for (const action of fake.pendingActions) Object.assign(action, { status: "cancelled" });
-  expect(await within(chat).findByText("The assistant is working…", {}, { timeout: 5_000 })).toBeVisible();
+  expect(await within(chat).findByText("The assistant is working", {}, { timeout: 5_000 })).toBeVisible();
   expect(within(chat).queryByText(/taking a while/)).toBeNull();
 });
 

@@ -43,7 +43,7 @@
  * sends the first message and comes here (`App.tsx` sends the old address there).
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Bot, CircleCheck, Ellipsis, Hand, Hammer, History, List, LoaderCircle, MessageSquare, Pencil, Rocket, Trash2 } from "lucide-react";
+import { ArrowLeft, Bot, CircleCheck, Ellipsis, Hand, Hammer, History, List, MessageSquare, Pencil, Rocket, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { asErrorBody } from "../../api/errors";
 import { hasUnpublishedChanges } from "../../api/liveVersion";
@@ -56,6 +56,8 @@ import type { RibbonFlag } from "../../ds/components/ribbon";
 import { PanelHeader, RightPanel, type PanelTab } from "../../ds/components/rightPanel";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
+import { Loading } from "../../ds/patterns/Loading";
+import { ThinkingDots } from "../../ds/patterns/ThinkingDots";
 import { Page, PageHeader, usePageTitle } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
@@ -89,6 +91,7 @@ import { ASSISTANT_CONVERSE, approvalRulesOf, turnsKey, type Conversation } from
 import { ActWithoutAskingBanner } from "./actWithoutAsking";
 import { BuildWithoutAskingSwitch } from "./buildWithoutAsking";
 import { useBusyState } from "./BusyPanel";
+import { AssistantWorking, AssistantWorkingMark, BuilderStateLine } from "./AssistantWorking";
 import { WaitingForYou } from "./WaitingForYou";
 
 // The builders' own words (OpenAgenticFramework#643), the agent page's (the diagram and the panel), and
@@ -133,7 +136,7 @@ export default function AgentBuilder({ conversationId, pollMs, pendingPollMs }: 
         <ApiErrorMessage error={asErrorBody(conversation.error)} />
       </Page>
     );
-  if (!conversation.data) return <p className="text-sm text-fg-muted">{t("shell.loading")}</p>;
+  if (!conversation.data) return <Loading className="p-inset-md" />;
   return <BuilderCanvas key={conversation.data.id} conversation={conversation.data} pollMs={pollMs} pendingPollMs={pendingPollMs} />;
 }
 
@@ -350,18 +353,18 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
 
   const name = built?.name ?? t("builder_canvas.new_agent");
   usePageTitle(name);
-  const needsYou: RibbonFlag[] = waiting ? [{ id: "needs-you", icon: Hand, label: t("builder_canvas.needs_you"), description: t("builder_canvas.needs_you_long"), tone: "warning" }] : [];
+  const needsYou: RibbonFlag[] = waiting ? [{ id: "needs-you", icon: Hand, label: t("builder_canvas.needs_you"), description: t("builder_canvas.needs_you_long"), tone: "needs-you" }] : [];
   const mayEdit = actions.has(AGENT_EDIT);
   const below = built && (
     <>
-      <span role="status" data-testid="save-state" className="text-sm text-fg-muted">
-        {publishing ? t("builder_canvas.publishing") : t(busy === "working" ? "agent_page.save_state_saving" : "agent_page.save_state_saved")}
-      </span>
+      <BuilderStateLine state={publishing ? "publishing" : busy === "working" ? "working" : "saved"} />
       {offerPublish && (
-        <Button className="ms-auto" data-testid="builder-publish" onClick={publish} disabled={busy === "working"} title={t("builder_canvas.publish_hint")}>
-          <Rocket aria-hidden />
-          {t("builder_canvas.publish")}
-        </Button>
+        <div className="ms-auto">
+          <Button data-testid="builder-publish" onClick={publish} disabledReason={busy === "working" ? t("builder_busy.publish_wait") : undefined} title={t("builder_canvas.publish_hint")}>
+            <Rocket aria-hidden />
+            {t("builder_canvas.publish")}
+          </Button>
+        </div>
       )}
     </>
   );
@@ -390,12 +393,10 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
           pinned={pinned || undefined}
           footer={
             publishing && built ? (
-              <p role="status" data-testid="builder-publishing" className="inline-flex items-start gap-inline-sm rounded-md border border-border bg-surface p-3 text-sm text-fg">
-                <LoaderCircle aria-hidden className="mt-0.5 size-4 shrink-0 motion-safe:animate-spin" />
-                <span>
-                  <span className="font-medium">{t("builder_canvas.publishing")}</span> {t("builder_canvas.publishing_body", { name: built.name })}
-                </span>
-              </p>
+              <AssistantWorking gerund={false} data-testid="builder-publishing" className="rounded-md border border-activity-border bg-activity-bg p-3">
+                {t("ds.busy.publishing")}
+                <ThinkingDots /> <span className="font-normal text-fg">{t("builder_canvas.publishing_body", { name: built.name })}</span>
+              </AssistantWorking>
             ) : (
               done && <NextSteps agentId={built.id} published={published && !unpublished} onPublish={offerPublish ? publish : undefined} onKeepBuilding={keepBuilding} />
             )
@@ -413,10 +414,7 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
         <>
           <p className="text-sm text-fg-muted">{t("builder_canvas.edit_body")}</p>
           {busy === "working" && (
-            <p role="status" className="inline-flex items-start gap-inline-sm text-sm text-fg">
-              <LoaderCircle aria-hidden className="mt-0.5 size-4 shrink-0 motion-safe:animate-spin" />
-              {t("builder_canvas.edit_working")}
-            </p>
+            <AssistantWorking gerund={false}>{t("builder_canvas.edit_working")}</AssistantWorking>
           )}
           {mayEdit && (
             <Button asChild variant="secondary" className="w-fit">
@@ -555,7 +553,7 @@ function EmptyStage({ working }: { working: boolean }) {
   const t = useT();
   return (
     <div data-testid="builder-empty" className="mx-auto grid max-w-md justify-items-center gap-stack-sm px-inset-md pt-stack-2xl text-center">
-      {working ? <LoaderCircle aria-hidden className="size-8 text-fg-muted motion-safe:animate-spin" /> : <Bot aria-hidden className="size-8 text-fg-muted" />}
+      {working ? <AssistantWorkingMark /> : <Bot aria-hidden className="size-8 text-fg-muted" />}
       <h2 className="text-lg font-semibold text-fg">{t("builder_canvas.diagram_empty_title")}</h2>
       <p className="text-sm text-fg-muted">{t("builder_canvas.diagram_empty")}</p>
     </div>

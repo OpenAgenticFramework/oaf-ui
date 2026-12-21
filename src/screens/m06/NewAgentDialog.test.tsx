@@ -186,3 +186,49 @@ test("a role without the assistant, templates or copy gets each disabled with it
   expect(within(dialog).getByRole("radio", { name: "Copy an agent" })).toHaveAccessibleDescription("Your role can't copy agents.");
   expect(within(dialog).getByRole("radio", { name: "Blank" })).toBeChecked();
 });
+
+test("Create with no name and no template says both in the error summary, which takes focus; one problem takes focus to its field", async () => {
+  const fake = new FakeApi();
+  const { dialog, user } = await open(fake);
+  await user.click(within(dialog).getByRole("radio", { name: "From a template" }));
+  await user.click(within(dialog).getByRole("button", { name: "Create from template" }));
+  // Two problems (validation B): one alert, the summary, with a link to each.
+  const summary = await within(dialog).findByTestId("error-summary");
+  await waitFor(() => expect(summary).toHaveFocus());
+  expect(within(summary).getByRole("link", { name: "Write a name. You will see it in the list and in every conversation." })).toBeVisible();
+  expect(within(summary).getByRole("link", { name: "Choose a template." })).toBeVisible();
+  expect(within(dialog).getAllByRole("alert")).toHaveLength(1);
+  // Each field's message is under it, with its icon.
+  expect(nameBox(dialog)).toHaveAttribute("aria-invalid", "true");
+
+  // The name given, the template is the one problem left: no summary, focus on the choice.
+  await user.type(nameBox(dialog), "Triage");
+  await user.click(within(dialog).getByRole("button", { name: "Create from template" }));
+  await waitFor(() => expect(within(dialog).queryByTestId("error-summary")).toBeNull());
+  expect(within(dialog).getByText("Choose a template.")).toBeVisible();
+  expect(fake.requestsTo("/v1/starters", "POST")).toHaveLength(0);
+});
+
+test("Create is busy while the agent is made: activity look, the gerund, focus kept", async () => {
+  const fake = new FakeApi();
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((r) => (release = r));
+  const fetch = fake.fetch;
+  Object.defineProperty(fake, "fetch", {
+    value: async (input: RequestInfo | URL, init?: RequestInit) => {
+      const method = init?.method ?? (input instanceof Request ? input.method : "GET");
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (method === "POST" && new URL(url).pathname === "/v1/agents") await held;
+      return fetch(input, init);
+    },
+  });
+  const { dialog, user } = await open(fake);
+  await user.click(within(dialog).getByRole("radio", { name: "Blank" }));
+  await user.type(nameBox(dialog), "Triage");
+  await user.click(within(dialog).getByRole("button", { name: "Create draft" }));
+  const busy = await within(dialog).findByRole("button", { name: "Creating" });
+  expect(busy).toHaveAttribute("aria-busy", "true");
+  expect(busy).toHaveAttribute("aria-disabled", "true");
+  expect(busy).toHaveClass("bg-activity-bg");
+  release();
+});

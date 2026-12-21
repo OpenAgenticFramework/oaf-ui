@@ -28,12 +28,17 @@ import { Button } from "../../ds/components/button";
 import { Field, Form } from "../../ds/components/form";
 import { Select, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { LoadingLabel } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import busyWords from "../../i18n/lazy/builderBusy.json";
 import { MODEL_DEFAULTS_KEY, modelOptionsQuery } from "../m04/modelOptions";
 import { STATUS_KEY, type ModelRef } from "./assistant";
 import { BuilderModelWarning } from "./BuilderModelWarning";
 import { ModelListContent } from "../m04/ModelListContent";
 import { RECOMMENDED_BUILDER_MODELS, isRecommendedBuilderModel, sameModel } from "./builderModel";
+
+addCatalogue(busyWords);
 
 export function AssistantModelPicker({
   current,
@@ -71,9 +76,7 @@ export function AssistantModelPicker({
   // nothing about the provider just added until that read is back (OpenAgenticFramework#704).
   if (options.models.length === 0 && isFetching)
     return (
-      <p role="status" className="text-sm text-fg-muted">
-        {t("shell.loading")}
-      </p>
+      <LoadingLabel />
     );
   if (options.models.length === 0) return <p className="text-sm text-fg-muted">{t("assistant.model_picker.none")}</p>;
 
@@ -132,7 +135,7 @@ export function AssistantModelPicker({
       </Field>
       <BuilderModelWarning model={chosen?.model_name} />
       <p className="text-sm text-fg-muted">{t("assistant.model_picker.agents_note")}</p>
-      <Button type="submit" className="w-fit" disabled={busy || !chosen}>
+      <Button type="submit" className="w-fit" busy={busy} busyLabel={t("ds.busy.saving")} disabledReason={!chosen ? t("builder_busy.choose_model_first") : undefined}>
         {t("assistant.model_picker.save")}
       </Button>
     </Form>

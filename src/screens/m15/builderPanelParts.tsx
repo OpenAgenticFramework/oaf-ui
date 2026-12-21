@@ -38,7 +38,7 @@ export function LastStep({ lines, approvalRules, onShow }: { lines: readonly Log
       onClick={onShow}
       className="flex min-h-target w-full items-center gap-2 rounded-md border border-border bg-surface px-3 py-2 text-start text-sm text-fg hover:bg-surface-muted"
     >
-      {refused ? <TriangleAlert aria-hidden className="size-4 shrink-0 text-danger" /> : <CircleCheck aria-hidden className="size-4 shrink-0 text-fg-muted" />}
+      {refused ? <TriangleAlert aria-hidden className="size-4 shrink-0 text-warning" /> : <CircleCheck aria-hidden className="size-4 shrink-0 text-fg-muted" />}
       <span className="grid min-w-0 flex-1">
         <span className="truncate">{t(refused ? "builder_canvas.last_step_refused" : "builder_canvas.last_step", { label })}</span>
         {refused && (

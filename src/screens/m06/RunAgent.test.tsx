@@ -89,7 +89,10 @@ test("while_the_start_is_out_the_dialog_says_starting_and_announces_it", async (
   const dialog = await screen.findByRole("dialog", { name: "Run Slow starter" });
   await user.click(within(dialog).getByRole("button", { name: "Start the run" }));
   // At once, before the service has answered: a busy button, the starting card, and an announcement.
-  expect(await within(dialog).findByRole("button", { name: "Starting…" })).toBeDisabled();
+  // Busy (feedback states, saving A): the gerund, aria-busy and aria-disabled, focus kept on it.
+  const busy = await within(dialog).findByRole("button", { name: "Starting" });
+  expect(busy).toHaveAttribute("aria-busy", "true");
+  expect(busy).toHaveAttribute("aria-disabled", "true");
   const starting = within(dialog).getByTestId("run-starting");
   expect(starting).toHaveTextContent("Starting…");
   await waitFor(() => expect(within(starting).getByTestId("run-announce")).toHaveTextContent("Run started"));
@@ -241,4 +244,33 @@ test("an_agent_with_no_declared_input_has_no_run_button_on_its_page_and_a_chat_m
   const live = await within(turn).findByTestId("live-run");
   await waitFor(() => expect(live).toHaveAttribute("aria-busy", "false"));
   expect(within(live).getByTestId("run-answer")).toHaveTextContent(FAKE_RUN_ANSWER);
+});
+
+test("a_form_sent_with_two_problems_shows_the_summary_and_one_problem_takes_focus_to_its_field", async () => {
+  const fake = new FakeApi();
+  const both = {
+    type: "object",
+    properties: { topic: { type: "string", title: "Topic" }, count: { type: "integer", title: "How many" } },
+    required: ["topic", "count"],
+  };
+  const agent = fake.publishAgent({ name: "Feed reader", inputSchema: both });
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  const user = userEvent.setup();
+  await user.click(await runButton("Run with the input form"));
+  const dialog = await screen.findByRole("dialog", { name: "Run Feed reader" });
+
+  // Two problems: the summary (validation B) says them once and takes focus; each links to its field.
+  await user.click(within(dialog).getByRole("button", { name: "Start the run" }));
+  const summary = await within(dialog).findByTestId("error-summary");
+  await waitFor(() => expect(summary).toHaveFocus());
+  expect(within(summary).getAllByRole("link")).toHaveLength(2);
+  // The field messages are not a second alert while the summary speaks.
+  expect(within(dialog).getAllByRole("alert")).toHaveLength(1);
+
+  // One problem left: no summary, and focus goes to that field.
+  await user.type(within(dialog).getByLabelText("Topic (required)"), "Licensing");
+  await user.click(within(dialog).getByRole("button", { name: "Start the run" }));
+  await waitFor(() => expect(within(dialog).queryByTestId("error-summary")).toBeNull());
+  await waitFor(() => expect(within(dialog).getByLabelText("How many (required)")).toHaveFocus());
+  expect(fake.requestsTo("/v1/runs", "POST")).toHaveLength(0);
 });

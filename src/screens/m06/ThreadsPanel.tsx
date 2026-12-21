@@ -15,7 +15,7 @@
  *   agent as a whole and for threads the caller owns, admins included (ruling 8).
  */
 import { useInfiniteQuery, type UseInfiniteQueryResult, type InfiniteData } from "@tanstack/react-query";
-import { KeyRound, StickyNote, User } from "lucide-react";
+import { KeyRound, MessagesSquare, StickyNote, User } from "lucide-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
@@ -24,8 +24,14 @@ import type { Thread, ThreadPage } from "../../api/runs";
 import { Button } from "../../ds/components/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { EmptyState } from "../../ds/patterns/EmptyState";
+import { Loading } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import feedbackWords from "../../i18n/lazy/agentFeedback.json";
 import type { Agent } from "./agents";
+
+addCatalogue(feedbackWords);
 
 /** A thread as the notes panel names it. */
 export interface ThreadLabel {
@@ -92,8 +98,8 @@ export function ThreadsPanel({
         <p className="text-sm text-fg-muted">{t("agents.threads.visibility")}</p>
       </div>
       {threads.isError && <ApiErrorMessage error={asErrorBody(threads.error)} />}
-      {threads.isPending && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
-      {threads.isSuccess && rows.length === 0 && <p className="text-sm text-fg-muted">{t("agents.threads.empty")}</p>}
+      {threads.isPending && <Loading thing={t("agents.threads.title").toLowerCase()} onRetry={() => void threads.refetch()} />}
+      {threads.isSuccess && rows.length === 0 && <EmptyState titleKey="agents.threads.empty" bodyKey="agent_feedback.threads_empty_body" icon={MessagesSquare} />}
       {rows.length > 0 && (
         <Table stack aria-label={t("agents.threads.title")}>
           <TableHeader>
@@ -144,7 +150,7 @@ export function ThreadsPanel({
         </Table>
       )}
       {threads.hasNextPage && (
-        <Button variant="secondary" size="sm" className="w-fit" disabled={threads.isFetchingNextPage} onClick={() => void threads.fetchNextPage()}>
+        <Button variant="secondary" size="sm" className="w-fit" busy={threads.isFetchingNextPage} busyLabel={t("ds.busy.loading")} onClick={() => void threads.fetchNextPage()}>
           {t("agents.threads.more")}
         </Button>
       )}

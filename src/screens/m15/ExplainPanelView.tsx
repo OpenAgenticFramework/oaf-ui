@@ -21,6 +21,7 @@ import { Button } from "../../ds/components/button";
 import { focusInto } from "../../ds/components/layoutShared";
 import { PanelHeader, RightPanel } from "../../ds/components/rightPanel";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Loading } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/explain.json";
@@ -69,7 +70,7 @@ function ExplainConversation({ session }: { session: ExplainSession }) {
   }, [session, client, id, question]);
 
   if (error) return <ApiErrorMessage error={error} />;
-  if (!conversation) return <p className="text-sm text-fg-muted">{t("shell.loading")}</p>;
+  if (!conversation) return <Loading />;
   return (
     <div data-testid="explain-conversation">
       <AssistantChat conversation={conversation} />

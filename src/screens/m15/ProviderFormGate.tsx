@@ -18,6 +18,7 @@
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useApi, useMyActions } from "../../api/react";
+import { LockLine } from "../../ds/patterns/LockLine";
 import { useT } from "../../i18n";
 import { PROVIDERS_KEY, ProviderForm, type SaveNotice } from "../connections/ProviderForm";
 import { AssistantModelPicker } from "./AssistantModelPicker";
@@ -32,7 +33,10 @@ export default function ProviderFormGate() {
         <h2 id="assistant-needs-provider" className="text-lg font-semibold">
           {t("assistant.needs_provider.title")}
         </h2>
-        <p className="text-sm text-fg-muted">{t("assistant.needs_provider.ask_admin")}</p>
+        {/* Blocked for this role (feedback states, blocked B): the lock, and who can do it. */}
+        <div>
+          <LockLine message={t("assistant.needs_provider.ask_admin")} />
+        </div>
       </section>
     );
   }

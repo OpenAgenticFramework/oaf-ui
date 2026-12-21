@@ -191,7 +191,8 @@ test("a run that failed with a code nobody lists offers Try again, and the box s
   window.history.pushState(null, "", `/agents/build/${conversation.id}`);
   await renderSignedIn(fake, () => <AgentBuilder conversationId={conversation.id} pollMs={10} />);
   const stopped = await screen.findByTestId("assistant-stopped");
-  expect(within(stopped).getByText("The assistant stopped before it could finish.")).toBeVisible();
+  // The conversation is closed before its run is read for the reason: wait for the reason.
+  expect(await within(stopped).findByText("The assistant stopped before it could finish.")).toBeVisible();
   expect(within(stopped).getByRole("button", { name: "Try again" })).toBeVisible();
 
   // The box is still there: what is written goes on in a new build conversation, and the page goes there.

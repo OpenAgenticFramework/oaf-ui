@@ -18,6 +18,7 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { useApi } from "../../api/react";
+import { Banner } from "../../ds/patterns/Banner";
 import { useT } from "../../i18n";
 import { PAGE, PACKAGES_KEY, readAll } from "../m05/data";
 import SkipLink from "./SkipLink";
@@ -56,7 +57,8 @@ export default function AssistantNotInstalled() {
         <h2 id="assistant-unavailable-title" className="text-lg font-semibold">
           {t("assistant.onboarding.unavailable_title")}
         </h2>
-        <p className="text-sm text-fg-muted">{t("assistant.onboarding.unavailable_body")}</p>
+        {/* Blocked until an operator installs it (feedback states, blocked): the lock and what to do. */}
+        <Banner tone="blocked">{t("assistant.onboarding.unavailable_body")}</Banner>
       </div>
       <SkipLink />
     </section>
