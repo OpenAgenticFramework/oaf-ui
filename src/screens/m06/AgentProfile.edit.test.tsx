@@ -419,8 +419,6 @@ test("actions_follow_the_role_and_delete_is_hidden_while_someone_else_edits", as
   const fake = new FakeApi();
   seed(fake);
   const published = fake.publishAgent({ name: "Triage bot" });
-  // Somebody else made it: its creator may share it, which a viewer who made it would see.
-  fake.agents.find((a) => a.id === published.id)!.created_by = "usr_nina";
   fake.me.role = "viewer";
   const first = await renderSignedIn(fake, () => <AgentProfile agentId={published.id} {...FAST} />);
   await screen.findByRole("heading", { name: "Triage bot" });

@@ -96,8 +96,6 @@ test("a viewer sees Chat and Runs only, and a node opens its read-only details",
   const fake = new FakeApi();
   fake.me.role = "viewer";
   const agent = fake.publishAgent({ name: "Triage bot" });
-  // Somebody else made it: its creator may share it, which a viewer who made it would see.
-  fake.agents.find((a) => a.id === agent.id)!.created_by = "usr_nina";
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   await screen.findByRole("heading", { level: 1, name: "Triage bot" });
   expect(tabNames()).toEqual(["Chat", "Runs"]);

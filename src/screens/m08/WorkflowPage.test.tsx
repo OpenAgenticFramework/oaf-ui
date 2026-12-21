@@ -64,8 +64,6 @@ test("whoever only uses the workflow sees Run and Runs, never asks for the lock,
   const fake = new FakeApi();
   seed(fake, "viewer");
   const wf = fake.workflows.draft("Intake", sample);
-  // Somebody else made it: its creator may share it, which a viewer who made it would see.
-  fake.workflows.rows.find((w) => w.id === wf.id)!.created_by = "usr_nina";
   await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
   await heading("Intake");
   expect(tabs()).toEqual(["Run", "Runs"]);

@@ -78,6 +78,8 @@ test("the workflow page offers Share to its creator and to an admin, not to anot
     return shown;
   };
   expect(await open("builder", null)).toBe(true);
+  // A viewer is offered no edit, and changing who may use it is one: not even on one they made.
+  expect(await open("viewer", null)).toBe(false);
   expect(await open("builder", "usr_nina")).toBe(false);
   expect(await open("admin", "usr_nina")).toBe(true);
   expect(await open("owner", "usr_nina")).toBe(true);

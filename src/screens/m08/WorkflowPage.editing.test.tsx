@@ -156,8 +156,6 @@ test("a viewer never asks for the lock and is offered no edit", async () => {
   const fake = new FakeApi();
   seed(fake, "viewer");
   const wf = fake.workflows.draft("Intake", sample);
-  // Somebody else made it: its creator may share it, which a viewer who made it would see.
-  fake.workflows.rows.find((w) => w.id === wf.id)!.created_by = "usr_nina";
   await renderSignedIn(fake, () => <WorkflowPage workflowId={wf.id} {...FAST} />);
   await heading("Intake");
   expect(screen.queryByTestId("add-step")).toBeNull();

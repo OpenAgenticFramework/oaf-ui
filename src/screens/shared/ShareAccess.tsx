@@ -47,9 +47,14 @@ export const SHARE_LEVELS: Record<ShareKind, Record<Level, readonly string[]>> =
 const SELECT = "h-9 min-w-0 rounded-md border border-border-strong bg-surface px-2 text-sm text-fg disabled:opacity-60";
 const TEAMS_PAGE = 200;
 
-/** Whether this person may change who sees it: its creator, an admin or an owner. */
+/**
+ * Whether this person may change who sees it: an admin, an owner, or its creator unless they are a
+ * viewer now. The service lets a creator share whatever their role; a viewer is offered no edit,
+ * and changing who may use a thing is one.
+ */
 export function mayShare(me: { user_id: string; role: string }, createdBy: string): boolean {
-  return me.user_id === createdBy || me.role === "admin" || me.role === "owner";
+  if (me.role === "admin" || me.role === "owner") return true;
+  return me.role !== "viewer" && me.user_id === createdBy;
 }
 
 function levelOf(kind: ShareKind, actions: readonly string[]): Level | "other" {
