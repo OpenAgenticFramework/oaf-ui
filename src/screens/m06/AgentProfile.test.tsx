@@ -700,7 +700,11 @@ test("test_agent_page_warns_before_publish_when_the_draft_has_no_model", async (
   const draft = fake.draftAgent("No model yet");
   await renderSignedIn(fake, () => <AgentPage agentId={draft.id} pollMs={POLL} />);
   await renderFully(fake);
-  expect(await screen.findByTestId("agent-no-model")).toHaveTextContent("This agent has no model, so it cannot answer.");
+  const notice = await screen.findByTestId("agent-no-model");
+  expect(notice).toHaveTextContent("This agent has no model, so it cannot answer.");
+  // A warning in its own tone (F-041): amber, not the danger red of a failure.
+  expect(notice).toHaveAttribute("data-tone", "warning");
+  expect(notice).toHaveAttribute("role", "status");
 });
 
 test("test_agent_page_no_model_warning_is_absent_once_a_model_is_chosen", async () => {

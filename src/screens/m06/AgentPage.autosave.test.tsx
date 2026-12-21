@@ -86,6 +86,8 @@ test("offline: the change is kept, the head says it will retry, and it is writte
   await waitFor(() => expect(state()).toHaveAttribute("data-state", "offline"));
   expect(state()).toHaveTextContent("Offline, will retry");
   expect(screen.getByTestId("save-offline")).toHaveTextContent("kept in this tab");
+  // The offline look (F-093): its tone and icon, not a plain bordered box.
+  expect(screen.getByTestId("save-offline")).toHaveAttribute("data-tone", "offline");
   expect(screen.getByLabelText("Instructions")).toHaveValue("Written offline.");
   // Held, and says why (aria-disabled with its reason).
   expect(screen.getByRole("button", { name: "Publish" })).toHaveAttribute("aria-disabled", "true");

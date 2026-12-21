@@ -42,6 +42,8 @@ import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessa
 import { AgentRobotAvatar } from "../../ds/avatar";
 import { Badge } from "../../ds/patterns/Badge";
 import { EditLockBanner } from "../../ds/patterns/EditLockBanner";
+import { Banner } from "../../ds/patterns/Banner";
+import { Loading } from "../../ds/patterns/Loading";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
@@ -104,6 +106,10 @@ import { MemoryTab } from "./NotesPanel";
 import { useAgentVersion } from "./agentVersion";
 import { lazyRoute } from "../../lazyRoute";
 import { DefinitionUnavailable, isUnavailable } from "../shared/DefinitionUnavailable";
+import { addCatalogue } from "../../i18n/lazy";
+import feedbackWords from "../../i18n/lazy/agentFeedback.json";
+
+addCatalogue(feedbackWords);
 
 // The Versions tab, with its roll back, loads when it is opened (`check:bundle-size`).
 const VersionsPanel = lazyRoute(() => import("./VersionsPanel"));
@@ -473,7 +479,7 @@ export default function AgentProfile({
       </Page>
     );
   }
-  if (!agent || !base || !values) return <p className="p-inset-lg text-fg-muted">{t("shell.loading")}</p>;
+  if (!agent || !base || !values) return <Loading className="p-inset-lg" thing={t("agent_feedback.profile.loading_thing")} />;
 
   /** The first change on the agent page takes the lock (section 3.4): nobody chooses Edit first. */
   const takeLock = async (): Promise<boolean> => {
@@ -557,7 +563,7 @@ export default function AgentProfile({
       id: "versions",
       labelKey: "agents.profile.versions",
       render: (p) => (
-        <Suspense fallback={<p className="text-sm text-fg-muted">{t("shell.loading")}</p>}>
+        <Suspense fallback={<Loading />}>
           <VersionsPanel agent={p.agent} memberNames={names.data} onLiveChanged={reload} />
         </Suspense>
       ),
@@ -572,20 +578,26 @@ export default function AgentProfile({
   const noModel = !published && !agent.model && (
     // OpenAgenticFramework#573: an agent with no model cannot answer, and publish refuses it. Said
     // before the person presses Publish, not only as the refusal after it.
-    <div role="status" data-testid="agent-no-model" className="flex flex-wrap items-start gap-2 rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-fg">
-      <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" />
-      <span className="min-w-0 flex-1">{t(canvas ? "agent_page.no_model" : "agents.profile.no_model_warning")}</span>
-      {canvas && canEdit && (
-        <Button size="sm" variant="secondary" onClick={openAiTools}>
-          {t("agent_page.open_ai_tools")}
-        </Button>
-      )}
-    </div>
+    // A warning in its tone (F-041, F-042): amber stripe, the icon that tilts once, the next step.
+    <Banner
+      tone="warning"
+      data-testid="agent-no-model"
+      actions={
+        canvas && canEdit ? (
+          <Button size="sm" variant="secondary" onClick={openAiTools}>
+            {t("agent_page.open_ai_tools")}
+          </Button>
+        ) : undefined
+      }
+    >
+      <p>{t(canvas ? "agent_page.no_model" : "agents.profile.no_model_warning")}</p>
+    </Banner>
   );
   const discardedNotice = discarded && (
-    <p role="alert" className="rounded-lg border border-border-strong bg-surface p-inset-md text-sm text-fg">
-      {t("agents.profile.changes_discarded")}
-    </p>
+    // Work was lost: a warning that speaks at once (F-042).
+    <Banner tone="warning" urgent data-testid="agent-changes-discarded">
+      <p>{t("agents.profile.changes_discarded")}</p>
+    </Banner>
   );
   const lockNotices = (
     <>
@@ -593,15 +605,17 @@ export default function AgentProfile({
         <div className="grid gap-2" data-testid="agent-lock">
           {lock.state.free ? (
             // Information only: Edit is in the action row (#597).
-            <p role="status" className="rounded-lg border border-border bg-surface p-inset-md text-sm">
-              {t(
-                published
-                  ? "agents.profile.viewing_published"
-                  : lock.state.viewing
-                    ? "agents.profile.viewing"
-                    : "agents.profile.lock_free",
-              )}
-            </p>
+            <Banner tone="info">
+              <p>
+                {t(
+                  published
+                    ? "agents.profile.viewing_published"
+                    : lock.state.viewing
+                      ? "agents.profile.viewing"
+                      : "agents.profile.lock_free",
+                )}
+              </p>
+            </Banner>
           ) : (
             <EditLockBanner
               holder={holderName ?? t("agents.profile.another_member")}
@@ -619,7 +633,12 @@ export default function AgentProfile({
             {t("agents.profile.you_are_editing")}
           </p>
           {/* Done gives the draft back; with unsaved changes, save first so nothing is dropped. */}
-          <Button size="sm" variant="secondary" onClick={() => lock.release()} disabled={busy || dirty}>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => lock.release()}
+            disabledReason={busy ? t("ds.disabled.busy") : dirty ? t("agent_feedback.profile.save_first") : undefined}
+          >
             <Check aria-hidden />
             {t("agents.profile.done_editing")}
           </Button>
@@ -634,7 +653,13 @@ export default function AgentProfile({
     </Button>
   );
   const saveButton = (
-    <Button onClick={() => void save()} disabled={busy || !dirty || !valid}>
+    // Busy while it saves (F-027), and says why it waits otherwise (feedback states, 7a).
+    <Button
+      onClick={() => void save()}
+      busy={busy}
+      busyLabel={t("ds.busy.saving")}
+      disabledReason={!dirty ? t("ds.disabled.nothing_changed") : !valid ? t("ds.disabled.fix_errors") : undefined}
+    >
       <Save aria-hidden />
       {t("agents.profile.save")}
     </Button>
@@ -701,7 +726,7 @@ export default function AgentProfile({
       t,
     );
     const flags: RibbonFlag[] = [];
-    if (needsYou) flags.push({ id: "needs-you", icon: Hand, label: t("agent_page.flag_needs_you"), description: t("agent_page.flag_needs_you_long"), tone: "warning" });
+    if (needsYou) flags.push({ id: "needs-you", icon: Hand, label: t("agent_page.flag_needs_you"), description: t("agent_page.flag_needs_you_long"), tone: "needs-you" });
     if (!published || unpublished || dirty)
       flags.push({ id: "draft", icon: PencilLine, label: t("agent_page.flag_unpublished"), description: t(published ? "agent_page.flag_unpublished_long" : "agent_page.flag_draft_long"), tone: "warning" });
     if (!published && !agent.model) flags.push({ id: "problem", icon: TriangleAlert, label: t("agent_page.flag_problem"), description: t("agent_page.flag_problem_long"), tone: "danger" });
@@ -826,10 +851,10 @@ export default function AgentProfile({
             )}
             {conflict && <ConflictNotice theirs={conflict.agent} mine={mine} onKeepMine={keepMine} onUseTheirs={useTheirs} />}
             {state.kind === "offline" && (
-              <div role="status" data-testid="save-offline" className="grid gap-1 rounded-md border border-warning bg-surface px-3 py-2 text-sm text-fg">
-                <p className="font-medium">{t("agent_page.offline_title")}</p>
+              // Offline (F-093): the offline look, its icon and title, and what happens to the changes.
+              <Banner tone="offline" data-testid="save-offline" title={t("agent_page.offline_title")}>
                 <p className="text-fg-muted">{t("agent_page.offline_body")}</p>
-              </div>
+              </Banner>
             )}
             {(state.kind === "error" || state.kind === "needs_confirmation") && (
               <div className="grid gap-2" data-testid="save-error">
@@ -856,7 +881,7 @@ export default function AgentProfile({
         runTrace={runTrace}
         runs={<RunsView agent={agent} />}
         versions={
-          <Suspense fallback={<p className="text-sm text-fg-muted">{t("shell.loading")}</p>}>
+          <Suspense fallback={<Loading />}>
             <VersionsView agent={agent} memberNames={names.data} onLiveChanged={reload} />
           </Suspense>
         }

@@ -15,6 +15,10 @@
         "still_checking": "Still checking how this turn ended",
         "timed_out": "This turn reached its time limit, so nothing was added to the conversation. Try again to send the same message.",
         "loading_thing": "the conversation"
+      },
+      "profile": {
+        "loading_thing": "the agent",
+        "save_first": "Save your changes first."
       }
     }
   },
@@ -34,6 +38,10 @@
         "still_checking": "Seguimos comprobando cómo terminó este turno",
         "timed_out": "Este turno llegó a su tiempo límite, así que no se agregó nada a la conversación. Vuelve a intentarlo para enviar el mismo mensaje.",
         "loading_thing": "la conversación"
+      },
+      "profile": {
+        "loading_thing": "el agente",
+        "save_first": "Primero guarda tus cambios."
       }
     }
   }
