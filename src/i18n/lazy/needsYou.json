@@ -35,7 +35,8 @@
         "own_body": "Somebody else in this workspace has to. They see it in their Needs you; you can send them this page.",
         "copy_link": "Copy link",
         "link_copied": "Link copied",
-        "loading_thing": "requests"
+        "loading_thing": "requests",
+        "loading_request": "the request"
       }
     }
   },
@@ -75,7 +76,8 @@
         "own_body": "Tiene que hacerlo otra persona de este espacio de trabajo. La ve en su Te necesita; puedes enviarle esta página.",
         "copy_link": "Copiar enlace",
         "link_copied": "Enlace copiado",
-        "loading_thing": "solicitudes"
+        "loading_thing": "solicitudes",
+        "loading_request": "la solicitud"
       }
     }
   }

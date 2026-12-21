@@ -24,7 +24,7 @@
  *   (`useMemberNames`, one cached `listMembers`); an id stays only when the name cannot be read.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Hand, X } from "lucide-react";
+import { Check, CircleCheck, CircleMinus, Hand, X } from "lucide-react";
 import { Suspense, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, isApiErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -36,6 +36,8 @@ import { Textarea } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { AnswerError } from "../shared/AnswerError";
 import { Disclosure } from "../../ds/patterns/Disclosure";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
+import { LoadingLabel } from "../../ds/patterns/Loading";
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { useT, type Translate } from "../../i18n";
 import { lazyRoute } from "../../lazyRoute";
@@ -177,12 +179,29 @@ export function PendingActionInline({ action, onAnswered }: { action: PendingAct
     <div className="grid gap-2" role="group" aria-label={t("runs.pending.answered")}>
       {selfNote}
       {!own && <CommentDisclosure bare value={comment} onChange={setComment} disabled={busy !== null} />}
+      {/* The pressed answer is busy ("Sending" with its dots, focus stays on it); the other says why it
+          waits when pressed (F-028). One answer is sent either way (`useAnswer`). */}
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" onClick={() => void decide("approve", comment)} disabled={own || busy !== null} aria-busy={busy === "approve" || undefined}>
+        <Button
+          size="sm"
+          onClick={() => void decide("approve", comment)}
+          disabled={own}
+          busy={busy === "approve"}
+          busyLabel={t("ds.busy.sending")}
+          disabledReason={busy === "reject" ? t("ds.disabled.busy") : undefined}
+        >
           <Check aria-hidden />
           {t("runs.pending.approve")}
         </Button>
-        <Button size="sm" variant="secondary" onClick={() => void decide("reject", comment)} disabled={own || busy !== null} aria-busy={busy === "reject" || undefined}>
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => void decide("reject", comment)}
+          disabled={own}
+          busy={busy === "reject"}
+          busyLabel={t("ds.busy.sending")}
+          disabledReason={busy === "approve" ? t("ds.disabled.busy") : undefined}
+        >
           <X aria-hidden />
           {t("runs.pending.reject")}
         </Button>
@@ -196,7 +215,8 @@ export function PendingActionInline({ action, onAnswered }: { action: PendingAct
       data-testid="pending-inline"
       data-action={action.id}
       data-pending-status={action.status}
-      className={open ? "grid gap-2 rounded-md border-2 border-status-waiting_for_person bg-surface p-3" : "grid gap-2 rounded-md border border-border bg-surface p-3"}
+      // Open, it is in the Needs you look: the needs-you edge, and the solid pill with its slow ring.
+      className={open ? "grid gap-2 rounded-md border-2 border-needs-you bg-surface p-3" : "grid gap-2 rounded-md border border-border bg-surface p-3"}
     >
       <div className="flex flex-wrap items-center gap-2">
         {open && <StatusBadge state="waiting_for_person" icon={Hand} label={t("runs.pending.status.open")} />}
@@ -240,11 +260,17 @@ function InlineDeadline({ action }: { action: PendingAction }) {
   );
 }
 
-/** What was said once answered here: "Approved. The run it was holding goes on." */
+/**
+ * What was said once answered here: "Approved. The run it was holding goes on." An approval or a sent
+ * form is a success the person just made: its check draws in, in the success tone (d-outcome success
+ * B). A rejection is neutral: nothing went wrong, and nothing goes on.
+ */
 export function AnsweredHere({ done }: { done: Done }) {
   const t = useT();
+  const went = done !== "rejected";
   return (
-    <p role="status" className="text-sm text-fg">
+    <p role="status" data-tone={went ? "success" : undefined} className="fb-enter flex items-start gap-inline-xs text-sm text-fg">
+      {went ? <DrawIcon icon={CircleCheck} className="mt-0.5 size-icon-sm shrink-0 text-success" /> : <CircleMinus aria-hidden className="mt-0.5 size-icon-sm shrink-0 text-fg-muted" />}
       {t(done === "submitted" ? "runs.form.done" : done === "approved" ? "runs.pending.done_approved" : "runs.pending.done_rejected")}
     </p>
   );
@@ -292,7 +318,7 @@ export function PendingActionById({ actionId, onAnswered }: { actionId: string; 
     );
   }
   if (action.isError) return <ApiErrorMessage error={asErrorBody(action.error)} />;
-  if (!action.data) return <p className="text-sm text-fg-muted">{t("shell.loading")}</p>;
+  if (!action.data) return <LoadingLabel />;
   return <PendingActionInline action={action.data} onAnswered={onAnswered} />;
 }
 
