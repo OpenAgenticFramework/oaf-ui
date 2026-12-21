@@ -180,7 +180,9 @@ function InFlightTurn({
                 <RunCardState queued={status === "queued" ? ICON_OF.queued : undefined} gerund={lost || (status !== "queued" && status !== "starting")}>{lost ? t("agent_feedback.chat.still_checking") : status === "queued" || status === "starting" ? t(`runs.status.${status}`) : t("agent_feedback.chat.working")}</RunCardState>
               )}
             </span>
-            {run && !lost && <RunActivity run={run} events={events} />}
+            {/* Why it waits (a free slot, the agent getting ready, a step). While it works the gerund above says it, and
+                the steps below name the tool in use: the supporting line would only repeat "Working on it". */}
+            {run && !lost && status !== "running" && <RunActivity run={run} events={events} />}
             <Link href={`/runs/${encodeURIComponent(runId)}`} className="ml-auto inline-flex items-center gap-1 text-sm font-medium text-accent underline-offset-4 hover:underline">
               {t("agents.chat.open_run")}
               <ExternalLink aria-hidden className="size-3.5" />
