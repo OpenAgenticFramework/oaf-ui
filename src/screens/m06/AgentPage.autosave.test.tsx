@@ -34,7 +34,8 @@ test("typing waits for the pause, says Saving…, then All changes saved, and ke
   const user = userEvent.setup();
   await fillIn(user, screen.getByLabelText("Instructions"), "First.");
   expect(state()).toHaveAttribute("data-state", "pending");
-  expect(state()).toHaveTextContent("Saving…");
+  // Saving is a gerund with moving dots (feedback states, saving A).
+  expect(state()).toHaveTextContent(/^Saving/);
   await allSaved();
   expect(savedChange(fake, draft.id)).toEqual({ prompt: "First." });
   // Each change is written; the field keeps what was typed.
