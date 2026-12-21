@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Bot } from "lucide-react";
+import type { ReactNode } from "react";
+import { I18nextProvider } from "react-i18next";
+import { describe, expect, test, vi } from "vitest";
+import { createI18n } from "../../i18n";
+import { EmptyState, NO_MATCH_DEBOUNCE_MS, NoMatch, NoMatchStatus } from "./EmptyState";
+
+const wrap = (node: ReactNode, lang: "en" | "es" = "en") => render(<I18nextProvider i18n={createI18n(lang)}>{node}</I18nextProvider>);
+
+describe("empty and no-match marks", () => {
+  test("EmptyState: an inbox on the teal tile by default, its strokes set to draw over the illustrate duration", () => {
+    wrap(<EmptyState titleKey="pages.agents.title" bodyKey="pages.agents.body" />);
+    const tile = document.querySelector("[data-feedback-tile]");
+    expect(tile).toHaveClass("oaf-feedback-tile");
+    expect(tile).toHaveAttribute("aria-hidden", "true");
+    const svg = tile?.querySelector("svg");
+    expect(svg).toHaveClass("lucide-inbox", "fb-draw", "fb-draw-illustrate");
+    for (const shape of svg?.querySelectorAll("path, polyline") ?? []) expect(shape).toHaveAttribute("pathLength", "1");
+  });
+
+  test("EmptyState: the caller's icon goes on the same tile", () => {
+    wrap(<EmptyState titleKey="pages.agents.title" bodyKey="pages.agents.body" icon={Bot} />);
+    expect(document.querySelector("[data-feedback-tile] svg")).toHaveClass("lucide-bot");
+  });
+
+  test("NoMatch: a crossed-out search on the tile, and Clear search when offered", async () => {
+    const clear = vi.fn();
+    wrap(<NoMatch title="No agent matches" body="Try another word." onClearSearch={clear} />);
+    expect(document.querySelector("[data-feedback-tile] svg")).toHaveClass("lucide-search-x");
+    await userEvent.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(clear).toHaveBeenCalledOnce();
+  });
+
+  test("NoMatch: no Clear search unless offered", () => {
+    wrap(<NoMatch title="No agent matches" body="Try another word." />);
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+});
+
+describe("NoMatchStatus", () => {
+  test("mounted empty; says the sentence only after the search rests, and empties again when something matches", () => {
+    vi.useFakeTimers();
+    try {
+      const view = wrap(<NoMatchStatus query="" matches={3} />);
+      const status = screen.getByRole("status");
+      expect(status).toBeEmptyDOMElement();
+      view.rerender(
+        <I18nextProvider i18n={createI18n("en")}>
+          <NoMatchStatus query="zzqx" matches={0} />
+        </I18nextProvider>,
+      );
+      act(() => vi.advanceTimersByTime(NO_MATCH_DEBOUNCE_MS - 1));
+      expect(status).toBeEmptyDOMElement();
+      act(() => vi.advanceTimersByTime(1));
+      expect(status).toHaveTextContent('Nothing matches "zzqx".');
+      view.rerender(
+        <I18nextProvider i18n={createI18n("en")}>
+          <NoMatchStatus query="z" matches={2} />
+        </I18nextProvider>,
+      );
+      act(() => vi.advanceTimersByTime(0));
+      expect(status).toBeEmptyDOMElement();
+      expect(screen.getAllByRole("status")).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("the list's own sentence wins, in Spanish too", () => {
+    vi.useFakeTimers();
+    try {
+      wrap(<NoMatchStatus query="zzqx" matches={0} sentence='Ningún agente coincide con "zzqx".' />, "es");
+      act(() => vi.advanceTimersByTime(NO_MATCH_DEBOUNCE_MS));
+      expect(screen.getByRole("status")).toHaveTextContent('Ningún agente coincide con "zzqx".');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

@@ -593,7 +593,10 @@
     "done": "Done",
     "failed": "Failed",
     "skipped": "Skipped",
-    "waiting_for_person": "Waiting for a person"
+    "waiting_for_person": "Waiting for a person",
+    "starting": "Starting",
+    "queued": "Queued",
+    "timed_out": "Timed out"
   },
   "ui": {
     "api_origin_cleartext": "This installation's API address uses http:// on a public address, so the page will not send your session over it. The operator must set an https:// address.",
@@ -1009,6 +1012,71 @@
       "current": "Now",
       "pending": "Not yet",
       "failed": "Failed"
+    },
+    "loading": {
+      "label": "Loading {thing}",
+      "generic": "Loading",
+      "slow": "This is taking longer than usual."
+    },
+    "progress": {
+      "step": "Step {current} of {total}",
+      "step_percent": "Step {current} of {total} · {percent} %",
+      "percent": "{percent} %",
+      "done": "Finished"
+    },
+    "busy": {
+      "saving": "Saving",
+      "publishing": "Publishing",
+      "sending": "Sending",
+      "deleting": "Deleting",
+      "starting": "Starting",
+      "creating": "Creating",
+      "connecting": "Connecting",
+      "testing": "Testing",
+      "importing": "Importing",
+      "exporting": "Exporting",
+      "updating": "Updating",
+      "loading": "Loading",
+      "checking": "Checking",
+      "working": "Working"
+    },
+    "needs_you": "Needs you",
+    "read_only": "Read only",
+    "saved": {
+      "done": "Saved",
+      "all": "All changes saved"
+    },
+    "not_found": {
+      "title": "We can't find this page",
+      "body": "The address {path} does not lead anywhere. It may be cut short or out of date.",
+      "go_home": "Go to Home",
+      "back": "Back"
+    },
+    "offline": {
+      "title": "You're offline",
+      "body": "Changes you make are kept in this tab and sent when the connection is back.",
+      "action_body": "What you entered is still here. Try again when the connection is back.",
+      "reconnecting": "Reconnecting",
+      "try_now": "Try now",
+      "back_online": "Back online",
+      "live_paused": "Live updates paused. Checking for news every 5 s."
+    },
+    "no_match": {
+      "sentence": "Nothing matches \"{query}\".",
+      "clear_search": "Clear search"
+    },
+    "error_summary": {
+      "title_one": "1 field needs a fix",
+      "title_other": "{count} fields need a fix"
+    },
+    "disabled": {
+      "busy": "Wait until the current action finishes.",
+      "offline": "You're offline. Try again when the connection is back.",
+      "no_permission": "You don't have permission to do this. Ask an admin of this workspace.",
+      "read_only": "You can only read this.",
+      "locked": "{holder} is editing. Take over editing to change it.",
+      "fix_errors": "Fix the fields with a problem first.",
+      "nothing_changed": "Nothing has changed yet."
     }
   },
   "setup": {

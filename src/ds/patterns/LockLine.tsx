@@ -22,12 +22,14 @@ export type LockLineProps = Omit<ComponentProps<"p">, "children"> & {
  * row holds; the button takes `ms-auto`, the place of the one primary in that row. The line is a
  * polite `status` (it appears when somebody takes the lock), and any other prop (`data-testid`) goes to
  * it, so the line's text is exactly the message. No words inside: both come from the caller.
+ *
+ * The lock is in the blocked tone (amber) and settles once as the line arrives (feedback states, blocked B).
  */
 export function LockLine({ message, takeOver, className, ...rest }: LockLineProps) {
   return (
     <>
       <p role="status" {...rest} className={cn("inline-flex min-w-0 items-center gap-inline-xs text-ui text-fg-muted", className)}>
-        <Lock aria-hidden className="size-icon-sm shrink-0" />
+        <Lock aria-hidden data-lock className="fb-settle size-icon-sm shrink-0 text-blocked" />
         {message}
       </p>
       {takeOver && (

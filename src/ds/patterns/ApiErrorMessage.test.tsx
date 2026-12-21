@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 AInvirion - Xpertians
+
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
+import { I18nextProvider } from "react-i18next";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { uiError } from "../../api/errors";
+import { createI18n } from "../../i18n";
+import { ApiErrorBanner, ApiErrorMessage } from "./ApiErrorMessage";
+import { ReadError } from "./ErrorBoundary";
+import { SecretOnce } from "./SecretOnce";
+
+const wrap = (node: ReactNode, lang: "en" | "es" = "en") => render(<I18nextProvider i18n={createI18n(lang)}>{node}</I18nextProvider>);
+
+const refusal = { error: { code: "agent.not_found", message: "x", message_key: "ui.unknown_error_title", details: {}, request_id: "req_1" } };
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("ApiErrorMessage feedback", () => {
+  test("a refusal arrives once and its icon pops, still an alert in the danger tone", () => {
+    wrap(<ApiErrorMessage error={refusal} />);
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveClass("fb-enter");
+    expect(alert).toHaveAttribute("data-tone", "danger");
+    expect(alert.querySelector("svg")).toHaveClass("fb-pop");
+  });
+
+  test("a network failure is the offline variant: amber, WifiOff, and what happens to the person's work", () => {
+    wrap(<ApiErrorMessage error={uiError("ui.network_unreachable")} />);
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveAttribute("data-tone", "offline");
+    expect(alert.querySelector("svg")).toHaveClass("lucide-wifi-off", "text-offline");
+    expect(alert).toHaveTextContent("The service cannot be reached.");
+    expect(alert).toHaveTextContent("What you entered is still here.");
+  });
+
+  test("when the browser knows it is offline, it says so plainly", () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    wrap(<ApiErrorMessage error={uiError("ui.network_unreachable")} />, "es");
+    expect(screen.getByRole("alert")).toHaveTextContent("Estás sin conexión");
+  });
+
+  test("ReadError keeps its alert and Try again", () => {
+    wrap(<ReadError error={refusal} onRetry={() => {}} />);
+    expect(screen.getByRole("alert")).toHaveClass("fb-enter");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
+  });
+});
+
+describe("ApiErrorBanner feedback", () => {
+  test("a page that cannot reach the service: the offline tone and WifiOff, with the usual next step (the service may be down)", () => {
+    wrap(<ApiErrorBanner error={uiError("ui.network_unreachable")} />);
+    const banner = screen.getByRole("alert");
+    expect(banner).toHaveAttribute("data-tone", "offline");
+    expect(banner.querySelector("svg")).toHaveClass("lucide-wifi-off");
+    expect(banner).toHaveTextContent("If it keeps failing, tell whoever runs OAF");
+  });
+
+  test("Copied draws its check", async () => {
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: vi.fn().mockResolvedValue(undefined) }, configurable: true });
+    wrap(<ApiErrorBanner error={refusal} />);
+    await userEvent.click(screen.getByRole("button", { name: "Copy report" }));
+    const copied = await screen.findByRole("button", { name: "Copied" });
+    const check = copied.querySelector("[data-copied]");
+    expect(check).toHaveClass("fb-draw", "text-success");
+    expect(check?.querySelector("path")).toHaveAttribute("pathLength", "1");
+  });
+});
+
+describe("SecretOnce", () => {
+  test("in the info tone, not Needs you's", () => {
+    wrap(<SecretOnce secret="whsec_1" onClose={() => {}} />);
+    const box = screen.getByRole("alert");
+    expect(box).toHaveAttribute("data-tone", "info");
+    expect(box.className).toContain("bg-info-bg");
+    expect(box.className).not.toContain("waiting_for_person");
+  });
+});
