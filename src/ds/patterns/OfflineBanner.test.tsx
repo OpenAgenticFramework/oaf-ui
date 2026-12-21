@@ -9,6 +9,7 @@ import { I18nextProvider } from "react-i18next";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { isOnline, reportReadFailure, reportReadSuccess, resetNetworkStatus } from "../../api/networkStatus";
 import { createI18n } from "../../i18n";
+import { ToastProvider } from "../components/toast";
 import { OfflineBanner } from "./OfflineBanner";
 import { useNetworkStatus } from "./useNetworkStatus";
 
@@ -65,10 +66,16 @@ describe("useNetworkStatus", () => {
 });
 
 describe("OfflineBanner", () => {
-  test("draws nothing while online, with its polite status mounted empty", () => {
+  test("draws nothing while online, its polite live region mounted empty and no status of its own", () => {
     wrap(<OfflineBanner />);
-    expect(screen.getByTestId("offline-banner")).toHaveAttribute("data-phase", "hidden");
-    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    const wrapper = screen.getByTestId("offline-banner");
+    expect(wrapper).toHaveAttribute("data-phase", "hidden");
+    // Mounted always, it takes no room and never answers a page's own getByRole("status").
+    expect(wrapper).toHaveClass("contents");
+    expect(screen.queryByRole("status")).toBeNull();
+    const live = screen.getByTestId("offline-live");
+    expect(live).toHaveAttribute("aria-live", "polite");
+    expect(live).toBeEmptyDOMElement();
     expect(screen.queryByText("You're offline")).toBeNull();
   });
 
@@ -78,12 +85,12 @@ describe("OfflineBanner", () => {
     const banner = document.querySelector('[data-tone="offline"]');
     expect(banner).toHaveTextContent("You're offline");
     expect(banner).toHaveTextContent("Changes you make are kept in this tab and sent when the connection is back.");
-    expect(banner).toHaveAttribute("aria-live", "off");
+    // A standing note, not a live region: the live region says it, once.
+    expect(banner).toHaveAttribute("role", "note");
     expect(banner?.querySelector("[data-reconnecting]")).toHaveClass("fb-spin-slow");
     expect(screen.getByRole("button", { name: "Try now" })).toBeVisible();
-    const live = screen.getAllByRole("status").filter((s) => s.getAttribute("aria-live") !== "off");
-    expect(live).toHaveLength(1);
-    expect(live[0]).toHaveTextContent("You're offline.");
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByTestId("offline-live")).toHaveTextContent("You're offline.");
   });
 
   test("Try now reads the page's data again, busy meanwhile", async () => {
@@ -99,7 +106,25 @@ describe("OfflineBanner", () => {
     expect(screen.getByRole("button", { name: "Try now" })).not.toHaveAttribute("aria-busy");
   });
 
-  test("back online: the offline banner leaves, Back online in the success tone is said, then leaves by itself", () => {
+  test("back online: a success toast with its check says it, the offline banner leaves", async () => {
+    wrap(
+      <ToastProvider>
+        <OfflineBanner backOnline="toast" />
+      </ToastProvider>,
+    );
+    setBrowserOnline(false);
+    setBrowserOnline(true);
+    const toast = await screen.findByText("Back online", { selector: "li *" });
+    const root = toast.closest("li")!;
+    expect(root).toHaveAttribute("data-tone", "success");
+    expect(root.querySelector('[data-testid="toast-icon-tile"] [data-cue="draw"]')).not.toBeNull();
+    // Said by the toast, not again by the banner's live region; no banner for it.
+    expect(screen.getByTestId("offline-live")).toBeEmptyDOMElement();
+    expect(document.querySelector('.oaf-notice[data-tone="online"]')).toBeNull();
+    expect(screen.getByTestId("offline-banner")).toHaveAttribute("data-phase", "hidden");
+  });
+
+  test("back online without a toast provider: Back online in the success tone is said, then leaves by itself", () => {
     vi.useFakeTimers();
     wrap(<OfflineBanner />);
     setBrowserOnline(false);
@@ -107,7 +132,7 @@ describe("OfflineBanner", () => {
     expect(screen.getByTestId("offline-banner")).toHaveAttribute("data-phase", "back");
     const back = document.querySelector('[data-tone="online"]');
     expect(back).toHaveTextContent("Back online");
-    expect(screen.getAllByRole("status").find((s) => s.getAttribute("aria-live") !== "off")).toHaveTextContent("Back online");
+    expect(screen.getByTestId("offline-live")).toHaveTextContent("Back online");
     act(() => vi.advanceTimersByTime(5000));
     act(() => vi.advanceTimersByTime(200));
     expect(document.querySelector('[data-tone="online"]')).toBeNull();

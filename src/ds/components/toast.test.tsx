@@ -130,3 +130,77 @@ test("with two such toasts the newest takes the key", async () => {
   fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
   expect(first).toHaveBeenCalledTimes(1);
 });
+
+/** Feedback states: the tones, the stripe and icon tile, how long each stays, three at most. */
+function Shower({ items }: { items: { title: string; tone?: "neutral" | "info" | "success" | "warning" | "danger" | "activity" }[] }) {
+  const toast = useToast();
+  return (
+    <button type="button" onClick={() => items.forEach((item) => toast(item))}>
+      Show
+    </button>
+  );
+}
+
+test("each tone draws its stripe and its icon in a tile, with the tone's one gesture; a plain toast has no tile", async () => {
+  render(
+    <ToastProvider>
+      <Shower items={[{ title: "Saved it", tone: "success" }, { title: "Look out", tone: "warning" }, { title: "Plain" }]} />
+    </ToastProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Show" }));
+  const root = (title: string) => screen.getByText(title).closest("li")!;
+  await screen.findByText("Plain");
+  expect(root("Saved it")).toHaveAttribute("data-tone", "success");
+  expect(root("Saved it")).toHaveClass("oaf-toast");
+  expect(root("Saved it").querySelector('[data-testid="toast-icon-tile"] [data-cue="draw"]')).not.toBeNull();
+  expect(root("Look out").querySelector('[data-testid="toast-icon-tile"] [data-cue="tilt"]')).not.toBeNull();
+  expect(root("Plain")).toHaveAttribute("data-tone", "neutral");
+  expect(root("Plain").querySelector('[data-testid="toast-icon-tile"]')).toBeNull();
+});
+
+test("an activity toast's spinner has a still dashed twin for reduced motion", async () => {
+  render(
+    <ToastProvider>
+      <Shower items={[{ title: "Importing", tone: "activity" }]} />
+    </ToastProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Show" }));
+  const tile = (await screen.findByText("Importing")).closest("li")!.querySelector('[data-testid="toast-icon-tile"]')!;
+  expect(tile.querySelector(".fb-spin")).not.toBeNull();
+  expect(tile.querySelector("[data-static-twin]")).not.toBeNull();
+});
+
+test("a notice leaves after the default stay; a danger toast stays until it is closed", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    render(
+      <ToastProvider>
+        <Shower items={[{ title: "Published", tone: "success" }, { title: "Could not undo", tone: "danger" }]} />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Show" }));
+    await screen.findByText("Could not undo");
+    await act(async () => {
+      vi.advanceTimersByTime(5200);
+    });
+    await waitFor(() => expect(screen.queryByText("Published")).toBeNull());
+    await act(async () => {
+      vi.advanceTimersByTime(20_000);
+    });
+    expect(screen.getByText("Could not undo")).toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("three show at once, the newest last", async () => {
+  render(
+    <ToastProvider>
+      <Shower items={["one", "two", "three", "four"].map((title) => ({ title }))} />
+    </ToastProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Show" }));
+  await screen.findByText("four");
+  expect(screen.queryByText("one")).toBeNull();
+  expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["two", "three", "four"]);
+});
