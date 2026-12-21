@@ -40,7 +40,6 @@ import { Badge } from "../../ds/patterns/Badge";
 import { useT } from "../../i18n";
 
 import {
-  AGENT_TEST,
   messageOf,
   RESULTS_POLL_MS,
   resultsKey,
@@ -51,7 +50,8 @@ import {
   type AgentTestResult,
 } from "./agentTests";
 import { AssertionEditor, assertionProblems, assertionsOf, blankDraft, draftOf, type AssertionDraft } from "./AssertionEditor";
-import { AGENT_EDIT, type ProfileTabProps } from "./profile";
+import { type ProfileTabProps } from "./profile";
+import { agentAllowed } from "./allowedActions";
 import { addCatalogue } from "../../i18n/lazy";
 import agentTestsWords from "../../i18n/lazy/agentTests.json";
 import feedbackWords from "../../i18n/lazy/agentFeedback.json";
@@ -64,9 +64,10 @@ export function TestsPanel({ agent, editable, ensureLock, testInChat, pollMs = R
   const id = useId();
   const client = useApi();
   const queryClient = useQueryClient();
-  const actions = useMyActions();
-  const canRun = actions.has(AGENT_TEST);
-  const canWrite = editable && actions.has(AGENT_EDIT) && agent.state === "draft";
+  // `getAgent`'s answer for this agent (oaf-api#160), the role's otherwise.
+  const allowed = agentAllowed(agent, useMyActions());
+  const canRun = allowed.test;
+  const canWrite = editable && allowed.edit && agent.state === "draft";
   const tests = useAgentTests(agent.id);
   const { results, latest, stale } = useLatestResults(agent.id, agent.revision, pollMs);
   const [editing, setEditing] = useState<AgentTest | "new" | null>(null);

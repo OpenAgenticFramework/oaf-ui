@@ -87,14 +87,8 @@ import { ChatPanel, type ChatRequest, type FormRun } from "./ChatPanel";
 import { createRunTraceStore } from "./runTrace";
 import { useNeedsYou } from "./needsYou";
 import { fieldsOf } from "../../ds/patterns/schemaFormModel";
-import { AGENT_TEST } from "./agentTests";
+import { agentAllowed } from "./allowedActions";
 import {
-  AGENT_COPY,
-  AGENT_DELETE,
-  AGENT_EDIT,
-  AGENT_PUBLISH,
-  AGENT_RUN,
-  AGENT_STOP,
   LOCK_TAKEOVER,
   profileKey,
   type ProfileTab,
@@ -176,12 +170,9 @@ export default function AgentProfile({
   const client = useApi();
   const queryClient = useQueryClient();
   const me = useMe();
-  // What this person's role allows (`listRoles`): a hint for hiding what can only be refused, never
-  // the permission check itself — the service decides every call.
+  // What this person's role allows (`listRoles`): the lock take-over, and the fallback for an agent
+  // answered without `allowed_actions` (`agentAllowed`). The service decides every call.
   const actions = useMyActions();
-  // The draft is for people who may edit and test the agent: the Draft target in Chat, Copy (it copies
-  // the draft) and the diagram's knowledge read all follow this one signal.
-  const mayDraft = actions.has(AGENT_EDIT) && actions.has(AGENT_TEST);
   const canTakeOver = actions.has(LOCK_TAKEOVER);
   const technicalLevel = useContext(TechnicalLevelContext);
   // `?thread=` names the conversation to open: the run page's "Ask another question" carries the
@@ -202,9 +193,18 @@ export default function AgentProfile({
   });
   const agent = loaded.data?.agent;
   const etag = loaded.data?.etag ?? null;
+  // What this person may do with this agent, as `getAgent` answers it (oaf-api#160).
+  const allowed = agentAllowed(agent, actions);
+  // The draft is for people who may edit or test the agent: the Draft target in Chat, Copy (it copies
+  // the draft) and the diagram's knowledge read all follow this one signal.
+  const mayDraft = allowed.draft;
   const store = useCallback(
     (next: Agent, nextEtag: string | null) => {
-      queryClient.setQueryData<Loaded>(profileKey(agentId), (old) => ({ agent: next, etag: nextEtag ?? old?.etag ?? null }));
+      // A write answers `allowed_actions` as null: the last `getAgent` answer stays until the next one.
+      queryClient.setQueryData<Loaded>(profileKey(agentId), (old) => ({
+        agent: next.allowed_actions == null && old?.agent.allowed_actions != null ? { ...next, allowed_actions: old.agent.allowed_actions } : next,
+        etag: nextEtag ?? old?.etag ?? null,
+      }));
       queryClient.setQueryData(agentKey(agentId), next);
       void queryClient.invalidateQueries({ queryKey: ["agents"] });
     },
@@ -297,7 +297,8 @@ export default function AgentProfile({
   const knowledgeRead = useQuery<AgentKnowledge>({
     queryKey: knowledgeKey(agentId),
     retry: false,
-    queryFn: canvas && mayDraft
+    // After the agent is read: its `allowed_actions` decide, not the role's guess before it arrives.
+    queryFn: canvas && agent !== undefined && mayDraft
       ? async () => {
           const { data, error } = await client.GET("/v1/agents/{agent_id}/knowledge", { params: { path: { agent_id: agentId } } });
           if (!data) throw error;
@@ -319,7 +320,7 @@ export default function AgentProfile({
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
 
-  const canEdit = actions.has(AGENT_EDIT);
+  const canEdit = allowed.edit;
   const free = lock.state.kind === "read_only" && lock.state.free === true;
   /**
    * Whether the fields take typing. The builder: only while this person holds the lock (they chose
@@ -674,7 +675,7 @@ export default function AgentProfile({
   // person edits, Publish publishes what they saved. Publish over failing tests asks for a reason
   // (oaf-api#491). Publishing never needs a test run first.
   const draftShown = holding || ((!published || unpublished || (canvas && dirty)) && !heldByOther);
-  const canPublish = holding || (offerEdit && actions.has(AGENT_PUBLISH));
+  const canPublish = holding || (offerEdit && allowed.publish);
   const onPublished = async () => {
     dropEdit();
     // A publish ends the edit, the next version's as a first one's: the lock is given back.
@@ -704,7 +705,7 @@ export default function AgentProfile({
   // On the agent page a message is a run (section 4.1), so Run stays only for an agent whose input is
   // a form the chat cannot express, and says so.
   const formRun = fieldsOf(inputSchema).length > 0;
-  const runButton = published && agent.current_version != null && actions.has(AGENT_RUN) && (!canvas || formRun) && (
+  const runButton = published && agent.current_version != null && allowed.run && (!canvas || formRun) && (
     <RunAgent
       agent={agent}
       version={agent.current_version}
@@ -810,10 +811,10 @@ export default function AgentProfile({
             // while somebody else is editing it.
             allows={{
               share: mayShare(me, agent.created_by),
-              export: actions.has(AGENT_EDIT),
-              stop: published && actions.has(AGENT_STOP),
-              copy: mayDraft && actions.has(AGENT_COPY),
-              delete: actions.has(AGENT_DELETE) && !heldByOther,
+              export: allowed.edit,
+              stop: published && allowed.stop,
+              copy: allowed.copy,
+              delete: allowed.delete && !heldByOther,
             }}
             onStopped={reload}
           />
@@ -950,15 +951,15 @@ export default function AgentProfile({
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {/* Export needs the edit action, as the lists' own Export does: a file carries every
               value a person typed into the agent, which is more than its page shows a reader. */}
-          {actions.has(AGENT_EDIT) && (
+          {allowed.edit && (
             <Suspense fallback={null}>
               <ExportOne kind="agent" id={agent.id} size="sm" />
             </Suspense>
           )}
-          {published && actions.has(AGENT_STOP) && <StopAgent agent={agent} onStopped={reload} />}
-          {published && mayDraft && actions.has(AGENT_COPY) && <CopyAgent agent={agent} />}
+          {published && allowed.stop && <StopAgent agent={agent} onStopped={reload} />}
+          {published && allowed.copy && <CopyAgent agent={agent} />}
           {/* Not while somebody else is editing it: deleting a draft out from under its holder. */}
-          {actions.has(AGENT_DELETE) && !heldByOther && <DeleteAgent agent={agent} />}
+          {allowed.delete && !heldByOther && <DeleteAgent agent={agent} />}
         </div>
       </div>
       {error && <ApiErrorMessage error={error} />}
