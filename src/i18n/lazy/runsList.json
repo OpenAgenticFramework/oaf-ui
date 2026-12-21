@@ -82,7 +82,8 @@
           "system": "System",
           "assistant": "Assistant",
           "job": "Schedule",
-          "user_named": "Member"
+          "user_named": "Member",
+          "reading": "Reading who started it"
         }
       }
     }
@@ -170,7 +171,8 @@
           "system": "Sistema",
           "assistant": "Asistente",
           "job": "Programación",
-          "user_named": "Miembro"
+          "user_named": "Miembro",
+          "reading": "Leyendo quién la inició"
         }
       }
     }

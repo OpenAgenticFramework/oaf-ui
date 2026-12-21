@@ -469,3 +469,30 @@ test("a_run_that_comes_onto_the_page_arrives_and_the_first_read_is_still", async
   expect(rows().filter((row) => row.hasAttribute("data-fresh"))).toHaveLength(1);
   expect(rows().find((row) => row.hasAttribute("data-fresh"))).toHaveClass("fb-enter");
 });
+
+test("while a starters name is read its cell shows a placeholder, never the kind it is about to replace", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot" });
+  fake.plantRun({ agentId: agent.id });
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  fake.on(
+    "GET",
+    "/v1/members",
+    async (req) => {
+      await held;
+      return fake.answerUnheld(req);
+    },
+    100,
+  );
+  await renderSignedIn(fake, () => <RunsList />);
+  await waitFor(() => expect(rows()).toHaveLength(1));
+  // The fake's runs are started by the signed-in member, whose name is held.
+  const cell = within(rows()[0]).getByTestId("run-started-by");
+  expect(cell).toHaveAttribute("data-kind", "user");
+  expect(cell).toHaveAttribute("data-state", "reading");
+  expect(cell.querySelector("[data-skeleton]")).not.toBeNull();
+  expect(cell).toHaveTextContent("Reading who started it");
+  release();
+  await waitFor(() => expect(within(rows()[0]).getByTestId("run-started-by")).not.toHaveAttribute("data-state"));
+});
