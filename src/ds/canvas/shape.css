@@ -55,21 +55,76 @@
 /* Unused: the same `border-strong` as an idle step (3:1 on the canvas, `check:contrast`), told apart by its dashes and its page-coloured fill. */
 .oaf-shape[data-tone="unused"] { --_fill: var(--oaf-color-bg-page); color: var(--oaf-color-border-strong); }
 .oaf-shape[data-tone="unused"] .oaf-shape__outline { stroke-dasharray: 6 4; }
-.oaf-shape[data-tone="waiting"] { color: var(--oaf-run-status-queued-icon); }
+/* Waiting here is a step the run has not reached yet: the neutral `pending` look, not the activity of a queued run. */
+.oaf-shape[data-tone="waiting"] { color: var(--oaf-run-status-pending-icon); }
 .oaf-shape[data-tone="running"] { color: var(--oaf-run-status-running-icon); }
 .oaf-shape[data-tone="done"] { color: var(--oaf-run-status-succeeded-icon); }
 .oaf-shape[data-tone="failed"] { color: var(--oaf-run-status-failed-icon); }
 .oaf-shape[data-tone="skipped"] { --_fill: var(--oaf-run-status-skipped-bg); color: var(--oaf-run-status-skipped-icon); }
 .oaf-shape[data-tone="waiting_for_person"] { color: var(--oaf-run-status-waiting-icon); }
+.oaf-shape[data-tone="timed_out"] { color: var(--oaf-run-status-timed-out-icon); }
 
-/* The running halo: the same shape, wider and faint, pulsing (motion-safe only, from its class). */
+/*
+ * A run state's ring, in the node's shape, outside its outline (NodeShape; feedback.css has the keyframes and
+ * the rules: transform and opacity, stroke-dashoffset for the sweeping head as for the edges' flow; loops at
+ * duration-loop-slow; every loop has a still twin of another shape under reduced motion, below).
+ */
+.oaf-shape__halo {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transform-origin: center;
+}
 .oaf-shape__halo path {
   fill: none;
-  stroke: var(--oaf-run-status-running-icon);
-  stroke-opacity: 0.3;
-  stroke-width: 4px;
+  stroke: currentColor;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
+}
+
+/* Running: the shaped fb-sweep-ring, a faint activity track with a bright head sweeping round it every 2.4 s. */
+@keyframes oaf-shape-sweep {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+.oaf-shape__sweep path {
+  stroke-width: var(--oaf-activity-ring-width);
+}
+.oaf-shape__sweep .oaf-shape__sweep-track {
+  stroke: var(--oaf-color-activity-border);
+}
+.oaf-shape__sweep .oaf-shape__sweep-head {
+  stroke: var(--oaf-activity-sheen);
+  stroke-linecap: round;
+  stroke-dasharray: 0.24 0.76;
+  animation: oaf-shape-sweep var(--oaf-motion-duration-loop-slow) linear infinite;
+}
+
+/* Waiting for a person: Needs you's slow ring until the step was seen, then a quiet 1 px ring until answered. */
+.oaf-shape__attention {
+  --fb-ring-scale: var(--oaf-attention-ring-scale-to-large);
+  color: var(--oaf-canvas-node-ring-needs-you);
+  animation: fb-ring-loop var(--oaf-motion-duration-loop-slow) var(--oaf-motion-ease-out) infinite;
+}
+.oaf-shape__attention path {
+  stroke-width: var(--oaf-attention-ring-width);
+}
+.oaf-shape__attention[data-seen] {
+  animation: none;
+}
+.oaf-shape__attention[data-seen] path {
+  stroke-width: var(--oaf-border-width);
+}
+
+/* Done or failed, as it lands: one ring in the outcome's colour, then nothing. */
+.oaf-shape__once {
+  --fb-ring-scale: var(--oaf-attention-ring-scale-to-large);
+  animation: fb-ring-once var(--oaf-motion-duration-cue) var(--oaf-motion-ease-out) var(--oaf-motion-duration-fast) both;
+}
+.oaf-shape__once[data-tone="done"] { color: var(--oaf-run-status-succeeded-icon); }
+.oaf-shape__once[data-tone="failed"] { color: var(--oaf-run-status-failed-icon); }
+.oaf-shape__once path {
+  stroke-width: var(--oaf-attention-ring-width);
 }
 
 /* The 16 px glyph beside an icon (outline view, list view, legend): the role's outline in the muted ink. */
@@ -89,6 +144,25 @@
 
 @media (prefers-reduced-motion: reduce) {
   .oaf-shape__outline { transition: none; }
+  /* sweeping ring -> a dashed activity ring, still (as fb-sweep-ring's twin) */
+  .oaf-shape__sweep .oaf-shape__sweep-head { display: none; }
+  .oaf-shape__sweep .oaf-shape__sweep-track {
+    stroke: var(--oaf-color-activity);
+    stroke-dasharray: var(--oaf-diagram-edge-dash) var(--oaf-diagram-edge-dash);
+  }
+  /* Needs you's slow ring -> a 3 px static ring, seen or not, until answered */
+  .oaf-shape__attention,
+  .oaf-shape__attention[data-seen] {
+    animation: none;
+  }
+  .oaf-shape__attention path,
+  .oaf-shape__attention[data-seen] path {
+    stroke-width: var(--oaf-attention-ring-width-static);
+  }
+  /* one ring -> a static 2 px ring while it is drawn (4 s) */
+  .oaf-shape__once {
+    animation: none;
+  }
 }
 
 /*
