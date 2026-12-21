@@ -87,13 +87,17 @@ function ActionDialog(props: Controlled & {
             <DialogTitle>{props.title}</DialogTitle>
             <DialogDescription>{props.description}</DialogDescription>
             {props.children}
-            {error && <ApiErrorMessage error={error} />}
-            {referrers.length > 0 && (
-              <ul aria-label={t("agents.profile.referrers")} className="grid gap-1 text-sm">
-                {referrers.map((r) => (
-                  <li key={`${r.kind}:${r.id}:${r.version}`}>{t("agents.profile.referrer", { kind: r.kind, id: r.id, version: r.version })}</li>
-                ))}
-              </ul>
+            {/* What pins the agent is part of the refusal: listed inside its notice, not after it. */}
+            {error && (
+              <ApiErrorMessage error={error}>
+                {referrers.length > 0 && (
+                  <ul aria-label={t("agents.profile.referrers")} className="grid gap-1 text-sm">
+                    {referrers.map((r) => (
+                      <li key={`${r.kind}:${r.id}:${r.version}`}>{t("agents.profile.referrer", { kind: r.kind, id: r.id, version: r.version })}</li>
+                    ))}
+                  </ul>
+                )}
+              </ApiErrorMessage>
             )}
             <DialogFooter>
               {/* Held only while the confirm's own call runs; the busy button beside it says why. */}
