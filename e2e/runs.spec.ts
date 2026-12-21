@@ -52,7 +52,16 @@ async function watchRunStates(page: Page): Promise<void> {
   });
 }
 
-const runStates = (page: Page) => page.evaluate(() => (window as unknown as { __runStates: string[] }).__runStates);
+/**
+ * The states the card went through. Before the service names the run the card says Starting (feedback
+ * states, approved 2026-12-20); whether that frame is drawn depends on how soon the start is answered, so a
+ * leading Starting is left out.
+ */
+const runStates = (page: Page) =>
+  page.evaluate(() => {
+    const seen = (window as unknown as { __runStates: string[] }).__runStates;
+    return seen[0] === "starting/Starting" ? seen.slice(1) : seen;
+  });
 
 test("ask_agent_and_see_answer_live", async ({ page }) => {
   // The run advances a state a second, as it will against the stack.
