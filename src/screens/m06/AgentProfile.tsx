@@ -179,6 +179,9 @@ export default function AgentProfile({
   // What this person's role allows (`listRoles`): a hint for hiding what can only be refused, never
   // the permission check itself — the service decides every call.
   const actions = useMyActions();
+  // The draft is for people who may edit and test the agent: the Draft target in Chat, Copy (it copies
+  // the draft) and the diagram's knowledge read all follow this one signal.
+  const mayDraft = actions.has(AGENT_EDIT) && actions.has(AGENT_TEST);
   const canTakeOver = actions.has(LOCK_TAKEOVER);
   const technicalLevel = useContext(TechnicalLevelContext);
   // `?thread=` names the conversation to open: the run page's "Ask another question" carries the
@@ -285,7 +288,8 @@ export default function AgentProfile({
   const engineList = useEngines();
   // What the agent page's diagram reads besides the agent (slice C3a): the tool catalogue for each tool's
   // effect, the published agents for the sub-agents' names, the triggers, and the knowledge (under the
-  // key the Edit tab's section reads and refreshes). Not in the builder.
+  // key the Edit tab's section reads and refreshes; only for people who may edit and test, since the
+  // service refuses the draft's knowledge to the rest). Not in the builder.
   const toolCatalogue = useTools(canvas && (agent?.tools.length ?? 0) > 0);
   const childAgents = usePublishedAgents(canvas && (agent?.child_agents.length ?? 0) > 0);
   const entry = useEntryPermissions();
@@ -293,7 +297,7 @@ export default function AgentProfile({
   const knowledgeRead = useQuery<AgentKnowledge>({
     queryKey: knowledgeKey(agentId),
     retry: false,
-    queryFn: canvas
+    queryFn: canvas && mayDraft
       ? async () => {
           const { data, error } = await client.GET("/v1/agents/{agent_id}/knowledge", { params: { path: { agent_id: agentId } } });
           if (!data) throw error;
@@ -808,7 +812,7 @@ export default function AgentProfile({
               share: mayShare(me, agent.created_by),
               export: actions.has(AGENT_EDIT),
               stop: published && actions.has(AGENT_STOP),
-              copy: actions.has(AGENT_COPY),
+              copy: mayDraft && actions.has(AGENT_COPY),
               delete: actions.has(AGENT_DELETE) && !heldByOther,
             }}
             onStopped={reload}
@@ -819,7 +823,7 @@ export default function AgentProfile({
         chat={
           <ChatPanel
             agent={agent}
-            canDraft={canEdit && actions.has(AGENT_TEST)}
+            canDraft={mayDraft}
             suggestDraft={fromEdit && (unpublished || dirty)}
             flush={autosave.flush}
             noModel={noModel || null}
@@ -952,7 +956,7 @@ export default function AgentProfile({
             </Suspense>
           )}
           {published && actions.has(AGENT_STOP) && <StopAgent agent={agent} onStopped={reload} />}
-          {published && actions.has(AGENT_COPY) && <CopyAgent agent={agent} />}
+          {published && mayDraft && actions.has(AGENT_COPY) && <CopyAgent agent={agent} />}
           {/* Not while somebody else is editing it: deleting a draft out from under its holder. */}
           {actions.has(AGENT_DELETE) && !heldByOther && <DeleteAgent agent={agent} />}
         </div>
