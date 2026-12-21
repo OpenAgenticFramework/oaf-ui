@@ -115,3 +115,12 @@
     animation: none;
   }
 }
+
+/* The shell's offline banner (AppShell `OfflineNotice`): a row of its own above the page, clear of the
+   floating menu button or the Menu ribbon, with the page's own first row a stack-md below it. */
+.oaf-shell-main > [data-testid="offline-banner"]:not([data-phase="hidden"]) {
+  margin-block-end: var(--oaf-space-stack-md);
+}
+.oaf-shell:is([data-shell="overlay"], [data-shell="immersive"]) .oaf-shell-main > [data-testid="offline-banner"] {
+  margin-inline-start: var(--oaf-shell-offset);
+}
