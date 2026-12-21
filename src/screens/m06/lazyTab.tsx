@@ -10,7 +10,7 @@
  * views in their own chunk; only the tab's id and label key stay in the entry.
  */
 import { Suspense, type ComponentType } from "react";
-import { useT } from "../../i18n";
+import { RouteFallback } from "../../ds/patterns/Loading";
 import { lazyRoute } from "../../lazyRoute";
 import type { ProfileTab, ProfileTabProps } from "./profile";
 
@@ -20,9 +20,8 @@ export function lazyTab(id: string, labelKey: string, load: () => Promise<{ defa
 }
 
 function LazyTabBody({ body: Body, props }: { body: ComponentType<ProfileTabProps>; props: ProfileTabProps }) {
-  const t = useT();
   return (
-    <Suspense fallback={<p className="text-sm text-fg-muted">{t("shell.loading")}</p>}>
+    <Suspense fallback={<RouteFallback />}>
       <Body {...props} />
     </Suspense>
   );

@@ -65,7 +65,9 @@ test("a field that fails its own check is not written, and the head says what to
   await fillIn(user, screen.getAllByRole("textbox", { name: "Name" })[0], "");
   await waitFor(() => expect(state()).toHaveAttribute("data-state", "invalid"));
   expect(state()).toHaveTextContent("Not saved: fix the marked field");
-  expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+  // Held, and says why (aria-disabled with its reason).
+  expect(screen.getByRole("button", { name: "Publish" })).toHaveAttribute("aria-disabled", "true");
+  expect(screen.getByText("Wait until your changes are saved.")).toBeVisible();
   await new Promise((resolve) => setTimeout(resolve, 60));
   expect(fake.requestsTo(`/v1/agents/${draft.id}`, "PATCH")).toHaveLength(0);
   await fillIn(user, screen.getAllByRole("textbox", { name: "Name" })[0], "Renamed");
@@ -85,7 +87,9 @@ test("offline: the change is kept, the head says it will retry, and it is writte
   expect(state()).toHaveTextContent("Offline, will retry");
   expect(screen.getByTestId("save-offline")).toHaveTextContent("kept in this tab");
   expect(screen.getByLabelText("Instructions")).toHaveValue("Written offline.");
-  expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+  // Held, and says why (aria-disabled with its reason).
+  expect(screen.getByRole("button", { name: "Publish" })).toHaveAttribute("aria-disabled", "true");
+  expect(screen.getByText("Wait until your changes are saved.")).toBeVisible();
   // Leaving now would lose it: the page asks first.
   const leave = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(leave);

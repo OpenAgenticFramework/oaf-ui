@@ -44,6 +44,7 @@ import { Textarea } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Banner } from "../../ds/patterns/Banner";
 import { DetailOnDemand } from "../../ds/patterns/DetailOnDemand";
+import { LockLine } from "../../ds/patterns/LockLine";
 import { StickyScroll } from "../../ds/patterns/StickyScroll";
 import { useT } from "../../i18n";
 import { useCardTitle } from "./cardTitle";
@@ -343,9 +344,14 @@ export function AssistantChat({
       {error && <ApiErrorMessage error={error} />}
 
       {!own ? (
-        <p className="text-sm text-fg-muted">{t("assistant.chat.read_only")}</p>
+        // Blocked (feedback states, blocked B): the lock in its tone, and the words say why.
+        <div>
+          <LockLine message={t("assistant.chat.read_only")} />
+        </div>
       ) : !mayConverse ? (
-        <p className="text-sm text-fg-muted">{t("assistant.chat.not_allowed")}</p>
+        <div>
+          <LockLine message={t("assistant.chat.not_allowed")} />
+        </div>
       ) : closed ? (
         <>
           <AssistantStopped end={end} onNew={onNew} reason={modelFailure} retryAny={builder} retry={built === undefined || lastAsked === null ? null : { conversation, text: lastAsked, target: built }} />

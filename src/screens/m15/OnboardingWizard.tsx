@@ -32,6 +32,8 @@ import { Button } from "../../ds/components/button";
 import { Field, Form } from "../../ds/components/form";
 import { Textarea } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Banner } from "../../ds/patterns/Banner";
+import { LockLine } from "../../ds/patterns/LockLine";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/buildChoice.json";
@@ -42,6 +44,7 @@ import { WORKFLOW_EDIT } from "../m08/workflows";
 import { BuilderModelLine } from "./BuilderModelLine";
 import { shortName } from "./suggestionName";
 import { AssistantStopped, useConversationEnd } from "./AssistantStopped";
+import { AssistantWorking } from "./AssistantWorking";
 import SkipLink from "./SkipLink";
 import {
   AGENT_EDIT,
@@ -193,14 +196,12 @@ export default function OnboardingWizard() {
       </div>
       {error && <ApiErrorMessage error={error} />}
       {!mayConverse ? (
-        <p className="text-sm text-fg-muted">{t("assistant.chat.not_allowed")}</p>
+        <LockLine message={t("assistant.chat.not_allowed")} />
       ) : conversation ? (
         <Questions key={conversation.id} conversation={conversation} onRestart={() => void restart()} />
       ) : (
         !error && (
-          <p role="status" className="text-sm text-fg-muted">
-            {t("assistant.onboarding.starting")}
-          </p>
+          <AssistantWorking gerund={false}>{t("assistant.onboarding.starting")}</AssistantWorking>
         )
       )}
       <SkipLink />
@@ -247,17 +248,13 @@ function Questions({ conversation, onRestart }: { conversation: Conversation; on
   if (saveTimedOut)
     return (
       <div className="grid gap-3">
-        <p role="status" className="text-sm text-fg-muted">
-          {t("assistant.onboarding.not_saved")}
-        </p>
+        <Banner tone="warning" title={t("assistant.onboarding.not_saved")} />
         <BuildChoice />
       </div>
     );
   if (view.finished)
     return (
-      <p role="status" className="text-sm text-fg-muted">
-        {t("assistant.onboarding.saving")}
-      </p>
+      <AssistantWorking gerund={false}>{t("assistant.onboarding.saving")}</AssistantWorking>
     );
 
   const send = async () => {
@@ -310,14 +307,13 @@ function Questions({ conversation, onRestart }: { conversation: Conversation; on
         ))}
       </ol>
       {(!view.awaitingAnswer || !stored) && !slow && (
-        <p role="status" className="text-sm text-fg-muted">
-          {t("assistant.onboarding.thinking")}
-        </p>
+        // The one look for the assistant at work (gerund and dots), as in the chat and the builders.
+        <AssistantWorking />
       )}
       {slow && (
-        <p role="status" className="text-sm text-fg-muted">
-          {t("assistant.chat.slow")}
-        </p>
+        <Banner tone="info" title={t("builder_busy.slow_title")}>
+          {t("builder_busy.slow_body")}
+        </Banner>
       )}
       {error && <ApiErrorMessage error={error} />}
       <Form
@@ -339,7 +335,13 @@ function Questions({ conversation, onRestart }: { conversation: Conversation; on
             />
           )}
         </Field>
-        <Button type="submit" className="w-fit" disabled={busy || !stored || !view.awaitingAnswer || answer.trim() === ""}>
+        <Button
+          type="submit"
+          className="w-fit"
+          busy={busy}
+          busyLabel={t("ds.busy.sending")}
+          disabledReason={!busy && (!stored || !view.awaitingAnswer) ? t("builder_busy.send_wait") : undefined}
+        >
           {t("assistant.onboarding.send")}
         </Button>
       </Form>
@@ -424,7 +426,11 @@ export function BuildChoice() {
           )}
         </div>
         <BuilderModelLine />
-        {!mayBuild && <p className="text-sm text-fg-muted">{t("assistant.onboarding.agent_not_allowed")}</p>}
+        {!mayBuild && (
+          <div>
+            <LockLine message={t("assistant.onboarding.agent_not_allowed")} />
+          </div>
+        )}
       </section>
     </div>
   );
@@ -480,7 +486,11 @@ function BuildHero({
         )}
       </div>
       <BuilderModelLine centered />
-      {!mayBuild && <p className="text-center text-sm text-fg-muted">{t("assistant.onboarding.agent_not_allowed")}</p>}
+      {!mayBuild && (
+        <div className="text-center">
+          <LockLine message={t("assistant.onboarding.agent_not_allowed")} />
+        </div>
+      )}
     </section>
   );
 }
@@ -545,9 +555,12 @@ function SuggestionCard({
   const client = useApi();
   const queryClient = useQueryClient();
 
+  // Which button started the call, so that one is busy and the other only waits.
+  const [doing, setDoing] = useState<"build" | "dismiss" | null>(null);
   const build = async () => {
     if (busy) return;
     if (suggestion.kind === "agent") return onAgent();
+    setDoing("build");
     setBusy(true);
     setError(null);
     try {
@@ -559,11 +572,13 @@ function SuggestionCard({
       setError(asErrorBody(thrown));
     } finally {
       setBusy(false);
+      setDoing(null);
     }
   };
 
   const dismiss = async () => {
     if (busy) return;
+    setDoing("dismiss");
     setBusy(true);
     setError(null);
     try {
@@ -574,6 +589,7 @@ function SuggestionCard({
       setError(asErrorBody(thrown));
     } finally {
       setBusy(false);
+      setDoing(null);
     }
   };
 
@@ -587,11 +603,18 @@ function SuggestionCard({
         <p className="text-sm whitespace-pre-wrap text-fg-muted">{suggestion.request}</p>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <Button className="w-fit" aria-haspopup={suggestion.kind === "agent" ? "dialog" : undefined} disabled={busy} onClick={() => void build()}>
+        <Button
+          className="w-fit"
+          aria-haspopup={suggestion.kind === "agent" ? "dialog" : undefined}
+          busy={doing === "build"}
+          busyLabel={t("ds.busy.starting")}
+          disabled={busy && doing !== "build"}
+          onClick={() => void build()}
+        >
           {suggestion.kind === "agent" ? <Bot aria-hidden /> : <Workflow aria-hidden />}
           {t("assistant.onboarding.build_this")}
         </Button>
-        <Button variant="ghost" disabled={busy} onClick={() => void dismiss()}>
+        <Button variant="ghost" busy={doing === "dismiss"} busyLabel={t("ds.busy.updating")} disabled={busy && doing !== "dismiss"} onClick={() => void dismiss()}>
           {t("assistant.onboarding.dismiss")}
         </Button>
       </div>

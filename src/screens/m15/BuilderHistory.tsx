@@ -21,6 +21,7 @@ import { asErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Loading } from "../../ds/patterns/Loading";
 import { Badge } from "../../ds/patterns/Badge";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
@@ -94,9 +95,7 @@ export function BuilderHistory({ agentId, current, kind = "agent" }: { agentId: 
       </p>
       {history.isError && <ApiErrorMessage error={asErrorBody(history.error)} />}
       {history.isPending && (
-        <p role="status" className="text-sm text-fg-muted">
-          {t("shell.loading")}
-        </p>
+        <Loading onRetry={() => void history.refetch()} />
       )}
       {items.length > 0 && (
         <ol aria-label={t("builder_canvas.history_list")} className="grid gap-1">

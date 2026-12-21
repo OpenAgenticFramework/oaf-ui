@@ -18,7 +18,7 @@
  * `MemoryTab` puts this and `ThreadsPanel` on one tab.
  */
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { Trash2, X } from "lucide-react";
+import { NotebookPen, Trash2, X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -27,11 +27,17 @@ import type { components } from "../../api/schema";
 import { Button } from "../../ds/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../../ds/components/dialog";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { EmptyState } from "../../ds/patterns/EmptyState";
+import { Loading } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import feedbackWords from "../../i18n/lazy/agentFeedback.json";
 import { Link } from "../../shell/router";
 import type { Agent } from "./agents";
 import type { AgentVersion } from "./profile";
 import { threadLabel, ThreadsPanel, useAgentThreads, type ThreadLabel } from "./ThreadsPanel";
+
+addCatalogue(feedbackWords);
 
 export type Note = components["schemas"]["Note"];
 type NotePage = components["schemas"]["NotePage"];
@@ -134,8 +140,8 @@ export function NotesPanel({
         </div>
       )}
       {notes.isError && <ApiErrorMessage error={asErrorBody(notes.error)} />}
-      {notes.isPending && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
-      {notes.isSuccess && items.length === 0 && <p className="text-sm text-fg-muted">{t("agents.notes.empty")}</p>}
+      {notes.isPending && <Loading thing={t("agents.notes.list").toLowerCase()} onRetry={() => void notes.refetch()} />}
+      {notes.isSuccess && items.length === 0 && <EmptyState titleKey="agents.notes.empty" bodyKey="agent_feedback.notes_empty_body" icon={NotebookPen} />}
       {items.length > 0 && (
         <ul className="grid gap-2" aria-label={t("agents.notes.list")}>
           {items.map((note) => {

@@ -14,6 +14,8 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMyActions } from "../../api/react";
+import { Banner } from "../../ds/patterns/Banner";
+import { LockLine } from "../../ds/patterns/LockLine";
 import { useT } from "../../i18n";
 import { ProviderForm } from "../connections/ProviderForm";
 import { AssistantModelPicker } from "./AssistantModelPicker";
@@ -37,13 +39,13 @@ export default function ModelCannotUseTools({ model }: { model: ModelRef }) {
       </p>
       <p className="text-sm text-fg-muted">{t("assistant.cannot_use_tools.current", { model: model.model_name })}</p>
       {!mayManage ? (
-        <p className="text-sm text-fg-muted">{t("assistant.cannot_use_tools.ask_admin")}</p>
+        <div>
+          <LockLine message={t("assistant.cannot_use_tools.ask_admin")} />
+        </div>
       ) : adding ? (
         <>
         {refused !== null && (
-          <p role="alert" className="rounded-md border border-danger bg-surface px-3 py-2 text-sm text-danger">
-            {t("assistant.needs_provider.added_refused", { name: refused })}
-          </p>
+          <Banner tone="danger" urgent title={t("assistant.needs_provider.added_refused", { name: refused })} />
         )}
         <ProviderForm
           mode="create"

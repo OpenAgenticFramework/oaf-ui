@@ -675,7 +675,10 @@ test("somebody else's conversation is read without an answer box, as an admin ma
   const theirs = fake.plantConversation({ userId: "usr_2", turns: [["user", "Private question"], ["assistant", "Private answer"]] });
   await renderSignedIn(fake, () => <AssistantChat conversation={theirs} />);
   expect(await screen.findByText("Private answer")).toBeVisible();
-  expect(screen.getByText(/You're reading someone else's conversation/)).toBeVisible();
+  const line = screen.getByText(/You're reading someone else's conversation/);
+  expect(line).toBeVisible();
+  // The blocked look (feedback states, blocked B): the lock in the blocked tone beside the words.
+  expect(line.querySelector("[data-lock]")).toHaveClass("text-blocked");
   expect(screen.queryByLabelText("Message the assistant")).toBeNull();
 });
 
@@ -714,11 +717,12 @@ test("an onboarding run that fails before its first question offers to start aga
   const stuck = fake.plantConversation({ mode: "onboarding" });
   const user = userEvent.setup();
   await renderSignedIn(fake, () => <Home />);
-  expect(await screen.findByText("The assistant is thinking…")).toBeVisible();
+  // The one working look (feedback states, working A): the gerund with dots, never "thinking…".
+  expect(await screen.findByText("The assistant is working")).toBeVisible();
   expect(fake.requestsTo("/v1/assistant/conversations", "POST")).toHaveLength(0);
   fake.assistantRunFails(stuck.id, "platform.unavailable");
   expect(await screen.findByText("The assistant stopped before it could finish.")).toBeVisible();
-  expect(screen.queryByText("The assistant is thinking…")).toBeNull();
+  expect(screen.queryByText("The assistant is working")).toBeNull();
   await user.click(screen.getByRole("button", { name: "Start again" }));
   // A new onboarding conversation, whose run asks its first question.
   expect(await screen.findByText(FAKE_ONBOARDING_QUESTIONS[0])).toBeVisible();

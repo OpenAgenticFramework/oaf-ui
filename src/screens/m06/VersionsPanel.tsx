@@ -35,6 +35,7 @@ import { useApi, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Loading } from "../../ds/patterns/Loading";
 import { DetailOnDemand } from "../../ds/patterns/DetailOnDemand";
 import { DETAILS_CLASS, DETAILS_ROW_CLASS } from "../../ds/patterns/Details";
 import { useT } from "../../i18n";
@@ -232,7 +233,7 @@ function VersionDetail({ agentId, version }: { agentId: string; version: number 
   const t = useT();
   const detail = useAgentVersion(agentId, version);
   if (detail.isError) return <ApiErrorMessage error={asErrorBody(detail.error)} />;
-  if (!detail.data) return <p className="text-sm text-fg-muted">{t("shell.loading")}</p>;
+  if (!detail.data) return <Loading onRetry={() => void detail.refetch()} />;
   const d = detail.data.definition;
   const generation = d.release_generation ?? null;
   return (

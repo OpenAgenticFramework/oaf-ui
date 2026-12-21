@@ -20,7 +20,7 @@ export function BuilderModelWarning({ model }: { model: string | null | undefine
   if (!model || !isLikelySmallModel(model)) return null;
   return (
     <p role="note" className="inline-flex items-start gap-inline-sm text-sm text-fg">
-      <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" />
+      <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
       {t("assistant.model_picker.small_warning", { model: RECOMMENDED_BUILDER_MODELS[0] })}
     </p>
   );

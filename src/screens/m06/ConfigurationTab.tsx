@@ -20,6 +20,7 @@ import { Suspense, useId, type ReactNode } from "react";
 import { Field } from "../../ds/components/form";
 import { Input, Textarea } from "../../ds/components/input";
 import { DETAILS_CLASS, DETAILS_ROW_CLASS } from "../../ds/patterns/Details";
+import { RouteFallback } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/agentFields.json";
@@ -161,7 +162,7 @@ export function ConfigurationTab({ agent, version, values, setValues, editable, 
         </section>
       )}
 
-      <Suspense fallback={<p className="text-sm text-fg-muted">{t("shell.loading")}</p>}>
+      <Suspense fallback={<RouteFallback />}>
         <InputAndOutput agent={agent} values={values} setValues={setValues} editable={editable} />
       </Suspense>
 

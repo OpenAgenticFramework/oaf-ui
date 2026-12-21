@@ -202,7 +202,7 @@ function ModelCheck({ model }: { model: DraftValues["model"] }) {
   if (!info || !capabilities || capabilities.tools || capabilities.structured_output_native) return null;
   return (
     <p role="status" data-testid="output-model-warning" className="inline-flex items-start gap-inline-sm rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-fg">
-      <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" />
+      <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
       {t("agents.output.model_lacks_capability", { model: info.model_name })}
     </p>
   );
