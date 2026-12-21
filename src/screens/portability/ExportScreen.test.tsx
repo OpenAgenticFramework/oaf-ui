@@ -146,7 +146,9 @@ test("nothing ticked offers no export, and the filter narrows the lists", async 
   const user = userEvent.setup();
   const { fake } = workspace();
   await renderSignedIn(fake, () => <ExportScreen area="agents" />);
-  expect(await screen.findByRole("button", { name: "See what goes in the file" }, SLOW)).toBeDisabled();
+  const review = await screen.findByRole("button", { name: "See what goes in the file" }, SLOW);
+  expect(review).toHaveAttribute("aria-disabled", "true");
+  expect(review).toHaveAccessibleDescription("Pick at least one agent or workflow first.");
   await user.click(screen.getByLabelText("Narrow this list by name"));
   await user.paste("lonely");
   expect(screen.getByRole("checkbox", { name: /Lonely bot/ })).toBeVisible();
@@ -193,4 +195,13 @@ test("the screen is in Spanish for somebody reading in Spanish", async () => {
   await user.click(screen.getByRole("button", { name: "Ver qué va en el archivo" }));
   expect(await screen.findByRole("heading", { name: "Qué va en el archivo" }, SLOW)).toBeVisible();
   expect(screen.getByRole("button", { name: "Descargar el archivo" })).toBeVisible();
+});
+
+test("with nothing to export the page says so in the empty look", async () => {
+  const fake = new FakeApi();
+  fake.agents.length = 0;
+  fake.workflows.rows.length = 0;
+  await renderSignedIn(fake, () => <ExportScreen area="agents" />);
+  expect(await screen.findByRole("heading", { level: 2, name: "There is no agent and no workflow here to export yet." }, SLOW)).toBeVisible();
+  expect(screen.getByText("Make an agent or a workflow first; then it can be exported from here.")).toBeVisible();
 });

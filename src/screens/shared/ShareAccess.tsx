@@ -18,7 +18,7 @@
  * - A refusal is shown by its code's own words, inside the dialog, which stays open.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Share2, X } from "lucide-react";
+import { LoaderCircle, Share2, Users, X } from "lucide-react";
 import { useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useMe } from "../../api/react";
@@ -26,6 +26,7 @@ import type { components } from "../../api/schema";
 import { Button } from "../../ds/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../../ds/components/dialog";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/share.json";
@@ -44,7 +45,8 @@ export const SHARE_LEVELS: Record<ShareKind, Record<Level, readonly string[]>> =
   workflow: { use: ["workflow.read"], edit: ["workflow.read", "workflow.edit"] },
 };
 
-const SELECT = "h-9 min-w-0 rounded-md border border-border-strong bg-surface px-2 text-sm text-fg disabled:opacity-60";
+// Disabled is the DS's own look (bg-disabled, fg-disabled), not a faded copy (feedback states, 7a).
+const SELECT = "h-9 min-w-0 rounded-md border border-border-strong bg-surface px-2 text-sm text-fg disabled:border-border disabled:bg-disabled disabled:text-fg-disabled";
 const TEAMS_PAGE = 200;
 
 /**
@@ -122,7 +124,11 @@ export function ShareDialog({ kind, id, name, onClose }: Props & { onClose(): vo
         ) : access.data ? (
           <ShareForm kind={kind} id={id} access={access.data} onClose={onClose} />
         ) : (
-          <p className="text-sm text-fg-muted">{t("share.loading")}</p>
+          // Loading (d-activity loading A): the spinner and the words in the activity tone, said politely.
+          <p role="status" aria-busy="true" className="inline-flex items-center gap-inline-xs text-sm font-medium text-activity">
+            <LoaderCircle aria-hidden className="size-icon-sm shrink-0 fb-spin" />
+            {t("share.loading")}
+          </p>
         )}
       </DialogContent>
     </Dialog>
@@ -188,7 +194,13 @@ function ShareForm({ kind, id, access, onClose }: { kind: ShareKind; id: string;
     <>
       <p className="text-sm text-fg-muted">{t("share.made_by", { name: nameOf(access.created_by) })}</p>
       {people.length === 0 && teamShares.length === 0 ? (
-        <p className="text-sm">{t("share.nobody")}</p>
+        // Empty (empty A, compact for a dialog): the empty tone's mark, drawn once, beside the words.
+        <p className="flex items-center gap-inline-xs text-sm" data-testid="share-nobody">
+          <span aria-hidden className="inline-grid size-7 shrink-0 place-items-center rounded-pill bg-empty-bg text-empty">
+            <DrawIcon icon={Users} illustrate className="size-icon-sm" />
+          </span>
+          {t("share.nobody")}
+        </p>
       ) : (
         <ul className="grid gap-2">
           {teamShares.map((s) => (
@@ -247,16 +259,21 @@ function ShareForm({ kind, id, access, onClose }: { kind: ShareKind; id: string;
           <option value="use">{levelWord("use")}</option>
           <option value="edit">{levelWord("edit")}</option>
         </select>
-        <Button variant="secondary" size="sm" disabled={busy || pick === ""} onClick={add}>
+        <Button
+          variant="secondary"
+          size="sm"
+          disabledReason={busy ? t("ds.disabled.busy") : pick === "" ? t("share.pick_first") : undefined}
+          onClick={add}
+        >
           {t("share.add")}
         </Button>
       </div>
       {error && <ApiErrorMessage error={error} />}
       <DialogFooter>
-        <Button variant="secondary" onClick={onClose} disabled={busy}>
+        <Button variant="secondary" onClick={onClose} disabledReason={busy ? t("ds.disabled.busy") : undefined}>
           {t("ds.cancel")}
         </Button>
-        <Button variant="primary" onClick={() => void save()} disabled={busy}>
+        <Button variant="primary" onClick={() => void save()} busy={busy} busyLabel={t("ds.busy.saving")}>
           {t("share.save")}
         </Button>
       </DialogFooter>

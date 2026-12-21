@@ -72,7 +72,10 @@ test("the_dialog_only_asks_and_a_move_without_tests_is_made_and_said_in_versions
   // The dialog closes at once: the outcome is said in Versions.
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   const section = await progress();
-  expect(await within(section).findByText("Version 2 was made from version 1 on the current release. It is live now.")).toBeVisible();
+  const made = await within(section).findByText("Version 2 was made from version 1 on the current release. It is live now.");
+  expect(made).toBeVisible();
+  // Done in the success look: the check is drawn in beside it.
+  expect(made.querySelector("[data-draw-icon].text-success")).not.toBeNull();
   expect(screen.getByTestId("migration-announce")).toHaveTextContent("Version 2 was made from version 1");
   const sent = fake.requestsTo(`/v1/agents/${agent.id}/versions/1/migrate`, "POST");
   expect(sent).toHaveLength(1);
@@ -108,6 +111,8 @@ test("a_refused_migration_names_every_missing_piece_in_versions_and_makes_nothin
   await confirmMove(user);
 
   const gaps = await within(await progress()).findByRole("list", { name: "Nothing was made. These are missing in the current release:" });
+  // Blocked, not failed: this release lacks parts.
+  expect(gaps.closest("[data-tone]")).toHaveAttribute("data-tone", "blocked");
   const items = within(gaps).getAllByRole("listitem");
   expect(items).toHaveLength(2);
   expect(items[0]).toHaveTextContent("The engine in this release does not support the setting engine_settings.conversation.");
@@ -140,7 +145,13 @@ test("the_tests_progress_in_versions_line_by_line_and_failing_tests_are_overridd
   const section = await progress();
   const lines = await within(section).findByRole("list", { name: "Tests on the current release" });
   await waitFor(() => expect(within(lines).getAllByTestId("migration-test")).toHaveLength(2));
-  for (const line of within(lines).getAllByTestId("migration-test")) expect(line).toHaveTextContent("Working");
+  for (const line of within(lines).getAllByTestId("migration-test")) {
+    expect(line).toHaveTextContent("Working");
+    // Working in the activity tone, not a grey chip.
+    expect(line.querySelector('[data-tone="activity"]')).not.toBeNull();
+  }
+  // "x of y" as a progress bar: none of the two has an outcome yet.
+  expect(within(section).getByRole("progressbar", { name: "Tests on the current release" })).toHaveAttribute("aria-valuenow", "0");
   expect(screen.getByTestId("migration-announce")).toHaveTextContent("Version 1: the tests are running on the current release.");
   // While a move is under way, no other move of this agent is started.
   const button = within(await row(1)).getByRole("button", { name: MOVE });
@@ -156,7 +167,9 @@ test("the_tests_progress_in_versions_line_by_line_and_failing_tests_are_overridd
   await waitFor(() => expect(versionReads()).toBeGreaterThanOrEqual(before + 2));
   expect(calls()).toHaveLength(1);
   expect(fake.agentVersions.get(agent.id)).toHaveLength(1);
-  expect(within(await row(1)).getByTestId("migration-candidate")).toHaveTextContent("Tests on the current release: 0 of 2 done");
+  const pending = within(await row(1)).getByTestId("migration-candidate");
+  expect(pending).toHaveTextContent("Tests on the current release: 0 of 2 done");
+  expect(pending.querySelector('[data-tone="activity"]')).not.toBeNull();
 
   // They finish and one fails: Failed and Passed, and the reason is asked in line.
   tests.state = "done";

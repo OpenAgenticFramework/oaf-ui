@@ -19,10 +19,15 @@ import { useApi, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
+import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
 import { Link, navigate } from "../../shell/router";
 import { AGENT_PUBLISH } from "../m06/VersionsPanel";
 import { KIND_ICON, local, type Starter, type UsedStarter } from "./starters";
+
+/** How long the arrival ring stays where motion is reduced (a static ring), as the banner's does. */
+const RING_STAYS_MS = 4000;
 
 const TITLE = "font-medium text-fg underline-offset-4 hover:underline";
 
@@ -38,6 +43,13 @@ export function MadeStarter({ made, starter, name }: { made: UsedStarter; starte
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   useEffect(() => ready.current?.focus(), []);
+  // The ring around the check plays once; under reduced motion it is a static ring for as long as the
+  // class is on, so it comes off after RING_STAYS_MS.
+  const [ring, setRing] = useState(true);
+  useEffect(() => {
+    const id = setTimeout(() => setRing(false), RING_STAYS_MS);
+    return () => clearTimeout(id);
+  }, []);
   const agents = made.agents.map((agent) => (published.includes(agent.id) ? { ...agent, state: "published" as const } : agent));
   const drafts = agents.filter((agent) => agent.state === "draft");
   const workflowPath = made.workflow_id ? `/workflows/${encodeURIComponent(made.workflow_id)}` : null;
@@ -84,8 +96,17 @@ export function MadeStarter({ made, starter, name }: { made: UsedStarter; starte
   const AgentIcon = KIND_ICON.agent;
   return (
     <section aria-labelledby={heading} className="grid gap-4">
-      <p ref={ready} tabIndex={-1} role="status" className="flex items-center gap-2 text-sm text-fg outline-none">
-        <CircleCheck aria-hidden className="size-4 shrink-0 text-success" />
+      {/* Done (success B, F-040): the success tone and stripe, the check drawn once and a ring around it. */}
+      <p
+        ref={ready}
+        tabIndex={-1}
+        role="status"
+        data-tone="success"
+        className="oaf-notice flex items-center gap-2 rounded-lg border border-success-border bg-success-bg p-inset-md text-sm text-fg outline-none"
+      >
+        <span className={cn("inline-flex shrink-0 rounded-pill text-success", ring && "fb-ring-once")}>
+          <DrawIcon icon={CircleCheck} className="size-4" />
+        </span>
         {t(lead.draft ? "starters.ready_draft" : "starters.ready", { name: lead.name })}
       </p>
       <h2 id={heading} className="text-lg font-semibold text-fg">
@@ -114,12 +135,12 @@ export function MadeStarter({ made, starter, name }: { made: UsedStarter; starte
       </p>
       {error && <ApiErrorMessage error={error} />}
       <div className="flex flex-wrap items-center gap-2">
-        <Button disabled={busy} onClick={() => navigate(next)}>
+        <Button disabledReason={busy ? t("ds.disabled.busy") : undefined} onClick={() => navigate(next)}>
           {toWorkflow ? <WorkflowIcon aria-hidden /> : <AgentIcon aria-hidden />}
           {t(toWorkflow ? "starters.open_workflow" : "starters.open_agent")}
         </Button>
         {publishHere && (
-          <Button variant="secondary" disabled={busy} onClick={() => void publishAndOpen()}>
+          <Button variant="secondary" busy={busy} busyLabel={t("ds.busy.publishing")} onClick={() => void publishAndOpen()}>
             {t(toWorkflow ? "starters.publish_and_open" : "starters.publish_agent")}
           </Button>
         )}

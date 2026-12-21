@@ -20,7 +20,7 @@
  * Failed once they are done.
  */
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpCircle, CheckCircle2, LoaderCircle, XCircle } from "lucide-react";
+import { ArrowUpCircle, CheckCircle2, CircleCheck, LoaderCircle, XCircle } from "lucide-react";
 import { useId, useState } from "react";
 import { asErrorBody } from "../../api/errors";
 import { Button } from "../../ds/components/button";
@@ -29,6 +29,9 @@ import { Textarea } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { Banner } from "../../ds/patterns/Banner";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
+import { LoadingBar } from "../../ds/patterns/Loading";
+import { ProgressBar } from "../../ds/patterns/ProgressBar";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/migrateGeneration.json";
@@ -148,8 +151,21 @@ function Progress({
       <p id={migrationNoteId(target)} className="sr-only">
         {t("migrate_generation.in_progress", { version })}
       </p>
-      {phase === "checking" && <p className="text-fg-muted">{t("migrate_generation.checking", { version })}</p>}
+      {phase === "checking" && (
+        // Working, in the activity tone (F-030): the bar and the turning spinner, not grey words alone.
+        <div className="grid gap-stack-xs">
+          <LoadingBar className="max-w-sm" />
+          <p className="inline-flex items-center gap-inline-xs text-activity">
+            <LoaderCircle aria-hidden className="size-icon-sm shrink-0 fb-spin" />
+            {t("migrate_generation.checking", { version })}
+          </p>
+        </div>
+      )}
       {phase === "testing" && <p>{t("migrate_generation.testing")}</p>}
+      {phase === "testing" && ids.length > 0 && (
+        // "x of y" as a bar (F-030): the share of the tests that have an outcome on the new release.
+        <ProgressBar className="max-w-sm" label={t("migrate_generation.tests_list")} value={ids.filter((testId) => lineOf(testId).state !== "working").length / ids.length} />
+      )}
       {failedTitle && <p>{t("migrate_generation.tests_body")}</p>}
       {testsShown && ids.length > 0 && (
         <ul className="grid divide-y divide-border" aria-label={t("migrate_generation.tests_list")} data-testid="migration-tests">
@@ -176,9 +192,16 @@ function Progress({
           })}
         </ul>
       )}
-      {phase === "made" && <p>{t("migrate_generation.done", { version: state.made, source: version })}</p>}
+      {phase === "made" && (
+        // Done, in the success look (F-040): the check draws once beside the words.
+        <p className="flex items-start gap-inline-xs">
+          <DrawIcon icon={CircleCheck} className="mt-0.5 size-icon-sm shrink-0 text-success" />
+          {t("migrate_generation.done", { version: state.made, source: version })}
+        </p>
+      )}
       {phase === "missing" && state.missing && (
-        <Banner tone="danger" title={t("migrate_generation.missing_title")}>
+        // Blocked, not failed (F-067, F-091): this release lacks parts the version needs.
+        <Banner tone="blocked" title={t("migrate_generation.missing_title")}>
           <ul className="grid list-disc gap-1 pl-5" aria-label={t("migrate_generation.missing_title")}>
             {state.missing.map((gap, n) => (
               <li key={`${gap.kind}:${gap.name}:${n}`}>
@@ -205,15 +228,16 @@ function Progress({
             label={t("migrate_generation.override_reason")}
             description={t("migrate_generation.override_reason_hint")}
             error={tried && noReason ? t("migrate_generation.override_reason_required") : undefined}
+            announceError
           >
             {(p) => <Textarea {...p} rows={3} maxLength={OVERRIDE_REASON_MAX} required value={reason} onChange={(e) => setReason(e.target.value)} />}
           </Field>
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" variant="danger" size="sm" disabled={busy}>
+            <Button type="submit" variant="danger" size="sm" busy={phase === "overriding"} busyLabel={t("ds.busy.working")}>
               <ArrowUpCircle aria-hidden />
               {t("migrate_generation.move_anyway")}
             </Button>
-            <Button type="button" variant="secondary" size="sm" onClick={() => dismissMigration(target)} disabled={busy}>
+            <Button type="button" variant="secondary" size="sm" onClick={() => dismissMigration(target)} disabledReason={busy ? t("ds.disabled.busy") : undefined}>
               {t("ds.cancel")}
             </Button>
           </div>
@@ -255,7 +279,7 @@ function TestState({ state }: { state: MigrationTestLine["state"] }) {
   const t = useT();
   if (state === "working")
     return (
-      <Badge icon={LoaderCircle} className="[&_[data-icon]]:motion-safe:animate-spin">
+      <Badge tone="activity" icon={LoaderCircle}>
         {t("migrate_generation.test_working")}
       </Badge>
     );

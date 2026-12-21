@@ -23,7 +23,8 @@
         "use_workflow": "Can see",
         "edit": "Can edit",
         "other": "Other access"
-      }
+      },
+      "pick_first": "Choose a person first."
     }
   },
   "es": {
@@ -50,7 +51,8 @@
         "use_workflow": "Puede ver",
         "edit": "Puede editar",
         "other": "Otro acceso"
-      }
+      },
+      "pick_first": "Primero elige a una persona."
     }
   }
 }

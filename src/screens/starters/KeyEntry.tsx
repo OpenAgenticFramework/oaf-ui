@@ -97,11 +97,17 @@ export function KeyEntry({ control, service, onSaving, onSaved, onCancel }: KeyE
             void save();
           }}
         />
-        <Button variant="secondary" disabled={busy || key.trim() === ""} onClick={() => void save()}>
+        <Button
+          variant="secondary"
+          busy={busy}
+          busyLabel={t("ds.busy.saving")}
+          disabledReason={key.trim() === "" ? t("starters.paste_key_first") : undefined}
+          onClick={() => void save()}
+        >
           {t("starters.save_key")}
         </Button>
         {onCancel && (
-          <Button variant="secondary" disabled={busy} onClick={onCancel}>
+          <Button variant="secondary" disabledReason={busy ? t("ds.disabled.busy") : undefined} onClick={onCancel}>
             {t("ds.cancel")}
           </Button>
         )}

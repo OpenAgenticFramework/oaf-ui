@@ -188,3 +188,37 @@ test("reopening the dialog starts from what the service says now, not from an ea
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(fake.requestsTo(`/v1/access/agent/${agent.id}`, "PUT").map((r) => r.body)).toEqual([{ shares: [] }]);
 });
+
+test("the dialog says nobody yet in the empty look, says why Add waits, and Save is busy while it is sent", async () => {
+  const fake = seed("builder");
+  const agent = fake.publishAgent({ name: "Support bot" });
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const fetch = fake.fetch;
+  Object.assign(fake, {
+    fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (input instanceof Request && input.method === "PUT" && input.url.endsWith(`/v1/access/agent/${agent.id}`)) await held;
+      return fetch(input, init);
+    },
+  });
+  await renderSignedIn(fake, () => <ShareButton kind="agent" id={agent.id} name={agent.name} createdBy={agent.created_by} />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Share" }));
+  const dialog = await screen.findByRole("dialog", { name: "Share Support bot" });
+  const nobody = await within(dialog).findByTestId("share-nobody");
+  expect(nobody).toHaveTextContent("It is not shared with anyone yet.");
+  expect(nobody.querySelector("[data-draw-icon]")).not.toBeNull();
+
+  const add = within(dialog).getByRole("button", { name: "Add" });
+  expect(add).toHaveAttribute("aria-disabled", "true");
+  expect(add).toHaveAccessibleDescription(/Choose a person first\./);
+
+  await user.selectOptions(within(dialog).getByRole("combobox", { name: "Add a person" }), "Nina");
+  await user.click(within(dialog).getByRole("button", { name: "Add" }));
+  await user.click(within(dialog).getByRole("button", { name: "Save" }));
+  const saving = await within(dialog).findByRole("button", { name: /Saving/ });
+  expect(saving).toHaveAttribute("aria-busy", "true");
+  expect(saving).toHaveFocus();
+  release();
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});

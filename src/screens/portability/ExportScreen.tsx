@@ -24,13 +24,16 @@
  * one arrives ticked, and the rest of the lists are still there to add to it.
  */
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Download, TriangleAlert } from "lucide-react";
+import { ArrowLeft, CircleCheck, Download, FileStack, TriangleAlert } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { Input } from "../../ds/components/input";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
+import { EmptyState } from "../../ds/patterns/EmptyState";
+import { Loading } from "../../ds/patterns/Loading";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
@@ -142,8 +145,8 @@ export default function ExportScreen({ area, preselect }: { area: Area; preselec
       </div>
       {agents.isError && <Refusal error={asErrorBody(agents.error)} />}
       {workflows.isError && <Refusal error={asErrorBody(workflows.error)} />}
-      {reading && !agents.isError && !workflows.isError && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
-      {!reading && empty && <p className="text-sm text-fg-muted">{t("portability.nothing_to_export")}</p>}
+      {reading && !agents.isError && !workflows.isError && <Loading />}
+      {!reading && empty && <EmptyState icon={FileStack} titleKey="portability.nothing_to_export" bodyKey="portability.nothing_to_export_body" />}
       {!reading && !empty && (
         // The filter, the lists, the count and the button are one form: stack-md apart, the page gap above.
         <div className="grid gap-stack-md">
@@ -160,7 +163,13 @@ export default function ExportScreen({ area, preselect }: { area: Area; preselec
           {(area === "agents" ? [agentSection, workflowSection] : [workflowSection, agentSection]).map((section) => section)}
           <p className="text-sm text-fg-muted">{t("portability.picked", { agents: pickedAgents.length, workflows: pickedWorkflows.length })}</p>
           {error && <Refusal error={error} />}
-          <Button className="w-fit" disabled={busy || total === 0} onClick={() => void asked()}>
+          <Button
+            className="w-fit"
+            busy={busy}
+            busyLabel={t("ds.busy.exporting")}
+            disabledReason={total === 0 ? t("portability.pick_first") : undefined}
+            onClick={() => void asked()}
+          >
             {t("portability.review")}
           </Button>
         </div>
@@ -298,12 +307,10 @@ function WhatGoesIn({ bundle, picked, onChange }: { bundle: DefinitionBundle; pi
       </section>
 
       {secrets.length > 0 && (
-        <section
-          role="alert"
-          className="grid gap-2 rounded-lg border border-status-waiting_for_person bg-status-waiting_for_person-bg p-4 text-status-waiting_for_person-fg"
-        >
+        // A warning (F-048): the warning tone with its stripe, its triangle tilting once; not the Needs you teal.
+        <section role="alert" data-tone="warning" className="oaf-notice grid gap-2 rounded-lg border border-warning-border bg-warning-bg p-4 text-fg">
           <h2 className="flex items-center gap-2 text-base font-semibold">
-            <TriangleAlert aria-hidden className="size-4 shrink-0" />
+            <TriangleAlert aria-hidden className="fb-tilt-once size-4 shrink-0 text-warning" />
             {t("portability.secrets_title")}
           </h2>
           <p className="text-sm">{t("portability.secrets_body")}</p>
@@ -333,7 +340,9 @@ function WhatGoesIn({ bundle, picked, onChange }: { bundle: DefinitionBundle; pi
         </Button>
       </div>
       {saved && (
-        <p role="status" className="text-sm text-fg-muted">
+        // Done, in the success look (F-040): the check draws once beside the words.
+        <p role="status" className="flex items-start gap-inline-xs text-sm text-fg">
+          <DrawIcon icon={CircleCheck} className="mt-0.5 size-4 shrink-0 text-success" />
           {t("portability.downloaded")}
         </p>
       )}

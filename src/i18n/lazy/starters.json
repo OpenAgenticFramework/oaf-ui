@@ -58,7 +58,9 @@
       "ready_draft": "{name} is ready as a draft.",
       "ready": "{name} is ready.",
       "state_draft": "Draft",
-      "state_published": "Published"
+      "state_published": "Published",
+      "fill_required": "Fill in every required field first.",
+      "paste_key_first": "Paste the key first."
     }
   },
   "es": {
@@ -120,7 +122,9 @@
       "ready_draft": "{name} está listo como borrador.",
       "ready": "{name} está listo.",
       "state_draft": "Borrador",
-      "state_published": "Publicado"
+      "state_published": "Publicado",
+      "fill_required": "Primero completa todos los campos obligatorios.",
+      "paste_key_first": "Primero pega la clave."
     }
   }
 }

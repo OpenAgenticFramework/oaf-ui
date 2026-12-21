@@ -11,17 +11,18 @@
  * in: New agent and New workflow send a template here with the name they were given.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, LayoutTemplate } from "lucide-react";
+import { ArrowLeft, CircleAlert, LayoutTemplate, Lock, MapPinOff } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
 import { Button } from "../../ds/components/button";
-import { Field, Form, type FieldControlProps } from "../../ds/components/form";
+import { Field, FieldError, Form, type FieldControlProps } from "../../ds/components/form";
 import { Input, Textarea } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
+import { LoadingLabel } from "../../ds/patterns/Loading";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
@@ -53,8 +54,15 @@ export function UseStarter({ slug }: { slug: string }) {
         {starter && <p className="text-sm text-fg-muted">{local(starter.summary, i18n.language)}</p>}
       </div>
       {starters.isError && <ApiErrorBanner error={asErrorBody(starters.error)} onRetry={() => void starters.refetch()} />}
-      {starters.data && !starter && <p className="text-sm text-fg-muted">{t("starters.not_found")}</p>}
-      {starter && (mayUse ? <StarterForm key={starter.slug} starter={starter} /> : <p className="text-sm text-fg-muted">{t("starters.read_only")}.</p>)}
+      {starters.isPending && <LoadingLabel />}
+      {starters.data && !starter && (
+        // Blocked, not found (F-089): the tone's icon beside the words, not grey prose alone.
+        <p className="flex items-start gap-inline-xs text-sm text-fg">
+          <MapPinOff aria-hidden className="mt-0.5 size-icon-sm shrink-0 text-blocked" />
+          {t("starters.not_found")}
+        </p>
+      )}
+      {starter && (mayUse ? <StarterForm key={starter.slug} starter={starter} /> : <ReadOnly />)}
     </Page>
   );
 }
@@ -121,9 +129,14 @@ function StarterForm({ starter }: { starter: Starter }) {
       ))}
       {error && !onField && (refusal?.field === "model" ? <NoModel /> : <ApiErrorMessage error={error} />)}
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" disabled={busy || !isComplete(starter, draft)}>
+        <Button
+          type="submit"
+          busy={busy}
+          busyLabel={t("ds.busy.creating")}
+          disabledReason={isComplete(starter, draft) ? undefined : t("starters.fill_required")}
+        >
           <LayoutTemplate aria-hidden />
-          {t(busy ? "starters.creating" : starter.kind === "agent" ? "starters.create_agent" : "starters.create_workflow")}
+          {t(starter.kind === "agent" ? "starters.create_agent" : "starters.create_workflow")}
         </Button>
         <Button variant="ghost" asChild>
           <Link href={TEMPLATES_PATH}>{t("ds.cancel")}</Link>
@@ -139,15 +152,30 @@ function withName(draft: Draft, starter: Starter, name: string | null): Draft {
   return given && starter.fields.some((f) => f.name === "name" && f.kind === "text") ? { ...draft, name: given } : draft;
 }
 
+/** Somebody without the right to use templates (F-089): the blocked tone's lock beside the reason. */
+function ReadOnly() {
+  const t = useT();
+  return (
+    <p className="flex items-start gap-inline-xs text-sm text-fg">
+      <Lock aria-hidden className="fb-settle mt-0.5 size-icon-sm shrink-0 text-blocked" />
+      {t("starters.read_only")}.
+    </p>
+  );
+}
+
+/** The refusal for a workspace with no default model (F-058): the error's look, its icon and the way out. */
 function NoModel() {
   const t = useT();
   return (
-    <p role="alert" className="text-sm text-danger">
-      {t("starters.no_model")}{" "}
-      <Link href="/settings" className={LINK}>
-        {t("starters.open_settings")}
-      </Link>
-    </p>
+    <div role="alert" data-tone="danger" className="fb-enter flex items-start gap-2 rounded-md border border-danger bg-surface px-3 py-2 text-sm text-danger">
+      <CircleAlert aria-hidden className="fb-pop mt-0.5 size-4 shrink-0" />
+      <p>
+        {t("starters.no_model")}{" "}
+        <Link href="/settings" className={LINK}>
+          {t("starters.open_settings")}
+        </Link>
+      </p>
+    </div>
   );
 }
 
@@ -177,11 +205,7 @@ function StarterControl({ field, value, error, onChange }: ControlProps) {
             {help}
           </p>
         )}
-        {error && (
-          <p id={`${id}-err`} className="text-sm text-danger">
-            {error}
-          </p>
-        )}
+        {error && <FieldError id={`${id}-err`}>{error}</FieldError>}
       </div>
     );
   const text = String(value);
@@ -221,7 +245,12 @@ function ConnectionPicker({ control, field, value, onChange }: { control: FieldC
   const [adding, setAdding] = useState(false);
   const service = field.key_connection;
   if (connections.isError) return <ApiErrorMessage error={asErrorBody(connections.error)} />;
-  if (!connections.data) return <p id={control.id} className="text-sm text-fg-muted">{t("shell.loading")}</p>;
+  if (!connections.data)
+    return (
+      <div id={control.id} aria-busy="true">
+        <LoadingLabel />
+      </div>
+    );
   const fitting = connections.data.filter((c) => field.connection_kinds.includes(c.kind) && (!service?.base_url || c.settings.base_url === service.base_url));
   if (service && (adding || fitting.length === 0))
     return (

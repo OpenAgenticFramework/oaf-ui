@@ -20,7 +20,7 @@
  * re-reads `getSetupStatus` afterwards rather than deciding the step here.
  */
 import { useCallback, useState } from "react";
-import { CheckCircle2, XCircle } from "lucide-react";
+import { CheckCircle2, LoaderCircle, XCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { i18n as I18n } from "i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -28,6 +28,8 @@ import { useApi } from "../../api/react";
 import type { components } from "../../api/schema";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
+import { LoadingBar } from "../../ds/patterns/Loading";
+import { ThinkingDots } from "../../ds/patterns/ThinkingDots";
 import { useT, type Translate } from "../../i18n";
 
 export type RunnerCheckReport = components["schemas"]["RunnerCheckReport"];
@@ -82,21 +84,48 @@ export function problemText(problem: RunnerCheckProblem, t: Translate, i18n: I18
 /**
  * The last check as a person reads it: "isolation works", or every problem in the order the runner
  * found them. State is never colour alone — each badge carries its own icon and its own words.
+ *
+ * Feedback states (F-015, F-030): pass `busy` while the check runs. A check starts a container and can
+ * take a minute or two, so the wait is drawn, not only a dimmed button: the 3 px activity bar and
+ * "Checking" with its spinner and dots, in the activity tone (still under reduced motion: the stripes and
+ * the word carry it). Wait and result sit in one polite status that stays mounted, so the result is
+ * said when it arrives; a refusal stays its own alert, outside it.
  */
-export function RunnerCheckResult({ report, error }: { report: RunnerCheckReport | null; error: ApiErrorBody | null }) {
+export function RunnerCheckResult({ report, error, busy = false }: { report: RunnerCheckReport | null; error: ApiErrorBody | null; busy?: boolean }) {
+  const t = useT();
+  return (
+    <>
+      <div role="status" aria-busy={busy || undefined} data-runner-check="" className="grid gap-2 empty:hidden">
+        {busy ? (
+          <div className="grid gap-stack-xs">
+            <LoadingBar className="max-w-sm" />
+            <p className="m-0 inline-flex items-center gap-inline-xs text-sm font-medium text-activity">
+              <LoaderCircle aria-hidden className="size-icon-sm shrink-0 fb-spin" />
+              {t("ds.busy.checking")}
+              <ThinkingDots />
+            </p>
+          </div>
+        ) : (
+          !error && report !== null && <Outcome report={report} />
+        )}
+      </div>
+      {error && !busy && <ApiErrorMessage error={error} />}
+    </>
+  );
+}
+
+function Outcome({ report }: { report: RunnerCheckReport }) {
   const t = useT();
   const { i18n } = useTranslation();
-  if (error) return <ApiErrorMessage error={error} />;
-  if (report === null) return null;
   if (report.ok) {
     return (
-      <Badge tone="ok" icon={CheckCircle2}>
+      <Badge tone="ok" icon={CheckCircle2} className="fb-enter w-fit">
         {t("runner.check.ok")}
       </Badge>
     );
   }
   return (
-    <div className="grid gap-2">
+    <div className="fb-enter grid gap-2">
       <Badge tone="danger" icon={XCircle}>
         {t("runner.check.problems_title")}
       </Badge>

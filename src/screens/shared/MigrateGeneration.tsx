@@ -17,7 +17,7 @@
  *
  * Loaded on demand from `MigrateVersionAction`, with its own words.
  */
-import { ArrowUpCircle } from "lucide-react";
+import { ArrowUpCircle, LoaderCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "../../ds/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../../ds/components/dialog";
@@ -71,7 +71,10 @@ export default function MigrateGenerationDialog({
         <DialogDescription>{t("migrate_generation.body", { version })}</DialogDescription>
         <div className="grid gap-1 text-sm" data-testid="migration-tests-to-check">
           {names === undefined ? (
-            <p className="text-fg-muted">{t("migrate_generation.tests_reading")}</p>
+            <p role="status" className="inline-flex items-center gap-inline-xs text-activity">
+              <LoaderCircle aria-hidden className="size-icon-sm shrink-0 fb-spin" />
+              {t("migrate_generation.tests_reading")}
+            </p>
           ) : names === null ? (
             <p>{t("migrate_generation.tests_unknown")}</p>
           ) : names.length === 0 ? (
