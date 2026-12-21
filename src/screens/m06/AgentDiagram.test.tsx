@@ -161,7 +161,7 @@ describe("run looks", () => {
 
   test("a_queued_run_draws_the_agent_badge_in_its_look_and_says_queued", () => {
     i18n.changeLanguage("en");
-    const run: RunHighlight = { edges: {}, live: "agent", failed: null, nodes: { agent: { state: "running", ms: null } }, unused: [], over: false };
+    const run: RunHighlight = { edges: {}, moments: {}, live: "agent", failed: null, nodes: { agent: { state: "running", ms: null } }, unused: [], over: false };
     render(
       <I18nextProvider i18n={i18n}>
         <AgentDiagram data={DATA} idPrefix="ad" selected={null} listView={false} onOpen={() => undefined} toolbar={<span>switch</span>} run={run} runStatus="queued" />
@@ -172,5 +172,59 @@ describe("run looks", () => {
     expect(badge).toHaveTextContent("Queued");
     // The working ring stays on the live node; the activity tone is agentPage.css's (never the accent).
     expect(nodeEl("agent")).toHaveAttribute("data-run", "live");
+  });
+});
+
+describe("a called node's call and result edges", () => {
+  const RUN = { id: "run_1", status: "running", started_by: { kind: "user", id: "usr_1" } } as Run;
+  let seq = 0;
+  const ev = (type: string, payload: Record<string, unknown>) => ({ id: `e${++seq}`, seq, type, payload, time: "2026-12-21T10:00:00Z" }) as unknown as RunEvent;
+  const line = (key: string) => document.querySelector<SVGPathElement>(`[data-edge="${key}"] .oaf-ad__line`);
+  const flowOn = (key: string) => document.querySelector(`[data-edge="${key}"] [data-testid="edge-flow"]`);
+
+  test("every_tool_knowledge_and_sub_agent_has_both_edges_and_the_hosts_one", () => {
+    draw();
+    for (const id of ["cap-tool-http.get", "cap-tool-email.send", "cap-knowledge"]) {
+      expect(document.querySelector(`[data-edge="agent>${id}"]`)?.getAttribute("data-pair")).toBe("call");
+      expect(document.querySelector(`[data-edge="${id}>agent"]`)?.getAttribute("data-pair")).toBe("result");
+    }
+    // The inputs and outputs keep one line, with no pair.
+    expect(document.querySelector('[data-edge="in-conversation>agent"]')?.hasAttribute("data-pair")).toBe(false);
+    expect(document.querySelector('[data-edge="agent>out-reply"]')?.hasAttribute("data-pair")).toBe(false);
+    // No run: nothing is dim, every line carries its arrowhead.
+    expect(document.querySelectorAll(".oaf-ad__line[data-dim]")).toHaveLength(0);
+    for (const l of document.querySelectorAll(".oaf-ad__line")) expect(l.getAttribute("marker-end")).toMatch(/^url\(#ad-head/);
+  });
+
+  test("the_call_in_flight_is_live_and_its_result_edge_dim", () => {
+    draw(runHighlight(DATA, { run: RUN, events: [ev("run.tool_call.started", { tool_id: "http.get" })] }));
+    expect(line("agent>cap-tool-http.get")?.getAttribute("data-run")).toBe("live");
+    expect(line("agent>cap-tool-http.get")?.hasAttribute("data-moment")).toBe(true);
+    expect(flowOn("agent>cap-tool-http.get")).not.toBeNull();
+    expect(line("cap-tool-http.get>agent")?.hasAttribute("data-dim")).toBe(true);
+    expect(flowOn("cap-tool-http.get>agent")).toBeNull();
+    // A pair that is not the moment: both dim.
+    expect(line("agent>cap-tool-email.send")?.hasAttribute("data-dim")).toBe(true);
+    expect(line("cap-tool-email.send>agent")?.hasAttribute("data-dim")).toBe(true);
+  });
+
+  test("the_result_back_is_live_toward_the_agent_and_the_call_dim", () => {
+    draw(runHighlight(DATA, { run: RUN, events: [ev("run.tool_call.started", { tool_id: "http.get" }), ev("run.tool_call.completed", { tool_id: "http.get", output: {} })] }));
+    expect(line("cap-tool-http.get>agent")?.getAttribute("data-run")).toBe("live");
+    expect(line("cap-tool-http.get>agent")?.getAttribute("marker-end")).toBe("url(#ad-head-active)");
+    expect(flowOn("cap-tool-http.get>agent")).not.toBeNull();
+    expect(line("agent>cap-tool-http.get")?.hasAttribute("data-dim")).toBe(true);
+    expect(flowOn("agent>cap-tool-http.get")).toBeNull();
+    // Only one flow: the result's (the edge in is not live while the agent works on a result).
+    expect(document.querySelectorAll('[data-testid="edge-flow"]')).toHaveLength(1);
+  });
+
+  test("a_failed_result_is_red_and_flows_red_while_it_is_the_moment", () => {
+    draw(runHighlight(DATA, { run: RUN, events: [ev("run.tool_call.completed", { tool_id: "email.send", error: { code: "tool.failed" } })] }));
+    const back = line("cap-tool-email.send>agent")!;
+    expect(back.getAttribute("data-run")).toBe("failed");
+    expect(back.getAttribute("marker-end")).toBe("url(#ad-head-failed)");
+    expect(back.hasAttribute("data-moment")).toBe(true);
+    expect(flowOn("cap-tool-email.send>agent")?.getAttribute("data-run")).toBe("failed");
   });
 });
