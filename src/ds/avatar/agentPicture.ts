@@ -12,6 +12,8 @@
  * through the generated client (`GET /v1/files/{id}/content`, the contract's path on the API's origin)
  * and shown from a `blob:` address.
  *
+ * The file's size is read first and a file past `PICTURE_MAX_BYTES` is never downloaded.
+ *
  * **One read per file per session.** A file's bytes never change (a new picture is a new file id), so
  * the address is kept for the session (`staleTime` and `gcTime` infinite) and every avatar of that
  * agent shares it. A refusal or a failure is the answer for the session too (`retry: false`): the
@@ -28,6 +30,11 @@ export const agentPictureKey = (fileId: string) => ["agent-picture", fileId] as 
 
 /** The picture's bytes as a `blob:` address; throws on any refusal, so the caller keeps the robot. */
 export async function readAgentPicture(client: ApiClient, fileId: string): Promise<string> {
+  // The size first (`getFile`, the same read rule as the link): the API keeps files far larger than
+  // any avatar, and every reader of the agent would otherwise download one whole before dropping it.
+  const meta = await client.GET("/v1/files/{file_id}", { params: { path: { file_id: fileId } } });
+  if (!meta.data) throw meta.error ?? new Error("picture refused");
+  if (meta.data.size === 0 || meta.data.size > PICTURE_MAX_BYTES) throw new Error("picture size");
   const link = await client.POST("/v1/files/{file_id}/download-link", { params: { path: { file_id: fileId } } });
   if (!link.data) throw link.error ?? new Error("download link refused");
   // The same three fields an upload link has; anything else in the answer is not used.

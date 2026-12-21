@@ -62,6 +62,7 @@ test("the agent page shows the uploaded picture in its head, its diagram node an
   expect(answer.closest('[data-testid="agent-avatar"]')).toHaveAttribute("aria-hidden", "true");
 
   // Every place shared the one read.
+  expect(fake.requests.filter((r) => r.method === "GET" && r.path === `/v1/files/${file}`)).toHaveLength(1);
   expect(fake.requestsTo(`/v1/files/${file}/download-link`, "POST")).toHaveLength(1);
   expect(fake.requests.filter((r) => r.method === "GET" && r.path === `/v1/files/${file}/content`)).toHaveLength(1);
 }, 20_000);

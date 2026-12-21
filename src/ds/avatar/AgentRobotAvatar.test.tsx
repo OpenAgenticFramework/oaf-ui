@@ -96,6 +96,20 @@ test("a picture that cannot be drawn leaves the robot", async () => {
   expect(screen.getByTestId("agent-avatar-robot")).toBeInTheDocument();
 });
 
+test("a file too large for an avatar is never downloaded: the robot stays", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Huge picture" });
+  const file = fake.plantAgentPicture(agent.id, { size: 6 * 1024 * 1024 });
+  await renderSignedIn(fake, () => <AgentRobotAvatar agentId={agent.id} pictureFileId={file} />);
+  await waitFor(() => expect(fake.requests.filter((r) => r.method === "GET" && r.path === `/v1/files/${file}`)).toHaveLength(1));
+  // Give a wrong next step the time to happen before checking it did not.
+  await new Promise((done) => setTimeout(done, 50));
+  expect(fake.requestsTo(`/v1/files/${file}/download-link`, "POST")).toHaveLength(0);
+  expect(fake.requests.filter((r) => r.path === `/v1/files/${file}/content`)).toHaveLength(0);
+  expect(screen.queryByTestId("agent-avatar-picture")).toBeNull();
+  expect(screen.getByTestId("agent-avatar-robot")).toBeInTheDocument();
+});
+
 test("a refused picture leaves the robot and is not asked again", async () => {
   const fake = new FakeApi();
   const agent = fake.publishAgent({ name: "Hidden picture" });
