@@ -12,14 +12,14 @@
  * It is a polite `role="status"` unless `role={null}` (a line inside a region that already speaks).
  * Its words load with the screens that use it (`lazy/builderBusy.json`), never with the first page.
  */
-import { Check, LoaderCircle } from "lucide-react";
+import { Check } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { cn } from "../../ds/cn";
 import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { ThinkingDots } from "../../ds/patterns/ThinkingDots";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
-import { ActivityLine, type ActivityLineProps } from "../m06/ActivityLine";
+import { ActivityLine, ActivitySpinner, type ActivityLineProps } from "../m06/ActivityLine";
 import words from "../../i18n/lazy/builderBusy.json";
 
 addCatalogue(words);
@@ -44,7 +44,11 @@ export function AssistantWorking({ children, ...rest }: AssistantWorkingProps) {
  * mark). Decoration: the canvas's words say what will appear.
  */
 export function AssistantWorkingMark({ className }: { className?: string }) {
-  return <LoaderCircle aria-hidden data-spinner="" className={cn("size-8 text-activity fb-spin", className)} />;
+  return (
+    <span className="text-activity">
+      <ActivitySpinner className={cn("size-8", className)} />
+    </span>
+  );
 }
 
 /**
@@ -75,7 +79,7 @@ export function BuilderStateLine({ state, className }: { state: "publishing" | "
           <Check aria-hidden className="mt-0.5 size-icon-sm shrink-0" />
         )
       ) : (
-        <LoaderCircle aria-hidden data-spinner="" className="mt-0.5 size-icon-sm shrink-0 fb-spin" />
+        <ActivitySpinner className="mt-0.5 size-icon-sm shrink-0" />
       )}
       <span>
         {saved ? t("ds.saved.all") : state === "publishing" ? t("ds.busy.publishing") : t("builder_busy.assistant_working")}

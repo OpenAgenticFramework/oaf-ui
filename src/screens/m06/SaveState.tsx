@@ -34,6 +34,7 @@ import { ThinkingDots } from "../../ds/patterns/ThinkingDots";
 import { useSeen } from "../../ds/patterns/useSeen";
 import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
+import { ActivitySpinner } from "./ActivityLine";
 import type { Agent } from "./agents";
 import type { SaveStatus } from "./autosave";
 import { draftChange, type DraftChange, type DraftValues } from "./draft";
@@ -107,7 +108,7 @@ export function SaveIndicator({
   const { ref } = useSeen<HTMLSpanElement>({ enabled: status.kind === "needs_confirmation" });
   // `idle` without a change this visit: the draft's own state (Draft, Unpublished changes), no icon.
   const plain = status.kind === "idle";
-  const iconClass = cn("size-4 shrink-0", look.spin && "fb-spin");
+  const iconClass = "size-4 shrink-0";
   return (
     <span
       ref={status.kind === "needs_confirmation" ? ref : undefined}
@@ -117,7 +118,9 @@ export function SaveIndicator({
       className={cn("inline-flex items-center gap-inline-sm text-sm", look.tone, (status.kind === "saved" || status.kind === "offline") && "fb-enter")}
     >
       {!plain &&
-        (status.kind === "saved" && justSaved ? (
+        (look.spin ? (
+          <ActivitySpinner className={iconClass} />
+        ) : status.kind === "saved" && justSaved ? (
           <DrawIcon icon={Icon} className={iconClass} />
         ) : (
           <Icon aria-hidden className={iconClass} />

@@ -28,7 +28,8 @@ test("Saving turns in the activity tone, with the gerund and moving dots", () =>
   expect(state).toHaveAttribute("role", "status");
   expect(state).toHaveClass("text-activity");
   expect(state).toHaveTextContent(/^Saving/);
-  expect(state.querySelector("svg")).toHaveClass("fb-spin");
+  expect(state.querySelector("[data-spinner]")).toHaveClass("fb-spin");
+  expect(state.querySelector("[data-static-twin]")).toHaveClass("motion-reduce:inline");
   expect(state.querySelector("[data-thinking-dots]")).not.toBeNull();
 });
 

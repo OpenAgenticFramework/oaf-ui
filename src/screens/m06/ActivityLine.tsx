@@ -9,7 +9,7 @@
  *
  * A polite `role="status"` unless `role={null}` (a line inside a region that already speaks).
  */
-import { LoaderCircle } from "lucide-react";
+import { CircleDashed, LoaderCircle } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "../../ds/cn";
 import { ThinkingDots } from "../../ds/patterns/ThinkingDots";
@@ -25,11 +25,24 @@ export type ActivityLineProps = Omit<ComponentProps<"p">, "children" | "role"> &
 export function ActivityLine({ children, gerund = true, role = "status", className, ...rest }: ActivityLineProps) {
   return (
     <p {...rest} role={role ?? undefined} data-activity-line="" className={cn("m-0 inline-flex items-start gap-inline-sm text-ui font-medium text-activity", className)}>
-      <LoaderCircle aria-hidden data-spinner="" className="mt-0.5 size-icon-sm shrink-0 fb-spin" />
+      <ActivitySpinner className="mt-0.5 size-icon-sm shrink-0" />
       <span>
         {children}
         {gerund && <ThinkingDots />}
       </span>
     </p>
+  );
+}
+
+/**
+ * The activity spinner and its static twin: a turning loader, and under reduced motion a still dashed
+ * circle in its place (a different shape, as the Badge's activity chip does). Decoration.
+ */
+export function ActivitySpinner({ className }: { className?: string }) {
+  return (
+    <>
+      <LoaderCircle aria-hidden data-spinner="" className={cn(className, "fb-spin motion-reduce:hidden")} />
+      <CircleDashed aria-hidden data-static-twin="" className={cn(className, "hidden motion-reduce:inline")} />
+    </>
   );
 }

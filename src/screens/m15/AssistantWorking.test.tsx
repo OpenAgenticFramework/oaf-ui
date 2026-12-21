@@ -16,7 +16,9 @@ test("the working line: activity tone, spinner, the gerund with dots, a polite s
   expect(line).toHaveClass("text-activity");
   expect(line).not.toHaveClass("text-accent");
   expect(screen.getByText("The assistant is working")).toBeInTheDocument();
-  expect(line.querySelector("[data-spinner]")).toHaveClass("fb-spin");
+  expect(line.querySelector("[data-spinner]")).toHaveClass("fb-spin", "motion-reduce:hidden");
+  // Under reduced motion a still dashed circle stands in its place (a different shape).
+  expect(line.querySelector("[data-static-twin]")).toHaveClass("hidden", "motion-reduce:inline");
   expect(line.querySelector("[data-thinking-dots]")).toHaveAttribute("aria-hidden", "true");
 });
 
@@ -34,9 +36,11 @@ test("a sentence has no dots, and a line inside a region that speaks is not a se
 
 test("the empty canvas's mark turns in the activity tone and is decoration", () => {
   const { container } = render(<AssistantWorkingMark />);
-  const mark = container.querySelector("svg")!;
+  const mark = container.querySelector("[data-spinner]")!;
   expect(mark).toHaveAttribute("aria-hidden", "true");
-  expect(mark).toHaveClass("text-activity", "fb-spin");
+  expect(mark).toHaveClass("size-8", "fb-spin");
+  expect(mark.parentElement).toHaveClass("text-activity");
+  expect(container.querySelector("[data-static-twin]")).toHaveAttribute("aria-hidden", "true");
 });
 
 test("the builder's line: working and publishing in activity, then saved in success with the check drawn in", () => {
