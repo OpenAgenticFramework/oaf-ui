@@ -1014,7 +1014,8 @@
       "current": "Ahora",
       "pending": "Todavía no",
       "failed": "Falló",
-      "needs_you": "Te necesita"
+      "needs_you": "Te necesita",
+      "timed_out": "Tiempo agotado"
     },
     "loading": {
       "label": "Cargando {thing}",

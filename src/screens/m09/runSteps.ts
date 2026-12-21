@@ -9,9 +9,9 @@
  *
  * - **Consecutive calls fold into one step**: three model calls in a row are one "Thinking", six calls of
  *   one tool are "Used web_search · 6 times". The calls themselves stay one click away on the step.
- * - **Each step has a state**: done; current while the run is still on it; failed on the step a failed or
- *   timed-out run stopped at ("stopped here"), so the failure is told once, by the alert, and the list
- *   only says where.
+ * - **Each step has a state**: done; current while the run is still on it; failed on the step a failed
+ *   run stopped at ("stopped here"), so the failure is told once, by the alert, and the list only says
+ *   where; timed out on the step a limit stopped the run at (approved 7c: a warning, not a failure).
  * - **Durations** are from a step's first event to the next step's (or the run's end), only when both are
  *   known; a step still going has none.
  */
@@ -20,7 +20,7 @@ import { answerOf } from "./answer";
 import { traceOf, type TraceStep } from "./trace";
 
 export type MilestoneKind = "preparing" | "thinking" | "tool" | "child" | "approval" | "untrusted" | "answered" | "finished" | "cancelled" | "waiting";
-export type MilestoneState = "done" | "current" | "failed";
+export type MilestoneState = "done" | "current" | "failed" | "timed_out";
 
 export interface Milestone {
   id: string;
@@ -139,7 +139,8 @@ export function milestonesOf(run: Run | undefined, events: readonly RunEvent[]):
   // A run that is over is not on any step: a cancelled one leaves its last step as it was, with no
   // spinner (AGT-2: "Thinking" kept turning on a Cancelled run).
   if (over) for (const step of out) if (step.state === "current") step.state = "done";
-  if (run.status === "failed" || run.status === "timed_out") out.at(-1)!.state = "failed";
+  if (run.status === "failed") out.at(-1)!.state = "failed";
+  else if (run.status === "timed_out") out.at(-1)!.state = "timed_out";
   // Preparing is done as soon as anything follows it, or the run is over.
   if (out.length > 1 && out[0].state === "current") out[0].state = "done";
 

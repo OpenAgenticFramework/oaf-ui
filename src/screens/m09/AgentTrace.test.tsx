@@ -339,4 +339,14 @@ test("a limit that ended the run is a warning whose icon tilts once, not a failu
   const limit = await screen.findByTestId("trace-limit");
   expect(limit).toHaveAttribute("data-tone", "warning");
   expect(limit.querySelector("svg")).toHaveClass("text-warning", "fb-tilt-once");
+  // The step it stopped at is timed out in the warning tone with its own words, not failed in red (approved 7c).
+  const list = screen.getByRole("list", { name: "Steps" });
+  const last = within(list).getAllByTestId("run-step").at(-1)!;
+  expect(last).toHaveAttribute("data-state", "timed_out");
+  expect(last).toHaveTextContent("a limit stopped it here");
+  const item = last.closest("li")!;
+  expect(item).toHaveAttribute("data-state", "timed_out");
+  expect(item).toHaveClass("text-warning");
+  expect(item).not.toHaveClass("text-danger");
+  expect(item).toHaveTextContent("Timed out:");
 });

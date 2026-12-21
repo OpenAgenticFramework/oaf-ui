@@ -14,7 +14,9 @@
  *   runner's descriptor declares it). `optionalEvents` is that list; oaf-api does not serve descriptors
  *   yet, so the run page passes `null` and no note is shown until it does.
  * - **The limit that ended the run is named** (`limit_hit`, or the last `run.limit.reached`).
- * - A failed run's last step says "stopped here"; why is the banner's to say, once (section 4.6).
+ * - A failed run's last step says "stopped here"; why is the banner's to say, once (section 4.6). A run a
+ *   limit stopped draws that step in the warning tone with its own words ("Timed out", "a limit stopped
+ *   it here"; approved 7c), not as a failure.
  * - **New steps arrive and are said** (feedback states, working A): a step that appears while the page is
  *   open enters once (`fb-enter`) and a polite status says it ("Now: Thinking"); the steps there when
  *   the page opened are not news and say nothing. The step being worked on has the moving dots after
@@ -124,7 +126,7 @@ export function AgentTrace({
       <p role="status" className="sr-only" data-testid="trace-announce">
         {newest && (
           <span key={newest.id}>
-            {t(newest.state === "done" ? "ds.activity.done" : newest.state === "failed" ? "ds.activity.failed" : "ds.activity.current")}:{" "}
+            {t(`ds.activity.${newest.state}`)}:{" "}
             <MilestoneLabel step={newest} toolName={toolName} conversationIdle={conversationIdle} />
           </span>
         )}
@@ -166,6 +168,7 @@ function MilestoneLabel({ step, toolName, conversationIdle }: { step: Milestone;
     );
   }
   if (step.state === "failed" && step.kind !== "cancelled") parts.push(<span key="stopped">{t("run_page.steps.stopped_here")}</span>);
+  if (step.state === "timed_out") parts.push(<span key="stopped">{t("run_page.steps.limit_stopped_here")}</span>);
   return (
     <>
       {parts.map((part, n) => (
