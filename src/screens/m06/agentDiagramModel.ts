@@ -365,7 +365,9 @@ function elbow(x1: number, y1: number, x2: number, y2: number, vx: number): stri
  * from the agent's right side (`agentX`, at `agentY`) to the node's left side (`nodeX`, at `nodeY`) runs
  * `PAIR_OFFSET` above where one line would, the result back runs as far below it, ending at the agent. Each turns
  * at `mx` moved by the same offset the way that keeps the two apart (outside the bend for the call when the node
- * is lower, inside when it is higher), so they never cross. In a narrow gap the turns come closer together.
+ * is lower, inside when it is higher), so the two lines of one pair never cross. Lines of different pairs share
+ * the trunks near the agent, so a result line can cross the call trunk of a node below it. In a narrow gap the
+ * turns come closer together.
  */
 export function pairPaths(agentX: number, agentY: number, nodeX: number, nodeY: number, mx: number): { call: string; result: string } {
   const o = PAIR_OFFSET;
