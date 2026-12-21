@@ -865,3 +865,21 @@ describe("outside a secure context", () => {
     sessionStorage.removeItem(VERIFIER_KEY);
   });
 });
+
+test("the started setup's id outlives the page but not a Start over or a sign-out (oaf-ui#223)", async () => {
+  sessionStorage.clear();
+  const make = () => new SessionHolder({ baseUrl: "https://oaf.test", fetch: async () => new Response(null, { status: 500 }), channel: null, locks: null });
+  const first = make();
+  await first.startEnrolment("usr_1", async () => ({ enrollment_id: "enr_1", otpauth_uri: "otpauth://totp/x?secret=S" }));
+  expect(sessionStorage.getItem("oaf.enrolment_id")).not.toContain("secret");
+  first.dispose();
+
+  const reloaded = make();
+  expect(reloaded.pendingEnrolment("usr_1")).toBeNull();
+  expect(reloaded.pendingEnrolmentId("usr_1")).toBe("enr_1");
+  expect(reloaded.pendingEnrolmentId("usr_2")).toBeNull();
+  reloaded.enrolmentDropped("usr_1");
+  expect(reloaded.pendingEnrolmentId("usr_1")).toBeNull();
+  reloaded.dispose();
+  sessionStorage.clear();
+});
