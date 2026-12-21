@@ -90,7 +90,9 @@ test("two problems on submit: the ErrorSummary takes focus and each link goes to
 test("the shell's offline banner: shown once while the network is cut, its refresh icon turning, then Back online", async ({ page, context }) => {
   await gallery(page);
   const holder = page.getByTestId("offline-banner");
-  await expect(holder).toHaveCount(0);
+  // Mounted always, drawing nothing while all is well (an empty live region, no banner).
+  await expect(holder).toHaveAttribute("data-phase", "hidden");
+  await expect(holder.locator('[data-tone]')).toHaveCount(0);
   await context.setOffline(true);
   await expect(holder).toHaveAttribute("data-phase", "offline");
   await expect(page.getByTestId("offline-banner")).toHaveCount(1);
@@ -98,8 +100,9 @@ test("the shell's offline banner: shown once while the network is cut, its refre
   await expect(holder.getByRole("button", { name: "Try now" })).toBeVisible();
   expect(await running(page, "[data-reconnecting]")).toBeGreaterThan(0);
   await context.setOffline(false);
-  await expect(holder).toHaveAttribute("data-phase", "back");
-  await expect(holder.locator('[data-tone="online"]')).toContainText("Back online");
+  // Back online is a success toast (d-state offline A); the banner's part is over at once.
+  await expect(holder).toHaveAttribute("data-phase", "hidden");
+  await expect(page.locator('.oaf-toast[data-tone="success"]')).toContainText("Back online");
 });
 
 test("an unknown address: We can't find this page, the address, Go to Home and Back, on the blocked tile", async ({ page }) => {

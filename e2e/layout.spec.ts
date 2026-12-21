@@ -163,8 +163,8 @@ test("every signed-in page is centred in the work area and is as wide as its lay
   const wrong: string[] = [];
   for (const { path, seed, ready, max } of PAGES) {
     await visit(page, path, seed, ready);
-    // The page frame is the direct child of the shell's main column.
-    const box = await page.locator("#main > div").first().evaluate((el) => {
+    // The page frame is the direct child of the shell's main column (after the offline banner, mounted always).
+    const box = await page.locator('#main > div:not([data-testid="offline-banner"])').first().evaluate((el) => {
       const main = el.parentElement!;
       const style = getComputedStyle(main);
       const r = el.getBoundingClientRect();
