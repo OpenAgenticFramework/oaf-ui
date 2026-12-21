@@ -290,11 +290,14 @@ test("a published workflow's webhook step gives its address, says it has no secr
   const trigger = fake.triggers.find((tr) => tr.target.kind === "workflow" && tr.target.id === wf.id)!;
   expect(await within(hook).findByTestId("webhook-url")).toHaveTextContent(trigger.url!);
   expect(within(hook).getByTestId("webhook-credential")).toHaveTextContent("No signing secret yet: calls are refused until you create one.");
+  // A missing secret is a warning with its triangle, not words alone; a secret that exists is success.
+  expect(within(hook).getByTestId("webhook-credential")).toHaveAttribute("data-tone", "warning");
   await user.click(within(hook).getByRole("button", { name: "Create signing secret" }));
   const secret = (await within(hook).findByTestId("webhook-secret")) as HTMLInputElement;
   expect(secret.value).toBe(fake.webhookSecrets.get(trigger.id));
   expect(fake.requestsTo(`/v1/triggers/${trigger.id}/rotate-secret`, "POST")).toHaveLength(1);
   await waitFor(() => expect(within(hook).getByTestId("webhook-credential")).toHaveTextContent(/^A signing secret exists/));
+  expect(within(hook).getByTestId("webhook-credential")).toHaveAttribute("data-tone", "success");
   expect(within(hook).getByRole("button", { name: "New signing secret" })).toBeVisible();
   await user.click(within(hook).getByRole("button", { name: "I've saved it" }));
   expect(within(hook).queryByTestId("webhook-secret")).toBeNull();
