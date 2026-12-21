@@ -170,6 +170,9 @@ export function ApiErrorBanner({
   return (
     <Banner
       tone={offline ? "offline" : "danger"}
+      // A page's error pops a CircleAlert, as the d-outcome error B mockup and the inline message do; the
+      // danger CircleX stays the mark of a failed run or step. Offline keeps its WifiOff.
+      icon={offline ? undefined : CircleAlert}
       urgent
       page={page}
       title={text}
