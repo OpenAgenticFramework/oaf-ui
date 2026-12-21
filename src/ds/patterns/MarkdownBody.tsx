@@ -24,7 +24,7 @@
  */
 import type { ReactNode } from "react";
 import { useT } from "../../i18n";
-import { MARKDOWN_ROOT, safeLinkUrl, type MarkdownProps } from "./markdownShared";
+import { markdownRoot, safeLinkUrl, type MarkdownProps } from "./markdownShared";
 
 type Block =
   | { kind: "heading"; level: number; text: string }
@@ -395,6 +395,8 @@ function Anchor({ href, children }: { href: string; children: ReactNode }) {
 
 /** The mockup's sizes: a source `#`/`##` at title size, `###`/`####` at body size, deeper at the UI size. */
 const HEADING_CLASS = ["", "text-title", "text-title", "text-body", "text-body", "text-ui", "text-ui"];
+/** `compact`: scaled down, a source `#`/`##` at body size and the rest at the UI size. */
+const COMPACT_HEADING_CLASS = ["", "text-body", "text-body", "text-ui", "text-ui", "text-ui", "text-ui"];
 
 /**
  * A fenced code block. A long line scrolls it sideways, and whether it does depends on the reader's
@@ -410,13 +412,13 @@ function CodeBlock({ text }: { text: string }) {
   );
 }
 
-function BlockView({ block, id, from }: { block: Block; id: string; from: number }): ReactNode {
+function BlockView({ block, id, from, compact }: { block: Block; id: string; from: number; compact?: boolean }): ReactNode {
   switch (block.kind) {
     case "heading": {
       // The levels above `from` are the page's own: an answer's `#` is an h`from`.
       const level = Math.min(6, block.level + from - 1) as 2 | 3 | 4 | 5 | 6;
       const Tag = `h${level}` as const;
-      return <Tag className={`${HEADING_CLASS[block.level]} mt-stack-sm font-semibold text-fg first:mt-0`}>{inline(block.text, id)}</Tag>;
+      return <Tag className={`${(compact ? COMPACT_HEADING_CLASS : HEADING_CLASS)[block.level]} mt-stack-sm font-semibold text-fg first:mt-0`}>{inline(block.text, id)}</Tag>;
     }
     case "paragraph":
       return <p>{inline(block.text, id)}</p>;
@@ -425,13 +427,13 @@ function BlockView({ block, id, from }: { block: Block; id: string; from: number
     case "quote":
       return (
         <blockquote className="grid gap-stack-sm border-s-(length:--oaf-border-width-strong) border-border ps-inline-md text-fg-muted">
-          <Blocks blocks={block.blocks} id={id} from={from} />
+          <Blocks blocks={block.blocks} id={id} from={from} compact={compact} />
         </blockquote>
       );
     case "list": {
       const items = block.items.map((item, n) => (
         <li key={n} className="space-y-stack-xs ps-inline-xs marker:text-fg-muted">
-          <Blocks blocks={item} id={`${id}.${n}`} from={from} />
+          <Blocks blocks={item} id={`${id}.${n}`} from={from} compact={compact} />
         </li>
       ));
       return block.ordered ? (
@@ -474,26 +476,26 @@ function BlockView({ block, id, from }: { block: Block; id: string; from: number
   }
 }
 
-function Blocks({ blocks, id, from }: { blocks: Block[]; id: string; from: number }) {
+function Blocks({ blocks, id, from, compact }: { blocks: Block[]; id: string; from: number; compact?: boolean }) {
   // A list item of one paragraph reads as its text, without a paragraph's spacing around it.
   // One element, so its inline pieces flow as a line inside a list item or a quote's grid.
   if (blocks.length === 1 && blocks[0].kind === "paragraph") return <span>{inline(blocks[0].text, id)}</span>;
   return (
     <>
       {blocks.map((block, n) => (
-        <BlockView key={n} block={block} id={`${id}.${n}`} from={from} />
+        <BlockView key={n} block={block} id={`${id}.${n}`} from={from} compact={compact} />
       ))}
     </>
   );
 }
 
 /** `source` drawn as markdown, as text nodes only. Loaded through `Markdown`, never imported directly. */
-export default function MarkdownBody({ source, headingFrom = 3, testId }: MarkdownProps) {
+export default function MarkdownBody({ source, headingFrom = 3, compact, testId }: MarkdownProps) {
   const blocks = parseBlocks(source);
   return (
-    <div data-testid={testId} data-markdown="ready" className={MARKDOWN_ROOT}>
+    <div data-testid={testId} data-markdown="ready" className={markdownRoot(compact)}>
       {blocks.map((block, n) => (
-        <BlockView key={n} block={block} id={`b${n}`} from={headingFrom} />
+        <BlockView key={n} block={block} id={`b${n}`} from={headingFrom} compact={compact} />
       ))}
     </div>
   );

@@ -39,6 +39,7 @@ import { Button } from "../../ds/components/button";
 import { Field } from "../../ds/components/form";
 import { Textarea } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Markdown } from "../../ds/patterns/Markdown";
 import { AnswerError } from "../shared/AnswerError";
 import { Disclosure } from "../../ds/patterns/Disclosure";
 import { DrawIcon } from "../../ds/patterns/DrawIcon";
@@ -241,7 +242,7 @@ export function PendingActionInline({ action, onAnswered }: { action: PendingAct
           {subject}
         </h3>
       </div>
-      {isSite ? <p className="text-sm text-fg">{t("runs.pending.site.why")}</p> : action.description && <p className="text-sm whitespace-pre-wrap text-fg">{action.description}</p>}
+      {isSite ? <p className="text-sm text-fg">{t("runs.pending.site.why")}</p> : action.description && <Markdown source={action.description} compact headingFrom={4} testId="pending-description" />}
       {action.change_diff && <ChangeDiff diff={action.change_diff} level={4} />}
       {open && action.deadline && <InlineDeadline action={action} />}
       {error && <AnswerError error={error} />}
