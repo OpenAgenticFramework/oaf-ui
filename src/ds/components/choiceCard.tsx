@@ -10,6 +10,7 @@
  * dialog's footer holds the one primary.
  *
  * Checked: the accent edge and the selected fill, plus the filled radio (never colour alone).
+ * Disabled: the disabled fill and a disabled title, never a fade; the reason under it keeps its readable colour.
  */
 import { useId, type ReactNode } from "react";
 import { cn } from "../cn";
@@ -39,7 +40,7 @@ export function ChoiceCard({ name, checked, title, description, onChange, disabl
       className={cn(
         "flex items-start gap-inline-md rounded-lg border border-border bg-surface p-inset-md text-sm transition-colors duration-fast ease-out has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent",
         checked && "border-accent bg-selected",
-        disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:border-border-strong",
+        disabled ? "cursor-not-allowed bg-disabled" : "cursor-pointer hover:border-border-strong",
         className,
       )}
     >
@@ -55,7 +56,7 @@ export function ChoiceCard({ name, checked, title, description, onChange, disabl
         onChange={onChange}
       />
       <span className="grid min-w-0 flex-1 gap-stack-xs">
-        <span id={titleId} className="font-medium text-fg">
+        <span id={titleId} className={cn("font-medium", disabled ? "text-fg-disabled" : "text-fg")}>
           {title}
         </span>
         <span id={descriptionId} className="text-fg-muted">
