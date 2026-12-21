@@ -2807,7 +2807,11 @@
     "done_approved": "Aprobado. Ya puedes cerrar esta página.",
     "done_rejected": "Rechazado. Ya puedes cerrar esta página.",
     "form_note": "Esto es un formulario, y los formularios se responden desde tu espacio de trabajo, no a través de un enlace.",
-    "form_open": "Ábrelo en tu espacio de trabajo"
+    "form_open": "Ábrelo en tu espacio de trabajo",
+    "site_answer_body": "Permitir una vez deja que el agente abra este sitio solo en esta ejecución; denegar lo deja fuera. Una respuesta no se puede cambiar, y este enlace deja de funcionar cuando respondes.",
+    "site_always_note": "Para permitirlo siempre para este agente, respóndelo con tu sesión iniciada, desde tu espacio de trabajo.",
+    "site_done_approved": "Permitido. Ya puedes cerrar esta página.",
+    "site_done_rejected": "Denegado. El agente no lo abrirá. Ya puedes cerrar esta página."
   },
   "notifications": {
     "title": "Mis notificaciones",

@@ -2807,7 +2807,11 @@
     "done_approved": "Approved. You can close this page.",
     "done_rejected": "Rejected. You can close this page.",
     "form_note": "This is a form, and forms are answered from your workspace, not through a link.",
-    "form_open": "Open it in your workspace"
+    "form_open": "Open it in your workspace",
+    "site_answer_body": "Allow once lets the agent open this site for this run only; deny keeps it out. An answer cannot be changed, and this link stops working once you answer.",
+    "site_always_note": "To allow it every time for this agent, answer it signed in, from your workspace.",
+    "site_done_approved": "Allowed. You can close this page.",
+    "site_done_rejected": "Denied. The agent will not open it. You can close this page."
   },
   "notifications": {
     "title": "My notifications",

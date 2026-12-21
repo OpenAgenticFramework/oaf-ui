@@ -27,6 +27,10 @@
  *   the same answer to both on purpose, so the page cannot tell them apart and does not pretend to;
  * - anything else — by its `message_key`, like every screen.
  *
+ * A **site card** (`host_access`, OpenAgenticFramework#55) is answered here with Deny or Allow once.
+ * Always for this agent stores a grant under the person's own session, which a link never is, so the
+ * page says where to answer for that instead (only on an agent's run: a workflow's card has no always).
+ *
  * A **form** is not answered through a link (M01 admits a link only to approve or reject), so a form
  * says to open it in the workspace, where `FormAnswer` takes it with the person's session.
  */
@@ -45,6 +49,7 @@ import { usePageTitle } from "../../ds/patterns/Page";
 import { Loading } from "../../ds/patterns/Loading";
 import { useT, type Translate } from "../../i18n";
 import { Link } from "../../shell/router";
+import { siteAskOf } from "../m09/approvalSubject";
 import { ChangeDiff, CommentDisclosure } from "../m09/PendingActionInline";
 import { PendingStatusBadge } from "../m09/PendingActionShared";
 
@@ -171,6 +176,8 @@ function WithLink({ actionId, credential, session }: { actionId: string; credent
   if (refusal && LINK_REFUSALS[refusal.error.code]) return <Refused error={refusal} testId="approval-link-refused" />;
 
   const action = answered ?? read.data;
+  const isSite = action.kind === "host_access";
+  const site = siteAskOf(action);
   const dateTime = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
 
   const decide = async (decision: "approve" | "reject") => {
@@ -200,7 +207,9 @@ function WithLink({ actionId, credential, session }: { actionId: string; credent
         <p className="flex items-start gap-2 text-sm text-fg" data-testid="approval-deadline">
           <Clock aria-hidden className="mt-0.5 size-4 shrink-0 text-fg-muted" />
           <span>
-            {t(`runs.pending.deadline_line.${action.deadline_outcome ?? "none"}`, { when: dateTime.format(new Date(action.deadline)) })}
+            {isSite && action.deadline_outcome === "reject"
+              ? t("runs.pending.site.deadline_line", { when: dateTime.format(new Date(action.deadline)) })
+              : t(`runs.pending.deadline_line.${action.deadline_outcome ?? "none"}`, { when: dateTime.format(new Date(action.deadline)) })}
           </span>
         </p>
       )}
@@ -215,7 +224,7 @@ function WithLink({ actionId, credential, session }: { actionId: string; credent
       {answered ? (
         <div role="status" data-testid="approval-done" className="fb-enter flex items-start gap-2 rounded-md border border-success-border bg-success-bg px-3 py-2 text-sm text-fg">
           <DrawIcon icon={CircleCheck} className="mt-0.5 size-4 shrink-0 text-success" />
-          <p>{t(answered.status === "approved" ? "approval_link.done_approved" : "approval_link.done_rejected")}</p>
+          <p>{t(`approval_link.${isSite ? "site_done" : "done"}_${answered.status === "approved" ? "approved" : "rejected"}`)}</p>
         </div>
       ) : action.status !== "open" ? (
         <LinkNotice messageKey="approval_link.used" testId="approval-link-refused" />
@@ -235,19 +244,27 @@ function WithLink({ actionId, credential, session }: { actionId: string; credent
           <h2 id="approval-answer" className="text-lg font-semibold text-fg">
             {t("approval_link.answer_title")}
           </h2>
-          <p className="text-sm text-fg-muted">{t("approval_link.answer_body")}</p>
+          <p className="text-sm text-fg-muted">{t(isSite ? "approval_link.site_answer_body" : "approval_link.answer_body")}</p>
           {refusal && <ApiErrorMessage error={refusal} />}
           <CommentDisclosure value={comment} onChange={setComment} disabled={busy !== null} />
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => void decide("reject")} busy={busy === "reject"} busyLabel={t("ds.busy.sending")} disabled={busy === "approve"}>
               <X aria-hidden />
-              {t("runs.pending.reject")}
+              {t(isSite ? "runs.pending.site.deny" : "runs.pending.reject")}
             </Button>
             <Button onClick={() => void decide("approve")} busy={busy === "approve"} busyLabel={t("ds.busy.sending")} disabled={busy === "reject"}>
               <Check aria-hidden />
-              {t("runs.pending.approve")}
+              {t(isSite ? "runs.pending.site.allow_once" : "runs.pending.approve")}
             </Button>
           </div>
+          {site?.of === "agent" && (
+            <p className="text-sm text-fg-muted" data-testid="approval-site-always-note">
+              {t("approval_link.site_always_note")}{" "}
+              <Link href={`/runs/pending/${encodeURIComponent(action.id)}`} className="text-accent underline underline-offset-4">
+                {t("approval_link.form_open")}
+              </Link>
+            </p>
+          )}
         </section>
       )}
     </Frame>
