@@ -119,7 +119,8 @@ test("while the models of a provider just added are read, the picker says it is 
   await user.click(screen.getByRole("button", { name: "Add provider" }));
   expect(await screen.findByRole("heading", { name: "Choose the assistant's model" })).toBeVisible();
   expect(screen.queryByText(/None of your providers/)).toBeNull();
-  expect(screen.getByText("Loading…")).toBeVisible();
+  // The shared loading line (spinner and words, a polite status).
+  expect(await screen.findByText(/^Loading/)).toBeVisible();
   release();
   await waitFor(() => expect(screen.getByRole("combobox", { name: "Model" })).toHaveTextContent("(OpenRouter)"));
 });

@@ -64,7 +64,7 @@ export default function ChangeWithAssistantButton({ target, size = "sm" }: { tar
 
   return (
     <>
-      <Button variant="secondary" size={size} onClick={() => void start()} disabled={busy}>
+      <Button variant="secondary" size={size} onClick={() => void start()} busy={busy} busyLabel={t("ds.busy.starting")}>
         <Bot aria-hidden />
         {t("assistant.change_with.button")}
       </Button>

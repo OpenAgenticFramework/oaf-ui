@@ -28,8 +28,12 @@ import { Field } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import feedbackWords from "../../i18n/lazy/agentFeedback.json";
 import { navigate } from "../../shell/router";
 import type { Agent } from "./agents";
+
+addCatalogue(feedbackWords);
 
 type Referrer = { kind: string; id: string; version: number };
 
@@ -53,7 +57,10 @@ function ActionDialog(props: Controlled & {
   description: string;
   confirm: string;
   danger?: boolean;
-  disabled?: boolean;
+  /** Why confirming cannot be done yet (shown under the button, which stays focusable). */
+  disabledReason?: string;
+  /** The gerund the confirm button says while its call runs ("Deleting", `ds.busy.*`). */
+  busyLabel: string;
   onConfirm(): Promise<ApiErrorBody | null>;
   children?: ReactNode;
   onOpen?(): void;
@@ -89,12 +96,15 @@ function ActionDialog(props: Controlled & {
               </ul>
             )}
             <DialogFooter>
+              {/* Held only while the confirm's own call runs; the busy button beside it says why. */}
               <Button variant="secondary" onClick={() => setOpen(false)} disabled={busy}>
                 {t("ds.cancel")}
               </Button>
               <Button
                 variant={props.danger ? "danger" : "primary"}
-                disabled={busy || props.disabled}
+                busy={busy}
+                busyLabel={props.busyLabel}
+                disabledReason={props.disabledReason}
                 onClick={async () => {
                   setBusy(true);
                   setError(null);
@@ -131,6 +141,7 @@ export function StopAgent({ agent, onStopped, ...controlled }: Controlled & { ag
       title={t("agents.profile.stop_title", { name: agent.name })}
       description={t("agents.profile.stop_body")}
       confirm={t("agents.profile.stop")}
+      busyLabel={t("ds.busy.updating")}
       onConfirm={async () => {
         const { data, error } = await client.POST("/v1/agents/{agent_id}/stop", {
           params: { path: { agent_id: agent.id } },
@@ -168,7 +179,8 @@ export function CopyAgent({ agent, ...controlled }: Controlled & { agent: Agent 
       title={t("agents.profile.copy_title")}
       description={t("agents.profile.copy_body")}
       confirm={t("agents.profile.copy")}
-      disabled={name.trim() === ""}
+      busyLabel={t("ds.busy.creating")}
+      disabledReason={name.trim() === "" ? t("agent_feedback.copy_name_first") : undefined}
       onConfirm={async () => {
         const { data, error } = await client.POST("/v1/agents/{agent_id}/copy", {
           params: { path: { agent_id: agent.id } },
@@ -202,6 +214,7 @@ export function DeleteAgent({ agent, ...controlled }: Controlled & { agent: Agen
       title={t("agents.profile.delete_title", { name: agent.name })}
       description={t("agents.profile.delete_body")}
       confirm={t("agents.profile.delete")}
+      busyLabel={t("ds.busy.deleting")}
       onConfirm={async () => {
         const { response, error } = await client.DELETE("/v1/agents/{agent_id}", { params: { path: { agent_id: agent.id } } });
         if (response.status !== 204) return asErrorBody(error);

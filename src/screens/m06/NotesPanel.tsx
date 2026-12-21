@@ -173,7 +173,7 @@ export function NotesPanel({
         </ul>
       )}
       {notes.hasNextPage && (
-        <Button variant="secondary" size="sm" className="w-fit" disabled={notes.isFetchingNextPage} onClick={() => void notes.fetchNextPage()}>
+        <Button variant="secondary" size="sm" className="w-fit" busy={notes.isFetchingNextPage} busyLabel={t("ds.busy.loading")} onClick={() => void notes.fetchNextPage()}>
           {t("agents.notes.more")}
         </Button>
       )}
@@ -188,7 +188,7 @@ export function NotesPanel({
               <Button variant="secondary" onClick={() => setConfirming(null)} disabled={busy}>
                 {t("ds.cancel")}
               </Button>
-              <Button variant="danger" disabled={busy} onClick={() => void remove(confirming)}>
+              <Button variant="danger" busy={busy} busyLabel={t("ds.busy.deleting")} onClick={() => void remove(confirming)}>
                 <Trash2 aria-hidden />
                 {t("agents.notes.delete")}
               </Button>

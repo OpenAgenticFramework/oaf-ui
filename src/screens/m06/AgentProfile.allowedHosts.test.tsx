@@ -102,7 +102,8 @@ test("a_web_address_or_a_host_already_on_the_list_is_refused_as_it_is_typed", as
   const field = screen.getByLabelText("Add a site it may reach");
   await fillIn(user, field, "https://api.example.net/v1");
   expect(screen.getByText("Enter a full host name such as api.example.com, with no https://, path, port or *.")).toBeVisible();
-  expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
+  // Add is never greyed out (feedback states, 7a): pressed, it adds nothing, and the message says why.
+  await user.click(screen.getByRole("button", { name: "Add" }));
   // Nothing was added, so nothing is saved either.
   expect(shownHosts()).toEqual(["api.example.com"]);
   expect(saves(fake, agent.id)).toHaveLength(0);
@@ -110,13 +111,14 @@ test("a_web_address_or_a_host_already_on_the_list_is_refused_as_it_is_typed", as
   // The service takes no wildcard, so one is not offered to it.
   await user.clear(field);
   await fillIn(user, field, "*.example.net");
-  expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: "Add" }));
+  expect(shownHosts()).toEqual(["api.example.com"]);
 
   await user.clear(field);
   // Host names are case-insensitive, so this is the host the list already holds.
   await fillIn(user, field, "API.example.com");
   expect(screen.getByText("api.example.com is already on the list.")).toBeVisible();
-  expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: "Add" }));
   expect(shownHosts()).toEqual(["api.example.com"]);
   expect(saves(fake, agent.id)).toHaveLength(0);
 });

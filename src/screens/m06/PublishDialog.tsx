@@ -25,12 +25,15 @@ import type { ApiErrorBody } from "../../api/errors";
 import { hasUnpublishedChanges } from "../../api/liveVersion";
 import { Button } from "../../ds/components/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../../ds/components/dialog";
-import { Field } from "../../ds/components/form";
+import { Field, useFormErrors } from "../../ds/components/form";
 import { Textarea } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Banner } from "../../ds/patterns/Banner";
+import { ErrorSummary } from "../../ds/patterns/ErrorSummary";
 import { Badge } from "../../ds/patterns/Badge";
 import { useT } from "../../i18n";
 import { fieldLabel } from "../m15/ChangeDiff";
+import { ActivityLine } from "./ActivityLine";
 import { useAgentTests } from "./agentTests";
 import { useAgentVersion } from "./agentVersion";
 import type { Agent } from "./agents";
@@ -75,12 +78,12 @@ export function PublishDialog({
 }) {
   const t = useT();
   const [reason, setReason] = useState("");
-  const [tried, setTried] = useState(false);
   const missing = reason.trim() === "";
+  // Validation B: said on Publish anyway, then on leaving the field; one problem takes focus to its field.
+  const form = useFormErrors<"reason">(() => ({ reason: missing ? t("agents.tests.override_reason_required") : undefined }));
 
   const override = () => {
-    setTried(true);
-    if (!missing) onOverride(reason.trim());
+    if (form.submit()) onOverride(reason.trim());
   };
 
   return (
@@ -94,29 +97,38 @@ export function PublishDialog({
         ) : (
           <>
             <DialogTitle>{t("agents.tests.publish_title")}</DialogTitle>
-            <DialogDescription>{t("errors.agent.tests_failed")}</DialogDescription>
+            {/* The refusal is an error, said once as it arrives: the danger notice, inside the description. */}
+            <DialogDescription asChild className="text-fg">
+              <div>
+                <Banner tone="danger" urgent data-testid="publish-refused" title={t("errors.agent.tests_failed")} />
+              </div>
+            </DialogDescription>
             <FailingTests agentId={agent.id} failing={failing} />
+            <ErrorSummary {...form.summary} />
             <Field
+              id={form.fieldId("reason")}
               label={t("agents.tests.override_reason")}
               description={t("agents.tests.override_reason_hint")}
-              error={tried && missing ? t("agents.tests.override_reason_required") : undefined}
+              error={form.errors.reason}
+              announceError={form.announceFields}
             >
-              {(p) => <Textarea {...p} rows={3} maxLength={OVERRIDE_REASON_MAX} required value={reason} onChange={(e) => setReason(e.target.value)} />}
+              {(p) => <Textarea {...p} rows={3} maxLength={OVERRIDE_REASON_MAX} required value={reason} onBlur={() => form.blur("reason")} onChange={(e) => setReason(e.target.value)} />}
             </Field>
           </>
         )}
         {error && <ApiErrorMessage error={error} />}
         <DialogFooter>
+          {/* Held only while the publish runs; the busy button beside it says why. */}
           <Button variant="secondary" onClick={onClose} disabled={busy}>
             {t("ds.cancel")}
           </Button>
           {failing === null ? (
-            <Button onClick={onConfirm} disabled={busy}>
+            <Button onClick={onConfirm} busy={busy} busyLabel={t("ds.busy.publishing")}>
               <Rocket aria-hidden />
               {t("agents.publish_step.confirm")}
             </Button>
           ) : (
-            <Button variant="danger" onClick={override} disabled={busy}>
+            <Button variant="danger" onClick={override} busy={busy} busyLabel={t("ds.busy.publishing")}>
               <Rocket aria-hidden />
               {t("agents.tests.publish_anyway")}
             </Button>
@@ -147,7 +159,9 @@ function WhatGetsPublished({ agent }: { agent: Agent }) {
             {t("agents.publish_step.changes", { version: live })}
           </h3>
           {version.isPending ? (
-            <p className="text-sm text-fg-muted">{t("agents.publish_step.changes_loading")}</p>
+            <ActivityLine gerund={false} className="text-sm">
+              {t("agents.publish_step.changes_loading")}
+            </ActivityLine>
           ) : version.isError ? (
             <p className="text-sm text-fg-muted">{t("agents.publish_step.changes_unread")}</p>
           ) : (

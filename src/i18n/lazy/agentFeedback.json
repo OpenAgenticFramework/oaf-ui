@@ -1,0 +1,24 @@
+{
+  "en": {
+    "agent_feedback": {
+      "copy_name_first": "Write a name for the copy first.",
+      "finish_editing": "Finish the test you are editing first.",
+      "wait_answer": "Wait for the answer before sending another message.",
+      "wait_saved": "Wait until your changes are saved.",
+      "webhook_off": "Turn this webhook on to test it.",
+      "test_message_first": "Write a test message first.",
+      "connect_provider_first": "Connect a model provider first."
+    }
+  },
+  "es": {
+    "agent_feedback": {
+      "copy_name_first": "Primero escribe un nombre para la copia.",
+      "finish_editing": "Primero termina la prueba que estás editando.",
+      "wait_answer": "Espera la respuesta antes de enviar otro mensaje.",
+      "wait_saved": "Espera a que se guarden tus cambios.",
+      "webhook_off": "Activa este webhook para probarlo.",
+      "test_message_first": "Primero escribe un mensaje de prueba.",
+      "connect_provider_first": "Primero conecta un proveedor de modelos."
+    }
+  }
+}

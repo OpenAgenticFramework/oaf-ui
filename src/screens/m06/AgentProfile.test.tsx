@@ -119,7 +119,9 @@ test("test_agent_page_busy_run_disables_ask", async () => {
 
   expect(await screen.findByTestId("chat-in-flight")).toBeVisible();
   await fillIn(user, screen.getByLabelText("Your message"), "Another");
-  expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+  // Send is held and says why (aria-disabled with its reason, feedback states 7a).
+  expect(screen.getByRole("button", { name: "Send" })).toHaveAttribute("aria-disabled", "true");
+  expect(screen.getByText("Wait for the answer before sending another message.")).toBeVisible();
   expect(screen.getByRole("button", { name: "New chat" })).toBeDisabled();
   // The question being worked on is on screen as the person's turn, with a way to the run.
   expect(history()).toEqual(["user: Slow one"]);
@@ -399,7 +401,9 @@ test("test_agent_page_a_lost_poll_keeps_the_turn_and_checks_again", async () => 
   const observer = new MutationObserver(() => {
     const status = document.querySelector('[data-testid="chat-in-flight"] [role="status"]')?.textContent;
     const send = [...document.querySelectorAll("button")].find((b) => b.textContent === "Send");
-    if (status && seen.at(-1)?.status !== status) seen.push({ status, sendDisabled: send?.disabled ?? false });
+    // Held is `disabled` or `aria-disabled` with its reason (feedback states, 7a).
+    const held = send ? send.disabled || send.getAttribute("aria-disabled") === "true" : false;
+    if (status && seen.at(-1)?.status !== status) seen.push({ status, sendDisabled: held });
   });
   observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
   await ask(user, "Are you there?");

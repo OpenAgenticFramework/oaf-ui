@@ -32,7 +32,7 @@
  */
 import { useQueryClient } from "@tanstack/react-query";
 import { Play } from "lucide-react";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { newId } from "../../api/ids";
 import { useApi } from "../../api/react";
@@ -42,8 +42,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } f
 import { Field, Form } from "../../ds/components/form";
 import { Textarea } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
-import { SchemaForm } from "../../ds/patterns/SchemaForm";
-import { fieldsOf, initialValues, readValues, type FieldProblem, type FieldValues, type JsonSchema, type SchemaField } from "../../ds/patterns/schemaFormModel";
+import { ErrorSummary } from "../../ds/patterns/ErrorSummary";
+import { SchemaForm, schemaFieldId } from "../../ds/patterns/SchemaForm";
+import { OTHER_INPUT, WHOLE_INPUT, fieldsOf, initialValues, readValues, type FieldProblem, type FieldValues, type JsonSchema, type SchemaField } from "../../ds/patterns/schemaFormModel";
 import { useT } from "../../i18n";
 import { LiveRunCard, RunStarting } from "../m09/LiveRun";
 import type { Agent } from "./agents";
@@ -96,6 +97,9 @@ export function RunAgent({
   const [values, setValues] = useState<FieldValues>({});
   const [message, setMessage] = useState("");
   const [problems, setProblems] = useState<Record<string, FieldProblem>>({});
+  // Validation B: with 2 or more problems the summary says them and takes focus; with 1, its field does.
+  const formId = useId();
+  const [summaryOpen, setSummaryOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const [started, setStarted] = useState<string | null>(null);
@@ -145,20 +149,47 @@ export function RunAgent({
     }
     const read = readValues(fields, values);
     setProblems(read.problems);
-    if (Object.keys(read.problems).length > 0) return;
+    const marked = Object.keys(read.problems);
+    setSummaryOpen(marked.length >= 2);
+    if (marked.length > 0) {
+      const target = marked.length >= 2 ? `${formId}-summary` : schemaFieldId(formId, marked[0]);
+      setTimeout(() => document.getElementById(target)?.focus(), 0);
+      return;
+    }
     await start(read.value);
+  };
+  // A field already marked is read again when it loses focus, so a fix clears its message.
+  const blurField = (name: string) => {
+    if (!(name in problems)) return;
+    const now = readValues(fields, values).problems[name];
+    setProblems((prev) => {
+      const next = { ...prev };
+      if (now) next[name] = now;
+      else delete next[name];
+      return next;
+    });
+  };
+  const marked = Object.entries(problems).filter((entry): entry is [string, FieldProblem] => entry[1] !== undefined);
+  const summary = {
+    id: `${formId}-summary`,
+    open: summaryOpen && marked.length > 0,
+    errors: marked.map(([name, problem]) => ({ id: schemaFieldId(formId, name), message: `${fieldLabelOf(fields, name, t)}: ${t(`ds.schema_form.${problem}`)}` })),
   };
 
   return (
     <>
       <Button
         size="sm"
-        disabled={busy || !ready}
+        // Busy while the version's declaration is read (a quick click cannot run it without one), and
+        // while the run starts.
+        busy={busy || !ready}
+        busyLabel={busy ? t("ds.busy.starting") : t("ds.busy.loading")}
         onClick={() => {
           setStarted(null);
           setMessage("");
           setValues(initialValues(fields, inputSchema));
           setProblems({});
+          setSummaryOpen(false);
           setError(null);
           setOpen(true);
         }}
@@ -194,18 +225,31 @@ export function RunAgent({
                   {(p) => <Textarea {...p} rows={3} value={message} disabled={busy} onChange={(e) => setMessage(e.target.value)} />}
                 </Field>
               ) : (
-                <SchemaForm fields={fields} values={values} problems={problems} onChange={setValues} disabled={busy} />
+                <>
+                  <ErrorSummary {...summary} />
+                  <SchemaForm
+                    fields={fields}
+                    values={values}
+                    problems={problems}
+                    onChange={setValues}
+                    disabled={busy}
+                    idPrefix={formId}
+                    onFieldBlur={blurField}
+                    announceErrors={!summary.open}
+                  />
+                </>
               )}
             </Form>
             {error && <ApiErrorMessage error={error} />}
             {busy && <RunStarting />}
             <DialogFooter>
+              {/* Held only while the run starts; the busy button beside it says why. */}
               <Button variant="secondary" onClick={() => setOpen(false)} disabled={busy}>
                 {t("ds.cancel")}
               </Button>
-              <Button type="submit" form="run-agent-form" disabled={busy} aria-busy={busy}>
+              <Button type="submit" form="run-agent-form" busy={busy} busyLabel={t("ds.busy.starting")}>
                 <Play aria-hidden />
-                {busy ? t("runs.live.starting") : t("agents.profile.run_start")}
+                {t("agents.profile.run_start")}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -213,4 +257,11 @@ export function RunAgent({
       )}
     </>
   );
+}
+
+/** A field's name as its label says it, for the error summary's links. */
+function fieldLabelOf(fields: readonly SchemaField[], name: string, t: (key: string) => string): string {
+  if (name === WHOLE_INPUT) return t("ds.schema_form.whole_input");
+  if (name === OTHER_INPUT) return t("ds.schema_form.other_input");
+  return fields.find((field) => field.name === name)?.label || name;
 }

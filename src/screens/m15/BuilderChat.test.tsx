@@ -128,7 +128,8 @@ test("on a phone the chat says what waits and goes to the card, pinned above the
     await user.click(screen.getByRole("button", { name: "Open Assistant" }));
     const chat = (await screen.findAllByRole("region", { name: "Conversation with the assistant" }))[0];
     const waiting = await within(chat).findByTestId("waiting-for-you", {}, { timeout: 5_000 });
-    expect(waiting).toHaveTextContent(/^Waiting for you:\s*Test /);
+    // The Needs you badge leads (the solid status pill), then the line.
+    expect(waiting).toHaveTextContent(/^Needs you\s*Waiting for you:\s*Test /);
     const card = within(chat).getByTestId("approval-card");
     // Pinned: out of the conversation's scroll, just above the box.
     expect(within(chat).getByRole("region", { name: "Messages" })).not.toContainElement(card);

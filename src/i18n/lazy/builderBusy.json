@@ -7,9 +7,10 @@
       "slow_title": "The assistant is taking a while.",
       "slow_body": "Its answer will appear here when you come back.",
       "publish_wait": "Wait until the assistant finishes its current step.",
-      "write_first": "Write a message first.",
       "send_wait": "The assistant reads a new message once it has answered this one.",
-      "answer_first": "Answer the waiting request first, or reject it to ask something else."
+      "answer_first": "Answer the waiting request first, or reject it to ask something else.",
+      "choose_model_first": "Choose a model first.",
+      "undoing": "Undoing"
     }
   },
   "es": {
@@ -20,9 +21,10 @@
       "slow_title": "El asistente está tardando.",
       "slow_body": "Su respuesta aparecerá aquí cuando vuelvas.",
       "publish_wait": "Espera a que el asistente termine su paso actual.",
-      "write_first": "Primero escribe un mensaje.",
       "send_wait": "El asistente lee un mensaje nuevo cuando haya respondido este.",
-      "answer_first": "Primero responde la solicitud pendiente, o recházala para pedir otra cosa."
+      "answer_first": "Primero responde la solicitud pendiente, o recházala para pedir otra cosa.",
+      "choose_model_first": "Primero elige un modelo.",
+      "undoing": "Deshaciendo"
     }
   }
 }

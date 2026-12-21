@@ -19,7 +19,11 @@ import { useApi } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { useT } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import busyWords from "../../i18n/lazy/builderBusy.json";
 import type { Change } from "./BuilderLog";
+
+addCatalogue(busyWords);
 
 export const SUPERSEDED = "assistant.change_superseded";
 
@@ -70,7 +74,7 @@ export function UndoButton({ change, what, onUndone, onAsk }: { change: Change; 
   if (!change.undoable) return <span className="text-xs text-fg-muted">{t("assistant.workflow_builder.not_undoable")}</span>;
   return (
     <span className="grid justify-items-end gap-1">
-      <Button size="sm" variant="secondary" disabled={busy} onClick={() => void undo()}>
+      <Button size="sm" variant="secondary" busy={busy} busyLabel={t("builder_busy.undoing")} onClick={() => void undo()}>
         <Undo2 aria-hidden />
         {t("assistant.workflow_builder.undo")}
       </Button>

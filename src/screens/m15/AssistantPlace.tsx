@@ -178,7 +178,7 @@ function Building({ build, onNew, showModel = false }: { build: Build; onNew?():
           </Button>
         )}
         {mayConverse && (
-          <Button variant="ghost" disabled={busy} onClick={() => void discard()}>
+          <Button variant="ghost" busy={busy} busyLabel={t("ds.busy.deleting")} onClick={() => void discard()}>
             <X aria-hidden />
             {t("assistant.build.discard")}
           </Button>

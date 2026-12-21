@@ -252,7 +252,7 @@ function TryAgain({ retry: { conversation, text, target } }: { retry: Retry }) {
     <>
       {error && <ApiErrorMessage error={error} />}
       <p className="text-sm text-fg-muted">{t("assistant_stopped.try_again_about")}</p>
-      <Button className="w-fit" onClick={() => void send(text)} disabled={busy}>
+      <Button className="w-fit" onClick={() => void send(text)} busy={busy} busyLabel={t("ds.busy.sending")}>
         {t(busy ? "assistant_stopped.trying" : "assistant_stopped.try_again")}
       </Button>
     </>

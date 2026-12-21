@@ -31,9 +31,11 @@ import { failingTestsOf, PublishDialog } from "./PublishDialog";
 import { addCatalogue } from "../../i18n/lazy";
 import agentTestsWords from "../../i18n/lazy/agentTests.json";
 import publishStepWords from "../../i18n/lazy/publishStep.json";
+import feedbackWords from "../../i18n/lazy/agentFeedback.json";
 
 addCatalogue(agentTestsWords);
 addCatalogue(publishStepWords);
+addCatalogue(feedbackWords);
 
 /** The step's own refusal, in the service's shape so `ApiErrorMessage` shows it by its key. */
 const MOVED: ApiErrorBody = {
@@ -136,7 +138,12 @@ export default function DraftActions({
   return (
     <>
       {canPublish && (
-        <Button ref={publishButton} size="sm" variant={primary || !holding ? "primary" : "secondary"} onClick={ask} disabled={busy || dirty} aria-haspopup="dialog">
+        <Button ref={publishButton} size="sm" variant={primary || !holding ? "primary" : "secondary"} onClick={ask}
+          busy={busy}
+          busyLabel={t("ds.busy.publishing")}
+          disabledReason={dirty ? t("agent_feedback.wait_saved") : undefined}
+          aria-haspopup="dialog"
+        >
           <Rocket aria-hidden />
           {t("agents.profile.publish")}
         </Button>

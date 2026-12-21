@@ -282,14 +282,17 @@ export function AssistantChat({
 
   /**
    * The answer box. Send is never simply greyed out (feedback states, 7a): while the message leaves it is
-   * busy ("Sending"); otherwise, when it cannot be used, it says why under it (`held`, or an empty box).
+   * busy ("Sending"); when it cannot be used it says why under it (`held`); with an empty box it takes
+   * the person to the box.
    */
   const box = (onSend: () => void, held: ReactNode, sending: boolean, extra?: ReactNode) => (
     <Form
       data-composer=""
       onSubmit={(e) => {
         e.preventDefault();
-        onSend();
+        // Send is not greyed out for an empty box (feedback states, 7a): pressed, it takes the person there.
+        if (text.trim() === "") boxRef.current?.focus();
+        else onSend();
       }}
     >
       <Field label={t("assistant.chat.message")}>{(p) => <Textarea {...p} ref={boxRef} value={text} onChange={(e) => setText(e.target.value)} maxLength={20_000} />}</Field>
@@ -299,7 +302,7 @@ export function AssistantChat({
           className="w-fit"
           busy={sending}
           busyLabel={t("ds.busy.sending")}
-          disabledReason={sending ? undefined : (held ?? (text.trim() === "" ? t("builder_busy.write_first") : undefined))}
+          disabledReason={sending ? undefined : held}
         >
           <Send aria-hidden />
           {t("assistant.chat.send")}

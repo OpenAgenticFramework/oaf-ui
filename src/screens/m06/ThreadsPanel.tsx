@@ -144,7 +144,7 @@ export function ThreadsPanel({
         </Table>
       )}
       {threads.hasNextPage && (
-        <Button variant="secondary" size="sm" className="w-fit" disabled={threads.isFetchingNextPage} onClick={() => void threads.fetchNextPage()}>
+        <Button variant="secondary" size="sm" className="w-fit" busy={threads.isFetchingNextPage} busyLabel={t("ds.busy.loading")} onClick={() => void threads.fetchNextPage()}>
           {t("agents.threads.more")}
         </Button>
       )}

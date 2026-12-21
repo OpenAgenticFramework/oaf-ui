@@ -145,8 +145,9 @@ test("a_trigger_is_switched_off_and_deleted", async () => {
   const card = await screen.findByTestId("webhook-card");
   await user.click(within(card).getByLabelText("On"));
   await waitFor(() => expect(fake.triggers[0].enabled).toBe(false));
-  // Off: a test would be refused, so it is not offered.
-  expect(within(card).getByRole("button", { name: "Test" })).toBeDisabled();
+  // Off: a test would be refused, so it is held, and says why.
+  expect(within(card).getByRole("button", { name: "Test" })).toHaveAttribute("aria-disabled", "true");
+  expect(within(card).getByText("Turn this webhook on to test it.")).toBeVisible();
   await user.click(within(card).getByRole("button", { name: "Delete this webhook" }));
   await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" }));
   await waitFor(() => expect(fake.triggers).toHaveLength(0));
@@ -247,13 +248,13 @@ test("add_webhook_is_one_request_at_a_time_and_its_secret_is_kept", async () => 
   await renderSignedIn(fake, () => <TriggersAndApiTab agent={view(fake, agent.id)} />);
   const add = await screen.findByRole("button", { name: "Add a webhook" });
   await user.click(add);
-  // Pending: the button is off, and a second press sends nothing.
-  await waitFor(() => expect(add).toBeDisabled());
+  // Pending: the button is busy (aria-busy, focus kept), and a second press sends nothing.
+  await waitFor(() => expect(add).toHaveAttribute("aria-busy", "true"));
   add.click();
   expect(fake.requestsTo("/v1/triggers", "POST")).toHaveLength(1);
   held.release();
   expect(await screen.findByTestId("webhook-secret")).toHaveValue("whsec_once_1");
-  expect(add).toBeEnabled();
+  expect(add).not.toHaveAttribute("aria-busy");
   expect(fake.triggers).toHaveLength(1);
 });
 
@@ -268,12 +269,12 @@ test("rotate_is_one_request_at_a_time_and_shows_only_its_own_secret", async () =
   const held = hold(fake, "POST", `/v1/triggers/${id}/rotate-secret`);
   const rotate = screen.getByRole("button", { name: "New secret" });
   await user.click(rotate);
-  await waitFor(() => expect(rotate).toBeDisabled());
+  await waitFor(() => expect(rotate).toHaveAttribute("aria-busy", "true"));
   rotate.click();
   expect(fake.requestsTo(`/v1/triggers/${id}/rotate-secret`, "POST")).toHaveLength(1);
   held.release();
   expect(await screen.findByTestId("webhook-secret")).toHaveValue("whsec_rotated_2");
-  expect(rotate).toBeEnabled();
+  expect(rotate).not.toHaveAttribute("aria-busy");
 });
 
 test("the_latest_request_guard_refuses_a_second_request_while_one_is_pending", async () => {

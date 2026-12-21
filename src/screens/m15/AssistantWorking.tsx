@@ -13,40 +13,28 @@
  * Its words load with the screens that use it (`lazy/builderBusy.json`), never with the first page.
  */
 import { Check, LoaderCircle } from "lucide-react";
-import { useState, type ComponentProps, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { cn } from "../../ds/cn";
 import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { ThinkingDots } from "../../ds/patterns/ThinkingDots";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
+import { ActivityLine, type ActivityLineProps } from "../m06/ActivityLine";
 import words from "../../i18n/lazy/builderBusy.json";
 
 addCatalogue(words);
 
-export type AssistantWorkingProps = Omit<ComponentProps<"p">, "children" | "role"> & {
+export type AssistantWorkingProps = Omit<ActivityLineProps, "children"> & {
   /** What is said; without it "The assistant is working". */
   children?: ReactNode;
-  /** The words are a gerund that goes on (the dots follow them). False for a full sentence. Default true. */
-  gerund?: boolean;
-  /** `null` when an enclosing region already announces it. Default `status`. */
-  role?: "status" | null;
 };
 
-export function AssistantWorking({ children, gerund = true, role = "status", className, ...rest }: AssistantWorkingProps) {
+export function AssistantWorking({ children, ...rest }: AssistantWorkingProps) {
   const t = useT();
   return (
-    <p
-      {...rest}
-      role={role ?? undefined}
-      data-assistant-working=""
-      className={cn("m-0 inline-flex items-start gap-inline-sm text-ui font-medium text-activity", className)}
-    >
-      <LoaderCircle aria-hidden data-spinner="" className="mt-0.5 size-icon-sm shrink-0 fb-spin" />
-      <span>
-        {children ?? t("builder_busy.assistant_working")}
-        {gerund && <ThinkingDots />}
-      </span>
-    </p>
+    <ActivityLine data-assistant-working="" {...rest}>
+      {children ?? t("builder_busy.assistant_working")}
+    </ActivityLine>
   );
 }
 

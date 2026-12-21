@@ -16,7 +16,7 @@
  * the save, would make one PATCH into two writes that can half-fail, and the draft's save is one
  * write against one revision by design (`draft.ts`).
  */
-import { Trash2 } from "lucide-react";
+import { LoaderCircle, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
@@ -101,7 +101,9 @@ export function AgentAvatar({
         </Field>
       )}
       <div className="flex flex-wrap items-center gap-3 text-sm text-fg-muted">
-        <span>
+        {/* Uploading is the activity look: a turning spinner and the words, in the activity tone. */}
+        <span role="status" className={busy ? "inline-flex items-center gap-inline-xs font-medium text-activity" : undefined}>
+          {busy && <LoaderCircle aria-hidden className="size-icon-sm shrink-0 fb-spin" />}
           {busy
             ? t("agents.profile.avatar_uploading")
             : picked !== null && set

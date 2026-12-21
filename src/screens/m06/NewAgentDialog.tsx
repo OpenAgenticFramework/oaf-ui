@@ -44,9 +44,12 @@ import { useApi, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { ChoiceCard } from "../../ds/components/choiceCard";
 import { CreateDialog } from "../../ds/components/dialog";
-import { Field } from "../../ds/components/form";
+import { Field, FieldError } from "../../ds/components/form";
 import { Input, Textarea } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Banner } from "../../ds/patterns/Banner";
+import { ErrorSummary } from "../../ds/patterns/ErrorSummary";
+import { Loading, Skeleton } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/newAgent.json";
@@ -143,7 +146,20 @@ export default function NewAgentDialog({ onClose, initialName = "", initialDescr
   const [source, setSource] = useState<{ id: string; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
-  const [missing, setMissing] = useState<"name" | "template" | "copy" | null>(null);
+  // What the last Create found missing (validation B: all of it at once, on submit): the name, and the
+  // template or agent to copy. With both, the error summary says them and takes focus.
+  const [nameMissing, setNameMissing] = useState(false);
+  const [choiceMissing, setChoiceMissing] = useState<"template" | "copy" | null>(null);
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const missing = nameMissing || choiceMissing !== null;
+  const clearMissing = () => {
+    setNameMissing(false);
+    setChoiceMissing(null);
+    setSummaryOpen(false);
+  };
+  const nameId = `${ids}-name`;
+  const choiceId = `${ids}-choice`;
+  const summaryId = `${ids}-summary`;
   // An inline error that appears in the body is scrolled into view with its field (a missing name:
   // the whole field, so the message under the box shows too).
   useEffect(() => {
@@ -152,6 +168,14 @@ export default function NewAgentDialog({ onClose, initialName = "", initialDescr
     const target = body?.querySelector('[aria-invalid="true"]')?.parentElement ?? body?.querySelector("[data-inline-error]");
     target?.scrollIntoView?.({ block: "nearest" });
   }, [missing, error]);
+  const summary = {
+    id: summaryId,
+    open: summaryOpen && nameMissing && choiceMissing !== null,
+    errors: [
+      ...(nameMissing ? [{ id: nameId, message: t("agents.new_agent.name_missing") }] : []),
+      ...(choiceMissing ? [{ id: choiceId, message: t(`agents.new_agent.${choiceMissing}_missing`) }] : []),
+    ],
+  };
 
   const trimmed = name.trim();
   const formFirst = way === "template" && starter !== null && !makesHere(starter, trimmed, i18n.language);
@@ -223,17 +247,19 @@ export default function NewAgentDialog({ onClose, initialName = "", initialDescr
 
   const submit = async () => {
     if (busy) return;
-    if (trimmed === "") {
-      setMissing("name");
-      nameRef.current?.focus();
+    const noName = trimmed === "";
+    const noChoice = way === "template" && !starter ? "template" : way === "copy" && !source ? "copy" : null;
+    if (noName || noChoice) {
+      setNameMissing(noName);
+      setChoiceMissing(noChoice);
+      setSummaryOpen(noName && noChoice !== null);
+      // Two problems: the summary takes focus (after it is drawn); one: its field does.
+      if (noName && noChoice) setTimeout(() => document.getElementById(summaryId)?.focus(), 0);
+      else if (noName) nameRef.current?.focus();
+      else choiceRef.current?.querySelector<HTMLInputElement>("input")?.focus();
       return;
     }
-    if ((way === "template" && !starter) || (way === "copy" && !source)) {
-      setMissing(way);
-      choiceRef.current?.querySelector<HTMLInputElement>("input")?.focus();
-      return;
-    }
-    setMissing(null);
+    clearMissing();
     setBusy(true);
     setError(null);
     try {
@@ -277,31 +303,35 @@ export default function NewAgentDialog({ onClose, initialName = "", initialDescr
       onSubmit={() => void submit()}
       footer={
         <>
+          {/* Held only while the agent is made; the busy button beside it says why. */}
           <Button variant="secondary" onClick={close} disabled={busy}>
             {t("ds.cancel")}
           </Button>
-          <Button type="submit" aria-busy={busy} disabled={busy}>
+          <Button type="submit" busy={busy} busyLabel={t(way === "assistant" ? "ds.busy.starting" : "ds.busy.creating")}>
             <SubmitIcon aria-hidden />
             {submitLabel}
           </Button>
         </>
       }
     >
+      {/* No model to build with: a warning notice (the assistant and a blank agent cannot answer yet). */}
       {noModel && (
-        <div role="status" className="grid gap-1 rounded-md border border-border bg-surface-muted p-3 text-sm">
-          <p className="font-medium text-fg">{t("agents.new_agent.no_model_title")}</p>
-          <p className="text-fg-muted">
+        <Banner tone="warning" title={t("agents.new_agent.no_model_title")}>
+          <p>
             {t("agents.new_agent.no_model_body")}{" "}
             <Link href="/connections" onClick={close} className="text-accent underline underline-offset-4">
               {t("agents.new_agent.connect_provider")}
             </Link>
           </p>
-        </div>
+        </Banner>
       )}
+      <ErrorSummary {...summary} />
       <Field
+        id={nameId}
         label={t("agents.new_agent.name")}
         mark={t("agents.new_agent.required")}
-        error={missing === "name" ? t("agents.new_agent.name_missing") : undefined}
+        error={nameMissing ? t("agents.new_agent.name_missing") : undefined}
+        announceError={!summary.open}
         description={nearLimit ? t("agents.new_agent.name_count", { used: name.length, max: NAME_MAX }) : undefined}
       >
         {(p) => (
@@ -317,7 +347,10 @@ export default function NewAgentDialog({ onClose, initialName = "", initialDescr
             value={name}
             onChange={(e) => {
               setName(e.target.value);
-              if (missing === "name" && e.target.value.trim() !== "") setMissing(null);
+              if (nameMissing && e.target.value.trim() !== "") {
+                setNameMissing(false);
+                setSummaryOpen(false);
+              }
             }}
           />
         )}
@@ -343,7 +376,7 @@ export default function NewAgentDialog({ onClose, initialName = "", initialDescr
               onChange={() => {
                 setTouched(true);
                 setPicked(option);
-                setMissing(null);
+                clearMissing();
                 setError(null);
               }}
             />
@@ -353,25 +386,29 @@ export default function NewAgentDialog({ onClose, initialName = "", initialDescr
       {way === "template" && (
         <TemplateChoice
           fieldsetRef={choiceRef}
+          id={choiceId}
           chosen={starter}
           disabled={busy}
-          missing={missing === "template"}
+          missing={choiceMissing === "template"}
+          announce={!summary.open}
           formFirst={formFirst}
           onChoose={(s) => {
             setStarter(s);
-            setMissing(null);
+            clearMissing();
           }}
         />
       )}
       {way === "copy" && (
         <CopyChoice
           fieldsetRef={choiceRef}
+          id={choiceId}
           chosen={source}
           disabled={busy}
-          missing={missing === "copy"}
+          missing={choiceMissing === "copy"}
+          announce={!summary.open}
           onChoose={(a) => {
             setSource(a);
-            setMissing(null);
+            clearMissing();
             if (trimmed === "") setName(t("agents.profile.copy_default_name", { name: a.name }).slice(0, NAME_MAX));
           }}
         />
@@ -394,23 +431,31 @@ function makesHere(starter: Starter, name: string, language: string): boolean {
 
 
 
-function ChoiceError({ id, text }: { id: string; text: string }) {
+/** A missing choice, as a field's error (icon, field-error colour, said when it appears after Create). */
+function ChoiceError({ id, text, announce }: { id: string; text: string; announce: boolean }) {
   return (
-    <p id={id} data-inline-error="" className="scroll-my-4 text-sm text-danger">
-      {text}
-    </p>
+    <div data-inline-error="" className="scroll-my-4">
+      <FieldError id={id} announce={announce}>
+        {text}
+      </FieldError>
+    </div>
   );
 }
 
 function TemplateChoice({
   fieldsetRef,
+  id,
   chosen,
   disabled,
   missing,
+  announce,
   formFirst,
   onChoose,
 }: {
   fieldsetRef: Ref<HTMLFieldSetElement>;
+  /** The group's id, so the error summary's link can take focus to it. */
+  id: string;
+  announce: boolean;
   chosen: Starter | null;
   disabled: boolean;
   missing: boolean;
@@ -430,10 +475,10 @@ function TemplateChoice({
     if (shown) list.current?.querySelector("input:checked")?.closest("label")?.scrollIntoView?.({ block: "nearest" });
   }, [shown, chosen?.slug]);
   return (
-    <fieldset ref={fieldsetRef} className="grid gap-2" aria-describedby={missing ? `${ids}-err` : undefined}>
+    <fieldset ref={fieldsetRef} id={id} tabIndex={-1} className="grid gap-2" aria-describedby={missing ? `${ids}-err` : undefined}>
       <legend className="mb-stack-sm text-sm font-medium text-fg">{t("agents.new_agent.templates")}</legend>
       {starters.isError && <ApiErrorMessage error={asErrorBody(starters.error)} />}
-      {starters.isPending && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
+      {starters.isPending && <Loading skeleton={<ChoiceSkeleton />} />}
       {agents?.length === 0 && <p className="text-sm text-fg-muted">{t("agents.new_agent.no_templates")}</p>}
       {agents && agents.length > 0 && (
         <div ref={list} className="grid max-h-56 gap-2 overflow-y-auto sm:grid-cols-2">
@@ -450,7 +495,7 @@ function TemplateChoice({
           ))}
         </div>
       )}
-      {missing && <ChoiceError id={`${ids}-err`} text={t("agents.new_agent.template_missing")} />}
+      {missing && <ChoiceError id={`${ids}-err`} announce={announce} text={t("agents.new_agent.template_missing")} />}
       {formFirst && <p className="text-sm text-fg-muted">{t("agents.new_agent.template_form")}</p>}
     </fieldset>
   );
@@ -458,12 +503,17 @@ function TemplateChoice({
 
 function CopyChoice({
   fieldsetRef,
+  id,
   chosen,
   disabled,
   missing,
+  announce,
   onChoose,
 }: {
   fieldsetRef: Ref<HTMLFieldSetElement>;
+  /** The group's id, so the error summary's link can take focus to it. */
+  id: string;
+  announce: boolean;
   chosen: { id: string; name: string } | null;
   disabled: boolean;
   missing: boolean;
@@ -484,14 +534,14 @@ function CopyChoice({
     },
   });
   return (
-    <fieldset ref={fieldsetRef} className="grid gap-2" aria-describedby={missing ? `${ids}-err` : `${ids}-note`}>
+    <fieldset ref={fieldsetRef} id={id} tabIndex={-1} className="grid gap-2" aria-describedby={missing ? `${ids}-err` : `${ids}-note`}>
       <legend className="mb-stack-sm text-sm font-medium text-fg">{t("agents.new_agent.copy_from")}</legend>
       <div className="relative">
         <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-muted" />
         <Input type="search" aria-label={t("agents.new_agent.copy_search")} placeholder={t("agents.new_agent.copy_search")} className="pl-9" value={search} disabled={disabled} onChange={(e) => setSearch(e.target.value)} />
       </div>
       {agents.isError && <ApiErrorMessage error={asErrorBody(agents.error)} />}
-      {agents.isPending && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
+      {agents.isPending && <Loading skeleton={<ChoiceSkeleton />} />}
       {agents.data?.length === 0 && <p className="text-sm text-fg-muted">{t("agents.new_agent.copy_none")}</p>}
       {agents.data && agents.data.length > 0 && (
         <div className="grid max-h-44 gap-2 overflow-y-auto">
@@ -508,7 +558,17 @@ function CopyChoice({
           ))}
         </div>
       )}
-      {missing ? <ChoiceError id={`${ids}-err`} text={t("agents.new_agent.copy_missing")} /> : <p id={`${ids}-note`} className="text-sm text-fg-muted">{t("agents.new_agent.copy_note")}</p>}
+      {missing ? <ChoiceError id={`${ids}-err`} announce={announce} text={t("agents.new_agent.copy_missing")} /> : <p id={`${ids}-note`} className="text-sm text-fg-muted">{t("agents.new_agent.copy_note")}</p>}
     </fieldset>
+  );
+}
+
+/** The shape of the choice cards while their list is read: two neutral blocks (decoration). */
+function ChoiceSkeleton() {
+  return (
+    <div className="grid gap-2 sm:grid-cols-2">
+      <Skeleton className="h-16 rounded-lg" />
+      <Skeleton className="h-16 rounded-lg" />
+    </div>
   );
 }
