@@ -43,8 +43,8 @@ export default function CreateWorkspaceDialog({ onClose }: { onClose(): void }) 
   const [error, setError] = useState<ApiErrorBody | null>(null);
 
   const settingUp = (workspace: string) => {
-    // Created: a success, which says it is still being set up (F-069).
-    toast({ title: t("workspaces.create.setting_up", { name: workspace }), tone: "success" });
+    // Created but not ready yet: an info toast that says it is still being set up (user decision Q12).
+    toast({ title: t("workspaces.create.setting_up", { name: workspace }), tone: "info" });
     for (let i = 1; i <= POLLS; i++)
       setTimeout(() => void queryClient.invalidateQueries({ queryKey: MEMBERSHIPS_KEY }), i * POLL_MS);
   };
