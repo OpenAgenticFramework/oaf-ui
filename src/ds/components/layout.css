@@ -126,17 +126,28 @@
   padding: var(--oaf-shell-ribbon-top) var(--oaf-space-inline-sm) var(--oaf-space-stack-sm) var(--oaf-space-inset-md);
 }
 .oaf-panel-head__row { display: flex; align-items: flex-start; gap: var(--oaf-space-inline-sm); min-width: 0; }
-/* The agent's avatar before the heading, centred on the first row's control height. */
+.oaf-panel-head__heading {
+  flex: 1 0 var(--oaf-canvas-name-min);
+  min-width: var(--oaf-canvas-name-min);
+  padding-block-start: calc((var(--oaf-size-control-md) - var(--oaf-text-title-line)) / 2);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--oaf-space-inline-sm);
+  container-type: inline-size;
+}
+.oaf-panel-head__heading > .oaf-panel-head__title { flex: 1 1 auto; min-width: 0; }
+/* The agent's avatar before the heading (decorative), centred on the first row's control height. It
+   takes room from the heading's box, never from the actions'; when that box is narrower than the
+   name's floor plus the avatar (96 + 32 + 8 px), the avatar steps aside and the name keeps its room. */
 .oaf-panel-head__leading {
   display: flex;
   flex: none;
   align-items: center;
   min-block-size: var(--oaf-size-control-md);
+  margin-block-start: calc((var(--oaf-text-title-line) - var(--oaf-size-control-md)) / 2);
 }
-.oaf-panel-head__heading {
-  flex: 1 0 var(--oaf-canvas-name-min);
-  min-width: var(--oaf-canvas-name-min);
-  padding-block-start: calc((var(--oaf-size-control-md) - var(--oaf-text-title-line)) / 2);
+@container (max-width: 135.98px) {
+  .oaf-panel-head__leading { display: none; }
 }
 .oaf-panel-head__title {
   margin: 0;

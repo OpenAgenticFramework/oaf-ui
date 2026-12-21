@@ -276,8 +276,9 @@ export function PanelHeader({ title, titleId, level = 1, leading, badges, action
   return (
     <header className={cn("oaf-panel-head", className)}>
       <div className="oaf-panel-head__row">
-        {leading && <div className="oaf-panel-head__leading">{leading}</div>}
         <div className="oaf-panel-head__heading">
+          {/* Inside the heading's box, so its floor (--oaf-canvas-name-min) still holds: the actions never move. */}
+          {leading && <div className="oaf-panel-head__leading">{leading}</div>}
           {/* tabIndex -1: a page can put focus on its heading when the control that had it goes away. */}
           <Heading id={titleId} className="oaf-panel-head__title" title={title} tabIndex={-1}>
             {title}
