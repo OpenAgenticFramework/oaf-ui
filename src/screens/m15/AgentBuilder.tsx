@@ -514,7 +514,7 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
                 {built ? <AgentStateBadge state={built.state} version={built.current_version} unpublished={unpublished} /> : <AgentStateBadge state="draft" />}
                 {waiting && (
                   <span data-testid="needs-you">
-                    <Badge icon={Hand}>{t("builder_canvas.needs_you")}</Badge>
+                    <Badge tone="needs-you">{t("builder_canvas.needs_you")}</Badge>
                   </span>
                 )}
               </>
