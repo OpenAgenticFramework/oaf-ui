@@ -106,7 +106,7 @@ test("the action's page answers with the same three buttons and says the deadlin
   expect(await screen.findByRole("heading", { level: 1, name: "Website Articles to CSV wants to open mistral.ai" })).toBeVisible();
   expect(screen.getByText(WHY)).toBeVisible();
   expect(screen.getByTestId("pending-deadline")).toHaveTextContent("If nobody does, it is denied.");
-  expect(screen.getByTestId("pending-meta")).toHaveTextContent("Website request");
+  expect(screen.getByTestId("pending-meta")).toHaveTextContent("Site access");
   expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
 
   await user.click(screen.getByRole("button", { name: "Allow once" }));
@@ -130,5 +130,5 @@ test("Needs you lists the card by the agent's name and the site", async () => {
 
   const link = await screen.findByRole("link", { name: "Website Articles to CSV wants to open mistral.ai" });
   expect(link).toHaveAttribute("href", `/runs/pending/${actionId}`);
-  expect(screen.getByTestId("pending-meta")).toHaveTextContent("Website request");
+  expect(screen.getByTestId("pending-meta")).toHaveTextContent("Site access");
 });
