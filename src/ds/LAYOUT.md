@@ -476,13 +476,18 @@ The table is `src/ds/canvas/shapes.ts` and nowhere else.
   begins) and is panned, and a wider screen shows more of it at the same size. "Fit the workflow on screen" then
   shows all of it however small, and the control after it ("Back to the reading size") returns to the reading size.
   `readableZoom` (the run page) keeps fitting, never below 0.6.
+- **Wheel and pinch** (`Canvas`): the mouse wheel pans the canvas (a sideways wheel, or Shift + wheel outside a
+  Mac, pans sideways); Ctrl + wheel or Cmd + wheel zooms, and so does a trackpad pinch (the browser sends it as a
+  wheel with Ctrl). The zoom controls and the keyboard are unchanged. A pan or a zoom by wheel or pinch is the
+  person's move, like a drag.
 - **The step that needs attention** (`attend`, with `states`: a run on the workflow page and on the run page): the
   canvas brings into view the step that failed, else the one waiting for a person, else the one running, else the
   last one finished (`attentionStep`, `attention.ts`; ties go to the earliest in reading order). It does so once on
   opening (a jump, from the reading size when `startReadable`) and again whenever that step changes (a glide of
   0.4 s, a jump under `prefers-reduced-motion`), centring the step on the axis it was out of view on at the zoom
   the view has (`revealViewport`); a step already in view moves nothing. Once the person moves the view while a run
-  is shown (drags, scrolls, pinches, uses a zoom or Fit control, or tabs to a step) the canvas does not move it again
+  is shown (drags, scrolls, pinches, uses a zoom or Fit control, tabs to a step, or picks a step by a click or by
+  Enter or Space, a click on a control inside the step included) the canvas does not move it again
   for that run; a run with another id (`attendKey`) is followed afresh, and a move made while no run is shown
   (editing) counts for none (`follow.ts`). Keyboard focus is never moved.
 
