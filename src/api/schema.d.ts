@@ -5564,11 +5564,13 @@ export interface components {
          * AgentSummary
          * @description One row of ``listAgents``.
          *
-         *     ``created_by`` and ``unpublished_changes`` are ``getAgent``'s own values for the same agent
-         *     (oaf-api#125), so a list need not open each agent to show who made it or that its draft has
-         *     moved on from what runs.
+         *     ``created_by`` and ``unpublished_changes`` (oaf-api#125) and ``avatar_file_id`` (oaf-ui#231)
+         *     are ``getAgent``'s own values for the same agent, so a list need not open each agent to show
+         *     who made it, that its draft has moved on from what runs, or its picture.
          */
         AgentSummary: {
+            /** Avatar File Id */
+            avatar_file_id?: string | null;
             /** Created By */
             created_by: string;
             /** Current Version */

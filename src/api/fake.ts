@@ -6,6 +6,7 @@
  * tested against it before their module's real API exists. It records every request, answers the
  * auth endpoints from an in-memory session, streams scripted run events and can be told to fail.
  */
+import { FakeAccess } from "./fake.access";
 import { FakeAgentAssistant } from "./fake.agentAssistant";
 import { FakeConnections, type FakeTarget } from "./fake.connections";
 import { FakeDefinitions, type ExportableAgent } from "./fake.definitions";
@@ -803,6 +804,16 @@ export class FakeApi {
     userId: () => this.me.user_id,
     may: (action) => ROLE_ACTIONS[this.me.role].includes(action),
     clock: () => this.clock(),
+    json: (body, status) => json(body, status),
+    error: (status, code, details) => errorResponse(status, code, {}, details),
+    page: (items, prefix) => pageOf(items, this.currentRequest!, prefix),
+  });
+  /** Who each agent and workflow is shared with, and the workspace's teams (oaf-api#154). */
+  readonly access: FakeAccess = new FakeAccess({
+    userId: () => this.me.user_id,
+    isAdmin: () => this.isAdmin(),
+    creatorOf: (kind, id) =>
+      (kind === "agent" ? this.agents.find((a) => a.id === id)?.created_by : this.workflows.rows.find((w) => w.id === id)?.created_by) ?? null,
     json: (body, status) => json(body, status),
     error: (status, code, details) => errorResponse(status, code, {}, details),
     page: (items, prefix) => pageOf(items, this.currentRequest!, prefix),
@@ -1635,14 +1646,14 @@ export class FakeApi {
         summary_only: false,
         long_lived: false,
         untrusted_input_seen: false,
+        refused_hosts: [],
+        denied_hosts: [],
         input,
         output: null,
         data_kept: true,
         started_at: this.clock(),
         ended_at: null,
         thread_id: thread?.id ?? null,
-        denied_hosts: [],
-        refused_hosts: [],
       },
     };
     this.runs.set(id, state);
@@ -2290,6 +2301,9 @@ export class FakeApi {
 
     const settingsRoute = this.routeRunSettings(req, p);
     if (settingsRoute) return settingsRoute;
+
+    const accessRoute = this.access.route(req, p);
+    if (accessRoute) return accessRoute;
 
     const notificationRoute = this.notifications.route(req, p);
     if (notificationRoute) return notificationRoute;
@@ -4842,6 +4856,7 @@ export class FakeApi {
     const definitionKind = req.query.get("definition_kind");
     const startedBy = req.query.get("started_by");
     if (definitionKind !== null && !["agent", "workflow", "assistant"].includes(definitionKind)) return errorResponse(422, "request.validation", {}, { field: "definition_kind" });
+    if (startedBy === "") return errorResponse(422, "request.validation", {}, { field: "started_by" });
     if (after !== null && Number.isNaN(Date.parse(after))) return errorResponse(422, "request.validation", {}, { field: "started_after" });
     if (status !== null && !(RUN_STATUSES as readonly string[]).includes(status)) return errorResponse(422, "request.validation", {}, { field: "status" });
     const rows = [...this.runs.values()]

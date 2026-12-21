@@ -9,7 +9,7 @@
       "server": "The person who runs the server is the server operator. That is separate from the Operator role here, and from Owner, which covers this workspace and not the server.",
       "failed": "The list of roles could not be loaded.",
       "row": {
-        "see": "See agents, workflows and their runs",
+        "see": "See the agents and workflows they made or that are shared with them, and their runs",
         "assistant": "Ask the assistant questions",
         "run": "Run agents, chat with them, and stop a run",
         "approve": "Approve or reject actions that wait for a person",
@@ -51,7 +51,7 @@
       "server": "Quien administra el servidor es el operador del servidor. Es distinto del rol Operador de aquí, y también de Propietario, que abarca este espacio de trabajo y no el servidor.",
       "failed": "No se pudo cargar la lista de roles.",
       "row": {
-        "see": "Ver agentes, flujos de trabajo y sus ejecuciones",
+        "see": "Ver los agentes y flujos de trabajo que crearon o que se compartieron con ellos, y sus ejecuciones",
         "assistant": "Hacer preguntas al asistente",
         "run": "Ejecutar agentes, chatear con ellos y detener una ejecución",
         "approve": "Aprobar o rechazar acciones que esperan a una persona",

@@ -1,0 +1,56 @@
+{
+  "en": {
+    "share": {
+      "button": "Share",
+      "title": "Share {name}",
+      "body_agent": "Choose who can see this agent. Admins and owners always can.",
+      "body_workflow": "Choose who can see this workflow. Admins and owners always can.",
+      "made_by": "Made by {name}",
+      "nobody": "It is not shared with anyone yet.",
+      "a_member": "A member",
+      "a_team": "A team",
+      "team": "{name} (team)",
+      "level_label": "Access for {name}",
+      "remove": "Remove {name}",
+      "add_person": "Add a person",
+      "choose_person": "Choose a person",
+      "add_level": "Access for the new person",
+      "add": "Add",
+      "save": "Save",
+      "loading": "Loading who can see it",
+      "level": {
+        "use_agent": "Can use",
+        "use_workflow": "Can see",
+        "edit": "Can edit",
+        "other": "Other access"
+      }
+    }
+  },
+  "es": {
+    "share": {
+      "button": "Compartir",
+      "title": "Compartir {name}",
+      "body_agent": "Elige quién puede ver este agente. Los administradores y propietarios siempre pueden.",
+      "body_workflow": "Elige quién puede ver este flujo de trabajo. Los administradores y propietarios siempre pueden.",
+      "made_by": "Creado por {name}",
+      "nobody": "Todavía no se comparte con nadie.",
+      "a_member": "Un miembro",
+      "a_team": "Un equipo",
+      "team": "{name} (equipo)",
+      "level_label": "Acceso de {name}",
+      "remove": "Quitar a {name}",
+      "add_person": "Agregar a una persona",
+      "choose_person": "Elige una persona",
+      "add_level": "Acceso de la nueva persona",
+      "add": "Agregar",
+      "save": "Guardar",
+      "loading": "Cargando quién puede verlo",
+      "level": {
+        "use_agent": "Puede usar",
+        "use_workflow": "Puede ver",
+        "edit": "Puede editar",
+        "other": "Otro acceso"
+      }
+    }
+  }
+}
