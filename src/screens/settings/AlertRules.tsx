@@ -37,6 +37,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
+import { Loading } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { PagerControls, usePager } from "../shared/Pager";
 
@@ -260,7 +261,7 @@ function CreateRule({ onDone }: { onDone(): void }) {
         </fieldset>
         {error && <ApiErrorMessage error={error} />}
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={busy || roles.length === 0}>
+          <Button type="submit" busy={busy} busyLabel={t("ds.busy.creating")} disabled={roles.length === 0}>
             {t("settings.alerts.create")}
           </Button>
           <Button variant="secondary" onClick={onDone}>
@@ -307,7 +308,7 @@ function RemoveRule({ rule, onClose }: { rule: AlertRule; onClose(): void }) {
           <Button variant="secondary" onClick={onClose}>
             {t("ds.cancel")}
           </Button>
-          <Button variant="danger" disabled={busy} onClick={() => void remove()}>
+          <Button variant="danger" busy={busy} busyLabel={t("ds.busy.deleting")} onClick={() => void remove()}>
             {t("settings.alerts.remove_submit")}
           </Button>
         </DialogFooter>
@@ -337,7 +338,7 @@ function RecentAlerts() {
       <h2 id="alerts-title" className="text-base font-semibold text-fg">
         {t("settings.alerts.recent_title")}
       </h2>
-      {alerts.isPending && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
+      {alerts.isPending && <Loading />}
       {alerts.isError && <ApiErrorMessage error={asErrorBody(alerts.error)} />}
       {alerts.data && alerts.data.items.length === 0 && <p className="text-sm text-fg-muted">{t("settings.alerts.recent_empty")}</p>}
       {alerts.data && alerts.data.items.length > 0 && (

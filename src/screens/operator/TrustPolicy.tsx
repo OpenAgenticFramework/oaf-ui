@@ -14,7 +14,7 @@
  * `revokePublisherKey`), so they are not on this screen yet.
  */
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { Building2, Pin, PinOff, ShieldCheck } from "lucide-react";
+import { Building2, CircleCheck, Pin, PinOff, ShieldCheck } from "lucide-react";
 import { Suspense, useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi } from "../../api/react";
@@ -25,6 +25,8 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { ReadErrorBoundary } from "../../ds/patterns/ErrorBoundary";
+import { RouteFallback } from "../../ds/patterns/Loading";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { OperatorFrame } from "./OperatorFrame";
 import { useT } from "../../i18n";
 import { PAGE, readAll, TRUST_ROOTS_KEY, type TrustRoot } from "../m05/data";
@@ -37,7 +39,7 @@ export default function TrustPolicy() {
     <OperatorFrame current="trust">
       <p className="text-sm text-fg-muted">{t("operator.trust.body")}</p>
       <ReadErrorBoundary>
-        <Suspense fallback={<p className="text-sm text-fg-muted">{t("shell.loading")}</p>}>
+        <Suspense fallback={<RouteFallback />}>
           <Roots />
         </Suspense>
       </ReadErrorBoundary>
@@ -55,12 +57,13 @@ function Roots() {
   }).data;
   const [name, setName] = useState("");
   const [fingerprint, setFingerprint] = useState("");
-  const [busy, setBusy] = useState(false);
+  // What is being sent: "pin", or the fingerprint of the root being unpinned (its button is the busy one).
+  const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState<ApiErrorBody | null>(null);
 
-  const run = async (work: () => Promise<string>) => {
-    setBusy(true);
+  const run = async (what: string, work: () => Promise<string>) => {
+    setBusy(what);
     setError(null);
     setNotice("");
     try {
@@ -70,12 +73,12 @@ function Roots() {
     } catch (thrown) {
       setError(asErrorBody(thrown));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
   const pin = () =>
-    run(async () => {
+    run("pin", async () => {
       const { data, error: refused } = await client.POST("/v1/operator/trust-roots", { body: { name: name.trim(), fingerprint: fingerprint.trim() } });
       if (!data) throw refused;
       setName("");
@@ -84,7 +87,7 @@ function Roots() {
     });
 
   const unpin = (root: TrustRoot) =>
-    run(async () => {
+    run(root.fingerprint, async () => {
       const { response, error: refused } = await client.DELETE("/v1/operator/trust-roots/{fingerprint}", { params: { path: { fingerprint: root.fingerprint } } });
       if (!response.ok) throw refused;
       return t("operator.trust.unpinned", { name: root.name });
@@ -92,8 +95,13 @@ function Roots() {
 
   return (
     <>
-      <p role="status" className="text-sm text-fg-muted empty:hidden">
-        {notice}
+      <p role="status" className="inline-flex items-center gap-inline-xs text-sm text-success empty:hidden">
+        {notice && (
+          <>
+            <DrawIcon icon={CircleCheck} className="size-icon-sm shrink-0" />
+            {notice}
+          </>
+        )}
       </p>
       {error && <ApiErrorMessage error={error} />}
       <h2 className="text-base font-semibold text-fg">{t("operator.trust.roots")}</h2>
@@ -129,7 +137,7 @@ function Roots() {
               <TableCell label={t("operator.trust.pinned_at")}>{root.pinned_at ? <time dateTime={root.pinned_at}>{root.pinned_at.slice(0, 10)}</time> : <span className="text-fg-muted">{t("operator.trust.default")}</span>}</TableCell>
               <TableCell slot="actions" className="text-right">
                 {!root.own && !root.platform && (
-                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => void unpin(root)}>
+                  <Button size="sm" variant="ghost" busy={busy === root.fingerprint} busyLabel={t("ds.busy.deleting")} disabled={busy !== null && busy !== root.fingerprint} onClick={() => void unpin(root)}>
                     <PinOff aria-hidden />
                     {t("operator.trust.unpin", { name: root.name })}
                   </Button>
@@ -144,7 +152,7 @@ function Roots() {
         className="max-w-lg"
         onSubmit={(e) => {
           e.preventDefault();
-          if (name.trim() && fingerprint.trim() && !busy) void pin();
+          if (name.trim() && fingerprint.trim() && busy === null) void pin();
         }}
       >
         <Field label={t("operator.trust.name")}>{(p) => <Input {...p} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />}</Field>
@@ -152,7 +160,7 @@ function Roots() {
           {(p) => <Input {...p} value={fingerprint} onChange={(e) => setFingerprint(e.target.value)} autoComplete="off" spellCheck={false} className="font-mono" />}
         </Field>
         <div>
-          <Button type="submit" disabled={busy || !name.trim() || !fingerprint.trim()}>
+          <Button type="submit" busy={busy === "pin"} busyLabel={t("ds.busy.saving")} disabled={(busy !== null && busy !== "pin") || !name.trim() || !fingerprint.trim()}>
             <Pin aria-hidden />
             {t("operator.trust.pin")}
           </Button>

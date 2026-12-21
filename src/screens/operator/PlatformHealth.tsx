@@ -23,7 +23,7 @@
  * the shell answers the step-up, and any other refusal is shown by its key.
  */
 import { useQuery } from "@tanstack/react-query";
-import { CircleAlert, RefreshCw } from "lucide-react";
+import { RefreshCw, TriangleAlert } from "lucide-react";
 import { Suspense, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
@@ -31,6 +31,7 @@ import { useApi } from "../../api/react";
 import type { components } from "../../api/schema";
 import { Button } from "../../ds/components/button";
 import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
+import { Loading, RouteFallback } from "../../ds/patterns/Loading";
 import { useT, type Translate } from "../../i18n";
 import { OperatorFrame } from "./OperatorFrame";
 import { RunnerCheck } from "./RunnerCheck";
@@ -85,20 +86,20 @@ export default function PlatformHealth() {
     <OperatorFrame
       current="health"
       action={
-        <Button variant="secondary" disabled={query.isFetching} onClick={() => void query.refetch()}>
+        <Button variant="secondary" busy={query.isFetching} busyLabel={t("ds.busy.checking")} onClick={() => void query.refetch()}>
           <RefreshCw aria-hidden />
           {t("operator.health.refresh")}
         </Button>
       }
     >
       {query.isPending ? (
-        <p className="text-sm text-fg-muted">{t("shell.loading")}</p>
+        <Loading />
       ) : query.isError ? (
         <ApiErrorBanner error={asErrorBody(query.error)} onRetry={() => void query.refetch()} />
       ) : (
         <Report report={query.data} />
       )}
-      <Suspense fallback={null}>
+      <Suspense fallback={<RouteFallback />}>
         <Versions />
       </Suspense>
       <RunnerCheck />
@@ -123,9 +124,10 @@ function Report({ report }: { report: HealthReport }) {
   return (
     <>
       {report.warnings.length > 0 && (
-        <section className="grid gap-2 rounded-lg border border-danger bg-surface p-4" aria-labelledby="health-warnings">
-          <h2 id="health-warnings" className="flex items-center gap-2 text-base font-semibold text-danger">
-            <CircleAlert aria-hidden className="size-4" />
+        // Warnings, not failures (feedback states, F-047): the warning tone and its triangle, which tilts once.
+        <section data-tone="warning" className="grid gap-2 rounded-lg border border-warning-border bg-warning-bg p-4" aria-labelledby="health-warnings">
+          <h2 id="health-warnings" className="flex items-center gap-2 text-base font-semibold text-fg">
+            <TriangleAlert aria-hidden className="size-4 shrink-0 fb-tilt-once text-warning" />
             {t("operator.health.warnings_title")}
           </h2>
           <ul aria-labelledby="health-warnings" className="grid list-disc gap-stack-sm pl-5 text-sm text-fg">

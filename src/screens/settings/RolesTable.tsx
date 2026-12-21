@@ -12,6 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Check, Minus } from "lucide-react";
 import { ROLES_KEY, useApi } from "../../api/react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
+import { Loading } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/roles.json";
@@ -64,7 +65,7 @@ function useRoles() {
 export function RoleAbilities({ role }: { role: string }) {
   const t = useT();
   const { roles, can } = useRoles();
-  if (roles.isPending) return <p className="text-sm text-fg-muted">{t("shell.loading")}</p>;
+  if (roles.isPending) return <Loading />;
   if (!roles.data) return <p className="text-sm text-danger">{t("roles.failed")}</p>;
   const list = (yes: boolean) => {
     const rows = ROLE_ROWS.filter(([, needs]) => can(role, needs) === yes);
@@ -103,7 +104,7 @@ export default function RolesTable() {
         {t("roles.title")}
       </h2>
       <p className="text-sm text-fg-muted">{t("roles.intro")}</p>
-      {roles.isPending && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
+      {roles.isPending && <Loading />}
       {roles.isError && <p className="text-sm text-danger">{t("roles.failed")}</p>}
       {roles.data && (
         <Table>

@@ -18,6 +18,7 @@ import { useMe } from "../../api/react";
 import { asErrorBody } from "../../api/errors";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
+import { Loading } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/twoFactor.json";
@@ -42,7 +43,7 @@ export default function RequireTwoFactor() {
       {on === undefined ? (
         <>
           <p className="text-sm text-fg">{t("two_factor.workspace.toggle")}</p>
-          {!policy.isError && <p className="text-sm text-fg-muted">{t("shell.loading")}</p>}
+          {!policy.isError && <Loading />}
         </>
       ) : mayChange ? (
         <label className="flex items-center gap-2 text-sm">

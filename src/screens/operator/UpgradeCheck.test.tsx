@@ -42,6 +42,10 @@ test("operator_sees_what_would_break_before_upgrade", async () => {
   expect(broken).toHaveTextContent("Migrating the copy failed at step migrate.");
   expect(broken).not.toHaveTextContent("{");
   expect(screen.getByText("0.3.0")).toBeVisible();
+  // The refused upgrade is said in the blocked look: a lock in the blocked tone beside the words (F-091).
+  const refused = document.querySelector("[data-blocked-reason]");
+  expect(refused).toHaveTextContent("The upgrade is refused until a check passes.");
+  expect(refused?.querySelector("svg")).toHaveClass("text-blocked");
 
   // The way forward is a command, never a button: fix, check again, and the rollback stays to hand.
   expect(screen.getByText(/^oaf-admin upgrade-check --to 0\.3\.0/)).toBeVisible();
