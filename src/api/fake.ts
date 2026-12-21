@@ -1655,6 +1655,8 @@ export class FakeApi {
         summary_only: false,
         long_lived: false,
         untrusted_input_seen: false,
+        refused_hosts: [],
+        denied_hosts: [],
         input,
         output: null,
         data_kept: true,
