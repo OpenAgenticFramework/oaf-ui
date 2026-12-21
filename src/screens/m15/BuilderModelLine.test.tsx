@@ -58,6 +58,11 @@ test("Home names the assistant's model and links Change model to Settings, with 
 
   const line = await screen.findByText("The assistant builds with anthropic/claude-haiku-5.5 (OpenRouter).");
   expect(line).toBeVisible();
+  // Information in the info tone, an icon before the words (F-074), never colour alone.
+  const icon = line.previousElementSibling!;
+  expect(icon.tagName.toLowerCase()).toBe("svg");
+  expect(icon).toHaveClass("lucide-info", "text-info");
+  expect(icon).toHaveAttribute("aria-hidden", "true");
   // Under the build cards, not above the page.
   for (const card of ["Build an agent", "Build a workflow"]) {
     expect(screen.getByRole("button", { name: card }).compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
