@@ -215,7 +215,7 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
           </Suspense>
         )
       )}
-      <RunsPagerControls pager={pager} pageSize={RUNS_PAGE} shown={items?.length ?? 0} nextCursor={runs.data?.next_cursor} busy={runs.isFetching} />
+      <RunsPagerControls pager={pager} pageSize={RUNS_PAGE} shown={items?.length ?? 0} nextCursor={runs.data?.next_cursor} busy={runs.isFetching} paging={runs.isFetching && runs.isPlaceholderData} />
     </section>
   );
 }

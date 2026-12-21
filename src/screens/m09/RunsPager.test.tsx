@@ -30,3 +30,9 @@ test("a quick refresh says nothing; a slow page read says Loading with the activ
   expect(label.querySelector("[role=status]")).toHaveTextContent("Loading");
   expect(label.querySelector("svg")).toHaveClass("fb-spin");
 });
+
+test("the refresh of the page on screen never says Loading, however slow", () => {
+  render(wrap(<RunsPagerControls pager={pager} pageSize={25} shown={25} nextCursor="c2" busy paging={false} />));
+  act(() => vi.advanceTimersByTime(LOADING_DELAY_MS * 10));
+  expect(screen.queryByTestId("runs-pager-loading")).toBeNull();
+});

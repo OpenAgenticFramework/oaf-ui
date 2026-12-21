@@ -45,7 +45,22 @@ export function useRunsPager(filterKey: string): RunsPager {
  * While a page is being read for longer than `LOADING_DELAY_MS` the range gives way to "Loading" with
  * the activity spinner (feedback states, loading A); the quick refresh every few seconds says nothing.
  */
-export function RunsPagerControls({ pager, pageSize, shown, nextCursor, busy }: { pager: RunsPager; pageSize: number; shown: number; nextCursor: string | null | undefined; busy?: boolean }) {
+export function RunsPagerControls({
+  pager,
+  pageSize,
+  shown,
+  nextCursor,
+  busy,
+  paging = busy,
+}: {
+  pager: RunsPager;
+  pageSize: number;
+  shown: number;
+  nextCursor: string | null | undefined;
+  busy?: boolean;
+  /** A page the person asked for is being read (not the refresh of the page on screen): only then "Loading". */
+  paging?: boolean;
+}) {
   const t = useT();
   const id = useId();
   if (!pager.hasPrevious && !nextCursor) return null;
@@ -56,7 +71,7 @@ export function RunsPagerControls({ pager, pageSize, shown, nextCursor, busy }: 
         <p id={`${id}-range`} className="text-caption text-fg-muted">
           {t("runs.list_v1.range", { from, to: from + Math.max(shown, 1) - 1 })}
         </p>
-        {busy && <SlowPage />}
+        {paging && <SlowPage />}
       </div>
       <div className="flex items-center gap-inline-xs">
         <Button variant="ghost" size="sm" disabled={!pager.hasPrevious || busy} onClick={pager.previous} aria-describedby={`${id}-range`}>
