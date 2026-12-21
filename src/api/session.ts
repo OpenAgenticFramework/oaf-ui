@@ -630,7 +630,8 @@ export class SessionHolder {
     if (transientRefusal(result.response.status)) {
       this.#setState(previous);
       if (quiet) return false;
-      throw new NetworkUnreachableError(new Error(`auth.refresh answered ${result.response.status}`));
+      // The cause is the answer itself: the service was reached, so the page is not offline (`reportingReads`).
+      throw new NetworkUnreachableError(result.response);
     }
     this.#signOut(quiet || previous === "signed_out" ? undefined : "ui.session_expired");
     return false;

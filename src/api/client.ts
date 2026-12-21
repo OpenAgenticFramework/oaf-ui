@@ -25,6 +25,18 @@ function isRead(request: Request): boolean {
   return request.method === "GET" || request.method === "HEAD";
 }
 
+/**
+ * A failure that says the service could not be reached at all. A read that ran out of time (the polls'
+ * `AbortSignal.timeout`) says the service is slow, and a refresh refused with a 5xx (its `Response` is
+ * the cause) says it answered: neither is offline.
+ */
+function reachedNobody(thrown: unknown): boolean {
+  if (!(thrown instanceof NetworkUnreachableError)) return false;
+  const cause = thrown.cause;
+  if (cause instanceof DOMException && cause.name === "TimeoutError") return false;
+  return !(typeof Response !== "undefined" && cause instanceof Response);
+}
+
 /** `send`, with each read's outcome reported to the network status. Writes report nothing. */
 export function reportingReads(send: Transport): Transport {
   return async (input) => {
@@ -34,7 +46,7 @@ export function reportingReads(send: Transport): Transport {
       if (read) reportReadSuccess();
       return response;
     } catch (thrown) {
-      if (read && thrown instanceof NetworkUnreachableError) reportReadFailure();
+      if (read && reachedNobody(thrown)) reportReadFailure();
       throw thrown;
     }
   };

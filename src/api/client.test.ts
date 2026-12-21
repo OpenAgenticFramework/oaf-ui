@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import { FakeApi } from "./fake";
-import { createApiClient, NetworkUnreachableError } from "./client";
+import { createApiClient, NetworkUnreachableError, reportingReads } from "./client";
 import { isOnline, resetNetworkStatus } from "./networkStatus";
 import { SessionHolder } from "./session";
 
@@ -91,6 +91,24 @@ describe("api client", () => {
       const { response } = await client.GET("/v1/agents/{agent_id}", { params: { path: { agent_id: "agt_nobody" } } });
       expect(response.ok).toBe(false);
       expect(isOnline()).toBe(true);
+    });
+
+    test("a read that ran out of time, or a refresh the server refused, is not offline", async () => {
+      const slow = reportingReads(async () => {
+        throw new NetworkUnreachableError(new DOMException("timed out", "TimeoutError"));
+      });
+      await expect(slow(new Request("http://api.test/v1/me"))).rejects.toBeInstanceOf(NetworkUnreachableError);
+      expect(isOnline()).toBe(true);
+      const busy = reportingReads(async () => {
+        throw new NetworkUnreachableError(new Response(null, { status: 503 }));
+      });
+      await expect(busy(new Request("http://api.test/v1/me"))).rejects.toBeInstanceOf(NetworkUnreachableError);
+      expect(isOnline()).toBe(true);
+      const cut = reportingReads(async () => {
+        throw new NetworkUnreachableError(new TypeError("Failed to fetch"));
+      });
+      await expect(cut(new Request("http://api.test/v1/me"))).rejects.toBeInstanceOf(NetworkUnreachableError);
+      expect(isOnline()).toBe(false);
     });
 
     test("a write that reaches nobody leaves the status to the reads", async () => {
