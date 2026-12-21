@@ -200,7 +200,9 @@ export function RunWorking({ status, label, waitingOnStep = false }: { status: R
       className="inline-flex items-center gap-inline-xs text-ui font-medium text-activity"
     >
       {queued ? <Hourglass aria-hidden data-icon className="size-icon-md shrink-0 fb-spin-slow" /> : <ActivitySpinner className="size-icon-md shrink-0" />}
-      {label ?? t(`runs.status.${waitingOnStep ? "running" : status}`)}
+      {/* The word carries `data-state` as a status badge does, so a reader of `[data-run-status] [data-state]`
+          (a test watching the states go by) reads the card the same way at every state. */}
+      <span data-state={waitingOnStep ? "running" : status}>{label ?? t(`runs.status.${waitingOnStep ? "running" : status}`)}</span>
     </span>
   );
 }
