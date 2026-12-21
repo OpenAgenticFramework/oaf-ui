@@ -1069,7 +1069,7 @@
       "reconnecting": "Reconnecting",
       "try_now": "Try now",
       "back_online": "Back online",
-      "live_paused": "Live updates paused. Checking for news every 5 s."
+      "live_paused": "Live updates paused. Checking for news every {seconds} s."
     },
     "no_match": {
       "sentence": "Nothing matches \"{query}\".",

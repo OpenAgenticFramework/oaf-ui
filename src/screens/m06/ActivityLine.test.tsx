@@ -30,11 +30,12 @@ test("queued_turns_its_hourglass_slowly_and_a_word_that_is_not_a_gerund_has_no_d
 });
 
 test("reconnecting_is_a_status_in_the_offline_look_and_paused_says_so_without_turning", () => {
-  const { rerender, container } = render(<ReconnectingLine />);
+  const { rerender, container } = render(<ReconnectingLine pollMs={2000} />);
   expect(screen.getByRole("status")).toHaveTextContent("Reconnecting");
   expect(container.querySelector("svg")).toHaveClass("text-offline", "fb-spin-slow");
-  rerender(<ReconnectingLine paused />);
-  expect(screen.getByRole("status")).toHaveTextContent("Live updates paused");
+  rerender(<ReconnectingLine paused pollMs={2000} />);
+  // How often news is checked instead: the poll it fell back to, in whole seconds.
+  expect(screen.getByRole("status")).toHaveTextContent("Live updates paused. Checking for news every 2 s.");
   expect(container.querySelector("svg")).not.toHaveClass("fb-spin-slow");
 });
 

@@ -1069,7 +1069,7 @@
       "reconnecting": "Reconectando",
       "try_now": "Intentar ahora",
       "back_online": "Conexión restablecida",
-      "live_paused": "Actualizaciones en vivo en pausa. Buscamos novedades cada 5 s."
+      "live_paused": "Actualizaciones en vivo en pausa. Buscamos novedades cada {seconds} s."
     },
     "no_match": {
       "sentence": "Nada coincide con \"{query}\".",

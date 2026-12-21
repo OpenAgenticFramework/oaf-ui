@@ -195,8 +195,8 @@ function InFlightTurn({
             </Link>
           </div>
           {/* The stream dropped: reconnecting in the offline look, or live updates paused once on the poll. */}
-          {(offline || retrying) && <ReconnectingLine />}
-          {paused && !offline && !retrying && <ReconnectingLine paused />}
+          {(offline || retrying) && <ReconnectingLine pollMs={pollMs} />}
+          {paused && !offline && !retrying && <ReconnectingLine paused pollMs={pollMs} />}
           {/* The steps the run takes, as they come (F-006): the same compact list as a draft run's. */}
           {run && <DraftRunSteps run={run} events={events} pollMs={pollMs} />}
           {/* What the run asks of a person, answered here rather than on another page (oaf-ui#108). */}

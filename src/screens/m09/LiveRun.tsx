@@ -296,7 +296,7 @@ export function LiveReadState({
     return (
       <p role="status" data-testid="run-live-paused" className="m-0 flex items-center gap-inline-xs text-sm text-fg-muted">
         <CirclePause aria-hidden className="size-icon-sm shrink-0" />
-        {t("runs.live.live_paused", { seconds: Math.max(1, Math.round(pollMs / 1000)) })}
+        {t("ds.offline.live_paused", { seconds: Math.max(1, Math.round(pollMs / 1000)) })}
       </p>
     );
   }
