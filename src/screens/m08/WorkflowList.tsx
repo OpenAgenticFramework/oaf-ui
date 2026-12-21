@@ -25,7 +25,7 @@
  * a card, never more. A refused or failed read shows nothing rather than an error per card.
  */
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { CheckCircle2, FilePen, Plus } from "lucide-react";
+import { CheckCircle2, FilePen, Plus, Workflow } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
@@ -34,8 +34,9 @@ import { Button } from "../../ds/components/button";
 import { Input } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
-import { CardGrid, CardGridEmpty, CardGridLoading, LinkCard } from "../../ds/patterns/CardGrid";
-import { EmptyState, NoMatch } from "../../ds/patterns/EmptyState";
+import { CardGrid, CardGridEmpty, LinkCard } from "../../ds/patterns/CardGrid";
+import { EmptyState, NoMatch, NoMatchStatus } from "../../ds/patterns/EmptyState";
+import { Loading, Skeleton } from "../../ds/patterns/Loading";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
@@ -131,6 +132,7 @@ export default function WorkflowList({ openNew = false }: { openNew?: boolean })
         {/* "Ask the assistant" opens the create modal on the assistant, for whoever may create one. */}
         <CardGridEmpty>
           <EmptyState
+            icon={Workflow}
             titleKey="pages.workflows.title"
             bodyKey="pages.workflows.body"
             offerAssistant
@@ -156,10 +158,12 @@ export default function WorkflowList({ openNew = false }: { openNew?: boolean })
           onChange={(e) => setSearch(e.target.value)}
           className="max-w-sm"
         />
+        {/* One polite line per list: "Nothing matches …" once the search rests on no workflow. */}
+        <NoMatchStatus query={q} matches={items?.length ?? 1} />
         {workflows.isError && <ApiErrorMessage error={asErrorBody(workflows.error)} />}
         {items && items.length === 0 ? (
           <CardGridEmpty>
-            <NoMatch title={t("workflows.list.no_match_title")} body={t("workflows.list.no_match_body")} />
+            <NoMatch title={t("workflows.list.no_match_title")} body={t("workflows.list.no_match_body")} onClearSearch={() => setSearch("")} />
           </CardGridEmpty>
         ) : (
           items && (
@@ -182,7 +186,22 @@ export default function WorkflowList({ openNew = false }: { openNew?: boolean })
             </CardGrid>
           )
         )}
-        {!items && workflows.isPending && <CardGridLoading label={t("shell.loading")} />}
+        {!items && workflows.isPending && (
+          <Loading
+            data-testid="workflows-loading"
+            thing={t("workflows.list_more.loading_thing")}
+            onRetry={() => void workflows.refetch()}
+            skeleton={
+              <ul aria-hidden className="oaf-card-grid">
+                {[0, 1, 2, 3, 4, 5].map((n) => (
+                  <li key={n}>
+                    <Skeleton className="h-24 rounded-lg" />
+                  </li>
+                ))}
+              </ul>
+            }
+          />
+        )}
         <PagerControls pager={pager} nextCursor={workflows.data?.next_cursor} busy={workflows.isFetching} />
       </div>
       {dialog}
@@ -212,7 +231,14 @@ function LastRun({ workflow, date }: { workflow: Pick<WorkflowSummary, "id" | "n
     },
   });
   if (last.isError) return null;
-  if (last.isPending) return <span className="text-fg-muted" aria-hidden="true">…</span>;
+  // Still being read: a short placeholder for the eye, and the words for assistive technology.
+  if (last.isPending)
+    return (
+      <span className="inline-flex items-center" data-testid="last-run-loading">
+        <Skeleton className="h-4 w-24" />
+        <span className="sr-only">{t("ds.loading.generic")}</span>
+      </span>
+    );
   const run = last.data;
   if (!run) return <span className="text-fg-muted">{t("workflows.list_more.no_runs")}</span>;
   return (

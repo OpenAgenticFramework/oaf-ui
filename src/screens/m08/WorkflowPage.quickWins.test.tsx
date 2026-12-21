@@ -163,3 +163,22 @@ test("on a phone the versions are stacked rows, not a table", async () => {
   expect(row).toHaveTextContent("Version 1");
   expect(within(row).getByText("Live")).toBeVisible();
 });
+
+test("the Runs tab shows the loading bar, label and row skeletons while its first page is read, and the empty tile after", async () => {
+  const fake = new FakeApi();
+  const wf = fake.workflows.draft("Fresh", LEAD_ROUTING);
+  let answer: () => void = () => {};
+  const gate = new Promise<void>((resolve) => (answer = resolve));
+  fake.on("GET", "/v1/runs", async (req) => {
+    await gate;
+    return fake.answerUnheld(req);
+  });
+  await renderSignedIn(fake, () => <WorkflowRunsTab workflow={wf} />);
+  const loading = await screen.findByTestId("workflow-runs-loading");
+  expect(loading).toHaveAttribute("aria-busy", "true");
+  await waitFor(() => expect(within(loading).getByRole("status")).toHaveTextContent("Loading runs"));
+  answer();
+  const empty = await screen.findByTestId("workflow-runs-empty");
+  expect(empty.querySelector("[data-feedback-tile]")).not.toBeNull();
+  expect(screen.queryByTestId("workflow-runs-loading")).toBeNull();
+});

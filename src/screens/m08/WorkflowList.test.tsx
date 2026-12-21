@@ -118,3 +118,38 @@ test("a role without workflow.edit is not offered New workflow", async () => {
   expect(screen.queryByRole("button", { name: "New workflow" })).toBeNull();
   expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
 });
+
+test("a search that matches nothing says so once, politely, and Clear search brings the list back", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  fake.workflows.draft("Support intake");
+  await renderSignedIn(fake, () => <WorkflowList />);
+  await screen.findByRole("list", { name: "Workflows" }, { timeout: 5_000 });
+  const said = screen.getByTestId("no-match-status");
+  expect(said).toHaveTextContent("");
+  await user.type(screen.getByRole("searchbox", { name: "Search workflows" }), "zzqx");
+  expect(await screen.findByRole("heading", { name: "No workflows match" }, { timeout: 5_000 })).toBeVisible();
+  await waitFor(() => expect(said).toHaveTextContent('Nothing matches "zzqx".'), { timeout: 3_000 });
+  await user.click(screen.getByRole("button", { name: "Clear search" }));
+  expect(screen.getByRole("searchbox", { name: "Search workflows" })).toHaveValue("");
+  expect(await within(await screen.findByRole("list", { name: "Workflows" }, { timeout: 5_000 })).findByRole("link", { name: "Support intake" })).toBeVisible();
+});
+
+test("while the first page is read the list shows the loading bar, label and card skeletons, busy", async () => {
+  const fake = new FakeApi();
+  fake.workflows.draft("Support intake");
+  let answer: () => void = () => {};
+  const gate = new Promise<void>((resolve) => (answer = resolve));
+  fake.on("GET", "/v1/workflows", async (req) => {
+    await gate;
+    return fake.answerUnheld(req);
+  });
+  await renderSignedIn(fake, () => <WorkflowList />);
+  const loading = await screen.findByTestId("workflows-loading", {}, { timeout: 5_000 });
+  expect(loading).toHaveAttribute("aria-busy", "true");
+  await waitFor(() => expect(within(loading).getByRole("status")).toHaveTextContent("Loading workflows"));
+  expect(loading.querySelectorAll("[data-skeleton]")).toHaveLength(6);
+  answer();
+  expect(await screen.findByRole("list", { name: "Workflows" }, { timeout: 5_000 })).toBeVisible();
+  expect(screen.queryByTestId("workflows-loading")).toBeNull();
+});
