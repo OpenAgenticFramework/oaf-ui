@@ -22,7 +22,7 @@ export default defineConfig({
     manifest: true,
     ...(cspE2e ? { outDir: "dist-csp" } : {}),
     rolldownOptions: {
-      ...(cspE2e ? { input: { index: "index.html", gallery: "ds-gallery.html" } } : {}),
+      ...(cspE2e ? { input: { index: "index.html", gallery: "ds-gallery.html", activity: "feedback-activity.html" } } : {}),
       // What the first load imports statically (Rolldown's `$initial` tag) goes into two chunks, the
       // libraries and the app, instead of the fifty-odd small shared chunks automatic splitting made:
       // each small chunk paid its own gzip header and import glue, and nothing shared a dictionary.
