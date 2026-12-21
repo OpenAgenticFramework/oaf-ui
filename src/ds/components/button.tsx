@@ -53,11 +53,18 @@ export type ButtonProps = ComponentProps<"button"> &
      * Why it cannot be used now (the DisabledReason rule: never disabled without saying why). The
      * button stays focusable with `aria-disabled`, points at a reason line under it (a lock in the
      * blocked tone and the words), and a press shakes the lock once and says the reason in a polite status.
+     *
+     * A button given this prop at all (even `undefined`, as `disabledReason={cond ? reason : undefined}`)
+     * keeps one wrapper whether or not a reason is shown, so turning the reason on and off never remounts
+     * the button: its focus and ref stay. The wrapper takes no room while there is no reason
+     * (`display: contents`). A button never given the prop has no wrapper.
      */
     disabledReason?: ReactNode;
   };
 
-export function Button({ className, variant, size, asChild, type, busy = false, busyLabel, disabledReason, onClick, children, ...props }: ButtonProps) {
+export function Button(allProps: ButtonProps) {
+  const { className, variant, size, asChild, type, busy = false, busyLabel, disabledReason, onClick, children, ...props } = allProps;
+  const reasoned = "disabledReason" in allProps;
   const reasonId = useId();
   const [presses, setPresses] = useState(0);
   const blocked = !busy && disabledReason != null && disabledReason !== false && !props.disabled;
@@ -89,19 +96,24 @@ export function Button({ className, variant, size, asChild, type, busy = false, 
       {busy && !asChild ? <BusyContent label={busyLabel}>{children}</BusyContent> : children}
     </Comp>
   );
-  if (!blocked) return button;
+  if (!reasoned) return button;
+  // The same wrapper with or without a reason, the button its first child: toggling never remounts it.
   return (
-    <span className="inline-flex max-w-full flex-col items-start gap-stack-xs" data-disabled-reason>
+    <span className={blocked ? "inline-flex max-w-full flex-col items-start gap-stack-xs" : "contents"} data-disabled-reason={blocked ? "" : undefined}>
       {button}
-      <span id={reasonId} className="inline-flex items-start gap-inline-xs text-caption text-fg-muted">
-        {/* `key` remounts the lock on each press, so its one shake plays again. */}
-        <Lock key={presses} aria-hidden data-lock className={cn("mt-px size-icon-sm shrink-0 text-blocked", presses > 0 && "fb-shake-once")} />
-        <span>{disabledReason}</span>
-      </span>
+      {blocked && (
+        <span id={reasonId} className="inline-flex items-start gap-inline-xs text-caption text-fg-muted">
+          {/* `key` remounts the lock on each press, so its one shake plays again. */}
+          <Lock key={presses} aria-hidden data-lock className={cn("mt-px size-icon-sm shrink-0 text-blocked", presses > 0 && "fb-shake-once")} />
+          <span>{disabledReason}</span>
+        </span>
+      )}
       {/* Mounted empty, filled on a press: one polite line, said again on each press (a new node each time). */}
-      <span role="status" className="sr-only">
-        {presses > 0 && <span key={presses}>{disabledReason}</span>}
-      </span>
+      {blocked && (
+        <span role="status" className="sr-only">
+          {presses > 0 && <span key={presses}>{disabledReason}</span>}
+        </span>
+      )}
     </span>
   );
 }

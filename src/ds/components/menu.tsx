@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
+import { Lock } from "lucide-react";
 import { DropdownMenu as MenuPrimitive } from "radix-ui";
-import type { ComponentProps } from "react";
+import { useId, useState, type ComponentProps, type ReactNode } from "react";
 import { cn } from "../cn";
 
 export const Menu = MenuPrimitive.Root;
@@ -28,8 +29,44 @@ export function MenuContent({ className, sideOffset = 4, ...props }: ComponentPr
 const itemClass =
   "relative flex cursor-default select-none items-center gap-inline-sm rounded-sm px-inline-sm py-1.5 text-sm outline-none data-[highlighted]:bg-surface-hover data-[disabled]:opacity-60 [&_svg]:size-4";
 
-export function MenuItem({ className, ...props }: ComponentProps<typeof MenuPrimitive.Item>) {
-  return <MenuPrimitive.Item className={cn(itemClass, className)} {...props} />;
+export type MenuItemProps = ComponentProps<typeof MenuPrimitive.Item> & {
+  /**
+   * Why it cannot be chosen now (the DisabledReason rule: never disabled without saying why, feedback states
+   * 7a). The item stays in the menu's keyboard path with `aria-disabled`, in the disabled text colour, with
+   * the reason under its words (a lock in the blocked tone) as its description; choosing it does nothing,
+   * keeps the menu open and shakes the lock once. Native `disabled` still skips the item, with no reason.
+   */
+  disabledReason?: ReactNode;
+};
+
+export function MenuItem({ className, disabledReason, onSelect, children, ...props }: MenuItemProps) {
+  const reasonId = useId();
+  const [presses, setPresses] = useState(0);
+  const blocked = disabledReason != null && disabledReason !== false && !props.disabled;
+  return (
+    <MenuPrimitive.Item
+      {...props}
+      className={cn(itemClass, blocked && "flex-wrap text-fg-disabled", className)}
+      aria-disabled={blocked || props["aria-disabled"] || undefined}
+      aria-describedby={[props["aria-describedby"], blocked ? reasonId : undefined].filter(Boolean).join(" ") || undefined}
+      data-blocked={blocked ? "" : undefined}
+      onSelect={(event) => {
+        if (!blocked) return onSelect?.(event);
+        event.preventDefault();
+        setPresses((n) => n + 1);
+      }}
+    >
+      {children}
+      {blocked && (
+        // Its words are the item's description, not part of its name.
+        <span id={reasonId} aria-hidden className="flex basis-full items-start gap-inline-xs text-caption text-fg-muted">
+          {/* `key` remounts the lock on each press, so its one shake plays again. */}
+          <Lock key={presses} aria-hidden data-lock className={cn("mt-px shrink-0 text-blocked", presses > 0 && "fb-shake-once")} />
+          <span>{disabledReason}</span>
+        </span>
+      )}
+    </MenuPrimitive.Item>
+  );
 }
 
 export function MenuRadioItem({ className, children, ...props }: ComponentProps<typeof MenuPrimitive.RadioItem>) {
