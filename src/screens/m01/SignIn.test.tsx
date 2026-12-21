@@ -97,11 +97,11 @@ test("an unconfirmed address, with nothing known about email, is told what is tr
   renderScreen(fake, () => <SignIn />);
   await signInAs(email);
 
-  // A situation to act on, not a failure: the info tone as a polite status, not the red alert (F-077).
+  // A situation to act on, not a failure: the info tone, not the red danger box (F-077). It answers the
+  // person's own Sign in, so it is said at once: the one alert on the page.
   const notice = await screen.findByTestId("sign-in-notice");
   expect(notice).toHaveAttribute("data-tone", "info");
-  expect(notice).toHaveAttribute("role", "status");
-  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getAllByRole("alert")).toEqual([notice]);
   expect(notice).toHaveTextContent("Your email address is not confirmed yet. If you got an email to confirm it, open its link. If you were given an invite code, enter it below.");
   expect(notice).not.toHaveTextContent("We sent you a link");
   // The service's code and reference stay: only the words are this screen's.

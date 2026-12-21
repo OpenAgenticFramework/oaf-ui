@@ -170,11 +170,11 @@ test("immersive routes are the canvas pages and split views, not the pages besid
 
 test("the shell carries the one offline banner: shown while reads reach nobody, then Back online", async () => {
   await shell(new FakeApi(), "/agents");
-  const holder = screen.getByTestId("offline-banner");
-  expect(holder).toHaveAttribute("data-phase", "hidden");
-  expect(screen.queryByText("You're offline")).toBeNull();
+  // Nothing at all while the page has never been offline: the page's main area is the page's own.
+  expect(screen.queryByTestId("offline-banner")).toBeNull();
 
   act(() => reportReadFailure());
+  const holder = screen.getByTestId("offline-banner");
   expect(holder).toHaveAttribute("data-phase", "offline");
   expect(within(holder).getAllByText("You're offline").length).toBeGreaterThan(0);
   expect(within(holder).getByRole("button", { name: "Try now" })).toBeVisible();

@@ -82,8 +82,10 @@ function inOwnWords(body: ApiErrorBody): ApiErrorBody {
 
 /**
  * What the screen has to say that is not a failure (feedback states, F-066 and F-077): a session that
- * ended, an address not confirmed yet. Those are situations to act on, said in the info tone as a polite
- * status; a refusal (a wrong password, the service down) stays the red alert.
+ * ended, an address not confirmed yet. Those are situations to act on, said in the info tone; a refusal
+ * (a wrong password, the service down) stays the red alert. The session that ended is a polite status
+ * (nobody pressed anything); "not confirmed" answers the person's own Sign in, so it is said at once
+ * (`role="alert"`), still in the info tone.
  */
 const SITUATIONS = new Set(["ui.session_expired", "auth.email_not_verified"]);
 
@@ -98,6 +100,7 @@ function SituationNotice({ body }: { body: ApiErrorBody }) {
   return (
     <Banner
       tone="info"
+      urgent={body.error.code === "auth.email_not_verified"}
       title={t(key)}
       data-testid="sign-in-notice"
       technical={requestId ? <p className="m-0 font-mono text-caption text-fg-muted">{t("ds.error.reference", { request_id: requestId })}</p> : undefined}

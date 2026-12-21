@@ -90,7 +90,7 @@ test("two problems on submit: the ErrorSummary takes focus and each link goes to
 test("the shell's offline banner: shown once while the network is cut, its refresh icon turning, then Back online", async ({ page, context }) => {
   await gallery(page);
   const holder = page.getByTestId("offline-banner");
-  await expect(holder).toHaveAttribute("data-phase", "hidden");
+  await expect(holder).toHaveCount(0);
   await context.setOffline(true);
   await expect(holder).toHaveAttribute("data-phase", "offline");
   await expect(page.getByTestId("offline-banner")).toHaveCount(1);

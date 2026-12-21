@@ -37,11 +37,6 @@ export function RunnerCheck() {
       {!ran && !check.busy && <p className="text-sm text-fg-muted">{t("operator.runner_check.not_run")}</p>}
       {check.busy && <p className="text-sm text-fg-muted">{t("runner.check.takes_time")}</p>}
       <RunnerCheckResult report={check.report} error={check.error} />
-      {/* Mounted always, so the outcome is said once when it arrives; the badge above is what the eye reads.
-          A failed call is said by its own alert. */}
-      <p role="status" className="sr-only" data-testid="runner-check-said">
-        {check.busy || check.error ? "" : check.report ? t(check.report.ok ? "runner.check.ok" : "runner.check.problems_title") : ""}
-      </p>
       <Button className="w-fit" variant="secondary" busy={check.busy} busyLabel={t("ds.busy.checking")} onClick={() => void check.run()}>
         {ran ? t("runner.check.run_again") : t("runner.check.run")}
       </Button>

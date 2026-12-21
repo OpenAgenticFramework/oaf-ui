@@ -12,9 +12,6 @@ import { FakeApi } from "../../api/fake";
 import { renderSignedIn } from "../harness";
 import PlatformHealth from "./PlatformHealth";
 
-/** The badge, not the screen reader's line that says the same words. */
-const BADGE_ONLY = { ignore: "[data-testid=runner-check-said], script, style" };
-
 /** An operator whose second factor is recent, on an installation whose setup is finished. */
 function operatorFake(): FakeApi {
   const fake = new FakeApi();
@@ -39,12 +36,11 @@ test("a host where isolation works says so", async () => {
 
   await user.click(await screen.findByRole("button", { name: "Run the check" }));
 
-  expect(await screen.findByText("Isolation works.", BADGE_ONLY)).toBeVisible();
+  expect(await screen.findByText("Isolation works.")).toBeVisible();
   expect(screen.queryByRole("list", { name: "What needs fixing" })).toBeNull();
   expect(screen.getByRole("button", { name: "Run the check again" })).toBeVisible();
-  // Said once, as it arrives (feedback states, F-015).
-  expect(screen.getByTestId("runner-check-said")).toHaveTextContent("Isolation works.");
-  expect(screen.getByTestId("runner-check-said")).toHaveAttribute("role", "status");
+  // Said once, as it arrives (feedback states, F-015): the result sits in the shared check's one status.
+  expect(screen.getByText("Isolation works.").closest("[role=status]")).toHaveAttribute("data-runner-check");
 });
 
 test("while the check runs its button is busy, focus stays on it, and the section shows the activity bar", async () => {
@@ -69,7 +65,7 @@ test("while the check runs its button is busy, focus stays on it, and the sectio
   expect(button).not.toBeDisabled();
   expect(button.closest("section")?.querySelector("[data-loading-bar]")).not.toBeNull();
   release();
-  expect(await screen.findByText("Isolation works.", BADGE_ONLY)).toBeVisible();
+  expect(await screen.findByText("Isolation works.")).toBeVisible();
   expect(button).not.toHaveAttribute("aria-busy");
 });
 
@@ -116,7 +112,7 @@ test("a pass after a failure replaces it rather than being shown beside it", asy
   fake.runnerProblems = [];
   await user.click(screen.getByRole("button", { name: "Run the check again" }));
 
-  expect(await screen.findByText("Isolation works.", BADGE_ONLY)).toBeVisible();
+  expect(await screen.findByText("Isolation works.")).toBeVisible();
   expect(screen.queryByRole("list", { name: "What needs fixing" })).toBeNull();
   expect(fake.requestsTo("/v1/setup/runner-check", "POST")).toHaveLength(2);
 });
