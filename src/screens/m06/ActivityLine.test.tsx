@@ -2,6 +2,7 @@
 // Copyright 2026 AInvirion - Xpertians
 
 import { render, screen } from "@testing-library/react";
+import { Hourglass } from "lucide-react";
 import { expect, test } from "vitest";
 import { ActivityLine, ReconnectingLine, RunCardState } from "./ActivityLine";
 
@@ -19,7 +20,7 @@ test("the_run_card_state_is_the_20_px_spinner_with_its_still_twin_and_the_gerund
 
 test("queued_turns_its_hourglass_slowly_and_a_word_that_is_not_a_gerund_has_no_dots", () => {
   const { container } = render(
-    <RunCardState queued gerund={false}>
+    <RunCardState queued={Hourglass} gerund={false}>
       Queued
     </RunCardState>,
   );

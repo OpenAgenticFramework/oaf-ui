@@ -79,7 +79,7 @@ import { StructuredValue } from "../../ds/patterns/StructuredValue";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { NeedsYouInCard, RunActivity, RunStarting } from "../m09/LiveRun";
-import { RunStatusBadge, failureOf } from "../m09/runStatus";
+import { ICON_OF, RunStatusBadge, failureOf } from "../m09/runStatus";
 import type { Agent } from "./agents";
 import type { RunTraceStore } from "./runTrace";
 import { Composer } from "./Composer";
@@ -177,7 +177,7 @@ function InFlightTurn({
               {needsYou && run ? (
                 <RunStatusBadge status={run.status} />
               ) : (
-                <RunCardState queued={status === "queued"} gerund={lost || (status !== "queued" && status !== "starting")}>{lost ? t("agent_feedback.chat.still_checking") : status === "queued" || status === "starting" ? t(`runs.status.${status}`) : t("agent_feedback.chat.working")}</RunCardState>
+                <RunCardState queued={status === "queued" ? ICON_OF.queued : undefined} gerund={lost || (status !== "queued" && status !== "starting")}>{lost ? t("agent_feedback.chat.still_checking") : status === "queued" || status === "starting" ? t(`runs.status.${status}`) : t("agent_feedback.chat.working")}</RunCardState>
               )}
             </span>
             {run && !lost && <RunActivity run={run} events={events} />}

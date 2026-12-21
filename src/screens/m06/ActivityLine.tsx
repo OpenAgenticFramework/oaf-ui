@@ -9,7 +9,7 @@
  *
  * A polite `role="status"` unless `role={null}` (a line inside a region that already speaks).
  */
-import { CircleDashed, Hourglass, LoaderCircle, RefreshCw } from "lucide-react";
+import { CircleDashed, LoaderCircle, RefreshCw, type LucideIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { useT } from "../../i18n";
 import { cn } from "../../ds/cn";
@@ -50,15 +50,20 @@ export function ActivitySpinner({ className }: { className?: string }) {
 
 /**
  * The state at the head of a run card in Chat (d-activity in-context agent chat): the 20 px activity
- * spinner (an hourglass turning over slowly for Queued) and the words in the activity tone, a gerund
- * followed by moving dots. Under reduced motion the spinner is a still dashed circle, the hourglass and
- * the dots stand still. Decoration and words only: the caller's live region says it.
+ * spinner, or for Queued its hourglass (`queued`, the run status's own icon, `ICON_OF.queued`) turning over
+ * slowly, and the words in the activity tone, a gerund followed by moving dots. Under reduced motion the
+ * spinner is a still dashed circle, the hourglass and the dots stand still. Decoration and words only:
+ * the caller's live region says it.
+ *
+ * The hourglass is passed in rather than imported here: the icon already ships with the run badges, and a
+ * second importer in a lazy chunk splits it into a chunk of its own on the first load.
  */
-export function RunCardState({ children, queued = false, gerund = true }: { children: ReactNode; queued?: boolean; gerund?: boolean }) {
+export function RunCardState({ children, queued, gerund = true }: { children: ReactNode; queued?: LucideIcon; gerund?: boolean }) {
   const size = "size-(--oaf-activity-spinner-size) shrink-0";
+  const Queued = queued;
   return (
-    <span data-run-card-state="" data-queued={queued || undefined} className="inline-flex items-center gap-inline-sm text-ui font-medium text-activity">
-      {queued ? <Hourglass aria-hidden data-hourglass="" className={cn(size, "fb-spin-slow")} /> : <ActivitySpinner className={size} />}
+    <span data-run-card-state="" data-queued={Queued ? "" : undefined} className="inline-flex items-center gap-inline-sm text-ui font-medium text-activity">
+      {Queued ? <Queued aria-hidden data-hourglass="" className={cn(size, "fb-spin-slow")} /> : <ActivitySpinner className={size} />}
       <span>
         {children}
         {gerund && <ThinkingDots />}
