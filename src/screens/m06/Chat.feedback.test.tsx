@@ -42,7 +42,7 @@ test("a_sent_question_shows_at_once_with_the_starting_card_and_then_its_answer_f
 
   // Before the service has answered: the person's bubble, the starting card, a busy send button.
   await waitFor(() => expect(within(history()).getByText("What is the capital of Peru?")).toBeVisible());
-  expect(within(history()).getByTestId("run-starting")).toHaveTextContent("Starting…");
+  expect(within(history()).getByTestId("run-starting")).toHaveTextContent(/^Starting/);
   // Busy (feedback states, saving A): the gerund as its name, aria-busy and aria-disabled.
   const sending = screen.getByRole("button", { name: "Sending" });
   expect(sending).toHaveAttribute("aria-busy", "true");

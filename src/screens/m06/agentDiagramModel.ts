@@ -287,3 +287,53 @@ function scheduleKind(trigger: Trigger, t: TFunction): string {
 export function allNodeIds(data: AgentDiagramData): string[] {
   return [...data.inputs.map((n) => n.id), data.agent.id, ...data.agent.facets.map((f) => `facet-${f.id}`), ...data.capabilities.map((n) => n.id), ...data.outputs.map((n) => n.id)];
 }
+
+/** Where a line's direction chevron sits: a point and the angle (degrees) the line runs at there. */
+export interface MidChevron {
+  x: number;
+  y: number;
+  angle: number;
+}
+
+/** Straight runs shorter than this get no chevron: it would sit on the bends or the arrowhead. */
+const CHEVRON_MIN_RUN = 24;
+
+/**
+ * The middle of a diagram line's longest straight run, and its direction, for the chevron that points the
+ * data's way under reduced motion (approved: static dashes with a mid-edge chevron). Reads the `M`, `H`, `V`
+ * and `L` commands the diagram draws (`Q` bends move the pen but count as no run). `null` when no run is
+ * long enough.
+ */
+export function midChevron(d: string): MidChevron | null {
+  const tokens = d.match(/[MHVLQ]|-?\d*\.?\d+(?:e-?\d+)?/gi) ?? [];
+  let x = 0;
+  let y = 0;
+  let best: { length: number; from: [number, number]; to: [number, number] } | null = null;
+  const run = (nx: number, ny: number) => {
+    const length = Math.hypot(nx - x, ny - y);
+    if (best === null || length > best.length) best = { length, from: [x, y], to: [nx, ny] };
+    x = nx;
+    y = ny;
+  };
+  for (let i = 0; i < tokens.length; ) {
+    const command = tokens[i++].toUpperCase();
+    const n = () => Number(tokens[i++]);
+    if (command === "M") {
+      x = n();
+      y = n();
+    } else if (command === "H") run(n(), y);
+    else if (command === "V") run(x, n());
+    else if (command === "L") {
+      const nx = n();
+      run(nx, n());
+    } else if (command === "Q") {
+      i += 2;
+      x = n();
+      y = n();
+    } else return null;
+  }
+  const found = best as { length: number; from: [number, number]; to: [number, number] } | null;
+  if (found === null || found.length < CHEVRON_MIN_RUN) return null;
+  const [[x1, y1], [x2, y2]] = [found.from, found.to];
+  return { x: (x1 + x2) / 2, y: (y1 + y2) / 2, angle: (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI };
+}

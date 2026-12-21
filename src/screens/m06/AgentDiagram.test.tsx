@@ -10,7 +10,7 @@ import type { Run, RunEvent } from "../../api/runs";
 import { i18n, type Translate } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/agentPage.json";
-import { AgentDiagram, runDuration } from "./AgentDiagram";
+import { AgentDiagram, agentLook, runDuration } from "./AgentDiagram";
 import type { AgentDiagramData, DiagramNode } from "./agentDiagramModel";
 import { runHighlight, type RunHighlight } from "./runTrace";
 
@@ -144,4 +144,33 @@ test("durations_are_said_as_a_person_would", () => {
   expect(runDuration(135_000, t)).toBe("2 min 15 s");
   expect(runDuration(3_600_000, t)).toBe("1 h");
   expect(runDuration(3_000_592_000, t)).toBe("833 h 29 min");
+});
+
+describe("run looks", () => {
+  test("the_agent_node_takes_queued_starting_and_timed_out_from_the_run_status", () => {
+    const working = { state: "running", ms: null } as const;
+    const failed = { state: "failed", ms: 1200 } as const;
+    expect(agentLook(working, "queued")).toBe("queued");
+    expect(agentLook(working, "starting")).toBe("starting");
+    expect(agentLook(working, "running")).toBeUndefined();
+    expect(agentLook(failed, "timed_out")).toBe("timed_out");
+    expect(agentLook(failed, "failed")).toBeUndefined();
+    expect(agentLook({ state: "skipped", ms: null, stopped: true }, "timed_out")).toBeUndefined();
+    expect(agentLook(undefined, "queued")).toBeUndefined();
+  });
+
+  test("a_queued_run_draws_the_agent_badge_in_its_look_and_says_queued", () => {
+    i18n.changeLanguage("en");
+    const run: RunHighlight = { edges: {}, live: "agent", failed: null, nodes: { agent: { state: "running", ms: null } }, unused: [], over: false };
+    render(
+      <I18nextProvider i18n={i18n}>
+        <AgentDiagram data={DATA} idPrefix="ad" selected={null} listView={false} onOpen={() => undefined} toolbar={<span>switch</span>} run={run} runStatus="queued" />
+      </I18nextProvider>,
+    );
+    const badge = nodeEl("agent").querySelector('[data-look="queued"]');
+    expect(badge).not.toBeNull();
+    expect(badge).toHaveTextContent("Queued");
+    // The working ring stays on the live node; the activity tone is agentPage.css's (never the accent).
+    expect(nodeEl("agent")).toHaveAttribute("data-run", "live");
+  });
 });

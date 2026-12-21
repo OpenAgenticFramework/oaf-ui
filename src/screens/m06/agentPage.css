@@ -291,7 +291,7 @@
   border-radius: var(--oaf-radius-md);
   box-shadow: var(--oaf-shadow-popover);
 }
-/* The legend beside the switch: a passed edge on this diagram is drawn in the accent, so its sample is too. */
+/* The legend beside the switch: a passed edge on this diagram is drawn in the active edge colour (activity), so its sample is too. */
 .oaf-ad__tools .oaf-legend { --oaf-legend-edge-passed: var(--oaf-diagram-edge-color-active); }
 /*
  * On a phone the switch sits beside the Menu ribbon, above the sheet's peek. The island spans from there to the
@@ -335,8 +335,10 @@
  * A draft run in Chat on the diagram (slice C3c; PATTERNS.md "A run moves along the diagram"): the edges it took
  * stay highlighted, with the calm flow every line has; the edge it is on now is a solid highlighted line with
  * faster dashes travelling along it (the data's direction); the edge into a failed node is red and heavier. The
- * node it works in has an accent ring outside its border (the selected mark stays its own), a failed one a danger
- * ring. Reduced motion: no flow anywhere, the live edge keeps still dashes in its 2 px stroke, with the mid-line chevron.
+ * node it works in has an activity ring outside its border (feedback states, working A: the activity tone, never
+ * the accent, which stays the selected mark's), a failed one a danger ring. Reduced motion: no flow anywhere, the
+ * live edge keeps still dashes in its 2 px stroke, with the mid-line chevron, and the working ring is dashed (the
+ * static twin no other state uses).
  */
 .oaf-ad__line[data-run="run"] { stroke: var(--oaf-diagram-edge-color-active); stroke-width: var(--oaf-diagram-edge-width-active); }
 .oaf-ad__line[data-run="live"] { stroke: var(--oaf-diagram-edge-color-active); stroke-dasharray: none; animation: none; }
@@ -354,10 +356,11 @@
   stroke-dasharray: var(--oaf-diagram-edge-dash) var(--oaf-diagram-edge-dash-gap);
   animation: oaf-ad-edge-flow var(--oaf-diagram-edge-flow-duration) linear infinite;
 }
-.oaf-ad__node[data-run="live"] { outline: var(--oaf-diagram-edge-width-active) solid var(--oaf-color-accent); outline-offset: var(--oaf-focus-ring-offset); }
+.oaf-ad__node[data-run="live"] { outline: var(--oaf-activity-ring-width) solid var(--oaf-color-activity); outline-offset: var(--oaf-focus-ring-offset); }
 .oaf-ad__node[data-run="failed"] { outline: var(--oaf-diagram-edge-width-active) solid var(--oaf-diagram-edge-color-failed); outline-offset: var(--oaf-focus-ring-offset); }
 @media (prefers-reduced-motion: reduce) {
   .oaf-ad__flow { display: none; }
+  .oaf-ad__node[data-run="live"] { outline-style: dashed; }
   .oaf-ad__line[data-run="live"] {
     stroke-width: var(--oaf-diagram-edge-width-active);
     stroke-dasharray: var(--oaf-diagram-edge-flow-calm-dash) var(--oaf-diagram-edge-flow-calm-gap);

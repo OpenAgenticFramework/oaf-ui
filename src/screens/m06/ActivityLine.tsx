@@ -9,8 +9,9 @@
  *
  * A polite `role="status"` unless `role={null}` (a line inside a region that already speaks).
  */
-import { CircleDashed, LoaderCircle } from "lucide-react";
+import { CircleDashed, LoaderCircle, RefreshCw, type LucideIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
+import { useT } from "../../i18n";
 import { cn } from "../../ds/cn";
 import { ThinkingDots } from "../../ds/patterns/ThinkingDots";
 
@@ -44,5 +45,44 @@ export function ActivitySpinner({ className }: { className?: string }) {
       <LoaderCircle aria-hidden data-spinner="" className={cn(className, "fb-spin motion-reduce:hidden")} />
       <CircleDashed aria-hidden data-static-twin="" className={cn(className, "hidden motion-reduce:inline")} />
     </>
+  );
+}
+
+/**
+ * The state at the head of a run card in Chat (d-activity in-context agent chat): the 20 px activity
+ * spinner, or for Queued its hourglass (`queued`, the run status's own icon, `ICON_OF.queued`) turning over
+ * slowly, and the words in the activity tone, a gerund followed by moving dots. Under reduced motion the
+ * spinner is a still dashed circle, the hourglass and the dots stand still. Decoration and words only:
+ * the caller's live region says it.
+ *
+ * The hourglass is passed in rather than imported here: the icon already ships with the run badges, and a
+ * second importer in a lazy chunk splits it into a chunk of its own on the first load.
+ */
+export function RunCardState({ children, queued, gerund = true }: { children: ReactNode; queued?: LucideIcon; gerund?: boolean }) {
+  const size = "size-(--oaf-activity-spinner-size) shrink-0";
+  const Queued = queued;
+  return (
+    <span data-run-card-state="" data-queued={Queued ? "" : undefined} className="inline-flex items-center gap-inline-sm text-ui font-medium text-activity">
+      {Queued ? <Queued aria-hidden data-hourglass="" className={cn(size, "fb-spin-slow")} /> : <ActivitySpinner className={size} />}
+      <span>
+        {children}
+        {gerund && <ThinkingDots />}
+      </span>
+    </span>
+  );
+}
+
+/**
+ * The live updates of a run dropped (feedback states, offline A): "Reconnecting" in the offline look,
+ * its arrows turning slowly (still under reduced motion), as a polite status. `paused`: the stream fell
+ * back to the poll, so the line says live updates are paused and how often news is checked instead.
+ */
+export function ReconnectingLine({ paused = false, className }: { paused?: boolean; className?: string }) {
+  const t = useT();
+  return (
+    <p role="status" data-reconnecting="" data-paused={paused || undefined} className={cn("m-0 inline-flex items-center gap-inline-xs text-ui text-fg-muted", className)}>
+      <RefreshCw aria-hidden className={cn("size-icon-sm shrink-0 text-offline", !paused && "fb-spin-slow")} />
+      <span>{paused ? t("ds.offline.live_paused") : t("ds.offline.reconnecting")}</span>
+    </p>
   );
 }

@@ -41,6 +41,8 @@ test("saying it is connected when it is not keeps the request open and says so",
   await renderSignedIn(fake, () => <PendingActionPage actionId={id} />);
   await userEvent.click(await screen.findByRole("button", { name: "I already connected it" }));
   expect(await screen.findByTestId("connection-not-connected")).toHaveTextContent("not connected yet");
+  // A warning, not a danger alert: nothing was lost (F-041).
+  expect(screen.getByTestId("connection-not-connected")).toHaveAttribute("data-tone", "warning");
   expect(statusOf(fake, id)).toBe("open");
   expect(screen.getByTestId("inline-connection-setup")).toBeInTheDocument();
 });

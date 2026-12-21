@@ -9,7 +9,17 @@
       "test_message_first": "Write a test message first.",
       "connect_provider_first": "Connect a model provider first.",
       "notes_empty_body": "The notes this agent keeps while it works appear here, so its later runs can use them.",
-      "threads_empty_body": "Each conversation with this agent appears here once it starts."
+      "threads_empty_body": "Each conversation with this agent appears here once it starts.",
+      "chat": {
+        "working": "The agent is working on it",
+        "still_checking": "Still checking how this turn ended",
+        "timed_out": "This turn reached its time limit, so nothing was added to the conversation. Try again to send the same message.",
+        "loading_thing": "the conversation"
+      },
+      "profile": {
+        "loading_thing": "the agent",
+        "save_first": "Save your changes first."
+      }
     }
   },
   "es": {
@@ -22,7 +32,17 @@
       "test_message_first": "Primero escribe un mensaje de prueba.",
       "connect_provider_first": "Primero conecta un proveedor de modelos.",
       "notes_empty_body": "Aquí aparecen las notas que este agente guarda mientras trabaja, para que sus próximas ejecuciones las usen.",
-      "threads_empty_body": "Cada conversación con este agente aparece aquí cuando empieza."
+      "threads_empty_body": "Cada conversación con este agente aparece aquí cuando empieza.",
+      "chat": {
+        "working": "El agente está trabajando en ello",
+        "still_checking": "Seguimos comprobando cómo terminó este turno",
+        "timed_out": "Este turno llegó a su tiempo límite, así que no se agregó nada a la conversación. Vuelve a intentarlo para enviar el mismo mensaje.",
+        "loading_thing": "la conversación"
+      },
+      "profile": {
+        "loading_thing": "el agente",
+        "save_first": "Primero guarda tus cambios."
+      }
     }
   }
 }

@@ -7,7 +7,7 @@ import { FakeApi } from "../../api/fake";
 import { i18n, type Translate } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/agentPage.json";
-import { agentDiagram, outputFieldCount, ruleCount } from "./agentDiagramModel";
+import { agentDiagram, midChevron, outputFieldCount, ruleCount } from "./agentDiagramModel";
 import type { Agent } from "./agents";
 import type { ToolSummary } from "./catalogue";
 import { draftValues } from "./draft";
@@ -96,4 +96,15 @@ test("rules are the guidelines' written lines and the output's fields its proper
   expect(ruleCount("")).toBe(0);
   expect(outputFieldCount(null)).toBe(0);
   expect(outputFieldCount({ type: "object", properties: { a: {} } })).toBe(1);
+});
+
+test("the_mid_chevron_sits_in_the_middle_of_the_longest_straight_run_pointing_the_data_way", () => {
+  // A bend: right 40, down along 100 (the longest), right 40 again.
+  expect(midChevron("M0,0 H34 Q40,0 40,6 V106 Q40,112 46,112 H86")).toEqual({ x: 40, y: 56, angle: 90 });
+  // A straight line from right to left points left (the data's direction is the path's).
+  expect(midChevron("M200,10 H100")).toEqual({ x: 150, y: 10, angle: 180 });
+  // Too short for a chevron: the arrowhead alone says it.
+  expect(midChevron("M0,0 H10")).toBeNull();
+  // Anything the diagram never draws is not guessed at.
+  expect(midChevron("M0,0 C10,10 20,20 30,30")).toBeNull();
 });

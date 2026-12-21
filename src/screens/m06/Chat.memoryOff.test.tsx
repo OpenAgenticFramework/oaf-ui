@@ -85,3 +85,15 @@ test("a_published_version_with_memory_off_is_answered_message_by_message_and_say
   expect(await screen.findByTestId("chat-turn")).toHaveTextContent("hello");
   expect(screen.queryByRole("alert")).toBeNull();
 });
+
+test("a_published_version_with_memory_off_shows_the_steps_under_the_running_turn", async () => {
+  // F-006: the step list was drawn for a draft run only; a published run's turn shows it too.
+  const fake = new FakeApi();
+  fake.runOutcome = "tools";
+  const agent = fake.publishAgent({ name: "Invoice reader", memory: false });
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  expect(await screen.findByTestId("chat-memory")).toBeVisible();
+  await ask("hello");
+  const turn = await screen.findByTestId("chat-turn");
+  await waitFor(() => expect(turn.querySelector('[data-testid="draft-steps"]')).not.toBeNull(), { timeout: 8000 });
+});

@@ -179,11 +179,11 @@ function DiagramRunPicker() {
 }
 
 /** The diagram with the latest draft run on it: only this re-renders as the run's events arrive. */
-function DiagramWithRun({ store, ...props }: Omit<Parameters<typeof AgentDiagram>[0], "run"> & { store?: RunTraceStore }) {
+function DiagramWithRun({ store, ...props }: Omit<Parameters<typeof AgentDiagram>[0], "run" | "runStatus"> & { store?: RunTraceStore }) {
   const trace = useRunTrace(store);
   // Worked out again only when the diagram or the run changes, not on every render of the page around it.
   const run = useMemo(() => runHighlight(props.data, trace), [props.data, trace]);
-  return <AgentDiagram {...props} run={run} />;
+  return <AgentDiagram {...props} run={run} runStatus={trace?.run.status} />;
 }
 
 export function AgentCanvasPage(props: CanvasPageProps) {
