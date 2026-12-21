@@ -30,7 +30,7 @@ test("the table says from which role up each thing is allowed, as the server's l
     }),
   );
   expect(from).toEqual({
-    "See agents, workflows and their runs": "viewer",
+    "See the agents and workflows they made or that are shared with them, and their runs": "viewer",
     "Ask the assistant questions": "viewer",
     "Run agents, chat with them, and stop a run": "operator",
     "Approve or reject actions that wait for a person": "operator",

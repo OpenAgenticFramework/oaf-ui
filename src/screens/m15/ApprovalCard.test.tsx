@@ -147,3 +147,18 @@ test("answered in one step: Approve answers on the card, the comment folded in i
   await vi.waitFor(() => expect(answered).toHaveBeenCalled());
   expect(fake.requestsTo(`/v1/pending-actions/${id}/approve`, "POST").map((r) => r.body)).toEqual([{ comment: "Start next week" }]);
 });
+
+test("an Approve the service refuses (403 auth.forbidden) says who can answer instead, and the card stays", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const id = fake.plantPendingAction({ kind: "assistant_change", subject: "Publish this workflow: Digest", tool_id: "workflows.request_publish" });
+  const action = fake.pendingActions.find((a) => a.id === id)! as unknown as PendingAction;
+  fake.failNext("POST", `/v1/pending-actions/${id}/approve`, 403, "auth.forbidden");
+  const answered = vi.fn();
+  await renderSignedIn(fake, () => <ApprovalCard action={action} onAnswered={answered} />);
+  const card = await screen.findByTestId("approval-card");
+  await user.click(within(card).getByRole("button", { name: "Approve" }));
+  expect(await within(card).findByRole("alert")).toHaveTextContent("You can't answer this one. Ask the person who started the run or an admin.");
+  expect(answered).not.toHaveBeenCalled();
+  expect(within(card).getByRole("button", { name: "Approve" })).toBeEnabled();
+});

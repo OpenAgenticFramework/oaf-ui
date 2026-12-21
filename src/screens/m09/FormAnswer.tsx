@@ -26,7 +26,7 @@ import { Button } from "../../ds/components/button";
 import { Field, Form } from "../../ds/components/form";
 import { Input, Textarea } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
-import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { AnswerError } from "../shared/AnswerError";
 import { useT, type Translate } from "../../i18n";
 import { checkValue, type SchemaProblem } from "../m08/schemaCheck";
 import { fieldsOf, parseInteger, parseJson, type FieldSpec } from "../m08/settingsForm";
@@ -226,7 +226,7 @@ export function FormAnswer({ action, disabled, onAnswered, framed = true }: { ac
             {t("runs.form.fix_first")}
           </p>
         )}
-        {error && <ApiErrorMessage error={error} />}
+        {error && <AnswerError error={error} />}
         {unknown && (
           <div className="flex flex-wrap items-center gap-2" data-testid="form-unknown">
             <p className="text-sm text-fg">{t("runs.form.unknown")}</p>
