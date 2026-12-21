@@ -132,7 +132,7 @@ describe("OfflineBanner", () => {
       </QueryClientProvider>,
     );
     setBrowserOnline(false);
-    expect(document.querySelector('[data-tone="offline"]')).toHaveTextContent("Es posible que tengas que repetir los cambios que hagas sin conexión cuando vuelva.");
+    expect(document.querySelector('[data-tone="offline"]')).toHaveTextContent("Si haces cambios sin conexión, es posible que tengas que repetirlos cuando vuelva la conexión.");
   });
 
   test("Try now reads the page's data again, busy meanwhile", async () => {
