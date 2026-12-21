@@ -13,6 +13,8 @@ import { plantE1Run } from "../../api/fake.workflowRuns";
 import { queryClientOf, renderSignedIn } from "../harness";
 import RunsList, { RUNS_PAGE, RunsTable } from "./RunsList";
 import { definitionHref, runTypeOf } from "./runsListType";
+// The rows are a lazy chunk in the app; loaded here up front so a first render under load is not a race.
+import "./RunsListRows";
 
 function rows() {
   return within(screen.getByRole("table", { name: "Runs" })).getAllByRole("row").slice(1);
