@@ -253,13 +253,17 @@ test("knowledge_is_read_only_without_the_lock_or_the_role_and_a_published_agent_
   unmount();
 
   // A viewer: listRoles gives no agent.edit, so there is no Edit tab and no section to change it in
-  // (decision 15); the diagram still names the knowledge the agent reads.
+  // (decision 15). Nor does the diagram read the knowledge: it is the draft's, for people who may edit
+  // and test the agent (oaf-api#159).
   const viewer = new FakeApi();
   viewer.me.role = "viewer";
   const draft = viewer.draftAgent("Open draft");
   viewer.plantKnowledge(draft.id, { name: "Handbook", tokens: 20 });
   const second = await renderSignedIn(viewer, () => <AgentProfile agentId={draft.id} {...FAST} />);
-  expect(await screen.findByRole("button", { name: "Knowledge" })).toBeVisible();
+  await screen.findByRole("heading", { level: 1, name: "Open draft" });
+  await screen.findByRole("region", { name: "Agent diagram" });
+  expect(screen.queryByRole("button", { name: "Knowledge" })).toBeNull();
+  expect(viewer.requestsTo(`/v1/agents/${draft.id}/knowledge`, "GET")).toHaveLength(0);
   expect(screen.queryByRole("tab", { name: "Edit" })).toBeNull();
   expect(screen.queryByTestId("knowledge-section")).toBeNull();
   second.unmount();
