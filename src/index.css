@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "./ds/tokens.css";
+@import "./ds/feedback.css";
 
 /* Dark mode follows the `dark` class on the root element (ADR 0007 point 3; dark is the default theme). */
 @custom-variant dark (&:where(.dark, .dark *));
