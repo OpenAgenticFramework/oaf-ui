@@ -62,7 +62,9 @@
         "progress_done": "The run has ended",
         "cancelling": "Cancelling",
         "downloading": "Downloading"
-      }
+      },
+      "loading_title": "Loading the run",
+      "loading_thing": "the run"
     }
   },
   "es": {
@@ -128,7 +130,9 @@
         "progress_done": "La ejecución terminó",
         "cancelling": "Cancelando",
         "downloading": "Descargando"
-      }
+      },
+      "loading_title": "Cargando la ejecución",
+      "loading_thing": "la ejecución"
     }
   }
 }
