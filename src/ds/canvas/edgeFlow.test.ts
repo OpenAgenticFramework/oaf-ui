@@ -59,6 +59,9 @@ test("test_the_flow_runs_from_tokens_and_stops_under_reduced_motion", () => {
     expect(css).toContain("stroke-dasharray: var(--oaf-diagram-edge-flow-calm-dash) var(--oaf-diagram-edge-flow-calm-gap)");
     const reduced = reducedMotionRules(css);
     expect(reduced).toContain(line);
-    expect(reduced).toMatch(/stroke-dasharray: none;\s*animation: none;/);
+    // The dashes stay, still (no `stroke-dasharray: none`), and the mid-edge chevron shows.
+    expect(reduced).toMatch(/animation: none;/);
+    expect(reduced).not.toMatch(/stroke-dasharray: none/);
+    expect(reduced).toMatch(/\.oaf-(edge-mid|ad__mid) \{\s*display: inline;/);
   }
 });
