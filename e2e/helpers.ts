@@ -16,12 +16,34 @@ export const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
  * reader back to CI for another run, which is exactly what happened the first time this fired.
  */
 export async function axe(page: Page, include?: string): Promise<string[]> {
+  await finishTransitions(page);
   const builder = new AxeBuilder({ page }).withTags(WCAG);
   if (include) builder.include(include);
   const result = await builder.analyze();
   return result.violations.map(
     (v) => `${v.id}: ${v.nodes.map((n) => `${n.target.join(" ")} [${(n.failureSummary ?? "").replace(/\s+/g, " ").trim()}]`).join(" | ")}`,
   );
+}
+
+/**
+ * Brings every CSS transition on the page to its end state, **before an axe scan and after a theme switch.**
+ *
+ * A filled button's colours transition (`transition-colors`, `duration-normal`). Switching the theme
+ * mid-test starts those transitions on the next style recalculation, which can come after `settled`
+ * looked and found nothing running; axe then measured a disabled button half way between its light and
+ * dark fills, a ratio of no token pair (the m08 editor in dark, now and then). Forcing the recalculation
+ * first, then finishing each transition, scans the colours that stay on screen: the end state is the
+ * look the contrast pairs (`src/ds/contrast.ts`) check, so no real failure is hidden. Animations
+ * (`CSSAnimation`, the spinner, a ring) are left alone: `settled` handles the finite ones, and an
+ * endless one is its own steady state.
+ */
+export async function finishTransitions(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    // Reading a computed style flushes pending style changes, so a transition about to start has started.
+    void getComputedStyle(document.documentElement).color;
+    document.body?.getBoundingClientRect();
+    for (const a of document.getAnimations()) if (a instanceof CSSTransition) a.finish();
+  });
 }
 
 /** How long nothing finite may be animating before a page counts as settled. */
@@ -83,6 +105,8 @@ export async function settled(page: Page): Promise<void> {
 export async function inTheme(page: Page, theme: "light" | "dark"): Promise<void> {
   await page.emulateMedia({ colorScheme: theme });
   await expect(page.locator("html")).toHaveClass(theme === "dark" ? /dark/ : /^(?!.*dark).*$/);
+  // The colours of the old theme fade into the new one: finish that, so nothing reads a blend of two.
+  await finishTransitions(page);
 }
 
 /**
@@ -138,6 +162,7 @@ export async function inThemeBeforeSignIn(page: Page, theme: "light" | "dark"): 
     await page.evaluate(() => document.documentElement.classList.remove("dark"));
     await expect(page.locator("html")).toHaveClass(/^(?!.*dark).*$/);
   }
+  await finishTransitions(page);
 }
 
 /**
