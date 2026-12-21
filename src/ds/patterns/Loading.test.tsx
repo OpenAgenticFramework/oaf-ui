@@ -10,8 +10,6 @@ import { createI18n } from "../../i18n";
 import { LOADING_DELAY_MS, LOADING_SLOW_MS, Loading, LoadingBar, LoadingLabel, RouteFallback, Skeleton } from "./Loading";
 
 const i18n = createI18n("en");
-// The loading words come with ds-notices' catalogue change; until then the test brings them.
-i18n.addResourceBundle("en", "translation", { ds: { loading: { label: "Loading {thing}", generic: "Loading", slow: "This is taking longer than usual." } } }, true, false);
 const wrap = (node: ReactNode) => <I18nextProvider i18n={i18n}>{node}</I18nextProvider>;
 
 beforeEach(() => vi.useFakeTimers());
