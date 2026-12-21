@@ -21,9 +21,11 @@ export interface ActivityItem {
 
 const LOOK: Record<ActivityState, { Icon: LucideIcon; item: string; icon: string }> = {
   done: { Icon: CircleCheck, item: "text-fg-muted", icon: "text-success" },
-  current: { Icon: LoaderCircle, item: "text-fg", icon: "text-accent motion-safe:animate-spin" },
+  // Working is the activity tone, never the accent (feedback states); the spinner stands still under
+  // reduced motion, and the word "Now" and `aria-current` say which step it is.
+  current: { Icon: LoaderCircle, item: "text-activity font-medium", icon: "text-activity fb-spin" },
   pending: { Icon: Circle, item: "text-fg-subtle", icon: "" },
-  failed: { Icon: CircleX, item: "text-danger", icon: "" },
+  failed: { Icon: CircleX, item: "text-danger", icon: "text-danger" },
 };
 
 export type ActivityListProps = Omit<ComponentProps<"ol">, "children"> & {

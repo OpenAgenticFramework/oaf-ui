@@ -80,3 +80,24 @@ test("test_disclosure_opens_at_the_technical_level_and_bare_drops_the_rule", () 
   expect(details).toHaveAttribute("open");
   expect(details).not.toHaveClass("border-t");
 });
+
+test("test_activity_list_current_step_is_the_activity_tone_and_failed_icon_is_danger", () => {
+  render(
+    wrap(
+      <ActivityList
+        aria-label="Activity"
+        items={[
+          { id: "1", state: "current", label: "Thinking" },
+          { id: "2", state: "failed", label: "Used files.list" },
+        ]}
+      />,
+    ),
+  );
+  const [current, failed] = within(screen.getByRole("list", { name: "Activity" })).getAllByRole("listitem");
+  expect(current).toHaveClass("text-activity");
+  expect(current).not.toHaveClass("text-accent");
+  const spinner = current.querySelector("svg")!;
+  expect(spinner).toHaveClass("text-activity", "fb-spin");
+  expect(spinner).not.toHaveClass("text-accent");
+  expect(failed.querySelector("svg")).toHaveClass("text-danger");
+});
