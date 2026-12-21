@@ -35,9 +35,9 @@ export interface FieldControlProps {
  */
 export function FieldError({ id, announce = false, className, children }: { id?: string; announce?: boolean; className?: string; children: ReactNode }) {
   return (
-    <p id={id} role={announce ? "alert" : undefined} data-field-error className={cn("oaf-field-error fb-enter flex items-start gap-inline-xs text-sm", className)}>
+    <p id={id} role={announce ? "alert" : undefined} data-field-error className={cn("oaf-field-error fb-enter flex items-start gap-inline-xs text-sm wrap-anywhere", className)}>
       <CircleAlert aria-hidden className="fb-pop mt-0.5 shrink-0" />
-      <span className="min-w-0">{children}</span>
+      {children}
     </p>
   );
 }
@@ -47,8 +47,9 @@ export function FieldError({ id, announce = false, className, children }: { id?:
  * Fields: required and optional fields say so). Translated by the caller.
  *
  * `id`: the control's id, when something else must point at it (an `ErrorSummary` link); else one is made.
- * `announceError`: say an error that appears after the field was first drawn as an alert (default); off
- * when the form shows an `ErrorSummary`, which says them all once.
+ * `announceError`: say an error that appears after the field was first drawn as an alert. Off by
+ * default, so a screen opts in when it adopts validation B (`useFormErrors` gives `announceFields`,
+ * off while an `ErrorSummary` says them all once); a screen's own page banner stays its only alert.
  */
 export function Field(props: {
   label: ReactNode;
@@ -87,7 +88,7 @@ export function Field(props: {
         </p>
       )}
       {hasError && (
-        <FieldError id={errId} announce={(props.announceError ?? true) && !errorAtStart}>
+        <FieldError id={errId} announce={(props.announceError ?? false) && !errorAtStart}>
           {props.error}
         </FieldError>
       )}

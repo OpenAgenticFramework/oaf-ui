@@ -34,16 +34,28 @@ describe("Field error", () => {
 
   test("an error already there when the field was drawn is not an alert; one that appears later is", () => {
     const view = wrap(
-      <Field label="Name" error="Give the agent a name.">
+      <Field label="Name" error="Give the agent a name." announceError>
         {(control) => <Input {...control} />}
       </Field>,
     );
     expect(screen.queryByRole("alert")).toBeNull();
     view.rerender(
       <I18nextProvider i18n={i18n}>
-        <Field label="Name">{(control) => <Input {...control} />}</Field>
+        <Field label="Name" announceError>{(control) => <Input {...control} />}</Field>
       </I18nextProvider>,
     );
+    view.rerender(
+      <I18nextProvider i18n={i18n}>
+        <Field label="Name" error="Names are unique." announceError>
+          {(control) => <Input {...control} />}
+        </Field>
+      </I18nextProvider>,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Names are unique.");
+  });
+
+  test("by default an error is drawn, never an alert: a screen opts in", () => {
+    const view = wrap(<Field label="Name">{(control) => <Input {...control} />}</Field>);
     view.rerender(
       <I18nextProvider i18n={i18n}>
         <Field label="Name" error="Names are unique.">
@@ -51,7 +63,8 @@ describe("Field error", () => {
         </Field>
       </I18nextProvider>,
     );
-    expect(screen.getByRole("alert")).toHaveTextContent("Names are unique.");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("Names are unique.", { selector: "p" })).toBeVisible();
   });
 
   test("announceError off: drawn, never an alert", () => {
@@ -123,9 +136,9 @@ describe("useFormErrors and ErrorSummary", () => {
     await flush();
     const name = screen.getByRole("textbox", { name: "Name" });
     await userEvent.type(name, "Research");
-    expect(screen.getByText("Give the agent a name.", { selector: "[data-field-error] span" })).toBeVisible();
+    expect(screen.getByText("Give the agent a name.", { selector: "[data-field-error]" })).toBeVisible();
     await userEvent.tab();
-    expect(screen.queryByText("Give the agent a name.", { selector: "[data-field-error] span" })).toBeNull();
+    expect(screen.queryByText("Give the agent a name.", { selector: "[data-field-error]" })).toBeNull();
     expect(screen.getByTestId("error-summary")).toHaveTextContent("1 field needs a fix");
   });
 

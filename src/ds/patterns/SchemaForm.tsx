@@ -7,11 +7,12 @@
  * submit is attempted and what is sent.
  *
  * A required field is marked in its label as well as by `aria-required`, so the mark is never the only
- * cue; a problem is shown under its field and announced with it (`Field`'s wiring).
+ * cue; a problem is shown under its field, wired to its control (`Field`'s wiring).
  *
  * Validation timing is the caller's (validation B: on submit, then on blur for a field already marked):
  * `onFieldBlur` says which field lost focus. `idPrefix` gives each control the id `schemaFieldId(prefix,
- * name)`, so an `ErrorSummary` can link to it; `announceErrors` off when that summary says them.
+ * name)`, so an `ErrorSummary` can link to it; `announceErrors` makes a problem that appears after
+ * submit an alert (off by default, and off while that summary says them).
  */
 import { Field } from "../components/form";
 import { Input, Textarea } from "../components/input";
