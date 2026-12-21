@@ -5,12 +5,12 @@
  * A run's status on M16's six-state badge, shared by the run page, the runs list and the agent page's
  * chat and runs tab, so the three cannot disagree about what a status looks like.
  */
-import { CheckCircle2, Clock, Hand, LoaderCircle, OctagonX, TimerOff, XCircle, type LucideIcon } from "lucide-react";
+import { CheckCircle2, Hand, Hourglass, LoaderCircle, OctagonX, TimerOff, XCircle, type LucideIcon } from "lucide-react";
 import type { ApiErrorBody } from "../../api/errors";
 import type { Run, RunEvent, RunStatus } from "../../api/runs";
 import { reasonKey } from "./events";
 import { failureCause } from "./failureCause";
-import { StatusBadge, type RunNodeState } from "../../ds/patterns/StatusBadge";
+import { StatusBadge, type RunNodeState, type StatusLook } from "../../ds/patterns/StatusBadge";
 import { useT } from "../../i18n";
 
 /**
@@ -18,7 +18,8 @@ import { useT } from "../../i18n";
  *
  * Two of them are a judgement rather than a translation, and both are deliberate. `queued` and
  * `starting` are both *waiting*: the difference between them is the platform's business, not
- * something a person can act on, and the timeline says which it is. `cancelled` is *skipped* rather
+ * something a person can act on, and the timeline says which it is (their look, `LOOK_OF`, draws them
+ * in the activity tone, as the system working on it). `cancelled` is *skipped* rather
  * than *failed*: nothing went wrong, the run was simply not done. The exact status is on the badge's
  * container as `data-run-status`, so a test can be precise without inventing words for a person.
  */
@@ -34,11 +35,23 @@ export const STATE_OF: Record<RunStatus, RunNodeState> = {
 };
 
 /**
+ * The finer look of the statuses M16's six do not tell apart (feedback states, approved 2026-12-20):
+ * `queued` and `starting` are the system working on it, in the activity tone (an hourglass that turns,
+ * a spinner), not a grey wait; `timed_out` is a warning of its own (approved 7c), not a failure: a limit
+ * stopped the run, nothing broke. The six-state `STATE_OF` stays for what reads only the state.
+ */
+export const LOOK_OF: Partial<Record<RunStatus, StatusLook>> = {
+  queued: "queued",
+  starting: "starting",
+  timed_out: "timed_out",
+};
+
+/**
  * Each run status's own icon (proposal v1 section 2): the badge keeps M16's six colours, and the icon
  * and the word say which of the eight it is, so no two statuses that share a colour look alike.
  */
 export const ICON_OF: Record<RunStatus, LucideIcon> = {
-  queued: Clock,
+  queued: Hourglass,
   starting: LoaderCircle,
   running: LoaderCircle,
   waiting: Hand,
@@ -55,11 +68,13 @@ export const ICON_OF: Record<RunStatus, LucideIcon> = {
  * Cancelled, Timed out; decision 9), not the node states' `status.*`: "Needs you" is the one label
  * for a run waiting on a person, and a cancelled run says so rather than "Skipped".
  */
-export function RunStatusBadge({ status }: { status: RunStatus }) {
+export function RunStatusBadge({ status, arrived }: { status: RunStatus; arrived?: boolean }) {
   const t = useT();
+  // Needs you says the DS's own words (`ds.needs_you`), the one label for a wait on a person everywhere.
+  const label = status === "waiting" ? t("ds.needs_you") : t(`runs.status.${status}`);
   return (
     <span data-run-status={status} className="inline-flex">
-      <StatusBadge state={STATE_OF[status]} icon={ICON_OF[status]} label={t(`runs.status.${status}`)} />
+      <StatusBadge state={STATE_OF[status]} look={LOOK_OF[status]} icon={ICON_OF[status]} label={label} arrived={arrived} />
     </span>
   );
 }
