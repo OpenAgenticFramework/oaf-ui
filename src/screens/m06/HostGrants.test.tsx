@@ -78,3 +78,26 @@ test("the agent's page shows the grants beside its listed sites", async () => {
   expect(within(section).getAllByTestId("allowed-host").map((r) => r.textContent?.replace(/Remove.*/, "").trim())).toEqual(["example.com"]);
   await waitFor(() => expect(within(section).getAllByTestId("host-grant").map((r) => r.getAttribute("data-host"))).toEqual(["mistral.ai", "docs.mistral.ai"]));
 });
+
+test("the grant being removed is busy and the removal is said as a success, its check drawn", async () => {
+  const { fake, agent } = withGrants("builder");
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  fake.on("DELETE", `/v1/agents/${agent.id}/host-grants/mistral.ai`, async (req) => {
+    await held;
+    return fake.answerUnheld(req);
+  });
+  await renderSignedIn(fake, () => <HostGrants agentId={agent.id} />);
+  const user = userEvent.setup();
+  const remove = await screen.findByRole("button", { name: "Remove permission for mistral.ai" });
+  await user.click(remove);
+  expect(remove).toHaveAttribute("aria-busy", "true");
+  expect(remove.querySelector("[data-spinner]")).not.toBeNull();
+  expect(screen.getByRole("button", { name: "Remove permission for docs.mistral.ai" })).toBeDisabled();
+  release();
+  await waitFor(() => expect(rows()).toEqual(["docs.mistral.ai"]));
+  const status = screen.getByTestId("host-grant-removed");
+  expect(status).toHaveTextContent("mistral.ai removed.");
+  expect(status).toHaveClass("text-success");
+  expect(status.querySelector("svg")).toHaveClass("fb-draw");
+});
