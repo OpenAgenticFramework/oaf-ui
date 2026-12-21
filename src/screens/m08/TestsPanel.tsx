@@ -28,19 +28,23 @@
  *   (each write moves the draft revision). A refusal or a request with no answer is shown here.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, CircleAlert, ListChecks, LoaderCircle, Plus, Rocket, Trash2, XCircle } from "lucide-react";
+import { CircleAlert, CircleCheck, ListChecks, LoaderCircle, Plus, Rocket, Trash2, TriangleAlert } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { walkPages } from "../../api/paging";
 import { useApi } from "../../api/react";
 import { Button } from "../../ds/components/button";
-import { Field, Form } from "../../ds/components/form";
+import { Field, Form, useFormErrors } from "../../ds/components/form";
 import { Input, Textarea } from "../../ds/components/input";
 import type { GraphProblem, WorkflowGraph } from "../../ds/canvas/graph";
 import { problemText } from "../../ds/canvas/problems";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
+import { ErrorSummary } from "../../ds/patterns/ErrorSummary";
+import { LoadingLabel } from "../../ds/patterns/Loading";
+import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { useT } from "../../i18n";
 import type { Assertion } from "../m06/agentTests";
 import { AssertionEditor, assertionProblems, assertionsOf, blankDraft, type AssertionDraft } from "../m06/AssertionEditor";
@@ -209,7 +213,7 @@ export function TestsPanel({
       </div>
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("workflows.tests.actions")}>
         {canRun && list.length > 0 && (
-          <Button variant="secondary" onClick={() => runAll.mutate()} disabled={runAll.isPending || stillRunning.length > 0}>
+          <Button variant="secondary" onClick={() => runAll.mutate()} busy={runAll.isPending || stillRunning.length > 0} busyLabel={t("ds.busy.testing")}>
             <ListChecks aria-hidden />
             {t("workflows.tests.run")}
           </Button>
@@ -235,6 +239,7 @@ export function TestsPanel({
       )}
       {results.isError && <ApiErrorMessage error={asErrorBody(results.error)} />}
       {error && <WorkflowRefusal error={error} />}
+      {tests.isPending && <LoadingLabel thing={t("workflowPage.tests.loading_thing")} />}
       {tests.isSuccess && list.length === 0 && <p className="text-sm text-fg-muted">{t("workflows.tests.empty")}</p>}
       {list.length > 0 && (
         <ul className="grid gap-3" aria-label={t("workflows.tests.saved")}>
@@ -250,22 +255,11 @@ export function TestsPanel({
 
 function ResultBadge({ result, running }: { result: WorkflowTestResult | undefined; running: boolean }) {
   const t = useT();
-  if (running)
-    return (
-      <Badge icon={LoaderCircle} className="[&_[data-icon]]:motion-safe:animate-spin">
-        {t("workflows.tests.result_running")}
-      </Badge>
-    );
+  // The run states' badge (feedback states): working in the activity tone with a turning spinner, and a
+  // result that lands while the panel is open draws its check or X in with one ring.
+  if (running) return <StatusBadge state="running" label={t("workflows.tests.result_running")} />;
   if (!result) return <Badge>{t("workflows.tests.not_run")}</Badge>;
-  return result.passed ? (
-    <Badge tone="ok" icon={CheckCircle2}>
-      {t("workflows.tests.result_passed")}
-    </Badge>
-  ) : (
-    <Badge tone="danger" icon={XCircle}>
-      {t("workflows.tests.result_failed")}
-    </Badge>
-  );
+  return result.passed ? <StatusBadge state="done" label={t("workflows.tests.result_passed")} /> : <StatusBadge state="failed" label={t("workflows.tests.result_failed")} />;
 }
 
 function TestRow({ test, result, running, canWrite, onDelete }: { test: WorkflowTest; result: WorkflowTestResult | undefined; running: boolean; canWrite: boolean; onDelete(): void }) {
@@ -293,9 +287,12 @@ function TestRow({ test, result, running, canWrite, onDelete }: { test: Workflow
         ))}
       </ul>
       {result && !result.passed && result.failures.length > 0 && (
-        <ul className="grid gap-1 text-danger" aria-label={t("workflows.tests.why_failed", { name: test.name })}>
+        <ul className="grid gap-1 text-fg" aria-label={t("workflows.tests.why_failed", { name: test.name })}>
           {result.failures.map((f, i) => (
-            <li key={i}>{i18n.exists(f) ? t(f) : f}</li>
+            <li key={i} className="flex items-start gap-inline-xs">
+              <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" />
+              <span>{i18n.exists(f) ? t(f) : f}</span>
+            </li>
           ))}
         </ul>
       )}
@@ -353,6 +350,11 @@ function AddTest({
   const [fromRunNote, setFromRunNote] = useState<string | null>(null);
   const parsed = parseObject(input);
   const invalid = name.trim() === "" || parsed === null || drafts.length === 0 || assertionProblems(drafts).some((p) => p !== null);
+  // Validation B: said on Save, then again on leaving a field already marked; a summary with 2 or more.
+  const form = useFormErrors<"name" | "input">(() => ({
+    name: name.trim() === "" ? t("workflows.tests.name_required") : undefined,
+    input: parseObject(input) === null ? t("workflows.tests.input_invalid") : undefined,
+  }));
   const section = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
@@ -393,7 +395,8 @@ function AddTest({
 
   const save = async () => {
     setTried(true);
-    if (invalid) return;
+    const fieldsOk = form.submit();
+    if (!fieldsOk || invalid) return;
     setBusy(true);
     setError(null);
     let refusal: ApiErrorBody | null = null;
@@ -447,8 +450,9 @@ function AddTest({
           void save();
         }}
       >
-        <Field label={t("workflows.tests.name")} error={tried && name.trim() === "" ? t("workflows.tests.name_required") : undefined}>
-          {(p) => <Input {...p} value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />}
+        <ErrorSummary {...form.summary} />
+        <Field label={t("workflows.tests.name")} id={form.fieldId("name")} error={form.errors.name} announceError={form.announceFields}>
+          {(p) => <Input {...p} value={name} maxLength={200} onChange={(e) => setName(e.target.value)} onBlur={() => form.blur("name")} />}
         </Field>
         {runs.length > 0 && (
           <Field label={t("workflowPage.tests.from_run")} description={fromRunNote ?? t("workflowPage.tests.from_run_hint")}>
@@ -469,8 +473,8 @@ function AddTest({
             )}
           </Field>
         )}
-        <Field label={t("workflows.tests.input")} description={t("workflows.tests.input_hint")} error={tried && parsed === null ? t("workflows.tests.input_invalid") : undefined}>
-          {(p) => <Textarea {...p} rows={4} className="font-mono" value={input} onChange={(e) => setInput(e.target.value)} />}
+        <Field label={t("workflows.tests.input")} description={t("workflows.tests.input_hint")} id={form.fieldId("input")} error={form.errors.input} announceError={form.announceFields}>
+          {(p) => <Textarea {...p} rows={4} className="font-mono" value={input} onChange={(e) => setInput(e.target.value)} onBlur={() => form.blur("input")} />}
         </Field>
         <Field label={t("workflows.tests.checks")}>
           {(p) => (
@@ -487,10 +491,10 @@ function AddTest({
         <AssertionEditor drafts={drafts} onChange={setDrafts} showProblems={tried} />
         {error && <ApiErrorMessage error={error} />}
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" busy={busy} busyLabel={t("ds.busy.saving")}>
             {t("workflows.tests.save")}
           </Button>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
+          <Button variant="secondary" onClick={onClose} disabledReason={busy ? t("ds.disabled.busy") : undefined}>
             {t("ds.cancel")}
           </Button>
         </div>
@@ -574,21 +578,23 @@ export function PublishWithTests({
   return (
     <div className={`grid gap-3 ${className}`} data-testid="publish-with-tests">
       {published !== null && (
-        <p role="status" className="text-sm text-fg">
+        <p role="status" className="inline-flex items-center gap-inline-sm text-sm text-fg" data-testid="published" data-tone="success">
+          <DrawIcon icon={CircleCheck} className="size-4 shrink-0 text-success" />
           {t("workflows.tests.published", { version: published })}
         </p>
       )}
       {error && <WorkflowRefusal error={error} />}
       {gate && testing && (
         <p role="status" data-testid="publish-test-gate" data-testing="" className="inline-flex items-center gap-inline-sm text-sm font-medium text-fg">
-          <LoaderCircle aria-hidden className="size-4 text-fg-muted motion-safe:animate-spin" />
+          <LoaderCircle aria-hidden className="fb-spin size-4 text-activity" />
           {t("workflows.tests.gate_testing")}
         </p>
       )}
       {gate && !testing && (
-        <div role="status" data-testid="publish-test-gate" className="grid gap-1 text-sm text-fg">
+        <div role="status" data-testid="publish-test-gate" data-tone="warning" className="grid gap-1 text-sm text-fg">
           <p className="inline-flex items-center gap-inline-sm font-medium">
-            <XCircle aria-hidden className="size-4 text-danger" />
+            {/* A gate to pass, not a failure of the person's: the warning's triangle, tilted once. */}
+            <TriangleAlert aria-hidden className="fb-tilt-once size-4 shrink-0 text-warning" />
             {gate.reason === "last_test_failed" ? t("workflows.tests.gate_failed") : t("workflows.tests.gate_none")}
           </p>
           <p className="text-fg-muted">{t("workflows.tests.gate_hint")}</p>
@@ -612,20 +618,37 @@ export function PublishWithTests({
             label={gated || gate ? t("workflows.tests.override_reason_gate") : t("workflows.tests.override_reason")}
             description={t("workflows.tests.override_hint")}
             error={tried && reason.trim() === "" ? t("workflows.tests.override_required") : undefined}
+            announceError
           >
             {(p) => <Textarea {...p} rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />}
           </Field>
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" variant="danger" disabled={publish.isPending || !ready || blocked} aria-describedby={blocked ? reasonId : undefined}>
+            <Button
+              type="submit"
+              variant="danger"
+              busy={publish.isPending}
+              busyLabel={t("ds.busy.publishing")}
+              disabled={blocked}
+              disabledReason={!ready ? t("workflowPage.tests.publish_needs_results") : undefined}
+              aria-describedby={blocked ? reasonId : undefined}
+            >
               {t("workflows.tests.publish_anyway")}
             </Button>
-            <Button variant="secondary" onClick={() => setFailing(false)} disabled={publish.isPending}>
+            <Button variant="secondary" onClick={() => setFailing(false)} disabledReason={publish.isPending ? t("ds.disabled.busy") : undefined}>
               {t("ds.cancel")}
             </Button>
           </div>
         </form>
       ) : (
-        <Button className="w-fit" onClick={() => publish.mutate(null)} disabled={publish.isPending || !ready || blocked} aria-describedby={blocked ? reasonId : undefined}>
+        <Button
+          className="w-fit"
+          onClick={() => publish.mutate(null)}
+          busy={publish.isPending}
+          busyLabel={t("ds.busy.publishing")}
+          disabled={blocked}
+          disabledReason={!ready ? t("workflowPage.tests.publish_needs_results") : undefined}
+          aria-describedby={blocked ? reasonId : undefined}
+        >
           <Rocket aria-hidden />
           {t("workflows.tests.publish")}
         </Button>
