@@ -133,6 +133,32 @@ test("home is headed Home, once, above what its empty state teaches", async () =
   expect(screen.getAllByRole("heading", { name: "Home" })).toHaveLength(1);
 });
 
+test("an address that leads nowhere says so, with the address and two ways out (approved 7b)", async () => {
+  const fake = new FakeApi();
+  await signedIn(fake, "/agnets/research");
+
+  const page = await screen.findByTestId("not-found");
+  expect(screen.getByRole("heading", { level: 1, name: "We can't find this page" })).toBeVisible();
+  expect(page).toHaveTextContent("/agnets/research");
+  expect(page).toHaveTextContent("Page not found");
+  expect(screen.getByRole("link", { name: "Go to Home" })).toHaveAttribute("href", "/");
+  expect(screen.getByRole("button", { name: "Back" })).toBeVisible();
+  // Not Home in silence any more.
+  expect(screen.queryByRole("heading", { level: 1, name: "Home" })).toBeNull();
+});
+
+test("a deeper address under an entry, and the operator console for a non-operator, are not found either", async () => {
+  const fake = new FakeApi();
+  await signedIn(fake, "/operator/health");
+  expect(await screen.findByRole("heading", { level: 1, name: "We can't find this page" })).toBeVisible();
+});
+
+test("a placeholder entry's address with more after it is not found", async () => {
+  const fake = new FakeApi({ publisher: true });
+  await signedIn(fake, "/buyers/extra");
+  expect(await screen.findByRole("heading", { level: 1, name: "We can't find this page" })).toBeVisible();
+});
+
 test("the account path reaches the account screen", async () => {
   const fake = new FakeApi();
   await signedIn(fake, "/account");

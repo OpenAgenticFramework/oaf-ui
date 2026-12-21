@@ -18,6 +18,7 @@
  * It starts containers, so it is never run on arrival.
  */
 import { Button } from "../../ds/components/button";
+import { LoadingBar } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { RunnerCheckResult, useRunnerCheck } from "../shared/runnerCheck";
 
@@ -26,7 +27,9 @@ export function RunnerCheck() {
   const check = useRunnerCheck();
   const ran = check.report !== null || check.error !== null;
   return (
-    <section className="grid gap-4 rounded-lg border border-border bg-surface p-4" aria-labelledby="runner-check-title">
+    <section className="relative grid gap-4 overflow-hidden rounded-lg border border-border bg-surface p-4" aria-labelledby="runner-check-title" aria-busy={check.busy || undefined}>
+      {/* A one to two minute wait: the activity bar on the section's top edge while it runs (F-015). */}
+      {check.busy && <LoadingBar edge />}
       <h2 id="runner-check-title" className="text-base font-semibold">
         {t("operator.runner_check.title")}
       </h2>
@@ -34,8 +37,8 @@ export function RunnerCheck() {
       {!ran && !check.busy && <p className="text-sm text-fg-muted">{t("operator.runner_check.not_run")}</p>}
       {check.busy && <p className="text-sm text-fg-muted">{t("runner.check.takes_time")}</p>}
       <RunnerCheckResult report={check.report} error={check.error} />
-      <Button className="w-fit" variant="secondary" disabled={check.busy} onClick={() => void check.run()}>
-        {check.busy ? t("runner.check.checking") : ran ? t("runner.check.run_again") : t("runner.check.run")}
+      <Button className="w-fit" variant="secondary" busy={check.busy} busyLabel={t("ds.busy.checking")} onClick={() => void check.run()}>
+        {ran ? t("runner.check.run_again") : t("runner.check.run")}
       </Button>
     </section>
   );

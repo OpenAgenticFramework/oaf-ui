@@ -62,6 +62,9 @@ test("an owner changes the assistant's model, and the next assistant run uses it
   await user.click(screen.getByRole("option", { name: `model-2 (${name})` }));
   // Saved as it was chosen, said at the head of the section; there is no Save button.
   await waitFor(() => expect(status()).toHaveTextContent("Saved"));
+  // Saved in the success look, its check drawn (feedback states, saving A), not grey.
+  expect(status()).toHaveClass("text-success");
+  expect(status().querySelector("[data-draw-icon]")).not.toBeNull();
   expect(within(section()).queryByRole("button", { name: /save/i })).toBeNull();
 
   // The whole body is sent; `embedding_model` is left out, so the service keeps it.
@@ -155,6 +158,7 @@ test("a refused save is said under its field, which shows the saved value again"
   const alert = await within(section()).findByRole("alert");
   expect(alert).toHaveTextContent("Not saved: the last saved value still applies.");
   expect(fake.modelDefaults.assistant_model).toEqual(ref("model-1"));
+  expect(status()).toHaveClass("text-danger");
   expect(status()).toHaveTextContent("Couldn't save");
   const field = within(section()).getByRole("combobox", { name: "The assistant's model" });
   expect(field).toHaveTextContent(`model-1 (${name})`);

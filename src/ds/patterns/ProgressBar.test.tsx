@@ -9,14 +9,6 @@ import { createI18n } from "../../i18n";
 import { ProgressBar } from "./ProgressBar";
 
 const i18n = createI18n("en");
-// The progress words come with ds-notices' catalogue change; until then the test brings them.
-i18n.addResourceBundle(
-  "en",
-  "translation",
-  { ds: { progress: { step: "Step {current} of {total}", step_percent: "Step {current} of {total} · {percent} %", percent: "{percent} %", done: "Finished" } } },
-  true,
-  false,
-);
 const wrap = (node: ReactNode) => <I18nextProvider i18n={i18n}>{node}</I18nextProvider>;
 const fill = () => document.querySelector<HTMLElement>("[data-progress-fill]")!;
 

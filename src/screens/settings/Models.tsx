@@ -30,7 +30,7 @@
  * Its words load with it (`lazy/settingsModels.json`).
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUp, Check, CircleAlert, LoaderCircle, Plus, X } from "lucide-react";
+import { ArrowUp, CircleAlert, CircleCheck, LoaderCircle, Plus, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useCurrentTenant } from "../../api/react";
@@ -39,6 +39,9 @@ import { Button } from "../../ds/components/button";
 import { Field } from "../../ds/components/form";
 import { Select, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { cn } from "../../ds/cn";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
+import { Loading } from "../../ds/patterns/Loading";
 import { DETAILS_CLASS, DETAILS_ROW_CLASS } from "../../ds/patterns/Details";
 import { Link } from "../../shell/router";
 import { useT } from "../../i18n";
@@ -101,7 +104,7 @@ export function ModelDefaults({ mayManage }: { mayManage: boolean }) {
       {failed ? (
         <ApiErrorMessage error={asErrorBody(failed)} />
       ) : !defaults.data || !any.data ? (
-        <p className="text-sm text-fg-muted">{t("shell.loading")}</p>
+        <Loading />
       ) : mayManage ? (
         <ModelsForm defaults={defaults.data} any={any.data} save={save} onSave={setSave} />
       ) : (
@@ -118,26 +121,29 @@ export function ModelDefaults({ mayManage }: { mayManage: boolean }) {
   );
 }
 
+/** Saving in the activity tone, saved in success with its check drawn, failed in danger (feedback states, saving A). */
+const SAVE_TONE: Record<SaveState["state"], string> = { idle: "text-fg-muted", saving: "text-activity", saved: "text-success", failed: "text-danger" };
+
 /** The section's one status (COMPONENTS.md, Inline status): mounted always, only its words change. */
 function SaveStatus({ save }: { save: SaveState }) {
   const t = useT();
   return (
-    <p role="status" data-testid="models-save-status" data-state={save.state} className={save.state === "failed" ? "inline-flex items-center gap-inline-sm text-sm text-danger" : "inline-flex items-center gap-inline-sm text-sm text-fg-muted"}>
+    <p role="status" data-testid="models-save-status" data-state={save.state} className={cn("inline-flex items-center gap-inline-sm text-sm", SAVE_TONE[save.state])}>
       {save.state === "saving" && (
         <>
-          <LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />
+          <LoaderCircle aria-hidden data-spinner="" className="size-4 fb-spin" />
           {t("settings.models.saving")}
         </>
       )}
       {save.state === "saved" && (
         <>
-          <Check aria-hidden className="size-4 text-success" />
+          <DrawIcon icon={CircleCheck} className="size-4" />
           {t("settings.models.saved")}
         </>
       )}
       {save.state === "failed" && (
         <>
-          <CircleAlert aria-hidden className="size-4" />
+          <CircleAlert aria-hidden className="size-4 fb-pop" />
           {t("settings.models.failed")}
         </>
       )}

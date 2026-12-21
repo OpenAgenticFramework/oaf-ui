@@ -33,6 +33,7 @@ import { useCurrentTenant, useMe, useMyActions } from "../../api/react";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { SECTION_LINKS_SIDE_FRAME, SectionLinks } from "../../ds/patterns/SectionLinks";
 import { cn } from "../../ds/cn";
+import { RouteFallback } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import settingsWords from "../../i18n/lazy/settingsFrame.json";
@@ -129,7 +130,7 @@ function Section({ id }: { id: SettingsSection }) {
           {actions.has(ASSISTANT_SETTINGS_MANAGE) && <ActWithoutAskingSetting />}
           {/* Admins see it; only an owner may change it, which the section itself says. */}
           {mayInvite(me.role) && (
-            <Suspense fallback={null}>
+            <Suspense fallback={<RouteFallback />}>
               <RequireTwoFactor />
             </Suspense>
           )}

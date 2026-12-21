@@ -18,7 +18,10 @@ import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { MEMBERSHIPS_KEY, useApi, useSession } from "../../api/react";
 import { ENROLMENT_REQUIRED } from "../../api/session";
 import { Button } from "../../ds/components/button";
+import { CircleCheck } from "lucide-react";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Banner } from "../../ds/patterns/Banner";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
@@ -42,6 +45,8 @@ export default function AcceptInvitation() {
   const token = useLinkToken("token");
   const [joined, setJoined] = useState<Joined | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Opening the joined workspace (a switch) is in flight. */
+  const [opening, setOpening] = useState(false);
   const [error, setError] = useState<ApiErrorBody | null>(null);
 
   // Kept in memory once read: the address bar no longer holds it, so a failed attempt can be tried
@@ -68,35 +73,44 @@ export default function AcceptInvitation() {
   return (
     <Page width="form">
       <PageHeader title={t("auth.invitation.title")} />
-      {token === null && <p className="text-sm text-fg-muted">{t("auth.invitation.no_token")}</p>}
+      {token === null && <Banner tone="info" title={t("auth.invitation.no_token")} data-testid="invitation-no-token" />}
       {error && <ApiErrorMessage error={error} />}
       {/* Joined, but the workspace requires two-factor: say where it is set up. */}
+      {/* Joined, but the workspace cannot be opened until two-factor is set up: the blocked tone (F-089). */}
       {joined && error?.error.code === ENROLMENT_REQUIRED && (
-        <p className="text-sm text-fg">
-          <SetUpTwoFactor />
-        </p>
+        <Banner tone="blocked" data-testid="invitation-needs-two-factor">
+          <p>
+            <SetUpTwoFactor />
+          </p>
+        </Banner>
       )}
       {token !== null && !joined && (
         <>
           <p className="text-sm text-fg">{t("workspaces.join.invited")}</p>
           <p className="text-sm text-fg-muted">{t("workspaces.join.note")}</p>
-          <Button className="w-fit" disabled={busy} onClick={() => void accept()}>
+          <Button className="w-fit" busy={busy} busyLabel={t("ds.busy.working")} onClick={() => void accept()}>
             {error ? t("auth.invitation.retry") : t("workspaces.join.submit")}
           </Button>
         </>
       )}
       {joined && (
         <>
-          <p role="status" className="text-sm text-fg">
+          {/* Joined, in the success look: the check draws once. */}
+          <p role="status" data-testid="invitation-joined" className="inline-flex items-start gap-inline-xs text-sm text-fg">
+            <DrawIcon icon={CircleCheck} className="mt-0.5 size-icon-sm shrink-0 text-success" />
             {joined.name ? t("workspaces.join.joined", { name: joined.name }) : t("workspaces.join.joined_unnamed")}
           </p>
           <Button
             className="w-fit"
-            onClick={() =>
+            busy={opening}
+            busyLabel={t("ds.busy.loading")}
+            onClick={() => {
+              setOpening(true);
               void switchTenant(joined.membership)
                 .then(() => redirect("/"))
                 .catch((thrown: unknown) => setError(asErrorBody(thrown)))
-            }
+                .finally(() => setOpening(false));
+            }}
           >
             {t("workspaces.join.open")}
           </Button>

@@ -8,8 +8,10 @@
  */
 import { ArrowLeft } from "lucide-react";
 import { isApiErrorBody } from "../../api/errors";
-import { Page, PageHeader } from "../../ds/patterns/Page";
+import { Button } from "../../ds/components/button";
+import { Page } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
+import { BlockedState, CopyLinkButton } from "../../shell/Blocked";
 import { Link } from "../../shell/router";
 
 export type UnavailableKind = "agent" | "workflow" | "run" | "pending_action";
@@ -28,19 +30,33 @@ const LIST = {
   pending_action: { href: "/runs/pending", back: "runs.pending.back" },
 } as const;
 
+/**
+ * The blocked look (feedback states, blocked B): the amber tile whose lock closes, the word "Can't open",
+ * the same heading and hint as before, and two ways out: back to the list, and Copy link (for whoever
+ * shared it). Still one text for both causes (PO decision 2026-12-21).
+ */
 export function DefinitionUnavailable({ kind }: { kind: UnavailableKind }) {
   const t = useT();
   const list = LIST[kind];
   return (
     <Page width="content">
-      <Link href={list.href} className="inline-flex w-fit items-center gap-inline-xs text-sm text-fg-muted underline-offset-4 hover:text-fg hover:underline">
-        <ArrowLeft aria-hidden className="size-icon-sm" />
-        {t(list.back)}
-      </Link>
-      <div data-testid="definition-unavailable" className="grid gap-stack-sm">
-        <PageHeader title={t(`shell.unavailable.${kind}`)} />
-        <p className="text-fg-muted">{t("shell.unavailable.hint")}</p>
-      </div>
+      <BlockedState
+        data-testid="definition-unavailable"
+        word={t("blocked.cant_open")}
+        title={t(`shell.unavailable.${kind}`)}
+        hint={t("shell.unavailable.hint")}
+        actions={
+          <>
+            <Button asChild size="sm">
+              <Link href={list.href}>
+                <ArrowLeft aria-hidden />
+                {t(list.back)}
+              </Link>
+            </Button>
+            <CopyLinkButton />
+          </>
+        }
+      />
     </Page>
   );
 }

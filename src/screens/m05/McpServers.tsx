@@ -18,7 +18,7 @@
  * no oracle for what the platform can reach), so this screen says only that.
  */
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { CircleAlert, CircleCheck, CircleDashed, Eye, MoreHorizontal, PencilLine, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { CircleAlert, CircleCheck, Eye, MoreHorizontal, PencilLine, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Suspense, useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useMyActions } from "../../api/react";
@@ -33,17 +33,21 @@ import { Badge } from "../../ds/patterns/Badge";
 import { Disclosure } from "../../ds/patterns/Disclosure";
 import { CardGridEmpty } from "../../ds/patterns/CardGrid";
 import { EmptyState } from "../../ds/patterns/EmptyState";
+import { RouteFallback } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import mcpWords from "../../i18n/lazy/mcpServers.json";
 import { ConfirmRemove, ConnectionList, ConnectionRow, RowWhen, hostOf } from "../connections/ConnectionList";
 import { SectionHead } from "../connections/SectionHead";
+import { ResultLine, type ResultTone } from "./parts";
 import { CONNECTIONS_KEY, MCP_KEY, MCP_TOOLS_KEY, PAGE, readAll, useConnections, type McpServer } from "./data";
 
 // Its words load with this (lazily loaded) section, not with the first load (OpenAgenticFramework#598).
 addCatalogue(mcpWords);
 
 const MANAGE = "mcp_server.manage";
+/** While a server is still importing its tools, the list is read again this often, so "Importing" ends by itself (F-009). */
+export const IMPORTING_POLL_MS = 3000;
 const NO_CONNECTION = "none";
 
 export default function McpServers() {
@@ -54,10 +58,11 @@ export default function McpServers() {
   const servers = useSuspenseQuery({
     queryKey: MCP_KEY,
     queryFn: () => readAll((cursor) => client.GET("/v1/mcp-servers", { params: { query: { limit: PAGE, cursor } } })),
+    refetchInterval: (query) => (query.state.data?.some((s) => s.status === "importing") ? IMPORTING_POLL_MS : false),
   }).data;
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<McpServer | null>(null);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<{ text: string; tone: ResultTone }>({ text: "", tone: "success" });
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const mayManage = actions.has(MANAGE);
 
@@ -65,13 +70,14 @@ export default function McpServers() {
 
   const refresh = async (server: McpServer) => {
     setError(null);
-    setNotice("");
+    setNotice({ text: t("ds.busy.updating"), tone: "activity" });
     try {
       const { data, error: refused } = await client.POST("/v1/mcp-servers/{mcp_server_id}/refresh", { params: { path: { mcp_server_id: server.id } } });
       if (!data) throw refused;
       await reload();
-      setNotice(t("connections.mcp.refreshed", { name: server.name, count: data.new_versions.length }));
+      setNotice({ text: t("connections.mcp.refreshed", { name: server.name, count: data.new_versions.length }), tone: "success" });
     } catch (thrown) {
+      setNotice({ text: "", tone: "success" });
       setError(asErrorBody(thrown));
     }
   };
@@ -81,7 +87,7 @@ export default function McpServers() {
     if (!response.ok) throw refused;
     setRemoving(null);
     await reload();
-    setNotice(t("connections.mcp.removed", { name: server.name }));
+    setNotice({ text: t("connections.mcp.removed", { name: server.name }), tone: "success" });
   };
 
   const add = mayManage ? (
@@ -95,9 +101,7 @@ export default function McpServers() {
     <>
       {/* One primary: the section's Add, in the empty state while there is nothing to list. */}
       <SectionHead title={t("connections.section.mcp")} action={servers.length > 0 ? add : null} />
-      <p role="status" className="text-sm text-fg-muted empty:hidden">
-        {notice}
-      </p>
+      <ResultLine tone={notice.tone} text={notice.text} />
       {error && <ApiErrorMessage error={error} />}
       {servers.length === 0 ? (
         <CardGridEmpty>
@@ -138,7 +142,7 @@ export default function McpServers() {
                 // What it brought, each tool with the effect it was given, folded: a wrong guess is one
                 // click away rather than a wall of chips on every row.
                 <Disclosure bare className="text-sm" summary={t("connections.mcp.tools_of", { name: s.name })}>
-                  <Suspense fallback={null}>
+                  <Suspense fallback={<RouteFallback />}>
                     <ImportedTools server={s} />
                   </Suspense>
                 </Disclosure>
@@ -159,13 +163,13 @@ export default function McpServers() {
       {adding && (
         <Dialog open onOpenChange={(o) => !o && setAdding(false)}>
           <DialogContent>
-            <Suspense fallback={null}>
+            <Suspense fallback={<RouteFallback />}>
               <RegisterForm
                 onCancel={() => setAdding(false)}
                 onDone={async (server) => {
                   setAdding(false);
                   await reload();
-                  setNotice(t("connections.mcp.added", { name: server.name, count: server.tool_count }));
+                  setNotice({ text: t("connections.mcp.added", { name: server.name, count: server.tool_count }), tone: "success" });
                 }}
               />
             </Suspense>
@@ -190,11 +194,8 @@ function ServerStatus({ status }: { status: McpServer["status"] }) {
         {t("connections.mcp.status_failed")}
       </Badge>
     );
-  return (
-    <Badge tone="neutral" icon={CircleDashed}>
-      {t("connections.mcp.status_importing")}
-    </Badge>
-  );
+  // Still importing its tools: the activity tone, its spinner turning (a still spinner under reduced motion).
+  return <Badge tone="activity">{t("connections.mcp.status_importing")}</Badge>;
 }
 
 /** The tools this server imported, each with the effect it was given. */
@@ -299,7 +300,7 @@ function RegisterForm({ onDone, onCancel }: { onDone(server: McpServer): void; o
           <Button variant="secondary" onClick={onCancel}>
             {t("ds.cancel")}
           </Button>
-          <Button type="submit" disabled={busy || !ready}>
+          <Button type="submit" disabled={!busy && !ready} busy={busy} busyLabel={t("ds.busy.importing")}>
             {t("connections.mcp.add_submit")}
           </Button>
         </DialogFooter>

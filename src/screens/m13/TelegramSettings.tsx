@@ -6,6 +6,7 @@
  * `/v1/operator/notifications/telegram` until oaf-api#534, so `/operator/notifications` shows
  * `TelegramUnavailable` (`ChatAdapterSettings.tsx`) instead. Its token is write-only, as there.
  */
+import { CircleCheck } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -16,6 +17,8 @@ import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Page, PageHeader } from "../../ds/patterns/Page";
+import { Loading } from "../../ds/patterns/Loading";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { useT } from "../../i18n";
 import { Stored } from "./ChatAdapterSettings";
 
@@ -39,7 +42,7 @@ export function TelegramSettings() {
       <PageHeader title={t("chat_adapters.telegram.page_title")} />
       <p className="text-sm text-fg-muted">{t("chat_adapters.telegram.page_intro")}</p>
       {query.isPending ? (
-        <p className="text-sm text-fg-muted">{t("shell.loading")}</p>
+        <Loading />
       ) : query.isError ? (
         <ApiErrorBanner error={asErrorBody(query.error)} onRetry={() => void query.refetch()} />
       ) : (
@@ -110,11 +113,12 @@ function TelegramForm({ stored }: { stored: TelegramAdapter }) {
         </Field>
         {error && <ApiErrorMessage error={error} />}
         {saved && (
-          <p role="status" className="text-sm text-fg">
+          <p role="status" className="inline-flex items-center gap-inline-xs text-sm text-success">
+            <DrawIcon icon={CircleCheck} className="size-icon-sm shrink-0" />
             {t("chat_adapters.saved")}
           </p>
         )}
-        <Button type="submit" className="w-fit" disabled={busy || token === ""}>
+        <Button type="submit" className="w-fit" busy={busy} busyLabel={t("ds.busy.saving")} disabled={token === ""}>
           {t("chat_adapters.save")}
         </Button>
       </Form>

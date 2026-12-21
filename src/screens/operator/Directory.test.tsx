@@ -58,6 +58,20 @@ test("search goes to the server and narrows the list, including by email", async
   await user.clear(screen.getByRole("searchbox"));
   await user.type(screen.getByRole("searchbox"), "nobody");
   expect(await screen.findByText("Nothing matches that search.")).toBeInTheDocument();
+  // The no-match box (feedback states, empty A): said once for a screen reader, and a way out.
+  await waitFor(() => expect(screen.getByTestId("no-match-status")).toHaveTextContent('Nothing matches "nobody".'));
+  await user.click(screen.getByRole("button", { name: "Clear search" }));
+  expect(screen.getByRole("searchbox")).toHaveValue("");
+  expect(await screen.findByText("Bruno Díaz")).toBeInTheDocument();
+});
+
+test("a server with no accounts yet says so in the empty look, with its icon", async () => {
+  const fake = operator();
+  fake.directoryUsers = [];
+  await renderSignedIn(fake, () => <Directory view="users" />);
+  expect(await screen.findByRole("heading", { level: 2, name: "There are no accounts yet." })).toBeVisible();
+  expect(screen.getByText("Accounts appear here as people sign up or are invited.")).toBeVisible();
+  expect(document.querySelector("[data-feedback-tile]")).not.toBeNull();
 });
 
 test("more rows load on request", async () => {

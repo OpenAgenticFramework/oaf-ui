@@ -45,6 +45,8 @@ test.each([
   const fake = operatorFake(lang);
   await renderSignedIn(fake, () => <ShellRoutes path="/operator/notifications" />);
   expect(await screen.findByText(text)).toBeVisible();
+  // In the blocked look (feedback states, F-091).
+  expect(screen.getByTestId("telegram-unavailable")).toHaveAttribute("data-tone", "blocked");
   expect(screen.queryByRole("textbox")).toBeNull();
   expect(fake.requests.filter((r) => r.path.includes("telegram"))).toEqual([]);
 });

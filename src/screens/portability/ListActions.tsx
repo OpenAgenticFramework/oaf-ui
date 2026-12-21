@@ -23,6 +23,11 @@
  *
  * The service decides either way; this only keeps a button out of the hands of somebody it could
  * only ever refuse.
+ *
+ * **Hidden, not shown disabled with a reason** (feedback states, F-091, decided 2026-12-21): the two
+ * buttons sit beside every list's title for the many people who only run agents, and a locked pair
+ * there on every visit would be noise about a feature they cannot use. A missing button has its
+ * answer on Account → Your role (oaf-ui#112), which lists what this person may and may not do.
  */
 import { Download, Upload } from "lucide-react";
 import { useMyActions } from "../../api/react";

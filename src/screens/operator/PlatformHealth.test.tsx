@@ -40,6 +40,8 @@ test("operator_health_shows_runner_capacity_queue_and_failing_boxes", async () =
   const warnings = screen.getByRole("list", { name: "Needs attention" });
   expect(warnings).toHaveTextContent("Some egress allowlist entries are reachable from every workspace.");
   expect(warnings).not.toHaveTextContent("health.");
+  // A warning is drawn in the warning tone, not the danger one (feedback states, F-047).
+  expect(warnings.closest("section")).toHaveAttribute("data-tone", "warning");
   // The isolation check is offered, and not run on arrival: it starts containers.
   expect(screen.getByRole("button", { name: "Run the check" })).toBeVisible();
   expect(fake.requestsTo("/v1/setup/runner-check")).toEqual([]);

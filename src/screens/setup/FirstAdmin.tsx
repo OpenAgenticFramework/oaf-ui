@@ -19,10 +19,11 @@ import { useTranslation } from "react-i18next";
 import { useApi, useSessionHolder } from "../../api/react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { Button } from "../../ds/components/button";
-import { Field, Form } from "../../ds/components/form";
+import { Field, Form, useFormErrors } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { ErrorSummary } from "../../ds/patterns/ErrorSummary";
 import { LANGUAGES, useT, type Language } from "../../i18n";
 import { Link } from "../../shell/router";
 import { forgetSetupToken } from "./setup";
@@ -39,6 +40,10 @@ export default function FirstAdmin({ token }: { token: string | null }) {
   const [workspace, setWorkspace] = useState("");
   const [language, setLanguage] = useState<Language>(i18n.language === "es" ? "es" : "en");
   const [busy, setBusy] = useState(false);
+  // Validation B: the mismatch is said on submit, then again as the marked field loses focus.
+  const form = useFormErrors<"confirm">(() => ({
+    confirm: confirmPassword !== password ? t("auth.sign_up.password_mismatch") : undefined,
+  }));
   const [error, setError] = useState<ApiErrorBody | null>(null);
 
   const submit = async () => {
@@ -89,10 +94,12 @@ export default function FirstAdmin({ token }: { token: string | null }) {
           cannot help any more; signing in with that account's password can, and the app sends
           an un-enrolled first admin straight back here to finish two-factor. */}
       {error?.error.code === "auth.setup_already_done" && <SignInInstead />}
+      <ErrorSummary {...form.summary} />
       <Form
         onSubmit={(e) => {
           e.preventDefault();
-          if (!busy && name && email && password && password === confirmPassword) void submit();
+          if (busy || !form.submit()) return;
+          if (name && email && password) void submit();
         }}
       >
         <Field label={t("setup.admin.name")}>
@@ -108,7 +115,9 @@ export default function FirstAdmin({ token }: { token: string | null }) {
         </Field>
         <Field
           label={t("auth.sign_up.password_confirm")}
-          error={confirmPassword && confirmPassword !== password ? t("auth.sign_up.password_mismatch") : undefined}
+          id={form.fieldId("confirm")}
+          error={form.errors.confirm}
+          announceError={form.announceFields}
         >
           {(p) => (
             <Input
@@ -117,6 +126,7 @@ export default function FirstAdmin({ token }: { token: string | null }) {
               autoComplete="new-password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
+              onBlur={() => form.blur("confirm")}
             />
           )}
         </Field>
@@ -139,7 +149,7 @@ export default function FirstAdmin({ token }: { token: string | null }) {
             </Select>
           )}
         </Field>
-        <Button type="submit" disabled={busy || password !== confirmPassword}>
+        <Button type="submit" busy={busy} busyLabel={t("ds.busy.creating")}>
           {t("setup.admin.submit")}
         </Button>
       </Form>

@@ -37,16 +37,49 @@ export function usePager(filterKey: string): Pager {
   };
 }
 
-export function PagerControls({ pager, nextCursor, busy }: { pager: Pager; nextCursor: string | null | undefined; busy?: boolean }) {
+/**
+ * Previous and next. `busy`: the list is being read. Feedback states (F-024): the button the person
+ * pressed shows that its page is on the way (busy: the activity tint, a spinner and "Loading", focus
+ * kept), where before both buttons only dimmed, and dimmed on every background refresh too. A refresh
+ * nobody asked for leaves them as they are. At either end of the list its button is simply disabled.
+ */
+export function PagerControls({ pager, nextCursor, busy = false }: { pager: Pager; nextCursor: string | null | undefined; busy?: boolean }) {
   const t = useT();
-  if (!pager.hasPrevious && !nextCursor) return null;
+  const [press, setPress] = useState<{ to: "previous" | "next"; from: string | undefined } | null>(null);
+  // The press is over once its page is on screen: the cursor moved and nothing is being read (a page
+  // already in the cache needs no read at all).
+  if (press && !busy && pager.cursor !== press.from) setPress(null);
+  const pressed = press?.to ?? null;
+  if (!pager.hasPrevious && !nextCursor && pressed === null) return null;
+  const loading = t("ds.busy.loading");
   return (
     <nav aria-label={t("ds.paging.label")} className="flex items-center justify-end gap-2">
-      <Button variant="secondary" size="sm" disabled={!pager.hasPrevious || busy} onClick={pager.previous}>
+      <Button
+        variant="secondary"
+        size="sm"
+        disabled={!pager.hasPrevious && pressed !== "previous"}
+        busy={pressed === "previous"}
+        busyLabel={loading}
+        onClick={() => {
+          setPress({ to: "previous", from: pager.cursor });
+          pager.previous();
+        }}
+      >
         <ChevronLeft aria-hidden />
         {t("ds.paging.previous")}
       </Button>
-      <Button variant="secondary" size="sm" disabled={!nextCursor || busy} onClick={() => nextCursor && pager.next(nextCursor)}>
+      <Button
+        variant="secondary"
+        size="sm"
+        disabled={!nextCursor && pressed !== "next"}
+        busy={pressed === "next"}
+        busyLabel={loading}
+        onClick={() => {
+          if (!nextCursor) return;
+          setPress({ to: "next", from: pager.cursor });
+          pager.next(nextCursor);
+        }}
+      >
         {t("ds.paging.next")}
         <ChevronRight aria-hidden />
       </Button>

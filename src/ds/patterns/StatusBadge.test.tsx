@@ -11,9 +11,6 @@ import { ARRIVAL_MS, StatusBadge } from "./StatusBadge";
 import { SEEN_AFTER_MS } from "./useSeen";
 
 const i18n = createI18n("en");
-// The feedback-state words come with ds-notices' catalogue change; until then the test brings them
-// (without overwriting the catalogue's own once it has them).
-i18n.addResourceBundle("en", "translation", { status: { starting: "Starting", queued: "Queued", timed_out: "Timed out" } }, true, false);
 
 const wrap = (node: ReactNode) => <I18nextProvider i18n={i18n}>{node}</I18nextProvider>;
 const badge = () => screen.getByText((_, el) => el?.hasAttribute("data-state") ?? false);

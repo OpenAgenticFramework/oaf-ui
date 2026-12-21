@@ -19,10 +19,12 @@ import { useQuery } from "@tanstack/react-query";
 import { CircleAlert, CircleCheck, Users } from "lucide-react";
 import { useApi } from "../../api/react";
 import { Badge } from "../../ds/patterns/Badge";
+import { Loading } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/connectionUsers.json";
 import { Link } from "../../shell/router";
+import { ReadFailed } from "./parts";
 import { connectionPage, PAGE, readAll, TARGET_CONNECTIONS_KEY, type TargetKind } from "./data";
 
 addCatalogue(words);
@@ -42,7 +44,8 @@ export function TargetConnections({ kind, id, named = [] }: { kind: TargetKind; 
         {t("target_connections.title")}
       </h3>
       <p className="text-sm text-fg-muted">{t("target_connections.body", { kind: word })}</p>
-      {list.isError && <p className="text-sm text-danger">{t("target_connections.loading_failed", { kind: word })}</p>}
+      {list.isPending && <Loading />}
+      {list.isError && <ReadFailed text={t("target_connections.loading_failed", { kind: word })} onRetry={() => void list.refetch()} />}
       {list.data && list.data.length === 0 && <p className="text-sm text-fg-muted">{t("target_connections.empty", { kind: word })}</p>}
       {list.data && list.data.length > 0 && (
         <ul className="grid gap-1">

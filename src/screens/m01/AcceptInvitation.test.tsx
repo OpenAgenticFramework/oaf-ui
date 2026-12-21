@@ -101,3 +101,18 @@ test("joining a workspace that requires two-factor says where to set it up", asy
 
   expect(await screen.findByRole("link", { name: "Set it up, then switch again" })).toHaveAttribute("href", "/account/two-factor");
 });
+
+test("joining is busy while it is sent, then said in the success look", async () => {
+  const fake = withInvite("pending");
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  fake.on("POST", "/v1/invitations/acceptance", async (req) => {
+    await held;
+    return fake.answerUnheld(req);
+  });
+  await join(fake);
+  expect(await screen.findByRole("button", { name: /Working/ })).toHaveAttribute("aria-busy", "true");
+  release();
+  const joined = await screen.findByTestId("invitation-joined");
+  expect(joined.querySelector("[data-draw-icon]")).toHaveClass("text-success");
+});

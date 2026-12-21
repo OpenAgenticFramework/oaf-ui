@@ -11,6 +11,7 @@
  * - Keys typed in the box stay in the box: the select would otherwise read them as type-ahead
  *   and jump to another model.
  */
+import { SearchX } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Input } from "../../ds/components/input";
 import { SelectContent, SelectGroup, SelectItem, SelectLabel } from "../../ds/components/select";
@@ -62,7 +63,13 @@ export function ModelListContent(props: {
           ))}
         </SelectGroup>
       ))}
-      {shown.length === 0 && <p className="px-2 py-2 text-sm text-fg-muted">{t("ds.model_list.no_match")}</p>}
+      {/* No match inside a list: the crossed-out search in the empty tone and the words, said politely. */}
+      {shown.length === 0 && (
+        <p role="status" className="flex items-center gap-inline-xs px-2 py-2 text-sm text-fg-muted">
+          <SearchX aria-hidden className="size-icon-sm shrink-0 text-empty" />
+          {t("ds.model_list.no_match")}
+        </p>
+      )}
     </SelectContent>
   );
 }

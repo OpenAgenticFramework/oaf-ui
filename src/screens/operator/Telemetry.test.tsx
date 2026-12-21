@@ -57,7 +57,12 @@ test("an endpoint carrying a credential is stopped before it is sent", async () 
   await user.type(await screen.findByLabelText("Endpoint"), "https://user:hunter2@collector:4318");
   expect(screen.getByText(/This address carries a username, password, query or fragment/)).toBeVisible();
   expect(screen.getByLabelText("Endpoint")).toHaveAttribute("aria-invalid", "true");
-  expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  // Not usable, and says why (feedback states, approved 7a): focusable, aria-disabled, with its reason.
+  const save = screen.getByRole("button", { name: "Save" });
+  expect(save).toHaveAttribute("aria-disabled", "true");
+  expect(save).toHaveAccessibleDescription("Fix the fields with a problem first.");
+  await user.click(save);
+  expect(fake.requestsTo("/v1/operator/telemetry", "PUT")).toEqual([]);
   // Submitting with Enter is stopped the same way: nothing reaches the service.
   await user.type(screen.getByLabelText("Endpoint"), "{Enter}");
   expect(fake.requestsTo("/v1/operator/telemetry", "PUT")).toEqual([]);

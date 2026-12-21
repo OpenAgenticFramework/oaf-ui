@@ -25,6 +25,7 @@ import type { components } from "../../api/schema";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
 import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
+import { Loading } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/releaseVersions.json";
@@ -146,7 +147,7 @@ export default function Versions() {
         {query.data?.release && <p className="text-sm text-fg-muted">{t("operator.versions.release", { release: query.data.release })}</p>}
       </div>
       {query.isPending ? (
-        <p className="text-sm text-fg-muted">{t("shell.loading")}</p>
+        <Loading />
       ) : query.isError ? (
         <ApiErrorBanner error={asErrorBody(query.error)} onRetry={() => void query.refetch()} />
       ) : (query.data.pieces ?? []).length === 0 ? (

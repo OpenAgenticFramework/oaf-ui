@@ -28,6 +28,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { Page, PageHeader } from "../../ds/patterns/Page";
+import { Loading } from "../../ds/patterns/Loading";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 
@@ -87,11 +89,13 @@ export default function NotificationChannels() {
             <span className="break-all text-fg">{me.email}</span>
             <span className="text-fg-muted">{t("notifications.email_always")}</span>
           </li>
-          {query.isPending && <li className="text-sm text-fg-muted">{t("shell.loading")}</li>}
+          {query.isPending && <li>
+            <Loading />
+          </li>}
           {rows?.map((channel) => <ChannelRow key={channel.id} channel={channel} />)}
         </ul>
         {query.hasNextPage && (
-          <Button variant="secondary" className="w-fit" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
+          <Button variant="secondary" className="w-fit" busy={query.isFetchingNextPage} busyLabel={t("ds.busy.loading")} onClick={() => void query.fetchNextPage()}>
             {t("notifications.load_more")}
           </Button>
         )}
@@ -155,7 +159,7 @@ function ChannelRow({ channel }: { channel: NotificationChannel }) {
             {t(verified ? "notifications.verified" : "notifications.waiting")}
           </Badge>
         </span>
-        <Button variant="secondary" size="sm" className="ml-auto" disabled={busy} onClick={() => void remove()} aria-label={t("notifications.remove_named", { kind: kindName, address: channel.address })}>
+        <Button variant="secondary" size="sm" className="ml-auto" busy={busy} busyLabel={t("ds.busy.deleting")} onClick={() => void remove()} aria-label={t("notifications.remove_named", { kind: kindName, address: channel.address })}>
           {t("notifications.remove")}
         </Button>
       </div>
@@ -173,7 +177,7 @@ function ChannelRow({ channel }: { channel: NotificationChannel }) {
               />
             )}
           </Field>
-          <Button type="submit" disabled={busy || code.length === 0}>
+          <Button type="submit" busy={busy} busyLabel={t("ds.busy.checking")} disabled={code.length === 0}>
             {t("notifications.confirm")}
           </Button>
         </Form>
@@ -249,11 +253,12 @@ function AddChannel() {
         </Field>
         {error && <ApiErrorMessage error={error} />}
         {sent && (
-          <p role="status" className="text-sm text-fg">
+          <p role="status" className="inline-flex items-center gap-inline-xs text-sm text-success">
+            <DrawIcon icon={CircleCheck} className="size-icon-sm shrink-0" />
             {sent}
           </p>
         )}
-        <Button type="submit" className="w-fit" disabled={busy || address.trim() === ""}>
+        <Button type="submit" className="w-fit" busy={busy} busyLabel={t("ds.busy.sending")} disabled={address.trim() === ""}>
           {t("notifications.add")}
         </Button>
       </Form>

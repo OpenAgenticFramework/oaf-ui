@@ -25,6 +25,7 @@ import { useApi } from "../../api/react";
 import { type FieldControlProps } from "../../ds/components/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { LoadingLabel } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { connectionsQuery } from "../m05/data";
@@ -51,9 +52,9 @@ export function ConnectionChoice({
   if (connections.isError) return <ApiErrorMessage error={asErrorBody(connections.error)} />;
   if (!connections.data)
     return (
-      <p id={control.id} className="text-sm text-fg-muted">
-        {t("shell.loading")}
-      </p>
+      <div id={control.id} aria-busy="true">
+        <LoadingLabel />
+      </div>
     );
   const fitting = kinds.length === 0 ? connections.data : connections.data.filter((c) => kinds.includes(c.kind));
   if (fitting.length === 0)

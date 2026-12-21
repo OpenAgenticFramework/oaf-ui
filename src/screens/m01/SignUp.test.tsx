@@ -55,8 +55,11 @@ test("a second password that differs stops the sign-up and says why", async () =
   await user.type(screen.getByLabelText("Password"), GOOD_PASSWORD);
   await user.type(screen.getByLabelText("Confirm password"), "a long enough passwort{Enter}");
 
+  // Said on submit (validation B), as an alert, with focus on the field; the button stays usable.
+  expect(await screen.findByRole("alert")).toHaveTextContent("The passwords do not match.");
   expect(screen.getByLabelText("Confirm password")).toHaveAccessibleDescription("The passwords do not match.");
-  expect(screen.getByRole("button", { name: "Create account" })).toBeDisabled();
+  await waitFor(() => expect(screen.getByLabelText("Confirm password")).toHaveFocus());
+  expect(screen.getByRole("button", { name: "Create account" })).not.toBeDisabled();
   expect(fake.signUps).toHaveLength(0);
 
   await user.clear(screen.getByLabelText("Confirm password"));
@@ -229,4 +232,33 @@ test("signing up, verifying and then signing in with the new password", async ()
   // And the session belongs to the account that just signed in, not to the seeded one.
   expect(fake.me.email).toBe("flow@example.test");
   expect(fake.me.name).toBe("Ana Pérez");
+});
+
+test("a mismatch is not said while the second password is still being typed", async () => {
+  renderScreen(new FakeApi({ signedIn: false }), () => <SignUp />);
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText("Password"), GOOD_PASSWORD);
+  await user.type(screen.getByLabelText("Confirm password"), "a long");
+  expect(screen.queryByText("The passwords do not match.")).toBeNull();
+});
+
+test("Create account is busy while the sign-up is sent", async () => {
+  const fake = new FakeApi({ signedIn: false });
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  fake.on("POST", "/v1/auth/sign-up", async (req) => {
+    await held;
+    return fake.answerUnheld(req);
+  });
+  renderScreen(fake, () => <SignUp />);
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText("Your name"), "Ana Pérez");
+  await user.type(screen.getByLabelText("Email"), "new@example.test");
+  await user.type(screen.getByLabelText("Password"), GOOD_PASSWORD);
+  await user.type(screen.getByLabelText("Confirm password"), GOOD_PASSWORD);
+  await user.click(screen.getByRole("button", { name: "Create account" }));
+  expect(await screen.findByRole("button", { name: /Creating/ })).toHaveAttribute("aria-busy", "true");
+  release();
+  const next = await screen.findByTestId("sign-up-next");
+  expect(next).toHaveAttribute("data-tone", "info");
 });

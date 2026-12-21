@@ -67,7 +67,7 @@ export default function SecondFactor({ onSignedIn, onStartAgain }: { onSignedIn:
             />
           )}
         </Field>
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" busy={busy} busyLabel={t("ds.busy.checking")}>
           {t("auth.second_factor.submit")}
         </Button>
       </Form>

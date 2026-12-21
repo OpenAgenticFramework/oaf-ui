@@ -21,7 +21,7 @@
  * WhatsApp is not built (design 6.13).
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleCheck, CircleDashed } from "lucide-react";
+import { CircleCheck, CircleDashed, CloudOff } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -31,8 +31,11 @@ import { Button } from "../../ds/components/button";
 import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Banner } from "../../ds/patterns/Banner";
 import { Badge } from "../../ds/patterns/Badge";
 import { Page, PageHeader } from "../../ds/patterns/Page";
+import { Loading } from "../../ds/patterns/Loading";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { useT } from "../../i18n";
 
 type MattermostAdapter = components["schemas"]["MattermostAdapter"];
@@ -71,7 +74,7 @@ export default function ChatAdapterSettings() {
     <>
       <p className="text-sm text-fg-muted">{t("chat_adapters.intro")}</p>
       {query.isPending ? (
-        <p className="text-sm text-fg-muted">{t("shell.loading")}</p>
+        <Loading />
       ) : query.isError ? (
         <ApiErrorBanner error={asErrorBody(query.error)} onRetry={() => void query.refetch()} />
       ) : (
@@ -165,11 +168,12 @@ function MattermostForm({ stored }: { stored: MattermostAdapter }) {
         </Field>
         {error && <ApiErrorMessage error={error} />}
         {saved && (
-          <p role="status" className="text-sm text-fg">
+          <p role="status" className="inline-flex items-center gap-inline-xs text-sm text-success">
+            <DrawIcon icon={CircleCheck} className="size-icon-sm shrink-0" />
             {t("chat_adapters.saved")}
           </p>
         )}
-        <Button type="submit" className="w-fit" disabled={busy || !ready}>
+        <Button type="submit" className="w-fit" busy={busy} busyLabel={t("ds.busy.saving")} disabled={!ready}>
           {t("chat_adapters.save")}
         </Button>
       </Form>
@@ -183,7 +187,8 @@ export function TelegramUnavailable() {
   return (
     <Page width="form">
       <PageHeader title={t("chat_adapters.telegram.page_title")} />
-      <p className="text-sm text-fg">{t("chat_adapters.telegram.unavailable")}</p>
+      {/* Not available (feedback states, F-091): the blocked look, like every other "can't" in the app. */}
+      <Banner tone="blocked" icon={CloudOff} data-testid="telegram-unavailable" title={t("chat_adapters.telegram.unavailable")} />
     </Page>
   );
 }

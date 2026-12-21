@@ -19,6 +19,7 @@
  * A change is read by each service at its next start, and the screen says that too, so a saved
  * setting with nothing exported yet is not mistaken for a broken one.
  */
+import { CircleCheck } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
@@ -29,6 +30,8 @@ import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { Loading } from "../../ds/patterns/Loading";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { OperatorFrame } from "./OperatorFrame";
 import { useT } from "../../i18n";
 
@@ -56,7 +59,6 @@ export function carriesCredential(endpoint: string): boolean {
 }
 
 export default function Telemetry() {
-  const t = useT();
   const client = useApi();
   const query = useQuery({
     queryKey: TELEMETRY_KEY,
@@ -69,7 +71,7 @@ export default function Telemetry() {
   return (
     <OperatorFrame current="telemetry">
       {query.isPending ? (
-        <p className="text-sm text-fg-muted">{t("shell.loading")}</p>
+        <Loading />
       ) : query.isError ? (
         <ApiErrorBanner error={asErrorBody(query.error)} onRetry={() => void query.refetch()} />
       ) : (
@@ -182,10 +184,15 @@ function TelemetryForm({ stored }: { stored: TelemetrySettings }) {
           </Select>
         </div>
         {error && <ApiErrorMessage error={error} />}
-        <p role="status" className="text-sm text-fg-muted empty:hidden">
-          {saved ? t("operator.telemetry.saved") : ""}
+        <p role="status" className="inline-flex items-center gap-inline-xs text-sm text-success empty:hidden">
+          {saved && (
+            <>
+              <DrawIcon icon={CircleCheck} className="size-icon-sm shrink-0" />
+              {t("operator.telemetry.saved")}
+            </>
+          )}
         </p>
-        <Button type="submit" className="w-fit" disabled={busy || credential}>
+        <Button type="submit" className="w-fit" busy={busy} busyLabel={t("ds.busy.saving")} disabledReason={credential ? t("ds.disabled.fix_errors") : undefined}>
           {t("operator.telemetry.save")}
         </Button>
       </Form>

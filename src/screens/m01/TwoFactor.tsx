@@ -27,8 +27,11 @@ import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { Button } from "../../ds/components/button";
 import { Field, Form } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
+import { CircleCheck, Lock } from "lucide-react";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
+import { Loading } from "../../ds/patterns/Loading";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
@@ -61,7 +64,8 @@ export default function TwoFactor() {
       <PageHeader title={t("two_factor.title")} />
       <Badge tone={me.two_factor_enrolled ? "ok" : "neutral"}>{me.two_factor_enrolled ? t("two_factor.on") : t("two_factor.off")}</Badge>
       {outcome !== null && (
-        <p role="status" className="text-sm text-fg">
+        <p role="status" data-testid="two-factor-outcome" className="inline-flex items-start gap-inline-xs text-sm text-fg">
+          <DrawIcon icon={CircleCheck} className="mt-0.5 size-icon-sm shrink-0 text-success" />
           {t(outcome === "added" ? "two_factor.added" : "two_factor.removed")}
         </p>
       )}
@@ -101,6 +105,8 @@ function Add({ onAdded }: { onAdded(): void }) {
   const queryClient = useQueryClient();
   const [starting, setStarting] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** Which action `busy` belongs to, so its own button says so and the others wait. */
+  const [acting, setActing] = useState<"start_over" | "finish" | "set_up" | null>(null);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const status = useQuery({
     queryKey: STATUS_KEY,
@@ -125,6 +131,7 @@ function Add({ onAdded }: { onAdded(): void }) {
   };
   const startOver = async () => {
     setBusy(true);
+    setActing("start_over");
     setError(null);
     try {
       const { response, error: refused } = await client.DELETE("/v1/me/two-factor/enrollment");
@@ -147,6 +154,7 @@ function Add({ onAdded }: { onAdded(): void }) {
   const finish = async () => {
     if (keptId === null) return;
     setBusy(true);
+    setActing("finish");
     setError(null);
     try {
       const { response, error: refused } = await client.POST("/v1/me/two-factor/confirmation", {
@@ -176,6 +184,7 @@ function Add({ onAdded }: { onAdded(): void }) {
       // (cancelled or spent elsewhere) is the secret this browser holds dead, so let go of it and
       // the start is new instead of handing back one that would be refused.
       setBusy(true);
+      setActing("set_up");
       const fresh = await status.refetch();
       setBusy(false);
       if (fresh.isSuccess && !fresh.data.pending) session.enrolmentDropped(me.user_id);
@@ -191,9 +200,7 @@ function Add({ onAdded }: { onAdded(): void }) {
       {starting ? (
         <TwoFactorStep onEnrolled={enrolled} focusOnStart note={<p className="text-sm text-fg-muted">{t("two_factor.required.other_sessions")}</p>} />
       ) : status.isPending ? (
-        <p role="status" className="text-sm text-fg-muted">
-          {t("shell.loading")}
-        </p>
+        <Loading />
       ) : pending ? (
         <>
           <p className="text-sm text-fg">{t("two_factor.pending")}</p>
@@ -210,7 +217,13 @@ function Add({ onAdded }: { onAdded(): void }) {
               <Field label={t("two_factor.remove_code")}>
                 {(p) => <Input {...p} value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" />}
               </Field>
-              <Button type="submit" className="w-fit" disabled={busy || !code.trim()}>
+              <Button
+                type="submit"
+                className="w-fit"
+                busy={busy && acting === "finish"}
+                busyLabel={t("ds.busy.checking")}
+                disabled={(busy && acting !== "finish") || !code.trim()}
+              >
                 {t("two_factor.finish")}
               </Button>
             </Form>
@@ -221,13 +234,18 @@ function Add({ onAdded }: { onAdded(): void }) {
                 {t("two_factor.continue")}
               </Button>
             )}
-            <Button type="button" variant={held || keptId !== null ? "secondary" : undefined} className="w-fit" disabled={busy} onClick={() => void startOver()}>
+            <Button type="button" variant={held || keptId !== null ? "secondary" : undefined} className="w-fit"
+              busy={busy && acting === "start_over"}
+              busyLabel={t("ds.busy.starting")}
+              disabled={busy && acting !== "start_over"}
+              onClick={() => void startOver()}
+            >
               {t("two_factor.start_over")}
             </Button>
           </div>
         </>
       ) : (
-        <Button type="button" className="w-fit" disabled={busy} onClick={() => void setUp()}>
+        <Button type="button" className="w-fit" busy={busy && acting === "set_up"} busyLabel={t("ds.busy.starting")} onClick={() => void setUp()}>
           {t("two_factor.set_up")}
         </Button>
       )}
@@ -275,7 +293,9 @@ function Remove({ me, onRemoved }: { me: Me; onRemoved(): void }) {
         {t("two_factor.remove_title")}
       </h2>
       {kept !== null ? (
-        <p role={error ? "alert" : undefined} className="text-sm text-fg">
+        // Removal is not allowed here: the lock in the blocked tone beside the reason (F-089).
+        <p role={error ? "alert" : undefined} data-testid="two-factor-kept" className="inline-flex items-start gap-inline-xs text-sm text-fg">
+          <Lock aria-hidden className="mt-0.5 size-icon-sm shrink-0 text-blocked" />
           {t(kept === "operator" ? "two_factor.kept_operator" : "two_factor.kept_workspace")}
         </p>
       ) : (
@@ -300,7 +320,7 @@ function Remove({ me, onRemoved }: { me: Me; onRemoved(): void }) {
                 />
               )}
             </Field>
-            <Button type="submit" variant="danger" className="w-fit" disabled={busy || code.trim() === ""}>
+            <Button type="submit" variant="danger" className="w-fit" busy={busy} busyLabel={t("ds.busy.deleting")} disabled={!busy && code.trim() === ""}>
               {t("two_factor.remove_submit")}
             </Button>
           </Form>

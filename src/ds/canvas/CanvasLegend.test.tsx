@@ -111,8 +111,6 @@ describe("on the canvas", () => {
 
   test("in_a_run_the_new_state_looks_are_shown_still", async () => {
     const i18n = createI18n("en");
-    // The look words come with ds-notices' catalogue change; until then the test brings them.
-    i18n.addResourceBundle("en", "translation", { status: { starting: "Starting", queued: "Queued", timed_out: "Timed out" } }, true, false);
     render(
       <I18nextProvider i18n={i18n}>
         <CanvasLegend roles={["agent"]} states={["running", "waiting_for_person"]} stateLabels={{ waiting_for_person: "Needs you" }} looks={["timed_out", "queued"]} />

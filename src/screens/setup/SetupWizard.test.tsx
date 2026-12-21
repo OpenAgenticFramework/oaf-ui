@@ -47,6 +47,19 @@ test("the wizard shows the first unfinished step, and reads it from the server",
   expect(fake.requestsTo("/v1/setup", "GET")).not.toHaveLength(0);
 });
 
+test("where setup is: a progress bar, the step under way in the activity tone, marked current", async () => {
+  const fake = new FakeApi();
+  fake.openFirstRun({ through: 3 });
+  await renderSignedIn(fake, () => <SetupWizard />);
+  await screen.findByTestId("setup-step");
+
+  const bar = screen.getByRole("progressbar", { name: "Setup steps" });
+  expect(bar).toHaveAttribute("aria-valuetext", expect.stringMatching(/^Step 4 of 7 · \d+ %$/));
+  const current = screen.getByRole("listitem", { current: "step" });
+  expect(current).toHaveTextContent("Your AI");
+  expect(current.querySelector("[data-icon]")).toHaveClass("fb-spin", "text-activity");
+});
+
 test("a wizard opened without the setup link says so instead of showing a form", async () => {
   const fake = new FakeApi({ signedIn: false });
   fake.openFirstRun({ through: 1 });
@@ -333,15 +346,14 @@ test("the first account is not created while the two passwords differ", async ()
   await user.type(screen.getByLabelText("Your email"), "ada@example.test");
   await user.type(screen.getByLabelText("Password"), PASSWORD);
   await user.type(screen.getByLabelText("Confirm password"), `${PASSWORD}x`);
-  expect(screen.getByText("The passwords do not match.")).toBeVisible();
+  // Not while typing (validation B): Enter submits, the check stops it and says why, as an alert.
+  expect(screen.queryByText("The passwords do not match.")).toBeNull();
   const submit = screen.getByRole("button", { name: "Create account and continue" });
-  expect(submit).toBeDisabled();
-  // Enter in the field submits the form too, and must not get past the check either.
   await user.type(screen.getByLabelText("Confirm password"), "{Enter}");
+  expect(await screen.findByRole("alert")).toHaveTextContent("The passwords do not match.");
   expect(fake.requestsTo("/v1/setup/admin", "POST")).toHaveLength(0);
 
   await user.type(screen.getByLabelText("Confirm password"), "{Backspace}");
-  expect(screen.queryByText("The passwords do not match.")).toBeNull();
   await user.click(submit);
   await waitFor(() => expect(session.token).not.toBeNull());
   expect(fake.requestsTo("/v1/setup/admin", "POST")).toHaveLength(1);
@@ -356,6 +368,7 @@ test("the master key is created, the warning is said first, and downloading is n
   expect(await screen.findByTestId("setup-step")).toHaveTextContent("Master key and backup");
   // The part nobody expects is on the screen before the button that acts on it.
   expect(screen.getByRole("note")).toHaveTextContent("every stored secret is gone for good");
+  expect(screen.getByRole("note")).toHaveAttribute("data-tone", "warning");
   await waitFor(() => expect(fake.masterKeys).toHaveLength(1));
   expect(fake.setupSteps[3]).toBe("pending");
 
@@ -487,6 +500,9 @@ test("test_provider_step_done_only_after_live_test_ok", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent("The provider did not accept this key.");
   expect(fake.setupSteps[4]).toBe("pending");
   expect(fake.requestsTo("/v1/setup/steps/4", "POST")).toHaveLength(0);
+  // What to do next is a warning, not a second failure (feedback states).
+  expect(screen.getByTestId("provider-refused")).toHaveAttribute("data-tone", "warning");
+  expect(screen.getByTestId("provider-refused")).toHaveTextContent("Anthropic prod was saved, and its test did not pass.");
 });
 
 test("a provider the server cannot reach is pointed at the egress allowlist", async () => {
@@ -537,6 +553,9 @@ test("when recording step 3 is refused, one button records it and nothing says i
   const user = userEvent.setup();
 
   const proceed = await screen.findByRole("button", { name: "Continue" });
+  // The backup itself was opened: that is said in the success look, the step is not.
+  expect(screen.getByTestId("backup-confirmed")).toHaveTextContent("The server opened the backup with its passphrase.");
+  expect(screen.getByTestId("backup-confirmed").querySelector("[data-draw-icon]")).not.toBeNull();
   expect(fake.setupSteps[3]).toBe("pending");
   expect(screen.queryByText(/This step is done\./)).toBeNull();
   expect(screen.getByTestId("setup-step")).toHaveTextContent("Master key and backup");

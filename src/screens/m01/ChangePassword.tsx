@@ -13,9 +13,12 @@ import { useState } from "react";
 import { useApi, useMe } from "../../api/react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { Button } from "../../ds/components/button";
-import { Field, Form } from "../../ds/components/form";
+import { CircleCheck } from "lucide-react";
+import { Field, Form, useFormErrors } from "../../ds/components/form";
 import { Input } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { DrawIcon } from "../../ds/patterns/DrawIcon";
+import { ErrorSummary } from "../../ds/patterns/ErrorSummary";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
@@ -36,7 +39,9 @@ export default function ChangePassword() {
   const [error, setError] = useState<ApiErrorBody | null>(null);
   const [done, setDone] = useState(false);
   const needsCode = me.two_factor_enrolled;
-  const ready = current !== "" && next !== "" && next === again && (!needsCode || code.trim() !== "");
+  /** Every field has something in it; whether the two new ones match is said on submit (validation B). */
+  const complete = current !== "" && next !== "" && again !== "" && (!needsCode || code.trim() !== "");
+  const form = useFormErrors<"again">(() => ({ again: again !== next ? t("auth.sign_up.password_mismatch") : undefined }));
 
   const submit = async () => {
     setBusy(true);
@@ -63,7 +68,9 @@ export default function ChangePassword() {
     return (
       <Page width="form">
         <PageHeader title={t("password.change.title")} />
-        <p role="status" className="text-sm text-fg">
+        {/* Done in the success look: the check draws once. */}
+        <p role="status" data-testid="password-changed" className="inline-flex items-start gap-inline-xs text-sm text-fg">
+          <DrawIcon icon={CircleCheck} className="mt-0.5 size-icon-sm shrink-0 text-success" />
           {t("password.change.done")}
         </p>
         <Link href="/account" className="w-fit text-sm text-accent underline underline-offset-4">
@@ -77,10 +84,12 @@ export default function ChangePassword() {
     <Page width="form">
       <PageHeader title={t("password.change.title")} />
       {error && <ApiErrorMessage error={error} />}
+      <ErrorSummary {...form.summary} />
       <Form
         onSubmit={(e) => {
           e.preventDefault();
-          if (!busy && ready) void submit();
+          if (busy || !complete || !form.submit()) return;
+          void submit();
         }}
       >
         <Field label={t("password.change.current")}>
@@ -89,8 +98,10 @@ export default function ChangePassword() {
         <Field label={t("password.change.new")} description={t("auth.sign_up.password_hint")}>
           {(p) => <Input {...p} type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />}
         </Field>
-        <Field label={t("auth.sign_up.password_confirm")} error={again && again !== next ? t("auth.sign_up.password_mismatch") : undefined}>
-          {(p) => <Input {...p} type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />}
+        <Field label={t("auth.sign_up.password_confirm")} id={form.fieldId("again")} error={form.errors.again} announceError={form.announceFields}>
+          {(p) => (
+            <Input {...p} type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} onBlur={() => form.blur("again")} />
+          )}
         </Field>
         {needsCode && (
           <Field label={t("password.change.code")} description={t("password.change.code_hint")}>
@@ -106,7 +117,7 @@ export default function ChangePassword() {
             )}
           </Field>
         )}
-        <Button type="submit" className="w-fit" disabled={busy || !ready}>
+        <Button type="submit" className="w-fit" busy={busy} busyLabel={t("ds.busy.saving")} disabled={!busy && !complete}>
           {t("password.change.submit")}
         </Button>
       </Form>

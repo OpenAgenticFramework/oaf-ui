@@ -14,7 +14,7 @@
  * and `agent.edit`; the service decides either way.
  */
 import { useQuery } from "@tanstack/react-query";
-import { Bot, Workflow } from "lucide-react";
+import { Bot, Lock, Workflow } from "lucide-react";
 import { Suspense, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
@@ -24,6 +24,7 @@ import { Segmented } from "../../ds/components/segmented";
 import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
 import { CardGrid, CardGridEmpty } from "../../ds/patterns/CardGrid";
 import { EmptyState } from "../../ds/patterns/EmptyState";
+import { Loading, RouteFallback } from "../../ds/patterns/Loading";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { lazyRoute } from "../../lazyRoute";
@@ -59,9 +60,18 @@ function TemplateList() {
         <p className="flex flex-wrap gap-x-2 text-sm text-fg-muted">
           <span>{t("starters.meta_what")}</span>
           <span aria-hidden>·</span>
-          <span>{t(mayUse ? "starters.meta_draft" : "starters.read_only")}</span>
+          {mayUse ? (
+            <span>{t("starters.meta_draft")}</span>
+          ) : (
+            // Read only (F-089): the blocked tone's lock beside the reason, not grey prose alone.
+            <span className="inline-flex items-center gap-inline-xs text-fg">
+              <Lock aria-hidden className="size-icon-sm shrink-0 text-blocked" />
+              {t("starters.read_only")}
+            </span>
+          )}
         </p>
       </div>
+      {starters.isPending && <Loading />}
       {starters.isError && <ApiErrorBanner error={asErrorBody(starters.error)} onRetry={() => void starters.refetch()} />}
       {starters.data?.length === 0 && (
         <CardGridEmpty>
@@ -100,7 +110,7 @@ function TemplateList() {
         </section>
       )}
       {choosing && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<RouteFallback />}>
           <NewAgentDialog initialWay="template" initialTemplate={choosing.slug} initialName={local(choosing.title, i18n.language)} onClose={() => setChoosing(null)} />
         </Suspense>
       )}
