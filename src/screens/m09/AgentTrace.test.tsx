@@ -331,6 +331,42 @@ test("a step that arrives while the page is open enters once and is said politel
   expect(announce).toHaveTextContent(/web\.fetch/);
 });
 
+test("the newest step is announced once: the same tool called again is not news", async () => {
+  const fake = new FakeApi();
+  const agent = seed(fake);
+  const runId = fake.plantTraceRun({
+    agentId: agent.id,
+    steps: [
+      { type: "run.llm_call.completed", payload: { provider: "prv_1", requested_model: "model-1", latency_ms: 300 } },
+      { type: "run.tool_call.started", payload: { tool_call_id: "tc_1", tool_id: "web.fetch" } },
+      { type: "run.tool_call.completed", payload: { tool_call_id: "tc_1", tool_id: "web.fetch", status: "ok" } },
+      { type: "run.tool_call.started", payload: { tool_call_id: "tc_2", tool_id: "web.fetch" } },
+      { type: "run.tool_call.completed", payload: { tool_call_id: "tc_2", tool_id: "web.fetch", status: "ok" } },
+    ],
+  });
+  const all = fake.runs.get(runId)!.events;
+  const ending = (type: string) => type === "run.run.succeeded" || type === "run.run.completed";
+  const second = (e: (typeof all)[number]) => (e.payload as { tool_call_id?: string }).tool_call_id === "tc_2";
+  const before = all.filter((e) => !e.type.startsWith("run.tool_call.") && !ending(e.type));
+  const once = all.filter((e) => !second(e) && !ending(e.type));
+  const run = { id: runId, status: "running", limit_hit: null, started_at: all[0].time } as unknown as Run;
+  let show: (next: typeof all) => void = () => {};
+  function Holder() {
+    const [events, setEvents] = useState(before);
+    show = setEvents;
+    return <AgentTrace run={run} events={events} pollMs={POLL} />;
+  }
+  await renderSignedIn(fake, () => <Holder />);
+  const announce = screen.getByTestId("trace-announce");
+  act(() => show(once));
+  await waitFor(() => expect(announce).toHaveTextContent(/web\.fetch/));
+  const heard = announce.textContent;
+  // The same tool again joins the same row ("2 times"); the live line keeps its words, so nothing is said again.
+  act(() => show(all.filter((e) => !ending(e.type))));
+  await waitFor(() => expect(screen.getAllByTestId("run-step").at(-1)).toHaveTextContent(/times/));
+  expect(announce.textContent).toBe(heard);
+});
+
 test("a timed-out run says its limit in one live region, not two", async () => {
   const fake = new FakeApi();
   const agent = seed(fake);

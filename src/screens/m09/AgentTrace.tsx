@@ -28,7 +28,7 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Hand, Info, ShieldAlert, TimerOff } from "lucide-react";
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useApi } from "../../api/react";
 import type { Run, RunEvent } from "../../api/runs";
@@ -84,7 +84,7 @@ export function AgentTrace({
   const toolName = (toolId: string) => tools.data?.find((tool) => tool.tool_id === toolId)?.name;
   const fresh = useFreshIds(milestones.map((m) => m.id));
   const latest = milestones.at(-1);
-  const newest = latest && fresh.has(latest.id) ? latest : undefined;
+  const newest = useHeardOnce(latest && fresh.has(latest.id) ? latest : undefined);
   // A timed-out run's page says the limit in its warning at the top (`RunTimedOut`, a status): here it is
   // a line to read, not said a second time. Any other run that a limit ended hears it from this line.
   const limitSpoken = run.status === "timed_out";
@@ -136,6 +136,19 @@ export function AgentTrace({
       </p>
     </section>
   );
+}
+
+/**
+ * The step as it was when it arrived: the live line says a new step once. Its later changes (the same tool
+ * called again, "2 times") are in the list for anyone who reads it, not news to say again.
+ */
+function useHeardOnce(step: Milestone | undefined): Milestone | undefined {
+  const [heard, setHeard] = useState<Milestone | undefined>(undefined);
+  if (step && step.id !== heard?.id) {
+    setHeard({ ...step });
+    return step;
+  }
+  return step && heard;
 }
 
 function MilestoneLabel({ step, toolName, conversationIdle }: { step: Milestone; toolName: (toolId: string) => string | undefined; conversationIdle: boolean }) {
