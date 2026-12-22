@@ -38,7 +38,7 @@ export default function TrustPolicy() {
   return (
     <OperatorFrame current="trust">
       <p className="text-sm text-fg-muted">{t("operator.trust.body")}</p>
-      <ReadErrorBoundary>
+      <ReadErrorBoundary inPage>
         <Suspense fallback={<RouteFallback />}>
           <Roots />
         </Suspense>
