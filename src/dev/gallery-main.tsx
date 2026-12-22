@@ -398,6 +398,9 @@ if (params.has("agent_tests")) {
     tested.tools = ["files.list", "files.read", "files.write", "git.open_pull_request"].map((tool_id) => ({ tool_id, schema_version: 1, approval_off: false, safe_after_untrusted: false }));
 }
 if (params.has("run_step_ms")) fake.streamStepMs = Number(params.get("run_step_ms")) || fake.streamStepMs;
+// `?run_streams` serves every run's event stream (`streamRunEvents`), as an install does; without it
+// the stream is refused and the screens read the run on the poll they fall back to.
+if (params.has("run_streams")) fake.liveRunStreams = "full";
 // ---- the workflow run view (oaf-ui#26) --------------------------------------------------------
 // `?workflow_run` publishes E1 ("Support intake": webhook, agent, branch, approval, output) and plants
 // four runs of it: `live` (moving, one step per poll), `past` (ended), `summary` (ended, summary-only)
@@ -773,10 +776,12 @@ if (params.has("calls_first")) fake.assistantStoresCallsFirst = true;
 (window as unknown as { __oafWorkflowSaves(): unknown }).__oafWorkflowSaves = () => Object.fromEntries(fake.workflows.saves);
 // `window.__oafAskBeforeCall(subject)` makes the newest conversation's run ask for a tool approval
 // before its call, as `workflows.create` does: no log line, only the pending-action event (oaf-ui#116).
-(window as unknown as { __oafAskBeforeCall(subject: string): void }).__oafAskBeforeCall = (subject) => {
+// `tool` and `description` default to the workflow builder's first call; the platform's own wording for
+// another tool is `__oafAskBeforeCall("Approve agents.create", "agents.create", "The run wants to call …")`.
+(window as unknown as { __oafAskBeforeCall(subject: string, tool?: string, description?: string): void }).__oafAskBeforeCall = (subject, tool = "workflows.create", description = "") => {
   const conversation = fake.assistantConversations.at(-1);
   if (!conversation) throw new Error("no conversation");
-  const id = fake.plantPendingAction({ run_id: conversation.run_id, created_by_run: conversation.run_id, subject, tool_id: "workflows.create" });
+  const id = fake.plantPendingAction({ run_id: conversation.run_id, created_by_run: conversation.run_id, subject, description, tool_id: tool });
   fake.runEmits(conversation.run_id, "run.pending_action.created", { kind: "tool_approval", pending_action_id: id });
 };
 // `?agent_builder` (oaf-ui#20) lets the assistant build agents in the builder at `/agents/build/<id>`
