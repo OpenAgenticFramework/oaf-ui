@@ -139,12 +139,17 @@ export function AgentTrace({
 }
 
 /**
- * The step as it was when it arrived: the live line says a new step once. Its later changes (the same tool
- * called again, "2 times") are in the list for anyone who reads it, not news to say again.
+ * The step as it was when it arrived: the live line says a new step once. Its later counts and comings and
+ * goings (the same tool called again, "2 times") are in the list for anyone who reads it, not news to say
+ * again. What it became is news: the run's last step that turns from Waiting into Cancelled or Answered
+ * (the same "end" step), or a step that failed or ran out of time.
  */
 function useHeardOnce(step: Milestone | undefined): Milestone | undefined {
   const [heard, setHeard] = useState<Milestone | undefined>(undefined);
-  if (step && step.id !== heard?.id) {
+  const news =
+    step !== undefined &&
+    (step.id !== heard?.id || step.kind !== heard?.kind || (step.state !== heard?.state && (step.state === "failed" || step.state === "timed_out")));
+  if (step && news) {
     setHeard({ ...step });
     return step;
   }

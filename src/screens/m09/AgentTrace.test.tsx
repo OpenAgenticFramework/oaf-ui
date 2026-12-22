@@ -367,6 +367,34 @@ test("the newest step is announced once: the same tool called again is not news"
   expect(announce.textContent).toBe(heard);
 });
 
+test("the newest step is said again when it becomes something else: a waiting run that is cancelled", async () => {
+  const fake = new FakeApi();
+  const agent = seed(fake);
+  const runId = fake.plantTraceRun({
+    agentId: agent.id,
+    steps: [{ type: "run.llm_call.completed", payload: { provider: "prv_1", requested_model: "model-1", latency_ms: 300 } }],
+  });
+  const all = fake.runs.get(runId)!.events;
+  const events = all.filter((e) => e.type !== "run.run.succeeded" && e.type !== "run.run.completed");
+  const base = { id: runId, limit_hit: null, started_at: all[0].time, ended_at: null };
+  let show: (next: Run) => void = () => {};
+  function Holder() {
+    const [run, setRun] = useState({ ...base, status: "running" } as unknown as Run);
+    show = setRun;
+    return <AgentTrace run={run} events={events} pollMs={POLL} />;
+  }
+  await renderSignedIn(fake, () => <Holder />);
+  const announce = screen.getByTestId("trace-announce");
+  // The run's last step arrives as Waiting (the "end" step)...
+  act(() => show({ ...base, status: "waiting" } as unknown as Run));
+  await waitFor(() => expect(announce).not.toBeEmptyDOMElement());
+  const waiting = announce.textContent;
+  // ...and the same step turns into Cancelled: that is news, said once more.
+  act(() => show({ ...base, status: "cancelled", ended_at: all.at(-1)!.time } as unknown as Run));
+  await waitFor(() => expect(announce.textContent).not.toBe(waiting));
+  expect(announce).not.toBeEmptyDOMElement();
+});
+
 test("a timed-out run says its limit in one live region, not two", async () => {
   const fake = new FakeApi();
   const agent = seed(fake);
