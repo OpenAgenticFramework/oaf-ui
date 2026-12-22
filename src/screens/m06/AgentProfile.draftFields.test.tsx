@@ -145,6 +145,23 @@ test("a_picture_change_marks_the_names_and_pictures_read_elsewhere_stale", async
   expect(client.getQueryState(AGENT_DIRECTORY_KEY)?.isInvalidated).toBe(true);
 });
 
+test("a_saved_change_that_keeps_the_name_and_picture_leaves_the_reads_elsewhere_alone", async () => {
+  // Those reads page through every agent and the page saves as the person types: only a new name or
+  // picture is a reason to read them again.
+  const fake = new FakeApi();
+  const client = createQueryClient();
+  provideQueryClient(fake, client);
+  client.setQueryData(READABLE_KEY, []);
+  client.setQueryData(AGENT_DIRECTORY_KEY, new Map());
+  const user = userEvent.setup();
+  const agent = await openDraft(fake);
+
+  await fillIn(user, screen.getByLabelText("Purpose"), "Triage incoming invoices.");
+  expect(await saved(fake, agent.id)).toMatchObject({ purpose: "Triage incoming invoices." });
+  expect(client.getQueryState(READABLE_KEY)?.isInvalidated).toBe(false);
+  expect(client.getQueryState(AGENT_DIRECTORY_KEY)?.isInvalidated).toBe(false);
+});
+
 test("a_picture_is_removed_by_clearing_the_field", async () => {
   const fake = new FakeApi();
   const user = userEvent.setup();
