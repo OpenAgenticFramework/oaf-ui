@@ -67,20 +67,25 @@ describe("CardGrid", () => {
     expect(document.querySelector("[data-page]")).toHaveAttribute("data-width", "grid");
   });
 
-  test("loading: one busy status with its words; after 300 ms the bar and skeleton cards, out of the accessibility tree", () => {
+  test("loading: after 300 ms a status says its words outside the busy bar and skeleton cards, out of the accessibility tree", () => {
     vi.useFakeTimers();
     try {
-      render(<CardGridLoading label="Loading…" count={3} />);
-      const status = screen.getByRole("status", { name: "Loading…" });
-      expect(status).toHaveAttribute("aria-busy", "true");
-      // Nothing yet: a fast answer never flashes the placeholders.
+      render(<CardGridLoading label="Loading agents" count={3} />);
+      const region = screen.getByTestId("card-grid-loading");
+      const status = screen.getByRole("status");
+      // Nothing yet: a fast answer never flashes the placeholders; the status is there, empty, to be filled.
       expect(status).toBeEmptyDOMElement();
+      expect(region.querySelector("[data-loading-bar]")).toBeNull();
       act(() => vi.advanceTimersByTime(300));
-      expect(status.querySelector("[data-loading-bar]")).toHaveClass("fb-bar-indeterminate");
-      expect(status.querySelector("ul")).toHaveAttribute("aria-hidden", "true");
-      expect(status.querySelectorAll("li [data-skeleton]")).toHaveLength(3);
-      expect(status.querySelector("[data-skeleton]")).toHaveClass("fb-sheen", "bg-skeleton");
-      expect(status.querySelector(".motion-safe\\:animate-pulse")).toBeNull();
+      expect(status).toHaveTextContent("Loading agents");
+      // Not inside a busy part: some screen readers hold back what changes there.
+      expect(status.closest("[aria-busy]")).toBeNull();
+      const busy = region.querySelector("[aria-busy=true]")!;
+      expect(busy.querySelector("[data-loading-bar]")).toHaveClass("fb-bar-indeterminate");
+      expect(busy.querySelector("ul")).toHaveAttribute("aria-hidden", "true");
+      expect(busy.querySelectorAll("li [data-skeleton]")).toHaveLength(3);
+      expect(busy.querySelector("[data-skeleton]")).toHaveClass("fb-sheen", "bg-skeleton");
+      expect(busy.querySelector(".motion-safe\\:animate-pulse")).toBeNull();
       expect(screen.queryByRole("list")).toBeNull();
     } finally {
       vi.useRealTimers();

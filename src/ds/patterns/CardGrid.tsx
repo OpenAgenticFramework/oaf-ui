@@ -113,15 +113,21 @@ export function CardGridEmpty({ children }: { children: ReactNode }) {
  * The grid while its first page loads (d-activity loading A): nothing for 300 ms (`LOADING_DELAY_MS`, so a
  * fast answer never flashes), then the 3 px activity bar on its top edge and `count` neutral skeleton cards
  * with a slow sheen (`Skeleton`; faintly striped and still under reduced motion), out of the accessibility
- * tree, under one busy `status` that says `label` ("Loading agents"). Paging keeps the page on screen
- * instead (`keepPreviousData`), so this shows only before anything has arrived.
+ * tree, in an `aria-busy` part. A polite `status` beside that part (not inside it: some screen readers hold
+ * back what changes in a busy part) says `label` ("Loading agents") to screen readers once the placeholders
+ * show. Paging keeps the page on screen instead (`keepPreviousData`), so this shows only before anything
+ * has arrived.
  */
 export function CardGridLoading({ label, count = 6, delayMs = LOADING_DELAY_MS }: { label: string; count?: number; delayMs?: number }) {
   const shown = useElapsed(delayMs);
   return (
-    <div role="status" aria-label={label} aria-busy="true" data-testid="card-grid-loading" data-shown={shown || undefined} className="relative pt-stack-xs">
+    <div data-testid="card-grid-loading" data-shown={shown || undefined} className="relative pt-stack-xs">
+      {/* Mounted empty and filled when the placeholders show, so the words are announced. */}
+      <p role="status" data-loading-label="" className="sr-only">
+        {shown && label}
+      </p>
       {shown && (
-        <>
+        <div aria-busy="true" data-loading-busy="" className="contents">
           <LoadingBar edge />
           <ul aria-hidden="true" className="oaf-card-grid">
             {Array.from({ length: count }, (_, i) => (
@@ -130,7 +136,7 @@ export function CardGridLoading({ label, count = 6, delayMs = LOADING_DELAY_MS }
               </li>
             ))}
           </ul>
-        </>
+        </div>
       )}
     </div>
   );

@@ -159,9 +159,11 @@ test("coming back waits for a new read rather than offering Set up from the earl
   const answer = () => held.splice(0).forEach((release) => release());
   fake.on("GET", "/v1/me/two-factor", (req) => new Promise<Response>((resolve) => held.push(() => resolve(fake.answerUnheld(req)))), 10);
   await user.click(screen.getByRole("button", { name: "toggle" }));
-  // The read in flight is the loading region (busy; its label after 300 ms), never a stale Set up.
+  // The read in flight is the loading region (its label after 300 ms, outside the busy placeholder so it
+  // is spoken), never a stale Set up.
   expect(await screen.findByText("Loading")).toBeVisible();
-  expect(screen.getByText("Loading").closest("[aria-busy]")).toHaveAttribute("aria-busy", "true");
+  expect(screen.getByText("Loading").closest("[aria-busy]")).toBeNull();
+  expect(screen.getByText("Loading").closest("[data-loading]")!.querySelector("[aria-busy=true]")).not.toBeNull();
   expect(screen.queryByRole("button", { name: "Set up" })).toBeNull();
 
   answer();

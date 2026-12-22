@@ -146,8 +146,10 @@ test("while the first page is read the list shows the loading bar, label and car
   });
   await renderSignedIn(fake, () => <WorkflowList />);
   const loading = await screen.findByTestId("workflows-loading", {}, { timeout: 5_000 });
-  expect(loading).toHaveAttribute("aria-busy", "true");
   await waitFor(() => expect(within(loading).getByRole("status")).toHaveTextContent("Loading workflows"));
+  // Its status is spoken: not inside the busy placeholder.
+  expect(within(loading).getByRole("status").closest("[aria-busy]")).toBeNull();
+  expect(loading.querySelector("[aria-busy=true]")).not.toBeNull();
   expect(loading.querySelectorAll("[data-skeleton]")).toHaveLength(6);
   answer();
   expect(await screen.findByRole("list", { name: "Workflows" }, { timeout: 5_000 })).toBeVisible();

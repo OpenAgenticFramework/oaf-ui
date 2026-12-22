@@ -8,7 +8,8 @@
  * - Then a 3 px activity bar on the region's top edge (`LoadingBar`), a label "Loading agents" with a
  *   spinner (`LoadingLabel`, the polite `role=status`) and, where the layout is known, neutral
  *   skeleton blocks (`Skeleton`, hidden from assistive technology).
- * - The region says `aria-busy="true"` while it waits.
+ * - The bar and the skeleton sit in a part that says `aria-busy="true"` while it waits; the label is
+ *   outside it, since some screen readers hold back what changes inside a busy part.
  * - Optional ten-second rule (PATTERNS.md): after `LOADING_SLOW_MS` an info Banner says it is taking
  *   longer than usual and offers Try again.
  *
@@ -113,7 +114,8 @@ export type LoadingProps = Omit<ComponentProps<"div">, "children"> & {
 
 /**
  * A region that is loading: nothing for 300 ms, then the bar on its top edge, the label and the skeleton,
- * `aria-busy="true"` throughout; with `onRetry`, the slow notice after ten seconds.
+ * the bar and the skeleton in an `aria-busy="true"` part and the label (a status) outside it, so it is
+ * spoken; with `onRetry`, the slow notice after ten seconds.
  * Render it in place of the content while the read is pending.
  */
 export function Loading({ thing, skeleton, onRetry, quiet, delayMs = LOADING_DELAY_MS, className, ...rest }: LoadingProps) {
@@ -121,10 +123,9 @@ export function Loading({ thing, skeleton, onRetry, quiet, delayMs = LOADING_DEL
   const shown = useElapsed(delayMs);
   const slow = useElapsed(LOADING_SLOW_MS, onRetry !== undefined);
   return (
-    <div {...rest} aria-busy="true" data-loading="" data-shown={shown || undefined} className={cn("relative grid gap-stack-sm pt-stack-xs", className)}>
+    <div {...rest} data-loading="" data-shown={shown || undefined} className={cn("relative grid gap-stack-sm pt-stack-xs", className)}>
       {shown && (
         <>
-          <LoadingBar edge />
           <LoadingLabel thing={thing} className={quiet ? "sr-only" : undefined} />
           {slow && onRetry && (
             <Banner
@@ -137,7 +138,11 @@ export function Loading({ thing, skeleton, onRetry, quiet, delayMs = LOADING_DEL
               }
             />
           )}
-          {skeleton}
+          {/* The bar lies on the top edge wherever it sits in the flow. */}
+          <div aria-busy="true" data-loading-busy="" className="contents">
+            <LoadingBar edge />
+            {skeleton}
+          </div>
         </>
       )}
     </div>

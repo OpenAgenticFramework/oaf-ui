@@ -331,6 +331,84 @@ test("a step that arrives while the page is open enters once and is said politel
   expect(announce).toHaveTextContent(/web\.fetch/);
 });
 
+test("the newest step is announced once: the same tool called again is not news", async () => {
+  const fake = new FakeApi();
+  const agent = seed(fake);
+  const runId = fake.plantTraceRun({
+    agentId: agent.id,
+    steps: [
+      { type: "run.llm_call.completed", payload: { provider: "prv_1", requested_model: "model-1", latency_ms: 300 } },
+      { type: "run.tool_call.started", payload: { tool_call_id: "tc_1", tool_id: "web.fetch" } },
+      { type: "run.tool_call.completed", payload: { tool_call_id: "tc_1", tool_id: "web.fetch", status: "ok" } },
+      { type: "run.tool_call.started", payload: { tool_call_id: "tc_2", tool_id: "web.fetch" } },
+      { type: "run.tool_call.completed", payload: { tool_call_id: "tc_2", tool_id: "web.fetch", status: "ok" } },
+    ],
+  });
+  const all = fake.runs.get(runId)!.events;
+  const ending = (type: string) => type === "run.run.succeeded" || type === "run.run.completed";
+  const second = (e: (typeof all)[number]) => (e.payload as { tool_call_id?: string }).tool_call_id === "tc_2";
+  const before = all.filter((e) => !e.type.startsWith("run.tool_call.") && !ending(e.type));
+  const once = all.filter((e) => !second(e) && !ending(e.type));
+  const run = { id: runId, status: "running", limit_hit: null, started_at: all[0].time } as unknown as Run;
+  let show: (next: typeof all) => void = () => {};
+  function Holder() {
+    const [events, setEvents] = useState(before);
+    show = setEvents;
+    return <AgentTrace run={run} events={events} pollMs={POLL} />;
+  }
+  await renderSignedIn(fake, () => <Holder />);
+  const announce = screen.getByTestId("trace-announce");
+  act(() => show(once));
+  await waitFor(() => expect(announce).toHaveTextContent(/web\.fetch/));
+  const heard = announce.textContent;
+  // The same tool again joins the same row ("2 times"); the live line keeps its words, so nothing is said again.
+  act(() => show(all.filter((e) => !ending(e.type))));
+  await waitFor(() => expect(screen.getAllByTestId("run-step").at(-1)).toHaveTextContent(/times/));
+  expect(announce.textContent).toBe(heard);
+});
+
+test("the newest step is said again when it becomes something else: a waiting run that is cancelled", async () => {
+  const fake = new FakeApi();
+  const agent = seed(fake);
+  const runId = fake.plantTraceRun({
+    agentId: agent.id,
+    steps: [{ type: "run.llm_call.completed", payload: { provider: "prv_1", requested_model: "model-1", latency_ms: 300 } }],
+  });
+  const all = fake.runs.get(runId)!.events;
+  const events = all.filter((e) => e.type !== "run.run.succeeded" && e.type !== "run.run.completed");
+  const base = { id: runId, limit_hit: null, started_at: all[0].time, ended_at: null };
+  let show: (next: Run) => void = () => {};
+  function Holder() {
+    const [run, setRun] = useState({ ...base, status: "running" } as unknown as Run);
+    show = setRun;
+    return <AgentTrace run={run} events={events} pollMs={POLL} />;
+  }
+  await renderSignedIn(fake, () => <Holder />);
+  const announce = screen.getByTestId("trace-announce");
+  // The run's last step arrives as Waiting (the "end" step)...
+  act(() => show({ ...base, status: "waiting" } as unknown as Run));
+  await waitFor(() => expect(announce).not.toBeEmptyDOMElement());
+  const waiting = announce.textContent;
+  // ...and the same step turns into Cancelled: that is news, said once more.
+  act(() => show({ ...base, status: "cancelled", ended_at: all.at(-1)!.time } as unknown as Run));
+  await waitFor(() => expect(announce.textContent).not.toBe(waiting));
+  expect(announce).not.toBeEmptyDOMElement();
+});
+
+test("a timed-out run says its limit in one live region, not two", async () => {
+  const fake = new FakeApi();
+  const agent = seed(fake);
+  const runId = fake.plantTraceRun({ agentId: agent.id, steps: [{ type: "run.limit.reached", payload: { limit: "max_steps" } }], status: "timed_out", limitHit: "max_steps" });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  const sentence = "This run was stopped by a limit: most steps.";
+  await screen.findByTestId("trace-limit");
+  await screen.findByTestId("run-timed-out");
+  // The warning at the top is the one that speaks; the trace line is there to read, not announced again.
+  const live = [...document.querySelectorAll("[role=status], [role=alert], [aria-live]")].filter((node) => node.textContent?.includes(sentence));
+  expect(live).toHaveLength(1);
+  expect(screen.getByTestId("trace-limit")).toHaveTextContent(sentence);
+});
+
 test("a limit that ended the run is a warning whose icon tilts once, not a failure", async () => {
   const fake = new FakeApi();
   const agent = seed(fake);

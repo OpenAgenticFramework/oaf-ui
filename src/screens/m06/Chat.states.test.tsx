@@ -44,6 +44,30 @@ test("the_turn_in_flight_is_a_run_card_with_the_activity_ring_the_spinner_and_th
   expect(state!.querySelector("[data-thinking-dots]")).toBeNull();
 });
 
+test("a_run_card_waiting_on_a_person_is_not_busy", async () => {
+  // Busy while the system works; once the run waits on a person nothing is under way, and a busy region
+  // would let a screen reader hold the Needs you badge and the answer controls.
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot", memory: true });
+  fake.runOutcome = "waits";
+  // The turn stops at a tool approval a person must answer (as `plantWaitingRun` plants one).
+  fake.on("POST", "/v1/runs", async (req) => {
+    const answer = await fake.answerUnheld(req);
+    const state = [...fake.runs.values()].at(-1)!;
+    const actionId = fake.plantPendingAction({ run_id: state.run.id, created_by_run: state.run.id });
+    for (const step of state.script)
+      for (const event of step.events) if (event.type === "run.pending_action.created") event.payload = { ...event.payload, pending_action_id: actionId };
+    return answer;
+  });
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await ask("Needs a yes");
+  const card = await screen.findByTestId("chat-run-card");
+  await waitFor(() => expect(card).toHaveAttribute("data-run-status", "waiting"), { timeout: 8000 });
+  await waitFor(() => expect(within(card).getAllByText("Needs you").length).toBeGreaterThan(0));
+  expect(card).toHaveClass("rounded-lg");
+  expect(card).not.toHaveAttribute("aria-busy");
+}, 20_000);
+
 test("a_stream_never_served_is_no_pause_on_the_run_card", async () => {
   // The fake serves no event stream: the card falls back to the poll at once, which pauses nothing.
   const fake = new FakeApi();
@@ -54,6 +78,29 @@ test("a_stream_never_served_is_no_pause_on_the_run_card", async () => {
   await waitFor(() => expect(card.querySelector("[role=status]")).toHaveTextContent(/^Queued$/));
   await new Promise((resolve) => setTimeout(resolve, 300));
   expect(screen.queryByText(/Live updates paused/)).toBeNull();
+});
+
+test("reconnecting_on_the_run_card_is_the_run_page_line_with_its_still_twin_and_dots", async () => {
+  // Every read of the run reaches nobody: the card says Reconnecting the way the run page does (m09
+  // `LiveReadState`), in the offline look, with a still WifiOff for reduced motion and the moving dots.
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot", memory: true });
+  const down = () => {
+    throw new TypeError("Failed to fetch");
+  };
+  fake.on("GET", "/v1/runs/run_1", down, Infinity);
+  fake.on("GET", "/v1/runs/run_1/events", down, Infinity);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await ask("Hello?");
+
+  const card = await screen.findByTestId("chat-run-card");
+  const line = await within(card).findByTestId("run-reconnecting");
+  expect(line).toHaveAttribute("role", "status");
+  expect(line).toHaveAttribute("data-tone", "offline");
+  expect(line).toHaveTextContent("Reconnecting");
+  expect(line.querySelector("[data-reconnecting]")).toHaveClass("fb-spin-slow", "motion-reduce:hidden");
+  expect(line.querySelector("[data-static-twin]")).toHaveClass("motion-reduce:inline");
+  expect(line.querySelector("[data-thinking-dots]")).not.toBeNull();
 });
 
 test("a_turn_that_timed_out_is_a_warning_and_try_again_sends_the_same_message", async () => {
