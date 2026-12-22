@@ -32,7 +32,7 @@ export default function Home() {
       {mayRead && <ActWithoutAskingBanner />}
       {mayRead ? (
         <section aria-label={t("assistant.label")} className="grid">
-          <ReadErrorBoundary>
+          <ReadErrorBoundary inPage>
             {/* Nothing for 300 ms, then the activity bar on the section's top edge (feedback states, loading A). */}
             <Suspense fallback={<RouteFallback />}>
               <AssistantPlace />

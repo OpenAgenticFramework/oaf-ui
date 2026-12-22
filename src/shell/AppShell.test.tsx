@@ -259,9 +259,9 @@ function ReadsRoles() {
 }
 
 /** The shell over a page chosen by the address: `/agents` reads the role's actions, any other is plain. */
-async function shellWithPages(fake: FakeApi, path: string) {
+async function shellWithPages(fake: FakeApi, path: string, fetch: typeof fake.fetch = fake.fetch) {
   window.history.replaceState(null, "", path);
-  const session = new SessionHolder({ baseUrl: fake.baseUrl, fetch: fake.fetch, channel: null });
+  const session = new SessionHolder({ baseUrl: fake.baseUrl, fetch, channel: null });
   expect(await session.resume()).toBe(true);
   function Pages() {
     const at = usePath();
@@ -337,4 +337,69 @@ test("going to another page from a page whose first read failed leaves the error
   await userEvent.click(within(drawer).getByRole("link", { name: "Connections" }));
   expect(await within(main).findByRole("heading", { level: 1, name: "Page" })).toBeVisible();
   expect(within(main).queryByRole("button", { name: "Try again" })).toBeNull();
+});
+
+// ---- back online, the page reads again by itself; Try again leaves the focus on the page area ----------
+
+/** The shell with its `/agents` page's first read failed offline; returns the page area. */
+async function pageErrorOffline(fake: FakeApi, fetch?: typeof fake.fetch) {
+  await shellWithPages(fake, "/connections", fetch);
+  fake.setNetworkDown(true);
+  act(() => navigate("/agents"));
+  const main = screen.getByRole("main");
+  await within(main).findByRole("button", { name: "Try again" });
+  return main;
+}
+
+test("when the browser is back online, a page whose first read failed reads again by itself", async () => {
+  const fake = new FakeApi();
+  const main = await pageErrorOffline(fake);
+  fake.setNetworkDown(false);
+  act(() => void window.dispatchEvent(new Event("online")));
+  expect(await within(main).findByRole("heading", { level: 1, name: /^Roles read: / })).toBeVisible();
+  expect(within(main).queryByTestId("page-read-error")).toBeNull();
+});
+
+test("the offline notice's Try now reads the failed page again, not only the shell's reads", async () => {
+  const fake = new FakeApi();
+  const main = await pageErrorOffline(fake);
+  fake.setNetworkDown(false);
+  await userEvent.click(screen.getByRole("button", { name: "Try now" }));
+  expect(await within(main).findByRole("heading", { level: 1, name: /^Roles read: / })).toBeVisible();
+  expect(within(main).queryByTestId("page-read-error")).toBeNull();
+});
+
+test("while the service is still out of reach, the page is read again once on the online event, not in a loop", async () => {
+  const fake = new FakeApi();
+  let roleReads = 0;
+  const counting: typeof fake.fetch = (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (new URL(url, "http://x").pathname.endsWith("/v1/roles")) roleReads += 1;
+    return fake.fetch(input, init);
+  };
+  const main = await pageErrorOffline(fake, counting);
+  const before = roleReads;
+  // The browser says online, but the service still cannot be reached: one read, which fails, and the error stays.
+  act(() => void window.dispatchEvent(new Event("online")));
+  await waitFor(() => expect(roleReads).toBeGreaterThan(before));
+  expect(await within(main).findByTestId("page-read-error")).toBeInTheDocument();
+  const after = roleReads;
+  await new Promise((r) => setTimeout(r, 300));
+  expect(roleReads).toBe(after);
+  expect(within(main).getByTestId("page-read-error")).toBeInTheDocument();
+});
+
+test("after Try again the focus is on the page area, whether the read failed again or the page is drawn", async () => {
+  const fake = new FakeApi();
+  const main = await pageErrorOffline(fake);
+  const user = userEvent.setup();
+  // Still offline: the error is drawn again, and the focus is on the page area, not lost to the body.
+  await user.click(within(main).getByRole("button", { name: "Try again" }));
+  await within(main).findByRole("button", { name: "Try again" });
+  expect(document.activeElement).toBe(main);
+  // Back: the page is drawn, and the focus is still on the page area.
+  fake.setNetworkDown(false);
+  await user.click(within(main).getByRole("button", { name: "Try again" }));
+  expect(await within(main).findByRole("heading", { level: 1, name: /^Roles read: / })).toBeVisible();
+  expect(document.activeElement).toBe(main);
 });

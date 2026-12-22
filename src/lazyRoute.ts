@@ -22,8 +22,13 @@
  * "Failed to fetch dynamically imported module", Firefox "error loading dynamically imported module",
  * Safari "Importing a module script failed"), and a module that throws while evaluating costs one
  * reload before it shows the same error it would have shown anyway.
+ *
+ * `React.lazy` keeps a rejected import for good, so a screen whose chunk failed (offline, say) would
+ * fail again on every Try again. A failed screen is therefore marked, and `retryFailedRoutes` (called by
+ * the read error boundary when it tries again) gives it a fresh import. Only then: renewing it on the
+ * failure itself would start the next import as soon as React draws again, a loop while offline.
  */
-import { lazy, type ComponentType, type LazyExoticComponent } from "react";
+import { createElement, lazy, type ComponentProps, type ComponentType, type FunctionComponent } from "react";
 
 export const RELOAD_KEY = "oaf.chunk-reload-at";
 export const RELOAD_WINDOW_MS = 10_000;
@@ -63,8 +68,31 @@ export async function loadOrReload<T>(load: () => Promise<T>, deps: ReloadDeps =
   }
 }
 
-/** `React.lazy`, with the reload-once recovery above. Typed as `React.lazy` is, so any screen fits. */
+/** The screens whose import failed, each with the way to give it a fresh one. */
+const failed = new Set<() => void>();
+
+/** Gives every screen whose import failed a fresh import, tried the next time it is drawn. */
+export function retryFailedRoutes(): void {
+  const renewals = [...failed];
+  failed.clear();
+  for (const renew of renewals) renew();
+}
+
+/** `React.lazy`, with the reload-once recovery above and a fresh import after a failure (see above). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function lazyRoute<T extends ComponentType<any>>(load: () => Promise<{ default: T }>): LazyExoticComponent<T> {
-  return lazy(() => loadOrReload(load));
+export function lazyRoute<T extends ComponentType<any>>(load: () => Promise<{ default: T }>): FunctionComponent<ComponentProps<T>> {
+  const renew = () => {
+    current = imported();
+  };
+  const imported = () =>
+    lazy(() =>
+      loadOrReload(load).catch((error: unknown) => {
+        failed.add(renew);
+        throw error;
+      }),
+    );
+  let current = imported();
+  return function LazyRoute(props: ComponentProps<T>) {
+    return createElement(current, props);
+  };
 }

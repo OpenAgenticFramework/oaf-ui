@@ -171,3 +171,81 @@ test("on a phone, the drawer opens offline over a page whose first read failed, 
   await expect(error).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Open menu" })).toBeVisible();
 });
+
+// ---- back online, a page whose first read failed reads again by itself (follow-up of #255) ----------
+
+/**
+ * Cuts or restores both the fake service and the browser's own network (`offline` and `online` events).
+ * On the way back the service comes first: the browser's `online` event is what a real return looks like,
+ * and the page reads again on it.
+ */
+async function network(page: Page, down: boolean) {
+  const fake = (d: boolean) => page.evaluate((v) => (window as unknown as { __oafNetworkDown(down: boolean): void }).__oafNetworkDown(v), d);
+  if (down) {
+    await page.context().setOffline(true);
+    await fake(true);
+  } else {
+    await fake(false);
+    await page.context().setOffline(false);
+  }
+}
+
+/** Opens the account page, cuts the fake service, and goes to Agents: its first read fails in the page area. */
+async function agentsReadFailed(page: Page) {
+  await page.goto(`/ds-gallery.html?screens&profile&at=${encodeURIComponent("/account")}`);
+  await expect(page.locator("#main h1")).toBeVisible();
+  await page.evaluate(() => {
+    (window as unknown as { __oafNetworkDown(down: boolean): void }).__oafNetworkDown(true);
+    window.history.pushState(null, "", "/agents");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  const error = page.locator("#main").getByTestId("page-read-error");
+  await expect(error.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 15_000 });
+  return error;
+}
+
+for (const width of [1280, 360]) {
+  test(`back online, a page whose first read failed reads again by itself, without Try again (${width} px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 360 ? 780 : 900 });
+    const error = await agentsReadFailed(page);
+    await page.context().setOffline(true);
+    await expect(page.getByTestId("offline-banner").locator('[data-tone="offline"]')).toBeVisible();
+    // Still offline: the error stays, nothing is read again by itself.
+    await page.waitForTimeout(1_000);
+    await expect(error).toBeVisible();
+    // The network is back: the page reads again and the list is drawn, with no click.
+    await network(page, false);
+    await expect(page.locator("#main").getByRole("heading", { level: 1, name: "Agents" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator("#main").getByTestId("page-read-error")).toHaveCount(0);
+  });
+
+  test(`a page chunk that failed to load offline is loaded when the network is back (${width} px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 360 ? 780 : 900 });
+    await page.goto(`/ds-gallery.html?screens&profile&at=${encodeURIComponent("/account")}`);
+    await expect(page.locator("#main h1")).toBeVisible();
+    // "Your role" has its own chunk, not loaded yet: offline, its import fails.
+    await network(page, true);
+    await page.evaluate(() => {
+      window.history.pushState(null, "", "/account/role");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    const error = page.locator("#main").getByTestId("page-read-error");
+    await expect(error.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 15_000 });
+    await network(page, false);
+    await expect(page.locator("#main").getByRole("heading", { level: 1, name: "Your role" })).toBeVisible({ timeout: 15_000 });
+    await expect(error).toHaveCount(0);
+  });
+}
+
+test("after Try again on a page error the focus is on the page area, failed again or drawn (1280 px)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const error = await agentsReadFailed(page);
+  const focused = () => page.evaluate(() => document.activeElement?.id ?? document.activeElement?.tagName);
+  await error.getByRole("button", { name: "Try again" }).click();
+  await expect(error.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 15_000 });
+  expect(await focused()).toBe("main");
+  await page.evaluate(() => (window as unknown as { __oafNetworkDown(down: boolean): void }).__oafNetworkDown(false));
+  await error.getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator("#main").getByRole("heading", { level: 1, name: "Agents" })).toBeVisible({ timeout: 15_000 });
+  expect(await focused()).toBe("main");
+});

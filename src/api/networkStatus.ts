@@ -66,6 +66,24 @@ export function subscribeNetworkStatus(listener: Listener): () => void {
   };
 }
 
+const readAgainListeners = new Set<Listener>();
+
+/**
+ * The person asked to read again (the offline notice's Try now): a page whose read failed tries again,
+ * not only the reads still on screen.
+ */
+export function requestReadAgain(): void {
+  for (const listener of readAgainListeners) listener();
+}
+
+/** Hear every `requestReadAgain`; returns the way to stop. */
+export function subscribeReadAgain(listener: Listener): () => void {
+  readAgainListeners.add(listener);
+  return () => {
+    readAgainListeners.delete(listener);
+  };
+}
+
 /** For tests: forget reported failures. */
 export function resetNetworkStatus(): void {
   readFailing = false;
