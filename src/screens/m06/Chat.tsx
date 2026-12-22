@@ -169,8 +169,9 @@ function InFlightTurn({
   return (
     <li data-testid="chat-in-flight" className="grid gap-2">
       {/* The run card while the agent works (d-activity in-context agent chat): the activity ring sweeping
-          round it (a dashed ring under reduced motion), the 20 px spinner and the gerund with its dots. */}
-      <div data-testid="chat-run-card" data-run-status={status} aria-busy="true" className={needsYou ? "rounded-lg border border-border bg-surface" : "fb-sweep-ring"}>
+          round it (a dashed ring under reduced motion), the 20 px spinner and the gerund with its dots. Busy
+          only while the system works: a run waiting on a person has nothing under way to hold back. */}
+      <div data-testid="chat-run-card" data-run-status={status} aria-busy={needsYou ? undefined : true} className={needsYou ? "rounded-lg border border-border bg-surface" : "fb-sweep-ring"}>
         <div className="grid gap-2 p-3">
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span role="status" className="inline-flex">

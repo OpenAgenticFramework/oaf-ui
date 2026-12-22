@@ -44,6 +44,20 @@ test("the_turn_in_flight_is_a_run_card_with_the_activity_ring_the_spinner_and_th
   expect(state!.querySelector("[data-thinking-dots]")).toBeNull();
 });
 
+test("a_run_card_waiting_on_a_person_is_not_busy", async () => {
+  // Busy while the system works; once the run waits on a person nothing is under way, and a busy region
+  // would let a screen reader hold the Needs you badge and the answer controls.
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot", memory: true });
+  fake.runOutcome = "waits";
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await ask("Needs a yes");
+  const card = await screen.findByTestId("chat-run-card");
+  await waitFor(() => expect(card).toHaveAttribute("data-run-status", "waiting"), { timeout: 8000 });
+  await waitFor(() => expect(card).toHaveClass("rounded-lg"));
+  expect(card).not.toHaveAttribute("aria-busy");
+}, 20_000);
+
 test("a_stream_never_served_is_no_pause_on_the_run_card", async () => {
   // The fake serves no event stream: the card falls back to the poll at once, which pauses nothing.
   const fake = new FakeApi();
