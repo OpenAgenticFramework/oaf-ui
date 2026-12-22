@@ -105,7 +105,7 @@ jobs:
       # on PATH first keeps the plain-pnpm path, which needs no postinstall.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: 26
       # pnpm goes in this job's own temp folder, not the default ~/setup-pnpm: every runner on a host
       # shares that home folder, and two jobs starting together cleared it under each other
       # (ENOTEMPTY, then `pnpm: command not found`).
