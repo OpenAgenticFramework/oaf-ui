@@ -14,7 +14,10 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
-import { renderSignedIn } from "../harness";
+import { createQueryClient } from "../../api/react";
+import { AGENT_DIRECTORY_KEY } from "../../ds/avatar";
+import { provideQueryClient, renderSignedIn } from "../harness";
+import { READABLE_KEY } from "../m09/readable";
 import AgentProfile from "./AgentProfile";
 import { AUTOSAVE, allSaved, fillIn, openSection, savedChange } from "./agentPageTest";
 
@@ -119,6 +122,27 @@ test("a_picture_is_uploaded_under_the_agent_and_named_by_the_id_the_upload_answe
   // The bytes went through the signed link before the id was used.
   expect(fake.requests.some((r) => r.method === "PUT" && r.path === `/v1/files/${fileId}/content`)).toBe(true);
   expect(await saved(fake, agent.id)).toEqual({ avatar_file_id: fileId });
+});
+
+test("a_picture_change_marks_the_names_and_pictures_read_elsewhere_stale", async () => {
+  // The runs list, the run page and a workflow's step read the agent's name and picture from their own
+  // reads (`READABLE_KEY`, `AGENT_DIRECTORY_KEY`), each kept a minute: a saved change makes both stale.
+  const fake = new FakeApi();
+  const client = createQueryClient();
+  provideQueryClient(fake, client);
+  client.setQueryData(READABLE_KEY, []);
+  client.setQueryData(AGENT_DIRECTORY_KEY, new Map());
+  const user = userEvent.setup();
+  const agent = fake.draftAgent("Open draft");
+  agent.avatar_file_id = "fil_7";
+  await open(fake, agent);
+  expect(client.getQueryState(READABLE_KEY)?.isInvalidated).toBe(false);
+  expect(client.getQueryState(AGENT_DIRECTORY_KEY)?.isInvalidated).toBe(false);
+
+  await user.click(screen.getByRole("button", { name: "Remove the picture" }));
+  expect(await saved(fake, agent.id)).toEqual({ avatar_file_id: null });
+  await waitFor(() => expect(client.getQueryState(READABLE_KEY)?.isInvalidated).toBe(true));
+  expect(client.getQueryState(AGENT_DIRECTORY_KEY)?.isInvalidated).toBe(true);
 });
 
 test("a_picture_is_removed_by_clearing_the_field", async () => {

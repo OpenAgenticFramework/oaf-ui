@@ -39,7 +39,7 @@ import { useApi, useMe, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../ds/components/tabs";
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
-import { AgentRobotAvatar } from "../../ds/avatar";
+import { AGENT_DIRECTORY_KEY, AgentRobotAvatar } from "../../ds/avatar";
 import { Badge } from "../../ds/patterns/Badge";
 import { EditLockBanner } from "../../ds/patterns/EditLockBanner";
 import { Banner } from "../../ds/patterns/Banner";
@@ -48,6 +48,7 @@ import { Loading } from "../../ds/patterns/Loading";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
+import { READABLE_KEY } from "../m09/readable";
 import { CopyAgent, DeleteAgent, StopAgent } from "./AgentActions";
 import { RunAgent } from "./RunAgent";
 import { AgentRunsTab } from "./AgentRunsTab";
@@ -208,6 +209,10 @@ export default function AgentProfile({
       queryClient.setQueryData<Loaded>(profileKey(agentId), (old) => ({ agent: next, etag: nextEtag ?? old?.etag ?? null }));
       queryClient.setQueryData(agentKey(agentId), next);
       void queryClient.invalidateQueries({ queryKey: ["agents"] });
+      // The runs list, the run page and a workflow's step name the agent and show its picture from reads
+      // of their own, each kept a minute: a change here shows there at once.
+      void queryClient.invalidateQueries({ queryKey: READABLE_KEY });
+      void queryClient.invalidateQueries({ queryKey: AGENT_DIRECTORY_KEY });
     },
     [queryClient, agentId],
   );
