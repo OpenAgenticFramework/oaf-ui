@@ -154,7 +154,7 @@ test("a_declared_input_is_a_form_that_refuses_to_start_until_its_required_fields
   expect(turn).toHaveTextContent("You, with the input form");
   expect(turn).toHaveTextContent(/Topic: Licensing\s*How many: 4/);
   const live = within(turn).getByTestId("live-run");
-  await waitFor(() => expect(live).toHaveAttribute("aria-busy", "false"));
+  await waitFor(() => expect(live).toHaveAttribute("data-look", "done"));
   expect(within(live).getByTestId("run-answer")).toHaveTextContent(FAKE_RUN_ANSWER);
   expect(within(live).getByRole("link", { name: "Open the run" })).toHaveAttribute("href", `/runs/${live.getAttribute("data-run-id")}`);
   // After its moment live on the diagram (MIN_LIVE_MS), the path it took.
@@ -174,7 +174,7 @@ test("a_form_run_shows_its_steps_compact_in_its_chat_turn", async () => {
   await user.type(within(dialog).getByLabelText("Topic (required)"), "Licensing");
   await user.click(within(dialog).getByRole("button", { name: "Start the run" }));
   const turn = await screen.findByTestId("form-run-turn");
-  await waitFor(() => expect(within(turn).getByTestId("live-run")).toHaveAttribute("aria-busy", "false"));
+  await waitFor(() => expect(within(turn).getByTestId("live-run")).toHaveAttribute("data-look", "done"));
   expect(within(within(turn).getByTestId("draft-steps")).getAllByTestId("draft-step")).toHaveLength(5);
 });
 
@@ -242,7 +242,7 @@ test("an_agent_with_no_declared_input_has_no_run_button_on_its_page_and_a_chat_m
   const turn = await screen.findByTestId("chat-turn");
   expect(turn).toHaveTextContent("Today's top stories");
   const live = await within(turn).findByTestId("live-run");
-  await waitFor(() => expect(live).toHaveAttribute("aria-busy", "false"));
+  await waitFor(() => expect(live).toHaveAttribute("data-look", "done"));
   expect(within(live).getByTestId("run-answer")).toHaveTextContent(FAKE_RUN_ANSWER);
 });
 

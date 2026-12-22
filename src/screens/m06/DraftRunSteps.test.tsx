@@ -2,11 +2,11 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /**
- * A run's steps in its Chat turn (feedback states): steps that arrive while the person watches enter and
- * are said politely, the first ones are simply there; a request waiting for an answer is the solid Needs
+ * A run's steps in its Chat turn (feedback states): steps that arrive while the person watches enter (the
+ * run card's one status line says them), the first ones are simply there; a request waiting for an answer is the solid Needs
  * you badge; a tool still running is marked in the activity tone.
  */
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import { useEffect, useState } from "react";
 import { expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
@@ -32,12 +32,11 @@ function Steps({ start, onReady }: { start: RunEvent[]; onReady(set: (events: Ru
   return <DraftRunSteps run={run} events={events} pollMs={1000} />;
 }
 
-test("the first steps are there at once; one that arrives later enters and is said", async () => {
+test("the first steps are there at once; one that arrives later enters, said by the card's line not the list", async () => {
   let next: (events: RunEvent[]) => void = () => undefined;
   await renderSignedIn(new FakeApi(), () => <Steps start={[toolStarted]} onReady={(set) => (next = set)} />);
   const [first] = await screen.findAllByTestId("draft-step");
   expect(first).not.toHaveClass("fb-enter");
-  expect(screen.getByTestId("draft-steps-said")).toBeEmptyDOMElement();
 
   act(() => next([toolStarted, approval]));
   const rows = screen.getAllByTestId("draft-step");
@@ -45,8 +44,8 @@ test("the first steps are there at once; one that arrives later enters and is sa
   expect(rows[0]).not.toHaveClass("fb-enter");
   expect(rows[1]).toHaveClass("fb-enter");
   expect(rows[1]).toHaveAttribute("data-new");
-  await waitFor(() => expect(screen.getByTestId("draft-steps-said")).toHaveTextContent("2 steps"));
-  expect(screen.getByTestId("draft-steps-said")).toHaveAttribute("role", "status");
+  // The list is words to read: the run card it sits in has the one status line.
+  expect(document.querySelectorAll('[role="status"], [aria-live]')).toHaveLength(0);
 });
 
 test("a running tool is marked in the activity tone; a waiting request is the solid Needs you badge", async () => {

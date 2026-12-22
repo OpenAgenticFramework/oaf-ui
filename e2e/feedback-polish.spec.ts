@@ -180,7 +180,7 @@ test("reduced motion: the agent chat while the agent works stands still, its rin
   await supportBotChat(page, "light", "run_held");
   const card = page.getByTestId("chat-run-card");
   await expect(card).toHaveClass(/fb-sweep-ring/);
-  await expect(card).toHaveAttribute("aria-busy", "true");
+  await expect(card).not.toHaveAttribute("aria-busy");
   await settled(page);
   expect(await running(page)).toBe(0);
   await expect(card).toHaveCSS("border-top-style", "dashed");

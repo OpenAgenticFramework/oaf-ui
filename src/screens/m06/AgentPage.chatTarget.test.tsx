@@ -65,7 +65,7 @@ test("a message to the draft is one test run, shown live in the conversation, an
   const turn = await screen.findByTestId("draft-turn");
   expect(turn).toHaveTextContent("Sort this one.");
   const card = await within(turn).findByTestId("live-run");
-  await waitFor(() => expect(card).toHaveAttribute("aria-busy", "false"));
+  await waitFor(() => expect(card).toHaveAttribute("data-look", "done"));
   expect(box).toHaveValue("");
 });
 
@@ -167,7 +167,7 @@ test("a published version that doesn't remember is still a conversation: each me
   expect(sent.body).not.toHaveProperty("thread_key");
   expect(sent.headers.get("Idempotency-Key")).toBeTruthy();
   const turn = await screen.findByTestId("chat-turn");
-  await waitFor(() => expect(within(turn).getByTestId("live-run")).toHaveAttribute("aria-busy", "false"));
+  await waitFor(() => expect(within(turn).getByTestId("live-run")).toHaveAttribute("data-look", "done"));
 });
 
 test("an agent whose published version declares an input keeps a Run button, named for its form", async () => {
