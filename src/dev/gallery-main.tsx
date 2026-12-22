@@ -274,6 +274,38 @@ if (params.has("knowledge")) {
   fake.plantNote(memory.id, "Invoices go to finance@example.test.", own.id);
   (window as unknown as { __oafNotesForRun(): string[] }).__oafNotesForRun = () => fake.notesForRun(memory.id, own.id);
 }
+// ---- the workflow list's flow trio (morph plan S4) ----------------------------------------------
+// `?workflow_trios` plants workflows whose summaries carry a trio (oaf-api#164), as the list draws them: drafts with
+// one, a published one whose draft has changed since (the list shows the live version's), one with a null trio and
+// one from a service that sends none. `?workflow_trios=25` plants that many with a trio each, a full page.
+if (params.has("workflow_trios")) {
+  type Planted = Parameters<typeof fake.workflows.plantTrio>[1];
+  const count = Number(params.get("workflow_trios"));
+  const trios: Planted[] = [
+    { input: "schedule", process: "approval", output: "notify" },
+    { input: "manual", process: "agent", output: "document" },
+    { input: "api", process: "tool", output: "record" },
+    { input: "email", process: "decision", output: "handoff" },
+    { input: "form", process: "transform", output: "external" },
+    { input: "feed", process: "loop", output: "report" },
+    { input: "event", process: "wait", output: "api" },
+    { input: "chat", process: "agent", output: "notify" },
+    { input: "file", process: "unclassified", output: "unclassified" },
+  ];
+  if (Number.isInteger(count) && count > 0) {
+    for (let n = 0; n < count; n++) fake.workflows.plantTrio(fake.workflows.draft(`Workflow ${n + 1}`).id, trios[n % trios.length]);
+  } else {
+    fake.workflows.draft("Old service");
+    fake.workflows.plantTrio(fake.workflows.draft("Blank hooks").id, null);
+    const live = fake.workflows.draft("Order sync");
+    fake.workflows.plantTrio(live.id, trios[2]);
+    fake.workflows.publishAsSomebody(live.id);
+    fake.workflows.plantTrio(live.id, trios[3]);
+    fake.workflows.plantTrio(fake.workflows.draft("Lead finder").id, trios[1]);
+    fake.workflows.plantTrio(fake.workflows.draft("Weekly newsletter for the whole sales and marketing team").id, trios[0]);
+    fake.workflows.plantTrio(fake.workflows.draft("Form intake").id, trios[4]);
+  }
+}
 // ---- the workflow editor (oaf-ui#24) -----------------------------------------------------------
 // `?workflows` plants a second member, an empty draft nobody holds ("Support intake"), a published
 // workflow ("Order sync"), and a draft that member is editing ("Invoice review").
@@ -399,6 +431,9 @@ if (params.has("agent_tests")) {
     tested.tools = ["files.list", "files.read", "files.write", "git.open_pull_request"].map((tool_id) => ({ tool_id, schema_version: 1, approval_off: false, safe_after_untrusted: false }));
 }
 if (params.has("run_step_ms")) fake.streamStepMs = Number(params.get("run_step_ms")) || fake.streamStepMs;
+// `?run_streams` serves every run's event stream (`streamRunEvents`), as an install does; without it
+// the stream is refused and the screens read the run on the poll they fall back to.
+if (params.has("run_streams")) fake.liveRunStreams = "full";
 // ---- the workflow run view (oaf-ui#26) --------------------------------------------------------
 // `?workflow_run` publishes E1 ("Support intake": webhook, agent, branch, approval, output) and plants
 // four runs of it: `live` (moving, one step per poll), `past` (ended), `summary` (ended, summary-only)
@@ -777,10 +812,12 @@ if (params.has("calls_first")) fake.assistantStoresCallsFirst = true;
 (window as unknown as { __oafWorkflowSaves(): unknown }).__oafWorkflowSaves = () => Object.fromEntries(fake.workflows.saves);
 // `window.__oafAskBeforeCall(subject)` makes the newest conversation's run ask for a tool approval
 // before its call, as `workflows.create` does: no log line, only the pending-action event (oaf-ui#116).
-(window as unknown as { __oafAskBeforeCall(subject: string): void }).__oafAskBeforeCall = (subject) => {
+// `tool` and `description` default to the workflow builder's first call; the platform's own wording for
+// another tool is `__oafAskBeforeCall("Approve agents.create", "agents.create", "The run wants to call …")`.
+(window as unknown as { __oafAskBeforeCall(subject: string, tool?: string, description?: string): void }).__oafAskBeforeCall = (subject, tool = "workflows.create", description = "") => {
   const conversation = fake.assistantConversations.at(-1);
   if (!conversation) throw new Error("no conversation");
-  const id = fake.plantPendingAction({ run_id: conversation.run_id, created_by_run: conversation.run_id, subject, tool_id: "workflows.create" });
+  const id = fake.plantPendingAction({ run_id: conversation.run_id, created_by_run: conversation.run_id, subject, description, tool_id: tool });
   fake.runEmits(conversation.run_id, "run.pending_action.created", { kind: "tool_approval", pending_action_id: id });
 };
 // `?agent_builder` (oaf-ui#20) lets the assistant build agents in the builder at `/agents/build/<id>`

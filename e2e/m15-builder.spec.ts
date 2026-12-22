@@ -170,6 +170,19 @@ test("missing_connection_pauses_and_shows_inline_setup", async ({ page }) => {
   expect((await calls(page)).map((c) => c.tool)).toContain("agents.add_tool");
 });
 
+test("the connection card picks up a focus left on nothing, and a refusal keeps it", async ({ page }) => {
+  await visit(page);
+  await build(page, INBOX, "Inbox sorter");
+  const setup = panel(page).getByTestId("inline-connection-setup");
+  // The New agent dialog has closed, so the focus is on nothing: the form's first field takes it.
+  await expect(setup.getByLabel("Name", { exact: true })).toBeFocused();
+  // From the keyboard: the card's own answer, refused, and the focus stays on it.
+  await setup.getByRole("button", { name: "I already connected it" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(panel(page).getByTestId("connection-not-connected")).toBeVisible();
+  await expect(setup.getByRole("button", { name: "I already connected it" })).toBeFocused();
+});
+
 test("hand_edit_visible_to_assistant_next_turn: Edit by hand is the agent page, and the assistant reads it", async ({ page }) => {
   await visit(page);
   await build(page, PLAIN);

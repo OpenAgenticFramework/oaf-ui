@@ -160,7 +160,7 @@ test("test_agent_page_memory_off_agent_answers_each_message_as_its_own_run", asy
   await ask(user, "Hello");
   const turn = await screen.findByTestId("chat-turn");
   expect(turn).toHaveTextContent("Hello");
-  await waitFor(() => expect(within(turn).getByTestId("live-run")).toHaveAttribute("aria-busy", "false"));
+  await waitFor(() => expect(within(turn).getByTestId("live-run")).toHaveAttribute("data-look", "done"));
   const [sent] = fake.requestsTo("/v1/runs", "POST");
   expect(sent.body).toMatchObject({ definition: { kind: "agent", id: agent.id, version: 1 }, input: { message: "Hello" }, test: false });
   expect(sent.body).not.toHaveProperty("thread_key");
@@ -401,7 +401,8 @@ test("test_agent_page_a_lost_poll_keeps_the_turn_and_checks_again", async () => 
   // `findByText` then `toBeVisible` is a race the test would lose by the notice going away.
   const seen: { status: string; sendDisabled: boolean }[] = [];
   const observer = new MutationObserver(() => {
-    const status = document.querySelector('[data-testid="chat-in-flight"] [role="status"]')?.textContent;
+    // The card's state word (the chat's one status line says it aloud; the card has no live region of its own).
+    const status = document.querySelector('[data-testid="chat-in-flight"] [data-run-card-state]')?.textContent;
     const send = [...document.querySelectorAll("button")].find((b) => b.textContent === "Send");
     // Held is `disabled` or `aria-disabled` with its reason (feedback states, 7a).
     const held = send ? send.disabled || send.getAttribute("aria-disabled") === "true" : false;

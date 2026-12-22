@@ -178,3 +178,28 @@ test("the card waits in the Needs you look and its warnings are amber, never dan
   expect(icon).toHaveClass("text-warning", "fb-tilt-once");
   expect(icon).not.toHaveClass("text-danger");
 });
+
+test("a tool approval worded by the platform reads as the step in words; the tool id stays behind details", async () => {
+  // The platform's own words for a tool approval (M09's ledger), as an install's assistant test saw them.
+  const ask = {
+    id: "pa_tool",
+    kind: "tool_approval",
+    status: "open",
+    subject: "Approve agents.create",
+    description: "The run wants to call agents.create, which writes or acts. Approve to let the call happen; reject to refuse it.",
+    change_diff: null,
+    confirms: null,
+    tool_id: "agents.create",
+  } as unknown as PendingAction;
+  const fake = new FakeApi();
+  await renderSignedIn(fake, () => <ApprovalCard action={ask} onAnswered={() => undefined} />);
+  const card = await screen.findByTestId("approval-card");
+  expect(within(card).getByRole("heading", { level: 3 })).toHaveTextContent(/^Create the agent$/);
+  expect(within(card).getByTestId("approval-description")).toHaveTextContent("The assistant asks before it takes this step, because it writes or acts. Approve to let it happen; reject to refuse it.");
+  // The id is read nowhere but in the platform's own text, folded under details.
+  const details = within(card).getByText("Show details").closest("details")!;
+  expect(details).not.toHaveAttribute("open");
+  expect(details).toHaveTextContent("The run wants to call agents.create");
+  details.remove();
+  expect(card).not.toHaveTextContent("agents.create");
+});

@@ -13,8 +13,9 @@
  * - `RunActivity` is the one line under a run's status: what it is doing now (the tool it is using,
  *   "Thinking…"), why it is queued, how long it took.
  * - `LiveRunCard` is a run as it happens, read from the event stream with the poll as the fallback
- *   (`useLiveRun`): its status, its activity, why it failed, and its answer. A screen reader hears
- *   status **changes** and "Answer ready", never each event.
+ *   (`useLiveRun`): its status, its activity, why it failed, and its answer. A screen reader hears its
+ *   one status line (`runLine.tsx`): status **changes**, each new step once, Reconnecting, and "Answer
+ *   ready", never each event. The card is never `aria-busy`.
  *
  * - When the run **needs you**, what it waits on is answered in the card itself (`RunNeedsYou`, oaf-ui#108;
  *   section 4.3): the approval with Approve / Reject, the form, or the connection to make, so a person
@@ -43,7 +44,6 @@ import { answerOf, structuredOf } from "./answer";
 import { closedToolStarts, toolRowOf } from "./events";
 import { formatDuration } from "./RunDetails";
 import { failureOf, RunStatusBadge, STEP_FAILED } from "./runStatus";
-import { limitOf } from "./trace";
 import { ActivitySpinner } from "../m06/ActivityLine";
 import { answeredBeforeOver } from "./runSteps";
 import { CauseWords, ShowInTimeline } from "./CauseWords";
@@ -52,6 +52,7 @@ import { addCatalogue } from "../../i18n/lazy";
 import liveRunWords from "../../i18n/lazy/liveRun.json";
 import { asksAPerson, pendingEventsOf, useWaitOn, WaitAwareBadge, type WaitOn } from "./conversationRun";
 import { RunNeedsYou } from "./PendingActionInline";
+import { runStateWords, timedOutWords, useRunLine, type LineNews } from "./runLine";
 
 addCatalogue(liveRunWords);
 
@@ -85,18 +86,20 @@ function useElapsed(since: number | null): number {
 }
 
 /**
- * Text for a polite live region, given **after** the region is on the page: a region that arrives
- * holding its text is not announced by every screen reader, so it mounts empty and is filled.
+ * A card's one polite live region, its words given **after** the region is on the page: a region
+ * that arrives holding its text is not announced by every screen reader, so it mounts empty and is filled
+ * 50 ms later. Each piece of news is its own node (`news.key`), so news is said when it comes and a
+ * re-render that brings none changes nothing.
  */
-function Announce({ text }: { text: string }) {
-  const [said, setSaid] = useState("");
+function Announce({ news }: { news: LineNews | null }) {
+  const [ready, setReady] = useState(false);
   useEffect(() => {
-    const timer = setTimeout(() => setSaid(text), 50);
+    const timer = setTimeout(() => setReady(true), 50);
     return () => clearTimeout(timer);
-  }, [text]);
+  }, []);
   return (
     <span role="status" aria-live="polite" className="sr-only" data-testid="run-announce">
-      {said}
+      {ready && news && <span key={news.key}>{news.words}</span>}
     </span>
   );
 }
@@ -112,7 +115,8 @@ export function RunStarting({ slowAfterMs = SLOW_START_MS }: { slowAfterMs?: num
     return () => clearTimeout(timer);
   }, [slowAfterMs]);
   return (
-    <RunCardFrame look="working" data-testid="run-starting" aria-busy="true" inner="gap-stack-sm">
+    // Never busy: a busy card would let a screen reader hold back its own announcement.
+    <RunCardFrame look="working" data-testid="run-starting" inner="gap-stack-sm">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <RunWorking status="starting" label={t("runs.live.starting")} />
         <span className="font-mono text-xs text-fg-muted tabular-nums">{t("runs.live.elapsed", { seconds })}</span>
@@ -124,7 +128,7 @@ export function RunStarting({ slowAfterMs = SLOW_START_MS }: { slowAfterMs?: num
           {t("runs.live.slow_start")}
         </p>
       )}
-      <Announce text={slow ? t("runs.live.slow_start") : t("runs.live.started")} />
+      <Announce news={slow ? { key: "slow", words: t("runs.live.slow_start") } : { key: "started", words: t("runs.live.started") }} />
     </RunCardFrame>
   );
 }
@@ -209,22 +213,25 @@ export function RunWorking({ status, label, waitingOnStep = false }: { status: R
   );
 }
 
-/** The words of a limit that stopped a run (`limit_hit`): "longest run time"; the code for one not catalogued. */
-const LIMITS = new Set(["max_steps", "max_run_time", "max_spend", "parent_limit"]);
-
-/** "This run was stopped by a limit: longest run time." — or the plain sentence when no limit is named. */
-export function timedOutWords(run: Run, events: readonly RunEvent[], t: Translate): string {
-  const limit = limitOf(run, events);
-  if (limit === null) return t("runs.live.supporting.timed_out");
-  return t("runs.trace.limit_ended", { limit: LIMITS.has(limit) ? t(`runs.trace.limit.${limit}`) : limit });
-}
-
 /**
  * A run a limit stopped (approved 7c, d-outcome warning B): a warning, not a failure. Its icon tilts once
  * as it arrives (the Banner's cue), it names the limit, and Try again is its one action when there is a way
- * to try again (`onTryAgain`; it may return a promise, and the button is busy until it settles).
+ * to try again (`onTryAgain`; it may return a promise, and the button is busy until it settles). `note`
+ * where a status line has said the limit already (a run card's): words to read, not said a second time.
  */
-export function RunTimedOut({ run, events, onTryAgain, children }: { run: Run; events: readonly RunEvent[]; onTryAgain?: () => unknown; children?: ReactNode }) {
+export function RunTimedOut({
+  run,
+  events,
+  onTryAgain,
+  note,
+  children,
+}: {
+  run: Run;
+  events: readonly RunEvent[];
+  onTryAgain?: () => unknown;
+  note?: boolean;
+  children?: ReactNode;
+}) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const again = async () => {
@@ -240,6 +247,7 @@ export function RunTimedOut({ run, events, onTryAgain, children }: { run: Run; e
     <Banner
       tone="warning"
       icon={TimerOff}
+      note={note}
       data-testid="run-timed-out"
       title={timedOutWords(run, events, t)}
       actions={
@@ -264,6 +272,8 @@ export function RunTimedOut({ run, events, onTryAgain, children }: { run: Run; e
  * - `Live updates paused` once the event stream dropped and the view fell back to the poll for good: the
  *   run still moves on, a read every `pollMs`. Not said when the stream was simply never served (an
  *   install that does not route it): nothing was paused there.
+ *
+ * `speak={false}` inside a run card, whose one status line says it (`useReadTrouble`).
  */
 export function LiveReadState({
   retrying,
@@ -271,18 +281,21 @@ export function LiveReadState({
   transport,
   over,
   pollMs,
+  speak = true,
 }: {
   retrying: boolean;
   offline: boolean;
   transport: RunTransport;
   over: boolean;
   pollMs: number;
+  speak?: boolean;
 }) {
   const t = useT();
-  const dropped = useStreamDropped(retrying, transport);
-  if (retrying) {
+  const trouble = useReadTrouble(retrying, transport, over);
+  const role = speak ? "status" : undefined;
+  if (trouble === "reconnecting") {
     return (
-      <p role="status" data-testid="run-reconnecting" data-tone={offline ? "offline" : undefined} className={cn("m-0 flex items-center gap-inline-xs text-sm", offline ? "text-offline" : "text-fg-muted")}>
+      <p role={role} data-testid="run-reconnecting" data-tone={offline ? "offline" : undefined} className={cn("m-0 flex items-center gap-inline-xs text-sm", offline ? "text-offline" : "text-fg-muted")}>
         <RefreshCw aria-hidden data-reconnecting className="size-icon-sm shrink-0 fb-spin-slow motion-reduce:hidden" />
         <WifiOff aria-hidden data-static-twin className="hidden size-icon-sm shrink-0 motion-reduce:inline" />
         <span>
@@ -292,9 +305,9 @@ export function LiveReadState({
       </p>
     );
   }
-  if (!over && dropped && transport === "poll") {
+  if (trouble === "paused") {
     return (
-      <p role="status" data-testid="run-live-paused" className="m-0 flex items-center gap-inline-xs text-sm text-fg-muted">
+      <p role={role} data-testid="run-live-paused" className="m-0 flex items-center gap-inline-xs text-sm text-fg-muted">
         <CirclePause aria-hidden className="size-icon-sm shrink-0" />
         {t("ds.offline.live_paused", { seconds: Math.max(1, Math.round(pollMs / 1000)) })}
       </p>
@@ -308,6 +321,21 @@ function useStreamDropped(retrying: boolean, transport: RunTransport): boolean {
   const [dropped, setDropped] = useState(false);
   if (!dropped && retrying && transport === "stream") setDropped(true);
   return dropped;
+}
+
+/** How a live read is going when it is not going well (`LiveReadState`): reconnecting, paused, or null. */
+export function useReadTrouble(retrying: boolean, transport: RunTransport, over: boolean): "reconnecting" | "paused" | null {
+  const dropped = useStreamDropped(retrying, transport);
+  if (retrying) return "reconnecting";
+  if (!over && dropped && transport === "poll") return "paused";
+  return null;
+}
+
+/** A read in trouble in words, for a status line: "Reconnecting", "Live updates paused. …". */
+export function readTroubleWords(trouble: "reconnecting" | "paused" | null, pollMs: number, t: Translate): string | null {
+  if (trouble === "reconnecting") return t("ds.offline.reconnecting");
+  if (trouble === "paused") return t("ds.offline.live_paused", { seconds: Math.max(1, Math.round(pollMs / 1000)) });
+  return null;
 }
 
 /**
@@ -421,19 +449,26 @@ export function RunAnswer({
 }
 
 /**
- * What a screen reader hears about a run: each status it reaches, once, then "Answer ready".
- * Events in between are not announced (section 4.2: state changes only). A run that comes to need a
- * person says what it needs (F-035), and one that waits on its own step says so, rather than "Working".
+ * What a screen reader hears about a run: the card's one status line (`useRunLine`). Each status
+ * it reaches, once, then "Answer ready"; each new step as it arrives; Reconnecting while the reads fail.
+ * Nothing else in the card is a live region, and the card is never busy.
  */
-function RunAnnouncer({ run, answered, waitOn }: { run: Run | undefined; answered: boolean; waitOn: WaitOn | undefined }) {
+function RunLine({
+  run,
+  events,
+  answered,
+  waitOn,
+  trouble,
+}: {
+  run: Run | undefined;
+  events: readonly RunEvent[];
+  answered: boolean;
+  waitOn: WaitOn | undefined;
+  trouble: string | null;
+}) {
   const t = useT();
-  if (!run) return null;
-  let text: string;
-  if (answered && run.status === "succeeded") text = t("runs.live.answer_ready");
-  else if (run.status === "waiting" && waitOn === "step") text = t("runs.live.supporting.waiting_step");
-  else if (run.status === "waiting" && waitOn === "person") text = t("runs.live.needs_you_now");
-  else text = t("runs.live.status_now", { status: t(`runs.status.${run.status}`) });
-  return <Announce text={text} />;
+  const news = useRunLine({ run, events, waitOn, trouble, state: run ? runStateWords(run, events, answered, waitOn, t) : null });
+  return <Announce news={news} />;
 }
 
 /**
@@ -487,6 +522,7 @@ export function LiveRunCard({
   const answered = run !== undefined && answerOf(run, events) !== null;
   const finishing = run !== undefined && answeredBeforeOver(run, events);
   const look = runCardLook(run, waitOn);
+  const trouble = readTroubleWords(useReadTrouble(retrying, transport, over), pollMs, t);
   // An ending is drawn in (check or X, one ring) only when this card saw the run before it ended: a card
   // that opens on a run long over stays still.
   const [sawWorking, setSawWorking] = useState(false);
@@ -512,7 +548,8 @@ export function LiveRunCard({
     <WaitAwareBadge status={run.status} waitOn={waitOn} answered={finishing} />
   );
   return (
-    <RunCardFrame look={look} data-testid="live-run" data-run-id={runId} aria-busy={!over}>
+    // Never busy: its one status line (`RunLine`) is heard as the run moves, not held to the end.
+    <RunCardFrame look={look} data-testid="live-run" data-run-id={runId}>
       <div className="flex flex-wrap items-center gap-2">
         {state}
         {/* A timed-out run's warning names the limit; the line would say it twice. */}
@@ -523,16 +560,16 @@ export function LiveRunCard({
           {t("runs.live.open_run")}
         </Link>
       </div>
-      <LiveReadState retrying={retrying} offline={offline} transport={transport} over={over} pollMs={pollMs} />
+      <LiveReadState retrying={retrying} offline={offline} transport={transport} over={over} pollMs={pollMs} speak={false} />
       {error && <ApiErrorMessage error={error} />}
-      {run?.status === "timed_out" ? <RunTimedOut run={run} events={events} onTryAgain={onTryAgain} /> : failure && <ApiErrorMessage error={failure} />}
+      {run?.status === "timed_out" ? <RunTimedOut run={run} events={events} onTryAgain={onTryAgain} note /> : failure && <ApiErrorMessage error={failure} />}
       {/* A step that failed with a code: its catalogued words, right under "A step of this run failed." (oaf-ui#142, A3). */}
       {failure?.error.code === STEP_FAILED && <StepCause runId={runId} events={events} />}
       {run && steps?.(run, events)}
       <NeedsYouInCard run={run} events={events} />
       {run && <RunAnswer run={run} events={events} leading={answerLeading} />}
       {actions}
-      <RunAnnouncer run={run} answered={answered} waitOn={waitOn} />
+      <RunLine run={run} events={events} answered={answered} waitOn={waitOn} trouble={trouble} />
     </RunCardFrame>
   );
 }

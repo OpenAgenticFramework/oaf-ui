@@ -7226,7 +7226,9 @@ export interface components {
          * @description What uses a connection (oaf-ui#138): the agents and workflows whose draft or live version
          *     names it, as ``listTargetConnections`` reads a target, oldest first. Only the ones the caller
          *     may read are listed; the others in the caller's workspace are only counted in ``hidden``, with
-         *     no id and no name, so removing it can say "and N more you cannot see".
+         *     no id and no name, so removing it can say "and N more you cannot see". An agent whose draft
+         *     the caller may not see (neither edit nor test rights) is listed only when its published
+         *     version names the connection, under that version's name, as ``getAgent`` shows it.
          */
         ConnectionUsage: {
             /** Agents */
@@ -13237,7 +13239,8 @@ export interface components {
         };
         /**
          * WorkflowSummary
-         * @description One row of ``listWorkflows``: ``Workflow`` without ``graph`` and ``problems``.
+         * @description One row of ``listWorkflows``: ``Workflow`` without ``graph`` and ``problems``, plus the
+         *     workflow's trio (``m08_workflows.trio``).
          */
         WorkflowSummary: {
             /**
@@ -13266,6 +13269,8 @@ export interface components {
             state: "draft" | "published";
             /** Team Id */
             team_id?: string | null;
+            /** @description How the workflow starts, what it does and what it produces, one slug each: its published version's while it has one, its draft's otherwise. Derived from the graph by a fixed rule, never by a model. A client treats null as absent. */
+            trio?: components["schemas"]["WorkflowTrio"] | null;
             /**
              * Updated At
              * Format: date-time
@@ -13450,6 +13455,29 @@ export interface components {
             version: number;
             /** Workflow Id */
             workflow_id: string;
+        };
+        /**
+         * WorkflowTrio
+         * @description How the workflow starts (``input``), what it does (``process``) and what it produces
+         *     (``output``): one slug each from a closed set, ``unclassified`` when nothing matched. Derived
+         *     from the graph by a fixed rule, never by a model.
+         */
+        WorkflowTrio: {
+            /**
+             * Input
+             * @enum {string}
+             */
+            input: "manual" | "schedule" | "api" | "email" | "feed" | "event" | "form" | "chat" | "file" | "unclassified";
+            /**
+             * Output
+             * @enum {string}
+             */
+            output: "notify" | "document" | "api" | "record" | "external" | "handoff" | "report" | "unclassified";
+            /**
+             * Process
+             * @enum {string}
+             */
+            process: "approval" | "agent" | "tool" | "decision" | "loop" | "wait" | "transform" | "unclassified";
         };
         /**
          * WorkflowVersion

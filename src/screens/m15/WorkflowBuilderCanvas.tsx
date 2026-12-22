@@ -37,7 +37,7 @@ import { ArrowLeft, Bot, CheckCircle2, Ellipsis, FilePen, Hand, History, List, P
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { asErrorBody } from "../../api/errors";
 import { hasUnpublishedChanges } from "../../api/liveVersion";
-import { usePolledRun } from "../../api/poll";
+import { useLiveRun } from "../../api/poll";
 import { useApi, useMe, useMyActions } from "../../api/react";
 import { Canvas, CanvasOutline, addNode, connect, indexKinds, portsOf, undisplay, type CanvasNodeContentProps } from "../../ds/canvas";
 import type { CanvasTarget, GraphProblem, WorkflowGraph } from "../../ds/canvas/graph";
@@ -209,7 +209,9 @@ function BuilderCanvas({
   const phone = useMediaQuery(MOBILE_QUERY);
 
   // ---- the assistant: its run, its log, its changes and its requests ----------------------------------------
-  const { events, error: runError, stopped } = usePolledRun(conversation.run_id, { intervalMs: pollMs });
+  // Followed on the run's event stream, with the poll as the fallback: while a request waits for the
+  // person nothing moves, and the stream says when something does.
+  const { events, error: runError, stopped, transport } = useLiveRun(conversation.run_id, { intervalMs: pollMs });
   const lines = useMemo(() => logLinesOf(events), [events]);
   const approvalRules = useMemo(() => approvalRulesOf(events), [events]);
   const modelFailure = useMemo(() => modelFailureOf(events), [events]);
@@ -222,7 +224,7 @@ function BuilderCanvas({
     queryFn: () => listAllChanges(client, conversation.id),
   });
   // Read again on every pending-action event and on a timer while the run goes on (oaf-ui#116).
-  const pending = useRunPendingActions(conversation.run_id, { events, moved, stopped, pollMs: pendingPollMs });
+  const pending = useRunPendingActions(conversation.run_id, { events, moved, stopped, streaming: transport === "stream", pollMs: pendingPollMs });
   const workflowId = workflowOf(conversation, changes.data ?? []);
   useEffect(() => {
     if (stopped) void queryClient.invalidateQueries({ queryKey: conversationKey(conversation.id) });
