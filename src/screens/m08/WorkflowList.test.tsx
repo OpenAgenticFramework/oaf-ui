@@ -239,6 +239,33 @@ test("a published workflow shows the trio its live version was published with, n
   expect(within(card).getByRole("img", { name: "Input: API call. Process: Tool. Output: Record." })).toBeVisible();
 });
 
+test("a draft whose trio has an unclassified slot shows the incomplete draft state, not the generic symbol", async () => {
+  const fake = new FakeApi();
+  fake.workflows.plantTrio(fake.workflows.draft("Blank hooks").id, { input: "manual", process: "unclassified", output: "unclassified" });
+  await renderSignedIn(fake, () => <WorkflowList />);
+  const list = await screen.findByRole("list", { name: "Workflows" }, { timeout: 5_000 });
+  const card = cardOf(list, "Blank hooks");
+  const trio = within(card).getByRole("img", {
+    name: "Incomplete draft. Input: Manual start. Process: Under construction. Output: Under construction.",
+  });
+  expect(trio).toHaveAttribute("data-flow-state", "incomplete");
+  const used = [...trio.querySelectorAll("use")].map((u) => u.getAttribute("href"));
+  expect(used).toContain("#oaf-flow-incomplete");
+  expect(used).not.toContain("#oaf-flow-unclassified");
+});
+
+test("a published workflow whose stored trio still holds unclassified (old data) keeps the generic symbol", async () => {
+  const fake = new FakeApi();
+  const old = fake.workflows.draft("Old import");
+  fake.workflows.plantTrio(old.id, { input: "api", process: "tool", output: "unclassified" });
+  fake.workflows.publishAsSomebody(old.id);
+  await renderSignedIn(fake, () => <WorkflowList />);
+  const list = await screen.findByRole("list", { name: "Workflows" }, { timeout: 5_000 });
+  const trio = within(cardOf(list, "Old import")).getByRole("img", { name: "Input: API call. Process: Tool. Output: Not classified." });
+  expect(trio).not.toHaveAttribute("data-flow-state");
+  expect([...trio.querySelectorAll("use")].map((u) => u.getAttribute("href"))).toContain("#oaf-flow-unclassified");
+});
+
 test("the trio is said in Spanish too", async () => {
   await i18n.changeLanguage("es");
   try {

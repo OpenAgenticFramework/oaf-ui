@@ -8,7 +8,7 @@ import { afterEach, expect, test } from "vitest";
 import { i18n } from "../../i18n";
 import { TooltipProvider } from "../components/tooltip";
 import words from "../../i18n/lazy/flowTrio.json";
-import { ARROW_ID, SLUGS, STAGES, symbolId, wordKey } from "./flowTrioSlugs";
+import { ARROW_ID, INCOMPLETE_ID, isIncompleteDraft, SLUGS, STAGES, symbolId, wordKey } from "./flowTrioSlugs";
 import { FlowSprite, FlowTrio } from "./FlowTrio";
 
 afterEach(async () => {
@@ -43,6 +43,34 @@ test("a slot nothing says is drawn as unclassified", () => {
   expect(hrefs(trio).filter((h) => h === "#oaf-flow-unclassified")).toHaveLength(2);
 });
 
+test("an incomplete draft draws its unclassified slots as under construction and says it is an incomplete draft", () => {
+  render(<FlowTrio trio={{ input: "manual", process: "unclassified", output: "unclassified" }} incomplete />);
+  const trio = screen.getByRole("img", {
+    name: "Incomplete draft. Input: Manual start. Process: Under construction. Output: Under construction.",
+  });
+  expect(trio).toHaveAttribute("data-flow-state", "incomplete");
+  expect(hrefs(trio)).toEqual(["#oaf-flow-input-manual", `#${ARROW_ID}`, `#${INCOMPLETE_ID}`, `#${ARROW_ID}`, `#${INCOMPLETE_ID}`]);
+  expect(hrefs(trio)).not.toContain("#oaf-flow-unclassified");
+  // The word is in sight too, not only in the name.
+  expect([...trio.querySelectorAll("[data-flow-word]")].map((w) => w.textContent)).toEqual(["Manual start", "Under construction", "Under construction"]);
+  expect(trio.querySelectorAll("[data-flow-step][data-flow-incomplete]")).toHaveLength(2);
+});
+
+test("an incomplete draft says it in Spanish", async () => {
+  await i18n.changeLanguage("es");
+  render(<FlowTrio trio={{ input: "unclassified", process: "agent", output: "unclassified" }} incomplete />);
+  expect(
+    screen.getByRole("img", { name: "Borrador incompleto. Entrada: En construcción. Proceso: Agente. Salida: En construcción." }),
+  ).toBeVisible();
+});
+
+test("only a draft with an unclassified slot is an incomplete draft; a published one keeps the generic symbol", () => {
+  expect(isIncompleteDraft("draft", { input: "manual", process: "unclassified", output: "notify" })).toBe(true);
+  expect(isIncompleteDraft("draft", { input: "unclassified", process: "unclassified", output: "unclassified" })).toBe(true);
+  expect(isIncompleteDraft("draft", { input: "manual", process: "agent", output: "notify" })).toBe(false);
+  expect(isIncompleteDraft("published", { input: "manual", process: "unclassified", output: "unclassified" })).toBe(false);
+});
+
 test("every slug of every stage has a symbol in the sprite and words in English and Spanish", () => {
   const { container } = render(<FlowSprite />);
   const sprite = container.querySelector("svg")!;
@@ -56,8 +84,13 @@ test("every slug of every stage has a symbol in the sprite and words in English 
     }
   }
   expect(ids).toContain(ARROW_ID);
-  // 9 inputs, 7 processes, 7 outputs, unclassified and the arrow: nothing else.
-  expect(ids.size).toBe(25);
+  expect(ids).toContain(INCOMPLETE_ID);
+  for (const lang of ["en", "es"] as const) {
+    expect(typeof lookup(lang, "flowTrio.incomplete"), `${lang} incomplete`).toBe("string");
+    expect(typeof lookup(lang, "flowTrio.incomplete_label"), `${lang} incomplete_label`).toBe("string");
+  }
+  // 9 inputs, 7 processes, 7 outputs, unclassified, under construction and the arrow: nothing else.
+  expect(ids.size).toBe(26);
 });
 
 test("the sprite and the header use no lucide icon and no inline style (CSP)", () => {
@@ -84,6 +117,19 @@ test("still at rest; it moves only while its card is hovered or holds the focus,
     expect(properties.length).toBeGreaterThan(0);
     for (const property of properties) expect(["opacity", "transform"]).toContain(property);
   }
+});
+
+test("the header has a border from the design tokens, the card's radius, and the same one when it is an incomplete draft", () => {
+  const css = readFileSync("src/ds/patterns/flowTrio.css", "utf8");
+  const trioRule = /\.oaf-flow-trio \{([^}]*)\}/.exec(css)?.[1] ?? "";
+  expect(trioRule).toMatch(/border:\s*var\(--oaf-border-width\) solid var\(--oaf-flow-trio-border-color\)/);
+  expect(trioRule).toMatch(/border-radius:\s*var\(--oaf-flow-trio-radius\)/);
+  // No rule changes it for the incomplete state.
+  expect(css).not.toMatch(/data-flow-state[^{]*\{[^}]*border/);
+  const tokens = readFileSync("src/ds/tokens.css", "utf8");
+  // A non-text line (3:1, measured by check:contrast) and the card's own radius (CardGrid: rounded-lg).
+  expect(tokens).toMatch(/--oaf-flow-trio-border-color:\s*var\(--oaf-color-border-strong\);/);
+  expect(tokens).toMatch(/--oaf-flow-trio-radius:\s*var\(--oaf-radius-lg\);/);
 });
 
 test("a tap opens the note and a second tap closes it (the tooltip by itself ignores touch)", async () => {

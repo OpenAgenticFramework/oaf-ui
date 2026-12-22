@@ -87,6 +87,8 @@ export const NON_TEXT_PAIRS: Pair[] = [
     (t) => on(t, [c("bg-canvas"), c("bg-page"), c("bg-surface")]),
   ),
   ...on("composer-border-draft", [c("bg-page"), c("bg-surface")]),
+  // The flow trio's container line, on the card at rest and hovered and on its own fill.
+  ...on("flow-trio-border-color", [c("bg-surface"), c("bg-hover"), c("bg-subtle")]),
   [c("qr-dark"), c("qr-light")],
   // Feedback (src/ds/feedback.css): the activity ring, spinner, bar and dots, on every ground and on its track.
   ...on(c("activity"), [...BASE_SURFACES, c("bg-canvas"), c("activity-bg"), "activity-track"]),

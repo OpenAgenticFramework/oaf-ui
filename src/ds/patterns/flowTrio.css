@@ -1,6 +1,7 @@
 /*
  * Flow trio (FlowTrio.tsx): a card's INPUT, PROCESS, OUTPUT header. Semantic and component tokens only (TOKENS.md
- * rule 2). Still at rest: three symbols in a row with an arrow between each. While the card that carries
+ * rule 2). A bordered box (`--oaf-flow-trio-border-color`, `--oaf-flow-trio-radius`: the card's), the same for an
+ * incomplete draft. Still at rest: three symbols in a row with an arrow between each. While the card that carries
  * `oaf-flow-host` is hovered or holds the focus, each symbol lifts in turn and a dot travels each arrow, input to
  * output, one cycle of `--oaf-flow-trio-cycle`: transform and opacity only. Under reduced motion nothing moves, and the
  * arrows, drawn at rest, keep the direction.
@@ -18,6 +19,9 @@
   justify-content: center;
   gap: var(--oaf-space-inline-xs);
   padding: var(--oaf-space-inset-sm);
+  /* The same line in every state, incomplete drafts included. */
+  border: var(--oaf-border-width) solid var(--oaf-flow-trio-border-color);
+  border-radius: var(--oaf-flow-trio-radius);
 }
 
 .oaf-flow-step {

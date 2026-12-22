@@ -3,6 +3,8 @@
     "flowTrio": {
       "label": "Input: {input}. Process: {process}. Output: {output}.",
       "unclassified": "Not classified",
+      "incomplete": "Under construction",
+      "incomplete_label": "Incomplete draft. {trio}",
       "can_ask_approval": "Can ask for approval",
       "input": {
         "manual": "Manual start",
@@ -39,6 +41,8 @@
     "flowTrio": {
       "label": "Entrada: {input}. Proceso: {process}. Salida: {output}.",
       "unclassified": "Sin clasificar",
+      "incomplete": "En construcción",
+      "incomplete_label": "Borrador incompleto. {trio}",
       "can_ask_approval": "Puede pedir aprobación",
       "input": {
         "manual": "Inicio manual",

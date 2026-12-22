@@ -3,7 +3,8 @@
 
 /**
  * **What a workflow takes, does and gives** (the flow trio): the closed sets of the three symbols a card's header
- * shows, INPUT, PROCESS and OUTPUT, each with "unclassified" for a slot nothing says.
+ * shows, INPUT, PROCESS and OUTPUT, each with "unclassified" for a slot nothing says (drawn "under construction"
+ * while the workflow is still a draft: `isIncompleteDraft`).
  *
  * The slugs are the ones of the contract amendment (M08-workflows, OpenAgenticFramework#193) and of oaf-api's
  * `m08_workflows/trio.py`. They live here only, so a rename is one edit; the sprite (`FlowTrio.tsx`) and the words
@@ -50,6 +51,21 @@ export function isKnownTrio(trio: { readonly [S in Stage]: string }): trio is Tr
 /** The sprite symbol of a slot: one per stage and slug, "unclassified" shared by the three. */
 export function symbolId(stage: Stage, slug: string): string {
   return slug === UNCLASSIFIED ? "oaf-flow-unclassified" : `oaf-flow-${stage}-${slug}`;
+}
+
+/**
+ * The "under construction" symbol: what an **incomplete draft** (`isIncompleteDraft`) shows in each slot nothing says
+ * yet, instead of the generic "unclassified" one, with the words `flowTrio.incomplete`.
+ */
+export const INCOMPLETE_ID = "oaf-flow-incomplete";
+
+/**
+ * Whether a workflow is an incomplete draft: still a draft, with a trio that has at least one unclassified slot (its
+ * graph has no trigger, no step or no output yet). A published workflow whose stored trio still holds unclassified
+ * (old data) is not one: it keeps the generic symbol.
+ */
+export function isIncompleteDraft(state: "draft" | "published", trio: Trio): boolean {
+  return state === "draft" && STAGES.some((stage) => trio[stage] === UNCLASSIFIED);
 }
 
 /** The arrow between two symbols, in the direction the data goes. */

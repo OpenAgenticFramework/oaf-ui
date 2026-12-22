@@ -6,7 +6,12 @@
  * (OUTPUT), with an arrow between each in the direction the data goes. The slugs and their order: `flowTrioSlugs.ts`.
  *
  * - **Symbols** come from this file's own sprite (`FlowSprite`, drawn once per page), not from lucide: 9 inputs,
- *   7 processes, 7 outputs, "unclassified" and the arrow, all 24 by 24 strokes in `currentColor`.
+ *   7 processes, 7 outputs, "unclassified", "under construction" and the arrow, all 24 by 24 strokes in
+ *   `currentColor`.
+ * - **Incomplete draft** (`incomplete`, see `isIncompleteDraft`): a draft whose trio has an unclassified slot draws
+ *   each such slot "under construction" (a dashed ring with a pencil, word "Under construction") instead of the
+ *   generic "unclassified" symbol, and its name starts with "Incomplete draft.". The other slots, the arrows and the
+ *   motion are the same as any header.
  * - **Words.** The whole header is one image named in a sentence ("Input: Schedule. Process: Human approval.
  *   Output: Notice."); each symbol also has its word under it, so nobody has to guess what a symbol means.
  * - **Motion** (`flowTrio.css`): still at rest. While its card is hovered or holds the focus (the card carries
@@ -21,7 +26,7 @@ import { cn } from "../cn";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/flowTrio.json";
-import { ARROW_ID, STAGES, symbolId, UNCLASSIFIED, wordKey, type Stage, type Trio } from "./flowTrioSlugs";
+import { ARROW_ID, INCOMPLETE_ID, STAGES, symbolId, UNCLASSIFIED, wordKey, type Stage, type Trio } from "./flowTrioSlugs";
 import "./flowTrio.css";
 
 addCatalogue(words);
@@ -116,6 +121,14 @@ const UNCLASSIFIED_STROKES = (
   </>
 );
 
+/** Under construction: a ring still being drawn (dashed) with a pencil in it. */
+const INCOMPLETE_STROKES = (
+  <>
+    <circle cx="12" cy="12" r="9" strokeDasharray="3 3" />
+    <path d="m8.5 15.5.8-2.8 5-5a1.4 1.4 0 0 1 2 2l-5 5z" />
+  </>
+);
+
 const ARROW_STROKES = <path d="M3 12h17M15 7l5 5-5 5" />;
 
 /** The sprite: every symbol once, hidden. Draw it once on a page that shows a `FlowTrio`. */
@@ -131,6 +144,9 @@ export function FlowSprite() {
       )}
       <symbol id={symbolId("input", UNCLASSIFIED)} viewBox="0 0 24 24">
         {UNCLASSIFIED_STROKES}
+      </symbol>
+      <symbol id={INCOMPLETE_ID} viewBox="0 0 24 24">
+        {INCOMPLETE_STROKES}
       </symbol>
       <symbol id={ARROW_ID} viewBox="0 0 24 24">
         {ARROW_STROKES}
@@ -154,8 +170,10 @@ function SpriteUse({ id, className }: { id: string; className: string }) {
  * said in the header's name, the process word is dotted under, and the header becomes a stop of the keyboard with
  * the note as its tooltip, so a pointer, the keyboard and a tap all reach it (a tap opens it and a second tap, or one
  * elsewhere, closes it: the tooltip itself ignores touch).
+ *
+ * `incomplete` marks an incomplete draft (`isIncompleteDraft`): its unclassified slots are drawn under construction.
  */
-export function FlowTrio({ trio, note, className }: { trio: Trio; note?: string; className?: string }) {
+export function FlowTrio({ trio, note, incomplete = false, className }: { trio: Trio; note?: string; incomplete?: boolean; className?: string }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   // Whether the press that ends in this click was a touch, and whether the note was open when it began.
@@ -168,10 +186,11 @@ export function FlowTrio({ trio, note, className }: { trio: Trio; note?: string;
     event.preventDefault(); // keeps the tooltip's own click handler from closing it again
     setOpen(!tap.current.wasOpen);
   };
-  const word = (stage: Stage) => t(wordKey(stage, trio[stage]));
+  const building = (stage: Stage) => incomplete && trio[stage] === UNCLASSIFIED;
+  const word = (stage: Stage) => t(building(stage) ? "flowTrio.incomplete" : wordKey(stage, trio[stage]));
   const step = (stage: Stage) => (
-    <span className="oaf-flow-step" data-flow-step={stage}>
-      <SpriteUse id={symbolId(stage, trio[stage])} className="oaf-flow-symbol" />
+    <span className="oaf-flow-step" data-flow-step={stage} data-flow-incomplete={building(stage) || undefined}>
+      <SpriteUse id={building(stage) ? INCOMPLETE_ID : symbolId(stage, trio[stage])} className="oaf-flow-symbol" />
       <span data-flow-word className={cn("text-caption text-fg", note && stage === "process" && "underline decoration-dotted underline-offset-2")}>
         {word(stage)}
       </span>
@@ -183,15 +202,17 @@ export function FlowTrio({ trio, note, className }: { trio: Trio; note?: string;
       <span className="oaf-flow-pulse" />
     </span>
   );
-  const label = t("flowTrio.label", { input: word("input"), process: word("process"), output: word("output") });
+  const sentence = t("flowTrio.label", { input: word("input"), process: word("process"), output: word("output") });
+  const label = incomplete ? t("flowTrio.incomplete_label", { trio: sentence }) : sentence;
   const header = (
     <div
       role="img"
       aria-label={note ? `${label} ${note}.` : label}
+      data-flow-state={incomplete ? "incomplete" : undefined}
       tabIndex={note ? 0 : undefined}
       onPointerDown={note ? onPointerDown : undefined}
       onClick={note ? onClick : undefined}
-      className={cn("oaf-flow-trio rounded-md bg-subtle text-fg", note && "cursor-help", className)}
+      className={cn("oaf-flow-trio bg-subtle text-fg", note && "cursor-help", className)}
     >
       {step("input")}
       {link}

@@ -54,6 +54,8 @@ test("the header comes with the card and never moves the card: no jump when it l
   const header = card(page, "Lead finder").locator(".oaf-flow-trio");
   // Drawn in the same paint as the card's title: never added after it.
   expect(await card(page, "Lead finder").evaluate((el) => el.firstElementChild?.classList.contains("oaf-flow-trio"))).toBe(true);
+  // Fully in view first, so the hover below does not scroll the page and only the header could move.
+  await card(page, "Lead finder").scrollIntoViewIfNeeded();
   await settled(page);
   const before = await card(page, "Lead finder").boundingBox();
   const title = await card(page, "Lead finder").getByRole("heading").boundingBox();
@@ -95,6 +97,64 @@ test("under reduced motion nothing moves on hover or focus, and the arrows stay"
   expect(await moving(page, "Lead finder")).toBe(0);
   for (const arrow of await lead.locator(".oaf-flow-arrow").all()) await expect(arrow).toBeVisible();
 });
+
+test("a draft with an unclassified slot shows the incomplete draft state; a published one with old data keeps the generic symbol", async ({ page }) => {
+  await visit(page);
+  const half = card(page, "Half built").getByRole("img", {
+    name: "Incomplete draft. Input: Manual start. Process: Under construction. Output: Under construction.",
+  });
+  await expect(half).toBeVisible();
+  await expect(half).toHaveAttribute("data-flow-state", "incomplete");
+  await expect(half.locator('use[href="#oaf-flow-incomplete"]')).toHaveCount(2);
+  await expect(half.getByText("Under construction")).toHaveCount(2);
+  for (const arrow of await half.locator(".oaf-flow-arrow").all()) await expect(arrow).toBeVisible();
+  const old = card(page, "Old import").getByRole("img", { name: "Input: API call. Process: Tool. Output: Not classified." });
+  await expect(old).toBeVisible();
+  await expect(old.locator('use[href="#oaf-flow-unclassified"]')).toHaveCount(1);
+  await expect(old.locator('use[href="#oaf-flow-incomplete"]')).toHaveCount(0);
+});
+
+test("the incomplete draft moves like any header on hover, in the data's direction, and not under reduced motion", async ({ page }) => {
+  await visit(page);
+  await card(page, "Half built").hover();
+  await expect.poll(() => moving(page, "Half built")).toBeGreaterThan(0);
+  await page.mouse.move(0, 0);
+  await expect.poll(() => moving(page, "Half built")).toBe(0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await card(page, "Half built").hover();
+  await page.waitForTimeout(300);
+  expect(await moving(page, "Half built")).toBe(0);
+  for (const arrow of await card(page, "Half built").locator(".oaf-flow-arrow").all()) await expect(arrow).toBeVisible();
+});
+
+test("the incomplete draft is said in Spanish", async ({ page }) => {
+  await page.goto(`/ds-gallery.html?screens&at=${encodeURIComponent("/workflows")}&lang=es&workflow_trios`);
+  const spanish = page.locator("#main").getByRole("list", { name: "Flujos de trabajo" });
+  const half = spanish.getByRole("listitem").filter({ has: page.getByRole("link", { name: "Half built", exact: true }) });
+  await expect(
+    half.getByRole("img", { name: "Borrador incompleto. Entrada: Inicio manual. Proceso: En construcción. Salida: En construcción." }),
+  ).toBeVisible({ timeout: 15_000 });
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`every header has a visible border with the card's radius, incomplete drafts too (${theme})`, async ({ page }) => {
+    await visit(page, "", "Order sync", theme);
+    await inTheme(page, theme);
+    for (const name of ["Lead finder", "Half built", "Old import"]) {
+      const header = card(page, name).locator(".oaf-flow-trio");
+      const look = await header.evaluate((el) => {
+        const style = getComputedStyle(el);
+        // The card is the list item that holds the header first (CardGrid's `LinkCard`).
+        const cardStyle = getComputedStyle(el.parentElement!);
+        return { width: style.borderTopWidth, line: style.borderTopStyle, color: style.borderTopColor, radius: style.borderTopLeftRadius, cardRadius: cardStyle.borderTopLeftRadius };
+      });
+      expect(look.width, name).toBe("1px");
+      expect(look.line, name).toBe("solid");
+      expect(look.color, name).not.toBe("rgba(0, 0, 0, 0)");
+      expect(look.radius, name).toBe(look.cardRadius);
+    }
+  });
+}
 
 /** The main thread's busy time so far, in seconds (Chromium's `TaskDuration`). */
 async function busy(cdp: CDPSession): Promise<number> {
