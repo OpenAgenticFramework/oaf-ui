@@ -331,6 +331,20 @@ test("a step that arrives while the page is open enters once and is said politel
   expect(announce).toHaveTextContent(/web\.fetch/);
 });
 
+test("a timed-out run says its limit in one live region, not two", async () => {
+  const fake = new FakeApi();
+  const agent = seed(fake);
+  const runId = fake.plantTraceRun({ agentId: agent.id, steps: [{ type: "run.limit.reached", payload: { limit: "max_steps" } }], status: "timed_out", limitHit: "max_steps" });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  const sentence = "This run was stopped by a limit: most steps.";
+  await screen.findByTestId("trace-limit");
+  await screen.findByTestId("run-timed-out");
+  // The warning at the top is the one that speaks; the trace line is there to read, not announced again.
+  const live = [...document.querySelectorAll("[role=status], [role=alert], [aria-live]")].filter((node) => node.textContent?.includes(sentence));
+  expect(live).toHaveLength(1);
+  expect(screen.getByTestId("trace-limit")).toHaveTextContent(sentence);
+});
+
 test("a limit that ended the run is a warning whose icon tilts once, not a failure", async () => {
   const fake = new FakeApi();
   const agent = seed(fake);

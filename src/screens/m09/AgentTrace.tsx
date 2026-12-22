@@ -85,6 +85,9 @@ export function AgentTrace({
   const fresh = useFreshIds(milestones.map((m) => m.id));
   const latest = milestones.at(-1);
   const newest = latest && fresh.has(latest.id) ? latest : undefined;
+  // A timed-out run's page says the limit in its warning at the top (`RunTimedOut`, a status): here it is
+  // a line to read, not said a second time. Any other run that a limit ended hears it from this line.
+  const limitSpoken = run.status === "timed_out";
 
   return (
     <section aria-labelledby={`${id}-steps`} className="grid gap-2" data-testid="run-steps">
@@ -92,7 +95,7 @@ export function AgentTrace({
         {t("runs.trace.title")}
       </h2>
       {limit !== null && (
-        <p role="status" className="flex items-center gap-2 text-sm" data-testid="trace-limit" data-tone="warning">
+        <p role={limitSpoken ? undefined : "status"} className="flex items-center gap-2 text-sm" data-testid="trace-limit" data-tone="warning">
           <TimerOff aria-hidden className="fb-tilt-once size-4 shrink-0 text-warning" />
           {t("runs.trace.limit_ended", { limit: LIMITS.has(limit) ? t(`runs.trace.limit.${limit}`) : limit })}
         </p>
