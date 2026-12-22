@@ -9,7 +9,8 @@
  * - the run's state as it reaches it (Queued, Working, Needs you, the answer, how it ended);
  * - each new step as it arrives (`Now: Thinking`, `Now: Used files.list`), the way the run page's trace
  *   says it (`AgentTrace`), with the step's words as they were when it arrived (`useHeardOnce`);
- * - a read in trouble (Reconnecting, Live updates paused, still checking) while it lasts.
+ * - a read that comes into trouble (Reconnecting, Live updates paused, still checking), once; what the
+ *   run does meanwhile (the poll still reads it while live updates are paused) is said as it comes.
  *
  * The latest change wins. A step said once is not said again: when the trouble clears, the line says the
  * run's state, not the step it was on before. A re-render that changes nothing (each poll, each second of
@@ -171,28 +172,31 @@ export function useRunLine({
 
 interface Said {
   shown: LineNews | null;
-  /** The shown news is a read in trouble. */
-  troubled: boolean;
+  /** The read in trouble last seen (its key), null when the reads were fine. */
+  trouble: string | null;
   state: string | null;
   step: string | null;
 }
 
 /**
- * The latest change wins: trouble while it lasts; else a state that changed (or the state again once the
- * trouble clears); else a step not said yet. A state and a step that change together are said as the state.
- * The words of the news shown are kept as they were when it was said.
+ * The latest change wins: a read that comes into trouble (or whose trouble changes); else the state once
+ * the trouble clears; else a state that changed; else a step not said yet. A trouble that only lasts is no
+ * news: a run that moves on meanwhile (Live updates paused, the poll still reading it) has its state and
+ * steps said. A state and a step that change together are said as the state. The words of the news shown
+ * are kept as they were when it was said.
  */
 function useLatestNews({ trouble, state, step }: { trouble: LineNews | null; state: LineNews | null; step: LineNews | null }): LineNews | null {
-  const [said, setSaid] = useState<Said>(() => ({ shown: trouble ?? state, troubled: trouble !== null, state: state?.key ?? null, step: step?.key ?? null }));
+  const [said, setSaid] = useState<Said>(() => ({ shown: trouble ?? state, trouble: trouble?.key ?? null, state: state?.key ?? null, step: step?.key ?? null }));
+  const troubleKey = trouble?.key ?? null;
   const stateKey = state?.key ?? null;
   const stepKey = step?.key ?? null;
   let next = said.shown;
-  if (trouble) next = trouble;
-  else if (said.troubled || stateKey !== said.state) next = state ?? said.shown;
+  if (trouble && troubleKey !== said.trouble) next = trouble;
+  else if ((!trouble && said.trouble !== null) || stateKey !== said.state) next = state ?? said.shown;
   else if (step && stepKey !== said.step) next = step;
   const changed = next?.key !== said.shown?.key;
-  if (changed || stateKey !== said.state || stepKey !== said.step || said.troubled !== (trouble !== null)) {
-    setSaid({ shown: changed ? next : said.shown, troubled: trouble !== null, state: stateKey, step: stepKey });
+  if (changed || troubleKey !== said.trouble || stateKey !== said.state || stepKey !== said.step) {
+    setSaid({ shown: changed ? next : said.shown, trouble: troubleKey, state: stateKey, step: stepKey });
   }
   return changed ? next : said.shown;
 }
