@@ -973,7 +973,8 @@
     "paging": {
       "label": "Páginas",
       "previous": "Página anterior",
-      "next": "Página siguiente"
+      "next": "Página siguiente",
+      "none_here": "Aún no hay nada que mostrar aquí. Hay más a continuación."
     },
     "schema_form": {
       "required_label": "{label} (obligatorio)",

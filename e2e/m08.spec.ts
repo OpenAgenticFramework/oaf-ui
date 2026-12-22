@@ -204,6 +204,17 @@ test("test_every_screen_passes_axe[m08]", async ({ page }) => {
   expect(await axe(page), "empty").toEqual([]);
 });
 
+// ---- Pages with no rows but a cursor (oaf-api may answer them when it filters after reading) ------
+
+test("an empty first page with a cursor is read on from: the workflows show, not No workflows yet", async ({ page }) => {
+  await visit(page, "/workflows", `&empty_first=${encodeURIComponent("/v1/workflows")}`);
+  const list = page.locator("#main").getByRole("list", { name: "Workflows" });
+  await expect(list.getByRole("link", { name: "Support intake" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No workflows yet" })).toHaveCount(0);
+  await settled(page);
+  expect(await axe(page), "read on").toEqual([]);
+});
+
 // ---- oaf-ui#121 (decision 27): one way in, Export and Import in ⋯, the last run ------------------
 
 test("the workflows list keeps New workflow as its one button; Export and Import are in ⋯", async ({ page }) => {

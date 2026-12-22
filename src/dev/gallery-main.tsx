@@ -18,6 +18,7 @@ import type { WorkflowGraph } from "../ds/canvas/graph";
 import { e1Script, lineRows, lineScript, plantE1Run } from "../api/fake.workflowRuns";
 import { plantLeadRouting } from "../api/fake.workflowSamples";
 import { SAMPLE_ANSWER } from "./sampleAnswer";
+import { emptyPagesFirst } from "../screens/shortPages.testing";
 import { SAMPLE_EXPLAIN, SAMPLE_NOTE, SAMPLE_REASON } from "./sampleExplain";
 
 /** An 8 x 8 PNG of one colour: the gallery's uploaded agent picture (`?agent_picture`). */
@@ -779,6 +780,9 @@ if (params.has("onboarded")) fake.onboardingProfile().completed = true;
 const downPaths = new Set(params.getAll("down"));
 for (const path of downPaths) fake.on("GET", path, (req) => (downPaths.size > 0 ? errorResponse(503, "platform.unavailable") : fake.answerUnheld(req)), Number.MAX_SAFE_INTEGER);
 (window as unknown as { __oafUp(): void }).__oafUp = () => downPaths.clear();
+// `?empty_first=<path>` (repeatable): that list's first two pages come back with no rows and a cursor, as
+// oaf-api may answer a list it filters after reading, so the list's reading on past them can be seen.
+for (const path of params.getAll("empty_first")) emptyPagesFirst(fake, path, 2);
 const technicalLevel = params.get("technical_level");
 if (technicalLevel !== null) fake.onboardingProfile().technical_level = technicalLevel;
 if (params.has("assistant_chatty")) fake.assistantIgnoresQuestionLimit = true;

@@ -26,6 +26,7 @@ import { Bot, ChevronDown, Hand, ListFilter, X } from "lucide-react";
 import { Suspense, useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
+import { readPage } from "../../api/paging";
 import { TENANT_KEY, useApi, useMe, type CurrentTenant } from "../../api/react";
 import { isRunOver, type RunStatus } from "../../api/runs";
 import { Button } from "../../ds/components/button";
@@ -125,24 +126,25 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
     queryKey: ["runs", { agentId: narrowTo ?? null, workflowId: narrowToWorkflow ?? null, status, since: time.since ?? null, kind: definitionKind ?? null, startedBy: startedBy ?? null, cursor: pager.cursor }],
     placeholderData: keepPreviousData,
     refetchInterval: (query) => (query.state.data?.items.some((run) => !isRunOver(run)) ? refreshMs : false),
-    queryFn: async () => {
-      const { data, error } = await client.GET("/v1/runs", {
-        params: {
-          query: {
-            limit: RUNS_PAGE,
-            cursor: pager.cursor,
-            agent_id: narrowTo,
-            workflow_id: narrowToWorkflow,
-            status: status === ALL ? undefined : status,
-            started_after: time.since,
-            definition_kind: definitionKind,
-            started_by: startedBy,
+    queryFn: () =>
+      readPage(async (cursor) => {
+        const { data, error } = await client.GET("/v1/runs", {
+          params: {
+            query: {
+              limit: RUNS_PAGE,
+              cursor,
+              agent_id: narrowTo,
+              workflow_id: narrowToWorkflow,
+              status: status === ALL ? undefined : status,
+              started_after: time.since,
+              definition_kind: definitionKind,
+              started_by: startedBy,
+            },
           },
-        },
-      });
-      if (!data) throw error;
-      return data;
-    },
+        });
+        if (!data) throw error;
+        return data;
+      }, pager.cursor),
   });
   // Only the runs the person may open (oaf-ui#142): a run of an agent or a workflow they cannot read is
   // left out, decided from the lists of what they may read, never by reading each one.
@@ -161,8 +163,9 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
   };
   const pickTime = (window: TimeWindow) => setTime({ window, since: window === "any" ? undefined : new Date(Date.now() - TIME_WINDOWS[window]).toISOString() });
 
-  // A page whose every run was left out, with more after it: neither "no runs" nor "no match".
-  const pageHidden = items !== undefined && items.length === 0 && (runs.data?.items.length ?? 0) > 0 && Boolean(runs.data?.next_cursor);
+  // A page with no run to show and more after it, whether every run was left out here or the service
+  // answered no rows with a cursor (`readPage` stopped following): neither "no runs" nor "no match".
+  const pageHidden = items !== undefined && items.length === 0 && Boolean(runs.data?.next_cursor);
   if (emptyState && items && items.length === 0 && active === 0 && !pager.hasPrevious && !pageHidden) return <>{emptyState}</>;
 
   const controls = {

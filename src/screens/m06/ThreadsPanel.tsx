@@ -19,6 +19,7 @@ import { KeyRound, MessagesSquare, StickyNote, User } from "lucide-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
+import { readPage } from "../../api/paging";
 import { useApi, useMe } from "../../api/react";
 import type { Thread, ThreadPage } from "../../api/runs";
 import { Button } from "../../ds/components/button";
@@ -29,6 +30,7 @@ import { Loading } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import feedbackWords from "../../i18n/lazy/agentFeedback.json";
+import { NothingHereYet } from "../shared/Pager";
 import type { Agent } from "./agents";
 
 addCatalogue(feedbackWords);
@@ -55,13 +57,14 @@ export function useAgentThreads(agentId: string): AgentThreads {
     retry: false,
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page: ThreadPage) => page.next_cursor ?? undefined,
-    queryFn: async ({ pageParam }) => {
-      const { data, error } = await client.GET("/v1/agents/{agent_id}/threads", {
-        params: { path: { agent_id: agentId }, query: { limit: THREADS_PAGE, cursor: pageParam } },
-      });
-      if (!data) throw error;
-      return data;
-    },
+    queryFn: ({ pageParam }) =>
+      readPage(async (cursor) => {
+        const { data, error } = await client.GET("/v1/agents/{agent_id}/threads", {
+          params: { path: { agent_id: agentId }, query: { limit: THREADS_PAGE, cursor } },
+        });
+        if (!data) throw error;
+        return data;
+      }, pageParam ?? undefined),
   });
 }
 
@@ -99,7 +102,8 @@ export function ThreadsPanel({
       </div>
       {threads.isError && <ApiErrorMessage error={asErrorBody(threads.error)} />}
       {threads.isPending && <Loading thing={t("agents.threads.title").toLowerCase()} onRetry={() => void threads.refetch()} />}
-      {threads.isSuccess && rows.length === 0 && <EmptyState titleKey="agents.threads.empty" bodyKey="agent_feedback.threads_empty_body" icon={MessagesSquare} />}
+      {threads.isSuccess && rows.length === 0 && !threads.hasNextPage && <EmptyState titleKey="agents.threads.empty" bodyKey="agent_feedback.threads_empty_body" icon={MessagesSquare} />}
+      {threads.isSuccess && rows.length === 0 && threads.hasNextPage && <NothingHereYet />}
       {rows.length > 0 && (
         <Table stack aria-label={t("agents.threads.title")}>
           <TableHeader>

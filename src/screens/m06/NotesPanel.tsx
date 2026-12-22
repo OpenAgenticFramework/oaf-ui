@@ -22,6 +22,7 @@ import { NotebookPen, Trash2, X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
+import { readPage } from "../../api/paging";
 import { useApi, useMe, useMyActions } from "../../api/react";
 import type { components } from "../../api/schema";
 import { Button } from "../../ds/components/button";
@@ -34,6 +35,7 @@ import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import feedbackWords from "../../i18n/lazy/agentFeedback.json";
 import { Link } from "../../shell/router";
+import { NothingHereYet } from "../shared/Pager";
 import type { Agent } from "./agents";
 import type { AgentVersion } from "./profile";
 import { threadLabel, ThreadsPanel, useAgentThreads, type ThreadLabel } from "./ThreadsPanel";
@@ -86,13 +88,14 @@ export function NotesPanel({
     retry: false,
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page: NotePage) => page.next_cursor ?? undefined,
-    queryFn: async ({ pageParam }) => {
-      const { data, error } = await client.GET("/v1/agents/{agent_id}/notes", {
-        params: { path: { agent_id: agent.id }, query: { limit: NOTES_PAGE, cursor: pageParam, thread_id: threadId } },
-      });
-      if (!data) throw error;
-      return data;
-    },
+    queryFn: ({ pageParam }) =>
+      readPage(async (cursor) => {
+        const { data, error } = await client.GET("/v1/agents/{agent_id}/notes", {
+          params: { path: { agent_id: agent.id }, query: { limit: NOTES_PAGE, cursor, thread_id: threadId } },
+        });
+        if (!data) throw error;
+        return data;
+      }, pageParam ?? undefined),
   });
   const [confirming, setConfirming] = useState<Note | null>(null);
   const [busy, setBusy] = useState(false);
@@ -142,7 +145,8 @@ export function NotesPanel({
       )}
       {notes.isError && <ApiErrorMessage error={asErrorBody(notes.error)} />}
       {notes.isPending && <Loading thing={t("agents.notes.list").toLowerCase()} onRetry={() => void notes.refetch()} />}
-      {notes.isSuccess && items.length === 0 && <EmptyState titleKey="agents.notes.empty" bodyKey="agent_feedback.notes_empty_body" icon={NotebookPen} />}
+      {notes.isSuccess && items.length === 0 && !notes.hasNextPage && <EmptyState titleKey="agents.notes.empty" bodyKey="agent_feedback.notes_empty_body" icon={NotebookPen} />}
+      {notes.isSuccess && items.length === 0 && notes.hasNextPage && <NothingHereYet />}
       {items.length > 0 && (
         <ul className="grid gap-2" aria-label={t("agents.notes.list")}>
           {items.map((note) => {

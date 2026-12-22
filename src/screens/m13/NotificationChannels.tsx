@@ -19,6 +19,7 @@ import { useInfiniteQuery, useQueryClient, type InfiniteData, type QueryClient }
 import { ArrowLeft, CircleCheck, Clock, Mail } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
+import { readPage } from "../../api/paging";
 import { useApi, useMe } from "../../api/react";
 import type { components } from "../../api/schema";
 import { Button } from "../../ds/components/button";
@@ -57,11 +58,12 @@ export default function NotificationChannels() {
     queryKey: CHANNELS_KEY,
     initialPageParam: null as string | null,
     getNextPageParam: (last: ChannelPage) => last.next_cursor,
-    queryFn: async ({ pageParam }): Promise<ChannelPage> => {
-      const { data, error } = await client.GET("/v1/me/notification-channels", { params: { query: { limit: CHANNELS_PAGE, cursor: pageParam } } });
-      if (!data) throw error;
-      return data;
-    },
+    queryFn: ({ pageParam }): Promise<ChannelPage> =>
+      readPage(async (cursor) => {
+        const { data, error } = await client.GET("/v1/me/notification-channels", { params: { query: { limit: CHANNELS_PAGE, cursor } } });
+        if (!data) throw error;
+        return data;
+      }, pageParam ?? undefined),
   });
   const rows = query.data?.pages.flatMap((page) => page.items);
 

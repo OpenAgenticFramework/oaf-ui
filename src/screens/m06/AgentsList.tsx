@@ -28,6 +28,7 @@ import { CheckCircle2, FilePen, PencilLine, Plus } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
+import { listIsEmpty, readPage } from "../../api/paging";
 import { useApi, useMe, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { Input } from "../../ds/components/input";
@@ -41,7 +42,7 @@ import { useT } from "../../i18n";
 import { helpUrl } from "../../shell/help";
 import { redirect } from "../../shell/router";
 import { lazyRoute } from "../../lazyRoute";
-import { PagerControls, usePager } from "../shared/Pager";
+import { NothingHereYet, PagerControls, usePager } from "../shared/Pager";
 import type { AgentSummary } from "./agents";
 import { useMemberNames } from "./catalogue";
 import { AgentRobotAvatar } from "../../ds/avatar";
@@ -98,15 +99,18 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
     queryKey: ["agents", { q, mine, cursor: pager.cursor }],
     // The page on screen stays while the next one loads, so paging does not flash an empty list.
     placeholderData: keepPreviousData,
-    queryFn: async () => {
-      const { data, error } = await client.GET("/v1/agents", {
-        params: { query: { limit: AGENTS_PAGE, cursor: pager.cursor, q: q === "" ? undefined : q, created_by: mine ? "me" : undefined } },
-      });
-      if (!data) throw error;
-      return data;
-    },
+    queryFn: () =>
+      readPage(async (cursor) => {
+        const { data, error } = await client.GET("/v1/agents", {
+          params: { query: { limit: AGENTS_PAGE, cursor, q: q === "" ? undefined : q, created_by: mine ? "me" : undefined } },
+        });
+        if (!data) throw error;
+        return data;
+      }, pager.cursor),
   });
   const items = agents.data?.items;
+  // No rows but a cursor: more further on, so neither "no agents yet" nor "nothing matches".
+  const empty = agents.data !== undefined && listIsEmpty(agents.data);
   const names = useMemberNames((items?.length ?? 0) > 0);
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
   // `createAgent` checks `agent.edit`; a role without it is not offered a button it can only be
@@ -146,7 +150,7 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
   // No agents at all is a workspace that has not started: it gets the teaching empty state, under
   // the page's own title and its "New agent". No match for a search is a different thing, and says
   // so, with the search still there to change.
-  if (items && items.length === 0 && q === "" && !mine && !pager.hasPrevious) {
+  if (empty && q === "" && !mine && !pager.hasPrevious) {
     return (
       <Page width="grid">
         {header}
@@ -184,10 +188,11 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
           />
           <AuthorFilter value={filter} onChange={setFilter} />
           {/* Says "Nothing matches" once the search rests on no result (feedback states, empty: no results). */}
-          <NoMatchStatus query={q} matches={items?.length ?? 1} />
+          <NoMatchStatus query={q} matches={empty ? 0 : 1} />
         </div>
         {agents.isError && <ApiErrorBanner error={asErrorBody(agents.error)} onRetry={() => void agents.refetch()} />}
-        {items && items.length === 0 ? (
+        {items && items.length === 0 && !empty && <NothingHereYet />}
+        {empty ? (
           mine && q === "" ? (
             <CardGridEmpty>
               <NoMatch title={t("agents.list.no_mine_title")} body={t("agents.list.no_mine_body")} />
@@ -198,7 +203,8 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
             </CardGridEmpty>
           )
         ) : (
-          items && (
+          items &&
+          items.length > 0 && (
             <CardGrid label={t("agents.list.title")}>
               {items.map((agent) => {
                 const by = author(listedCreator(agent));

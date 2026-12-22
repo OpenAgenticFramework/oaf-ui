@@ -34,6 +34,7 @@ import { CheckCircle2, FilePen, Plus, Workflow } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
+import { listIsEmpty, readPage } from "../../api/paging";
 import { useApi, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { Input } from "../../ds/components/input";
@@ -52,7 +53,7 @@ import { helpUrl } from "../../shell/help";
 import { redirect } from "../../shell/router";
 import { lazyRoute } from "../../lazyRoute";
 import { RunStatusCell } from "../m09/conversationRun";
-import { PagerControls, usePager } from "../shared/Pager";
+import { NothingHereYet, PagerControls, usePager } from "../shared/Pager";
 import type { WorkflowStartWay } from "./NewWorkflowDialog";
 import { WORKFLOW_EDIT, type WorkflowSummary } from "./workflows";
 
@@ -96,13 +97,14 @@ export default function WorkflowList({ openNew = false }: { openNew?: boolean })
   const workflows = useQuery({
     queryKey: ["workflows", { q, cursor: pager.cursor }],
     placeholderData: keepPreviousData,
-    queryFn: async () => {
-      const { data, error } = await client.GET("/v1/workflows", {
-        params: { query: { limit: WORKFLOWS_PAGE, cursor: pager.cursor, q: q === "" ? undefined : q } },
-      });
-      if (!data) throw error;
-      return data;
-    },
+    queryFn: () =>
+      readPage(async (cursor) => {
+        const { data, error } = await client.GET("/v1/workflows", {
+          params: { query: { limit: WORKFLOWS_PAGE, cursor, q: q === "" ? undefined : q } },
+        });
+        if (!data) throw error;
+        return data;
+      }, pager.cursor),
   });
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
   const mayCreate = useMyActions().has(WORKFLOW_EDIT);
@@ -135,9 +137,11 @@ export default function WorkflowList({ openNew = false }: { openNew?: boolean })
     </div>
   ) : undefined;
   const items = workflows.data?.items;
+  // No rows but a cursor: more further on, so neither "no workflows yet" nor "nothing matches".
+  const empty = workflows.data !== undefined && listIsEmpty(workflows.data);
   const header = <PageHeader title={t("workflows.list.title")} action={newWorkflow} />;
 
-  if (items && items.length === 0 && q === "" && !pager.hasPrevious) {
+  if (empty && q === "" && !pager.hasPrevious) {
     return (
       <Page width="grid">
         {header}
@@ -171,14 +175,16 @@ export default function WorkflowList({ openNew = false }: { openNew?: boolean })
           className="max-w-sm"
         />
         {/* One polite line per list: "Nothing matches …" once the search rests on no workflow. */}
-        <NoMatchStatus query={q} matches={items?.length ?? 1} />
+        <NoMatchStatus query={q} matches={empty ? 0 : 1} />
         {workflows.isError && <ApiErrorMessage error={asErrorBody(workflows.error)} />}
-        {items && items.length === 0 ? (
+        {items && items.length === 0 && !empty && <NothingHereYet />}
+        {empty ? (
           <CardGridEmpty>
             <NoMatch title={t("workflows.list.no_match_title")} body={t("workflows.list.no_match_body")} onClearSearch={() => setSearch("")} />
           </CardGridEmpty>
         ) : (
-          items && (
+          items &&
+          items.length > 0 && (
             <>
               {/* The flow trio's symbols, once for the page (outside the list: a list holds items only). */}
               {items.some((workflow) => trioOf(workflow)) && <FlowSprite />}
