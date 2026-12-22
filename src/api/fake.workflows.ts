@@ -33,6 +33,7 @@ type Schemas = components["schemas"];
 export type FakeWorkflow = Schemas["Workflow"] & Partial<LiveVersionFields>;
 export type FakeWorkflowVersion = Schemas["WorkflowVersion"];
 type Lock = Schemas["Lock"];
+type WorkflowTrio = Schemas["WorkflowTrio"];
 
 /** What the fake workflows need from the rest of the fake. */
 export interface WorkflowHost {
@@ -125,6 +126,14 @@ export class FakeWorkflows {
   lastMigration: { workflowId: string; version: number; made: number; reason: string | null } | null = null;
   /** Every graph a draft save accepted, by workflow id, oldest first. */
   readonly saves = new Map<string, WorkflowGraph[]>();
+  /**
+   * `WorkflowSummary.trio` (oaf-api#164) as a test plants it: the draft's, by workflow id (`plantTrio`). A publish
+   * stores the draft's trio with the version it makes, as the service stores it at publish, and the list answers
+   * the live version's trio while the workflow is published, the draft's otherwise. A workflow with nothing
+   * planted answers no `trio` at all, as a service from before it.
+   */
+  private readonly draftTrios = new Map<string, WorkflowTrio | null>();
+  private readonly versionTrios = new Map<string, WorkflowTrio | null>();
   kinds: NodeKind[] = clone(FAKE_NODE_KINDS);
   private seq = 0;
   private readonly host: WorkflowHost;
@@ -213,6 +222,7 @@ export class FakeWorkflows {
       },
     };
     this.versions.set(id, [...(this.versions.get(id) ?? []), version]);
+    if (this.draftTrios.has(id)) this.versionTrios.set(`${id}@${number}`, this.draftTrios.get(id) ?? null);
     row.state = "published";
     row.published_version = number;
     row.last_live_version = number;
@@ -221,6 +231,19 @@ export class FakeWorkflows {
     this.locks.delete(id);
     this.host.published?.(id, number, version.frozen.nodes);
     return version;
+  }
+
+  /** The draft's trio as the service would derive it from its graph (`null`: the service sends null). */
+  plantTrio(id: string, trio: WorkflowTrio | null): void {
+    this.draftTrios.set(id, trio && { ...trio });
+  }
+
+  /** `trio` on the summary of `row`: the live version's while published, the draft's otherwise; none if not planted. */
+  private trioPart(row: Omit<FakeWorkflow, "lock" | "problems">): { trio?: WorkflowTrio | null } {
+    const live = row.state === "published" && row.published_version !== null;
+    const key = live ? `${row.id}@${row.published_version}` : row.id;
+    const trios = live ? this.versionTrios : this.draftTrios;
+    return trios.has(key) ? { trio: clone(trios.get(key) ?? null) } : {};
   }
 
   /** Somebody else's lock, as a second person who opened the draft first holds it. */
@@ -325,7 +348,7 @@ export class FakeWorkflows {
           void _graph;
           const { problems: _problems, ...rest } = summary;
           void _problems;
-          return rest;
+          return { ...rest, ...this.trioPart(r) };
         });
       return h.page(rows, "wfcur");
     }
@@ -497,6 +520,8 @@ export class FakeWorkflows {
       frozen: { ...clone(source.frozen), version: number, content_hash: `sha256:${id}:${number}`, release_generation: `sha256:${"b".repeat(64)}` },
     };
     this.versions.set(id, [...(this.versions.get(id) ?? []), made]);
+    const from = `${id}@${version}`;
+    if (this.versionTrios.has(from)) this.versionTrios.set(`${id}@${number}`, this.versionTrios.get(from) ?? null);
     row.state = "published";
     row.published_version = number;
     row.last_live_version = number;

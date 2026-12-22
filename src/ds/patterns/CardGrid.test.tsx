@@ -49,6 +49,20 @@ describe("CardGrid", () => {
     expect(screen.getByRole("link", { name: "Invoice reader" })).toHaveFocus();
   });
 
+  test("a header goes above the title, across the card; with none the card starts at its title", () => {
+    render(
+      <CardGrid label="Workflows">
+        <LinkCard href="/workflows/w1" title="Morning digest" header={<div data-testid="header" />} />
+        <LinkCard href="/workflows/w2" title="Order sync" />
+      </CardGrid>,
+    );
+    const [withHeader, without] = screen.getAllByRole("listitem");
+    expect(withHeader.firstElementChild).toBe(screen.getByTestId("header"));
+    expect(withHeader.children[1]).toContainElement(within(withHeader).getByRole("heading", { name: "Morning digest" }));
+    expect(without.firstElementChild).toContainElement(within(without).getByRole("heading", { name: "Order sync" }));
+    expect(within(withHeader).getAllByRole("link")).toHaveLength(1);
+  });
+
   test("columns are as many as fit at the least card width; a box narrower than a card is one column", () => {
     // jsdom lays nothing out; e2e/card-grid.spec.ts measures the columns at 390, 1440, 1920 and 2560.
     const css = readFileSync("src/ds/patterns/cardGrid.css", "utf8");

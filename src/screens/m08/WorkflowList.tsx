@@ -23,6 +23,11 @@
  * words and when it started, as text (the card's one link is the workflow). `listWorkflows` does not
  * carry it, so each card reads it once and the read is kept (`LAST_RUN_STALE_MS`): one small cached read
  * a card, never more. A refused or failed read shows nothing rather than an error per card.
+ *
+ * **What it takes, does and gives** (morph plan S4): a card whose summary carries a `trio` (oaf-api#164) shows it
+ * as its header (`FlowTrio`, as Templates does): the published version's while the workflow is published, its
+ * draft's otherwise, as the API sends it; the list asks nothing more for it. A summary with no trio, a null one, or
+ * a slug this build does not know shows no header, and the card starts at its title.
  */
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { CheckCircle2, FilePen, Plus, Workflow } from "lucide-react";
@@ -36,6 +41,8 @@ import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { Badge } from "../../ds/patterns/Badge";
 import { CardGrid, CardGridEmpty, LinkCard } from "../../ds/patterns/CardGrid";
 import { EmptyState, NoMatch, NoMatchStatus } from "../../ds/patterns/EmptyState";
+import { FlowSprite, FlowTrio } from "../../ds/patterns/FlowTrio";
+import { FLOW_HOST, isKnownTrio, type Trio } from "../../ds/patterns/flowTrioSlugs";
 import { Loading, Skeleton } from "../../ds/patterns/Loading";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
@@ -62,6 +69,11 @@ export const NEW_WORKFLOW_PARAM = "new";
 export const LAST_RUN_STALE_MS = 30_000;
 
 export const WORKFLOWS_PAGE = 25;
+
+/** The header a card shows: the summary's trio, or null with none, a null one, or a slug this build lacks. */
+export function trioOf(workflow: WorkflowSummary): Trio | null {
+  return workflow.trio && isKnownTrio(workflow.trio) ? workflow.trio : null;
+}
 
 export function WorkflowStateBadge({ state }: { state: WorkflowSummary["state"] }) {
   const t = useT();
@@ -167,23 +179,15 @@ export default function WorkflowList({ openNew = false }: { openNew?: boolean })
           </CardGridEmpty>
         ) : (
           items && (
-            <CardGrid label={t("workflows.list.title")}>
-              {items.map((workflow) => (
-                <LinkCard
-                  key={workflow.id}
-                  href={`/workflows/${encodeURIComponent(workflow.id)}`}
-                  title={workflow.name}
-                  status={<WorkflowStateBadge state={workflow.state} />}
-                  facts={[
-                    { label: t("workflows.list_more.last_run"), value: <LastRun workflow={workflow} date={date} /> },
-                    {
-                      label: t("workflows.list.updated"),
-                      value: <time dateTime={workflow.updated_at}>{date.format(new Date(workflow.updated_at))}</time>,
-                    },
-                  ]}
-                />
-              ))}
-            </CardGrid>
+            <>
+              {/* The flow trio's symbols, once for the page (outside the list: a list holds items only). */}
+              {items.some((workflow) => trioOf(workflow)) && <FlowSprite />}
+              <CardGrid label={t("workflows.list.title")}>
+                {items.map((workflow) => (
+                  <WorkflowCard key={workflow.id} workflow={workflow} date={date} />
+                ))}
+              </CardGrid>
+            </>
           )
         )}
         {!items && workflows.isPending && (
@@ -206,6 +210,28 @@ export default function WorkflowList({ openNew = false }: { openNew?: boolean })
       </div>
       {dialog}
     </Page>
+  );
+}
+
+/** One workflow's card: its trio as the header when the summary has one, its name, state, last run and last change. */
+function WorkflowCard({ workflow, date }: { workflow: WorkflowSummary; date: Intl.DateTimeFormat }) {
+  const t = useT();
+  const trio = trioOf(workflow);
+  return (
+    <LinkCard
+      href={`/workflows/${encodeURIComponent(workflow.id)}`}
+      title={workflow.name}
+      className={trio ? FLOW_HOST : undefined}
+      header={trio && <FlowTrio trio={trio} />}
+      status={<WorkflowStateBadge state={workflow.state} />}
+      facts={[
+        { label: t("workflows.list_more.last_run"), value: <LastRun workflow={workflow} date={date} /> },
+        {
+          label: t("workflows.list.updated"),
+          value: <time dateTime={workflow.updated_at}>{date.format(new Date(workflow.updated_at))}</time>,
+        },
+      ]}
+    />
   );
 }
 
