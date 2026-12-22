@@ -304,6 +304,27 @@ test("a page whose first read fails offline shows the error in the page area, wi
   expect(within(main).queryByRole("alert")).toBeNull();
 });
 
+test("below the dock width the drawer still opens offline over a page whose first read failed", async () => {
+  viewport(360);
+  const fake = new FakeApi();
+  await shellWithPages(fake, "/connections");
+  fake.setNetworkDown(true);
+  act(() => navigate("/agents"));
+  const main = screen.getByRole("main");
+  await within(main).findByRole("button", { name: "Try again" });
+  // The drawer is drawn only when opened; what it reads was read with the shell, so it opens.
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Open menu" }));
+  const dialog = await screen.findByRole("dialog", { name: "Main navigation" });
+  expect(within(dialog).getByRole("combobox", { name: "Workspace" })).toBeVisible();
+  expect(within(dialog).getByRole("navigation", { name: "Main" })).toBeVisible();
+  // The page's error is still there behind the open (modal) drawer.
+  expect(within(main).getByTestId("page-read-error")).toBeInTheDocument();
+  await user.click(within(dialog).getByRole("link", { name: "Connections" }));
+  expect(await within(main).findByRole("heading", { level: 1, name: "Page" })).toBeVisible();
+  expect(within(main).queryByRole("button", { name: "Try again" })).toBeNull();
+});
+
 test("going to another page from a page whose first read failed leaves the error behind", async () => {
   const fake = new FakeApi();
   await shellWithPages(fake, "/connections");

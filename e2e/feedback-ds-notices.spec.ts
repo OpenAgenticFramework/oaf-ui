@@ -104,8 +104,8 @@ test("a page whose list cannot reach the service shows the offline variant of th
   await page.goto(`/ds-gallery.html?screens&profile&at=${encodeURIComponent("/connections")}`);
   // The cut waits for the first page, not just the shell: `#main` is up before the page's own reads,
   // and the list reads the role's actions (`useMyActions`) as a suspense read. Cut before the first
-  // page has read them and the list's first read of them fails with no data, so the shell's boundary
-  // swaps the whole frame for its read error and the list's banner is never drawn. The Connections
+  // page has read them and the list's first read of them fails with no data, so the page area shows its
+  // read error (with Try again) and the list's banner is never drawn. The Connections
   // heading is drawn by the frame that reads them, once they are in.
   await expect(page.locator("#main").getByRole("heading", { level: 1, name: "Connections" })).toBeVisible();
   await page.evaluate(() => {
@@ -147,4 +147,27 @@ test("a page whose first read fails offline keeps the shell: the error in the pa
   await error.getByRole("button", { name: "Try again" }).click();
   await expect(page.locator("#main").getByRole("heading", { level: 1, name: "Agents" })).toBeVisible({ timeout: 15_000 });
   await expect(page.locator("#main").getByTestId("page-read-error")).toHaveCount(0);
+});
+
+test("on a phone, the drawer opens offline over a page whose first read failed, and takes the person elsewhere", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  // Below the dock width the drawer is drawn only when opened: its workspace switcher's memberships are
+  // read with the shell, so opening it offline does not swap the whole frame for a read error.
+  await page.goto(`/ds-gallery.html?screens&profile&at=${encodeURIComponent("/account")}`);
+  await expect(page.locator("#main h1")).toBeVisible();
+  await page.evaluate(() => {
+    (window as unknown as { __oafNetworkDown(down: boolean): void }).__oafNetworkDown(true);
+    window.history.pushState(null, "", "/agents");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  const error = page.locator("#main").getByTestId("page-read-error");
+  await expect(error.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Open menu" }).click();
+  const dialog = page.getByRole("dialog", { name: "Main navigation" });
+  await expect(dialog.getByRole("combobox", { name: "Workspace" })).toBeVisible();
+  await expect(error).toHaveCount(1);
+  await dialog.getByRole("link", { name: "Runs" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(error).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Open menu" })).toBeVisible();
 });

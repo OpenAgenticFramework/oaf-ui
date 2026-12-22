@@ -122,6 +122,10 @@ function ShellFrame({ children }: { children: ReactNode }) {
   const t = useT();
   const path = usePath();
   const { me } = useSession();
+  // The drawer's workspace switcher reads the memberships. Below the dock width and on immersive pages the
+  // drawer is drawn only when opened, so the shell reads them here, with the person and the workspace: a
+  // drawer opened offline then has them, instead of a failed first read that takes the whole shell.
+  useMemberships();
   const { setLanguage } = usePersistedPreferences(me);
   const immersive = isImmersive(path);
   const docked = useMediaQuery(DOCK_QUERY) && !immersive;
