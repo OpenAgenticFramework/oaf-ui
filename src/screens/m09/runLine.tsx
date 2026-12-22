@@ -21,10 +21,19 @@ import type { Run, RunEvent } from "../../api/runs";
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { ThinkingDots } from "../../ds/patterns/ThinkingDots";
 import { useT, type Translate } from "../../i18n";
+import { addCatalogue } from "../../i18n/lazy";
+import liveRunWords from "../../i18n/lazy/liveRun.json";
+import runPageWords from "../../i18n/lazy/runPage.json";
 import { useTools } from "../m06/catalogue";
 import type { WaitOn } from "./conversationRun";
 import { milestonesOf, type Milestone } from "./runSteps";
 import { limitOf } from "./trace";
+
+// The words the line says come with it, wherever a run card is drawn: the step words are the run page's
+// (`run_page.steps.*`), the state words the live card's (`runs.live.*`). Both load lazily, so a card outside
+// the run page (the agent's chat, the input form's run) would otherwise say their keys.
+addCatalogue(runPageWords);
+addCatalogue(liveRunWords);
 
 /** One thing the line says: `key` tells one piece of news from another, `words` are what is said. */
 export interface LineNews {
@@ -137,7 +146,9 @@ export function timedOutWords(run: Run, events: readonly RunEvent[], t: Translat
 export function runStateWords(run: Run, events: readonly RunEvent[], answered: boolean, waitOn: WaitOn | undefined, t: Translate): string {
   if (answered && run.status === "succeeded") return t("runs.live.answer_ready");
   if (run.status === "waiting" && waitOn === "step") return t("runs.live.supporting.waiting_step");
-  if (run.status === "waiting" && waitOn === "person") return t("runs.live.needs_you_now");
+  // Not known yet is M09's word, Needs you (`useWaitOn`), in the same words as a wait on a person: the read
+  // that then finds the person changes nothing, so it is not said a second time.
+  if (run.status === "waiting" && (waitOn === "person" || waitOn === undefined)) return t("runs.live.needs_you_now");
   if (run.status === "timed_out") return timedOutWords(run, events, t);
   return t("runs.live.status_now", { status: t(`runs.status.${run.status}`) });
 }

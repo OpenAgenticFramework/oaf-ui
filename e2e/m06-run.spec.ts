@@ -116,3 +116,30 @@ for (const theme of ["light", "dark"] as const) {
     expect(await axe(page), `${theme} the run in Chat`).toEqual([]);
   });
 }
+
+test("the_chat_run_card_line_says_each_step_in_words_not_catalogue_keys", async ({ page }) => {
+  // The line's step words load lazily with the run page: a card in the agent's chat must bring them itself.
+  await openAgent(page, "Digest bot", "&run_tools&run_step_ms=400");
+  const chat = page.getByTestId("chat-published");
+  const box = chat.getByLabel("Your message");
+  await box.fill("Today's top stories");
+  await box.press("ControlOrMeta+Enter");
+  const card = chat.getByTestId("live-run");
+  const line = card.getByTestId("run-announce");
+  await expect(line).toBeAttached();
+  // Every text the card's one status line comes to hold, in order.
+  await line.evaluate((region) => {
+    const heard: string[] = [];
+    (window as unknown as { __heard: string[] }).__heard = heard;
+    new MutationObserver(() => {
+      const text = region.textContent ?? "";
+      if (text !== "" && heard.at(-1) !== text) heard.push(text);
+    }).observe(region, { childList: true, subtree: true, characterData: true });
+  });
+  await expect(card).toHaveAttribute("data-look", "done", { timeout: 30_000 });
+  await expect(line).toHaveText("Answer ready");
+  const heard = await page.evaluate(() => (window as unknown as { __heard: string[] }).__heard);
+  expect(heard.some((said) => said.startsWith("Now: "))).toBe(true);
+  for (const said of heard) expect(said).not.toMatch(/\b(run_page|runs\.live|runs\.status|ds\.activity)\./);
+  expect(new Set(heard).size).toBe(heard.length);
+});

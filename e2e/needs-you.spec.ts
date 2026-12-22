@@ -111,3 +111,32 @@ test("needs_you_answered_in_place_passes_axe", async ({ page }) => {
     expect(await axe(page), `${theme} runs`).toEqual([]);
   }
 });
+
+test("a_run_that_comes_to_need_a_person_says_so_once_on_the_card_line", async ({ page }) => {
+  test.setTimeout(90_000);
+  await visit(page, "/agents", "&run&run_waits&theme=light");
+  await page.locator("#main").getByRole("link", { name: "Digest bot" }).click();
+  const chat = page.getByTestId("chat-published");
+  await chat.getByLabel("Your message").fill("Email the summary to the team");
+  await chat.getByRole("button", { name: "Send" }).click();
+  const card = chat.getByTestId("live-run");
+  const line = card.getByTestId("run-announce");
+  await expect(line).toBeAttached();
+  // Every text the card's one status line comes to hold, in order.
+  await line.evaluate((region) => {
+    const heard: string[] = [];
+    (window as unknown as { __heard: string[] }).__heard = heard;
+    new MutationObserver(() => {
+      const text = region.textContent ?? "";
+      if (text !== "" && heard.at(-1) !== text) heard.push(text);
+    }).observe(region, { childList: true, subtree: true, characterData: true });
+  });
+  const runId = (await card.getAttribute("data-run-id"))!;
+  await page.evaluate((id) => (window as unknown as { __oafRunAsks(id: string): string }).__oafRunAsks(id), runId);
+  await expect(line).toHaveText("Needs you: this run is waiting for your answer.", { timeout: 30_000 });
+  // Several polls go by while it waits: nothing more is said.
+  await page.waitForTimeout(3_000);
+  const heard = await page.evaluate(() => (window as unknown as { __heard: string[] }).__heard);
+  // Once, in one set of words: not "Status: Needs you" first while what it waits on is still being read.
+  expect(heard.filter((said) => said.includes("Needs you"))).toEqual(["Needs you: this run is waiting for your answer."]);
+});

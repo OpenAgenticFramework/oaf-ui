@@ -396,7 +396,8 @@ test("a_card_waiting_on_a_person_is_not_busy_and_says_so_once", async () => {
   expect(card).not.toHaveAttribute("aria-busy");
   expect(everBusy()).toBe(false);
   expect(liveRegionsOf(card)).toEqual([line]);
-  expect(heard.filter((said) => said.startsWith("Needs you"))).toHaveLength(1);
+  // Said once in any words: not "Status: Needs you" first while what it waits on is still being read.
+  expect(heard.filter((said) => said.includes("Needs you"))).toHaveLength(1);
 });
 
 test("reconnecting_on_the_card_is_said_by_its_one_line_not_a_second_region", async () => {
