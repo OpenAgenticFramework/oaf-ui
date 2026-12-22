@@ -386,8 +386,10 @@ test("while the first page is read the inbox shows the loading bar, label and sk
   );
   await renderSignedIn(fake, () => <PendingActions />);
   const loading = screen.getByTestId("pending-loading");
-  expect(loading).toHaveAttribute("aria-busy", "true");
   await waitFor(() => expect(within(loading).getByRole("status")).toHaveTextContent("Loading requests"));
+  // Its status is spoken: not inside the busy placeholder.
+  expect(within(loading).getByRole("status").closest("[aria-busy]")).toBeNull();
+  expect(loading.querySelector("[aria-busy=true]")).not.toBeNull();
   expect(loading.querySelectorAll("[data-skeleton]")).toHaveLength(3);
   answer();
   expect(await screen.findByRole("table", { name: "Requests" })).toBeVisible();

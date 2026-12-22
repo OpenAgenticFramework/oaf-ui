@@ -18,13 +18,18 @@ afterEach(() => vi.useRealTimers());
 test("test_loading_shows_nothing_for_300_ms_then_bar_label_and_skeleton", () => {
   const { container } = render(wrap(<Loading thing="agents" skeleton={<Skeleton className="h-3" />} />));
   const region = container.querySelector("[data-loading]")!;
-  expect(region).toHaveAttribute("aria-busy", "true");
   expect(region).toBeEmptyDOMElement();
   act(() => vi.advanceTimersByTime(LOADING_DELAY_MS - 1));
   expect(region).toBeEmptyDOMElement();
   act(() => vi.advanceTimersByTime(1));
   act(() => vi.advanceTimersByTime(0));
   expect(screen.getByRole("status")).toHaveTextContent("Loading agents");
+  // The status is not inside a busy part (some screen readers hold back what changes there); the bar and
+  // the skeleton are.
+  expect(screen.getByRole("status").closest("[aria-busy]")).toBeNull();
+  const busy = region.querySelector("[aria-busy=true]")!;
+  expect(busy.querySelector("[data-loading-bar]")).not.toBeNull();
+  expect(busy.querySelector("[data-skeleton]")).not.toBeNull();
   expect(region.querySelector("[data-loading-bar]")).toHaveClass("fb-bar-indeterminate", "absolute", "top-0");
   expect(region.querySelector("[data-loading-bar]")).toHaveAttribute("data-edge");
   expect(region.querySelector("[data-skeleton]")).toHaveAttribute("aria-hidden", "true");

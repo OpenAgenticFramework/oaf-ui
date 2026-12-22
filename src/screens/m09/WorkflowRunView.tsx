@@ -167,9 +167,12 @@ export default function WorkflowRunView({
         {(pinned.isError || kinds.isError) && <ApiErrorMessage error={asErrorBody(pinned.error ?? kinds.error)} />}
         {graph && <RunProgress states={states} over={over} />}
         {drawable && !pinned.isError && !kinds.isError && (!graph || !kinds.data) && (
-          <div aria-busy="true" className="grid gap-stack-sm" data-testid="workflow-run-loading">
+          <div className="grid gap-stack-sm" data-testid="workflow-run-loading">
+            {/* The status outside the busy part: some screen readers hold back what changes inside one. */}
             <LoadingLabel thing={t("run_page.feedback.steps")} />
-            <Skeleton className="h-48 w-full" />
+            <div aria-busy="true" className="contents">
+              <Skeleton className="h-48 w-full" />
+            </div>
           </div>
         )}
         {/* The step's panel takes a column beside the drawing only while a step is open: until then the

@@ -102,7 +102,12 @@ test("a page whose list cannot reach the service shows the offline variant of th
   // A 503 is the service answering; only a fetch that never arrives is a network failure. So the
   // fake's network is cut (`?profile` exposes the switch) and the list is opened from inside the app.
   await page.goto(`/ds-gallery.html?screens&profile&at=${encodeURIComponent("/connections")}`);
-  await expect(page.locator("#main")).toBeVisible();
+  // The cut waits for the first page, not just the shell: `#main` is up before the page's own reads,
+  // and the list reads the role's actions (`useMyActions`) as a suspense read. Cut before the first
+  // page has read them and the list's first read of them fails with no data, so the shell's boundary
+  // swaps the whole frame for its read error and the list's banner is never drawn. The Connections
+  // heading is drawn by the frame that reads them, once they are in.
+  await expect(page.locator("#main").getByRole("heading", { level: 1, name: "Connections" })).toBeVisible();
   await page.evaluate(() => {
     (window as unknown as { __oafNetworkDown(down: boolean): void }).__oafNetworkDown(true);
     window.history.pushState(null, "", "/agents");

@@ -223,8 +223,10 @@ test("a_request_page_says_loading_the_request_after_a_moment_and_an_approval_mad
   );
   await renderSignedIn(fake, () => <PendingActionPage actionId={id} />);
   const loading = await screen.findByTestId("pending-loading");
-  expect(loading).toHaveAttribute("aria-busy", "true");
   await waitFor(() => expect(within(loading).getByRole("status")).toHaveTextContent("Loading the request"));
+  // Its status is spoken: not inside the busy placeholder.
+  expect(within(loading).getByRole("status").closest("[aria-busy]")).toBeNull();
+  expect(loading.querySelector("[aria-busy=true]")).not.toBeNull();
   release();
   const answer = await screen.findByTestId("pending-answer");
   expect(answer.querySelector("svg")).toHaveClass("text-success");

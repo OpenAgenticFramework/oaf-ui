@@ -116,13 +116,11 @@
   }
 }
 
-/* The shell's offline banner (AppShell, mounted always): a row of its own above the page, clear of the
-   floating menu button or the Menu ribbon, with the page's own first row a stack-md below it. While it is
-   hidden it takes no room (`display: contents`, an empty visually hidden live region), and the rules above
-   treat the page right after it as the main area's first row. */
-.oaf-shell-main > [data-testid="offline-banner"]:not([data-phase="hidden"]) {
+/* The shell's offline banner (AppShell, mounted always): a row of its own above the page, with the page's
+   own first row a stack-md below it. Its wrapper takes no room (`display: contents`, also while hidden: an
+   empty visually hidden live region), so the space is on the banner itself. Shown, it is the main area's
+   first row: the rules above then start the main area below the floating menu button or the Menu ribbon,
+   so the banner is clear of them. Hidden, they treat the page right after it as the first row. */
+.oaf-shell-main > [data-testid="offline-banner"]:not([data-phase="hidden"]) > .oaf-notice {
   margin-block-end: var(--oaf-space-stack-md);
-}
-.oaf-shell:is([data-shell="overlay"], [data-shell="immersive"]) .oaf-shell-main > [data-testid="offline-banner"] {
-  margin-inline-start: var(--oaf-shell-offset);
 }
