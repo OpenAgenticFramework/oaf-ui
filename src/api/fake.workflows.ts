@@ -28,12 +28,12 @@ import type { WorkflowGraph } from "../ds/canvas/graph";
 import catalogue from "./fake.nodeKinds.json";
 import type { components } from "./schema";
 import type { LiveVersionFields } from "./liveVersion";
-import type { WorkflowTrio } from "./workflowTrio";
 
 type Schemas = components["schemas"];
 export type FakeWorkflow = Schemas["Workflow"] & Partial<LiveVersionFields>;
 export type FakeWorkflowVersion = Schemas["WorkflowVersion"];
 type Lock = Schemas["Lock"];
+type WorkflowTrio = Schemas["WorkflowTrio"];
 
 /** What the fake workflows need from the rest of the fake. */
 export interface WorkflowHost {

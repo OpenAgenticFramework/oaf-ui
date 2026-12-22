@@ -7,11 +7,14 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, expectTypeOf, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { ROLES_KEY, createQueryClient } from "../../api/react";
-import type { WorkflowSummary, WorkflowTrio } from "../../api/workflowTrio";
+import type { components } from "../../api/schema";
 import { FLOW_HOST, type Trio } from "../../ds/patterns/flowTrioSlugs";
 import { i18n } from "../../i18n";
 import { provideQueryClient, renderSignedIn } from "../harness";
 import WorkflowList, { trioOf } from "./WorkflowList";
+import type { WorkflowSummary } from "./workflows";
+
+type WorkflowTrio = components["schemas"]["WorkflowTrio"];
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
@@ -250,7 +253,7 @@ test("the trio is said in Spanish too", async () => {
   }
 });
 
-test("the pending trio type and the header's closed sets are the same slugs", () => {
+test("the contract's trio slugs and the header's closed sets are the same", () => {
   expectTypeOf<WorkflowTrio>().toEqualTypeOf<Trio>();
   expect(trioOf({ trio: { input: "form", process: "wait", output: "handoff" } } as WorkflowSummary)).toEqual({ input: "form", process: "wait", output: "handoff" });
   expect(trioOf({ trio: null } as WorkflowSummary)).toBeNull();
