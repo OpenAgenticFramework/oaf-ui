@@ -48,6 +48,7 @@ import { useMigration, type CandidateStatus, type MigrationTestLine } from "../s
 import { PagerControls, usePager } from "../shared/Pager";
 import type { Agent } from "./agents";
 import { useAgentVersion } from "./agentVersion";
+import { agentAllowed } from "./allowedActions";
 import { versionsKey } from "./profile";
 
 const VERSIONS_PAGE = 25;
@@ -60,7 +61,7 @@ export default function VersionsPanel({
   memberNames,
   onLiveChanged,
 }: {
-  agent: Pick<Agent, "id" | "state" | "current_version">;
+  agent: Pick<Agent, "id" | "state" | "current_version" | "allowed_actions">;
   memberNames?: ReadonlyMap<string, string>;
   /** After a roll back: read the agent again (its live version and ETag moved). */
   onLiveChanged?(): Promise<void>;
@@ -71,7 +72,8 @@ export default function VersionsPanel({
   const queryClient = useQueryClient();
   const agentId = agent.id;
   const live = agent.state === "published" ? (agent.current_version ?? null) : null;
-  const mayPublish = useMyActions().has(AGENT_PUBLISH);
+  // `getAgent`'s answer for this agent (oaf-api#160), the role's otherwise.
+  const mayPublish = agentAllowed(agent, useMyActions()).publish;
   const mayRollBack = mayPublish && live !== null;
   const rollback = async (version: number) => {
     const { data, error } = await client.POST("/v1/agents/{agent_id}/rollback", { params: { path: { agent_id: agentId } }, body: { version } });
