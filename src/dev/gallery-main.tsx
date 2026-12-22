@@ -273,6 +273,38 @@ if (params.has("knowledge")) {
   fake.plantNote(memory.id, "Invoices go to finance@example.test.", own.id);
   (window as unknown as { __oafNotesForRun(): string[] }).__oafNotesForRun = () => fake.notesForRun(memory.id, own.id);
 }
+// ---- the workflow list's flow trio (morph plan S4) ----------------------------------------------
+// `?workflow_trios` plants workflows whose summaries carry a trio (oaf-api#164), as the list draws them: drafts with
+// one, a published one whose draft has changed since (the list shows the live version's), one with a null trio and
+// one from a service that sends none. `?workflow_trios=25` plants that many with a trio each, a full page.
+if (params.has("workflow_trios")) {
+  type Planted = Parameters<typeof fake.workflows.plantTrio>[1];
+  const count = Number(params.get("workflow_trios"));
+  const trios: Planted[] = [
+    { input: "schedule", process: "approval", output: "notify" },
+    { input: "manual", process: "agent", output: "document" },
+    { input: "api", process: "tool", output: "record" },
+    { input: "email", process: "decision", output: "handoff" },
+    { input: "form", process: "transform", output: "external" },
+    { input: "feed", process: "loop", output: "report" },
+    { input: "event", process: "wait", output: "api" },
+    { input: "chat", process: "agent", output: "notify" },
+    { input: "file", process: "unclassified", output: "unclassified" },
+  ];
+  if (Number.isInteger(count) && count > 0) {
+    for (let n = 0; n < count; n++) fake.workflows.plantTrio(fake.workflows.draft(`Workflow ${n + 1}`).id, trios[n % trios.length]);
+  } else {
+    fake.workflows.draft("Old service");
+    fake.workflows.plantTrio(fake.workflows.draft("Blank hooks").id, null);
+    const live = fake.workflows.draft("Order sync");
+    fake.workflows.plantTrio(live.id, trios[2]);
+    fake.workflows.publishAsSomebody(live.id);
+    fake.workflows.plantTrio(live.id, trios[3]);
+    fake.workflows.plantTrio(fake.workflows.draft("Lead finder").id, trios[1]);
+    fake.workflows.plantTrio(fake.workflows.draft("Weekly newsletter for the whole sales and marketing team").id, trios[0]);
+    fake.workflows.plantTrio(fake.workflows.draft("Form intake").id, trios[4]);
+  }
+}
 // ---- the workflow editor (oaf-ui#24) -----------------------------------------------------------
 // `?workflows` plants a second member, an empty draft nobody holds ("Support intake"), a published
 // workflow ("Order sync"), and a draft that member is editing ("Invoice review").

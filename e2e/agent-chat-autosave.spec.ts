@@ -52,7 +52,7 @@ test("chat_target_is_published_or_draft_remembered_and_a_draft_message_is_one_li
   await box.press("ControlOrMeta+Enter");
   const turn = page.getByTestId("draft-turn");
   await expect(turn).toContainText("Sort this request.");
-  await expect(turn.getByTestId("live-run")).toHaveAttribute("aria-busy", "false", { timeout: 15_000 });
+  await expect(turn.getByTestId("live-run")).toHaveAttribute("data-look", "done", { timeout: 15_000 });
   await expect(box).toHaveValue("");
 });
 
@@ -139,7 +139,7 @@ for (const theme of ["light", "dark"] as const) {
     const box = page.getByRole("form", { name: "Message the Triage bot draft" }).getByLabel("Your message");
     await box.fill("Hello.");
     await box.press("ControlOrMeta+Enter");
-    await expect(page.getByTestId("draft-turn").getByTestId("live-run")).toHaveAttribute("aria-busy", "false", { timeout: 15_000 });
+    await expect(page.getByTestId("draft-turn").getByTestId("live-run")).toHaveAttribute("data-look", "done", { timeout: 15_000 });
     await settled(page);
     expect(await axe(page)).toEqual([]);
 

@@ -29,7 +29,8 @@ test("the_starting_card_says_starting_announces_it_and_says_when_the_start_is_sl
     });
   const card = screen.getByTestId("run-starting");
   expect(card).toHaveTextContent("Starting");
-  expect(card).toHaveAttribute("aria-busy", "true");
+  // Not busy: a busy card would let a screen reader hold back its own announcement.
+  expect(card).not.toHaveAttribute("aria-busy");
   // Working A: the sweeping ring on the card and the 20 px spinner with the word, in the activity tone.
   expect(card).toHaveClass("fb-sweep-ring");
   expect(within(card).getByTestId("run-working")).toHaveClass("text-activity");
@@ -134,7 +135,7 @@ test("the_live_card_follows_the_run_over_the_stream_and_announces_the_answer", a
   const card = await screen.findByTestId("live-run");
   await waitFor(() => expect(card.querySelector("[data-run-status]")?.getAttribute("data-run-status")).toBe("succeeded"), { timeout: 8000 });
   expect(within(card).getByTestId("run-answer")).toHaveTextContent(FAKE_RUN_ANSWER);
-  expect(card).toHaveAttribute("aria-busy", "false");
+  expect(card).not.toHaveAttribute("aria-busy");
   await waitFor(() => expect(within(card).getByTestId("run-announce")).toHaveTextContent("Answer ready"));
   expect(within(card).getByRole("link", { name: "Open the run" })).toHaveAttribute("href", `/runs/${runId}`);
 });
@@ -245,8 +246,10 @@ test("a_timed_out_run_is_a_warning_that_names_its_limit_and_offers_try_again_onl
   expect(card).toHaveClass("border-warning-border");
   const warning = within(card).getByTestId("run-timed-out");
   expect(warning).toHaveAttribute("data-tone", "warning");
-  expect(warning).toHaveAttribute("role", "status");
+  // A note in the card: the card's one status line says the limit, the warning does not say it again.
+  expect(warning).toHaveAttribute("role", "note");
   expect(warning).toHaveTextContent("This run was stopped by a limit: longest run time.");
+  await waitFor(() => expect(within(card).getByTestId("run-announce")).toHaveTextContent("This run was stopped by a limit: longest run time."));
   // A limit is not a failure: no alert in the card.
   expect(within(card).queryByRole("alert")).toBeNull();
   const again = within(warning).getByRole("button", { name: "Try again" });
@@ -320,4 +323,100 @@ test("the_card_look_for_each_status", () => {
   expect(runCardLook(r("failed"), undefined)).toBe("failed");
   expect(runCardLook(r("timed_out"), undefined)).toBe("timed_out");
   expect(runCardLook(r("cancelled"), undefined)).toBe("idle");
+});
+
+// ---- one status line (approved 2026-12-22): the card is never busy and speaks once per change ----
+
+/**
+ * Each text a live region came to hold, in order, one entry per change of the page under it: what a screen
+ * reader would hear from it. Emptying it says nothing.
+ */
+function listen(region: Element): string[] {
+  const heard: string[] = [];
+  const note = () => {
+    const text = region.textContent ?? "";
+    if (text !== "") heard.push(text);
+  };
+  new MutationObserver(note).observe(region, { childList: true, subtree: true, characterData: true });
+  note();
+  return heard;
+}
+
+/** Whether `card` ever carried `aria-busy` while it was watched. */
+function watchBusy(card: Element): () => boolean {
+  let busy = card.hasAttribute("aria-busy");
+  new MutationObserver(() => (busy ||= card.hasAttribute("aria-busy"))).observe(card, { attributes: true, attributeFilter: ["aria-busy"] });
+  return () => busy;
+}
+
+/** The card's live regions, leaving out the answer a person gives in it (its own "Approved." line). */
+const liveRegionsOf = (card: Element) =>
+  [...card.querySelectorAll('[role="status"], [role="alert"], [aria-live]')].filter((el) => el.closest('[data-testid="run-needs-you"]') === null);
+
+test("a_working_card_is_never_busy_and_its_one_status_line_says_each_change_once", async () => {
+  const fake = new FakeApi();
+  fake.publishAgent({ name: "Trial agent" });
+  // Held at Queued until the line is on the page and has said it, then let go a step a read.
+  fake.holdRuns = true;
+  const runId = fake.plantRun({ outcome: "tools" });
+  await renderSignedIn(fake, () => <LiveRunCard runId={runId} pollMs={5} />);
+  const card = await screen.findByTestId("live-run");
+  const everBusy = watchBusy(card);
+  const line = within(card).getByTestId("run-announce");
+  const heard = listen(line);
+  await waitFor(() => expect(line).toHaveTextContent("Status: Queued"));
+  fake.holdRuns = false;
+  await waitFor(() => expect(card).toHaveAttribute("data-look", "done"), { timeout: 8000 });
+  await waitFor(() => expect(line).toHaveTextContent("Answer ready"));
+  expect(everBusy()).toBe(false);
+  // One live region in the card: the line. The rest are words to read.
+  expect(liveRegionsOf(card)).toEqual([line]);
+  // The run's states and its steps as they came, each once, and nothing said twice.
+  expect(heard).toContain("Status: Working");
+  expect(heard.some((said) => said.startsWith("Now: "))).toBe(true);
+  expect(heard.at(-1)).toBe("Answer ready");
+  expect(new Set(heard).size).toBe(heard.length);
+});
+
+test("a_card_waiting_on_a_person_is_not_busy_and_says_so_once", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Report bot" });
+  const { runId } = fake.plantWaitingRun({ agentId: agent.id });
+  await renderSignedIn(fake, () => <LiveRunCard runId={runId} pollMs={5} />);
+  const card = await screen.findByTestId("live-run");
+  const everBusy = watchBusy(card);
+  const line = within(card).getByTestId("run-announce");
+  const heard = listen(line);
+  await waitFor(() => expect(card).toHaveAttribute("data-look", "needs_you"));
+  await waitFor(() => expect(line).toHaveTextContent("Needs you: this run is waiting for your answer."));
+  // The poll goes on while it waits: nothing more is said.
+  const before = heard.length;
+  await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+  expect(heard.length).toBe(before);
+  expect(card).not.toHaveAttribute("aria-busy");
+  expect(everBusy()).toBe(false);
+  expect(liveRegionsOf(card)).toEqual([line]);
+  // Said once in any words: not "Status: Needs you" first while what it waits on is still being read.
+  expect(heard.filter((said) => said.includes("Needs you"))).toHaveLength(1);
+});
+
+test("reconnecting_on_the_card_is_said_by_its_one_line_not_a_second_region", async () => {
+  const fake = new FakeApi();
+  fake.publishAgent({ name: "Trial agent" });
+  fake.holdRuns = true;
+  const runId = fake.plantRun();
+  await renderSignedIn(fake, () => <LiveRunCard runId={runId} pollMs={5} />);
+  const card = await screen.findByTestId("live-run");
+  const line = within(card).getByTestId("run-announce");
+  await waitFor(() => expect(line).toHaveTextContent("Status: Queued"));
+  const down = () => {
+    throw new TypeError("Failed to fetch");
+  };
+  fake.on("GET", `/v1/runs/${runId}`, down, Infinity);
+  fake.on("GET", `/v1/runs/${runId}/events`, down, Infinity);
+  const shown = await within(card).findByTestId("run-reconnecting", {}, { timeout: 8000 });
+  // The line drawn in the card is words to read; the card's one status says it.
+  expect(shown).not.toHaveAttribute("role");
+  await waitFor(() => expect(line).toHaveTextContent("Reconnecting"));
+  expect(liveRegionsOf(card)).toEqual([line]);
 });

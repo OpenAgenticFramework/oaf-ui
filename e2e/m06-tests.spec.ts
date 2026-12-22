@@ -56,7 +56,7 @@ test("a_draft_run_streams_inline_with_steps_moves_on_the_diagram_and_saves_as_a_
   // Each tool it calls has a pair of lines, the call and the result, and with the run over neither is the moment:
   // both are dim, except a result that came back failed, which stays red.
   await expect(turn.getByTestId("run-answer")).toContainText("Re: Where is my order?", { timeout: 30_000 });
-  await expect(turn.getByTestId("live-run")).toHaveAttribute("aria-busy", "false", { timeout: 30_000 });
+  await expect(turn.getByTestId("live-run")).toHaveAttribute("data-look", "done", { timeout: 30_000 });
   await expect(turn.getByTestId("live-run").getByText("Done", { exact: true }).first()).toBeVisible();
   await expect(page.locator('.oaf-ad__node[data-run="live"]')).toHaveCount(0);
   await expect(page.getByTestId("edge-flow")).toHaveCount(0);

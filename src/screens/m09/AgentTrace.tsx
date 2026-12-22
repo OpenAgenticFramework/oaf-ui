@@ -28,13 +28,12 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Hand, Info, ShieldAlert, TimerOff } from "lucide-react";
-import { useId, useState, type ReactNode } from "react";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { useApi } from "../../api/react";
 import type { Run, RunEvent } from "../../api/runs";
 import { ActivityList, type ActivityItem, type ActivityState } from "../../ds/patterns/ActivityList";
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
-import { ThinkingDots } from "../../ds/patterns/ThinkingDots";
 import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
@@ -42,6 +41,7 @@ import { useTools } from "../m06/catalogue";
 import { useSubject, type PendingActionWithTool } from "./approvalSubject";
 import { ChildRunRow } from "./ChildRunRow";
 import { LlmCallRow } from "./LlmCallRow";
+import { MilestoneLabel, StepNews, useHeardOnce } from "./runLine";
 import { milestoneDuration, milestonesOf, shortDuration, type Milestone } from "./runSteps";
 import { ToolCallRow } from "./ToolCallRow";
 import { limitOf, missingTrace, useFreshIds, type Approval, type TraceStep } from "./trace";
@@ -129,76 +129,11 @@ export function AgentTrace({
       <p role="status" className="sr-only" data-testid="trace-announce">
         {newest && (
           <span key={newest.id}>
-            {t(`ds.activity.${newest.state}`)}:{" "}
-            <MilestoneLabel step={newest} toolName={toolName} conversationIdle={conversationIdle} />
+            <StepNews step={newest} toolName={toolName} conversationIdle={conversationIdle} />
           </span>
         )}
       </p>
     </section>
-  );
-}
-
-/**
- * The step as it was when it arrived: the live line says a new step once. Its later counts and comings and
- * goings (the same tool called again, "2 times") are in the list for anyone who reads it, not news to say
- * again. What it became is news: the run's last step that turns from Waiting into Cancelled or Answered
- * (the same "end" step), or a step that failed or ran out of time.
- */
-function useHeardOnce(step: Milestone | undefined): Milestone | undefined {
-  const [heard, setHeard] = useState<Milestone | undefined>(undefined);
-  const news =
-    step !== undefined &&
-    (step.id !== heard?.id || step.kind !== heard?.kind || (step.state !== heard?.state && (step.state === "failed" || step.state === "timed_out")));
-  if (step && news) {
-    setHeard({ ...step });
-    return step;
-  }
-  return step && heard;
-}
-
-function MilestoneLabel({ step, toolName, conversationIdle }: { step: Milestone; toolName: (toolId: string) => string | undefined; conversationIdle: boolean }) {
-  const t = useT();
-  const parts: ReactNode[] = [];
-  if (step.kind === "tool" && step.toolId !== null) {
-    // "Used {tool}" with the tool as code: the sentence is split on its placeholder, so the word order
-    // stays each language's.
-    const [before, after] = t("run_page.steps.used", { tool: "\u0000" }).split("\u0000");
-    const name = toolName(step.toolId);
-    parts.push(
-      <span key="used">
-        {before}
-        <code className="rounded-sm bg-surface-muted px-1 py-0.5 font-mono text-xs" title={name}>
-          {step.toolId}
-        </code>
-        {after}
-      </span>,
-    );
-    if (step.count > 1) parts.push(<span key="times">{t("run_page.steps.times", { count: step.count })}</span>);
-    if (step.failures > 0) parts.push(<span key="failed">{t("run_page.steps.failed", { count: step.failures })}</span>);
-  } else {
-    const working = step.state === "current" && (step.kind === "thinking" || step.kind === "preparing");
-    parts.push(
-      step.kind === "waiting" && !conversationIdle && step.state === "current" ? (
-        <StatusBadge key="what" state="waiting_for_person" label={t("ds.needs_you")} />
-      ) : (
-        <span key="what">
-          {step.kind === "waiting" && conversationIdle ? t("runs.conversation.badge") : t(`run_page.steps.${step.kind}`)}
-          {working && <ThinkingDots />}
-        </span>
-      ),
-    );
-  }
-  if (step.state === "failed" && step.kind !== "cancelled") parts.push(<span key="stopped">{t("run_page.steps.stopped_here")}</span>);
-  if (step.state === "timed_out") parts.push(<span key="stopped">{t("run_page.steps.limit_stopped_here")}</span>);
-  return (
-    <>
-      {parts.map((part, n) => (
-        <span key={n}>
-          {n > 0 && " · "}
-          {part}
-        </span>
-      ))}
-    </>
   );
 }
 
