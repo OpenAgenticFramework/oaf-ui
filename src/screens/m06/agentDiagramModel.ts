@@ -337,3 +337,44 @@ export function midChevron(d: string): MidChevron | null {
   const [[x1, y1], [x2, y2]] = [found.from, found.to];
   return { x: (x1 + x2) / 2, y: (y1 + y2) / 2, angle: (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI };
 }
+
+/**
+ * A node the agent calls and that answers: a tool, Knowledge (its searches) or a sub-agent. Each has a pair of
+ * lines on the diagram, the call out and the result back (`pairPaths`); the allowed hosts are a rule, not a call,
+ * and keep one line.
+ */
+export function returnsResult(id: string): boolean {
+  return id.startsWith("cap-tool-") || id.startsWith("cap-child-") || id === "cap-knowledge";
+}
+
+/** How far each line of a pair sits from where one line would run: 12 px between them, room for an arrowhead. */
+export const PAIR_OFFSET = 6;
+
+/** An elbow from (x1, y1) to (x2, y2) turning at `vx`, its corners rounded; either way along x. */
+function elbow(x1: number, y1: number, x2: number, y2: number, vx: number): string {
+  const r = Math.min(6, Math.abs(y2 - y1) / 2, Math.abs(vx - x1), Math.abs(x2 - vx));
+  if (r < 1) return `M${x1},${y1} H${x2}`;
+  const out = Math.sign(vx - x1) || 1;
+  const back = Math.sign(x2 - vx) || 1;
+  const v = Math.sign(y2 - y1);
+  return `M${x1},${y1} H${vx - out * r} Q${vx},${y1} ${vx},${y1 + v * r} V${y2 - v * r} Q${vx},${y2} ${vx + back * r},${y2} H${x2}`;
+}
+
+/**
+ * **The two lines between the agent and a node it calls**, parallel and never on top of each other: the call
+ * from the agent's right side (`agentX`, at `agentY`) to the node's left side (`nodeX`, at `nodeY`) runs
+ * `PAIR_OFFSET` above where one line would, the result back runs as far below it, ending at the agent. Each turns
+ * at `mx` moved by the same offset the way that keeps the two apart (outside the bend for the call when the node
+ * is lower, inside when it is higher), so the two lines of one pair never cross. Lines of different pairs share
+ * the trunks near the agent, so a result line can cross the call trunk of a node below it. In a narrow gap the
+ * turns come closer together.
+ */
+export function pairPaths(agentX: number, agentY: number, nodeX: number, nodeY: number, mx: number): { call: string; result: string } {
+  const o = PAIR_OFFSET;
+  const lane = Math.min(o, Math.abs(nodeX - agentX) / 6);
+  const down = Math.sign(nodeY - agentY);
+  return {
+    call: elbow(agentX, agentY - o, nodeX - 1, nodeY - o, mx + lane * down),
+    result: elbow(nodeX, nodeY + o, agentX + 1, agentY + o, mx - lane * down),
+  };
+}

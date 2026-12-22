@@ -1319,11 +1319,14 @@ export class FakeApi {
     memory?: boolean;
     /** The input the agent declares (M06 #593); none when left out. */
     inputSchema?: Record<string, unknown>;
+    /** The tools it may call, by id (each with its approval on, as a new choice is). */
+    tools?: string[];
   }): FakeAgent {
     const row = this.newAgent(agent.name);
     row.model = agent.model ?? { provider_id: this.providers[0]?.id ?? "prv_1", model_name: "model-1" };
     if (agent.memory !== undefined) row.memory = { conversation: agent.memory, notes: false, notes_scope: "agent" };
     if (agent.inputSchema !== undefined) row.input_schema = agent.inputSchema;
+    if (agent.tools !== undefined) row.tools = agent.tools.map((tool_id) => ({ tool_id, schema_version: 1, approval_off: false, safe_after_untrusted: false }));
     this.freezeVersion(row);
     return row;
   }

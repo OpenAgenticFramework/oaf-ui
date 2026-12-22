@@ -5,7 +5,7 @@
 import { describe, expect, test, vi } from "vitest";
 import type { Run, RunEvent } from "../../api/runs";
 import type { AgentDiagramData, DiagramNode } from "./agentDiagramModel";
-import { createRunTraceStore, runHighlight } from "./runTrace";
+import { createRunTraceStore, runHighlight, toolMoments, type RunHighlight } from "./runTrace";
 
 const node = (id: string): DiagramNode => ({ id, icon: "tool", role: "tool", title: id, kind: "", notes: [], target: { section: "ai_tools" } });
 const DATA: AgentDiagramData = {
@@ -31,6 +31,7 @@ describe("runHighlight", () => {
   test("thinking_the_agent_works_and_the_edge_in_is_live", () => {
     expect(runHighlight(DATA, { run: run("running"), events: [] })).toEqual({
       edges: { "in-conversation>agent": "live" },
+      moments: {},
       live: "agent",
       failed: null,
       nodes: { "in-conversation": { state: "done", ms: null }, agent: { state: "running", ms: null } },
@@ -43,6 +44,7 @@ describe("runHighlight", () => {
     const h = runHighlight(DATA, { run: run("running"), events: [started("http.get")] });
     expect(h).toEqual({
       edges: { "in-conversation>agent": "run", "agent>cap-tool-http.get": "live" },
+      moments: { "cap-tool-http.get": "call" },
       live: "cap-tool-http.get",
       failed: null,
       nodes: { "in-conversation": { state: "done", ms: null }, "cap-tool-http.get": { state: "running", ms: null }, agent: { state: "running", ms: null } },
@@ -51,10 +53,11 @@ describe("runHighlight", () => {
     });
   });
 
-  test("done_the_path_stays_and_reaches_the_outputs", () => {
+  test("done_the_path_stays_and_reaches_the_outputs_and_the_tools_pairs_go_quiet", () => {
     const h = runHighlight(DATA, { run: run("succeeded"), events: [started("http.get"), done("http.get")] });
     expect(h).toEqual({
-      edges: { "in-conversation>agent": "run", "agent>cap-tool-http.get": "run", "agent>out-format": "run", "agent>out-reply": "run" },
+      edges: { "in-conversation>agent": "run", "agent>out-format": "run", "agent>out-reply": "run" },
+      moments: {},
       live: null,
       failed: null,
       nodes: {
@@ -69,9 +72,10 @@ describe("runHighlight", () => {
     });
   });
 
-  test("a_failed_run_is_red_on_the_tool_that_failed_last_else_on_the_agent", () => {
+  test("a_failed_run_is_red_on_the_result_of_the_tool_that_failed_last_else_on_the_agent", () => {
     expect(runHighlight(DATA, { run: run("failed"), events: [failed("email.send")] })).toEqual({
-      edges: { "in-conversation>agent": "run", "agent>cap-tool-email.send": "failed" },
+      edges: { "in-conversation>agent": "run", "cap-tool-email.send>agent": "failed" },
+      moments: {},
       live: null,
       failed: "cap-tool-email.send",
       nodes: { "in-conversation": { state: "done", ms: null }, "cap-tool-email.send": { state: "failed", ms: null }, agent: { state: "failed", ms: null } },
@@ -80,7 +84,8 @@ describe("runHighlight", () => {
     });
     // A later call of the same tool that worked clears it: the run failed in the agent.
     expect(runHighlight(DATA, { run: run("timed_out"), events: [failed("http.get"), done("http.get")] })).toEqual({
-      edges: { "in-conversation>agent": "failed", "agent>cap-tool-http.get": "run" },
+      edges: { "in-conversation>agent": "failed" },
+      moments: {},
       live: null,
       failed: "agent",
       nodes: { "in-conversation": { state: "done", ms: null }, "cap-tool-http.get": { state: "done", ms: null }, agent: { state: "failed", ms: null } },
@@ -91,7 +96,8 @@ describe("runHighlight", () => {
 
   test("a_cancelled_run_keeps_its_path_and_nothing_is_red", () => {
     expect(runHighlight(DATA, { run: run("cancelled"), events: [done("http.get")] })).toEqual({
-      edges: { "in-conversation>agent": "run", "agent>cap-tool-http.get": "run" },
+      edges: { "in-conversation>agent": "run" },
+      moments: {},
       live: null,
       failed: null,
       nodes: { "in-conversation": { state: "done", ms: null }, "cap-tool-http.get": { state: "done", ms: null }, agent: { state: "skipped", ms: null, stopped: true } },
@@ -211,7 +217,9 @@ describe("runHighlight", () => {
       ],
     })!;
     expect(h.nodes["cap-knowledge"]).toEqual({ state: "done", ms: null });
-    expect(h.edges["agent>cap-knowledge"]).toBe("run");
+    // The run is over: Knowledge's call and result are both quiet.
+    expect(h.edges["agent>cap-knowledge"]).toBeUndefined();
+    expect(h.edges["cap-knowledge>agent"]).toBeUndefined();
     // The only sub-agent: the child run is its.
     expect(h.nodes["cap-child-agt_2"]).toEqual({ state: "done", ms: 4000 });
     // Hosts cannot be told from the events: unmarked, never "Not used".
@@ -240,6 +248,112 @@ describe("runHighlight", () => {
     expect(h.nodes["cap-tool-http.get"]).toEqual({ state: "skipped", ms: null, stopped: true });
     const asking = runHighlight(DATA, { run: run("waiting"), events: [event("run.pending_action.created", { pending_action_id: "pa_1" })] })!;
     expect(asking.nodes.agent.state).toBe("waiting_for_person");
+  });
+});
+
+describe("the call and result edges of a called node (toolMoments)", () => {
+  const llm = () => event("run.llm_call.started", { provider: "prv_1" });
+  const live = (events: RunEvent[], status: Run["status"] = "running") => runHighlight(DATA, { run: run(status), events })!;
+  const pair = (h: RunHighlight, tool: string) => ({ call: h.edges[`agent>cap-tool-${tool}`], result: h.edges[`cap-tool-${tool}>agent`], moment: h.moments[`cap-tool-${tool}`] });
+
+  test("call_then_result_then_next_step_then_idle", () => {
+    // In flight: the call edge is the moment, the result edge quiet.
+    const call = live([llm(), started("http.get")]);
+    expect(pair(call, "http.get")).toEqual({ call: "live", result: undefined, moment: "call" });
+    expect(call.live).toBe("cap-tool-http.get");
+    // Back: the result edge is the moment; the agent works on it and the edge in is not live.
+    const back = live([llm(), started("http.get"), done("http.get")]);
+    expect(pair(back, "http.get")).toEqual({ call: undefined, result: "live", moment: "result" });
+    expect(back.live).toBe("agent");
+    expect(back.edges["in-conversation>agent"]).toBe("run");
+    // The agent's next step took it in: both quiet, the agent works on what came in.
+    const next = live([llm(), started("http.get"), done("http.get"), llm()]);
+    expect(pair(next, "http.get")).toEqual({ call: undefined, result: undefined, moment: undefined });
+    expect(next.edges["in-conversation>agent"]).toBe("live");
+    // The run ends: idle, nothing is the moment.
+    const over = live([llm(), started("http.get"), done("http.get"), llm()], "succeeded");
+    expect(over.moments).toEqual({});
+    expect(pair(over, "http.get")).toEqual({ call: undefined, result: undefined, moment: undefined });
+  });
+
+  test("each_next_step_kind_ends_the_result_moment", () => {
+    for (const step of [
+      event("run.llm_call.started", {}),
+      event("run.llm_call.completed", {}),
+      started("email.send"),
+      event("run.child.started", { child_run_id: "run_c" }),
+      event("run.pending_action.created", { pending_action_id: "pa_1" }),
+      event("run.output.produced", {}),
+    ]) {
+      expect(live([started("http.get"), done("http.get"), step]).moments["cap-tool-http.get"]).toBeUndefined();
+    }
+    // Anything else (a log line, progress) leaves the result the moment.
+    expect(live([started("http.get"), done("http.get"), event("run.log.appended", {})]).moments["cap-tool-http.get"]).toBe("result");
+  });
+
+  test("calls_side_by_side_each_keep_their_own_moment", () => {
+    // Two tools called together: one back, the other still in flight.
+    const h = live([llm(), started("http.get"), started("email.send"), done("http.get")]);
+    expect(h.moments).toEqual({ "cap-tool-http.get": "result", "cap-tool-email.send": "call" });
+    expect(pair(h, "http.get")).toEqual({ call: undefined, result: "live", moment: "result" });
+    expect(pair(h, "email.send")).toEqual({ call: "live", result: undefined, moment: "call" });
+    // Both back before the next step: both results are the moment.
+    expect(live([llm(), started("http.get"), started("email.send"), done("http.get"), done("email.send")]).moments).toEqual({
+      "cap-tool-http.get": "result",
+      "cap-tool-email.send": "result",
+    });
+    // Two calls of one tool: its call edge stays live until both are back.
+    expect(live([started("http.get"), started("http.get"), done("http.get")]).moments).toEqual({ "cap-tool-http.get": "call" });
+    expect(live([started("http.get"), started("http.get"), done("http.get"), done("http.get")]).moments).toEqual({ "cap-tool-http.get": "result" });
+  });
+
+  test("interleaved_a_new_call_after_a_result_is_the_agents_next_step", () => {
+    const h = live([started("http.get"), done("http.get"), started("email.send")]);
+    expect(h.moments).toEqual({ "cap-tool-email.send": "call" });
+    expect(pair(h, "http.get")).toEqual({ call: undefined, result: undefined, moment: undefined });
+  });
+
+  test("a_failed_call_brings_back_a_red_result_that_stays_red_until_a_call_of_it_works", () => {
+    const back = live([started("email.send"), failed("email.send")]);
+    expect(pair(back, "email.send")).toEqual({ call: undefined, result: "failed", moment: "result" });
+    // Taken in: no longer the moment, still red (the node says Failed too).
+    const after = live([started("email.send"), failed("email.send"), llm()]);
+    expect(pair(after, "email.send")).toEqual({ call: undefined, result: "failed", moment: undefined });
+    // A later call of it that worked clears the red.
+    expect(pair(live([started("email.send"), failed("email.send"), llm(), started("email.send"), done("email.send")]), "email.send")).toEqual({
+      call: undefined,
+      result: "live",
+      moment: "result",
+    });
+  });
+
+  test("a_completion_without_its_start_is_a_result_moment_alone", () => {
+    expect(pair(live([done("http.get")]), "http.get")).toEqual({ call: undefined, result: "live", moment: "result" });
+  });
+
+  test("the_runs_end_ends_every_moment_even_before_the_run_reads_over", () => {
+    for (const end of ["run.run.succeeded", "run.run.failed", "run.run.cancelled", "run.run.timed_out", "run.box.lost", "run.box.exited"]) {
+      expect(live([started("http.get"), started("email.send"), done("email.send"), event(end, {})]).moments).toEqual({});
+    }
+    // A call the run ended under: both edges quiet once the run is over.
+    expect(pair(live([started("http.get")], "cancelled"), "http.get")).toEqual({ call: undefined, result: undefined, moment: undefined });
+  });
+
+  test("a_sub_agent_and_knowledge_have_the_pair_too", () => {
+    const data: AgentDiagramData = { ...DATA, capabilities: [node("cap-knowledge"), node("cap-child-agt_2")] };
+    const at = (events: RunEvent[]) => runHighlight(data, { run: run("running"), events })!;
+    expect(at([event("run.child.started", { child_run_id: "run_c" })]).edges["agent>cap-child-agt_2"]).toBe("live");
+    const resolved = at([event("run.child.started", { child_run_id: "run_c" }), event("run.child.resolved", { child_run_id: "run_c", outcome: "failed" })]);
+    expect(resolved.moments).toEqual({ "cap-child-agt_2": "result" });
+    expect(resolved.edges["cap-child-agt_2>agent"]).toBe("failed");
+    const search = at([started("knowledge.search"), done("knowledge.search")]);
+    expect(search.moments).toEqual({ "cap-knowledge": "result" });
+    expect(search.edges["cap-knowledge>agent"]).toBe("live");
+  });
+
+  test("toolMoments_skips_events_of_nodes_not_drawn", () => {
+    const moments = toolMoments([started("x"), done("x")], () => null, false);
+    expect(moments).toEqual({ moments: {}, failed: {} });
   });
 });
 
