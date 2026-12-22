@@ -156,14 +156,15 @@ function useRunFiles(runId: string, over: boolean, pollMs: number, enabled = tru
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last: FilePage) => last.next_cursor ?? undefined,
     refetchInterval: over ? false : pollMs,
-    queryFn: ({ pageParam }): Promise<FilePage> =>
-      readPage(async (cursor) => {
+    queryFn: (query): Promise<FilePage> =>
+      readPage(async (cursor, signal) => {
         const { data, error } = await client.GET("/v1/files", {
+          signal,
           params: { query: { owner_kind: "run", owner_id: runId, limit: ARTIFACTS_PAGE, cursor } },
         });
         if (!data) throw error;
         return data;
-      }, pageParam ?? undefined),
+      }, query.pageParam ?? undefined, { query }),
   });
   // The read at the end: what the run wrote in its last moments, after the last interval's read.
   const { refetch } = files;
@@ -176,11 +177,15 @@ function useRunFiles(runId: string, over: boolean, pollMs: number, enabled = tru
 /**
  * How many files the run kept (a deleted one aside), from the same shared read; `undefined` while it is
  * read or when it cannot be. A run that made a file made something (oaf-ui#142, A10).
+ *
+ * None kept on the pages read while more pages follow is not a count: the rest may hold one, so that is
+ * `undefined` too, and nothing says the run ended without an answer above the way to its other files.
  */
 export function useKeptFileCount(runId: string | null, over: boolean, pollMs: number = RUN_POLL_MS): number | undefined {
   const files = useRunFiles(runId ?? "", over, pollMs, runId !== null);
   if (!files.isSuccess) return undefined;
-  return files.data.pages.flatMap((page) => page.items).filter((file) => file.state !== "tombstoned").length;
+  const kept = files.data.pages.flatMap((page) => page.items).filter((file) => file.state !== "tombstoned").length;
+  return kept === 0 && files.hasNextPage ? undefined : kept;
 }
 
 /** How many files show beside the answer; the rest are in Details. */

@@ -32,7 +32,7 @@ import { CircleAlert, CircleCheck, ListChecks, LoaderCircle, Plus, Rocket, Trash
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
-import { walkPages } from "../../api/paging";
+import { readPage, walkPages } from "../../api/paging";
 import { useApi } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { Field, Form, useFormErrors } from "../../ds/components/form";
@@ -362,10 +362,18 @@ function AddTest({
   const recent = useQuery({
     queryKey: ["runs", { workflowId, recent: FROM_RUN_PAGE }],
     retry: false,
-    queryFn: async () => {
-      const { data, error: refused } = await client.GET("/v1/runs", { params: { query: { limit: FROM_RUN_PAGE, workflow_id: workflowId } } });
-      if (!data) throw refused;
-      return data.items;
+    // An empty page with more after it is read on from (`readPage`): not "no runs to start from".
+    queryFn: async (query) => {
+      const page = await readPage(
+        async (cursor, signal) => {
+          const { data, error: refused } = await client.GET("/v1/runs", { params: { query: { limit: FROM_RUN_PAGE, workflow_id: workflowId, cursor } }, signal });
+          if (!data) throw refused;
+          return data;
+        },
+        undefined,
+        { query },
+      );
+      return page.items;
     },
   });
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });

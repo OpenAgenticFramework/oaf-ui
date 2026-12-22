@@ -35,11 +35,12 @@
  *
  * Publishing never requires a run first: every way lands on a draft the person can publish when ready.
  */
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, Copy, FilePlus2, LayoutTemplate, Search } from "lucide-react";
 import { useEffect, useId, useRef, useState, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
+import { readPage } from "../../api/paging";
 import { useApi, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { ChoiceCard } from "../../ds/components/choiceCard";
@@ -51,6 +52,8 @@ import { Banner } from "../../ds/patterns/Banner";
 import { ErrorSummary } from "../../ds/patterns/ErrorSummary";
 import { Loading, Skeleton } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
+import { NothingHereYet } from "../shared/Pager";
+import { useSettled } from "../shared/useSettled";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/newAgent.json";
 import { Link, navigate } from "../../shell/router";
@@ -523,16 +526,28 @@ function CopyChoice({
   const client = useApi();
   const ids = useId();
   const [search, setSearch] = useState("");
-  const q = search.trim();
-  // Drafts and published agents alike: `listAgents` with no `state` lists both.
-  const agents = useQuery({
-    queryKey: ["agents", { q, limit: COPY_CHOICES }],
-    queryFn: async () => {
-      const { data, error } = await client.GET("/v1/agents", { params: { query: { limit: COPY_CHOICES, q: q === "" ? undefined : q } } });
-      if (!data) throw error;
-      return data.items;
-    },
+  // Read once typing stops, not on each key (`useSettled`).
+  const q = useSettled(search);
+  // Drafts and published agents alike: `listAgents` with no `state` lists both. `listAgents` may answer
+  // a short or empty page with more after it (it filters what this person may see after reading), so
+  // an empty page is read on from (`readPage`) and "Show more" offers the rest: "No agent matches" is
+  // said only when nothing follows.
+  const pages = useInfiniteQuery({
+    queryKey: ["agents", { q, limit: COPY_CHOICES, copy: true }],
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last: { next_cursor?: string | null }) => last.next_cursor ?? undefined,
+    queryFn: (query) =>
+      readPage(
+        async (cursor, signal) => {
+          const { data, error } = await client.GET("/v1/agents", { params: { query: { limit: COPY_CHOICES, cursor, q: q === "" ? undefined : q } }, signal });
+          if (!data) throw error;
+          return data;
+        },
+        query.pageParam,
+        { query },
+      ),
   });
+  const choices = pages.data?.pages.flatMap((page) => page.items);
   return (
     <fieldset ref={fieldsetRef} id={id} tabIndex={-1} className="grid gap-2" aria-describedby={missing ? `${ids}-err` : `${ids}-note`}>
       <legend className="mb-stack-sm text-sm font-medium text-fg">{t("agents.new_agent.copy_from")}</legend>
@@ -540,12 +555,12 @@ function CopyChoice({
         <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-muted" />
         <Input type="search" aria-label={t("agents.new_agent.copy_search")} placeholder={t("agents.new_agent.copy_search")} className="pl-9" value={search} disabled={disabled} onChange={(e) => setSearch(e.target.value)} />
       </div>
-      {agents.isError && <ApiErrorMessage error={asErrorBody(agents.error)} />}
-      {agents.isPending && <Loading skeleton={<ChoiceSkeleton />} />}
-      {agents.data?.length === 0 && <p className="text-sm text-fg-muted">{t("agents.new_agent.copy_none")}</p>}
-      {agents.data && agents.data.length > 0 && (
+      {pages.isError && <ApiErrorMessage error={asErrorBody(pages.error)} />}
+      {pages.isPending && <Loading skeleton={<ChoiceSkeleton />} />}
+      {choices?.length === 0 && (pages.hasNextPage ? <NothingHereYet /> : <p className="text-sm text-fg-muted">{t("agents.new_agent.copy_none")}</p>)}
+      {choices && choices.length > 0 && (
         <div className="grid max-h-44 gap-2 overflow-y-auto">
-          {agents.data.map((a) => (
+          {choices.map((a) => (
             <ChoiceCard
               key={a.id}
               name={`${ids}-source`}
@@ -557,6 +572,11 @@ function CopyChoice({
             />
           ))}
         </div>
+      )}
+      {pages.hasNextPage && (
+        <Button variant="secondary" className="justify-self-start" disabled={disabled} busy={pages.isFetchingNextPage} busyLabel={t("ds.busy.loading")} onClick={() => void pages.fetchNextPage()}>
+          {t("agents.new_agent.copy_more")}
+        </Button>
       )}
       {missing ? <ChoiceError id={`${ids}-err`} announce={announce} text={t("agents.new_agent.copy_missing")} /> : <p id={`${ids}-note`} className="text-sm text-fg-muted">{t("agents.new_agent.copy_note")}</p>}
     </fieldset>

@@ -27,7 +27,7 @@ import { Eye } from "lucide-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
-import { listIsEmpty, readPage } from "../../api/paging";
+import { listIsEmpty, readPage, walkPages } from "../../api/paging";
 import { useApi, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { cn } from "../../ds/cn";
@@ -46,6 +46,8 @@ import { NothingHereYet, PagerControls, usePager } from "../shared/Pager";
 import { WORKFLOW_PUBLISH, workflowKey, workflowVersionsKey, type Workflow } from "./workflows";
 
 const VERSIONS_PAGE = 25;
+/** How many pages of test results (200 each) a move reads for its outcomes. */
+const RESULT_PAGES = 5;
 
 export function WorkflowVersions({
   workflow,
@@ -71,14 +73,15 @@ export function WorkflowVersions({
   const mayRollBack = mayPublish && live !== null;
   const versions = useQuery({
     queryKey: [...workflowVersionsKey(workflow.id), pager.cursor],
-    queryFn: () =>
-      readPage(async (cursor) => {
+    queryFn: (query) =>
+      readPage(async (cursor, signal) => {
         const { data, error } = await client.GET("/v1/workflows/{workflow_id}/versions", {
+          signal,
           params: { path: { workflow_id: workflow.id }, query: { limit: VERSIONS_PAGE, cursor } },
         });
         if (!data) throw error;
         return data;
-      }, pager.cursor),
+      }, pager.cursor, { query }),
   });
   const rollback = async (version: number) => {
     const { data, error } = await client.POST("/v1/workflows/{workflow_id}/rollback", { params: { path: { workflow_id: workflow.id } }, body: { version } });
@@ -101,18 +104,29 @@ export function WorkflowVersions({
   };
   /** The workflow's test names, read when a move to the current release is asked or followed. */
   const testNames = async (): Promise<ReadonlyMap<string, string>> => {
-    const { data, error } = await client.GET("/v1/workflows/{workflow_id}/tests", { params: { path: { workflow_id: workflow.id }, query: { limit: 200 } } });
-    if (!data) throw error;
-    return new Map(data.items.map((test) => [test.id, test.name]));
+    // Every page: a test past a short or empty first page still has its name.
+    const tests = await walkPages(async (cursor) => {
+      const { data, error } = await client.GET("/v1/workflows/{workflow_id}/tests", { params: { path: { workflow_id: workflow.id }, query: { limit: 200, cursor } } });
+      if (!data) throw error;
+      return data;
+    });
+    return new Map(tests.map((test) => [test.id, test.name]));
   };
   /** Each test's outcome on the move's candidate test snapshot; newest first, so the first one counts. */
   const migrationResults = async (snapshotId: string): Promise<ReadonlyMap<string, MigrationTestLine>> => {
-    const { data, error } = await client.GET("/v1/workflows/{workflow_id}/tests/results", { params: { path: { workflow_id: workflow.id }, query: { limit: 200 } } });
-    if (!data) throw error;
+    // The workflow's results are not filtered by snapshot, so they are read newest first a page at a
+    // time, past short and empty pages, up to `RESULT_PAGES`: a long history stops there, as one page did before.
     const lines = new Map<string, MigrationTestLine>();
-    for (const result of data.items) {
-      if (result.test_snapshot_id !== snapshotId || lines.has(result.test_id)) continue;
-      lines.set(result.test_id, { state: result.passed ? "passed" : "failed", runId: result.run_id });
+    let cursor: string | undefined;
+    for (let page = 0; page < RESULT_PAGES; page++) {
+      const { data, error } = await client.GET("/v1/workflows/{workflow_id}/tests/results", { params: { path: { workflow_id: workflow.id }, query: { limit: 200, cursor } } });
+      if (!data) throw error;
+      for (const result of data.items) {
+        if (result.test_snapshot_id !== snapshotId || lines.has(result.test_id)) continue;
+        lines.set(result.test_id, { state: result.passed ? "passed" : "failed", runId: result.run_id });
+      }
+      cursor = data.next_cursor ?? undefined;
+      if (cursor === undefined) break;
     }
     return lines;
   };

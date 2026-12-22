@@ -26,6 +26,7 @@ import { Input } from "../../ds/components/input";
 import { Popover, PopoverContent, PopoverTrigger } from "../../ds/components/popover";
 import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
+import { useSettled } from "../shared/useSettled";
 
 /** One page of agents or workflows (`listAgents` and `listWorkflows` allow 1..200). */
 export const WHAT_RAN_PAGE = 25;
@@ -41,13 +42,13 @@ function useDefinitions(kind: "agent" | "workflow", q: string) {
     queryKey: [kind === "agent" ? "agents" : "workflows", { picker: true, q }],
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last: NamedPage) => last.next_cursor ?? undefined,
-    queryFn: ({ pageParam }) =>
-      readPage(async (cursor) => {
+    queryFn: (query) =>
+      readPage(async (cursor, signal) => {
         const query = { limit: WHAT_RAN_PAGE, cursor, q: q === "" ? undefined : q };
-        const { data, error } = kind === "agent" ? await client.GET("/v1/agents", { params: { query } }) : await client.GET("/v1/workflows", { params: { query } });
+        const { data, error } = kind === "agent" ? await client.GET("/v1/agents", { params: { query }, signal }) : await client.GET("/v1/workflows", { params: { query }, signal });
         if (!data) throw error;
         return data as NamedPage;
-      }, pageParam),
+      }, query.pageParam, { query }),
   });
 }
 
@@ -101,7 +102,8 @@ function WhatRanList({ value, onPick }: { value: WhatRan | null; onPick(next: Wh
   const t = useT();
   const id = useId();
   const [search, setSearch] = useState("");
-  const q = search.trim();
+  // Read once typing stops, not on each key (`useSettled`).
+  const q = useSettled(search);
   const agents = useDefinitions("agent", q);
   const workflows = useDefinitions("workflow", q);
   const agentItems = agents.data?.pages.flatMap((page) => page.items) ?? [];

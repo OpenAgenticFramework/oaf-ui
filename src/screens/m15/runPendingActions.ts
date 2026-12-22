@@ -13,8 +13,9 @@
  * is still going. Without the last two a card showed only after a reload. While the run's events
  * arrive on its stream, each such event is heard at once, so the timer is only a net and runs slower.
  */
-import { useQuery } from "@tanstack/react-query";
+import { type QueryFunctionContext, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
+import { readPage } from "../../api/paging";
 import { useApi } from "../../api/react";
 import type { RunEvent } from "../../api/runs";
 import { PENDING_KEY } from "../m09/PendingActions";
@@ -31,10 +32,18 @@ export function useRunPendingActions(runId: string, opts: { events: readonly Run
     queryKey: [...PENDING_KEY, "run", runId, opts.moved, asked],
     placeholderData: (previous) => previous,
     refetchInterval: opts.stopped ? false : (opts.pollMs ?? (opts.streaming ? PENDING_STREAM_POLL_MS : PENDING_POLL_MS)),
-    queryFn: async () => {
-      const { data, error } = await client.GET("/v1/pending-actions", { params: { query: { run_id: runId, status: "open", limit: 50 } } });
-      if (!data) throw error;
-      return data.items;
+    // An empty page with more after it is read on from (`readPage`): an open request is not missed.
+    queryFn: async (query: QueryFunctionContext) => {
+      const page = await readPage(
+        async (cursor, signal) => {
+          const { data, error } = await client.GET("/v1/pending-actions", { params: { query: { run_id: runId, status: "open", limit: 50, cursor } }, signal });
+          if (!data) throw error;
+          return data;
+        },
+        undefined,
+        { query },
+      );
+      return page.items;
     },
   });
 }

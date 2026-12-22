@@ -12,7 +12,7 @@
  * beyond its heading. Each row has **Show on canvas** (canvas design note, section 3): it draws that run on
  * the page's canvas and keeps the panel open; the row drawn says so (`aria-pressed`).
  */
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, type QueryFunctionContext, useQuery } from "@tanstack/react-query";
 import { History } from "lucide-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
@@ -67,12 +67,12 @@ export function WorkflowRunsTab({
     queryKey: [...workflowRunsKey(workflow.id), pager.cursor ?? null],
     placeholderData: keepPreviousData,
     refetchInterval: (query) => (query.state.data?.items.some((run) => !isRunOver(run)) ? refreshMs : false),
-    queryFn: () =>
-      readPage(async (cursor) => {
-        const { data, error } = await client.GET("/v1/runs", { params: { query: { limit: WORKFLOW_RUNS_PAGE, cursor, workflow_id: workflow.id } } });
+    queryFn: (query: QueryFunctionContext) =>
+      readPage(async (cursor, signal) => {
+        const { data, error } = await client.GET("/v1/runs", { params: { query: { limit: WORKFLOW_RUNS_PAGE, cursor, workflow_id: workflow.id } }, signal });
         if (!data) throw error;
         return data;
-      }, pager.cursor),
+      }, pager.cursor, { query }),
   });
   const dateTime = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "medium" });
   const items = runs.data?.items;

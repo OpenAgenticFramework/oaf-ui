@@ -54,6 +54,7 @@ import { redirect } from "../../shell/router";
 import { lazyRoute } from "../../lazyRoute";
 import { RunStatusCell } from "../m09/conversationRun";
 import { NothingHereYet, PagerControls, usePager } from "../shared/Pager";
+import { useSettled } from "../shared/useSettled";
 import type { WorkflowStartWay } from "./NewWorkflowDialog";
 import { WORKFLOW_EDIT, type WorkflowSummary } from "./workflows";
 
@@ -92,19 +93,21 @@ export default function WorkflowList({ openNew = false }: { openNew?: boolean })
   const { i18n } = useTranslation();
   const client = useApi();
   const [search, setSearch] = useState("");
-  const q = search.trim();
+  // Read once typing stops, not on each key (`useSettled`).
+  const q = useSettled(search);
   const pager = usePager(q);
   const workflows = useQuery({
     queryKey: ["workflows", { q, cursor: pager.cursor }],
     placeholderData: keepPreviousData,
-    queryFn: () =>
-      readPage(async (cursor) => {
+    queryFn: (query) =>
+      readPage(async (cursor, signal) => {
         const { data, error } = await client.GET("/v1/workflows", {
+          signal,
           params: { query: { limit: WORKFLOWS_PAGE, cursor, q: q === "" ? undefined : q } },
         });
         if (!data) throw error;
         return data;
-      }, pager.cursor),
+      }, pager.cursor, { query }),
   });
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
   const mayCreate = useMyActions().has(WORKFLOW_EDIT);
@@ -256,10 +259,18 @@ function LastRun({ workflow, date }: { workflow: Pick<WorkflowSummary, "id" | "n
     queryKey: lastRunKey(workflow.id),
     staleTime: LAST_RUN_STALE_MS,
     retry: false,
-    queryFn: async () => {
-      const { data, error } = await client.GET("/v1/runs", { params: { query: { workflow_id: workflow.id, limit: 1 } } });
-      if (!data) throw error;
-      return data.items[0] ?? null;
+    // An empty page with more after it is read on from (`readPage`): not "No runs".
+    queryFn: async (query) => {
+      const page = await readPage(
+        async (cursor, signal) => {
+          const { data, error } = await client.GET("/v1/runs", { params: { query: { workflow_id: workflow.id, limit: 1, cursor } }, signal });
+          if (!data) throw error;
+          return data;
+        },
+        undefined,
+        { query },
+      );
+      return page.items[0] ?? null;
     },
   });
   if (last.isError) return null;

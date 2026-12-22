@@ -21,7 +21,7 @@
  * The header links to **Needs you** (`/runs/pending`, decision 9) with how many requests wait there:
  * one page of open ones is counted, and a fuller page reads "25+".
  */
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, type QueryFunctionContext, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, ChevronDown, Hand, ListFilter, X } from "lucide-react";
 import { Suspense, useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -126,9 +126,10 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
     queryKey: ["runs", { agentId: narrowTo ?? null, workflowId: narrowToWorkflow ?? null, status, since: time.since ?? null, kind: definitionKind ?? null, startedBy: startedBy ?? null, cursor: pager.cursor }],
     placeholderData: keepPreviousData,
     refetchInterval: (query) => (query.state.data?.items.some((run) => !isRunOver(run)) ? refreshMs : false),
-    queryFn: () =>
-      readPage(async (cursor) => {
+    queryFn: (query: QueryFunctionContext) =>
+      readPage(async (cursor, signal) => {
         const { data, error } = await client.GET("/v1/runs", {
+          signal,
           params: {
             query: {
               limit: RUNS_PAGE,
@@ -144,7 +145,7 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
         });
         if (!data) throw error;
         return data;
-      }, pager.cursor),
+      }, pager.cursor, { query }),
   });
   // Only the runs the person may open (oaf-ui#142): a run of an agent or a workflow they cannot read is
   // left out, decided from the lists of what they may read, never by reading each one.

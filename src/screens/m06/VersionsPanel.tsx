@@ -84,21 +84,29 @@ export default function VersionsPanel({
   };
   /** The agent's test names, read when a move to the current release is asked or followed. */
   const testNames = async (): Promise<ReadonlyMap<string, string>> => {
-    const { data, error } = await client.GET("/v1/agents/{agent_id}/tests", { params: { path: { agent_id: agentId }, query: { limit: 200 } } });
-    if (!data) throw error;
-    return new Map(data.items.map((test) => [test.id, test.name]));
+    // Every page: a test past a short or empty first page still has its name.
+    const tests = await walkPages(async (cursor) => {
+      const { data, error } = await client.GET("/v1/agents/{agent_id}/tests", { params: { path: { agent_id: agentId }, query: { limit: 200, cursor } } });
+      if (!data) throw error;
+      return data;
+    });
+    return new Map(tests.map((test) => [test.id, test.name]));
   };
   /**
    * Each test's outcome on the move's candidate: the results kept to its snapshot (`snapshot_id`,
    * oaf-ui#138), newest first, so a test's first one is its current one.
    */
   const migrationResults = async (snapshotId: string): Promise<ReadonlyMap<string, MigrationTestLine>> => {
-    const { data, error } = await client.GET("/v1/agents/{agent_id}/tests/results", {
-      params: { path: { agent_id: agentId }, query: { snapshot_id: snapshotId, limit: 200 } },
+    // Every page of the snapshot's results: a short or empty first page does not leave a test without its outcome.
+    const results = await walkPages(async (cursor) => {
+      const { data, error } = await client.GET("/v1/agents/{agent_id}/tests/results", {
+        params: { path: { agent_id: agentId }, query: { snapshot_id: snapshotId, limit: 200, cursor } },
+      });
+      if (!data) throw error;
+      return data;
     });
-    if (!data) throw error;
     const lines = new Map<string, MigrationTestLine>();
-    for (const result of data.items) {
+    for (const result of results) {
       if (lines.has(result.test_id)) continue;
       lines.set(result.test_id, { state: result.status === "pending" ? "working" : result.status, runId: result.run_id });
     }
@@ -139,14 +147,15 @@ export default function VersionsPanel({
   const [open, setOpen] = useState<number | null>(null);
   const versions = useQuery({
     queryKey: [...versionsKey(agentId), pager.cursor],
-    queryFn: () =>
-      readPage(async (cursor) => {
+    queryFn: (query) =>
+      readPage(async (cursor, signal) => {
         const { data, error } = await client.GET("/v1/agents/{agent_id}/versions", {
+          signal,
           params: { path: { agent_id: agentId }, query: { limit: VERSIONS_PAGE, cursor } },
         });
         if (!data) throw error;
         return data;
-      }, pager.cursor),
+      }, pager.cursor, { query }),
   });
   // Each answer the move reads is a reason to read the rows' candidate status again.
   const moving = useMigration(`agent:${agentId}`);

@@ -26,6 +26,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, LoaderCircle, MessageCircle } from "lucide-react";
 import type { components } from "../../api/schema";
 import type { Run, RunStatus } from "../../api/runs";
+import { readPage } from "../../api/paging";
 import { useApi } from "../../api/react";
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { useT } from "../../i18n";
@@ -80,17 +81,33 @@ export function useOpenAction(runId: string, status: RunStatus, enabled: boolean
     queryKey: ["pending-actions", "open-of-run", runId, status, seen, ...(children ? ["children"] : [])],
     enabled,
     refetchInterval: enabled ? OPEN_ACTION_REFRESH_MS : false,
-    queryFn: async () => {
+    // Each read steps over empty pages with more after them (`readPage`): an open action, or a waiting
+    // step, behind one is still found, and a run waiting on a person is not taken for one waiting on a step.
+    queryFn: async (query) => {
       const openOf = async (id: string) => {
-        const { data, error } = await client.GET("/v1/pending-actions", { params: { query: { run_id: id, status: "open", limit: 1 } } });
-        if (!data) throw error;
-        return data.items[0]?.id ?? null;
+        const page = await readPage(
+          async (cursor, signal) => {
+            const { data, error } = await client.GET("/v1/pending-actions", { params: { query: { run_id: id, status: "open", limit: 1, cursor } }, signal });
+            if (!data) throw error;
+            return data;
+          },
+          undefined,
+          { query },
+        );
+        return page.items[0]?.id ?? null;
       };
       const own = await openOf(runId);
       if (own !== null || !children) return own;
-      const { data, error } = await client.GET("/v1/runs", { params: { query: { parent_run_id: runId, status: "waiting", limit: WAITING_STEPS } } });
-      if (!data) throw error;
-      for (const step of data.items) {
+      const waiting = await readPage(
+        async (cursor, signal) => {
+          const { data, error } = await client.GET("/v1/runs", { params: { query: { parent_run_id: runId, status: "waiting", limit: WAITING_STEPS, cursor } }, signal });
+          if (!data) throw error;
+          return data;
+        },
+        undefined,
+        { query },
+      );
+      for (const step of waiting.items) {
         const found = await openOf(step.id);
         if (found !== null) return found;
       }

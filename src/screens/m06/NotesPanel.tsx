@@ -22,7 +22,7 @@ import { NotebookPen, Trash2, X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
-import { readPage } from "../../api/paging";
+import { MAX_EMPTY_FOLLOWS, readPage, readsOf } from "../../api/paging";
 import { useApi, useMe, useMyActions } from "../../api/react";
 import type { components } from "../../api/schema";
 import { Button } from "../../ds/components/button";
@@ -49,8 +49,13 @@ type NotePage = components["schemas"]["NotePage"];
 export const NOTE_DELETE = "note.delete";
 /** A screenful of notes; `listAgentNotes` allows 1..200. */
 export const NOTES_PAGE = 50;
-/** How many pages of threads the Memory tab reads for itself (50 each): enough to know whose they are. */
-const MAX_THREAD_PAGES = 20;
+/**
+ * The most reads of threads the Memory tab makes for itself on opening: enough to know whose they are.
+ * Reads, not pages: a page may take several when empty pages are stepped over (`readPage`). A next page
+ * is read only while it fits in what is left, so full pages (50 threads, one read each) stop at 20
+ * pages, and a service that answers only empty pages costs at most this many reads.
+ */
+export const MAX_THREAD_READS = 25;
 
 export const notesKey = (agentId: string, threadId: string | null) => ["agent-notes", agentId, threadId] as const;
 
@@ -88,14 +93,15 @@ export function NotesPanel({
     retry: false,
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page: NotePage) => page.next_cursor ?? undefined,
-    queryFn: ({ pageParam }) =>
-      readPage(async (cursor) => {
+    queryFn: (query) =>
+      readPage(async (cursor, signal) => {
         const { data, error } = await client.GET("/v1/agents/{agent_id}/notes", {
+          signal,
           params: { path: { agent_id: agent.id }, query: { limit: NOTES_PAGE, cursor, thread_id: threadId } },
         });
         if (!data) throw error;
         return data;
-      }, pageParam ?? undefined),
+      }, query.pageParam ?? undefined, { query }),
   });
   const [confirming, setConfirming] = useState<Note | null>(null);
   const [busy, setBusy] = useState(false);
@@ -217,13 +223,14 @@ export function MemoryTab({ agent, version, memberNames }: { agent: Agent; versi
   const me = useMe();
   const { i18n } = useTranslation();
   const threads = useAgentThreads(agent.id);
-  // Every page of threads (up to a bound), so a note from one of this person's own threads is never
-  // filtered out only because its thread sits on a page not read yet.
+  // Every page of threads (up to a bound on reads), so a note from one of this person's own threads is
+  // never filtered out only because its thread sits on a page not read yet. Past the bound, the
+  // conversations' own "Show more" reads on, one press at a time.
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = threads;
-  const pagesRead = threads.data?.pages.length ?? 0;
+  const readsMade = threads.data?.pages.reduce((sum, page) => sum + readsOf(page), 0) ?? 0;
   useEffect(() => {
-    if (hasNextPage && !isFetchingNextPage && pagesRead < MAX_THREAD_PAGES) void fetchNextPage();
-  }, [hasNextPage, isFetchingNextPage, pagesRead, fetchNextPage]);
+    if (hasNextPage && !isFetchingNextPage && readsMade + 1 + MAX_EMPTY_FOLLOWS <= MAX_THREAD_READS) void fetchNextPage();
+  }, [hasNextPage, isFetchingNextPage, readsMade, fetchNextPage]);
   const [thread, setThread] = useState<ThreadLabel | null>(null);
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
   // Only this person's own threads name notes they can see (oaf-api#481 ruling 8).

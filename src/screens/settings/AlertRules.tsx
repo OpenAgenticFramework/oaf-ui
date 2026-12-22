@@ -324,12 +324,12 @@ function RecentAlerts() {
   const pager = usePager("all");
   const alerts = useQuery({
     queryKey: [...ALERTS_KEY, pager.cursor ?? null],
-    queryFn: () =>
-      readPage(async (cursor) => {
-        const { data, error } = await client.GET("/v1/alerts", { params: { query: { limit: PAGE, cursor } } });
+    queryFn: (query) =>
+      readPage(async (cursor, signal) => {
+        const { data, error } = await client.GET("/v1/alerts", { params: { query: { limit: PAGE, cursor } }, signal });
         if (!data) throw error;
         return data;
-      }, pager.cursor),
+      }, pager.cursor, { query }),
   });
   const time = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
   const numbers = new Intl.NumberFormat(i18n.language);
