@@ -50,11 +50,21 @@ test("a_run_card_waiting_on_a_person_is_not_busy", async () => {
   const fake = new FakeApi();
   const agent = fake.publishAgent({ name: "Support bot", memory: true });
   fake.runOutcome = "waits";
+  // The turn stops at a tool approval a person must answer (as `plantWaitingRun` plants one).
+  fake.on("POST", "/v1/runs", async (req) => {
+    const answer = await fake.answerUnheld(req);
+    const state = [...fake.runs.values()].at(-1)!;
+    const actionId = fake.plantPendingAction({ run_id: state.run.id, created_by_run: state.run.id });
+    for (const step of state.script)
+      for (const event of step.events) if (event.type === "run.pending_action.created") event.payload = { ...event.payload, pending_action_id: actionId };
+    return answer;
+  });
   await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
   await ask("Needs a yes");
   const card = await screen.findByTestId("chat-run-card");
   await waitFor(() => expect(card).toHaveAttribute("data-run-status", "waiting"), { timeout: 8000 });
-  await waitFor(() => expect(card).toHaveClass("rounded-lg"));
+  await waitFor(() => expect(within(card).getAllByText("Needs you").length).toBeGreaterThan(0));
+  expect(card).toHaveClass("rounded-lg");
   expect(card).not.toHaveAttribute("aria-busy");
 }, 20_000);
 
