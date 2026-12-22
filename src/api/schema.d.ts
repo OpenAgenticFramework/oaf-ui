@@ -76,8 +76,27 @@ export interface paths {
          * Get Agent
          * @description The draft or the published agent, with the lock holder and the ETag.
          *
+         *     The draft is shown to a caller who may edit or test the agent. A caller who may only read
+         *     or use it gets the same shape filled from its published version (the live one, or for a
+         *     stopped agent the one that was live), with no lock and ``unpublished_changes`` false; an
+         *     agent never published is ``agent.not_found`` to them.
+         *
+         *     A suspended tenant, and an owner's restore session, admit reads only. Owners then
+         *     get the published view as well, never the draft, and an agent never published is
+         *     ``agent.not_found`` to them too.
+         *
+         *     ``allowed_actions`` lists what the caller may do with this agent now: ``edit``, ``test``,
+         *     ``draft`` (see the draft: edit or test rights), ``run``, ``publish``, ``stop``, ``copy``,
+         *     ``delete``. Each is decided by the permission check the operation itself makes, so a
+         *     screen can offer exactly those actions. It is a permission, not a promise: ``publish``
+         *     still needs the edit lock and passing tests, ``run`` a live version. It is empty in a
+         *     suspended tenant and in a restore session.
+         *
          *     A 304 carries the ``ETag`` and no body, which is what lets the UI poll this every 2-3
-         *     seconds for another person's edits (ADR 0008: no event is emitted for a draft save).
+         *     seconds for another person's edits (ADR 0008: no event is emitted for a draft save). The
+         *     ``ETag`` follows the draft revision only: a change of the caller's rights alone does not
+         *     change it, so a client that keeps a cached body reads ``allowed_actions`` again by
+         *     asking without ``If-None-Match``.
          */
         get: operations["getAgent"];
         put?: never;
@@ -5192,6 +5211,8 @@ export interface components {
          *     ``null`` while it is a draft.
          */
         Agent: {
+            /** Allowed Actions */
+            allowed_actions?: ("edit" | "test" | "draft" | "run" | "publish" | "stop" | "copy" | "delete")[] | null;
             /**
              * Allowed Hosts
              * @default []

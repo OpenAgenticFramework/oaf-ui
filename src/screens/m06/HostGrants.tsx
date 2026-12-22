@@ -26,7 +26,8 @@ import { DrawIcon } from "../../ds/patterns/DrawIcon";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { useMemberNames } from "./catalogue";
-import { AGENT_EDIT } from "./profile";
+import { agentAllowed } from "./allowedActions";
+import type { Agent } from "./agents";
 
 export type HostGrant = components["schemas"]["HostGrant"];
 
@@ -35,11 +36,12 @@ export const hostGrantsKey = (agentId: string) => ["agent-host-grants", agentId]
 /** Where the run's link goes inside the translated sentence: split around a marker no word holds. */
 const RUN_MARK = "\u0000run\u0000";
 
-export function HostGrants({ agentId }: { agentId: string }) {
+/** `allowedActions`: the agent's `getAgent` answer (oaf-api#160); without it, the role decides. */
+export function HostGrants({ agentId, allowedActions }: { agentId: string; allowedActions?: Agent["allowed_actions"] }) {
   const t = useT();
   const id = useId();
   const client = useApi();
-  const mayEdit = useMyActions().has(AGENT_EDIT);
+  const mayEdit = agentAllowed({ allowed_actions: allowedActions }, useMyActions()).edit;
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<ApiErrorBody | null>(null);

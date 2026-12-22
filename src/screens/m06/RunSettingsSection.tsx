@@ -54,7 +54,7 @@ export function RunSettingsSection({ agent, version, values, setValues, editable
             <Row label={t("agents.profile.idle_pause")}>{frozen.limits.idle_pause_s}</Row>
             <Row label={t("agents.profile.output_schema")}>{frozen.output_schema ? t("agents.profile.output_schema_set") : none}</Row>
           </dl>
-          <HostGrants agentId={agent.id} />
+          <HostGrants agentId={agent.id} allowedActions={agent.allowed_actions} />
           {technicalLevel === "technical" && frozen.output_schema && (
             <DetailOnDemand summary={<p className="text-sm text-fg-muted">{t("agents.profile.output_schema")}</p>} raw={frozen.output_schema} />
           )}
@@ -64,7 +64,7 @@ export function RunSettingsSection({ agent, version, values, setValues, editable
           {/* Keyed by the edit: a host typed and never added does not wait for the next one. */}
           <AllowedHosts key={editable ? "edit" : "read"} hosts={values.allowedHosts} editable={editable} onChange={(allowedHosts) => setValues((v) => ({ ...v, allowedHosts }))} />
           {/* The sites allowed from a run sit beside the listed ones; they are the agent's, not the draft's. */}
-          <HostGrants agentId={agent.id} />
+          <HostGrants agentId={agent.id} allowedActions={agent.allowed_actions} />
           <SettingSwitch
             label={t("agents.profile.summary_only")}
             hint={t("agents.profile.summary_only_hint")}
