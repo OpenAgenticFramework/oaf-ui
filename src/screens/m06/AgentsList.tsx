@@ -43,6 +43,7 @@ import { helpUrl } from "../../shell/help";
 import { redirect } from "../../shell/router";
 import { lazyRoute } from "../../lazyRoute";
 import { NothingHereYet, PagerControls, usePager } from "../shared/Pager";
+import { useSettled } from "../shared/useSettled";
 import type { AgentSummary } from "./agents";
 import { useMemberNames } from "./catalogue";
 import { AgentRobotAvatar } from "../../ds/avatar";
@@ -92,21 +93,23 @@ export default function AgentsList({ openNew = false }: { openNew?: boolean }) {
   const me = useMe();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
-  const q = search.trim();
+  // Read once typing stops, not on each key (`useSettled`).
+  const q = useSettled(search);
   const mine = filter === "mine";
   const pager = usePager(`${filter}:${q}`);
   const agents = useQuery({
     queryKey: ["agents", { q, mine, cursor: pager.cursor }],
     // The page on screen stays while the next one loads, so paging does not flash an empty list.
     placeholderData: keepPreviousData,
-    queryFn: () =>
-      readPage(async (cursor) => {
+    queryFn: (query) =>
+      readPage(async (cursor, signal) => {
         const { data, error } = await client.GET("/v1/agents", {
+          signal,
           params: { query: { limit: AGENTS_PAGE, cursor, q: q === "" ? undefined : q, created_by: mine ? "me" : undefined } },
         });
         if (!data) throw error;
         return data;
-      }, pager.cursor),
+      }, pager.cursor, { query }),
   });
   const items = agents.data?.items;
   // No rows but a cursor: more further on, so neither "no agents yet" nor "nothing matches".

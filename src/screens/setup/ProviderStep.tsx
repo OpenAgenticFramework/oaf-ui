@@ -32,6 +32,7 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { CircleCheck } from "lucide-react";
+import { walkPages } from "../../api/paging";
 import { useApi } from "../../api/react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { Button } from "../../ds/components/button";
@@ -61,11 +62,13 @@ export default function ProviderStep() {
   /** Providers already stored when the step was opened, for one that already passed its test. */
   const existing = useSuspenseQuery({
     queryKey: ["setup", "providers"],
-    queryFn: async () => {
-      const { data, error: failed } = await client.GET("/v1/providers", { params: { query: { limit: 50 } } });
-      if (!data) throw failed;
-      return data.items;
-    },
+    // Every page: one that passed may sit past a short or empty first page.
+    queryFn: () =>
+      walkPages(async (cursor) => {
+        const { data, error: failed } = await client.GET("/v1/providers", { params: { query: { limit: 50, cursor } } });
+        if (!data) throw failed;
+        return data;
+      }),
     // Read once per arrival: what the step does after that is answered by the calls it makes.
     staleTime: Infinity,
   }).data;

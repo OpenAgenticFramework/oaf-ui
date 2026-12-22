@@ -20,6 +20,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LoaderCircle, Share2, Users, X } from "lucide-react";
 import { useState } from "react";
+import { walkPages } from "../../api/paging";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { useApi, useMe } from "../../api/react";
 import type { components } from "../../api/schema";
@@ -145,11 +146,15 @@ function ShareForm({ kind, id, access, onClose }: { kind: ShareKind; id: string;
     queryKey: ["teams"],
     enabled: teamShares.length > 0,
     staleTime: 60_000,
+    // Every page of the largest size, so a team past a short or empty first page is still named. A team
+    // the read does not reach (it failed, or ran past its bound) is shown as "A team", and its share is kept.
     queryFn: async () => {
-      // One page of the largest size: a team past it is shown as "A team", and its share is kept.
-      const { data, error } = await client.GET("/v1/teams", { params: { query: { limit: TEAMS_PAGE } } });
-      if (!data) throw error;
-      return new Map(data.items.map((team) => [team.team_id, team.name]));
+      const all = await walkPages(async (cursor) => {
+        const { data, error } = await client.GET("/v1/teams", { params: { query: { limit: TEAMS_PAGE, cursor } } });
+        if (!data) throw error;
+        return data;
+      });
+      return new Map(all.map((team) => [team.team_id, team.name]));
     },
   });
   // The person shares, in the order they came; a row keeps its actions until its level is changed.

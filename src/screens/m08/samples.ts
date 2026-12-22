@@ -12,7 +12,7 @@
  * step over all items a list (M09 section 1).
  */
 import { useQuery } from "@tanstack/react-query";
-import { walkPages } from "../../api/paging";
+import { readPage, walkPages } from "../../api/paging";
 import { useApi } from "../../api/react";
 import type { components } from "../../api/schema";
 import { nodeOutputItems } from "./runItems";
@@ -62,10 +62,18 @@ export function useLastRun(workflowId: string) {
   return useQuery({
     queryKey: lastRunKey(workflowId),
     retry: false,
-    queryFn: async (): Promise<LastRun | null> => {
-      const listed = await client.GET("/v1/runs", { params: { query: { workflow_id: workflowId, limit: 1 } } });
-      if (!listed.data) throw listed.error;
-      const first = listed.data.items[0];
+    queryFn: async (query): Promise<LastRun | null> => {
+      // An empty page with more after it is read on from (`readPage`): not "never run".
+      const listed = await readPage(
+        async (cursor, signal) => {
+          const { data, error } = await client.GET("/v1/runs", { params: { query: { workflow_id: workflowId, limit: 1, cursor } }, signal });
+          if (!data) throw error;
+          return data;
+        },
+        undefined,
+        { query },
+      );
+      const first = listed.items[0];
       if (!first) return null;
       const got = await client.GET("/v1/runs/{run_id}", { params: { path: { run_id: first.id } } });
       if (!got.data) throw got.error;

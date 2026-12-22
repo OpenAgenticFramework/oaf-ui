@@ -201,14 +201,15 @@ function usePendingList(status: Show, cursor: string | undefined) {
   return useQuery({
     queryKey: [...PENDING_KEY, { status, cursor }],
     placeholderData: keepPreviousData,
-    queryFn: () =>
-      readPage(async (from) => {
+    queryFn: (query) =>
+      readPage(async (from, signal) => {
         const { data, error } = await client.GET("/v1/pending-actions", {
+          signal,
           params: { query: { limit: PENDING_PAGE, cursor: from, status: status === ALL ? undefined : status } },
         });
         if (!data) throw error;
         return data;
-      }, cursor),
+      }, cursor, { query }),
   });
 }
 

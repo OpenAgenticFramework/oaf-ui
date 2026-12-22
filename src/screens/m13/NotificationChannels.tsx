@@ -58,12 +58,12 @@ export default function NotificationChannels() {
     queryKey: CHANNELS_KEY,
     initialPageParam: null as string | null,
     getNextPageParam: (last: ChannelPage) => last.next_cursor,
-    queryFn: ({ pageParam }): Promise<ChannelPage> =>
-      readPage(async (cursor) => {
-        const { data, error } = await client.GET("/v1/me/notification-channels", { params: { query: { limit: CHANNELS_PAGE, cursor } } });
+    queryFn: (query): Promise<ChannelPage> =>
+      readPage(async (cursor, signal) => {
+        const { data, error } = await client.GET("/v1/me/notification-channels", { params: { query: { limit: CHANNELS_PAGE, cursor } }, signal });
         if (!data) throw error;
         return data;
-      }, pageParam ?? undefined),
+      }, query.pageParam ?? undefined, { query }),
   });
   const rows = query.data?.pages.flatMap((page) => page.items);
 

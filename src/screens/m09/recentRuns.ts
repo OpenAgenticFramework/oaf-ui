@@ -16,10 +16,11 @@
  *   same query key as the run page, so both read it once.
  * - The address: `?run=<runId>` names the run drawn (`runFromUrl`, `writeRunToUrl`).
  */
-import { useQuery } from "@tanstack/react-query";
+import { type QueryFunctionContext, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { components } from "../../api/schema";
 import { useLiveRun } from "../../api/poll";
+import { readPage } from "../../api/paging";
 import { useApi } from "../../api/react";
 import { isRunOver, type Run, type RunEvent, type RunSummary } from "../../api/runs";
 import type { ApiErrorBody } from "../../api/errors";
@@ -58,11 +59,19 @@ export function useRecentRuns(owner: RunOwner, opts: { refreshMs?: number; idleM
     enabled: opts.enabled ?? true,
     refetchOnWindowFocus: true,
     refetchInterval: (query) => (query.state.data?.some((run) => !isRunOver(run)) ? refreshMs : idleMs),
-    queryFn: async (): Promise<RunSummary[]> => {
-      const query = owner.workflowId !== undefined ? { limit: RECENT_RUNS, workflow_id: owner.workflowId } : { limit: RECENT_RUNS, agent_id: owner.agentId };
-      const { data, error } = await client.GET("/v1/runs", { params: { query } });
-      if (!data) throw error;
-      return data.items;
+    // An empty page with more after it is read on from (`readPage`): not "no runs".
+    queryFn: async (query: QueryFunctionContext): Promise<RunSummary[]> => {
+      const filter = owner.workflowId !== undefined ? { limit: RECENT_RUNS, workflow_id: owner.workflowId } : { limit: RECENT_RUNS, agent_id: owner.agentId };
+      const page = await readPage(
+        async (cursor, signal) => {
+          const { data, error } = await client.GET("/v1/runs", { params: { query: { ...filter, cursor } }, signal });
+          if (!data) throw error;
+          return data;
+        },
+        undefined,
+        { query },
+      );
+      return page.items;
     },
   });
 }

@@ -17,6 +17,7 @@
  */
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { walkPages } from "../../api/paging";
 import { useApi, useMyActions } from "../../api/react";
 import { LockLine } from "../../ds/patterns/LockLine";
 import { useT } from "../../i18n";
@@ -49,11 +50,14 @@ function ManageGate() {
   const queryClient = useQueryClient();
   const providers = useSuspenseQuery({
     queryKey: PROVIDERS_KEY,
-    queryFn: async () => {
-      const { data, error } = await client.GET("/v1/providers", { params: { query: { limit: 100 } } });
-      if (!data) throw error;
-      return data.items;
-    },
+    // Every page, as the Providers screen reads the same key: a short or empty first page with more
+    // after it must not ask for a provider when a working one is further on.
+    queryFn: () =>
+      walkPages(async (cursor) => {
+        const { data, error } = await client.GET("/v1/providers", { params: { query: { limit: 100, cursor } } });
+        if (!data) throw error;
+        return data;
+      }),
   }).data;
   const working = providers.some((p) => p.status === "ok");
   const [adding, setAdding] = useState(false);

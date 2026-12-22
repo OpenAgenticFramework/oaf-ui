@@ -15,6 +15,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
+import { findInPages } from "../../api/paging";
 import { MEMBERSHIPS_KEY, useApi, useSession } from "../../api/react";
 import { ENROLMENT_REQUIRED } from "../../api/session";
 import { Button } from "../../ds/components/button";
@@ -60,8 +61,16 @@ export default function AcceptInvitation() {
       if (!data) throw refused;
       await queryClient.invalidateQueries({ queryKey: MEMBERSHIPS_KEY });
       // The workspace's name, from the person's own list: the acceptance answers the membership only.
-      const list = await client.GET("/v1/me/memberships", { params: { query: { limit: 100 } } });
-      const row = list.data?.items.find((m) => m.membership_id === data.membership_id);
+      // Its row may be past a short or empty page, so the pages are read on until it is found. A read
+      // that fails leaves the name out; the person has joined all the same.
+      const row = await findInPages(
+        async (cursor) => {
+          const { data: page, error: unread } = await client.GET("/v1/me/memberships", { params: { query: { limit: 100, cursor } } });
+          if (!page) throw unread;
+          return page;
+        },
+        (m) => m.membership_id === data.membership_id,
+      ).catch(() => null);
       setJoined({ membership: data.membership_id, name: row?.workspace_name ?? null });
     } catch (thrown) {
       setError(asErrorBody(thrown));

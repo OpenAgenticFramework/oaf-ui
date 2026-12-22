@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 AInvirion - Xpertians
 
-import { expect, test } from "vitest";
-import { MAX_EMPTY_FOLLOWS, MAX_PAGES, listIsEmpty, readPage, walkPages } from "./paging";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import { expect, test, vi } from "vitest";
+import { MAX_EMPTY_FOLLOWS, MAX_PAGES, findInPages, listIsEmpty, readPage, readsOf, walkPages } from "./paging";
 
 test("walkPages follows next_cursor to the end, including an empty last page", async () => {
   const pages: Record<string, { items: number[]; next_cursor: string | null }> = {
@@ -78,4 +79,116 @@ test("readPage ends on an empty page with no cursor: the list is empty", async (
   expect(listIsEmpty(page)).toBe(true);
   expect(listIsEmpty({ items: [], next_cursor: "more" })).toBe(false);
   expect(listIsEmpty({ items: [1], next_cursor: null })).toBe(false);
+});
+
+/** A query React Query knows, observed by a screen unless `observed` is false, and its context. */
+function pageQuery(observed = true) {
+  const client = new QueryClient();
+  const queryKey = ["list"];
+  const controller = new AbortController();
+  const observer = new QueryObserver(client, { queryKey, queryFn: () => null, enabled: false });
+  const unsubscribe = observed ? observer.subscribe(() => undefined) : () => undefined;
+  client.getQueryCache().build(client, { queryKey });
+  return { query: { client, queryKey, signal: controller.signal }, controller, unsubscribe };
+}
+
+test("readPage sends the first read with no signal, and each extra read with the query's", async () => {
+  const { query } = pageQuery();
+  const signals: (AbortSignal | undefined)[] = [];
+  let calls = 0;
+  await readPage(
+    async (_cursor, signal) => {
+      signals.push(signal);
+      calls += 1;
+      return calls < 3 ? { items: [] as number[], next_cursor: `c${calls}` } : { items: [1], next_cursor: null };
+    },
+    undefined,
+    { query },
+  );
+  expect(signals).toEqual([undefined, query.signal, query.signal]);
+});
+
+test("readPage stops following once nobody observes the query, and cancels it", async () => {
+  const { query, unsubscribe } = pageQuery();
+  const cancel = vi.spyOn(query.client, "cancelQueries");
+  let calls = 0;
+  const read = readPage(
+    async () => {
+      calls += 1;
+      // The screen is left (or the search typed over) while the second page is read.
+      if (calls === 2) unsubscribe();
+      return { items: [] as number[], next_cursor: `c${calls}` };
+    },
+    undefined,
+    { query },
+  );
+  await expect(read).rejects.toMatchObject({ name: "AbortError" });
+  expect(calls).toBe(2);
+  expect(cancel).toHaveBeenCalledWith({ queryKey: query.queryKey, exact: true });
+});
+
+test("readPage stops following once the query's signal is aborted", async () => {
+  const { query, controller } = pageQuery();
+  let calls = 0;
+  const read = readPage(
+    async () => {
+      calls += 1;
+      if (calls === 2) controller.abort();
+      return { items: [] as number[], next_cursor: `c${calls}` };
+    },
+    undefined,
+    { query },
+  );
+  await expect(read).rejects.toMatchObject({ name: "AbortError" });
+  expect(calls).toBe(2);
+});
+
+test("readsOf tells how many reads a page took: one for a page with rows, more for the empty ones stepped over", async () => {
+  const full = await readPage(async () => ({ items: [1], next_cursor: null }), undefined);
+  expect(readsOf(full)).toBe(1);
+  let calls = 0;
+  const empty = await readPage(async () => {
+    calls += 1;
+    return { items: [] as number[], next_cursor: `c${calls}` };
+  }, undefined);
+  expect(readsOf(empty)).toBe(1 + MAX_EMPTY_FOLLOWS);
+  expect(readsOf({ items: [], next_cursor: null })).toBe(1);
+});
+
+test("findInPages reads on past short and empty pages until a row matches, and no further", async () => {
+  const pages: Record<string, { items: number[]; next_cursor: string | null }> = {
+    "": { items: [], next_cursor: "a" },
+    a: { items: [1], next_cursor: "b" },
+    b: { items: [2, 3], next_cursor: "c" },
+    c: { items: [4], next_cursor: null },
+  };
+  const seen: (string | undefined)[] = [];
+  const found = await findInPages(
+    async (cursor) => {
+      seen.push(cursor);
+      return pages[cursor ?? ""];
+    },
+    (n) => n === 3,
+  );
+  expect(found).toBe(3);
+  expect(seen).toEqual([undefined, "a", "b"]);
+});
+
+test("findInPages answers null only once the list has ended", async () => {
+  const found = await findInPages(async (cursor) => (cursor ? { items: [2], next_cursor: null } : { items: [], next_cursor: "a" }), (n) => n === 9);
+  expect(found).toBeNull();
+});
+
+test("findInPages stops at its page cap and throws rather than answering not found", async () => {
+  let calls = 0;
+  const find = findInPages(
+    async () => {
+      calls += 1;
+      return { items: [] as number[], next_cursor: `c${calls}` };
+    },
+    () => true,
+    4,
+  );
+  await expect(find).rejects.toMatchObject({ error: { code: "ui.unknown_error_key" } });
+  expect(calls).toBe(4);
 });

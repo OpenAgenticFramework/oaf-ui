@@ -12,7 +12,7 @@
  */
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Building2, Search, Users } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
 import { readPage } from "../../api/paging";
@@ -26,6 +26,7 @@ import { Badge, type BadgeTone } from "../../ds/patterns/Badge";
 import { EmptyState, NoMatch, NoMatchStatus } from "../../ds/patterns/EmptyState";
 import { Loading } from "../../ds/patterns/Loading";
 import { NothingHereYet } from "../shared/Pager";
+import { useSettled } from "../shared/useSettled";
 import { OperatorFrame } from "./OperatorFrame";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
@@ -38,18 +39,7 @@ type UserEntry = components["schemas"]["UserDirectoryEntry"];
 export type DirectoryView = "workspaces" | "users";
 
 const PAGE_SIZE = 50;
-const SEARCH_DELAY_MS = 300;
 const TONES: Record<string, BadgeTone> = { active: "ok", suspended: "danger", deleted: "danger", disabled: "danger", unverified: "neutral" };
-
-/** The search text, settled: what the person typed once they stop typing for a moment. */
-function useSettled(value: string): string {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setSettled(value.trim()), SEARCH_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [value]);
-  return settled;
-}
 
 export default function Directory({ view }: { view: DirectoryView }) {
   const t = useT();
@@ -72,15 +62,15 @@ export default function Directory({ view }: { view: DirectoryView }) {
 }
 
 type PageQuery = { limit: number; cursor?: string; search?: string };
-type ReadPage<T> = (query: PageQuery) => Promise<{ items: T[]; next_cursor?: string | null }>;
+type ReadPage<T> = (query: PageQuery, signal: AbortSignal | undefined) => Promise<{ items: T[]; next_cursor?: string | null }>;
 
 function useDirectory<T>(view: DirectoryView, search: string, fetchPage: ReadPage<T>) {
   return useInfiniteQuery({
     queryKey: ["operator", "directory", view, search],
     initialPageParam: null as string | null,
     // A page with no rows but a cursor is read on from (`readPage`), so "More" brings rows when it can.
-    queryFn: ({ pageParam }) =>
-      readPage((cursor) => fetchPage({ limit: PAGE_SIZE, ...(cursor ? { cursor } : {}), ...(search ? { search } : {}) }), pageParam ?? undefined),
+    queryFn: (query) =>
+      readPage((cursor, signal) => fetchPage({ limit: PAGE_SIZE, ...(cursor ? { cursor } : {}), ...(search ? { search } : {}) }, signal), query.pageParam ?? undefined, { query }),
     getNextPageParam: (last) => last.next_cursor ?? null,
   });
 }
@@ -110,8 +100,8 @@ function WorkspaceList({ search, onClearSearch }: { search: string; onClearSearc
   const t = useT();
   const date = useDate();
   const client = useApi();
-  const query = useDirectory<WorkspaceEntry>("workspaces", search, async (q) => {
-    const { data, error } = await client.GET("/v1/operator/directory/workspaces", { params: { query: q } });
+  const query = useDirectory<WorkspaceEntry>("workspaces", search, async (q, signal) => {
+    const { data, error } = await client.GET("/v1/operator/directory/workspaces", { params: { query: q }, signal });
     if (!data) throw error;
     return data;
   });
@@ -187,8 +177,8 @@ function UserList({ search, onClearSearch }: { search: string; onClearSearch(): 
   const t = useT();
   const date = useDate();
   const client = useApi();
-  const query = useDirectory<UserEntry>("users", search, async (q) => {
-    const { data, error } = await client.GET("/v1/operator/directory/users", { params: { query: q } });
+  const query = useDirectory<UserEntry>("users", search, async (q, signal) => {
+    const { data, error } = await client.GET("/v1/operator/directory/users", { params: { query: q }, signal });
     if (!data) throw error;
     return data;
   });

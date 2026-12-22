@@ -27,6 +27,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Bot, Sparkles, Workflow } from "lucide-react";
 import { Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
+import { findInPages } from "../../api/paging";
 import { useApi, useMe, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { Field, Form } from "../../ds/components/form";
@@ -76,6 +77,11 @@ type NewAgentStart = Pick<NewAgentDialogProps, "fromSuggestion"> & { name?: stri
 
 
 const PROFILE_POLL_MS = 2000;
+/**
+ * How many pages of onboarding conversations (20 each) are looked through for an open one. Past this,
+ * the page says it could not tell rather than start a second onboarding beside one it did not reach.
+ */
+const ONBOARDING_PAGES = 10;
 
 /**
  * How long, after the fifth answer, the wizard waits for the onboarding tool to save the profile
@@ -152,13 +158,24 @@ export default function OnboardingWizard() {
     if (!mayConverse || starting.current) return;
     starting.current = true;
     void (async () => {
-      const listed = await client.GET("/v1/assistant/conversations", { params: { query: { mode: "onboarding", limit: 20 } } });
-      if (!listed.data) {
-        setError(asErrorBody(listed.error));
+      // Newest first; only the person's own, and only one still open, is picked up. A short or empty
+      // page may have more after it, so the pages are read on until one is found or the list ends
+      // (`findInPages`): a new conversation is started only when there is truly none open.
+      let open;
+      try {
+        open = await findInPages(
+          async (cursor) => {
+            const { data, error: refused } = await client.GET("/v1/assistant/conversations", { params: { query: { mode: "onboarding", limit: 20, cursor } } });
+            if (!data) throw refused;
+            return data;
+          },
+          (c) => c.user_id === me.user_id && c.state === "open",
+          ONBOARDING_PAGES,
+        );
+      } catch (thrown) {
+        setError(asErrorBody(thrown));
         return;
       }
-      // Newest first; only the person's own, and only one still open, is picked up.
-      const open = listed.data.items.find((c) => c.user_id === me.user_id && c.state === "open");
       if (open) {
         setConversation(open);
         return;

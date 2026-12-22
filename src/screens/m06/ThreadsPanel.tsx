@@ -57,14 +57,15 @@ export function useAgentThreads(agentId: string): AgentThreads {
     retry: false,
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page: ThreadPage) => page.next_cursor ?? undefined,
-    queryFn: ({ pageParam }) =>
-      readPage(async (cursor) => {
+    queryFn: (query) =>
+      readPage(async (cursor, signal) => {
         const { data, error } = await client.GET("/v1/agents/{agent_id}/threads", {
+          signal,
           params: { path: { agent_id: agentId }, query: { limit: THREADS_PAGE, cursor } },
         });
         if (!data) throw error;
         return data;
-      }, pageParam ?? undefined),
+      }, query.pageParam ?? undefined, { query }),
   });
 }
 
