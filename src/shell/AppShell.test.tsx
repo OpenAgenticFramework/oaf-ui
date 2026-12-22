@@ -15,8 +15,10 @@ import { Providers } from "../App";
 import { FAKE_STEP_UP_CODE, FakeApi } from "../api/fake";
 import { reportReadFailure, reportReadSuccess, resetNetworkStatus } from "../api/networkStatus";
 import { SessionHolder } from "../api/session";
+import { useMyActions } from "../api/react";
 import { AppShell } from "./AppShell";
 import { isImmersive } from "./nav";
+import { navigate, usePath } from "./router";
 
 const WIDE = window.innerWidth;
 
@@ -246,4 +248,93 @@ test("a wrong code asks again with Confirm ready, not busy", async () => {
   const again = await screen.findByRole("dialog", { name: "Confirm it's you" });
   expect(await within(again).findByText("That code is not valid. Try again.")).toBeVisible();
   expect(within(again).getByRole("button", { name: "Confirm" })).not.toHaveAttribute("aria-busy");
+});
+
+// ---- a page's failed first read stays in the page area (approved 2026-12-22) ---------------------------
+
+/** A page that reads the role's actions first (a suspense read of `/v1/roles`), as the Agents list does. */
+function ReadsRoles() {
+  const actions = useMyActions();
+  return <h1>Roles read: {actions.size}</h1>;
+}
+
+/** The shell over a page chosen by the address: `/agents` reads the role's actions, any other is plain. */
+async function shellWithPages(fake: FakeApi, path: string) {
+  window.history.replaceState(null, "", path);
+  const session = new SessionHolder({ baseUrl: fake.baseUrl, fetch: fake.fetch, channel: null });
+  expect(await session.resume()).toBe(true);
+  function Pages() {
+    const at = usePath();
+    return at === "/agents" ? <ReadsRoles /> : <h1>Page</h1>;
+  }
+  render(
+    <StrictMode>
+      <Providers session={session}>
+        <Suspense fallback={null}>
+          <AppShell>
+            <Pages />
+          </AppShell>
+        </Suspense>
+      </Providers>
+    </StrictMode>,
+  );
+  await screen.findByRole("heading", { level: 1, name: "Page" });
+}
+
+test("a page whose first read fails offline shows the error in the page area, with the drawer still there", async () => {
+  const fake = new FakeApi();
+  await shellWithPages(fake, "/connections");
+  // The shell has read what it needs; the network goes before any page has read the role's actions.
+  fake.setNetworkDown(true);
+  act(() => navigate("/agents"));
+  const main = screen.getByRole("main");
+  const again = await within(main).findByRole("button", { name: "Try again" });
+  expect(within(main).getByRole("alert")).toBeVisible();
+  // The shell stays: the one main landmark, the drawer and its navigation, the skip link.
+  expect(screen.getAllByRole("main")).toEqual([main]);
+  expect(main).toHaveAttribute("id", "main");
+  const drawer = screen.getByRole("complementary", { name: "Main navigation" });
+  expect(within(drawer).getByRole("navigation", { name: "Main" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Skip to content" })).toBeVisible();
+
+  // Try again reads again, and with the network back the page is drawn.
+  fake.setNetworkDown(false);
+  await userEvent.click(again);
+  expect(await within(main).findByRole("heading", { level: 1, name: /^Roles read: / })).toBeVisible();
+  expect(within(main).queryByRole("alert")).toBeNull();
+});
+
+test("below the dock width the drawer still opens offline over a page whose first read failed", async () => {
+  viewport(360);
+  const fake = new FakeApi();
+  await shellWithPages(fake, "/connections");
+  fake.setNetworkDown(true);
+  act(() => navigate("/agents"));
+  const main = screen.getByRole("main");
+  await within(main).findByRole("button", { name: "Try again" });
+  // The drawer is drawn only when opened; what it reads was read with the shell, so it opens.
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Open menu" }));
+  const dialog = await screen.findByRole("dialog", { name: "Main navigation" });
+  expect(within(dialog).getByRole("combobox", { name: "Workspace" })).toBeVisible();
+  expect(within(dialog).getByRole("navigation", { name: "Main" })).toBeVisible();
+  // The page's error is still there behind the open (modal) drawer.
+  expect(within(main).getByTestId("page-read-error")).toBeInTheDocument();
+  await user.click(within(dialog).getByRole("link", { name: "Connections" }));
+  expect(await within(main).findByRole("heading", { level: 1, name: "Page" })).toBeVisible();
+  expect(within(main).queryByRole("button", { name: "Try again" })).toBeNull();
+});
+
+test("going to another page from a page whose first read failed leaves the error behind", async () => {
+  const fake = new FakeApi();
+  await shellWithPages(fake, "/connections");
+  fake.setNetworkDown(true);
+  act(() => navigate("/agents"));
+  const main = screen.getByRole("main");
+  await within(main).findByRole("button", { name: "Try again" });
+  // The person uses the drawer to go elsewhere: that page is drawn, not the error.
+  const drawer = screen.getByRole("complementary", { name: "Main navigation" });
+  await userEvent.click(within(drawer).getByRole("link", { name: "Connections" }));
+  expect(await within(main).findByRole("heading", { level: 1, name: "Page" })).toBeVisible();
+  expect(within(main).queryByRole("button", { name: "Try again" })).toBeNull();
 });

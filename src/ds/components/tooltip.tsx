@@ -7,11 +7,18 @@ import { cn } from "../cn";
 
 export const TooltipProvider = TooltipPrimitive.Provider;
 
-/** A tooltip adds to a label; it never replaces one (the trigger keeps its own accessible name). */
-export function Tooltip(props: { content: ReactNode; children: ReactNode } & ComponentProps<typeof TooltipPrimitive.Content>) {
-  const { content, children, className, ...rest } = props;
+type TooltipProps = { content: ReactNode; children: ReactNode; open?: boolean; onOpenChange?(open: boolean): void } & ComponentProps<
+  typeof TooltipPrimitive.Content
+>;
+
+/**
+ * A tooltip adds to a label; it never replaces one (the trigger keeps its own accessible name). `open` and
+ * `onOpenChange` control it from outside, for a trigger that must also open it with a tap (touch opens none by itself).
+ */
+export function Tooltip(props: TooltipProps) {
+  const { content, children, className, open, onOpenChange, ...rest } = props;
   return (
-    <TooltipPrimitive.Root>
+    <TooltipPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
       <TooltipPrimitive.Portal>
         <TooltipPrimitive.Content
