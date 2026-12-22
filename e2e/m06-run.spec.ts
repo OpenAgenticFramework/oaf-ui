@@ -82,7 +82,7 @@ test("a_declared_input_is_a_form_that_refuses_to_start_until_the_required_field_
   await expect(live).toBeVisible();
   // While it works the diagram marks the agent and the edge in flows; done, the path stays.
   await expect(page.locator('.oaf-ad__node[data-run="live"]')).toHaveCount(1);
-  await expect(live).toHaveAttribute("aria-busy", "false", { timeout: 30_000 });
+  await expect(live).toHaveAttribute("data-look", "done", { timeout: 30_000 });
   await expect(page.locator('.oaf-ad__node[data-run="live"]')).toHaveCount(0);
   expect(await page.locator('.oaf-ad__line[data-run="run"]').count()).toBeGreaterThanOrEqual(2);
   await expect(page.getByTestId("run-started")).toHaveCount(0);
@@ -111,7 +111,7 @@ for (const theme of ["light", "dark"] as const) {
     await dialog.getByLabel("Topic (required)").fill("Open-source licensing");
     await dialog.getByRole("button", { name: "Start the run" }).click();
     await expect(dialog).toBeHidden();
-    await expect(page.getByTestId("form-run-turn").getByTestId("live-run")).toHaveAttribute("aria-busy", "false", { timeout: 30_000 });
+    await expect(page.getByTestId("form-run-turn").getByTestId("live-run")).toHaveAttribute("data-look", "done", { timeout: 30_000 });
     await settled(page);
     expect(await axe(page), `${theme} the run in Chat`).toEqual([]);
   });

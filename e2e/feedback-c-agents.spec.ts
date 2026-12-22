@@ -51,9 +51,13 @@ for (const theme of ["light", "dark"] as const) {
     await inTheme(page, theme);
     await ask(page, "Where is my order?");
     await expect(card(page)).toHaveClass(/fb-sweep-ring/);
-    await expect(card(page)).toHaveAttribute("aria-busy", "true");
+    // Not busy, and no live region of its own: the chat's one status line says the turn's news.
+    await expect(card(page)).not.toHaveAttribute("aria-busy");
+    await expect(card(page).locator('[role="status"], [aria-live]')).toHaveCount(0);
+    await expect(page.getByRole("status").filter({ hasText: "Status: Queued" })).toHaveAttribute("data-testid", "chat-live-line");
+    await expect(page.getByTestId("chat-live-line")).toHaveText("Status: Queued");
     // Queued: its word, its hourglass turning over slowly, no dots; in the activity tone.
-    await expect(card(page).locator("[role=status]").first()).toHaveText("Queued");
+    await expect(state(page)).toHaveText("Queued");
     await expect(state(page)).toHaveClass(/text-activity/);
     await expect(state(page).locator("[data-hourglass]")).toHaveClass(/fb-spin-slow/);
     await expect(state(page).locator("[data-thinking-dots]")).toHaveCount(0);
@@ -78,8 +82,9 @@ for (const theme of ["light", "dark"] as const) {
     // Its box (the bounding rectangle of a turning icon is wider: it is rotated).
     await expect(state(page).locator("[data-spinner]")).toHaveCSS("width", "20px");
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/c-agents-chat-working-${theme}.png` });
-    // Then the answer, and the card is gone.
+    // Then the answer, and the card is gone. The chat's status line has said it, once, and still holds it.
     await expect(card(page)).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.getByTestId("chat-live-line")).toHaveText("Answer ready");
   });
 }
 

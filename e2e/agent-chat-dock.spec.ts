@@ -32,8 +32,8 @@ async function send(page: Page, text: string, count: number) {
   await expect(page.getByTestId("chat-turn")).toHaveCount(count);
   await expect(form.getByRole("button", { name: "Send" })).toBeDisabled();
   await expect(form.getByLabel("Your message")).toHaveValue("");
-  // And the run is over: its card stops being busy, so the answer has stopped growing.
-  await expect(page.getByTestId("chat-turn").last().getByTestId("live-run")).toHaveAttribute("aria-busy", "false");
+  // And the run is over: its card shows it done, so the answer has stopped growing.
+  await expect(page.getByTestId("chat-turn").last().getByTestId("live-run")).toHaveAttribute("data-look", "done");
 }
 
 /** The composer lies whole inside the viewport, and the document itself did not scroll. */
