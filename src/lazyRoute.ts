@@ -27,6 +27,11 @@
  * fail again on every Try again. A failed screen is therefore marked, and `retryFailedRoutes` (called by
  * the read error boundary when it tries again) gives it a fresh import. Only then: renewing it on the
  * failure itself would start the next import as soon as React draws again, a loop while offline.
+ *
+ * The fresh import never reloads the page: it may run on the network coming back, before the service
+ * can be reached (Wi-Fi still connecting, a VPN, a captive portal), and a reload then would leave the
+ * person on the browser's own error page. If it fails, the error stays in the page area, and Try again
+ * tries again. The reload-once recovery is for a screen's first import only.
  */
 import { createElement, lazy, type ComponentProps, type ComponentType, type FunctionComponent } from "react";
 
@@ -78,20 +83,20 @@ export function retryFailedRoutes(): void {
   for (const renew of renewals) renew();
 }
 
-/** `React.lazy`, with the reload-once recovery above and a fresh import after a failure (see above). */
+/** `React.lazy`, with the reload-once recovery above on the first import and a fresh import, never a reload, after a failure. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function lazyRoute<T extends ComponentType<any>>(load: () => Promise<{ default: T }>): FunctionComponent<ComponentProps<T>> {
-  const renew = () => {
-    current = imported();
-  };
-  const imported = () =>
+  const imported = (first: boolean) =>
     lazy(() =>
-      loadOrReload(load).catch((error: unknown) => {
+      (first ? loadOrReload(load) : load()).catch((error: unknown) => {
         failed.add(renew);
         throw error;
       }),
     );
-  let current = imported();
+  const renew = () => {
+    current = imported(false);
+  };
+  let current = imported(true);
   return function LazyRoute(props: ComponentProps<T>) {
     return createElement(current, props);
   };

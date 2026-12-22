@@ -14,8 +14,10 @@
  * The shell also puts one round its page area (`inPage`, keyed by the address in `resetKey`): a page whose
  * first read fails says so in the page area, and the drawer, the offline notice and the way to another
  * page stay. Going to another page leaves the error behind, and the reads are tried again there. So
- * does the network coming back (offline to online) and the offline notice's Try now: the page reads
- * again by itself. Only on those, never on a timer, so nothing is read over and over while offline.
+ * does the network coming back (offline to online), for an error that was a network failure only (a
+ * refusal, 403 or 500, is not read again by itself), and the offline notice's Try now, for any error:
+ * the page reads again by itself. Only on those, never on a timer, so nothing is read over and over
+ * while offline.
  *
  * Try again takes away the button that has the focus; in the page area the focus goes to the area
  * itself (`#main`, focusable), not to the body, whether the page is then drawn or fails again.
@@ -27,13 +29,14 @@ import { isOnline, subscribeNetworkStatus, subscribeReadAgain } from "../../api/
 import { retryFailedRoutes } from "../../lazyRoute";
 import { useT } from "../../i18n";
 import { Button } from "../components/button";
-import { ApiErrorMessage } from "./ApiErrorMessage";
+import { ApiErrorMessage, isNetworkError } from "./ApiErrorMessage";
 
 /**
  * Catches a failed read below it, and resets the query cache when the person retries. `resetKey`: when it
  * changes (the shell passes the address), a caught error is let go and the reads below are tried again.
  * `inPage`: drawn inside a page area that already is the `main` landmark, so the error is not one of its own;
- * it also lets the error go when the network comes back or the offline notice's Try now is pressed.
+ * it also lets the error go when the network comes back (a network failure only) or the offline notice's
+ * Try now is pressed.
  */
 export function ReadErrorBoundary({ children, resetKey, inPage = false }: { children: ReactNode; resetKey?: string; inPage?: boolean }) {
   return (
@@ -47,20 +50,30 @@ export function ReadErrorBoundary({ children, resetKey, inPage = false }: { chil
   );
 }
 
-class Catcher extends Component<{ onRetry(): void; resetKey?: string; inPage: boolean; children: ReactNode }, { error: unknown }> {
-  state = { error: null as unknown };
+/**
+ * Whether a caught error is a failure to reach the service, told when it is caught: a read that got no
+ * answer, or a bare `TypeError` (a screen's code that did not load) while the status is offline. Told
+ * then, because once the browser is back online the same `TypeError` no longer reads as offline.
+ */
+function networkFailure(error: unknown): boolean {
+  return isNetworkError(asErrorBody(error)) || (error instanceof TypeError && !isOnline());
+}
+
+class Catcher extends Component<{ onRetry(): void; resetKey?: string; inPage: boolean; children: ReactNode }, { error: unknown; network: boolean }> {
+  state = { error: null as unknown, network: false };
   private readonly box = createRef<HTMLDivElement>();
   private stopListening?: () => void;
   static getDerivedStateFromError(error: unknown) {
-    return { error };
+    return { error, network: networkFailure(error) };
   }
   componentDidMount() {
     if (!this.props.inPage) return;
     let online = isOnline();
     const stopStatus = subscribeNetworkStatus(() => {
       const now = isOnline();
-      // Back online: from offline to online only, so a read that fails again (offline) is not retried.
-      if (now && !online && this.state.error !== null) this.retry();
+      // Back online: from offline to online only, so a read that fails again (offline) is not retried;
+      // and only for a network failure, so a refusal (403, 500) is not read again by itself.
+      if (now && !online && this.state.error !== null && this.state.network) this.retry();
       online = now;
     });
     const stopReadAgain = subscribeReadAgain(() => {
@@ -80,10 +93,10 @@ class Catcher extends Component<{ onRetry(): void; resetKey?: string; inPage: bo
   retry() {
     // The error (with the button that may have the focus) is about to go: the page area keeps the focus.
     const box = this.box.current;
-    if (box?.contains(document.activeElement)) box.closest<HTMLElement>("main")?.focus();
+    if (box?.contains(document.activeElement)) box.closest<HTMLElement>("main")?.focus({ preventScroll: true });
     retryFailedRoutes();
     this.props.onRetry();
-    this.setState({ error: null });
+    this.setState({ error: null, network: false });
   }
   render() {
     if (this.state.error === null) return this.props.children;
