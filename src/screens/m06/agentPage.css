@@ -358,9 +358,15 @@
 }
 .oaf-ad__node[data-run="live"] { outline: var(--oaf-activity-ring-width) solid var(--oaf-color-activity); outline-offset: var(--oaf-focus-ring-offset); }
 .oaf-ad__node[data-run="failed"] { outline: var(--oaf-diagram-edge-width-active) solid var(--oaf-diagram-edge-color-failed); outline-offset: var(--oaf-focus-ring-offset); }
+/* A called node's pair (call out, result back): the one that is the run's moment carries the flow above; a result
+   that came back failed is red and, while it is the moment, its flow is red too. The other edge of the pair, and
+   every pair that is not the moment, is dim with its calm flow (`data-dim`, above). */
+.oaf-ad__line[data-run="failed"][data-moment] { stroke-dasharray: none; animation: none; }
+.oaf-ad__flow[data-run="failed"] { stroke: var(--oaf-diagram-edge-color-failed); }
 @media (prefers-reduced-motion: reduce) {
   .oaf-ad__flow { display: none; }
   .oaf-ad__node[data-run="live"] { outline-style: dashed; }
+  .oaf-ad__line[data-run="failed"][data-moment] { stroke-dasharray: var(--oaf-diagram-edge-flow-calm-dash) var(--oaf-diagram-edge-flow-calm-gap); }
   .oaf-ad__line[data-run="live"] {
     stroke-width: var(--oaf-diagram-edge-width-active);
     stroke-dasharray: var(--oaf-diagram-edge-flow-calm-dash) var(--oaf-diagram-edge-flow-calm-gap);

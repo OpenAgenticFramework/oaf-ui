@@ -7,7 +7,7 @@ import { FakeApi } from "../../api/fake";
 import { i18n, type Translate } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/agentPage.json";
-import { agentDiagram, midChevron, outputFieldCount, ruleCount } from "./agentDiagramModel";
+import { agentDiagram, midChevron, outputFieldCount, PAIR_OFFSET, pairPaths, returnsResult, ruleCount } from "./agentDiagramModel";
 import type { Agent } from "./agents";
 import type { ToolSummary } from "./catalogue";
 import { draftValues } from "./draft";
@@ -107,4 +107,31 @@ test("the_mid_chevron_sits_in_the_middle_of_the_longest_straight_run_pointing_th
   expect(midChevron("M0,0 H10")).toBeNull();
   // Anything the diagram never draws is not guessed at.
   expect(midChevron("M0,0 C10,10 20,20 30,30")).toBeNull();
+});
+
+test("pair_paths_run_side_by_side_the_call_out_and_the_result_back_never_crossing", () => {
+  const ends = (d: string) => {
+    const n = d.match(/-?\d*\.?\d+/g)!.map(Number);
+    return { start: [n[0], n[1]], end: [n[n.length - 1], n[n.length - 2]] };
+  };
+  for (const nodeY of [40, 200, 360]) {
+    const { call, result } = pairPaths(100, 200, 160, nodeY, 130);
+    // The call leaves the agent and ends at the node, 12 px above where the result comes back to the agent.
+    expect(ends(call).start).toEqual([100, 200 - PAIR_OFFSET]);
+    expect(ends(result).start).toEqual([160, nodeY + PAIR_OFFSET]);
+    expect(call.endsWith(`H${159}`)).toBe(true);
+    expect(result.endsWith(`H${101}`)).toBe(true);
+    // Their turns stand apart, the call's outside the bend when the node is lower, inside when higher.
+    const turn = (d: string) => Number(d.match(/Q(-?[\d.]+),/)?.[1] ?? NaN);
+    if (nodeY > 200) expect(turn(call)).toBeGreaterThan(turn(result));
+    if (nodeY < 200) expect(turn(call)).toBeLessThan(turn(result));
+    if (nodeY === 200) expect([call, result]).toEqual(["M100,194 H159", "M160,206 H101"]);
+    // Each has a long enough straight run for its reduced-motion chevron.
+    expect(midChevron(call)).not.toBeNull();
+    expect(midChevron(result)).not.toBeNull();
+  }
+});
+
+test("only_nodes_the_agent_calls_get_a_result_edge", () => {
+  expect(["cap-tool-web.fetch", "cap-knowledge", "cap-child-agt_2", "cap-hosts", "in-api", "out-reply"].filter(returnsResult)).toEqual(["cap-tool-web.fetch", "cap-knowledge", "cap-child-agt_2"]);
 });

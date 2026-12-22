@@ -18,7 +18,10 @@
  *   motion the line is still and the arrowhead shows the direction.
  * - **A draft run in Chat moves along it** (slice C3c, `run`): the edges it took stay highlighted, the one
  *   it is on now carries a faster flow, the node it works in is marked, and the edge into a failed node is
- *   red. Under reduced motion the live edge is a static 2 px stroke (agentPage.css). The words are
+ *   red. A node the agent calls has two lines side by side (`pairPaths`), the call out and the result back:
+ *   the one that is the run's moment (the call in flight, or its result until the agent's next step) is
+ *   highlighted with the faster flow in its own direction, the other dim with its calm flow; both are dim
+ *   when the node is not the moment, and a result that came back failed is red. Under reduced motion the live edge is a static 2 px stroke (agentPage.css). The words are
  *   Chat's (the run's status and what it is doing); the lines only show where.
  * - **Each node is drawn in its role's shape** (`NodeShape`, the canvas's roles: inputs start, the agent and
  *   sub-agents agent, tools and hosts tool, knowledge data, outputs end), and the "Legend" in the tools
@@ -58,7 +61,7 @@ import { AgentRobotAvatar } from "../../ds/avatar";
 import { StatusBadge, type RunNodeState, type StatusLook } from "../../ds/patterns/StatusBadge";
 import type { RunStatus } from "../../api/runs";
 import { useT, type Translate } from "../../i18n";
-import { midChevron, type AgentDiagramData, type AgentFacet, type DiagramNode, type NodeIcon } from "./agentDiagramModel";
+import { midChevron, pairPaths, returnsResult, type AgentDiagramData, type AgentFacet, type DiagramNode, type NodeIcon } from "./agentDiagramModel";
 import { edgeKey, type EdgeRun, type NodeRun, type RunHighlight } from "./runTrace";
 import "./agentPage.css";
 
@@ -94,6 +97,8 @@ interface Edge {
   from: string;
   to: string;
   d: string;
+  /** Which edge of a called node's pair this is (`pairPaths`); left out on a line with no return. */
+  pair?: "call" | "result";
 }
 
 /** A duration as a person says it: under a second, seconds, minutes and seconds, then hours and minutes. */
@@ -240,7 +245,13 @@ function AgentDiagramView({
     }
     for (const node of data.capabilities) {
       const b = nodeBox(node.id);
-      if (b) list.push({ from: "agent", to: node.id, d: bend(agent.right, agent.mid, b.left - 1, b.mid, (agent.right + b.left) / 2) });
+      if (!b) continue;
+      const mx = (agent.right + b.left) / 2;
+      // A node the agent calls has its call out and its result back, side by side.
+      if (returnsResult(node.id)) {
+        const { call, result } = pairPaths(agent.right, agent.mid, b.left, b.mid, mx);
+        list.push({ from: "agent", to: node.id, d: call, pair: "call" }, { from: node.id, to: "agent", d: result, pair: "result" });
+      } else list.push({ from: "agent", to: node.id, d: bend(agent.right, agent.mid, b.left - 1, b.mid, mx) });
     }
     // To the output: from the agent's name row, over the capabilities column when it is in the way.
     const startY = agent.top + 24;
@@ -285,6 +296,10 @@ function AgentDiagramView({
 
   const active = (edge: Edge) => hover !== null && (edge.from === hover || edge.to === hover || (hover.startsWith("facet-") && edge.from === "agent"));
   const runOf = (edge: Edge) => run?.edges[edgeKey(edge.from, edge.to)];
+  /** The run's current moment is this edge: a call in flight, or a result the agent has not taken in yet. */
+  const momentOf = (edge: Edge) => edge.pair !== undefined && run?.moments[edge.pair === "call" ? edge.to : edge.from] === edge.pair;
+  /** A pair edge a run is shown on but that is not its moment (nor a result that failed): dim, with its calm flow. */
+  const quiet = (edge: Edge) => run !== null && edge.pair !== undefined && runOf(edge) === undefined;
   const nodeRun = (id: string) => (run?.live === id ? "live" : run?.failed === id ? "failed" : undefined);
   const markOf = (id: string): NodeRun | undefined => run?.nodes[id];
   const lookOf = (id: string): StatusLook | undefined => (id === "agent" ? agentLook(markOf("agent"), runStatus) : undefined);
@@ -505,23 +520,28 @@ function AgentDiagramView({
                 <path d="M0,0 L8,4 L0,8 z" className="oaf-ad__head-mark oaf-ad__head-mark--failed" />
               </marker>
             </defs>
-            {edges.list.map((edge) => {
+            {/* The run's lines last, so a live or failed one is drawn over the quiet lines it shares a trunk with. */}
+            {[...edges.list.filter((e) => runOf(e) === undefined), ...edges.list.filter((e) => runOf(e) !== undefined)].map((edge) => {
               const taken = runOf(edge);
+              const now = momentOf(edge);
               const lit = active(edge) || taken === "run" || taken === "live";
               const head = taken === "failed" ? "-failed" : lit ? "-active" : "";
               const mid = midChevron(edge.d);
+              const dim = (!active(edge) && ((hover !== null && taken === undefined) || quiet(edge))) || undefined;
               return (
-                <g key={edgeKey(edge.from, edge.to)}>
+                <g key={edgeKey(edge.from, edge.to)} data-edge={edgeKey(edge.from, edge.to)} data-pair={edge.pair}>
                   <path
                     d={edge.d}
                     className="oaf-ad__line"
                     data-active={active(edge) || undefined}
                     data-run={taken}
-                    data-dim={(hover !== null && !active(edge) && taken === undefined) || undefined}
+                    data-moment={now || undefined}
+                    data-dim={dim}
                     markerEnd={`url(#${idPrefix}-head${head})`}
                   />
-                  {/* The run is on this edge now: dashes travel along it, in the data's direction. */}
-                  {taken === "live" && <path d={edge.d} className="oaf-ad__flow" data-testid="edge-flow" />}
+                  {/* The run is on this edge now: dashes travel along it, in the data's direction (red for a result
+                      that came back failed). */}
+                  {(taken === "live" || (now && taken === "failed")) && <path d={edge.d} className="oaf-ad__flow" data-run={taken} data-testid="edge-flow" />}
                   {/* Under reduced motion the dashes stand still and this chevron, at the middle of the line's longest
                       run, points the data's way (approved; agentPage.css shows it only then). */}
                   {mid && (
@@ -532,7 +552,7 @@ function AgentDiagramView({
                       transform={`translate(${mid.x} ${mid.y}) rotate(${mid.angle})`}
                       data-active={active(edge) || undefined}
                       data-run={taken}
-                      data-dim={(hover !== null && !active(edge) && taken === undefined) || undefined}
+                      data-dim={dim}
                     />
                   )}
                 </g>

@@ -9,10 +9,12 @@
  *   re-rendering the page between them: the page holds the store, Chat writes it, and only the diagram
  *   reads it (`useRunTrace`), so an event redraws the lines, not the whole profile.
  * - `runHighlight` reads the steps (`traceOf`, the run page's own reading) onto the diagram's edges and nodes:
- *   the entry the message came in by (Conversation) is taken; each tool the agent called is an edge from
- *   the agent, "live" while the call is open, "run" once done, "failed" if it failed; while nothing else is
- *   open the agent itself is working (the edge in is live); a run that is done reaches the outputs; a run
- *   that failed outside a tool turns the edge into the agent red. Each node it used gets its state and timing
+ *   the entry the message came in by (Conversation) is taken; each node the agent calls (a tool, Knowledge, a
+ *   sub-agent) has a pair of edges, the call out and the result back (`toolMoments`): the call is live while it
+ *   is in flight, the result from when it came back until the agent's next step, red while its latest result
+ *   is an error; the rest of the time both are quiet. While nothing else is open the agent itself is working
+ *   (on a result that came back, else on what came in, and then the edge in is live); a run that is done
+ *   reaches the outputs; a run that failed outside a tool turns the edge into the agent red. Each node it used gets its state and timing
  *   (`nodes`): a tool its latest call's state and all its calls' time (from the events' times), the agent
  *   the run's own state and time, the way in and, once the run succeeded, the outputs done. Pure, so it is
  *   tested without a browser.
@@ -139,9 +141,22 @@ export interface NodeRun {
   stopped?: true;
 }
 
+/**
+ * Which edge of a tool's pair is the run's current moment (`toolMoments`): `call` (agent to tool) while the call
+ * is in flight, `result` (tool to agent) from its result until the agent's next step.
+ */
+export type ToolMoment = "call" | "result";
+
 export interface RunHighlight {
-  /** By the diagram's edge key, `${from}>${to}`. */
+  /**
+   * By the diagram's edge key, `${from}>${to}`. A node the agent calls (a tool, Knowledge, a sub-agent) has two
+   * edges: the call `agent>node`, live while the call is in flight, and the result `node>agent`, live from the
+   * result until the agent's next step, and failed while its latest result is an error. Neither is in here when
+   * it is not the moment: the diagram draws the pair dim.
+   */
   edges: Record<string, EdgeRun>;
+  /** By node id: the nodes whose call or result is the run's current moment (`ToolMoment`). */
+  moments: Record<string, ToolMoment>;
   /** The node the run is working in now, if it still works. */
   live: string | null;
   /** The node the run failed in, if it failed. */
@@ -159,6 +174,68 @@ export interface RunHighlight {
 }
 
 export const edgeKey = (from: string, to: string) => `${from}>${to}`;
+
+/**
+ * The agent's next step after a result: another model call, a new call, a sub-agent, a question to a person, or
+ * its output. Until one of these, the results that came back are what the agent is working on.
+ */
+const NEXT_STEP = new Set(["run.llm_call.started", "run.llm_call.completed", "run.tool_call.started", "run.child.started", "run.pending_action.created", "run.output.produced"]);
+/** Nothing is in flight after these: the box stopped or the run ended (as `traceOf` reads them). */
+const RUN_ENDED = new Set(["run.box.exited", "run.box.lost", "run.run.succeeded", "run.run.failed", "run.run.cancelled", "run.run.timed_out"]);
+
+/**
+ * **The current moment of each called node, from the events in order** (the call and result edges' state):
+ *
+ * - `run.tool_call.started` (or `run.child.started`) opens a call on its node: the call edge is the moment.
+ * - `run.tool_call.completed` (or `run.child.resolved`) closes one and its result is on its way back: the result
+ *   edge is the moment, failed when the completion carries an `error` (a child: an outcome other than succeeded or
+ *   cancelled). An engine that sends only the completion gets the result moment alone.
+ * - The agent's next step (`NEXT_STEP`) ends every result moment: the agent took them in. A call still open stays.
+ * - The run's end (`RUN_ENDED`, or `over`) ends every moment: both edges of every pair go quiet.
+ *
+ * Calls side by side are counted per node, so two open calls to one tool keep its call edge live until both are
+ * back. `failed` holds, by node, whether its latest result was an error, moment or not.
+ */
+export function toolMoments(
+  events: readonly RunEvent[],
+  nodeOfEvent: (event: RunEvent) => string | null,
+  over: boolean,
+): { moments: Record<string, ToolMoment>; failed: Record<string, boolean> } {
+  const open = new Map<string, number>();
+  const back = new Set<string>();
+  const failed: Record<string, boolean> = {};
+  for (const event of events) {
+    if (RUN_ENDED.has(event.type)) {
+      open.clear();
+      back.clear();
+      continue;
+    }
+    if (NEXT_STEP.has(event.type)) back.clear();
+    const opens = event.type === "run.tool_call.started" || event.type === "run.child.started";
+    const closes = event.type === "run.tool_call.completed" || event.type === "run.child.resolved";
+    if (!opens && !closes) continue;
+    const node = nodeOfEvent(event);
+    if (node === null) continue;
+    if (opens) {
+      open.set(node, (open.get(node) ?? 0) + 1);
+      continue;
+    }
+    const left = (open.get(node) ?? 0) - 1;
+    if (left > 0) open.set(node, left);
+    else open.delete(node);
+    const p = event.payload as Record<string, unknown>;
+    const error =
+      event.type === "run.tool_call.completed" ? p.error !== null && p.error !== undefined : typeof p.outcome === "string" && p.outcome !== "succeeded" && p.outcome !== "cancelled";
+    failed[node] = error;
+    back.add(node);
+  }
+  const moments: Record<string, ToolMoment> = {};
+  if (over) return { moments, failed };
+  for (const node of back) moments[node] = "result";
+  // A call in flight is its node's moment (a new call always follows the agent's next step).
+  for (const node of open.keys()) moments[node] = "call";
+  return { moments, failed };
+}
 
 const time = (iso: string | null | undefined): number | null => {
   const at = iso ? Date.parse(iso) : NaN;
@@ -303,16 +380,12 @@ export function runHighlight(data: AgentDiagramData, trace: LiveTrace | null): R
       const open = step.outcome === null;
       const ms = info?.started != null && info.resolved != null ? Math.max(0, info.resolved - info.started) : null;
       if (open && !over) {
-        edges[edgeKey("agent", node)] = "live";
         nodes[node] = { state: "running", ms: null, ...(info?.started != null ? { since: local(info.started)! } : {}) };
       } else if (open || step.outcome === "cancelled") {
-        edges[edgeKey("agent", node)] = "run";
         nodes[node] = { state: "skipped", ms, stopped: true };
       } else if (step.outcome === "succeeded") {
-        edges[edgeKey("agent", node)] = "run";
         nodes[node] = { state: "done", ms };
       } else {
-        edges[edgeKey("agent", node)] = "failed";
         nodes[node] = { state: "failed", ms };
       }
       continue;
@@ -321,7 +394,6 @@ export function runHighlight(data: AgentDiagramData, trace: LiveTrace | null): R
     const node = nodeOfTool(step.toolId);
     if (node === null) continue;
     const state: EdgeRun = step.state === "running" && !over ? "live" : step.state === "failed" ? "failed" : "run";
-    edges[edgeKey("agent", node)] = state;
     if (state === "live") live = node;
     // A later call of the same tool that went well clears an earlier failure of it.
     if (state === "failed") failed = node;
@@ -332,17 +404,30 @@ export function runHighlight(data: AgentDiagramData, trace: LiveTrace | null): R
     else if (step.state === "running" || step.state === "stopped") nodes[node] = { state: "skipped", ms: took.ms, stopped: true };
     else nodes[node] = { state: step.state === "failed" ? "failed" : "done", ms: took.ms };
   }
+  // Each called node's pair of edges: the one that is the moment live, a result that failed red (`toolMoments`).
+  const nodeOfEvent = (event: RunEvent): string | null => {
+    const p = event.payload as Record<string, unknown>;
+    if (event.type.startsWith("run.child.")) return typeof p.child_run_id === "string" ? nodeOfChild(p.child_run_id) : null;
+    return typeof p.tool_id === "string" && p.tool_id !== "" ? nodeOfTool(p.tool_id) : null;
+  };
+  const { moments, failed: resultFailed } = toolMoments(events, nodeOfEvent, over);
+  for (const [node, wasError] of Object.entries(resultFailed)) if (wasError) edges[edgeKey(node, "agent")] = "failed";
+  for (const [node, moment] of Object.entries(moments)) {
+    if (moment === "call") edges[edgeKey("agent", node)] = "live";
+    else if (!resultFailed[node]) edges[edgeKey(node, "agent")] = "live";
+  }
   const started = time(run.started_at);
   const ended = time(run.ended_at);
   if (!over) {
     // Waiting is a person's turn, even before the approval's own event arrives.
     const waiting = asking || run.status === "waiting";
     nodes.agent = { state: waiting ? "waiting_for_person" : "running", ms: null, ...(started !== null ? { since: local(started)! } : {}) };
+    // With nothing in flight the agent works: on a result that came back (that edge is the moment), else on what came in.
     if (live === null) {
       live = "agent";
-      if (into) edges[into] = "live";
+      if (into && !Object.values(moments).includes("result")) edges[into] = "live";
     }
-    return { edges, live, failed: null, nodes, unused: [], over };
+    return { edges, moments, live, failed: null, nodes, unused: [], over };
   }
   // Over: what it provably did not use. Tools it never called, the inputs it did not come in by; the outputs
   // join below unless it succeeded.
@@ -359,13 +444,13 @@ export function runHighlight(data: AgentDiagramData, trace: LiveTrace | null): R
       edges[edgeKey("agent", out.id)] = "run";
       nodes[out.id] = { state: "done", ms: null };
     }
-    return { edges, live: null, failed: null, nodes, unused, over };
+    return { edges, moments, live: null, failed: null, nodes, unused, over };
   }
   unused.push(...data.outputs.map((n) => n.id));
   // Stopped by a person: nothing failed, the path it took stays.
   if (run.status === "cancelled") {
     nodes.agent = { state: "skipped", ms: took, stopped: true };
-    return { edges, live: null, failed: null, nodes, unused, over };
+    return { edges, moments, live: null, failed: null, nodes, unused, over };
   }
   // Failed or timed out: in the tool that failed last, else in the agent.
   nodes.agent = { state: "failed", ms: took };
@@ -373,5 +458,5 @@ export function runHighlight(data: AgentDiagramData, trace: LiveTrace | null): R
     failed = "agent";
     if (into) edges[into] = "failed";
   }
-  return { edges, live: null, failed, nodes, unused, over };
+  return { edges, moments, live: null, failed, nodes, unused, over };
 }
