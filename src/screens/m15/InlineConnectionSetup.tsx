@@ -20,6 +20,7 @@ import { useApi } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { Banner } from "../../ds/patterns/Banner";
 import { Loading } from "../../ds/patterns/Loading";
+import { Markdown } from "../../ds/patterns/Markdown";
 import { AnswerError } from "../shared/AnswerError";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
@@ -73,7 +74,7 @@ export default function InlineConnectionSetup({ action, onAnswered }: { action: 
         {t("connection_form.title")}
       </h3>
       <p className="text-sm text-fg-muted">{t("connection_form.body")}</p>
-      {action.description && <p className="text-sm text-fg">{action.description}</p>}
+      {action.description && <Markdown source={action.description} compact headingFrom={4} testId="connection-description" />}
       <Suspense fallback={<Loading />}>
         <ConnectionSetup kind={kind} headingLevel={3} takeFocus={false} onDone={() => void answer("approve")} />
       </Suspense>

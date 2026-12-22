@@ -28,6 +28,7 @@ import { asErrorBody } from "../../api/errors";
 import { useMe } from "../../api/react";
 import { Button, buttonVariants } from "../../ds/components/button";
 import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
+import { Markdown } from "../../ds/patterns/Markdown";
 import { AnswerError } from "../shared/AnswerError";
 import { Banner } from "../../ds/patterns/Banner";
 import { Loading, Skeleton } from "../../ds/patterns/Loading";
@@ -177,7 +178,7 @@ function Request({ action, back }: { action: PendingAction; back: ReactNode }) {
           <h2 id="pending-asked-title" className="text-lg font-semibold text-fg">
             {t("runs.pending.description")}
           </h2>
-          {isSite ? <p className="text-sm text-fg">{t("runs.pending.site.why")}</p> : action.description && <p className="text-sm whitespace-pre-wrap text-fg">{action.description}</p>}
+          {isSite ? <p className="text-sm text-fg">{t("runs.pending.site.why")}</p> : action.description && <Markdown source={action.description} compact testId="pending-description" />}
           {action.change_diff && <ChangeDiff diff={action.change_diff} level={3} />}
           {open && action.kind === "form" && !connection && <FormAnswer action={action} disabled={own} onAnswered={(next) => answered(next, "submitted")} />}
           {open && connection && (
