@@ -7,7 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { FAKE_NEWSLETTER } from "../../api/fake.starters";
-import { FLOW_HOST } from "../../ds/patterns/flowTrio";
+import { FLOW_HOST } from "../../ds/patterns/flowTrioSlugs";
 import { i18n } from "../../i18n";
 import { renderSignedIn } from "../harness";
 import { TEMPLATE_TRIOS, trioOf } from "./starters";

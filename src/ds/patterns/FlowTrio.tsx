@@ -3,7 +3,7 @@
 
 /**
  * **Flow trio**: a card's header that says, in three symbols, what a workflow takes (INPUT), does (PROCESS) and gives
- * (OUTPUT), with an arrow between each in the direction the data goes. The slugs and their order: `flowTrio.ts`.
+ * (OUTPUT), with an arrow between each in the direction the data goes. The slugs and their order: `flowTrioSlugs.ts`.
  *
  * - **Symbols** come from this file's own sprite (`FlowSprite`, drawn once per page), not from lucide: 9 inputs,
  *   7 processes, 7 outputs, "unclassified" and the arrow, all 24 by 24 strokes in `currentColor`.
@@ -21,7 +21,7 @@ import { cn } from "../cn";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/flowTrio.json";
-import { ARROW_ID, STAGES, symbolId, UNCLASSIFIED, wordKey, type Stage, type Trio } from "./flowTrio";
+import { ARROW_ID, STAGES, symbolId, UNCLASSIFIED, wordKey, type Stage, type Trio } from "./flowTrioSlugs";
 import "./flowTrio.css";
 
 addCatalogue(words);

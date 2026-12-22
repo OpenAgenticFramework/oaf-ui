@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, expect, test } from "vitest";
 import { i18n } from "../../i18n";
 import words from "../../i18n/lazy/flowTrio.json";
-import { ARROW_ID, SLUGS, STAGES, symbolId, wordKey } from "./flowTrio";
+import { ARROW_ID, SLUGS, STAGES, symbolId, wordKey } from "./flowTrioSlugs";
 import { FlowSprite, FlowTrio } from "./FlowTrio";
 
 afterEach(async () => {

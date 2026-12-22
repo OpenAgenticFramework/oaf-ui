@@ -25,7 +25,7 @@ import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
 import { CardGrid, CardGridEmpty } from "../../ds/patterns/CardGrid";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { FlowSprite, FlowTrio } from "../../ds/patterns/FlowTrio";
-import { FLOW_HOST, type Trio } from "../../ds/patterns/flowTrio";
+import { FLOW_HOST, type Trio } from "../../ds/patterns/flowTrioSlugs";
 import { Loading, RouteFallback } from "../../ds/patterns/Loading";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";

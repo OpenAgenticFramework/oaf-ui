@@ -7,7 +7,7 @@ import { Bot, Workflow, type LucideIcon } from "lucide-react";
 import type { ApiErrorBody } from "../../api/errors";
 import type { useApi } from "../../api/react";
 import type { components } from "../../api/schema";
-import type { Trio } from "../../ds/patterns/flowTrio";
+import type { Trio } from "../../ds/patterns/flowTrioSlugs";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/starters.json";
 import { useMyActions } from "../../api/react";
