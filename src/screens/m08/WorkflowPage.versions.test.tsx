@@ -360,8 +360,10 @@ test("while the workflow is read the page says Loading the workflow with its sha
   );
   await renderSignedIn(fake, () => <WorkflowPage workflowId={workflowId} {...FAST} />);
   const loading = await screen.findByTestId("workflow-loading", {}, SLOW);
-  expect(loading).toHaveAttribute("aria-busy", "true");
   await waitFor(() => expect(within(loading).getByRole("status")).toHaveTextContent("Loading the workflow"));
+  // Its status is spoken: not inside the busy placeholder.
+  expect(within(loading).getByRole("status").closest("[aria-busy]")).toBeNull();
+  expect(loading.querySelector("[aria-busy=true]")).not.toBeNull();
   expect(loading.querySelectorAll("[data-skeleton]").length).toBeGreaterThan(0);
   release();
   await waitFor(() => expect(screen.queryByTestId("workflow-loading")).toBeNull(), SLOW);

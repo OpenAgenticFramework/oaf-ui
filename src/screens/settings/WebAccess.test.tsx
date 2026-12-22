@@ -122,8 +122,8 @@ test("saving is said in the activity tone and saved in success with its check dr
     return fake.answerUnheld(req);
   });
   await renderSignedIn(fake, () => <WebAccess />);
-  // The read under way: the DS Loading region (aria-busy), not a plain "Loading..." line.
-  await waitFor(() => expect(document.querySelector('[data-loading][aria-busy="true"]')).not.toBeNull());
+  // The read under way: the DS Loading region (with its busy placeholder), not a plain "Loading..." line.
+  await waitFor(() => expect(document.querySelector('[data-loading] [aria-busy="true"]')).not.toBeNull());
   expect(screen.queryByText("Loading…")).toBeNull();
   releaseRead();
   const user = userEvent.setup();

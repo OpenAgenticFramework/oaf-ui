@@ -175,8 +175,10 @@ test("the Runs tab shows the loading bar, label and row skeletons while its firs
   });
   await renderSignedIn(fake, () => <WorkflowRunsTab workflow={wf} />);
   const loading = await screen.findByTestId("workflow-runs-loading");
-  expect(loading).toHaveAttribute("aria-busy", "true");
   await waitFor(() => expect(within(loading).getByRole("status")).toHaveTextContent("Loading runs"));
+  // Its status is spoken: not inside the busy placeholder.
+  expect(within(loading).getByRole("status").closest("[aria-busy]")).toBeNull();
+  expect(loading.querySelector("[aria-busy=true]")).not.toBeNull();
   answer();
   const empty = await screen.findByTestId("workflow-runs-empty");
   expect(empty.querySelector("[data-feedback-tile]")).not.toBeNull();
