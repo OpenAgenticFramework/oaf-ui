@@ -1,6 +1,9 @@
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
-RUN corepack enable
+# Node 26 no longer bundles corepack, so `corepack enable` is exit 127 on this base.
+# Installing it keeps package.json's `packageManager` the one place the pnpm version is set;
+# installing pnpm directly here would be a second pin, free to drift from that one.
+RUN npm install -g corepack@0.37.0 && corepack enable
 COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .

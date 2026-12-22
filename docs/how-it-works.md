@@ -14,7 +14,7 @@ There is one runtime process: **nginx** inside the `ghcr.io/openagenticframework
 
 | Piece | What it does |
 |---|---|
-| `Dockerfile` | Builds with `node:22-alpine` (`pnpm build`), then copies `dist/` into `nginx:1.31-alpine`, pinned by digest. |
+| `Dockerfile` | Builds with `node:26-alpine` (`pnpm build`), then copies `dist/` into `nginx:1.31-alpine`, pinned by digest. |
 | `docker-entrypoint.sh` | At container start, writes `/usr/share/nginx/html/config.json` as `{ "apiBaseUrl": "<OAF_API_BASE_URL>" }` (default `http://localhost:8000`), then runs nginx. |
 | `nginx.conf` | Serves the build on port 80. `/config.json` is sent with `Cache-Control: no-store`, so a changed API address takes effect on reload. Every other path falls back to `index.html`, so client-side routes work on reload. |
 | `index.html` → `src/main.tsx` | The app entry. Loads `/config.json`, then renders `App`. If the config cannot be loaded it shows the `ui.network_unreachable` message. |
