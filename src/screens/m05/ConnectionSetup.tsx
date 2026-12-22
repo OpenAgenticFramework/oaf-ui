@@ -67,7 +67,8 @@ export interface ConnectionSetupProps {
   /**
    * Whether the first field takes the focus when the form appears: yes where the person opened it,
    * no inside a request card, where it loads after the card and would pull the focus from wherever
-   * the person is, or from a refusal that has just taken it.
+   * the person is, or from a refusal that has just taken it. A focus left on nothing (its control
+   * gone) is still picked up there, since that steals nothing.
    */
   takeFocus?: boolean;
 }
@@ -101,17 +102,16 @@ export function ConnectionSetup({ kind: kindName, connection: existing, onDone, 
       // Opened from a menu or a picker, focus may have been handed back to a control that is now
       // gone; the first field is where a keyboard user expects to be, so it is put there. Not
       // cleared on unmount: StrictMode's second run must not cancel the first run's only chance.
-      // Not at all when the form does not take the focus (a request card): this late move would
-      // pull it from wherever the person is, or from a refusal that has just taken it.
-      if (takeFocus) {
-        window.setTimeout(() => {
-          if (box.current && !box.current.contains(document.activeElement)) box.current.querySelector("input")?.focus();
-        }, 50);
-      }
+      // Where the form does not take the focus (a request card), only a dropped focus (on the
+      // body) is picked up: taking it from anywhere else would pull it from wherever the person
+      // is, or from a refusal that has just taken it.
+      window.setTimeout(() => {
+        const at = document.activeElement;
+        const free = takeFocus ? !box.current?.contains(at) : at === null || at === document.body;
+        if (box.current && free) box.current.querySelector("input")?.focus();
+      }, 50);
     } else if (before !== step.at) heading.current?.focus();
-    // takeFocus is read once, when the form first shows: a later change must not re-run this.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step.at]);
+  }, [step.at, takeFocus]);
 
   const waiting = step.at === "waiting" ? step : null;
   const connectionId = connection?.id;

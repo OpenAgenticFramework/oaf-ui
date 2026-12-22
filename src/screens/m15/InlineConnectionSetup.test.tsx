@@ -120,22 +120,34 @@ test("connecting the account is the answer: the request is approved with no seco
   expect(answers(fake)).toEqual(["approve"]);
 });
 
-test("the set-up form in a request card does not take the focus when it appears, nor later", async () => {
+test("the set-up form in a request card does not take the focus from where the person is", async () => {
   // It loads after the card: taking the focus then would pull it from wherever the person is, or
   // from a refusal that has just taken it.
   const fake = new FakeApi();
   ask(fake);
   const id = fake.pendingActions.at(-1)!.id;
   await renderSignedIn(fake, () => <PendingActionPage actionId={id} />);
-  const name = await screen.findByRole("textbox", { name: "Name" });
-  expect(name).not.toHaveFocus();
-  const elsewhere = screen.getByRole("button", { name: "Not now" });
+  // The person is on the card's own button as soon as it shows (the form may come a moment later).
+  const elsewhere = await screen.findByRole("button", { name: "Not now" });
   elsewhere.focus();
-  // The form also moves the focus a moment after it shows (when it was opened to be used). Not a
-  // deadline: a timer set now is due after that one, so once this one has run, that one has too.
+  const name = await screen.findByRole("textbox", { name: "Name" });
+  // The form may move the focus 50 ms after it shows. This wait is set once the field is on screen,
+  // when the form's effect has in practice already run, so its timer comes due after the form's.
+  // That relies on the effect having run, not on a longer deadline.
   await new Promise<void>((done) => window.setTimeout(done, 100));
   expect(name).not.toHaveFocus();
   expect(elsewhere).toHaveFocus();
+});
+
+test("the set-up form in a request card picks up a focus that was dropped", async () => {
+  // Nothing on the page holds the focus (the control that had it is gone): the first field is
+  // where a keyboard user expects to be, and taking it from nowhere steals nothing.
+  const fake = new FakeApi();
+  ask(fake);
+  const id = fake.pendingActions.at(-1)!.id;
+  await renderSignedIn(fake, () => <PendingActionPage actionId={id} />);
+  const name = await screen.findByRole("textbox", { name: "Name" });
+  await waitFor(() => expect(name).toHaveFocus());
 });
 
 test("the request's reason is drawn as markdown, not raw markers", async () => {
