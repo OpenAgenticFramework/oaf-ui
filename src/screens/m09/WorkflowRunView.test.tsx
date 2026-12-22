@@ -99,6 +99,30 @@ test("test_exit_check_run_lights_up_and_each_node_opens", { timeout: 30_000 }, a
   expect(within(reply).getByTestId("node-skip-reason")).toHaveTextContent("Skipped: the run took another branch.");
 });
 
+test("while the drawing loads its status is spoken, outside the busy placeholder", { timeout: 30_000 }, async () => {
+  const fake = new FakeApi();
+  const { runId } = plantE1Run(fake, { until: "waiting" });
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  fake.on(
+    "GET",
+    "/v1/node-kinds",
+    async (req) => {
+      await held;
+      return fake.answerUnheld(req);
+    },
+    100,
+  );
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  const loading = await screen.findByTestId("workflow-run-loading", {}, WAIT);
+  const status = within(loading).getByRole("status");
+  await waitFor(() => expect(status).not.toBeEmptyDOMElement());
+  // Some screen readers hold back what changes inside a busy part: only the skeleton is in one.
+  expect(status.closest("[aria-busy]")).toBeNull();
+  expect(loading.querySelector("[aria-busy=true] [data-skeleton]")).not.toBeNull();
+  release();
+});
+
 test("a node waiting for a person links to its pending action", { timeout: 30_000 }, async () => {
   const fake = new FakeApi();
   const { runId, actionId } = plantE1Run(fake, { until: "waiting" });

@@ -39,7 +39,7 @@ import { useApi, useMe, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../ds/components/tabs";
 import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
-import { AgentRobotAvatar } from "../../ds/avatar";
+import { AGENT_DIRECTORY_KEY, AgentRobotAvatar } from "../../ds/avatar";
 import { Badge } from "../../ds/patterns/Badge";
 import { EditLockBanner } from "../../ds/patterns/EditLockBanner";
 import { Banner } from "../../ds/patterns/Banner";
@@ -48,6 +48,7 @@ import { Loading } from "../../ds/patterns/Loading";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
+import { READABLE_KEY } from "../m09/readable";
 import { CopyAgent, DeleteAgent, StopAgent } from "./AgentActions";
 import { RunAgent } from "./RunAgent";
 import { AgentRunsTab } from "./AgentRunsTab";
@@ -201,6 +202,7 @@ export default function AgentProfile({
   const mayDraft = allowed.draft;
   const store = useCallback(
     (next: Agent, nextEtag: string | null) => {
+      const before = queryClient.getQueryData<Loaded>(profileKey(agentId))?.agent;
       // A write answers `allowed_actions` as null: the last `getAgent` answer stays until the next one.
       queryClient.setQueryData<Loaded>(profileKey(agentId), (old) => ({
         agent: next.allowed_actions == null && old?.agent.allowed_actions != null ? { ...next, allowed_actions: old.agent.allowed_actions } : next,
@@ -208,6 +210,13 @@ export default function AgentProfile({
       }));
       queryClient.setQueryData(agentKey(agentId), next);
       void queryClient.invalidateQueries({ queryKey: ["agents"] });
+      // The runs list, the run page and a workflow's step name the agent and show its picture from reads
+      // of their own, each kept a minute: a change of the name or the picture here shows there at once.
+      // Only those: each of these reads pages through every agent, and the page saves as the person types.
+      if (before?.name !== next.name || (before?.avatar_file_id ?? null) !== (next.avatar_file_id ?? null)) {
+        void queryClient.invalidateQueries({ queryKey: READABLE_KEY });
+        void queryClient.invalidateQueries({ queryKey: AGENT_DIRECTORY_KEY });
+      }
     },
     [queryClient, agentId],
   );

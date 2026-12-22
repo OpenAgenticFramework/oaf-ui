@@ -913,10 +913,12 @@ test("while the run is read the page says Loading the run, after a moment, with 
   );
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   const loading = await screen.findByTestId("run-loading", {}, { timeout: 5000 });
-  expect(loading).toHaveAttribute("aria-busy", "true");
+  // Its placeholders are busy; its status is not inside them, so it is spoken.
+  await waitFor(() => expect(loading.querySelector("[aria-busy=true] [data-skeleton]")).not.toBeNull());
   // The heading's words are there for a screen reader from the start; the label comes after 300 ms.
   expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Loading the run");
   await waitFor(() => expect(within(loading).getByRole("status")).toHaveTextContent("Loading the run"));
+  expect(within(loading).getByRole("status").closest("[aria-busy]")).toBeNull();
   expect(loading.querySelector("[data-skeleton]")).not.toBeNull();
   release();
   await waitFor(() => expect(screen.queryByTestId("run-loading")).toBeNull());

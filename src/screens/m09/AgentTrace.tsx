@@ -28,7 +28,7 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Hand, Info, ShieldAlert, TimerOff } from "lucide-react";
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useApi } from "../../api/react";
 import type { Run, RunEvent } from "../../api/runs";
@@ -84,7 +84,10 @@ export function AgentTrace({
   const toolName = (toolId: string) => tools.data?.find((tool) => tool.tool_id === toolId)?.name;
   const fresh = useFreshIds(milestones.map((m) => m.id));
   const latest = milestones.at(-1);
-  const newest = latest && fresh.has(latest.id) ? latest : undefined;
+  const newest = useHeardOnce(latest && fresh.has(latest.id) ? latest : undefined);
+  // A timed-out run's page says the limit in its warning at the top (`RunTimedOut`, a status): here it is
+  // a line to read, not said a second time. Any other run that a limit ended hears it from this line.
+  const limitSpoken = run.status === "timed_out";
 
   return (
     <section aria-labelledby={`${id}-steps`} className="grid gap-2" data-testid="run-steps">
@@ -92,7 +95,7 @@ export function AgentTrace({
         {t("runs.trace.title")}
       </h2>
       {limit !== null && (
-        <p role="status" className="flex items-center gap-2 text-sm" data-testid="trace-limit" data-tone="warning">
+        <p role={limitSpoken ? undefined : "status"} className="flex items-center gap-2 text-sm" data-testid="trace-limit" data-tone="warning">
           <TimerOff aria-hidden className="fb-tilt-once size-4 shrink-0 text-warning" />
           {t("runs.trace.limit_ended", { limit: LIMITS.has(limit) ? t(`runs.trace.limit.${limit}`) : limit })}
         </p>
@@ -133,6 +136,24 @@ export function AgentTrace({
       </p>
     </section>
   );
+}
+
+/**
+ * The step as it was when it arrived: the live line says a new step once. Its later counts and comings and
+ * goings (the same tool called again, "2 times") are in the list for anyone who reads it, not news to say
+ * again. What it became is news: the run's last step that turns from Waiting into Cancelled or Answered
+ * (the same "end" step), or a step that failed or ran out of time.
+ */
+function useHeardOnce(step: Milestone | undefined): Milestone | undefined {
+  const [heard, setHeard] = useState<Milestone | undefined>(undefined);
+  const news =
+    step !== undefined &&
+    (step.id !== heard?.id || step.kind !== heard?.kind || (step.state !== heard?.state && (step.state === "failed" || step.state === "timed_out")));
+  if (step && news) {
+    setHeard({ ...step });
+    return step;
+  }
+  return step && heard;
 }
 
 function MilestoneLabel({ step, toolName, conversationIdle }: { step: Milestone; toolName: (toolId: string) => string | undefined; conversationIdle: boolean }) {

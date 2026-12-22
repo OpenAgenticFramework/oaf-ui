@@ -379,10 +379,12 @@ test("the_first_load_is_shaped_like_the_list", async () => {
   });
   await renderSignedIn(fake, () => <RunsList />);
   const loading = await screen.findByTestId("runs-loading");
-  expect(loading).toHaveAttribute("aria-busy", "true");
   expect(loading).toHaveAccessibleName("Loading runs");
   // Loading A: after 300 ms the label and neutral skeleton rows with their sheen, no pulsing grey.
   await waitFor(() => expect(within(loading).getByRole("status")).toHaveTextContent("Loading runs"));
+  // Its status is spoken: not inside the busy placeholder.
+  expect(within(loading).getByRole("status").closest("[aria-busy]")).toBeNull();
+  expect(loading.querySelector("[aria-busy=true]")).not.toBeNull();
   expect(loading.querySelectorAll("[data-skeleton]").length).toBeGreaterThan(0);
   expect(loading.querySelector(".animate-pulse")).toBeNull();
   release();
