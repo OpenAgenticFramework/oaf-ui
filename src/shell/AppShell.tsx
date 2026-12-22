@@ -178,8 +178,12 @@ function ShellFrame({ children }: { children: ReactNode }) {
             only one; shell.css treats the page after it as the first row). Back online is a success toast. */}
         <OfflineBanner backOnline="toast" />
         {/* A page whose code is still loading keeps the shell on screen: only the page area waits
-            (OpenAgenticFramework#654): nothing for 300 ms, then the activity bar on its top edge. */}
-        <Suspense fallback={<RouteFallback />}>{children}</Suspense>
+            (OpenAgenticFramework#654): nothing for 300 ms, then the activity bar on its top edge. A page
+            whose first read fails says so here too, with Try again: the drawer and the offline notice stay,
+            so the person can go elsewhere, and going elsewhere leaves the error behind. */}
+        <ReadErrorBoundary resetKey={path} inPage>
+          <Suspense fallback={<RouteFallback />}>{children}</Suspense>
+        </ReadErrorBoundary>
       </main>
     </div>
   );

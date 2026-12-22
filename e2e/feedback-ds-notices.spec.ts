@@ -118,3 +118,33 @@ test("a page whose list cannot reach the service shows the offline variant of th
   await expect(banner).toContainText("The service cannot be reached.");
   await expect(banner.locator("svg").first()).toHaveClass(/lucide-wifi-off/);
 });
+
+test("a page whose first read fails offline keeps the shell: the error in the page area, the drawer and the offline notice", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  // The account page reads nothing of the role's actions: the network is cut before any page has read them,
+  // so the Agents list's first read (`useMyActions`, a suspense read of `/v1/roles`) fails with no data.
+  await page.goto(`/ds-gallery.html?screens&profile&at=${encodeURIComponent("/account")}`);
+  await expect(page.locator("#main h1")).toBeVisible();
+  await page.evaluate(() => {
+    (window as unknown as { __oafNetworkDown(down: boolean): void }).__oafNetworkDown(true);
+    window.history.pushState(null, "", "/agents");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  // The error is the page's, inside the page area, with Try again.
+  const error = page.locator("#main").getByTestId("page-read-error");
+  await expect(error.getByRole("alert")).toHaveAttribute("data-tone", "offline", { timeout: 15_000 });
+  await expect(error.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(page.getByRole("main")).toHaveCount(1);
+  // The shell stays: the drawer with its navigation, and the offline notice above the page.
+  const drawer = page.getByRole("complementary", { name: "Main navigation" });
+  await expect(drawer.getByRole("navigation", { name: "Main" })).toBeVisible();
+  await expect(drawer.getByRole("link", { name: "Runs" })).toBeEnabled();
+  await expect(page.getByTestId("offline-banner").locator('[data-tone="offline"]')).toBeVisible();
+  await settled(page);
+  expect(await axe(page)).toEqual([]);
+  // The network is back: Try again reads again and the list is drawn in place.
+  await page.evaluate(() => (window as unknown as { __oafNetworkDown(down: boolean): void }).__oafNetworkDown(false));
+  await error.getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator("#main").getByRole("heading", { level: 1, name: "Agents" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator("#main").getByTestId("page-read-error")).toHaveCount(0);
+});
