@@ -6,8 +6,11 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test } from "vitest";
 import { FakeApi } from "../../api/fake";
+import { FAKE_NEWSLETTER } from "../../api/fake.starters";
+import { FLOW_HOST } from "../../ds/patterns/flowTrio";
 import { i18n } from "../../i18n";
 import { renderSignedIn } from "../harness";
+import { TEMPLATE_TRIOS, trioOf } from "./starters";
 import Templates from "./Templates";
 import { UseStarter } from "./UseStarter";
 
@@ -324,4 +327,55 @@ test("a template's form opened by the New agent modal has the name it was given 
   window.history.pushState(null, "", "/templates/newsletter?name=Morning%20issue");
   await renderSignedIn(withAccount(), () => <UseStarter slug="newsletter" />);
   expect(await screen.findByRole("textbox", { name: /^Name/ }, SLOW)).toHaveValue("Morning issue");
+});
+
+test("a workflow template's card shows what it takes, does and gives; an agent template's card does not", async () => {
+  await renderSignedIn(new FakeApi(), () => <Templates path="/templates" />);
+  const newsletter = (await screen.findByRole("article", { name: "Newsletter" }, SLOW)) as HTMLElement;
+  expect(within(newsletter).getByRole("img", { name: "Input: Schedule. Process: Human approval. Output: Notice. Can ask for approval." })).toBeVisible();
+  const leads = screen.getByRole("article", { name: "Lead finder" });
+  expect(within(leads).getByRole("img", { name: "Input: Manual start. Process: Agent. Output: Document." })).toBeVisible();
+  // Only a header with a note is a stop of the keyboard.
+  expect(within(leads).getByRole("img")).not.toHaveAttribute("tabindex");
+  // Agent templates wait for a decision (morph plan Q5): their card is as it was.
+  expect(within(screen.getByRole("article", { name: "Answers from my documents" })).queryByRole("img")).toBeNull();
+  // The card's own heading stays its name; the header moves while the card is hovered or holds the focus.
+  expect(newsletter).toHaveClass(FLOW_HOST);
+  expect(screen.getByRole("article", { name: "Answers from my documents" })).not.toHaveClass(FLOW_HOST);
+});
+
+test("a template the table does not know keeps its card unchanged", async () => {
+  const fake = new FakeApi();
+  fake.starters.items = [...fake.starters.items, { ...FAKE_NEWSLETTER, slug: "brand-new", title: { en: "Brand new", es: "Nuevo" } }];
+  await renderSignedIn(fake, () => <Templates path="/templates" />);
+  const card = (await screen.findByRole("article", { name: "Brand new" }, SLOW)) as HTMLElement;
+  expect(within(card).queryByRole("img")).toBeNull();
+  expect(card).not.toHaveClass(FLOW_HOST);
+});
+
+test("the fixed trios cover the six workflow templates the service ships, and the Spanish header follows", async () => {
+  expect(Object.keys(TEMPLATE_TRIOS).sort()).toEqual(["competitor-watch", "lead-finder", "lead-research", "market-research", "newsletter", "website-to-csv"]);
+  expect(trioOf("seo-check")).toBeNull();
+  expect(trioOf("answers-from-documents")).toBeNull();
+  expect(trioOf("toString")).toBeNull();
+  await i18n.changeLanguage("es");
+  await renderSignedIn(new FakeApi(), () => <Templates path="/templates" />);
+  const card = (await screen.findByRole("article", { name: "Boletín" }, SLOW)) as HTMLElement;
+  expect(within(card).getByRole("img", { name: "Entrada: Horario. Proceso: Aprobación humana. Salida: Aviso. Puede pedir aprobación." })).toBeVisible();
+});
+
+test("a template that can send without asking says, on its header, that it can ask for approval", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  // The same template without the switch: approval always, so no note.
+  fake.starters.items = [{ ...FAKE_NEWSLETTER, fields: FAKE_NEWSLETTER.fields.filter((f) => f.name !== "auto_send") }];
+  const { unmount } = await renderSignedIn(fake, () => <Templates path="/templates" />);
+  const plain = (await screen.findByRole("article", { name: "Newsletter" }, SLOW)) as HTMLElement;
+  expect(within(plain).getByRole("img", { name: "Input: Schedule. Process: Human approval. Output: Notice." })).toBeVisible();
+  unmount();
+  await renderSignedIn(new FakeApi(), () => <Templates path="/templates" />);
+  const card = (await screen.findByRole("article", { name: "Newsletter" }, SLOW)) as HTMLElement;
+  const header = within(card).getByRole("img", { name: /Can ask for approval\.$/ });
+  await user.hover(header);
+  expect((await screen.findAllByText("Can ask for approval", {}, SLOW)).length).toBeGreaterThan(0);
 });

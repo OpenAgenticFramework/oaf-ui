@@ -324,6 +324,16 @@
   --oaf-diagram-edge-draw-stagger: var(--oaf-motion-duration-slow);
   --oaf-diagram-handle-size: 12px;
 
+  /* component: flow trio (patterns/flowTrio.css), a card's INPUT, PROCESS, OUTPUT header. One cycle: each symbol
+     lifts in turn and a dot travels each arrow; it runs only while the card is hovered or holds the focus. */
+  --oaf-flow-trio-symbol: 28px;
+  --oaf-flow-trio-stroke: 1.75;
+  --oaf-flow-trio-link: 24px;
+  --oaf-flow-trio-pulse: 6px;
+  --oaf-flow-trio-travel: 18px;
+  --oaf-flow-trio-lift: 1.15;
+  --oaf-flow-trio-cycle: var(--oaf-motion-duration-loop-slow);
+
   /* component: shell (navigation drawer and rail) */
   --oaf-shell-drawer-width: var(--oaf-container-sidebar);
   --oaf-shell-rail-width: 56px;

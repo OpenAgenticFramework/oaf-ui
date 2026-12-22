@@ -7,6 +7,7 @@ import { Bot, Workflow, type LucideIcon } from "lucide-react";
 import type { ApiErrorBody } from "../../api/errors";
 import type { useApi } from "../../api/react";
 import type { components } from "../../api/schema";
+import type { Trio } from "../../ds/patterns/flowTrio";
 import { addCatalogue } from "../../i18n/lazy";
 import words from "../../i18n/lazy/starters.json";
 import { useMyActions } from "../../api/react";
@@ -26,6 +27,28 @@ export const TEMPLATES_PATH = "/templates";
 
 /** What a template makes, drawn as the drawer draws Agents and Workflows. */
 export const KIND_ICON: Record<Starter["kind"], LucideIcon> = { agent: Bot, workflow: Workflow };
+
+/**
+ * What each workflow template takes, does and gives, fixed per slug: `GET /v1/starters` sends no graph, so the card
+ * reads it here (morph plan S2), by the rule the API will use for workflows (human approval first). Read from the
+ * graph each template builds in oaf-api `src/oaf_api/starters/<module>.py`; a change there must change this line.
+ * A template with `auto_send` on builds no approval step; it still shows "approval" here, and its card adds
+ * "Can ask for approval" (plan answer 6). Agent templates (`seo-check`, `answers-from-documents`) and any slug not
+ * listed get no header (plan answer 5).
+ */
+export const TEMPLATE_TRIOS: Readonly<Record<string, Trio>> = {
+  newsletter: { input: "schedule", process: "approval", output: "notify" },
+  "competitor-watch": { input: "schedule", process: "approval", output: "notify" },
+  "market-research": { input: "manual", process: "approval", output: "notify" },
+  "website-to-csv": { input: "manual", process: "agent", output: "document" },
+  "lead-finder": { input: "manual", process: "agent", output: "document" },
+  "lead-research": { input: "manual", process: "agent", output: "document" },
+};
+
+/** The trio of the template `slug`, or null when the table has none. */
+export function trioOf(slug: string): Trio | null {
+  return Object.hasOwn(TEMPLATE_TRIOS, slug) ? TEMPLATE_TRIOS[slug] : null;
+}
 
 export function startersQuery(client: ReturnType<typeof useApi>) {
   return queryOptions({

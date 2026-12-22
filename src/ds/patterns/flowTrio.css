@@ -1,0 +1,130 @@
+/*
+ * Flow trio (FlowTrio.tsx): a card's INPUT, PROCESS, OUTPUT header. Semantic and component tokens only (TOKENS.md
+ * rule 2). Still at rest: three symbols in a row with an arrow between each. While the card that carries
+ * `oaf-flow-host` is hovered or holds the focus, each symbol lifts in turn and a dot travels each arrow, input to
+ * output, one cycle of `--oaf-flow-trio-cycle`: transform and opacity only. Under reduced motion nothing moves, and the
+ * arrows, drawn at rest, keep the direction.
+ */
+.oaf-flow-sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.oaf-flow-trio {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--oaf-space-inline-xs);
+  padding: var(--oaf-space-inset-sm);
+}
+
+.oaf-flow-step {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--oaf-space-stack-xs);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.oaf-flow-symbol,
+.oaf-flow-arrow {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--oaf-flow-trio-stroke);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.oaf-flow-symbol {
+  width: var(--oaf-flow-trio-symbol);
+  height: var(--oaf-flow-trio-symbol);
+  flex: none;
+}
+
+.oaf-flow-link {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: var(--oaf-flow-trio-link);
+  height: var(--oaf-flow-trio-symbol);
+}
+
+.oaf-flow-arrow {
+  width: var(--oaf-flow-trio-link);
+  height: var(--oaf-flow-trio-link);
+}
+
+.oaf-flow-pulse {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: var(--oaf-flow-trio-pulse);
+  height: var(--oaf-flow-trio-pulse);
+  margin-top: calc(var(--oaf-flow-trio-pulse) / -2);
+  border-radius: var(--oaf-radius-pill);
+  background: var(--oaf-color-fg);
+  opacity: 0;
+}
+
+@keyframes oaf-flow-lift {
+  0%,
+  34%,
+  100% {
+    transform: none;
+  }
+  14% {
+    transform: scale(var(--oaf-flow-trio-lift));
+  }
+}
+
+@keyframes oaf-flow-travel {
+  0% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+  6%,
+  27% {
+    opacity: 1;
+  }
+  33%,
+  100% {
+    opacity: 0;
+    transform: translateX(var(--oaf-flow-trio-travel));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .oaf-flow-host:is(:hover, :focus-within) .oaf-flow-symbol {
+    animation: oaf-flow-lift var(--oaf-flow-trio-cycle) var(--oaf-motion-ease-in-out) infinite;
+  }
+  .oaf-flow-host:is(:hover, :focus-within) .oaf-flow-pulse {
+    animation: oaf-flow-travel var(--oaf-flow-trio-cycle) linear infinite;
+  }
+  /* In turn: input, its arrow, process, its arrow, output. */
+  .oaf-flow-host:is(:hover, :focus-within) [data-flow-step="input"] + .oaf-flow-link .oaf-flow-pulse {
+    animation-delay: calc(var(--oaf-flow-trio-cycle) / 6);
+  }
+  .oaf-flow-host:is(:hover, :focus-within) [data-flow-step="process"] .oaf-flow-symbol {
+    animation-delay: calc(var(--oaf-flow-trio-cycle) / 3);
+  }
+  .oaf-flow-host:is(:hover, :focus-within) [data-flow-step="process"] + .oaf-flow-link .oaf-flow-pulse {
+    animation-delay: calc(var(--oaf-flow-trio-cycle) / 2);
+  }
+  .oaf-flow-host:is(:hover, :focus-within) [data-flow-step="output"] .oaf-flow-symbol {
+    animation-delay: calc(var(--oaf-flow-trio-cycle) * 2 / 3);
+  }
+}
+
+/* Reduced motion: nothing moves (also against the global one-iteration rule in index.css); the arrows stay. */
+@media (prefers-reduced-motion: reduce) {
+  .oaf-flow-symbol,
+  .oaf-flow-pulse {
+    animation: none;
+  }
+}

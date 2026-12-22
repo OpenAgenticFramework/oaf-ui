@@ -24,13 +24,16 @@ import { Segmented } from "../../ds/components/segmented";
 import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
 import { CardGrid, CardGridEmpty } from "../../ds/patterns/CardGrid";
 import { EmptyState } from "../../ds/patterns/EmptyState";
+import { FlowSprite, FlowTrio } from "../../ds/patterns/FlowTrio";
+import { FLOW_HOST, type Trio } from "../../ds/patterns/flowTrio";
 import { Loading, RouteFallback } from "../../ds/patterns/Loading";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
 import { lazyRoute } from "../../lazyRoute";
 import { helpUrl } from "../../shell/help";
 import { Link } from "../../shell/router";
-import { KIND_ICON, local, startersQuery, TEMPLATES_PATH, useMayUse, type Starter } from "./starters";
+import { cn } from "../../ds/cn";
+import { KIND_ICON, local, startersQuery, TEMPLATES_PATH, trioOf, useMayUse, type Starter } from "./starters";
 import { UseStarter } from "./UseStarter";
 
 const NewAgentDialog = lazyRoute(() => import("../m06/NewAgentDialog"));
@@ -94,6 +97,8 @@ function TemplateList() {
               { value: "workflow", label: t("starters.show_workflows"), icon: Workflow },
             ]}
           />
+          {/* The flow trio's symbols, once for every card that draws one (outside the list: a list holds items only). */}
+          {shown.some((starter) => trioOf(starter.slug)) && <FlowSprite />}
           {shown.length === 0 ? (
             <p className="text-sm text-fg-muted">{t(show === "agent" ? "starters.none_agents" : "starters.none_workflows")}</p>
           ) : (
@@ -125,6 +130,14 @@ function metaOf(starter: Starter, t: ReturnType<typeof useT>): string[] {
   return [kind, ...keys];
 }
 
+/**
+ * A template whose form can turn its approval off (`auto_send`, "Send without asking me") builds no approval step
+ * then; its header still shows approval, with the note that it can ask for it (morph plan answer 6).
+ */
+function mayAskApproval(starter: Starter, trio: Trio): boolean {
+  return trio.process === "approval" && starter.fields.some((field) => field.name === "auto_send");
+}
+
 function TemplateCard({ starter, mayUse, language, onChoose }: { starter: Starter; mayUse: boolean; language: string; onChoose(): void }) {
   const t = useT();
   const id = useId();
@@ -132,8 +145,14 @@ function TemplateCard({ starter, mayUse, language, onChoose }: { starter: Starte
   const Icon = KIND_ICON[starter.kind];
   // "Use" on every card: the name says which, and starts with the word that is seen.
   const named = t("starters.use_named", { name: title });
+  // What a workflow template takes, does and gives (fixed per slug); none for an agent template or an unknown one.
+  const trio = trioOf(starter.slug);
   return (
-    <article aria-labelledby={id} className="flex h-full flex-col gap-stack-sm rounded-lg border border-border bg-surface p-inset-md">
+    <article
+      aria-labelledby={id}
+      className={cn("flex h-full flex-col gap-stack-sm rounded-lg border border-border bg-surface p-inset-md", trio && FLOW_HOST)}
+    >
+      {trio && <FlowTrio trio={trio} note={mayAskApproval(starter, trio) ? t("flowTrio.can_ask_approval") : undefined} />}
       <div className="flex items-center gap-inline-sm">
         <Icon aria-hidden className="size-icon-md shrink-0 text-fg-muted" />
         <h3 id={id} className="text-base font-semibold text-fg">
