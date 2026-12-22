@@ -17,6 +17,7 @@ import { History } from "lucide-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
+import { listIsEmpty, readPage } from "../../api/paging";
 import { useApi } from "../../api/react";
 import { isRunOver } from "../../api/runs";
 import { Badge } from "../../ds/patterns/Badge";
@@ -31,7 +32,7 @@ import workflowPageWords from "../../i18n/lazy/workflowPage.json";
 import workflowCanvasWords from "../../i18n/lazy/workflowCanvas.json";
 import { Link } from "../../shell/router";
 import { RunStatusCell } from "../m09/conversationRun";
-import { PagerControls, usePager } from "../shared/Pager";
+import { NothingHereYet, PagerControls, usePager } from "../shared/Pager";
 import type { Workflow } from "./workflows";
 
 addCatalogue(workflowPageWords);
@@ -66,11 +67,12 @@ export function WorkflowRunsTab({
     queryKey: [...workflowRunsKey(workflow.id), pager.cursor ?? null],
     placeholderData: keepPreviousData,
     refetchInterval: (query) => (query.state.data?.items.some((run) => !isRunOver(run)) ? refreshMs : false),
-    queryFn: async () => {
-      const { data, error } = await client.GET("/v1/runs", { params: { query: { limit: WORKFLOW_RUNS_PAGE, cursor: pager.cursor, workflow_id: workflow.id } } });
-      if (!data) throw error;
-      return data;
-    },
+    queryFn: () =>
+      readPage(async (cursor) => {
+        const { data, error } = await client.GET("/v1/runs", { params: { query: { limit: WORKFLOW_RUNS_PAGE, cursor, workflow_id: workflow.id } } });
+        if (!data) throw error;
+        return data;
+      }, pager.cursor),
   });
   const dateTime = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "medium" });
   const items = runs.data?.items;
@@ -98,7 +100,8 @@ export function WorkflowRunsTab({
           }
         />
       )}
-      {items && items.length === 0 && !pager.hasPrevious && (
+      {items && items.length === 0 && Boolean(runs.data?.next_cursor) && <NothingHereYet />}
+      {runs.data && listIsEmpty(runs.data) && !pager.hasPrevious && (
         <div data-testid="workflow-runs-empty">
           <EmptyState icon={History} titleKey="workflowPage.runs.empty_title" bodyKey="workflowPage.runs.empty_body" />
         </div>

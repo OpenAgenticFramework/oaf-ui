@@ -30,7 +30,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
-import { walkPages } from "../../api/paging";
+import { listIsEmpty, readPage, walkPages } from "../../api/paging";
 import { useApi, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
@@ -45,7 +45,7 @@ import type { MigrateOutcome } from "../shared/migrationOutcome";
 import { MigrationCandidateLine } from "../shared/MigrationCandidateLine";
 import { MigrationProgress } from "../shared/MigrationProgress";
 import { useMigration, type CandidateStatus, type MigrationTestLine } from "../shared/migrationStore";
-import { PagerControls, usePager } from "../shared/Pager";
+import { NothingHereYet, PagerControls, usePager } from "../shared/Pager";
 import type { Agent } from "./agents";
 import { useAgentVersion } from "./agentVersion";
 import { agentAllowed } from "./allowedActions";
@@ -139,13 +139,14 @@ export default function VersionsPanel({
   const [open, setOpen] = useState<number | null>(null);
   const versions = useQuery({
     queryKey: [...versionsKey(agentId), pager.cursor],
-    queryFn: async () => {
-      const { data, error } = await client.GET("/v1/agents/{agent_id}/versions", {
-        params: { path: { agent_id: agentId }, query: { limit: VERSIONS_PAGE, cursor: pager.cursor } },
-      });
-      if (!data) throw error;
-      return data;
-    },
+    queryFn: () =>
+      readPage(async (cursor) => {
+        const { data, error } = await client.GET("/v1/agents/{agent_id}/versions", {
+          params: { path: { agent_id: agentId }, query: { limit: VERSIONS_PAGE, cursor } },
+        });
+        if (!data) throw error;
+        return data;
+      }, pager.cursor),
   });
   // Each answer the move reads is a reason to read the rows' candidate status again.
   const moving = useMigration(`agent:${agentId}`);
@@ -160,7 +161,7 @@ export default function VersionsPanel({
     <div className="grid gap-4">
       <MigrationProgress target={`agent:${agentId}`} testNames={testNames} results={migrationResults} />
       {versions.isError && <ApiErrorMessage error={asErrorBody(versions.error)} />}
-      {items && items.length === 0 && <p className="text-sm text-fg-muted">{t("agents.profile.no_versions")}</p>}
+      {items && items.length === 0 && (versions.data && listIsEmpty(versions.data) ? <p className="text-sm text-fg-muted">{t("agents.profile.no_versions")}</p> : <NothingHereYet />)}
       {items && items.length > 0 && (
         <Table stack aria-label={t("agents.profile.versions")}>
           <TableHeader>

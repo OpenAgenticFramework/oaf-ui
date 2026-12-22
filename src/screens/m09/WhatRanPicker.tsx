@@ -19,6 +19,7 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Bot, Check, ChevronDown, Workflow } from "lucide-react";
 import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import { readPage } from "../../api/paging";
 import { useApi } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { Input } from "../../ds/components/input";
@@ -40,12 +41,13 @@ function useDefinitions(kind: "agent" | "workflow", q: string) {
     queryKey: [kind === "agent" ? "agents" : "workflows", { picker: true, q }],
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last: NamedPage) => last.next_cursor ?? undefined,
-    queryFn: async ({ pageParam }) => {
-      const query = { limit: WHAT_RAN_PAGE, cursor: pageParam, q: q === "" ? undefined : q };
-      const { data, error } = kind === "agent" ? await client.GET("/v1/agents", { params: { query } }) : await client.GET("/v1/workflows", { params: { query } });
-      if (!data) throw error;
-      return data as NamedPage;
-    },
+    queryFn: ({ pageParam }) =>
+      readPage(async (cursor) => {
+        const query = { limit: WHAT_RAN_PAGE, cursor, q: q === "" ? undefined : q };
+        const { data, error } = kind === "agent" ? await client.GET("/v1/agents", { params: { query } }) : await client.GET("/v1/workflows", { params: { query } });
+        if (!data) throw error;
+        return data as NamedPage;
+      }, pageParam),
   });
 }
 
@@ -176,7 +178,7 @@ function WhatRanList({ value, onPick }: { value: WhatRan | null; onPick(next: Wh
           onKeyDown={onKeyDown}
         />
         <p className="text-caption text-fg-muted" aria-live="polite">
-          {loaded && q !== "" && agentItems.length + workflowItems.length === 0 ? t("runs.list_v1.what_ran_none", { q }) : t("runs.list_v1.what_ran_hint")}
+          {loaded && q !== "" && agentItems.length + workflowItems.length === 0 && !hasMore ? t("runs.list_v1.what_ran_none", { q }) : t("runs.list_v1.what_ran_hint")}
         </p>
       </div>
       <div id={`${id}-list`} role="listbox" aria-label={t("runs.list_v1.what_ran")} className="max-h-80 overflow-y-auto p-1">

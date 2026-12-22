@@ -28,6 +28,7 @@ import { Download, FileText } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
+import { readPage } from "../../api/paging";
 import { RUN_POLL_MS } from "../../api/poll";
 import { useApi, useSessionHolder } from "../../api/react";
 import type { components } from "../../api/schema";
@@ -36,6 +37,7 @@ import { Button } from "../../ds/components/button";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
 import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
+import { NothingHereYet } from "../shared/Pager";
 import { safeHttpUrl } from "./events";
 
 type FileMeta = components["schemas"]["FileMeta"];
@@ -154,13 +156,14 @@ function useRunFiles(runId: string, over: boolean, pollMs: number, enabled = tru
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last: FilePage) => last.next_cursor ?? undefined,
     refetchInterval: over ? false : pollMs,
-    queryFn: async ({ pageParam }): Promise<FilePage> => {
-      const { data, error } = await client.GET("/v1/files", {
-        params: { query: { owner_kind: "run", owner_id: runId, limit: ARTIFACTS_PAGE, cursor: pageParam } },
-      });
-      if (!data) throw error;
-      return data;
-    },
+    queryFn: ({ pageParam }): Promise<FilePage> =>
+      readPage(async (cursor) => {
+        const { data, error } = await client.GET("/v1/files", {
+          params: { query: { owner_kind: "run", owner_id: runId, limit: ARTIFACTS_PAGE, cursor } },
+        });
+        if (!data) throw error;
+        return data;
+      }, pageParam ?? undefined),
   });
   // The read at the end: what the run wrote in its last moments, after the last interval's read.
   const { refetch } = files;
@@ -208,18 +211,23 @@ export function RunAnswerFiles({
   const t = useT();
   const files = useRunFiles(runId, over, pollMs);
   const kept = (files.data?.pages.flatMap((page) => page.items) ?? []).filter((file) => file.state !== "tombstoned");
-  if (kept.length === 0) return null;
+  // None yet but more further on: the heading and the way to the rest, not nothing.
+  if (kept.length === 0 && !files.hasNextPage) return null;
   const shown = kept.slice(0, ANSWER_FILES);
   const more = kept.length > shown.length || files.hasNextPage;
   const Heading = level === 2 ? "h2" : "h3";
   return (
     <div data-testid="run-answer-files" className="grid gap-2 border-t border-border pt-3">
       <Heading className={level === 2 ? "text-lg font-semibold text-fg" : "text-sm font-semibold text-fg"}>{t("runs.artifacts.title")}</Heading>
-      <ul aria-label={t("runs.artifacts.title")} className="grid gap-2">
-        {shown.map((file) => (
-          <FileRow key={file.id} file={file} status={status} over={over} compact />
-        ))}
-      </ul>
+      {shown.length === 0 ? (
+        <NothingHereYet />
+      ) : (
+        <ul aria-label={t("runs.artifacts.title")} className="grid gap-2">
+          {shown.map((file) => (
+            <FileRow key={file.id} file={file} status={status} over={over} compact />
+          ))}
+        </ul>
+      )}
       {more && (
         <Button variant="ghost" size="sm" className="w-fit" onClick={onShowAll} data-testid="run-answer-files-more">
           {t("run_page.files.more")}
@@ -241,7 +249,7 @@ export function RunArtifacts({ runId, over, status, pollMs = RUN_POLL_MS, sectio
         {t("runs.artifacts.title")}
       </h3>
       {files.isError && <ApiErrorMessage error={asErrorBody(files.error)} />}
-      {items && items.length === 0 && <p className="text-sm text-fg-muted">{t("runs.artifacts.none")}</p>}
+      {items && items.length === 0 && (files.hasNextPage ? <NothingHereYet /> : <p className="text-sm text-fg-muted">{t("runs.artifacts.none")}</p>)}
       {items && items.length > 0 && (
         <ul aria-label={t("runs.artifacts.title")} className="grid gap-2">
           {items.map((file) => (

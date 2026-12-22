@@ -15,6 +15,7 @@ import { Building2, Search, Users } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
+import { readPage } from "../../api/paging";
 import { useApi } from "../../api/react";
 import type { components } from "../../api/schema";
 import { Button } from "../../ds/components/button";
@@ -24,6 +25,7 @@ import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
 import { Badge, type BadgeTone } from "../../ds/patterns/Badge";
 import { EmptyState, NoMatch, NoMatchStatus } from "../../ds/patterns/EmptyState";
 import { Loading } from "../../ds/patterns/Loading";
+import { NothingHereYet } from "../shared/Pager";
 import { OperatorFrame } from "./OperatorFrame";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
@@ -72,11 +74,13 @@ export default function Directory({ view }: { view: DirectoryView }) {
 type PageQuery = { limit: number; cursor?: string; search?: string };
 type ReadPage<T> = (query: PageQuery) => Promise<{ items: T[]; next_cursor?: string | null }>;
 
-function useDirectory<T>(view: DirectoryView, search: string, readPage: ReadPage<T>) {
+function useDirectory<T>(view: DirectoryView, search: string, fetchPage: ReadPage<T>) {
   return useInfiniteQuery({
     queryKey: ["operator", "directory", view, search],
     initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) => readPage({ limit: PAGE_SIZE, ...(pageParam ? { cursor: pageParam } : {}), ...(search ? { search } : {}) }),
+    // A page with no rows but a cursor is read on from (`readPage`), so "More" brings rows when it can.
+    queryFn: ({ pageParam }) =>
+      readPage((cursor) => fetchPage({ limit: PAGE_SIZE, ...(cursor ? { cursor } : {}), ...(search ? { search } : {}) }), pageParam ?? undefined),
     getNextPageParam: (last) => last.next_cursor ?? null,
   });
 }
@@ -114,6 +118,14 @@ function WorkspaceList({ search, onClearSearch }: { search: string; onClearSearc
   if (query.isPending) return <Loading />;
   if (query.isError) return <ApiErrorBanner error={asErrorBody(query.error)} onRetry={() => void query.refetch()} />;
   const rows = query.data.pages.flatMap((p) => p.items);
+  // No rows yet but more further on: not an empty directory, and "More" reads on.
+  if (rows.length === 0 && query.hasNextPage)
+    return (
+      <>
+        <NothingHereYet />
+        <More query={query} />
+      </>
+    );
   // Nothing at all, or nothing that matches (feedback states, empty A): the teal tile whose icon draws once; a
   // search that matches nothing offers Clear search, and one polite line says it for a screen reader.
   if (rows.length === 0)
@@ -183,6 +195,14 @@ function UserList({ search, onClearSearch }: { search: string; onClearSearch(): 
   if (query.isPending) return <Loading />;
   if (query.isError) return <ApiErrorBanner error={asErrorBody(query.error)} onRetry={() => void query.refetch()} />;
   const rows = query.data.pages.flatMap((p) => p.items);
+  // No rows yet but more further on: not an empty directory, and "More" reads on.
+  if (rows.length === 0 && query.hasNextPage)
+    return (
+      <>
+        <NothingHereYet />
+        <More query={query} />
+      </>
+    );
   // Nothing at all, or nothing that matches (feedback states, empty A): the teal tile whose icon draws once; a
   // search that matches nothing offers Clear search, and one polite line says it for a screen reader.
   if (rows.length === 0)

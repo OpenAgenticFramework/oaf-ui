@@ -27,6 +27,7 @@ import { Eye } from "lucide-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
+import { listIsEmpty, readPage } from "../../api/paging";
 import { useApi, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { cn } from "../../ds/cn";
@@ -41,7 +42,7 @@ import { MigrateVersionAction } from "../shared/MigrateVersionAction";
 import type { MigrateOutcome } from "../shared/migrationOutcome";
 import { MigrationProgress } from "../shared/MigrationProgress";
 import type { MigrationTestLine } from "../shared/migrationStore";
-import { PagerControls, usePager } from "../shared/Pager";
+import { NothingHereYet, PagerControls, usePager } from "../shared/Pager";
 import { WORKFLOW_PUBLISH, workflowKey, workflowVersionsKey, type Workflow } from "./workflows";
 
 const VERSIONS_PAGE = 25;
@@ -70,13 +71,14 @@ export function WorkflowVersions({
   const mayRollBack = mayPublish && live !== null;
   const versions = useQuery({
     queryKey: [...workflowVersionsKey(workflow.id), pager.cursor],
-    queryFn: async () => {
-      const { data, error } = await client.GET("/v1/workflows/{workflow_id}/versions", {
-        params: { path: { workflow_id: workflow.id }, query: { limit: VERSIONS_PAGE, cursor: pager.cursor } },
-      });
-      if (!data) throw error;
-      return data;
-    },
+    queryFn: () =>
+      readPage(async (cursor) => {
+        const { data, error } = await client.GET("/v1/workflows/{workflow_id}/versions", {
+          params: { path: { workflow_id: workflow.id }, query: { limit: VERSIONS_PAGE, cursor } },
+        });
+        if (!data) throw error;
+        return data;
+      }, pager.cursor),
   });
   const rollback = async (version: number) => {
     const { data, error } = await client.POST("/v1/workflows/{workflow_id}/rollback", { params: { path: { workflow_id: workflow.id } }, body: { version } });
@@ -175,7 +177,7 @@ export function WorkflowVersions({
           }
         />
       )}
-      {items && items.length === 0 && <p className="text-sm text-fg-muted">{t("versions.none")}</p>}
+      {items && items.length === 0 && (versions.data && listIsEmpty(versions.data) ? <p className="text-sm text-fg-muted">{t("versions.none")}</p> : <NothingHereYet />)}
       {items && items.length > 0 && phone && (
         <ul aria-label={t("versions.title")} className="grid divide-y divide-border" data-testid="workflow-versions-stacked">
           {items.map((row) => (

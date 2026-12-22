@@ -26,7 +26,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
-import { walkPages } from "../../api/paging";
+import { listIsEmpty, readPage, walkPages } from "../../api/paging";
 import { useApi, useMyActions } from "../../api/react";
 import type { components } from "../../api/schema";
 import { Button } from "../../ds/components/button";
@@ -39,7 +39,7 @@ import { ApiErrorBanner, ApiErrorMessage } from "../../ds/patterns/ApiErrorMessa
 import { Badge } from "../../ds/patterns/Badge";
 import { Loading } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
-import { PagerControls, usePager } from "../shared/Pager";
+import { NothingHereYet, PagerControls, usePager } from "../shared/Pager";
 
 export type AlertRule = components["schemas"]["AlertRule"];
 export type Alert = components["schemas"]["Alert"];
@@ -324,11 +324,12 @@ function RecentAlerts() {
   const pager = usePager("all");
   const alerts = useQuery({
     queryKey: [...ALERTS_KEY, pager.cursor ?? null],
-    queryFn: async () => {
-      const { data, error } = await client.GET("/v1/alerts", { params: { query: { limit: PAGE, cursor: pager.cursor } } });
-      if (!data) throw error;
-      return data;
-    },
+    queryFn: () =>
+      readPage(async (cursor) => {
+        const { data, error } = await client.GET("/v1/alerts", { params: { query: { limit: PAGE, cursor } } });
+        if (!data) throw error;
+        return data;
+      }, pager.cursor),
   });
   const time = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
   const numbers = new Intl.NumberFormat(i18n.language);
@@ -340,7 +341,8 @@ function RecentAlerts() {
       </h2>
       {alerts.isPending && <Loading />}
       {alerts.isError && <ApiErrorMessage error={asErrorBody(alerts.error)} />}
-      {alerts.data && alerts.data.items.length === 0 && <p className="text-sm text-fg-muted">{t("settings.alerts.recent_empty")}</p>}
+      {alerts.data && listIsEmpty(alerts.data) && <p className="text-sm text-fg-muted">{t("settings.alerts.recent_empty")}</p>}
+      {alerts.data && alerts.data.items.length === 0 && !listIsEmpty(alerts.data) && <NothingHereYet />}
       {alerts.data && alerts.data.items.length > 0 && (
         <Table stack>
           <TableCaption>{t("settings.alerts.recent_caption")}</TableCaption>

@@ -29,6 +29,7 @@ import { Hand } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
+import { listIsEmpty, readPage } from "../../api/paging";
 import { useApi, useMe, type Me } from "../../api/react";
 import type { Run } from "../../api/runs";
 import { Button } from "../../ds/components/button";
@@ -45,7 +46,7 @@ import needsYouWords from "../../i18n/lazy/needsYou.json";
 import { useAgent } from "../m06/agents";
 import { useSubject } from "./approvalSubject";
 import { answeredLine, usePersonName } from "./PendingActionInline";
-import { PagerControls, usePager } from "../shared/Pager";
+import { NothingHereYet, PagerControls, usePager } from "../shared/Pager";
 import { PENDING_KEY, PENDING_PAGE, PendingStatusBadge, heldRunLink, isOwnAction, type PendingAction } from "./PendingActionShared";
 
 // The inbox's and the action page's own words load with them (lazy routes, oaf-ui#137).
@@ -200,13 +201,14 @@ function usePendingList(status: Show, cursor: string | undefined) {
   return useQuery({
     queryKey: [...PENDING_KEY, { status, cursor }],
     placeholderData: keepPreviousData,
-    queryFn: async () => {
-      const { data, error } = await client.GET("/v1/pending-actions", {
-        params: { query: { limit: PENDING_PAGE, cursor, status: status === ALL ? undefined : status } },
-      });
-      if (!data) throw error;
-      return data;
-    },
+    queryFn: () =>
+      readPage(async (from) => {
+        const { data, error } = await client.GET("/v1/pending-actions", {
+          params: { query: { limit: PENDING_PAGE, cursor: from, status: status === ALL ? undefined : status } },
+        });
+        if (!data) throw error;
+        return data;
+      }, cursor),
   });
 }
 
@@ -219,9 +221,11 @@ export default function PendingActions() {
   // The first page of open requests, shared with the list when it shows them: the count in the filter.
   const open = usePendingList("open", undefined);
   const items = list.data?.items;
+  // No rows but a cursor: more further on, so not "nothing waits".
+  const empty = list.data !== undefined && listIsEmpty(list.data);
   const openCount = open.data?.items.length;
   // Nothing waits at all: the page is its empty state, as drawn, with no count, intro or filter.
-  const nothingWaits = status === "open" && openCount === 0 && !pager.hasPrevious;
+  const nothingWaits = status === "open" && open.data !== undefined && listIsEmpty(open.data) && !pager.hasPrevious;
   const countText =
     openCount === undefined || openCount === 0 ? undefined : open.data?.next_cursor ? t("runs.pending.waiting_count_more", { count: openCount }) : t("runs.pending.waiting_count", { count: openCount });
   const openLabel =
@@ -270,7 +274,8 @@ export default function PendingActions() {
             }
           />
         )}
-        {items && items.length === 0 && !pager.hasPrevious ? (
+        {items && items.length === 0 && !empty && <NothingHereYet />}
+        {empty && !pager.hasPrevious ? (
           <EmptyState
             icon={Hand}
             titleKey={status === "open" ? "runs.pending.empty_open_title" : "runs.pending.empty_title"}
@@ -284,7 +289,8 @@ export default function PendingActions() {
             }
           />
         ) : (
-          items && (
+          items &&
+          items.length > 0 && (
             <Table stack aria-label={t("runs.pending.requests")}>
               <TableHeader>
                 <TableRow>

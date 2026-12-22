@@ -86,3 +86,17 @@ export function PagerControls({ pager, nextCursor, busy = false }: { pager: Page
     </nav>
   );
 }
+
+/**
+ * Said where the rows would be when a page came back with none but more after it, once `readPage`
+ * stopped following: the list is not empty, the rest is further on. Plain text, not a live region, so
+ * nothing new is announced; the pager or "Load more" below it is the way on.
+ */
+export function NothingHereYet() {
+  const t = useT();
+  return (
+    <p className="text-sm text-fg-muted" data-testid="page-none-here">
+      {t("ds.paging.none_here")}
+    </p>
+  );
+}
