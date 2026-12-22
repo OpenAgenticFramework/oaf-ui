@@ -9,9 +9,8 @@
  *
  * A polite `role="status"` unless `role={null}` (a line inside a region that already speaks).
  */
-import { CircleDashed, LoaderCircle, RefreshCw, type LucideIcon } from "lucide-react";
+import { CircleDashed, LoaderCircle, type LucideIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
-import { useT } from "../../i18n";
 import { cn } from "../../ds/cn";
 import { ThinkingDots } from "../../ds/patterns/ThinkingDots";
 
@@ -70,25 +69,4 @@ export function RunCardState({ children, queued, gerund = true }: { children: Re
       </span>
     </span>
   );
-}
-
-/**
- * The live updates of a run dropped (feedback states, offline A): "Reconnecting" in the offline look,
- * its arrows turning slowly (still under reduced motion), as a polite status. `paused`: the stream fell
- * back to the poll, so the line says live updates are paused and how often news is checked instead (every
- * `pollMs`, the poll the view fell back to, said in whole seconds).
- */
-export function ReconnectingLine({ paused = false, pollMs, className }: { paused?: boolean; pollMs: number; className?: string }) {
-  const t = useT();
-  return (
-    <p role="status" data-reconnecting="" data-paused={paused || undefined} className={cn("m-0 inline-flex items-center gap-inline-xs text-ui text-fg-muted", className)}>
-      <RefreshCw aria-hidden className={cn("size-icon-sm shrink-0 text-offline", !paused && "fb-spin-slow")} />
-      <span>{paused ? t("ds.offline.live_paused", { seconds: pollSeconds(pollMs) }) : t("ds.offline.reconnecting")}</span>
-    </p>
-  );
-}
-
-/** A poll's interval as the whole seconds "Live updates paused" says: never less than 1. */
-export function pollSeconds(pollMs: number): number {
-  return Math.max(1, Math.round(pollMs / 1000));
 }
