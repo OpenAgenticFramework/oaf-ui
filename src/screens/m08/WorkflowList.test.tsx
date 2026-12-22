@@ -4,11 +4,14 @@
 /** The workflows list (oaf-ui#24, oaf-ui#121) over `FakeApi`. */
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, expectTypeOf, test } from "vitest";
 import { FakeApi } from "../../api/fake";
 import { ROLES_KEY, createQueryClient } from "../../api/react";
+import type { WorkflowSummary, WorkflowTrio } from "../../api/workflowTrio";
+import { FLOW_HOST, type Trio } from "../../ds/patterns/flowTrioSlugs";
+import { i18n } from "../../i18n";
 import { provideQueryClient, renderSignedIn } from "../harness";
-import WorkflowList from "./WorkflowList";
+import WorkflowList, { trioOf } from "./WorkflowList";
 
 afterEach(() => window.history.pushState(null, "", "/"));
 
@@ -154,4 +157,102 @@ test("while the first page is read the list shows the loading bar, label and car
   answer();
   expect(await screen.findByRole("list", { name: "Workflows" }, { timeout: 5_000 })).toBeVisible();
   expect(screen.queryByTestId("workflows-loading")).toBeNull();
+});
+
+// ---- the flow trio header (morph plan S4, oaf-api#164) ------------------------------------------
+
+const cardOf = (list: HTMLElement, name: string) => within(list).getAllByRole("listitem").find((item) => within(item).queryByRole("link", { name }))!;
+
+test("a card shows its summary's trio as its header, above the title, and moves only when its card is hovered or focused", async () => {
+  const fake = new FakeApi();
+  const digest = fake.workflows.draft("Morning digest");
+  fake.workflows.plantTrio(digest.id, { input: "schedule", process: "approval", output: "notify" });
+  await renderSignedIn(fake, () => <WorkflowList />);
+  const list = await screen.findByRole("list", { name: "Workflows" }, { timeout: 5_000 });
+  const card = cardOf(list, "Morning digest");
+  const trio = within(card).getByRole("img", { name: "Input: Schedule. Process: Human approval. Output: Notice." });
+  // The same header Templates draws (`FlowTrio`), first in the card, and its card is the one that moves it.
+  expect(card.firstElementChild).toBe(trio);
+  expect(card).toHaveClass(FLOW_HOST);
+  expect([...trio.querySelectorAll("use")].map((u) => u.getAttribute("href"))).toEqual([
+    "#oaf-flow-input-schedule",
+    "#oaf-flow-arrow",
+    "#oaf-flow-process-approval",
+    "#oaf-flow-arrow",
+    "#oaf-flow-output-notify",
+  ]);
+  // Not interactive: the card is still one link, its title.
+  expect(within(card).getAllByRole("link")).toHaveLength(1);
+  expect(trio).not.toHaveAttribute("tabindex");
+  // The symbols are drawn once for the page, outside the list.
+  expect(document.querySelectorAll(".oaf-flow-sprite")).toHaveLength(1);
+  expect(list.querySelector(".oaf-flow-sprite")).toBeNull();
+});
+
+test("no trio, a null trio or a slug this build does not know: no header, and the card starts at its title", async () => {
+  const fake = new FakeApi();
+  fake.workflows.draft("Old service");
+  const empty = fake.workflows.draft("Null trio");
+  fake.workflows.plantTrio(empty.id, null);
+  const newer = fake.workflows.draft("Newer slug");
+  fake.workflows.plantTrio(newer.id, { input: "telepathy", process: "agent", output: "notify" } as unknown as WorkflowTrio);
+  await renderSignedIn(fake, () => <WorkflowList />);
+  const list = await screen.findByRole("list", { name: "Workflows" }, { timeout: 5_000 });
+  for (const name of ["Old service", "Null trio", "Newer slug"]) {
+    const card = cardOf(list, name);
+    expect(within(card).queryByRole("img"), name).toBeNull();
+    expect(card.querySelector(".oaf-flow-trio"), name).toBeNull();
+    expect(card, name).not.toHaveClass(FLOW_HOST);
+    // Nothing held for it: the first thing in the card is the title's row.
+    expect(card.firstElementChild!.querySelector("h2"), name).toHaveTextContent(name);
+  }
+  // No card draws one, so the page draws no sprite either.
+  expect(document.querySelector(".oaf-flow-sprite")).toBeNull();
+});
+
+test("the trio comes with the list: no read per card beyond its last run", async () => {
+  const fake = new FakeApi();
+  const names = ["One", "Two", "Three"];
+  for (const name of names) fake.workflows.plantTrio(fake.workflows.draft(name).id, { input: "manual", process: "agent", output: "document" });
+  await renderSignedIn(fake, () => <WorkflowList />);
+  const list = await screen.findByRole("list", { name: "Workflows" }, { timeout: 5_000 });
+  await waitFor(() => expect(within(list).getAllByRole("img", { name: "Input: Manual start. Process: Agent. Output: Document." })).toHaveLength(3));
+  await waitFor(() => expect(fake.requestsTo("/v1/runs", "GET")).toHaveLength(names.length));
+  expect(fake.requestsTo("/v1/workflows", "GET")).toHaveLength(1);
+  expect(fake.requests.filter((r) => r.path.startsWith("/v1/workflows/"))).toEqual([]);
+});
+
+test("a published workflow shows the trio its live version was published with, not its draft's", async () => {
+  const fake = new FakeApi();
+  const sync = fake.workflows.draft("Order sync");
+  fake.workflows.plantTrio(sync.id, { input: "api", process: "tool", output: "record" });
+  fake.workflows.publishAsSomebody(sync.id);
+  // The draft changes after publish: the list still shows what is live.
+  fake.workflows.plantTrio(sync.id, { input: "email", process: "approval", output: "notify" });
+  await renderSignedIn(fake, () => <WorkflowList />);
+  const list = await screen.findByRole("list", { name: "Workflows" }, { timeout: 5_000 });
+  const card = cardOf(list, "Order sync");
+  expect(within(card).getByText("Published")).toBeVisible();
+  expect(within(card).getByRole("img", { name: "Input: API call. Process: Tool. Output: Record." })).toBeVisible();
+});
+
+test("the trio is said in Spanish too", async () => {
+  await i18n.changeLanguage("es");
+  try {
+    const fake = new FakeApi();
+    const digest = fake.workflows.draft("Resumen");
+    fake.workflows.plantTrio(digest.id, { input: "schedule", process: "approval", output: "notify" });
+    await renderSignedIn(fake, () => <WorkflowList />);
+    const list = await screen.findByRole("list", { name: "Flujos de trabajo" }, { timeout: 5_000 });
+    expect(within(cardOf(list, "Resumen")).getByRole("img", { name: "Entrada: Horario. Proceso: Aprobación humana. Salida: Aviso." })).toBeVisible();
+  } finally {
+    await i18n.changeLanguage("en");
+  }
+});
+
+test("the pending trio type and the header's closed sets are the same slugs", () => {
+  expectTypeOf<WorkflowTrio>().toEqualTypeOf<Trio>();
+  expect(trioOf({ trio: { input: "form", process: "wait", output: "handoff" } } as WorkflowSummary)).toEqual({ input: "form", process: "wait", output: "handoff" });
+  expect(trioOf({ trio: null } as WorkflowSummary)).toBeNull();
+  expect(trioOf({} as WorkflowSummary)).toBeNull();
 });

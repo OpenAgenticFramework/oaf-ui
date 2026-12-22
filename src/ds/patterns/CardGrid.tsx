@@ -46,6 +46,7 @@ export interface CardFact {
 export function LinkCard({
   href,
   title,
+  header,
   leading,
   status,
   facts = [],
@@ -54,6 +55,11 @@ export function LinkCard({
 }: {
   href: string;
   title: string;
+  /**
+   * Above the title, across the card: a workflow's flow trio (`FlowTrio`). Not interactive (the stretched link
+   * covers it); with none, the card starts at its title, so nothing is held for it.
+   */
+  header?: ReactNode;
   /** Before the title, on its first line: an agent's avatar (decorative, `aria-hidden`). */
   leading?: ReactNode;
   status?: ReactNode;
@@ -70,6 +76,7 @@ export function LinkCard({
         className,
       )}
     >
+      {header}
       <div className="flex min-w-0 items-start justify-between gap-inline-md">
         {leading && <div className="flex shrink-0">{leading}</div>}
         <Heading className="mr-auto min-w-0 font-sans text-ui font-medium text-fg">

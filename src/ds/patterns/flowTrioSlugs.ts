@@ -39,6 +39,14 @@ export const SLUGS: { readonly [S in Stage]: readonly Trio[S][] } = {
   output: [...FLOW_OUTPUTS, UNCLASSIFIED],
 };
 
+/**
+ * Whether every slot of `trio` is a slug of this set: a trio read from the API with a slug this build has no symbol
+ * or words for (one added to the contract later) is shown as no header at all, never as a blank symbol.
+ */
+export function isKnownTrio(trio: { readonly [S in Stage]: string }): trio is Trio {
+  return STAGES.every((stage) => (SLUGS[stage] as readonly string[]).includes(trio[stage]));
+}
+
 /** The sprite symbol of a slot: one per stage and slug, "unclassified" shared by the three. */
 export function symbolId(stage: Stage, slug: string): string {
   return slug === UNCLASSIFIED ? "oaf-flow-unclassified" : `oaf-flow-${stage}-${slug}`;
