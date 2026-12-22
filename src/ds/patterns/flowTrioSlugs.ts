@@ -5,9 +5,9 @@
  * **What a workflow takes, does and gives** (the flow trio): the closed sets of the three symbols a card's header
  * shows, INPUT, PROCESS and OUTPUT, each with "unclassified" for a slot nothing says.
  *
- * These slugs are working names (morph plan S1 item 2): the contract amendment may rename them. They live here
- * only, so a rename is one edit; the sprite (`FlowTrio.tsx`) and the words (`i18n/lazy/flowTrio.json`) are keyed
- * by them, and a test fails when one of the three misses a slug.
+ * The slugs are the ones of the contract amendment (M08-workflows, OpenAgenticFramework#193) and of oaf-api's
+ * `m08_workflows/trio.py`. They live here only, so a rename is one edit; the sprite (`FlowTrio.tsx`) and the words
+ * (`i18n/lazy/flowTrio.json`) are keyed by them, and a test fails when one of the three misses a slug.
  *
  * Deterministic, no inference: whoever fills a trio reads it from a definition (the API, later) or from a fixed
  * table (`TEMPLATE_TRIOS` in `screens/starters/starters.ts`).

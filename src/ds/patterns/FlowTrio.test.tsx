@@ -2,10 +2,11 @@
 // Copyright 2026 AInvirion - Xpertians
 
 /** The flow trio: three symbols from its own sprite, with arrows, words in both languages, and motion on hover only. */
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { afterEach, expect, test } from "vitest";
 import { i18n } from "../../i18n";
+import { TooltipProvider } from "../components/tooltip";
 import words from "../../i18n/lazy/flowTrio.json";
 import { ARROW_ID, SLUGS, STAGES, symbolId, wordKey } from "./flowTrioSlugs";
 import { FlowSprite, FlowTrio } from "./FlowTrio";
@@ -83,4 +84,22 @@ test("still at rest; it moves only while its card is hovered or holds the focus,
     expect(properties.length).toBeGreaterThan(0);
     for (const property of properties) expect(["opacity", "transform"]).toContain(property);
   }
+});
+
+test("a tap opens the note and a second tap closes it (the tooltip by itself ignores touch)", async () => {
+  render(
+    <TooltipProvider>
+      <FlowTrio trio={{ input: "schedule", process: "approval", output: "notify" }} note="Can ask for approval" />
+    </TooltipProvider>,
+  );
+  const trio = screen.getByRole("img", { name: /Can ask for approval\.$/ });
+  const tap = () => {
+    fireEvent.pointerDown(trio, { pointerType: "touch" });
+    fireEvent.pointerUp(trio, { pointerType: "touch" });
+    fireEvent.click(trio);
+  };
+  tap();
+  expect(await screen.findByRole("tooltip", { name: "Can ask for approval" })).toBeInTheDocument();
+  tap();
+  expect(screen.queryByRole("tooltip")).toBeNull();
 });

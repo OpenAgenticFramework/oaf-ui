@@ -172,3 +172,20 @@ test("a template that can send without asking shows 'Can ask for approval' on ho
   // A template that always asks has no note and no extra stop of the keyboard.
   await expect(card(page, "Lead finder").getByRole("img")).not.toHaveAttribute("tabindex");
 });
+
+test("on a touch screen a tap on the header shows 'Can ask for approval', and a second tap or one elsewhere hides it", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await visit(page, "/templates", "&theme=light");
+  const header = card(page, "Newsletter").getByRole("img");
+  const note = page.getByRole("tooltip", { name: "Can ask for approval" });
+  await header.tap();
+  await expect(note).toBeVisible();
+  await header.tap();
+  await expect(note).toHaveCount(0);
+  await header.tap();
+  await expect(note).toBeVisible();
+  await card(page, "Lead finder").getByRole("heading").tap();
+  await expect(note).toHaveCount(0);
+  await context.close();
+});

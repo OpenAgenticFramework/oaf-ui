@@ -15,7 +15,7 @@
  *
  * Its words load with it (`i18n/lazy/flowTrio.json`), so it costs nothing to a page that does not draw it.
  */
-import type { ReactNode } from "react";
+import { useRef, useState, type PointerEvent, type MouseEvent, type ReactNode } from "react";
 import { Tooltip } from "../components/tooltip";
 import { cn } from "../cn";
 import { useT } from "../../i18n";
@@ -152,10 +152,22 @@ function SpriteUse({ id, className }: { id: string; className: string }) {
  *
  * `note` qualifies the process symbol (a template that may skip its approval step: "Can ask for approval"). It is
  * said in the header's name, the process word is dotted under, and the header becomes a stop of the keyboard with
- * the note as its tooltip, so a pointer and the keyboard both reach it.
+ * the note as its tooltip, so a pointer, the keyboard and a tap all reach it (a tap opens it and a second tap, or one
+ * elsewhere, closes it: the tooltip itself ignores touch).
  */
 export function FlowTrio({ trio, note, className }: { trio: Trio; note?: string; className?: string }) {
   const t = useT();
+  const [open, setOpen] = useState(false);
+  // Whether the press that ends in this click was a touch, and whether the note was open when it began.
+  const tap = useRef({ touch: false, wasOpen: false });
+  const onPointerDown = (event: PointerEvent) => {
+    tap.current = { touch: event.pointerType === "touch", wasOpen: open };
+  };
+  const onClick = (event: MouseEvent) => {
+    if (!tap.current.touch) return;
+    event.preventDefault(); // keeps the tooltip's own click handler from closing it again
+    setOpen(!tap.current.wasOpen);
+  };
   const word = (stage: Stage) => t(wordKey(stage, trio[stage]));
   const step = (stage: Stage) => (
     <span className="oaf-flow-step" data-flow-step={stage}>
@@ -177,6 +189,8 @@ export function FlowTrio({ trio, note, className }: { trio: Trio; note?: string;
       role="img"
       aria-label={note ? `${label} ${note}.` : label}
       tabIndex={note ? 0 : undefined}
+      onPointerDown={note ? onPointerDown : undefined}
+      onClick={note ? onClick : undefined}
       className={cn("oaf-flow-trio rounded-md bg-subtle text-fg", note && "cursor-help", className)}
     >
       {step("input")}
@@ -186,5 +200,11 @@ export function FlowTrio({ trio, note, className }: { trio: Trio; note?: string;
       {step("output")}
     </div>
   );
-  return note ? <Tooltip content={note}>{header}</Tooltip> : header;
+  return note ? (
+    <Tooltip content={note} open={open} onOpenChange={setOpen}>
+      {header}
+    </Tooltip>
+  ) : (
+    header
+  );
 }
