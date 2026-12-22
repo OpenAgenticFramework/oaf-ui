@@ -5,7 +5,7 @@
  * The run card, the run page and the runs list in their feedback states (approved 2026-12-20, wave C)
  * in a real browser over the gallery's FakeApi:
  * - the chat's run card while it works wears the sweeping activity ring, the 20 px spinner and the
- *   word in the activity tone (mockup d-activity/in-context-agent-chat.html), aria-busy;
+ *   word in the activity tone (mockup d-activity/in-context-agent-chat.html), never aria-busy;
  * - under reduced motion nothing runs: the ring is a still dashed one and the spinner's still twin shows;
  * - a run at a person's answer: the card takes the Needs you edge, Approve is busy, then the check
  *   draws in, in the success tone;
@@ -45,7 +45,8 @@ for (const theme of ["light", "dark"] as const) {
     const card = await sendInChat(page);
     await expect(card).toHaveAttribute("data-look", "working");
     await expect(card).toHaveClass(/fb-sweep-ring/);
-    await expect(card).toHaveAttribute("aria-busy", "true");
+    // Not busy: a busy card lets a screen reader hold back its status line.
+    await expect(card).not.toHaveAttribute("aria-busy");
     const working = card.getByTestId("run-working");
     await expect(working).toBeVisible();
     await expect(working).toHaveClass(/text-activity/);

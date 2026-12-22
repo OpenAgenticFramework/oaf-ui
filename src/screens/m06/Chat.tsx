@@ -78,7 +78,9 @@ import { Markdown, preloadMarkdown } from "../../ds/patterns/Markdown";
 import { StructuredValue } from "../../ds/patterns/StructuredValue";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
-import { LiveReadState, NeedsYouInCard, RunActivity, RunStarting } from "../m09/LiveRun";
+import { LiveReadState, NeedsYouInCard, readTroubleWords, RunActivity, RunStarting, useReadTrouble } from "../m09/LiveRun";
+import { runStateWords, useRunLine, type LineNews } from "../m09/runLine";
+import { answerOf } from "../m09/answer";
 import { useWaitOn } from "../m09/conversationRun";
 import { ICON_OF, RunStatusBadge, failureOf } from "../m09/runStatus";
 import type { Agent } from "./agents";
@@ -137,10 +139,13 @@ function InFlightTurn({
   onEnd,
   onLost,
   trace,
+  onLine,
 }: {
   runId: string;
   pollMs: number;
   checking: boolean;
+  /** What the chat's one status line says about this turn now. */
+  onLine: (news: LineNews | null) => void;
   /** The agent page's diagram follows the latest run (oaf-ui#141, A9). */
   trace?: RunTraceStore;
   onEnd: (run: Run) => void;
@@ -166,15 +171,21 @@ function InFlightTurn({
   const lost = checking || retrying;
   // Queued and Starting say only their word (the mockup's waits on the system); a gerund gets the dots.
   const waits = status === "queued" || status === "starting";
+  // The chat's one status line: the run's state, each new step, and a read in trouble, each once.
+  const readTrouble = readTroubleWords(useReadTrouble(retrying, transport, stopped), pollMs, t);
+  const trouble = checking ? t("agent_feedback.chat.still_checking") : readTrouble;
+  const answered = run !== undefined && answerOf(run, events) !== null;
+  const line = useRunLine({ run, events, waitOn, trouble, state: run ? runStateWords(run, events, answered, waitOn, t) : null });
+  useEffect(() => onLine(line), [line, onLine]);
   return (
     <li data-testid="chat-in-flight" className="grid gap-2">
       {/* The run card while the agent works (d-activity in-context agent chat): the activity ring sweeping
-          round it (a dashed ring under reduced motion), the 20 px spinner and the gerund with its dots. Busy
-          only while the system works: a run waiting on a person has nothing under way to hold back. */}
-      <div data-testid="chat-run-card" data-run-status={status} aria-busy={needsYou ? undefined : true} className={needsYou ? "rounded-lg border border-border bg-surface" : "fb-sweep-ring"}>
+          round it (a dashed ring under reduced motion), the 20 px spinner and the gerund with its dots. Never
+          busy, and no live region of its own: the chat's one status line says what changes. */}
+      <div data-testid="chat-run-card" data-run-status={status} className={needsYou ? "rounded-lg border border-border bg-surface" : "fb-sweep-ring"}>
         <div className="grid gap-2 p-3">
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span role="status" className="inline-flex">
+            <span className="inline-flex">
               {needsYou && run ? (
                 <RunStatusBadge status={run.status} />
               ) : (
@@ -193,7 +204,7 @@ function InFlightTurn({
           </div>
           {/* The stream dropped: Reconnecting (in the offline look when nobody answered), or Live updates paused
               once a stream that was in use fell back to the poll. The same line as the run page's. */}
-          <LiveReadState retrying={retrying} offline={offline} transport={transport} over={stopped} pollMs={pollMs} />
+          <LiveReadState retrying={retrying} offline={offline} transport={transport} over={stopped} pollMs={pollMs} speak={false} />
           {/* The steps the run takes, as they come (F-006): the same compact list as a draft run's. */}
           {run && <DraftRunSteps run={run} events={events} pollMs={pollMs} />}
           {/* What the run asks of a person, answered here rather than on another page (oaf-ui#108). */}
@@ -462,6 +473,8 @@ export function Chat({
   /** The turn being worked on; `attempt` restarts its poll, `checking` says a poll was lost. */
   const [inFlight, setInFlight] = useState<{ runId: string; question: string; threadKey: string; attempt: number; checking: boolean } | null>(null);
   const [error, setError] = useState<ApiErrorBody | null>(null);
+  // The chat's one status line: what the turn in flight says, kept once its card has gone.
+  const [line, setLine] = useState<LineNews | null>(null);
   /** How the last turn ended when it did not succeed: its status, and why when the run says. */
   const [turnEnd, setTurnEnd] = useState<{ status: RunStatus; error: ApiErrorBody | null; question: string | null } | null>(null);
   /** A turn whose ending could not be confirmed after every restart of its poll. */
@@ -695,6 +708,7 @@ export function Chat({
                   onEnd={(run) => void onEnd(run)}
                   onLost={onLost}
                   trace={trace}
+                  onLine={setLine}
                 />
               </>
             )}
@@ -702,14 +716,21 @@ export function Chat({
         )}
       </div>
 
+      {/* Mounted with the chat and filled as a turn moves, so each change is heard; never inside a busy part. */}
+      <p role="status" className="sr-only" data-testid="chat-live-line">
+        {line && <span key={line.key}>{line.words}</span>}
+      </p>
+
       {turnEnd && (
         <div data-testid="chat-turn-end" className="grid gap-1">
           {turnEnd.status === "timed_out" ? (
             // Timed out is a warning of its own (approved 7c, 8): a limit stopped the turn, nothing broke, and
             // the main action is Try again, which sends the same message.
+            // A note: the chat's status line has said the limit already.
             <Banner
               tone="warning"
               icon={TimerOff}
+              note
               data-testid="chat-timed-out"
               title={<RunStatusBadge status={turnEnd.status} arrived />}
               actions={

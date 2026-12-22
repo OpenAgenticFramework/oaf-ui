@@ -169,6 +169,13 @@ export function AssistantChat({
   const giveUpAt = startedAt + ANSWER_GIVE_UP_MS;
   // The time a person took to answer is not the assistant's: the bounds start over once they have.
   const heldByPerson = Boolean(waitingForYou);
+  /**
+   * How often the conversation and its turns are read while a request waits for the person. Not
+   * every second: a run parked on an approval goes no further until it is answered, and the builder
+   * reads the turns again whenever its run's log moves. Not never either: a request can also be asked
+   * by a step that returns at once (a test or a publish), and the turn then ends with a reply.
+   */
+  const heldPollMs = ANSWER_SLOW_POLL_MS;
   useEffect(() => {
     if (!heldByPerson) return;
     return () => setStartedAt(Date.now());
@@ -193,9 +200,10 @@ export function AssistantChat({
 
   // The conversation is read while this screen waits on an answer (the turns held now say whether
   // one is due), under the same bound.
+  // Less often while a request waits for the person (`heldPollMs`).
   const end = useConversationEnd(
     conversation,
-    (readAt) => !refusedClosed && readAt <= giveUpAt && awaitsAnswer(queryClient.getQueryData<Turn[]>(turnsKey(conversation.id)), sent),
+    (readAt) => !refusedClosed && readAt <= giveUpAt && awaitsAnswer(queryClient.getQueryData<Turn[]>(turnsKey(conversation.id)), sent) && (heldByPerson ? heldPollMs : true),
   );
   const closed = refusedClosed || end.ended;
 
@@ -206,8 +214,9 @@ export function AssistantChat({
    */
   const awaiting = (held: readonly Turn[] | undefined) => !closed && awaitsAnswer(held, sent);
   const pending = (held: readonly Turn[] | undefined, readAt: number) => awaiting(held) && readAt <= until;
-  // Every second at first; then every few seconds, saying it is taking a while; then not at all.
-  const turns = useTurns(conversation.id, (held, readAt) => awaiting(held) && (readAt <= until || (readAt <= giveUpAt && ANSWER_SLOW_POLL_MS)));
+  // Every second at first; then every few seconds, saying it is taking a while; then not at all. Every
+  // few seconds too while a request waits for the person (`heldPollMs`).
+  const turns = useTurns(conversation.id, (held, readAt) => awaiting(held) && (heldByPerson ? readAt <= giveUpAt && heldPollMs : readAt <= until || (readAt <= giveUpAt && ANSWER_SLOW_POLL_MS)));
   const items = turns.data ?? [];
   const waiting = pending(turns.data, turns.dataUpdatedAt);
   const slow = awaiting(turns.data) && turns.dataUpdatedAt > until;

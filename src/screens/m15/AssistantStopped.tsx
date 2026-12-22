@@ -46,9 +46,10 @@ export interface ConversationEnd {
 
 /**
  * Whether `conversation` has ended, read again every `CONVERSATION_WAIT.pollMs` while it is open and
- * `keepPolling` says so about when it was last read (the caller's own bound on waiting).
+ * `keepPolling` says so about when it was last read (the caller's own bound on waiting), or at the
+ * interval it answers with.
  */
-export function useConversationEnd(conversation: Conversation, keepPolling: (readAt: number) => boolean): ConversationEnd {
+export function useConversationEnd(conversation: Conversation, keepPolling: (readAt: number) => boolean | number): ConversationEnd {
   const client = useApi();
   const read = useQuery({
     queryKey: conversationKey(conversation.id),
@@ -60,7 +61,12 @@ export function useConversationEnd(conversation: Conversation, keepPolling: (rea
       return data;
     },
     enabled: conversation.state === "open",
-    refetchInterval: (query) => (query.state.data?.state !== "closed" && keepPolling(query.state.dataUpdatedAt) ? CONVERSATION_WAIT.pollMs : false),
+    refetchInterval: (query) => {
+      if (query.state.data?.state === "closed") return false;
+      // `true` reads again every `CONVERSATION_WAIT.pollMs`; a number is the interval to read again at.
+      const next = keepPolling(query.state.dataUpdatedAt);
+      return next === true ? CONVERSATION_WAIT.pollMs : next;
+    },
   });
   const ended = conversation.state === "closed" || read.data?.state === "closed";
   const runId = read.data?.run_id ?? conversation.run_id;
