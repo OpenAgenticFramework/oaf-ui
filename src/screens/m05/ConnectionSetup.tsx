@@ -101,10 +101,16 @@ export function ConnectionSetup({ kind: kindName, connection: existing, onDone, 
       // Opened from a menu or a picker, focus may have been handed back to a control that is now
       // gone; the first field is where a keyboard user expects to be, so it is put there. Not
       // cleared on unmount: StrictMode's second run must not cancel the first run's only chance.
-      window.setTimeout(() => {
-        if (box.current && !box.current.contains(document.activeElement)) box.current.querySelector("input")?.focus();
-      }, 50);
+      // Not at all when the form does not take the focus (a request card): this late move would
+      // pull it from wherever the person is, or from a refusal that has just taken it.
+      if (takeFocus) {
+        window.setTimeout(() => {
+          if (box.current && !box.current.contains(document.activeElement)) box.current.querySelector("input")?.focus();
+        }, 50);
+      }
     } else if (before !== step.at) heading.current?.focus();
+    // takeFocus is read once, when the form first shows: a later change must not re-run this.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step.at]);
 
   const waiting = step.at === "waiting" ? step : null;

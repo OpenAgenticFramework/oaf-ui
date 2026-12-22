@@ -120,7 +120,7 @@ test("connecting the account is the answer: the request is approved with no seco
   expect(answers(fake)).toEqual(["approve"]);
 });
 
-test("the set-up form in a request card does not take the focus when it appears", async () => {
+test("the set-up form in a request card does not take the focus when it appears, nor later", async () => {
   // It loads after the card: taking the focus then would pull it from wherever the person is, or
   // from a refusal that has just taken it.
   const fake = new FakeApi();
@@ -129,6 +129,13 @@ test("the set-up form in a request card does not take the focus when it appears"
   await renderSignedIn(fake, () => <PendingActionPage actionId={id} />);
   const name = await screen.findByRole("textbox", { name: "Name" });
   expect(name).not.toHaveFocus();
+  const elsewhere = screen.getByRole("button", { name: "Not now" });
+  elsewhere.focus();
+  // The form also moves the focus a moment after it shows (when it was opened to be used). Not a
+  // deadline: a timer set now is due after that one, so once this one has run, that one has too.
+  await new Promise<void>((done) => window.setTimeout(done, 100));
+  expect(name).not.toHaveFocus();
+  expect(elsewhere).toHaveFocus();
 });
 
 test("the request's reason is drawn as markdown, not raw markers", async () => {
