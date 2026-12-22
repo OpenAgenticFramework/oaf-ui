@@ -47,7 +47,7 @@ import { ArrowLeft, Bot, CircleCheck, Ellipsis, Hand, Hammer, History, List, Mes
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { asErrorBody } from "../../api/errors";
 import { hasUnpublishedChanges } from "../../api/liveVersion";
-import { usePolledRun } from "../../api/poll";
+import { useLiveRun } from "../../api/poll";
 import { useApi, useMe, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { MOBILE_QUERY, useMediaQuery } from "../../ds/components/layoutShared";
@@ -147,7 +147,9 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
   const me = useMe();
   const actions = useMyActions();
   const phone = useMediaQuery(MOBILE_QUERY);
-  const { events, error: runError, stopped } = usePolledRun(conversation.run_id, { intervalMs: pollMs });
+  // Followed on the run's event stream, with the poll as the fallback: while a request waits for the
+  // person nothing moves, and the stream says when something does.
+  const { events, error: runError, stopped, transport } = useLiveRun(conversation.run_id, { intervalMs: pollMs });
   const lines = useMemo(() => logLinesOf(events), [events]);
   const approvalRules = useMemo(() => approvalRulesOf(events), [events]);
   const modelFailure = useMemo(() => modelFailureOf(events), [events]);
@@ -160,7 +162,7 @@ function BuilderCanvas({ conversation, pollMs, pendingPollMs }: { conversation: 
     queryFn: () => listAllChanges(client, conversation.id),
   });
   // A request shows without a reload, though no tool call completed beside it (oaf-ui#112).
-  const pending = useRunPendingActions(conversation.run_id, { events, moved, stopped, pollMs: pendingPollMs });
+  const pending = useRunPendingActions(conversation.run_id, { events, moved, stopped, streaming: transport === "stream", pollMs: pendingPollMs });
   const agentId = agentOf(conversation, changes.data ?? []);
   // The run ended (it failed, or the service stopped it): the conversation is closed by now, and the chat
   // says so with its way on (#53), however long ago the last message was.

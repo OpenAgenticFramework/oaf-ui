@@ -12,7 +12,7 @@ is (rationale, motion rules, diagram and panel anatomy): the mockups'
    fails the lint on colours.
 2. **Layers.** `--oaf-ref-*` is read only by `tokens.css`. Semantic tokens (`--oaf-color-*`, `--oaf-space-*`, ...) are
    what classes map to. Component tokens (`--oaf-button-*`, `--oaf-diagram-*`, `--oaf-canvas-*`, `--oaf-shell-*`,
-   `--oaf-run-status-*`) are read only by that component. Plain CSS (like `canvas/canvas.css`) reads `var(--oaf-*)`
+   `--oaf-run-status-*`, `--oaf-flow-trio-*`) are read only by that component. Plain CSS (like `canvas/canvas.css`) reads `var(--oaf-*)`
    semantic or component tokens, never `ref`.
 3. **Missing a value?** Add a token to `tokens.css` (both themes if it is a colour), map it in `index.css`, list its
    pairs in `contrast.ts`, document it here. Never write the value in place.
@@ -243,6 +243,11 @@ Only to show a change of state or where something comes from or goes. Animate `t
   2 px ring for 4 s (an outcome that just arrived), still dashes and a mid-edge chevron (diagram edges). The classes
   below do it by themselves.
 - Component CSS may read `--oaf-motion-distance-sm/md` and `--oaf-motion-scale-from` (enter from 4/8 px, scale 0.96).
+- The flow trio (`patterns/FlowTrio.tsx`, a card's INPUT, PROCESS, OUTPUT header) is still at rest and loops only while
+  its card is hovered or holds the focus (`FLOW_HOST`): each symbol lifts in turn and a dot travels each arrow, one cycle
+  of `--oaf-flow-trio-cycle` (`duration-loop-slow`). Its sizes are `--oaf-flow-trio-*` (symbol 28, arrow 24, dot 6).
+  Under reduced motion nothing moves and the arrows, drawn at rest, keep the direction. Its symbols are its own sprite,
+  not lucide: a new slug needs a symbol there and its words in `i18n/lazy/flowTrio.json`.
 
 ### Feedback classes
 

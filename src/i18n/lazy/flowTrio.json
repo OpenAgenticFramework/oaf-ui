@@ -1,0 +1,74 @@
+{
+  "en": {
+    "flowTrio": {
+      "label": "Input: {input}. Process: {process}. Output: {output}.",
+      "unclassified": "Not classified",
+      "can_ask_approval": "Can ask for approval",
+      "input": {
+        "manual": "Manual start",
+        "schedule": "Schedule",
+        "api": "API call",
+        "email": "Email",
+        "feed": "Data feed",
+        "event": "Event",
+        "form": "Form",
+        "chat": "Chat message",
+        "file": "File upload"
+      },
+      "process": {
+        "approval": "Human approval",
+        "agent": "Agent",
+        "tool": "Tool",
+        "decision": "Decision",
+        "loop": "Repeat",
+        "wait": "Wait",
+        "transform": "Transform"
+      },
+      "output": {
+        "notify": "Notice",
+        "document": "Document",
+        "api": "API call",
+        "record": "Record",
+        "external": "External action",
+        "handoff": "Handoff",
+        "report": "Report"
+      }
+    }
+  },
+  "es": {
+    "flowTrio": {
+      "label": "Entrada: {input}. Proceso: {process}. Salida: {output}.",
+      "unclassified": "Sin clasificar",
+      "can_ask_approval": "Puede pedir aprobación",
+      "input": {
+        "manual": "Inicio manual",
+        "schedule": "Horario",
+        "api": "Llamada API",
+        "email": "Correo",
+        "feed": "Fuente de datos",
+        "event": "Evento",
+        "form": "Formulario",
+        "chat": "Mensaje de chat",
+        "file": "Subida de archivo"
+      },
+      "process": {
+        "approval": "Aprobación humana",
+        "agent": "Agente",
+        "tool": "Herramienta",
+        "decision": "Decisión",
+        "loop": "Repetición",
+        "wait": "Espera",
+        "transform": "Transformar"
+      },
+      "output": {
+        "notify": "Aviso",
+        "document": "Documento",
+        "api": "Llamada API",
+        "record": "Registro",
+        "external": "Acción externa",
+        "handoff": "Traspaso",
+        "report": "Informe"
+      }
+    }
+  }
+}

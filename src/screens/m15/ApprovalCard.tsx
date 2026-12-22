@@ -48,7 +48,7 @@ import { Link } from "../../shell/router";
 import { useT } from "../../i18n";
 import { useTranslation } from "react-i18next";
 import { ChangeDiff, fieldLabel } from "./ChangeDiff";
-import { useCardTitle, useTargetName } from "./cardTitle";
+import { isPlatformToolText, toolAskOf, useCardTitle, useTargetName } from "./cardTitle";
 import { readChangeRisk, withoutDigest, type ChangeRisk } from "./changeRisk";
 import { isOwnAction, PENDING_KEY, type PendingAction } from "../m09/PendingActions";
 import { RunStatusBadge } from "../m09/runStatus";
@@ -107,7 +107,10 @@ export function ApprovalCard({
   // With a gate, the assistant's "Latest test run: …, succeeded" line is what it read when it asked,
   // not what the platform decides publish on: shown beside "No passing test", it read as if it were
   // enough (#779). The platform's own text stays behind details.
-  const plain = withoutDigest(action.description ?? "");
+  // A tool approval in the platform's words names the tool by its id: the card says the step instead,
+  // and the platform's text, with the id, is behind details.
+  const tool = toolAskOf(action);
+  const plain = tool && isPlatformToolText(action, tool) ? t("builder_words.tool_ask_body") : withoutDigest(action.description ?? "");
   // Without a gate the line is the card's own news, in words (oaf-ui#141, A7): its status, how long ago
   // it ended and a link to the run, never the raw id and ISO date (those stay behind details).
   const latestTest = gate ? null : readLatestTest(plain);
@@ -129,7 +132,7 @@ export function ApprovalCard({
       </p>
       {!risk && description && <Markdown source={description} compact headingFrom={4} testId="approval-description" />}
       {!risk && latestTest && <LatestTest test={latestTest} />}
-      {!risk && description !== (action.description ?? "").trim() && (
+      {!risk && (action.description ?? "").trim() !== "" && description !== (action.description ?? "").trim() && (
         <Disclosure technical bare summary={t("builder_words.details")} className="text-xs">
           <pre className="m-0 rounded-md border border-border bg-inset px-inset-md py-inset-sm font-mono text-caption whitespace-pre-wrap break-all">{action.description}</pre>
         </Disclosure>
