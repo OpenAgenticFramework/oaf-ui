@@ -920,6 +920,11 @@ export class FakeApi {
   /** Each agent's current draft revision, which is its ETag and what `If-Match` must carry. */
   readonly agentRevisions = new Map<string, string>();
   /**
+   * `getAgent`'s `allowed_actions` per agent (oaf-api#160), as a test plants it. An agent with no
+   * entry answers without the field, as an older API does, so the page falls back to the role.
+   */
+  readonly agentAllowedActions = new Map<string, NonNullable<Schemas["Agent"]["allowed_actions"]>>();
+  /**
    * A per-instance salt in every draft revision, so one cannot be guessed.
    *
    * Not decoration. With revisions of the form `"r1"` a client that hard-coded the first one passed
@@ -3196,7 +3201,8 @@ export class FakeApi {
       // ADR 0008 point 3: the viewer's poll. The tag is the draft revision alone, so a lock taken or
       // freed without a save answers 304 as the service's does.
       if (req.headers.get("if-none-match") === this.agentRevisions.get(id)) return new Response(null, { status: 304, headers: etag() });
-      return json(this.agentView(agent), 200, etag());
+      const allowed = this.agentAllowedActions.get(id);
+      return json(allowed ? { ...this.agentView(agent), allowed_actions: allowed } : this.agentView(agent), 200, etag());
     }
     if (sub === "" && req.method === "DELETE") {
       const referrers = this.agentReferrers.get(id);
