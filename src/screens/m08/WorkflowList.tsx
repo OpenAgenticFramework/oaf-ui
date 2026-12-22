@@ -27,7 +27,9 @@
  * **What it takes, does and gives** (morph plan S4): a card whose summary carries a `trio` (oaf-api#164) shows it
  * as its header (`FlowTrio`, as Templates does): the published version's while the workflow is published, its
  * draft's otherwise, as the API sends it; the list asks nothing more for it. A summary with no trio, a null one, or
- * a slug this build does not know shows no header, and the card starts at its title.
+ * a slug this build does not know shows no header, and the card starts at its title. A draft whose trio has an
+ * unclassified slot shows the incomplete draft state (`isIncompleteDraft`: those slots under construction); only a
+ * published workflow whose stored trio still holds unclassified (old data) shows the generic symbol.
  */
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { CheckCircle2, FilePen, Plus, Workflow } from "lucide-react";
@@ -43,7 +45,7 @@ import { Badge } from "../../ds/patterns/Badge";
 import { CardGrid, CardGridEmpty, LinkCard } from "../../ds/patterns/CardGrid";
 import { EmptyState, NoMatch, NoMatchStatus } from "../../ds/patterns/EmptyState";
 import { FlowSprite, FlowTrio } from "../../ds/patterns/FlowTrio";
-import { FLOW_HOST, isKnownTrio, type Trio } from "../../ds/patterns/flowTrioSlugs";
+import { FLOW_HOST, isIncompleteDraft, isKnownTrio, type Trio } from "../../ds/patterns/flowTrioSlugs";
 import { Loading, Skeleton } from "../../ds/patterns/Loading";
 import { Page, PageHeader } from "../../ds/patterns/Page";
 import { useT } from "../../i18n";
@@ -231,7 +233,7 @@ function WorkflowCard({ workflow, date }: { workflow: WorkflowSummary; date: Int
       href={`/workflows/${encodeURIComponent(workflow.id)}`}
       title={workflow.name}
       className={trio ? FLOW_HOST : undefined}
-      header={trio && <FlowTrio trio={trio} />}
+      header={trio && <FlowTrio trio={trio} incomplete={isIncompleteDraft(workflow.state, trio)} />}
       status={<WorkflowStateBadge state={workflow.state} />}
       facts={[
         { label: t("workflows.list_more.last_run"), value: <LastRun workflow={workflow} date={date} /> },

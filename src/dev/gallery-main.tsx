@@ -277,7 +277,8 @@ if (params.has("knowledge")) {
 // ---- the workflow list's flow trio (morph plan S4) ----------------------------------------------
 // `?workflow_trios` plants workflows whose summaries carry a trio (oaf-api#164), as the list draws them: drafts with
 // one, a published one whose draft has changed since (the list shows the live version's), one with a null trio and
-// one from a service that sends none. `?workflow_trios=25` plants that many with a trio each, a full page.
+// one from a service that sends none, a draft still being built and an old published one with an unclassified slot.
+// `?workflow_trios=25` plants that many with a trio each, a full page.
 if (params.has("workflow_trios")) {
   type Planted = Parameters<typeof fake.workflows.plantTrio>[1];
   const count = Number(params.get("workflow_trios"));
@@ -304,6 +305,12 @@ if (params.has("workflow_trios")) {
     fake.workflows.plantTrio(fake.workflows.draft("Lead finder").id, trios[1]);
     fake.workflows.plantTrio(fake.workflows.draft("Weekly newsletter for the whole sales and marketing team").id, trios[0]);
     fake.workflows.plantTrio(fake.workflows.draft("Form intake").id, trios[4]);
+    // A draft still being built (an unclassified slot: the incomplete draft state) and a published one whose stored
+    // trio still holds unclassified (old data: the generic symbol).
+    fake.workflows.plantTrio(fake.workflows.draft("Half built").id, { input: "manual", process: "unclassified", output: "unclassified" });
+    const old = fake.workflows.draft("Old import");
+    fake.workflows.plantTrio(old.id, { input: "api", process: "tool", output: "unclassified" });
+    fake.workflows.publishAsSomebody(old.id);
   }
 }
 // ---- the workflow editor (oaf-ui#24) -----------------------------------------------------------

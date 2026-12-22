@@ -246,6 +246,9 @@ Only to show a change of state or where something comes from or goes. Animate `t
 - The flow trio (`patterns/FlowTrio.tsx`, a card's INPUT, PROCESS, OUTPUT header) is still at rest and loops only while
   its card is hovered or holds the focus (`FLOW_HOST`): each symbol lifts in turn and a dot travels each arrow, one cycle
   of `--oaf-flow-trio-cycle` (`duration-loop-slow`). Its sizes are `--oaf-flow-trio-*` (symbol 28, arrow 24, dot 6).
+  Its container has a `border-width` line in `--oaf-flow-trio-border-color` (`border-strong`, 3:1 on the card) and the
+  card's radius (`--oaf-flow-trio-radius`, `radius-lg`), the same for an incomplete draft (its unclassified slots
+  drawn "under construction").
   Under reduced motion nothing moves and the arrows, drawn at rest, keep the direction. Its symbols are its own sprite,
   not lucide: a new slug needs a symbol there and its words in `i18n/lazy/flowTrio.json`.
 

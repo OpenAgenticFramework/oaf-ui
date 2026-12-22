@@ -333,6 +333,9 @@
   --oaf-flow-trio-travel: 18px;
   --oaf-flow-trio-lift: 1.15;
   --oaf-flow-trio-cycle: var(--oaf-motion-duration-loop-slow);
+  /* Its container's line: a non-text part, 3:1 on the card in both themes (check:contrast), and the card's radius. */
+  --oaf-flow-trio-border-color: var(--oaf-color-border-strong);
+  --oaf-flow-trio-radius: var(--oaf-radius-lg);
 
   /* component: shell (navigation drawer and rail) */
   --oaf-shell-drawer-width: var(--oaf-container-sidebar);
