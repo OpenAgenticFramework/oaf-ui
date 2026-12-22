@@ -78,14 +78,14 @@ import { Markdown, preloadMarkdown } from "../../ds/patterns/Markdown";
 import { StructuredValue } from "../../ds/patterns/StructuredValue";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
-import { NeedsYouInCard, RunActivity, RunStarting } from "../m09/LiveRun";
+import { LiveReadState, NeedsYouInCard, RunActivity, RunStarting } from "../m09/LiveRun";
 import { useWaitOn } from "../m09/conversationRun";
 import { ICON_OF, RunStatusBadge, failureOf } from "../m09/runStatus";
 import type { Agent } from "./agents";
 import type { RunTraceStore } from "./runTrace";
 import { Composer } from "./Composer";
 import { DraftRunSteps } from "./DraftRunSteps";
-import { ReconnectingLine, RunCardState } from "./ActivityLine";
+import { RunCardState } from "./ActivityLine";
 import { useFollowLatest } from "./followLatest";
 import { RUN_INPUT_FIELD } from "./runInput";
 import { TURNS_WAIT, holdsAnswerOf, useTurnsWait, writeHistory, type TurnsWait } from "./turnsWait";
@@ -149,11 +149,6 @@ function InFlightTurn({
   const t = useT();
   const { run, events, error, stopped, retrying, offline, transport } = useLiveRun(runId, { intervalMs: pollMs });
   const settled = useRef(false);
-  // The stream was in use and failed (retrying on it), then fell back to the poll: live updates are paused.
-  // A stream that was never served falls back at once and pauses nothing (as m09's `LiveReadState`).
-  const [streamed, setStreamed] = useState(false);
-  if (retrying && transport === "stream" && !streamed) setStreamed(true);
-  const paused = streamed && transport === "poll" && !stopped;
   useEffect(() => {
     if (run) trace?.set({ run, events });
   }, [trace, run, events]);
@@ -195,9 +190,9 @@ function InFlightTurn({
               <ExternalLink aria-hidden className="size-3.5" />
             </Link>
           </div>
-          {/* The stream dropped: reconnecting in the offline look, or live updates paused once on the poll. */}
-          {(offline || retrying) && <ReconnectingLine pollMs={pollMs} />}
-          {paused && !offline && !retrying && <ReconnectingLine paused pollMs={pollMs} />}
+          {/* The stream dropped: Reconnecting (in the offline look when nobody answered), or Live updates paused
+              once a stream that was in use fell back to the poll. The same line as the run page's. */}
+          <LiveReadState retrying={retrying} offline={offline} transport={transport} over={stopped} pollMs={pollMs} />
           {/* The steps the run takes, as they come (F-006): the same compact list as a draft run's. */}
           {run && <DraftRunSteps run={run} events={events} pollMs={pollMs} />}
           {/* What the run asks of a person, answered here rather than on another page (oaf-ui#108). */}

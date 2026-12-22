@@ -56,6 +56,29 @@ test("a_stream_never_served_is_no_pause_on_the_run_card", async () => {
   expect(screen.queryByText(/Live updates paused/)).toBeNull();
 });
 
+test("reconnecting_on_the_run_card_is_the_run_page_line_with_its_still_twin_and_dots", async () => {
+  // Every read of the run reaches nobody: the card says Reconnecting the way the run page does (m09
+  // `LiveReadState`), in the offline look, with a still WifiOff for reduced motion and the moving dots.
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Support bot", memory: true });
+  const down = () => {
+    throw new TypeError("Failed to fetch");
+  };
+  fake.on("GET", "/v1/runs/run_1", down, Infinity);
+  fake.on("GET", "/v1/runs/run_1/events", down, Infinity);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  await ask("Hello?");
+
+  const card = await screen.findByTestId("chat-run-card");
+  const line = await within(card).findByTestId("run-reconnecting");
+  expect(line).toHaveAttribute("role", "status");
+  expect(line).toHaveAttribute("data-tone", "offline");
+  expect(line).toHaveTextContent("Reconnecting");
+  expect(line.querySelector("[data-reconnecting]")).toHaveClass("fb-spin-slow", "motion-reduce:hidden");
+  expect(line.querySelector("[data-static-twin]")).toHaveClass("motion-reduce:inline");
+  expect(line.querySelector("[data-thinking-dots]")).not.toBeNull();
+});
+
 test("a_turn_that_timed_out_is_a_warning_and_try_again_sends_the_same_message", async () => {
   const fake = new FakeApi();
   const agent = fake.publishAgent({ name: "Support bot", memory: true });
