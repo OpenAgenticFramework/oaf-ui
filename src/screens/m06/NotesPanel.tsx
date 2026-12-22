@@ -19,7 +19,7 @@
  */
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { NotebookPen, Trash2, X } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { MAX_EMPTY_FOLLOWS, readPage, readsOf } from "../../api/paging";
@@ -56,6 +56,12 @@ export const NOTES_PAGE = 50;
  * pages, and a service that answers only empty pages costs at most this many reads.
  */
 export const MAX_THREAD_READS = 25;
+
+/**
+ * How many times the Memory tab reads a failed next page of conversations again on its own. Past it,
+ * the failure is shown with Try again, and each press is one more read.
+ */
+export const MAX_NEXT_PAGE_RETRIES = 2;
 
 export const notesKey = (agentId: string, threadId: string | null) => ["agent-notes", agentId, threadId] as const;
 
@@ -225,12 +231,20 @@ export function MemoryTab({ agent, version, memberNames }: { agent: Agent; versi
   const threads = useAgentThreads(agent.id);
   // Every page of threads (up to a bound on reads), so a note from one of this person's own threads is
   // never filtered out only because its thread sits on a page not read yet. Past the bound, the
-  // conversations' own "Show more" reads on, one press at a time.
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = threads;
+  // conversations' own "Show more" reads on, one press at a time. A next page that fails is read again
+  // at most `MAX_NEXT_PAGE_RETRIES` times (a failed read adds no reads to count, so the bound on reads
+  // alone would not stop it); then the conversations show the failure with Try again.
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = threads;
   const readsMade = threads.data?.pages.reduce((sum, page) => sum + readsOf(page), 0) ?? 0;
+  const retries = useRef(0);
   useEffect(() => {
-    if (hasNextPage && !isFetchingNextPage && readsMade + 1 + MAX_EMPTY_FOLLOWS <= MAX_THREAD_READS) void fetchNextPage();
-  }, [hasNextPage, isFetchingNextPage, readsMade, fetchNextPage]);
+    if (!hasNextPage || isFetchingNextPage || readsMade + 1 + MAX_EMPTY_FOLLOWS > MAX_THREAD_READS) return;
+    if (isFetchNextPageError) {
+      if (retries.current >= MAX_NEXT_PAGE_RETRIES) return;
+      retries.current += 1;
+    } else retries.current = 0;
+    void fetchNextPage();
+  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, readsMade, fetchNextPage]);
   const [thread, setThread] = useState<ThreadLabel | null>(null);
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
   // Only this person's own threads name notes they can see (oaf-api#481 ruling 8).

@@ -134,3 +134,12 @@ export async function findInPages<T>(
 export function listIsEmpty(page: { items: unknown[]; next_cursor?: string | null }): boolean {
   return page.items.length === 0 && !page.next_cursor;
 }
+
+/**
+ * No rows, yet a cursor says the list goes on: what `readPage` answers once it has stepped over as
+ * many empty pages as it may. What the list holds is not known, so a screen that keeps this one page
+ * must not say "none" (no runs, never run, no open request): it says there may be more.
+ */
+export function notFoundYet(page: { items: unknown[]; next_cursor?: string | null }): boolean {
+  return page.items.length === 0 && Boolean(page.next_cursor);
+}

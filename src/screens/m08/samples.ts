@@ -12,7 +12,7 @@
  * step over all items a list (M09 section 1).
  */
 import { useQuery } from "@tanstack/react-query";
-import { readPage, walkPages } from "../../api/paging";
+import { notFoundYet, readPage, walkPages } from "../../api/paging";
 import { useApi } from "../../api/react";
 import type { components } from "../../api/schema";
 import { nodeOutputItems } from "./runItems";
@@ -56,14 +56,24 @@ export interface LastRun {
 /** Whether a run's data can be used: kept, and not summary-only (P4S-14). */
 export const dataKept = (run: Pick<Run, "summary_only" | "data_kept">) => !run.summary_only && run.data_kept;
 
-/** The workflow's newest run with its steps, or `null` when it has never run. */
+/**
+ * What `useLastRun` read: the newest run (`last`, `null` when there is none), and whether the list of
+ * runs still went on past the empty pages read (`notFoundYet`): then `last` is `null` without the
+ * workflow having never run, and a screen says there may be more.
+ */
+export interface LastRunRead {
+  last: LastRun | null;
+  notFoundYet: boolean;
+}
+
+/** The workflow's newest run with its steps (`LastRunRead`). */
 export function useLastRun(workflowId: string) {
   const client = useApi();
   return useQuery({
     queryKey: lastRunKey(workflowId),
     retry: false,
-    queryFn: async (query): Promise<LastRun | null> => {
-      // An empty page with more after it is read on from (`readPage`): not "never run".
+    queryFn: async (query): Promise<LastRunRead> => {
+      // An empty page with more after it is read on from (`readPage`); past the bound it is not "never run".
       const listed = await readPage(
         async (cursor, signal) => {
           const { data, error } = await client.GET("/v1/runs", { params: { query: { workflow_id: workflowId, limit: 1, cursor } }, signal });
@@ -74,16 +84,16 @@ export function useLastRun(workflowId: string) {
         { query },
       );
       const first = listed.items[0];
-      if (!first) return null;
+      if (!first) return { last: null, notFoundYet: notFoundYet(listed) };
       const got = await client.GET("/v1/runs/{run_id}", { params: { path: { run_id: first.id } } });
       if (!got.data) throw got.error;
-      if (!dataKept(got.data)) return { run: got.data, steps: [] };
+      if (!dataKept(got.data)) return { last: { run: got.data, steps: [] }, notFoundYet: false };
       const steps = await walkPages(async (cursor) => {
         const { data, error } = await client.GET("/v1/runs/{run_id}/steps", { params: { path: { run_id: first.id }, query: { limit: PAGE, cursor } } });
         if (!data) throw error;
         return data;
       });
-      return { run: got.data, steps };
+      return { last: { run: got.data, steps }, notFoundYet: false };
     },
   });
 }
