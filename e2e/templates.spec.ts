@@ -87,3 +87,105 @@ for (const theme of ["light", "dark"] as const) {
     expect(await axe(page)).toEqual([]);
   });
 }
+
+/** The CSS animations running in a card's flow trio header right now. */
+const moving = (page: Page, name: string) =>
+  card(page, name).evaluate((el) =>
+    [...el.querySelectorAll(".oaf-flow-symbol, .oaf-flow-pulse")].flatMap((part) => part.getAnimations()).filter((a) => a.playState === "running").length,
+  );
+
+test("a workflow template's card has a still header with arrows; an agent template's card has none", async ({ page }) => {
+  await visit(page, "/templates", "&theme=light");
+  const trio = card(page, "Newsletter").getByRole("img", { name: "Input: Schedule. Process: Human approval. Output: Notice. Can ask for approval." });
+  await expect(trio).toBeVisible();
+  await expect(trio.locator(".oaf-flow-symbol")).toHaveCount(3);
+  await expect(trio.locator(".oaf-flow-arrow")).toHaveCount(2);
+  for (const arrow of await trio.locator(".oaf-flow-arrow").all()) await expect(arrow).toBeVisible();
+  await expect(card(page, "Lead finder").getByRole("img", { name: "Input: Manual start. Process: Agent. Output: Document." })).toBeVisible();
+  await expect(card(page, "Answers from my documents").getByRole("img")).toHaveCount(0);
+  // At rest nothing moves.
+  await page.mouse.move(0, 0);
+  expect(await moving(page, "Newsletter")).toBe(0);
+});
+
+test("the header moves while its card is hovered, and stops when the pointer leaves", async ({ page }) => {
+  await visit(page, "/templates", "&theme=light");
+  await card(page, "Newsletter").hover();
+  await expect.poll(() => moving(page, "Newsletter")).toBeGreaterThan(0);
+  expect(await moving(page, "Lead finder")).toBe(0);
+  await page.mouse.move(0, 0);
+  await expect.poll(() => moving(page, "Newsletter")).toBe(0);
+});
+
+test("the header moves while its card holds the keyboard focus", async ({ page }) => {
+  await visit(page, "/templates", "&theme=light");
+  await page.mouse.move(0, 0);
+  const use = card(page, "Lead finder").getByRole("link", { name: "Use Lead finder" });
+  await use.focus();
+  await expect(use).toBeFocused();
+  await expect.poll(() => moving(page, "Lead finder")).toBeGreaterThan(0);
+  expect(await moving(page, "Newsletter")).toBe(0);
+});
+
+test("under reduced motion nothing moves on hover or focus, and the arrows stay", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await visit(page, "/templates", "&theme=light");
+  const newsletter = card(page, "Newsletter");
+  await newsletter.hover();
+  await newsletter.getByRole("link", { name: "Use Newsletter" }).focus();
+  await page.waitForTimeout(300);
+  expect(await moving(page, "Newsletter")).toBe(0);
+  for (const arrow of await newsletter.locator(".oaf-flow-arrow").all()) await expect(arrow).toBeVisible();
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`the header's symbols, words and arrows show in the ${theme} theme`, async ({ page }, info) => {
+    await visit(page, "/templates", `&theme=${theme}`);
+    await inTheme(page, theme);
+    const trio = card(page, "Newsletter").getByRole("img");
+    await expect(trio).toBeVisible();
+    // Symbols and words in the text colour, arrows in the muted one: never the page colour (both themes).
+    const colours = await trio.evaluate((el) => ({
+      ground: getComputedStyle(el).backgroundColor,
+      symbol: getComputedStyle(el.querySelector(".oaf-flow-symbol")!).stroke,
+      arrow: getComputedStyle(el.querySelector(".oaf-flow-arrow")!).stroke,
+    }));
+    expect(colours.symbol).not.toBe(colours.ground);
+    expect(colours.arrow).not.toBe(colours.ground);
+    await settled(page);
+    await info.attach(`templates-${theme}`, { body: await card(page, "Newsletter").screenshot(), contentType: "image/png" });
+  });
+}
+
+test("a template that can send without asking shows 'Can ask for approval' on hover and on keyboard focus", async ({ page }) => {
+  await visit(page, "/templates", "&theme=light");
+  const header = card(page, "Newsletter").getByRole("img");
+  await header.hover();
+  await expect(page.getByRole("tooltip", { name: "Can ask for approval" })).toBeVisible();
+  // Away from the header and not toward the tooltip above it (Radix keeps it open on the way to it).
+  const box = (await header.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height + 200, { steps: 4 });
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await header.focus();
+  await expect(header).toBeFocused();
+  await expect(page.getByRole("tooltip", { name: "Can ask for approval" })).toBeVisible();
+  // A template that always asks has no note and no extra stop of the keyboard.
+  await expect(card(page, "Lead finder").getByRole("img")).not.toHaveAttribute("tabindex");
+});
+
+test("on a touch screen a tap on the header shows 'Can ask for approval', and a second tap or one elsewhere hides it", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await visit(page, "/templates", "&theme=light");
+  const header = card(page, "Newsletter").getByRole("img");
+  const note = page.getByRole("tooltip", { name: "Can ask for approval" });
+  await header.tap();
+  await expect(note).toBeVisible();
+  await header.tap();
+  await expect(note).toHaveCount(0);
+  await header.tap();
+  await expect(note).toBeVisible();
+  await card(page, "Lead finder").getByRole("heading").tap();
+  await expect(note).toHaveCount(0);
+  await context.close();
+});
