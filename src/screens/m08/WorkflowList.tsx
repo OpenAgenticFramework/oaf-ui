@@ -34,7 +34,7 @@ import { CheckCircle2, FilePen, Plus, Workflow } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { asErrorBody } from "../../api/errors";
-import { listIsEmpty, readPage } from "../../api/paging";
+import { listIsEmpty, notFoundYet, readPage } from "../../api/paging";
 import { useApi, useMyActions } from "../../api/react";
 import { Button } from "../../ds/components/button";
 import { Input } from "../../ds/components/input";
@@ -259,7 +259,8 @@ function LastRun({ workflow, date }: { workflow: Pick<WorkflowSummary, "id" | "n
     queryKey: lastRunKey(workflow.id),
     staleTime: LAST_RUN_STALE_MS,
     retry: false,
-    // An empty page with more after it is read on from (`readPage`): not "No runs".
+    // An empty page with more after it is read on from (`readPage`); past the bound it is not "No runs"
+    // either: the runs may go on, and the card says so.
     queryFn: async (query) => {
       const page = await readPage(
         async (cursor, signal) => {
@@ -270,7 +271,7 @@ function LastRun({ workflow, date }: { workflow: Pick<WorkflowSummary, "id" | "n
         undefined,
         { query },
       );
-      return page.items[0] ?? null;
+      return { run: page.items[0] ?? null, notFoundYet: notFoundYet(page) };
     },
   });
   if (last.isError) return null;
@@ -282,8 +283,8 @@ function LastRun({ workflow, date }: { workflow: Pick<WorkflowSummary, "id" | "n
         <span className="sr-only">{t("ds.loading.generic")}</span>
       </span>
     );
-  const run = last.data;
-  if (!run) return <span className="text-fg-muted">{t("workflows.list_more.no_runs")}</span>;
+  const { run } = last.data;
+  if (!run) return <span className="text-fg-muted">{t(last.data.notFoundYet ? "workflows.list_more.not_found_yet" : "workflows.list_more.no_runs")}</span>;
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
       <RunStatusCell run={run} />

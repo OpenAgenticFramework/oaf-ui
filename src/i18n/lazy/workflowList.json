@@ -5,6 +5,7 @@
         "more": "More actions",
         "last_run": "Last run",
         "no_runs": "No runs yet",
+        "not_found_yet": "Not found yet. There may be more.",
         "loading_thing": "workflows"
       }
     }
@@ -15,6 +16,7 @@
         "more": "Más acciones",
         "last_run": "Última ejecución",
         "no_runs": "Aún sin ejecuciones",
+        "not_found_yet": "Aún no encontrada. Puede haber más.",
         "loading_thing": "flujos de trabajo"
       }
     }

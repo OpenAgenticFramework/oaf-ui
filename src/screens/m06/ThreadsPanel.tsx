@@ -154,9 +154,10 @@ export function ThreadsPanel({
           </TableBody>
         </Table>
       )}
+      {/* A next page that failed is offered again by name: one press, one more read. */}
       {threads.hasNextPage && (
         <Button variant="secondary" size="sm" className="w-fit" busy={threads.isFetchingNextPage} busyLabel={t("ds.busy.loading")} onClick={() => void threads.fetchNextPage()}>
-          {t("agents.threads.more")}
+          {threads.isFetchNextPageError ? t("ds.retry") : t("agents.threads.more")}
         </Button>
       )}
     </section>

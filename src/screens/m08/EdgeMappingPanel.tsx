@@ -113,8 +113,9 @@ export function EdgeMappingPanel({
 
   // ---- the source -------------------------------------------------------------------------------
   const nodeSamples = useMemo(() => (samples.data ?? []).filter((s) => s.node_id === fromNode), [samples.data, fromNode]);
-  const runItems = lastRun.data && dataKept(lastRun.data.run) ? nodeOutputItems(lastRun.data.steps, fromNode, edge?.from_port) : null;
-  const runSource: MappingSource | null = lastRun.data && runItems ? { kind: "run", runId: lastRun.data.run.id, nodeId: fromNode } : null;
+  const last = lastRun.data?.last ?? null;
+  const runItems = last && dataKept(last.run) ? nodeOutputItems(last.steps, fromNode, edge?.from_port) : null;
+  const runSource: MappingSource | null = last && runItems ? { kind: "run", runId: last.run.id, nodeId: fromNode } : null;
   const [chosen, setChosen] = useState<string | null>(null);
   const options: { key: string; source: MappingSource; label: string }[] = [
     ...nodeSamples.map((s) => ({ key: sourceKey({ kind: "sample", sampleId: s.id }), source: { kind: "sample", sampleId: s.id } as MappingSource, label: sampleLabel(t, s) })),
@@ -226,7 +227,9 @@ export function EdgeMappingPanel({
       {lastRun.isError && <ApiErrorMessage error={asErrorBody(lastRun.error)} />}
       {options.length === 0 && samples.isSuccess && lastRun.isSuccess && (
         <p className="text-sm text-fg-muted" data-testid="mapping-no-source">
-          {lastRun.data && !dataKept(lastRun.data.run) ? t("workflows.mapping.source_summary_only") : t("workflows.mapping.source_hint", { step: from?.id ?? edge.from_node })}
+          {last && !dataKept(last.run)
+            ? t("workflows.mapping.source_summary_only")
+            : t(lastRun.data.notFoundYet ? "workflows.mapping.source_run_not_found_yet" : "workflows.mapping.source_hint", { step: from?.id ?? edge.from_node })}
         </p>
       )}
       {source?.kind === "sample" && items === null && <p className="text-sm text-fg-muted">{t("workflows.mapping.sample_in_file")}</p>}

@@ -26,7 +26,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, LoaderCircle, MessageCircle } from "lucide-react";
 import type { components } from "../../api/schema";
 import type { Run, RunStatus } from "../../api/runs";
-import { readPage } from "../../api/paging";
+import { notFoundYet, readPage } from "../../api/paging";
 import { useApi } from "../../api/react";
 import { StatusBadge } from "../../ds/patterns/StatusBadge";
 import { useT } from "../../i18n";
@@ -63,11 +63,12 @@ export function asksAPerson(status: RunStatus, seen: number): boolean {
 export const OPEN_ACTION_REFRESH_MS = 10_000;
 
 /**
- * The run's open pending action, if it has one: `undefined` while unknown (loading, or the read was
- * refused), `null` when the service says there is none. Asked only while `enabled`; asked again
- * whenever the run's status or `seen` changes (the run page passes how many pending-action events it
- * has read, so an action raised or answered while the run stays `waiting` is picked up at once), and
- * every `OPEN_ACTION_REFRESH_MS` otherwise (the runs list has no events to watch).
+ * The run's open pending action, if it has one: `undefined` while unknown (loading, the read was
+ * refused, or the requests still went on past the empty pages read), `null` when the service says
+ * there is none. Asked only while `enabled`; asked again whenever the run's status or `seen` changes
+ * (the run page passes how many pending-action events it has read, so an action raised or answered
+ * while the run stays `waiting` is picked up at once), and every `OPEN_ACTION_REFRESH_MS` otherwise
+ * (the runs list has no events to watch).
  *
  * With `children`, a run with no open action of its own is asked about **its waiting steps' runs**
  * too (oaf-ui#142, A2): a workflow run waits (`wait_kind: "child"`) while an agent step runs, and an
@@ -83,7 +84,9 @@ export function useOpenAction(runId: string, status: RunStatus, enabled: boolean
     refetchInterval: enabled ? OPEN_ACTION_REFRESH_MS : false,
     // Each read steps over empty pages with more after them (`readPage`): an open action, or a waiting
     // step, behind one is still found, and a run waiting on a person is not taken for one waiting on a step.
-    queryFn: async (query) => {
+    // Past the bound a list that still goes on is not "none": the answer is unknown (`known: false`).
+    queryFn: async (query): Promise<{ id: string | null; known: boolean }> => {
+      let known = true;
       const openOf = async (id: string) => {
         const page = await readPage(
           async (cursor, signal) => {
@@ -94,10 +97,11 @@ export function useOpenAction(runId: string, status: RunStatus, enabled: boolean
           undefined,
           { query },
         );
+        if (notFoundYet(page)) known = false;
         return page.items[0]?.id ?? null;
       };
       const own = await openOf(runId);
-      if (own !== null || !children) return own;
+      if (own !== null || !children) return { id: own, known };
       const waiting = await readPage(
         async (cursor, signal) => {
           const { data, error } = await client.GET("/v1/runs", { params: { query: { parent_run_id: runId, status: "waiting", limit: WAITING_STEPS, cursor } }, signal });
@@ -107,14 +111,16 @@ export function useOpenAction(runId: string, status: RunStatus, enabled: boolean
         undefined,
         { query },
       );
+      if (notFoundYet(waiting)) known = false;
       for (const step of waiting.items) {
         const found = await openOf(step.id);
-        if (found !== null) return found;
+        if (found !== null) return { id: found, known: true };
       }
-      return null;
+      return { id: null, known };
     },
   });
-  return enabled && query.isSuccess ? query.data : undefined;
+  if (!enabled || !query.isSuccess) return undefined;
+  return query.data.known ? query.data.id : undefined;
 }
 
 /** How many of a run's waiting step runs are asked about: a run waits on a handful at most. */

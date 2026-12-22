@@ -65,9 +65,10 @@ export function SamplesPanel({
     }
   };
   const mine = (samples.data ?? []).filter((s) => s.node_id === nodeId);
-  const run = lastRun.data?.run ?? null;
+  const last = lastRun.data?.last ?? null;
+  const run = last?.run ?? null;
   const kept = run !== null && dataKept(run);
-  const output = run && kept ? nodeOutputItems(lastRun.data!.steps, nodeId) : null;
+  const output = last && kept ? nodeOutputItems(last.steps, nodeId) : null;
 
   const pin = useMutation({
     mutationFn: () =>
@@ -115,7 +116,7 @@ export function SamplesPanel({
       {lastRun.isSuccess && (
         <div className="grid gap-2" data-testid="pin-from-run">
           {run === null ? (
-            <p className="text-sm text-fg-muted">{t("workflows.samples.no_run")}</p>
+            <p className="text-sm text-fg-muted">{t(lastRun.data.notFoundYet ? "workflows.samples.run_not_found_yet" : "workflows.samples.no_run")}</p>
           ) : !kept ? (
             <p className="text-sm text-fg-muted">{t("workflows.samples.summary_only")}</p>
           ) : output === null ? (

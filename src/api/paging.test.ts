@@ -3,7 +3,7 @@
 
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { expect, test, vi } from "vitest";
-import { MAX_EMPTY_FOLLOWS, MAX_PAGES, findInPages, listIsEmpty, readPage, readsOf, walkPages } from "./paging";
+import { MAX_EMPTY_FOLLOWS, MAX_PAGES, findInPages, listIsEmpty, notFoundYet, readPage, readsOf, walkPages } from "./paging";
 
 test("walkPages follows next_cursor to the end, including an empty last page", async () => {
   const pages: Record<string, { items: number[]; next_cursor: string | null }> = {
@@ -79,6 +79,15 @@ test("readPage ends on an empty page with no cursor: the list is empty", async (
   expect(listIsEmpty(page)).toBe(true);
   expect(listIsEmpty({ items: [], next_cursor: "more" })).toBe(false);
   expect(listIsEmpty({ items: [1], next_cursor: null })).toBe(false);
+});
+
+test("notFoundYet: only an empty page that still has a cursor leaves what the list holds unknown", async () => {
+  const page = await readPage(async () => ({ items: [] as number[], next_cursor: "more" }), undefined, { maxFollows: 1 });
+  expect(notFoundYet(page)).toBe(true);
+  expect(listIsEmpty(page)).toBe(false);
+  expect(notFoundYet({ items: [], next_cursor: null })).toBe(false);
+  expect(notFoundYet({ items: [1], next_cursor: "more" })).toBe(false);
+  expect(notFoundYet({ items: [] })).toBe(false);
 });
 
 /** A query React Query knows, observed by a screen unless `observed` is false, and its context. */
