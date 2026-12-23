@@ -158,7 +158,8 @@ export default function WorkflowRunView({
 
   return (
     <div className="grid gap-4" data-testid="workflow-run" data-run-over={over || undefined}>
-      <section aria-labelledby="workflow-run-steps" className="grid gap-3 rounded-lg border border-border bg-surface p-4">
+      {/* No card around it: the drawing is as wide as the page's column (runs step 1). */}
+      <section aria-labelledby="workflow-run-steps" className="grid gap-3">
         <h2 id="workflow-run-steps" className="text-lg font-semibold text-fg">
           {t("runs.workflow.title")}
         </h2>

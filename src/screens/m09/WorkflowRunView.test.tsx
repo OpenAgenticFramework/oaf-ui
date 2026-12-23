@@ -209,6 +209,16 @@ test("each step on the run page's diagram says its state with its time, on the d
   expect(list.some((el) => /^Done · \d+(\.\d)? s$/.test(el.textContent ?? ""))).toBe(true);
 });
 
+test("the steps are not drawn in a card: the section has no border or inset of its own", { timeout: 30_000 }, async () => {
+  const fake = new FakeApi();
+  const { runId } = plantE1Run(fake, { advance: true });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  const heading = await screen.findByRole("heading", { level: 2, name: "Steps" }, WAIT);
+  const section = heading.closest("section")!;
+  expect(section).toHaveAttribute("aria-labelledby", heading.id);
+  expect(section.className).not.toMatch(/\b(border|rounded-|p-\d|bg-surface)\b/);
+});
+
 test("a failed test run of a draft is drawn from its snapshot, the failed step red, its input, output and error in its panel", { timeout: 30_000 }, async () => {
   const fake = new FakeApi();
   const { workflowId } = plantE1Run(fake, { advance: true });
