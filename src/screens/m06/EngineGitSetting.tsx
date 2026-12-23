@@ -5,7 +5,7 @@
  * **The agent's `git` engine setting** (oaf-ui#105): the connection its run's checkout comes
  * through, and the ref that checkout starts from.
  *
- * Why this screen exists: publish refuses a `files.*` or `git.*` tool on an agent with no `git`
+ * Why this screen exists: publish refuses a built-in `files.*` or `git.*` tool on an agent with no `git`
  * setting (`agent.setting_unsupported`), and **no screen wrote the field**, so an agent given any
  * acting tool could never be published — it stayed a draft with "The chosen engine does not support
  * one of these settings." on it. Every acting built-in tool is one of those prefixes

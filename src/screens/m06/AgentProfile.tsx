@@ -300,7 +300,8 @@ export default function AgentProfile({
   // What the agent page's diagram reads besides the agent (slice C3a): the tool catalogue for each tool's
   // effect, the published agents for the sub-agents' names, the triggers, and the knowledge (under the
   // key the Edit tab's section reads and refreshes; only for people who may edit and test, since the
-  // service refuses the draft's knowledge to the rest). Not in the builder.
+  // service refuses the draft's knowledge to the rest). Not in the builder, except the catalogue, which the
+  // save gate reads there too.
   const toolCatalogue = useTools((agent?.tools.length ?? 0) > 0 || (edits?.tools?.length ?? 0) > 0);
   const childAgents = usePublishedAgents(canvas && (agent?.child_agents.length ?? 0) > 0);
   const entry = useEntryPermissions();
