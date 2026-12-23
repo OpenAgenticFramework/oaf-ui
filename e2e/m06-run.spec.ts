@@ -143,3 +143,31 @@ test("the_chat_run_card_line_says_each_step_in_words_not_catalogue_keys", async 
   for (const said of heard) expect(said).not.toMatch(/\b(run_page|runs\.live|runs\.status|ds\.activity)\./);
   expect(new Set(heard).size).toBe(heard.length);
 });
+
+test("a_long_file_name_leaves_send_on_the_screen", async ({ page }) => {
+  await openAgent(page, "Digest bot");
+  const chat = page.getByTestId("chat-published");
+  await expect(chat.getByTestId("chat-memory")).toBeVisible();
+  const name = "a-very-long-supplier-statement-name-for-december-2026-final-version.pdf";
+  await chat.getByTestId("attach-input").setInputFiles({ name, mimeType: "application/pdf", buffer: Buffer.from("%PDF") });
+  await expect(chat.getByRole("button", { name: `Remove ${name}` })).toBeInViewport({ ratio: 1 });
+  await expect(chat.getByRole("button", { name: "Send" })).toBeInViewport({ ratio: 1 });
+});
+
+test("a_file_attached_to_a_message_goes_with_its_run", async ({ page }) => {
+  await openAgent(page, "Digest bot");
+  const chat = page.getByTestId("chat-published");
+  await expect(chat.getByTestId("chat-memory")).toBeVisible();
+  // The button opens the browser's own file picker.
+  const picker = page.waitForEvent("filechooser");
+  await chat.getByRole("button", { name: "Attach files" }).click();
+  await (await picker).setFiles({ name: "invoice.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF") });
+  await expect(chat.getByRole("button", { name: "Remove invoice.pdf" })).toBeVisible();
+  await settled(page);
+  expect(await axe(page)).toEqual([]);
+  await chat.getByLabel("Your message").fill("Read the invoice");
+  await chat.getByRole("button", { name: "Send" }).click();
+  await expect(chat.getByTestId("chat-turn")).toContainText("Files: invoice.pdf");
+  const [sent] = await starts(page);
+  expect(sent).toMatchObject({ input: { message: "Read the invoice", files: [{ name: "invoice.pdf", content_type: "application/pdf", size: 4 }] } });
+});

@@ -1,0 +1,26 @@
+{
+  "en": {
+    "attach_files": {
+      "add": "Attach files",
+      "list": "Attached files",
+      "remove": "Remove {name}",
+      "uploading": "Uploading the files…",
+      "too_many": "A run takes at most {max} files. The rest were left out.",
+      "failed": "{name} was not uploaded, so the run did not start.",
+      "field": "Files",
+      "sent": "Files: {names}"
+    }
+  },
+  "es": {
+    "attach_files": {
+      "add": "Adjuntar archivos",
+      "list": "Archivos adjuntos",
+      "remove": "Quitar {name}",
+      "uploading": "Subiendo los archivos…",
+      "too_many": "Una ejecución admite como máximo {max} archivos. El resto no se adjuntó.",
+      "failed": "{name} no se subió, así que la ejecución no comenzó.",
+      "field": "Archivos",
+      "sent": "Archivos: {names}"
+    }
+  }
+}

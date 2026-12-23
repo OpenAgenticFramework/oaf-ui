@@ -25,6 +25,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, CircleAlert, CircleCheck, CircleDashed, FilePen, Hand, ListChecks, LoaderCircle, Minus, Pause, Pencil, Play, RotateCcw, XCircle } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { FILES_INPUT_FIELD, admitsFiles, fileNames, withFiles, withoutFiles } from "../../api/attachments";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { newId } from "../../api/ids";
 import { useApi, useMyActions } from "../../api/react";
@@ -38,6 +39,8 @@ import type { WorkflowGraph, WorkflowNode } from "../../ds/canvas/graph";
 import { indexKinds, kindOf, type NodeKind } from "../../ds/canvas/nodeKinds";
 import type { RunNodeState } from "../../ds/patterns/StatusBadge";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { AttachFiles } from "../../ds/patterns/AttachFiles";
+import { useAttachments } from "../../ds/patterns/useAttachments";
 import { Banner } from "../../ds/patterns/Banner";
 import { SchemaForm } from "../../ds/patterns/SchemaForm";
 import { fieldsOf, initialValues, readValues, type FieldProblem, type FieldValues, type JsonSchema } from "../../ds/patterns/schemaFormModel";
@@ -168,7 +171,10 @@ function RunSteps({ events }: { events: readonly RunEvent[] }) {
 function inputLine(t: ReturnType<typeof useT>, input: Record<string, unknown> | undefined): string {
   if (!input || Object.keys(input).length === 0) return t("workflowCanvas.run.no_input");
   return Object.entries(input)
-    .map(([k, v]) => `${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`)
+    .map(([k, v]) => {
+      const names = k === FILES_INPUT_FIELD ? fileNames(v) : null;
+      return names !== null ? t("attach_files.sent", { names }) : `${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`;
+    })
     .join(" · ")
     .slice(0, 160);
 }
@@ -252,6 +258,9 @@ export function RunTab(props: RunTabProps) {
   const [tried, setTried] = useState(false);
   // The draft's entry gave no sample by itself and needs an input (`workflow.test_input_required`).
   const [askJson, setAskJson] = useState(false);
+  // Only a start by this person hands files to the run: a trigger fired from here starts it as itself.
+  const attachments = useAttachments({ kind: "workflow", id: workflow.id });
+  const takesFiles = mode === "form" && admitsFiles(schema);
   const formKey = `${target}:${node?.id ?? ""}`;
   const [shownFor, setShownFor] = useState<string | null>(null);
   if (shownFor !== formKey) {
@@ -345,10 +354,25 @@ export function RunTab(props: RunTabProps) {
     }
     return { input: undefined, given: false };
   };
-  const submit = () => {
-    if (!target) return;
+  const submit = async () => {
+    if (!target || busy) return;
     const read = readForm();
-    if (read) void startNow({ target, node, ...read });
+    if (!read) return;
+    if (!takesFiles || attachments.files.length === 0) return void startNow({ target, node, ...read });
+    setBusy(true);
+    setError(null);
+    try {
+      const files = await attachments.upload();
+      if (files === null) return;
+      // A draft started with a file is started with what was given, not with its trigger's sample.
+      const started = await startNow({ target, node, input: withFiles(read.input, files), given: true });
+      // They went with that run and not the next one; its card's Run again still sends them.
+      if (started) attachments.clear(files);
+    } catch (thrown) {
+      setError(asErrorBody(thrown));
+    } finally {
+      setBusy(false);
+    }
   };
   const last = runs.at(-1);
   const again = (s: Started) => {
@@ -436,13 +460,13 @@ export function RunTab(props: RunTabProps) {
             data-testid="run-form"
             onSubmit={(e) => {
               e.preventDefault();
-              submit();
+              void submit();
             }}
           >
             {folded && last ? (
               <p className="text-sm text-fg-muted wrap-anywhere">
                 <span className="font-medium text-fg">{t("workflowCanvas.run.next_run")}</span> {node ? `${kindName(node)} · ` : ""}
-                {inputLine(t, inputOf(last))}
+                {inputLine(t, withoutFiles(inputOf(last)))}
               </p>
             ) : (
               <>
@@ -486,6 +510,8 @@ export function RunTab(props: RunTabProps) {
                 ) : null}
               </>
             )}
+            {/* Shown folded too: a file that Run would send is never out of sight. */}
+            {takesFiles && <AttachFiles attachments={attachments} disabled={busy} />}
             {failedReason !== undefined ? (
               <p role="alert" className="flex items-start gap-inline-xs text-sm text-fg" data-testid="test-run-sample-failed">
                 <CircleAlert aria-hidden className="fb-pop mt-0.5 size-4 shrink-0 text-danger" />
