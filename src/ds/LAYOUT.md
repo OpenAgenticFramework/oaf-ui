@@ -25,7 +25,7 @@ decision 25's shared left edge). The cap follows what the page is:
 | `width` | Cap | For |
 |---|---|---|
 | `form` | 640 (`--oaf-layout-form`) | One-screen forms and step flows: account, password, a policy, sign-up, import/export |
-| `content` | 760 (`--oaf-layout-content`, the default) | Reading and detail pages, the conversation, settings sections that are forms, Home, Needs you (its inbox and one request, as its mockup draws them) |
+| `content` | 760 (`--oaf-layout-content`, the default) | Reading and detail pages, the conversation, settings sections that are forms, Home |
 | `list` | 1040; **1280 from 1920 px** (`--oaf-layout-list`, `--oaf-layout-list-wide`) | Collection pages whose table or list of rows is the main component: connections, people, settings' frame |
 | `wide` | 2240 (`--oaf-layout-wide`), at every screen width | The runs pages, one width for the family: the runs list, every run (agent, assistant and workflow, and the run's loading state), the pending requests and one request |
 | `grid` | none (the work area) | Collection pages drawn as a `CardGrid` (agents, workflows, templates): more columns on a wider screen, never empty space |
@@ -63,7 +63,7 @@ the difference of the two caps and move when one goes from one section to the ne
 frame draws only its content, not a `Page` of its own.
 
 ```tsx
-<Page width="list">
+<Page width="wide">
   <PageHeader title={t("runs.title")} />
   <RunsTable />
 </Page>
