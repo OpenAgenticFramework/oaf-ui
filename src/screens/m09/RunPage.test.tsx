@@ -705,7 +705,7 @@ test("the_run_page_follows_a_run_over_the_event_stream_with_the_same_timeline", 
 
 // oaf-ui#116: what ran and what came out first, the rest folded.
 
-test("the header says what ran: the input as the heading, the status beside it, one meta line", async () => {
+test("the header says what ran: its name as the heading, the input under it, the status beside it, one meta line", async () => {
   const fake = new FakeApi();
   const agent = fake.publishAgent({ name: "Support bot" });
   const runId = fake.plantRun({ agentId: agent.id });
@@ -713,9 +713,16 @@ test("the header says what ran: the input as the heading, the status beside it, 
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"));
 
+  // The name the runs list shows for the row (decision of 2026-12-23, runs step 1), the input's words under it.
   const heading = screen.getByRole("heading", { level: 1 });
-  expect(heading).toHaveTextContent("Run: “A question”");
-  expect(document.title).toBe("Run: “A question” - OpenAgenticFramework");
+  await waitFor(() => expect(heading).toHaveTextContent("Run: Support bot"));
+  expect(document.title).toBe("Run: Support bot - OpenAgenticFramework");
+  const excerpt = screen.getByTestId("run-excerpt");
+  expect(excerpt).toHaveTextContent("“A question”");
+  expect(heading).not.toHaveTextContent("A question");
+  // Under the heading, before the meta line.
+  expect(heading.compareDocumentPosition(excerpt) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(excerpt.compareDocumentPosition(screen.getByTestId("run-meta")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   // Never the id as the headline: it is in Details, the reference to quote.
   expect(heading).not.toHaveTextContent(runId);
   const meta = screen.getByTestId("run-meta");
@@ -724,6 +731,19 @@ test("the header says what ran: the input as the heading, the status beside it, 
   await waitFor(() => expect(within(meta).getByTestId("run-starter")).toHaveTextContent("Ana Pérez"));
   expect(meta.querySelector("time")).not.toBeNull();
   expect(within(meta).getByTestId("run-took")).toBeInTheDocument();
+});
+
+test("a workflow run is headed by the workflow's name, in Spanish too", async () => {
+  const fake = new FakeApi();
+  const { runId } = plantE1Run(fake, { advance: true });
+  await i18n.changeLanguage("es");
+  try {
+    await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Ejecución: Support intake"));
+    expect(document.title).toBe("Ejecución: Support intake - OpenAgenticFramework");
+  } finally {
+    await i18n.changeLanguage("en");
+  }
 });
 
 test("every state of the run page has the runs pages' one width: its code loading, the run being read, an agent run, a workflow run", async () => {
@@ -854,8 +874,9 @@ test("a run whose input was not kept offers no Try again: there is no same input
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Failed"));
   expect(screen.queryByTestId("run-try-again")).toBeNull();
-  // With no input to quote, the heading is the runs list's title: what ran and how it started.
-  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/· Manual$/);
+  // With no input to quote, the heading is still what ran, and nothing stands under it.
+  await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Run: Agent run$/));
+  expect(screen.queryByTestId("run-excerpt")).toBeNull();
 });
 
 test("while it runs, the only action is Cancel, and the step it is on is current", async () => {

@@ -5,7 +5,6 @@
       "back_to": "Back to",
       "heading_prefix": "Run: ",
       "quoted": "“{text}”",
-      "untitled": "{name} · {source}",
       "meta": {
         "label": "About this run",
         "version": "Published v{version}",
@@ -78,7 +77,6 @@
       "back_to": "Volver a",
       "heading_prefix": "Ejecución: ",
       "quoted": "«{text}»",
-      "untitled": "{name} · {source}",
       "meta": {
         "label": "Sobre esta ejecución",
         "version": "Publicado v{version}",

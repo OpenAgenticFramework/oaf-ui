@@ -6,9 +6,9 @@
  * and what came out first, the rest folded. Loaded lazily by `RunPage`, so the first load carries none of
  * it (the bundle budget, `check:bundle-size`), and its words come with it (`i18n/lazy/runPage.json`).
  *
- * 1. **Header.** The h1 is what ran: the input's text when the run was given one ("“give me today’s
- *    news”"), else the runs list's title ("Triage bot · Chat", `runTitle.tsx`). The status sits beside it.
- *    One meta line: the agent or workflow (the one link to it) · its version · who started it · when ·
+ * 1. **Header.** The h1 is what ran, by the name the runs list gives its row ("Triage bot", `useRunName`); the
+ *    input's text, when the run was given one, stands under it in quotes ("“give me today’s news”"). The status
+ *    sits beside the h1. One meta line: the agent or workflow (the one link to it) · its version · who started it · when ·
  *    how long it took (the ds `MetaLine`: a wrapped line never starts with a "·"). Never "Run run_…": the id is in Details.
  * 2. **Actions in the header**: Continue in conversation (the primary once it is done), Try again with
  *    the same input (the primary once it failed, timed out or was cancelled), Cancel while it is active.
@@ -72,9 +72,9 @@ import { DataNotKept, RunDetails, useStarterLabel } from "./RunDetails";
 import { CauseWords, ShowInTimeline } from "./CauseWords";
 import { failureCause } from "./failureCause";
 import { LiveReadState, RunTimedOut } from "./LiveRun";
-import { mayOpen, readableName, readablePicture, useReadable } from "./readable";
+import { mayOpen, readablePicture, useReadable } from "./readable";
 import { failureOf, ownWordsOf } from "./runStatus";
-import { relativeTime, runSourceOf } from "./runTitle";
+import { relativeTime, useRunName } from "./runTitle";
 import { useStepReveal } from "./stepReveal";
 import { answeredBeforeOver, shortDuration } from "./runSteps";
 import { UsageTotals } from "./UsageTotals";
@@ -155,29 +155,6 @@ function useTryAgain(run: Run | undefined) {
     }
   };
   return { busy, error, start };
-}
-
-/**
- * What ran, by name: the agent's or workflow's from the lists of what the person may read (`readable.ts`,
- * oaf-ui#142; never a read by id that could be refused), or the neutral words for its kind.
- */
-function useRanName(run: Run | undefined): string | undefined {
-  const t = useT();
-  const listed = readableName(useReadable(), run?.definition ?? { kind: "", id: "" });
-  const kind = run?.definition.kind;
-  if (!run || !kind) return undefined;
-  if (kind === "agent") return listed ?? t("runs.list.untitled.agent");
-  if (kind === "workflow") return listed ?? t("runs.list.untitled.workflow");
-  return t(`runs.details.kind.${kind}`);
-}
-
-/** The h1's words: the input's text in quotes, else "<what ran> · <how it started>". */
-function useHeading(run: Run | undefined, name: string | undefined): string | undefined {
-  const t = useT();
-  if (!run) return undefined;
-  const excerpt = inputExcerpt(run);
-  if (excerpt !== null) return t("run_page.quoted", { text: excerpt });
-  return t("run_page.untitled", { name, source: t(`runs.list.source.${runSourceOf({ ...run, trigger_id: run.trigger?.id ?? null })}`) });
 }
 
 /**
@@ -486,10 +463,12 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
   const waitOn = useWaitOn(run, events);
   const [explain, explainButton] = useExplain(runId);
   const tryAgain = useTryAgain(run);
-  const name = useRanName(run);
-  const heading = useHeading(run, name);
+  // The h1 is what ran, as the runs list names the row; the input's words stand under it.
+  const name = useRunName(run?.definition);
+  const heading = run ? name : undefined;
+  const excerpt = run ? inputExcerpt(run) : null;
   const definitionPage = useDefinitionLinks(run).back;
-  // The document title is the h1 as a screen reader hears it, "Run: “give me today’s news”".
+  // The document title is the h1 as a screen reader hears it, "Run: Triage bot".
   // A run that is not there or that this person may not open: one page for both (`DefinitionUnavailable`), which
   // sets its own title; a run already on the page keeps showing, with the refusal as a line.
   const unavailable = run === undefined && error !== null && isUnavailable("run", error);
@@ -570,6 +549,12 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
                 </span>
               )}
             </div>
+            {/* What it was asked, under the name: the input's words, quoted, on as many lines as they need. */}
+            {excerpt !== null && (
+              <p className="max-w-prose text-ui wrap-anywhere text-fg" data-testid="run-excerpt">
+                {t("run_page.quoted", { text: excerpt })}
+              </p>
+            )}
             {run ? <RunMeta run={run} name={name} /> : !error && <RunLoading />}
           </div>
           {run && (
