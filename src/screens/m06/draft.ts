@@ -376,6 +376,13 @@ export interface GitContext {
   engineSupportsGit: boolean | null;
   /** Whether the stored `engine_settings.git` is present but not a usable pair. */
   storedMalformed: boolean;
+  /** The ids of the catalogue's built-in tools; `null` while that read is in flight. */
+  builtinTools: ReadonlySet<string> | null;
+}
+
+/** The built-in tools of the catalogue, for `GitContext`. */
+export function builtinToolIds(tools: readonly { tool_id: string; source: string }[] | undefined): ReadonlySet<string> | null {
+  return tools ? new Set(tools.filter((tool) => tool.source === "builtin").map((tool) => tool.tool_id)) : null;
 }
 
 /** Every reason oaf-api would refuse this agent's `git` setting, named. */
@@ -387,7 +394,10 @@ export type GitProblem =
   | "stored_malformed"
   | "engine_cannot_hold_git";
 
-/** Tools that only work on a checkout, so only on an agent with `git` (`CHECKOUT_TOOL_PREFIXES`). */
+/**
+ * Built-in tools that only work on a checkout, so only on an agent with `git` (`CHECKOUT_TOOL_PREFIXES`).
+ * Only a built-in: a package's `files.read_text` reads the run's files and needs no checkout (oaf-ui#269).
+ */
 const CHECKOUT_TOOLS = ["files.", "git."];
 
 /**
@@ -405,8 +415,8 @@ const CHECKOUT_TOOLS = ["files.", "git."];
 export function gitSettingProblem(values: DraftValues, ctx: GitContext): GitProblem | null {
   const connection = values.gitConnectionId.trim();
   const ref = values.gitBaseRef.trim();
-  const wantsCheckout = values.tools.some((tool) =>
-    CHECKOUT_TOOLS.some((prefix) => tool.tool_id.startsWith(prefix)),
+  const wantsCheckout = values.tools.some(
+    (tool) => ctx.builtinTools?.has(tool.tool_id) && CHECKOUT_TOOLS.some((prefix) => tool.tool_id.startsWith(prefix)),
   );
   if (connection === "" && ref === "") {
     if (ctx.storedMalformed) return "stored_malformed";

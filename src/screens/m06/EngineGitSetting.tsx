@@ -31,8 +31,9 @@ import { Input } from "../../ds/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { useT } from "../../i18n";
 import type { Agent } from "./agents";
+import { useTools } from "./catalogue";
 import { useEngines, useGitConnections } from "./engineGit";
-import { gitSettingProblem, gitStoredMalformed, type DraftValues, type GitContext } from "./draft";
+import { builtinToolIds, gitSettingProblem, gitStoredMalformed, type DraftValues, type GitContext } from "./draft";
 
 /** The value the Select carries for "no checkout", since an empty string is not a valid item. */
 const NONE = "__none__";
@@ -60,6 +61,7 @@ export function EngineGitSetting({
   const id = useId();
   const engines = useEngines();
   const connections = useGitConnections();
+  const tools = useTools(values.tools.length > 0);
 
   const engine = (engines.data?.items ?? []).find(
     (candidate) => candidate.engine_id === engineId && candidate.version === engineVersion,
@@ -81,6 +83,7 @@ export function EngineGitSetting({
     eligible: connections.isSuccess ? offered.map((c) => c.id) : null,
     engineSupportsGit: true, // this component only renders when the engine declares `git`
     storedMalformed: hasGitKey && gitStoredMalformed(agent),
+    builtinTools: builtinToolIds(tools.data),
   };
   const problem = gitSettingProblem(values, ctx);
   const MESSAGE: Record<string, string> = {
