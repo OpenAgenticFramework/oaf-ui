@@ -362,6 +362,10 @@
     "thread_key": {
      "type": "string",
      "maxLength": 4096
+    },
+    "keep_source": {
+     "type": "boolean",
+     "default": false
     }
    }
   },
@@ -393,6 +397,10 @@
    "properties": {
     "quick_agent": {
      "type": "object"
+    },
+    "keep_source": {
+     "type": "boolean",
+     "default": false
     }
    }
   },
