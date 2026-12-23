@@ -9,7 +9,7 @@
  * panel keeps one (Publish).
  */
 import { Send } from "lucide-react";
-import { useId, type FormEvent, type KeyboardEvent, type Ref } from "react";
+import { useId, type FormEvent, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { Button } from "../../ds/components/button";
 import { Textarea } from "../../ds/components/input";
 import { useT } from "../../i18n";
@@ -32,6 +32,7 @@ export function Composer({
   draft = false,
   placeholder,
   inputRef,
+  attach,
 }: {
   /** The form's name for assistive technology ("Message Triage bot"). */
   label: string;
@@ -50,6 +51,8 @@ export function Composer({
   placeholder?: string;
   /** The message box, for a page that puts a message in it and focuses it (Edit › Tests, slice C3c). */
   inputRef?: Ref<HTMLTextAreaElement>;
+  /** The files that go with the message (`AttachFiles`), under the box. */
+  attach?: ReactNode;
 }) {
   const t = useT();
   const id = useId();
@@ -93,6 +96,7 @@ export function Composer({
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={keys}
         />
+        {attach}
         <div className="oaf-composer__bar">
           {context && (
             <span

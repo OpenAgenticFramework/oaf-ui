@@ -46,6 +46,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, FilePen, MessageSquarePlus, PencilLine, Save } from "lucide-react";
 import { memo, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
+import { fileNames, withFiles, type FileRef } from "../../api/attachments";
 import { newId } from "../../api/ids";
 import { RUN_POLL_MS } from "../../api/poll";
 import { useApi } from "../../api/react";
@@ -53,6 +54,8 @@ import { topLevelRun, type Run, type RunEvent, type RunStatus } from "../../api/
 import { Button } from "../../ds/components/button";
 import { Segmented } from "../../ds/components/segmented";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { AttachFiles } from "../../ds/patterns/AttachFiles";
+import { useAttachments } from "../../ds/patterns/useAttachments";
 import { Loading } from "../../ds/patterns/Loading";
 import { useT } from "../../i18n";
 import { addCatalogue } from "../../i18n/lazy";
@@ -308,6 +311,8 @@ interface DraftTurn {
   runId: string | null;
   error: ApiErrorBody | null;
   over: boolean;
+  /** The files sent with it, once uploaded: Try again sends the same ones. */
+  files: readonly FileRef[];
   /** The run's status as last read (Save as test waits for "succeeded"). */
   status?: RunStatus;
 }
@@ -353,6 +358,7 @@ export function RunChat({
   const [threadKey, setThreadKey] = useState(() => `${DRAFT_THREAD_PREFIX}${newId()}`);
   const [turns, setTurns] = useState<DraftTurn[]>([]);
   const [question, setQuestion] = useState("");
+  const attachments = useAttachments({ kind: "agent", id: agent.id });
   const [sending, setSending] = useState(false);
   const busy = sending || turns.some((turn) => turn.runId !== null && !turn.over);
   const update = (key: string, change: Partial<DraftTurn>) => setTurns((all) => all.map((turn) => (turn.key === key ? { ...turn, ...change } : turn)));
@@ -371,7 +377,8 @@ export function RunChat({
     [trace],
   );
 
-  const send = async (text: string = question) => {
+  /** Sends `text`, with the files attached now unless the turn brings its own (`given`: Try again, a saved test). */
+  const send = async (text: string = question, given?: readonly FileRef[]) => {
     if (busy || text.trim() === "") return;
     // Sending is a choice to see the reply: the view goes to the end and follows it (N4).
     follow();
@@ -379,16 +386,20 @@ export function RunChat({
     latest.current = key;
     trace?.set(null);
     setSending(true);
-    setTurns((all) => [...all, { key, question: text, runId: null, error: null, over: false }]);
+    setTurns((all) => [...all, { key, question: text, runId: null, error: null, over: false, files: given ?? [] }]);
     onSent?.();
     try {
+      const files = given ?? (await attachments.upload());
+      if (files === null) return;
+      update(key, { files });
+      const input = withFiles({ [RUN_INPUT_FIELD]: text }, files)!;
       let runId: string;
       if (draft) {
         // What the person sees is what runs: the change still waiting for its pause is written first.
         await flush?.();
         const { data, error } = await client.POST("/v1/agents/{agent_id}/test-runs", {
           params: { path: { agent_id: agent.id } },
-          body: { input: { [RUN_INPUT_FIELD]: text }, ...(remembers ? { thread_key: threadKey } : {}) },
+          body: { input, ...(remembers ? { thread_key: threadKey } : {}) },
         });
         if (!data) throw error;
         runId = data.run_id;
@@ -396,7 +407,7 @@ export function RunChat({
         // One key per message, so a double press is one run (as Chat and Run do).
         const { data, error } = await client.POST("/v1/runs", {
           headers: { "Idempotency-Key": key },
-          body: topLevelRun({ definition: { kind: "agent", id: agent.id, version }, input: { [RUN_INPUT_FIELD]: text }, test: false }),
+          body: topLevelRun({ definition: { kind: "agent", id: agent.id, version }, input, test: false }),
         });
         if (!data) throw error;
         runId = data.id;
@@ -404,6 +415,7 @@ export function RunChat({
       update(key, { runId });
       // Words typed while it started are the next message, not something to throw away.
       setQuestion((now) => (now === text ? "" : now));
+      if (!given) attachments.clear(files);
       void queryClient.invalidateQueries({ queryKey: ["runs"] });
     } catch (thrown) {
       update(key, { error: asErrorBody(thrown), over: true });
@@ -432,7 +444,7 @@ export function RunChat({
     }
     if (!request.send) return;
     // After this render's commit; StrictMode's second run of the effect cancels the first one's send.
-    const timer = setTimeout(() => void sendNow.current(request.message));
+    const timer = setTimeout(() => void sendNow.current(request.message, []));
     return () => clearTimeout(timer);
   }, [request]);
 
@@ -466,6 +478,7 @@ export function RunChat({
                 <div className="grid justify-items-end gap-stack-xs">
                   <span className="text-xs font-medium text-fg-muted">{t("agents.chat.you")}</span>
                   <p className="max-w-[85%] rounded-lg bg-surface-muted px-3 py-2 text-sm whitespace-pre-wrap text-fg">{turn.question}</p>
+                  <SentFiles files={turn.files} />
                 </div>
                 {turn.runId ? (
                   <LiveRunCard
@@ -474,7 +487,7 @@ export function RunChat({
                     onSettled={() => settled(turn.key)}
                     onProgress={(run, events) => progress(turn.key, run, events)}
                     // A run a limit stopped offers to send the same message again (approved 7c, F-055).
-                    onTryAgain={() => send(turn.question)}
+                    onTryAgain={() => send(turn.question, turn.files)}
                     // The steps under the running turn, to the draft and to a published version alike (F-006).
                     steps={(run, events) => <DraftRunSteps run={run} events={events} pollMs={pollMs} />}
                     answerLeading={<AgentRobotAvatar agentId={agent.id} pictureFileId={agent.avatar_file_id} size={20} />}
@@ -496,6 +509,7 @@ export function RunChat({
         onChange={setQuestion}
         onSend={() => void send()}
         inputRef={composer}
+        attach={<AttachFiles attachments={attachments} disabled={busy} />}
         busy={busy}
         sending={sending}
         context={context}
@@ -504,6 +518,13 @@ export function RunChat({
       />
     </section>
   );
+}
+
+/** The files that went with a message, by name, under it. */
+function SentFiles({ files }: { files: readonly FileRef[] }) {
+  const t = useT();
+  const names = fileNames(files);
+  return names === null ? null : <p className="max-w-[85%] text-xs text-fg-muted wrap-anywhere">{t("attach_files.sent", { names })}</p>;
 }
 
 /** "Save as test" under a finished draft run: its input, and its output's fields as the expected values. */

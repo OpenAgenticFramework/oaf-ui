@@ -33,6 +33,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Play } from "lucide-react";
 import { useId, useRef, useState } from "react";
+import { FILES_INPUT_FIELD, admitsFiles, fileNames, withFiles } from "../../api/attachments";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { newId } from "../../api/ids";
 import { useApi } from "../../api/react";
@@ -42,6 +43,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } f
 import { Field, Form } from "../../ds/components/form";
 import { Textarea } from "../../ds/components/input";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { AttachFiles } from "../../ds/patterns/AttachFiles";
+import { useAttachments } from "../../ds/patterns/useAttachments";
 import { ErrorSummary } from "../../ds/patterns/ErrorSummary";
 import { SchemaForm, schemaFieldId } from "../../ds/patterns/SchemaForm";
 import { OTHER_INPUT, WHOLE_INPUT, fieldsOf, initialValues, readValues, type FieldProblem, type FieldValues, type JsonSchema, type SchemaField } from "../../ds/patterns/schemaFormModel";
@@ -61,9 +64,15 @@ export interface StartedRun {
   summary: string;
 }
 
-/** The input as the person gave it: each field by its label, or the message itself. */
-export function inputSummary(input: Record<string, unknown> | undefined, fields: readonly SchemaField[]): string {
-  if (input === undefined) return "";
+/** The input as the person gave it: each field by its label, or the message itself; attached files by name. */
+export function inputSummary(given: Record<string, unknown> | undefined, fields: readonly SchemaField[], filesLabel: string): string {
+  if (given === undefined) return "";
+  const names = fileNames(given[FILES_INPUT_FIELD]);
+  if (names !== null) {
+    const rest = Object.fromEntries(Object.entries(given).filter(([name]) => name !== FILES_INPUT_FIELD));
+    return [inputSummary(rest, fields, filesLabel), `${filesLabel}: ${names}`].filter((line) => line !== "").join("\n");
+  }
+  const input = given;
   const entries = Object.entries(input);
   if (fields.length === 0 && entries.length === 1 && entries[0][0] === RUN_INPUT_FIELD && typeof entries[0][1] === "string") return entries[0][1];
   return entries
@@ -93,6 +102,8 @@ export function RunAgent({
   const client = useApi();
   const queryClient = useQueryClient();
   const fields = fieldsOf(inputSchema);
+  const attachments = useAttachments({ kind: "agent", id: agent.id });
+  const takesFiles = admitsFiles(inputSchema);
   const [open, setOpen] = useState(false);
   const [values, setValues] = useState<FieldValues>({});
   const [message, setMessage] = useState("");
@@ -106,12 +117,15 @@ export function RunAgent({
   // One key per distinct input: a retry of the same request reuses it, a changed input gets a new one.
   const attempt = useRef<{ body: string; key: string } | null>(null);
 
-  const start = async (input: Record<string, unknown> | undefined): Promise<boolean> => {
-    const body = JSON.stringify(input ?? null);
-    if (attempt.current?.body !== body) attempt.current = { body, key: newId() };
+  const start = async (given: Record<string, unknown> | undefined): Promise<boolean> => {
     setBusy(true);
     setError(null);
     try {
+      const files = takesFiles ? await attachments.upload() : [];
+      if (files === null) return false;
+      const input = withFiles(given, files);
+      const body = JSON.stringify(input ?? null);
+      if (attempt.current?.body !== body) attempt.current = { body, key: newId() };
       const { data: run, error: refused } = await client.POST("/v1/runs", {
         headers: { "Idempotency-Key": attempt.current.key },
         body: topLevelRun({
@@ -128,7 +142,7 @@ export function RunAgent({
       attempt.current = null;
       // The form's work is done: the dialog closes and the run is shown where it is read (decision 20).
       setOpen(false);
-      if (onStarted) onStarted({ runId: run.id, summary: inputSummary(input, fields) });
+      if (onStarted) onStarted({ runId: run.id, summary: inputSummary(input, fields, t("attach_files.field")) });
       else setStarted(run.id);
       // The runs list and the agent's Runs tab show it from now on.
       void queryClient.invalidateQueries({ queryKey: ["runs"] });
@@ -205,6 +219,7 @@ export function RunAgent({
           setProblems({});
           setSummaryOpen(false);
           setError(null);
+          attachments.clear();
           setOpen(true);
         }}
       >
@@ -235,7 +250,7 @@ export function RunAgent({
               }}
             >
               {fields.length === 0 ? (
-                <Field label={t("agents.profile.run_message")} description={message.trim() === "" ? t("agents.profile.run_no_input") : undefined}>
+                <Field label={t("agents.profile.run_message")} description={message.trim() === "" && attachments.files.length === 0 ? t("agents.profile.run_no_input") : undefined}>
                   {(p) => <Textarea {...p} rows={3} value={message} disabled={busy} onChange={(e) => setMessage(e.target.value)} />}
                 </Field>
               ) : (
@@ -253,9 +268,10 @@ export function RunAgent({
                   />
                 </>
               )}
+              {takesFiles && <AttachFiles attachments={attachments} disabled={busy} />}
             </Form>
             {error && <ApiErrorMessage error={error} />}
-            {busy && <RunStarting />}
+            {busy && !attachments.uploading && <RunStarting />}
             <DialogFooter>
               {/* Held only while the run starts; the busy button beside it says why. */}
               <Button variant="secondary" onClick={() => setOpen(false)} disabled={busy}>

@@ -61,6 +61,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-quer
 import { ExternalLink, MessageSquarePlus, RotateCcw, TimerOff } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { fileNames, withFiles, type FileRef } from "../../api/attachments";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { newId } from "../../api/ids";
 import { walkPages } from "../../api/paging";
@@ -71,6 +72,8 @@ import type { Run, Thread, ThreadMessage, ThreadPage } from "../../api/runs";
 import { Button } from "../../ds/components/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../ds/components/select";
 import { ApiErrorMessage } from "../../ds/patterns/ApiErrorMessage";
+import { AttachFiles } from "../../ds/patterns/AttachFiles";
+import { useAttachments } from "../../ds/patterns/useAttachments";
 import { Banner } from "../../ds/patterns/Banner";
 import { Loading, Skeleton } from "../../ds/patterns/Loading";
 import { LockLine } from "../../ds/patterns/LockLine";
@@ -330,9 +333,10 @@ function StepsLine({ steps }: { steps: ChatStep[] }) {
   );
 }
 
-function Turn({ role, text, agent }: { role: ThreadMessage["role"]; text: string; agent?: Pick<Agent, "id" | "avatar_file_id"> }) {
+function Turn({ role, text, files, agent }: { role: ThreadMessage["role"]; text: string; files?: readonly FileRef[]; agent?: Pick<Agent, "id" | "avatar_file_id"> }) {
   const t = useT();
   const structured = role === "assistant" ? structuredReply(text) : undefined;
+  const names = fileNames(files);
   return (
     <li data-role={role} className={role === "user" ? "grid justify-items-end gap-stack-xs" : "grid gap-stack-xs"}>
       {role !== "user" && agent ? (
@@ -354,6 +358,7 @@ function Turn({ role, text, agent }: { role: ThreadMessage["role"]; text: string
         // No bubble for the answer (COMPONENTS.md "User message / Answer"): markdown at reading width.
         <Markdown source={text} testId="chat-answer-markdown" />
       )}
+      {names !== null && <p className="max-w-[85%] text-xs text-fg-muted wrap-anywhere">{t("attach_files.sent", { names })}</p>}
     </li>
   );
 }
@@ -467,16 +472,17 @@ export function Chat({
   });
 
   const [question, setQuestion] = useState("");
+  const attachments = useAttachments({ kind: "agent", id: agent.id });
   const [sending, setSending] = useState(false);
   /** What is being sent while `startRun` is out: shown as the person's bubble at once. */
   const [outgoing, setOutgoing] = useState<string | null>(null);
   /** The turn being worked on; `attempt` restarts its poll, `checking` says a poll was lost. */
-  const [inFlight, setInFlight] = useState<{ runId: string; question: string; threadKey: string; attempt: number; checking: boolean } | null>(null);
+  const [inFlight, setInFlight] = useState<{ runId: string; question: string; files: readonly FileRef[]; threadKey: string; attempt: number; checking: boolean } | null>(null);
   const [error, setError] = useState<ApiErrorBody | null>(null);
   // The chat's one status line: what the turn in flight says, kept once its card has gone.
   const [line, setLine] = useState<LineNews | null>(null);
   /** How the last turn ended when it did not succeed: its status, and why when the run says. */
-  const [turnEnd, setTurnEnd] = useState<{ status: RunStatus; error: ApiErrorBody | null; question: string | null } | null>(null);
+  const [turnEnd, setTurnEnd] = useState<{ status: RunStatus; error: ApiErrorBody | null; question: string | null; files: readonly FileRef[] } | null>(null);
   /** A turn whose ending could not be confirmed after every restart of its poll. */
   const [unconfirmed, setUnconfirmed] = useState<string | null>(null);
   /** A succeeded turn whose answer had not reached the history when the wait ran out. */
@@ -493,11 +499,11 @@ export function Chat({
   }, []);
   /**
    * The `Idempotency-Key` of the question pending in each conversation, by thread key: minted once
-   * and kept while the question stands, so a repeated press is the same run rather than a second one
+   * and kept while the question and its files stand, so a repeated press is the same run rather than a second one
    * (as on try-an-agent). **One per conversation**, so a turn whose ending could not be confirmed
    * keeps its key while the person talks elsewhere, and coming back to resend it resumes that run.
    */
-  const asking = useRef(new Map<string, { question: string; key: string }>());
+  const asking = useRef(new Map<string, { input: string; key: string }>());
 
   const version = agent.current_version ?? null;
   const canAsk = version !== null && !readOnly && decided;
@@ -517,8 +523,8 @@ export function Chat({
     setLate(null);
   };
 
-  /** Sends `text` (the box's words unless a turn that timed out is tried again with its own). */
-  const send = async (text: string = question) => {
+  /** Sends `text` and the attached files (or, for a turn that timed out and is tried again, its own: `given`). */
+  const send = async (text: string = question, given?: readonly FileRef[]) => {
     if (!canAsk || busy || text.trim() === "") return;
     // Sending is a choice to see the reply: the view goes to the end and follows it (N4).
     follow();
@@ -530,19 +536,24 @@ export function Chat({
     setLate(null);
     turns.cancel();
     const threadKey = selection.key;
-    let pending = asking.current.get(threadKey);
-    if (pending?.question !== text) {
-      pending = { question: text, key: newId() };
-      asking.current.set(threadKey, pending);
-    }
     try {
+      const files = given ?? (await attachments.upload());
+      if (files === null) return;
+      const input = withFiles({ [RUN_INPUT_FIELD]: text }, files)!;
+      // The same words with other files are another question, so the whole input decides the key.
+      const body = JSON.stringify(input);
+      let pending = asking.current.get(threadKey);
+      if (pending?.input !== body) {
+        pending = { input: body, key: newId() };
+        asking.current.set(threadKey, pending);
+      }
       const { data: run, error: refused } = await client.POST("/v1/runs", {
         // A header on the public route that the published document does not declare (oaf-api's
         // `StartRunBody` note), so it goes as a plain request header rather than a typed parameter.
         headers: { "Idempotency-Key": pending.key },
         body: topLevelRun({
           definition: { kind: "agent", id: agent.id, version },
-          input: { [RUN_INPUT_FIELD]: text },
+          input,
           thread_key: threadKey,
           test: false,
         }),
@@ -550,7 +561,7 @@ export function Chat({
       if (!run) throw refused;
       // Pinned from here on: the conversation is this key's, even if it was the default selection.
       setChosen({ key: threadKey, threadId: resolved });
-      setInFlight({ runId: run.id, question: text, threadKey, attempt: 0, checking: false });
+      setInFlight({ runId: run.id, question: text, files, threadKey, attempt: 0, checking: false });
       // The run opened the thread; read the list so the new conversation can be found by its key.
       void queryClient.invalidateQueries({ queryKey: threadsKey(agent.id) });
       void queryClient.invalidateQueries({ queryKey: ["runs"] });
@@ -607,8 +618,10 @@ export function Chat({
     if (sent) asking.current.delete(sent.threadKey);
     // The box is cleared only if it still holds what was sent: words typed while the agent worked
     // are the person's next message, not something to throw away.
-    if (run.status === "succeeded") setQuestion((now) => (sent && now === sent.question ? "" : now));
-    else setTurnEnd({ status: run.status, error: failureOf(run), question: sent?.question ?? null });
+    if (run.status === "succeeded") {
+      setQuestion((now) => (sent && now === sent.question ? "" : now));
+      if (sent) attachments.clear(sent.files);
+    } else setTurnEnd({ status: run.status, error: failureOf(run), question: sent?.question ?? null, files: sent?.files ?? [] });
     setInFlight(null);
   };
 
@@ -699,7 +712,7 @@ export function Chat({
             )}
             {inFlight && (
               <>
-                <Turn role="user" text={inFlight.question} />
+                <Turn role="user" text={inFlight.question} files={inFlight.files} />
                 <InFlightTurn
                   key={`${inFlight.runId}:${inFlight.attempt}`}
                   runId={inFlight.runId}
@@ -735,7 +748,7 @@ export function Chat({
               title={<RunStatusBadge status={turnEnd.status} arrived />}
               actions={
                 turnEnd.question !== null && canAsk ? (
-                  <Button size="sm" variant="secondary" onClick={() => void send(turnEnd.question ?? "")}>
+                  <Button size="sm" variant="secondary" onClick={() => void send(turnEnd.question ?? "", turnEnd.files)}>
                     <RotateCcw aria-hidden />
                     {t("ds.retry")}
                   </Button>
@@ -806,6 +819,7 @@ export function Chat({
           busy={busy}
           sending={sending}
           context={context}
+          attach={<AttachFiles attachments={attachments} disabled={!decided || busy} />}
         />
       )}
     </section>
