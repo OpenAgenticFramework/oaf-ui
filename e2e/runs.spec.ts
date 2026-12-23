@@ -83,8 +83,9 @@ test("ask_agent_and_see_answer_live", async ({ page }) => {
   await turn.getByRole("link", { name: "Open the run" }).click();
 
   // The run page, reached without leaving the document.
-  // Headed by what was asked, never by the run's id (oaf-ui#116).
-  await expect(page.getByRole("heading", { level: 1, name: `Run: “${QUESTION}”` })).toBeVisible();
+  // Headed by what ran, as the runs list names it, with what was asked under it; never by the run's id (oaf-ui#116).
+  await expect(page.getByRole("heading", { level: 1, name: "Run: Digest bot" })).toBeVisible();
+  await expect(page.getByTestId("run-excerpt")).toHaveText(`“${QUESTION}”`);
   // That the answer appears *before* the run ends is not asserted here: whichever of the two arrives
   // first, this assertion passes, so it would hold with the event-based answer removed entirely. The
   // claim is measured where it can be held still, in `RunPage.test.tsx` against a run that stops at

@@ -5,7 +5,8 @@
  * Every ordinary page sits in the middle of the work area, the space right of the drawer (LAYOUT.md "Page
  * widths"): on a wide screen the room left of a list, a content and a form page equals the room right of
  * it, with the drawer docked full and as the rail. A list page grows to 1280 from 1920 px and stops there.
- * Beside the run page's Explain panel the column keeps its width and is centred in what the panel leaves.
+ * Beside the run page's Explain panel the column is centred in what the panel leaves (the runs pages' own widths:
+ * e2e/runs-width.spec.ts).
  *
  * jsdom draws no layout, so this is measured here, in the browser, against `FakeApi` through the
  * development harness.
@@ -15,7 +16,7 @@ import { expect, test, type Page } from "@playwright/test";
 const HARNESS = "/ds-gallery.html";
 
 const PAGES = [
-  { kind: "list", path: "/runs", seed: "&chat_agent", ready: "[data-run-id]" },
+  { kind: "list", path: "/connections", seed: "&providers", ready: "role=list[name='AI providers']" },
   { kind: "content", path: "/", seed: "", ready: "role=heading[name='Add a provider']" },
   { kind: "form", path: "/account", seed: "", ready: "role=textbox[name='Your name']" },
 ] as const;
@@ -58,14 +59,14 @@ for (const width of [1920, 2560]) {
 test("a list page keeps the 1040 cap below 1920 px", async ({ page }) => {
   await page.addInitScript(() => window.localStorage.setItem("oaf.shell", "rail"));
   await page.setViewportSize({ width: 1600, height: 900 });
-  await page.goto(`${HARNESS}?screens&path=${encodeURIComponent("/runs")}&theme=light&chat_agent`);
-  await expect(page.locator("#main [data-run-id]").first()).toBeVisible();
+  await page.goto(`${HARNESS}?screens&path=${encodeURIComponent("/connections")}&theme=light&providers`);
+  await expect(page.locator("#main").getByRole("list", { name: "AI providers" })).toBeVisible();
   const g = await gutters(page);
   expect(g.width).toBe(1040);
   expect(Math.abs(g.left - g.right)).toBeLessThanOrEqual(1);
 });
 
-test("beside Explain the run keeps its width and is centred in what the panel leaves", async ({ page }) => {
+test("beside Explain the run fills what the panel leaves, with the same room on both sides", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1000 });
   await page.goto(`${HARNESS}?screens&assistant=ready&planted_run&run_fails&theme=light&at=${encodeURIComponent("/runs/run_1")}`);
   await expect(page.getByTestId("run-status")).toContainText("Failed", { timeout: 30_000 });
@@ -86,7 +87,9 @@ test("beside Explain the run keeps its width and is centred in what the panel le
       gutter: Math.round(gutter),
     };
   });
-  expect(m.width).toBe(760);
+  // The runs pages' width (the work area up to 2240) is more than 1920 px leaves beside the drawer and the panel: the
+  // column takes all of it, 1624 less the 440 panel.
+  expect(m.width).toBe(1624 - 440);
   // From the drawer's edge to the column, and from the column to the panel's edge: the same room.
   expect(Math.abs(m.left - m.right), JSON.stringify(m)).toBeLessThanOrEqual(1);
 });

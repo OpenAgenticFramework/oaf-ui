@@ -141,6 +141,9 @@ test("nothing waiting says so, and offers the answered ones", async () => {
   const user = userEvent.setup();
 
   expect(await screen.findByRole("heading", { name: "Nothing is waiting on you" })).toBeVisible();
+  // The runs pages' one width (LAYOUT.md "Page widths"); the empty box keeps the reading width inside it.
+  expect(document.querySelector("[data-page]")).toHaveAttribute("data-width", "wide");
+  expect(screen.getByRole("heading", { name: "Nothing is waiting on you" }).closest("[data-card-grid-empty]")).not.toBeNull();
   await user.click(screen.getByRole("button", { name: "See answered requests" }));
   expect(await screen.findByRole("link", { name: "Old one" })).toBeVisible();
   expect(screen.getByRole("radio", { name: "All" })).toBeChecked();
@@ -152,6 +155,7 @@ test("approve_pending_action_with_comment_resumes_run: Approve answers at once, 
   const user = userEvent.setup();
 
   expect(await screen.findByRole("heading", { level: 1, name: "Send the weekly report" })).toBeVisible();
+  expect(document.querySelector("[data-page]")).toHaveAttribute("data-width", "wide");
   expect(screen.getByTestId("pending-deadline")).toHaveTextContent("If nobody does, it is rejected.");
   // The run it holds, by name, with its id to quote and the way to it.
   const held = screen.getByTestId("pending-run");

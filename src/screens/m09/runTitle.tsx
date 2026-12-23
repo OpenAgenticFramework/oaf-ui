@@ -73,15 +73,26 @@ function useCachedWorkflowName(workflowId: string | null): string | undefined {
   return useSyncExternalStore((changed) => client.getQueryCache().subscribe(changed), read, read);
 }
 
-/** The name of what a run ran, or the neutral words for its kind; never its id. */
-export function RunName({ run }: { run: Pick<RunSummary, "definition"> }) {
+/**
+ * The name of what a run ran, or the neutral words for its kind; never its id. The words of the runs list's row, so
+ * the run page's heading says the same (`RunName`, and the run page's h1).
+ */
+export function useRunName(definition: RunSummary["definition"] | undefined): string | undefined {
   const t = useT();
-  const { kind, id } = run.definition;
-  const listed = readableName(useReadable(), run.definition);
-  const workflow = useCachedWorkflowName(kind === "workflow" ? id : null);
-  if (kind === "agent") return <span data-testid="run-agent">{listed ?? t("runs.list.untitled.agent")}</span>;
-  if (kind === "workflow") return <span data-testid="run-workflow">{listed ?? workflow ?? t("runs.list.untitled.workflow")}</span>;
-  return <span>{t(`runs.details.kind.${kind}`)}</span>;
+  const kind = definition?.kind;
+  const listed = readableName(useReadable(), definition ?? { kind: "", id: "" });
+  const workflow = useCachedWorkflowName(kind === "workflow" ? definition!.id : null);
+  if (!kind) return undefined;
+  if (kind === "agent") return listed ?? t("runs.list.untitled.agent");
+  if (kind === "workflow") return listed ?? workflow ?? t("runs.list.untitled.workflow");
+  return t(`runs.details.kind.${kind}`);
+}
+
+/** The name of what a run ran (`useRunName`), as a row shows it. */
+export function RunName({ run }: { run: Pick<RunSummary, "definition"> }) {
+  const name = useRunName(run.definition);
+  const { kind } = run.definition;
+  return <span data-testid={kind === "agent" ? "run-agent" : kind === "workflow" ? "run-workflow" : undefined}>{name}</span>;
 }
 
 /** "Triage bot · Chat · 5 min ago": the row's headline. */

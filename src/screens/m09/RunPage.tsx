@@ -16,10 +16,13 @@ export { structuredOf } from "./answer";
 
 const RunView = lazyRoute(() => import("./RunView"));
 
-/** While the page's code arrives: nothing for 300 ms, then the activity bar on the page's top edge (feedback states, loading A). */
+/**
+ * While the page's code arrives: nothing for 300 ms, then the activity bar on the page's top edge (feedback states,
+ * loading A). At the runs pages' one width, so the column does not move when the run is drawn.
+ */
 function Loading() {
   return (
-    <Page width="content">
+    <Page width="wide">
       <RouteFallback />
     </Page>
   );

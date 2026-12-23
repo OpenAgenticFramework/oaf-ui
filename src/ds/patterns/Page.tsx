@@ -16,11 +16,14 @@ import "./page.css";
  * - `form` (640): a one-screen form or step flow (account, a policy, sign-up, a new thing).
  * - `content` (760): reading and detail pages, the conversation, settings sections that are forms.
  * - `list` (1040, 1280 from 1920 px): a collection page whose table or list is the main component
- *   (runs, people): it grows on a wide screen and keeps a reading cap.
+ *   (connections, people): it grows on a wide screen and keeps a reading cap.
+ * - `wide` (the work area, up to 2240): the runs pages, the list and every run (agent, assistant and
+ *   workflow, loading included) and the pending requests, so going from a row to its run never moves the
+ *   column's edges; only a very wide screen reaches the cap, and the column is centred there.
  * - `grid`: no cap, the whole work area, for a collection page drawn as a `CardGrid` (agents,
  *   workflows): its columns grow with the screen, so a wide screen shows more cards, not empty space.
- * - `full`: the whole work area, for a page whose main component is a diagram (a workflow run, the
- *   builders' split views), like the canvas pages.
+ * - `full`: the whole work area, for a page whose main component is a diagram (the builders' split
+ *   views), like the canvas pages.
  *
  * Canvas pages (the agent and workflow pages) do not use `Page`: they are full bleed.
  *
@@ -36,13 +39,14 @@ import "./page.css";
  */
 export const PAGE_CLASS = "grid grid-cols-1 gap-stack-lg tablet:gap-stack-xl";
 
-export type PageWidth = "form" | "content" | "list" | "grid" | "full";
+export type PageWidth = "form" | "content" | "list" | "wide" | "grid" | "full";
 
 /** The cap of each width, the token `page.css` reads (`none`: the whole work area). */
 export const PAGE_WIDTH: Record<PageWidth, string> = {
   form: "--oaf-layout-form",
   content: "--oaf-layout-content",
   list: "--oaf-layout-list",
+  wide: "--oaf-layout-wide",
   grid: "none",
   full: "none",
 };

@@ -25,10 +25,21 @@ decision 25's shared left edge). The cap follows what the page is:
 | `width` | Cap | For |
 |---|---|---|
 | `form` | 640 (`--oaf-layout-form`) | One-screen forms and step flows: account, password, a policy, sign-up, import/export |
-| `content` | 760 (`--oaf-layout-content`, the default) | Reading and detail pages, the conversation, an agent run, settings sections that are forms, Home, Needs you (its inbox and one request, as its mockup draws them) |
-| `list` | 1040; **1280 from 1920 px** (`--oaf-layout-list`, `--oaf-layout-list-wide`) | Collection pages whose table or list of rows is the main component: runs, connections, people, settings' frame |
+| `content` | 760 (`--oaf-layout-content`, the default) | Reading and detail pages, the conversation, settings sections that are forms, Home |
+| `list` | 1040; **1280 from 1920 px** (`--oaf-layout-list`, `--oaf-layout-list-wide`) | Collection pages whose table or list of rows is the main component: connections, people, settings' frame |
+| `wide` | 2240 (`--oaf-layout-wide`), at every screen width | The runs pages, one width for the family: the runs list, every run (agent, assistant and workflow, and the run's loading state), the pending requests and one request |
 | `grid` | none (the work area) | Collection pages drawn as a `CardGrid` (agents, workflows, templates): more columns on a wider screen, never empty space |
-| `full` | none (the work area) | A page whose main component is a diagram: a workflow run, the builders' split views; like the canvas pages |
+| `full` | none (the work area) | A page whose main component is a diagram: the builders' split views; like the canvas pages |
+
+**Why the runs pages are `wide`** (runs redesign step 1, the user's decision of 2026-12-23). Going from the runs list to
+a run made the column shrink (984 to 760 px at 1280, 1280 to 760 at 1920 for an agent run), and a workflow run opened
+at 760 and then jumped to the whole area once its kind was known. So the list, every run of any kind, a run still
+being read (`RunPage`'s fallback, `RunView` before the run is read) and the pending pages ask for the same width: the
+work area, as wide as a diagram, a trace and its payloads need, and the same edges from a row to its run. It stops at
+2240 only where a very wide screen gives more (2560 px: 2264 docked, 2440 as the rail), centred like every page, so
+a row's status and its name never sit a whole 2560 px screen apart. The 1280 list cap below does not hold for runs:
+a run's row is one link from its name. An empty or no-match box inside a `wide` page keeps the reading width
+(`CardGridEmpty`).
 
 **Why 1280 from 1920 for a list.** A table with row actions reads worse the wider it gets: the actions drift away from
 the name they act on. Below 1920 px the work area beside the docked drawer is at most 1624 (1280 px screen: 984), so
@@ -36,15 +47,15 @@ the name they act on. Below 1920 px the work area beside the docked drawer is at
 existing `container-xl` (1280) and stops there, leaving equal room on both sides; the breakpoint is the viewport's,
 since media queries cannot read the drawer's width. Content (760) and form (640) keep their reading caps at any width.
 
-Measured at 1920 / 2560 px, drawer docked (room left = room right): list 172 / 492, content 432 / 752, form 492 / 812;
-with the rail: list 260 / 580, content 520 / 840, form 580 / 900. Below the cap (1280 px docked, a list) the page fills
+Measured at 1920 / 2560 px, drawer docked (room left = room right): list 172 / 492, content 432 / 752, form 492 / 812,
+wide 0 / 12; with the rail: list 260 / 580, content 520 / 840, form 580 / 900, wide 0 / 100. Below the cap (1280 px docked, a list) the page fills
 the work area; on a phone (390) every page fills it, as before.
 
 **A panel beside a page** (the run page's Explain, `RightPanel` in a fixed host) sets `--oaf-page-reserve` to the
 panel's width on the `Page` (ExplainPanel.css). `page.css` adds it to the cap and pads the page's end by it, so the
-column keeps its width where it fits and is centred between the drawer and the panel's edge (at 1920 px an agent run
-keeps 760 with 244 px on each side). Opening the panel moves the column left by half the panel's width; it never
-shrinks it by the whole panel, and nothing passes under the panel. Below 960 px the panel lies over the page.
+column keeps its width where it fits and is centred between the drawer and the panel's edge. A run page (`wide`)
+fills what the panel leaves, with the gutter on both sides (at 1920 px docked: 1624 less the 440 panel, 1184).
+Nothing passes under the panel. Below 960 px the panel lies over the page.
 
 **Only the outer page centres.** A `Page` drawn inside another `Page` keeps its cap but starts at its container's
 left edge, like the sections beside it (`[data-page] [data-page]` in `page.css`): centred, it would sit inset by half
@@ -52,7 +63,7 @@ the difference of the two caps and move when one goes from one section to the ne
 frame draws only its content, not a `Page` of its own.
 
 ```tsx
-<Page width="list">
+<Page width="wide">
   <PageHeader title={t("runs.title")} />
   <RunsTable />
 </Page>
@@ -142,7 +153,7 @@ Agents, workflows and templates use it.
   and centred, since the page has no cap. The grid is not drawn empty.
 
 Not for a matrix compared across columns, rows with inline actions (connections, people), or a time-ordered log
-(runs): those stay a `Table stack` in a `list` page.
+(runs): those stay a `Table stack` in a `list` page (the runs list in a `wide` one).
 
 ## A page's sections: SectionLinks
 

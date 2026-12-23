@@ -3,8 +3,8 @@
 
 /**
  * The page frame every signed-in screen shares: centred in the work area, the page width its layout gives it
- * (decision 25: the mockups' form 640 / content 760 / list 1040; a card grid (agents, workflows,
- * templates) and the agent page's canvas fill the work area), nothing wider than a phone, a workspace
+ * (decision 25: the mockups' form 640 / content 760 / list 1040; the runs pages the work area up to 2240; a card
+ * grid (agents, workflows, templates) and the agent page's canvas fill the work area), nothing wider than a phone, a workspace
  * switcher that stays on one line, and badges as wide as their labels.
  *
  * jsdom draws no layout, so these are measured here, in the browser, against `FakeApi` through the
@@ -35,9 +35,10 @@ const PAGES = [
   { path: "/agents/agt_1", seed: "&chat_agent", ready: "text=Model" },
   { path: "/workflows", seed: "", ready: "role=heading[name='No workflows yet']" },
   { path: "/workflows", seed: "&workflows", ready: "role=link[name='Order sync']" },
-  { path: "/runs", seed: "", ready: "role=heading[name='No runs yet']", max: 1040 },
-  { path: "/runs", seed: "&chat_agent", ready: "[data-run-id]", max: 1040 },
-  { path: "/runs/run_1", seed: "&planted_run", ready: "ol li", max: 760 },
+  // The runs pages share one width, the work area up to 2240 (`wide`; e2e/runs-width.spec.ts holds the edges).
+  { path: "/runs", seed: "", ready: "role=heading[name='No runs yet']", max: 2240 },
+  { path: "/runs", seed: "&chat_agent", ready: "[data-run-id]", max: 2240 },
+  { path: "/runs/run_1", seed: "&planted_run", ready: "ol li", max: 2240 },
   // A run that is not there: the shared "can't open" page, which never prints the id from the address.
   { path: `/runs/${LONG_RUN_ID}`, seed: "", ready: "[data-testid=definition-unavailable]", max: 760 },
   // A request that is not there or not yours: the same page, and its address is not printed either.

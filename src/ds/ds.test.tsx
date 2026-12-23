@@ -167,19 +167,21 @@ describe("design system", () => {
       <>
         <Page width="form">form</Page>
         <Page width="list">list</Page>
+        <Page width="wide">wide</Page>
         <Page>default</Page>
       </>,
     );
     // The cap and the centring are page.css's, read by `data-width`: no page writes a width class.
     expect(screen.getByText("form")).toHaveAttribute("data-width", "form");
     expect(screen.getByText("list")).toHaveAttribute("data-width", "list");
+    expect(screen.getByText("wide")).toHaveAttribute("data-width", "wide");
     expect(screen.getByText("default")).toHaveAttribute("data-width", "content");
-    for (const name of ["form", "list", "default"]) expect(screen.getByText(name).className).not.toMatch(/max-w-|mx-auto|w-full/);
+    for (const name of ["form", "list", "wide", "default"]) expect(screen.getByText(name).className).not.toMatch(/max-w-|mx-auto|w-full/);
     // jsdom lays nothing out; e2e/layout.spec.ts measures equal gutters at 1920 and 2560.
     const css = readFileSync("src/ds/patterns/page.css", "utf8");
     expect(css).toMatch(/\[data-page\] \{[^}]*margin-inline: auto;/);
     expect(css).toMatch(/max-width: calc\(var\(--oaf-page-max\) \+ var\(--oaf-page-reserve, 0px\)\);/);
-    for (const width of ["form", "list"] as const) expect(css).toContain(`[data-width="${width}"] { --oaf-page-max: var(${PAGE_WIDTH[width]}); }`);
+    for (const width of ["form", "list", "wide"] as const) expect(css).toContain(`[data-width="${width}"] { --oaf-page-max: var(${PAGE_WIDTH[width]}); }`);
     expect(css).toContain(`--oaf-page-max: var(${PAGE_WIDTH.content});`);
     // A page inside a page starts at its container's edge (review of #180, N1): only the outer one centres.
     expect(css).toMatch(/\[data-page\] \[data-page\] \{ margin-inline: 0; \}/);
@@ -198,6 +200,14 @@ describe("design system", () => {
     expect(tokens).toMatch(/--oaf-layout-list: var\(--oaf-container-lg\);/);
     expect(tokens).toMatch(/--oaf-layout-list-wide: var\(--oaf-container-xl\);/);
     expect(tokens).toMatch(/@media \(min-width: 1920px\) \{\s*:root,\s*\.dark \{\s*--oaf-layout-list: var\(--oaf-layout-list-wide\);/);
+  });
+
+  test("the runs pages share one wide width: the work area up to 2240, at every screen width (LAYOUT.md)", () => {
+    const tokens = readFileSync("src/ds/tokens.css", "utf8");
+    expect(PAGE_WIDTH.wide).toBe("--oaf-layout-wide");
+    expect(tokens).toMatch(/--oaf-layout-wide: 2240px;/);
+    // One cap at every screen width: no media query moves it (a list's does, from 1920 px).
+    expect(tokens.match(/--oaf-layout-wide:/g)).toHaveLength(1);
   });
 
   test("test_empty_state_offers_assistant", async () => {

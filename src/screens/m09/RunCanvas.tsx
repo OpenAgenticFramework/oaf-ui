@@ -15,75 +15,23 @@
  * in one column) takes a lane beside the column instead (`downRoute`), so it never reads as a path through
  * them. The list view keeps the graph as it is.
  *
- * The canvas redraws only the nodes whose state changed (`Canvas`' node cache), so a run that sends
- * tens of events a second over hundreds of nodes keeps its frame time (`measurements/canvas-large-graph.md`).
+ * **Each step says its state in the run's words, with its time** ("Done · 1.4 s", "Working · 12 s" ticking,
+ * "Waiting", "Not reached" once the run is over, "3 of 10 items"): the meta a run on the workflow page's canvas
+ * draws (`runStepWords.tsx`, `RunStepMeta`), on the drawing and in the list view alike.
+ *
+ * The canvas redraws only the nodes whose state changed (`Canvas`' node cache), and a step's words redraw only
+ * that step (`RunStepsProvider`), so a run that sends tens of events a second over hundreds of nodes keeps its
+ * frame time (`measurements/canvas-large-graph.md`).
  */
 import { BaseEdge, getBezierPath, Position, useInternalNode, useStore, type EdgeProps, type ReactFlowState } from "@xyflow/react";
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Canvas, CanvasOutline, DefaultNodeContent, NODE_HEIGHT, NODE_WIDTH, type CanvasNodeContentProps, type CanvasTarget, type NodeKind, type WorkflowGraph } from "../../ds/canvas";
-import { StatusBadge, type RunNodeState } from "../../ds/patterns/StatusBadge";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Canvas, CanvasOutline, NODE_HEIGHT, NODE_WIDTH, type CanvasTarget, type NodeKind, type WorkflowGraph } from "../../ds/canvas";
+import type { RunNodeState } from "../../ds/patterns/StatusBadge";
 import { Button } from "../../ds/components/button";
 import { useT } from "../../i18n";
 import { bandedGraph, columnsFor, stageHeightFor } from "./runLayout";
-
-type Progress = Readonly<Record<string, { done: number; total: number }>>;
-
-/**
- * Each per-item node's "n of m", held outside React's props so that a change to one node's count
- * redraws that node alone: a node reads its own entry through `useSyncExternalStore`, and the store
- * tells only the nodes whose entry changed (the canvas's node cache keeps the rest as they were).
- */
-class ProgressStore {
-  private current: Progress = {};
-  private readonly listeners = new Map<string, Set<() => void>>();
-  set(next: Progress): void {
-    const prev = this.current;
-    this.current = next;
-    for (const id of new Set([...Object.keys(prev), ...Object.keys(next)])) {
-      if (this.key(prev, id) !== this.key(next, id)) for (const l of this.listeners.get(id) ?? []) l();
-    }
-  }
-  private key(p: Progress, id: string): string {
-    const v = p[id];
-    return v ? `${v.done}/${v.total}` : "";
-  }
-  get(id: string): string {
-    return this.key(this.current, id);
-  }
-  subscribe(id: string, listener: () => void): () => void {
-    const set = this.listeners.get(id) ?? new Set();
-    set.add(listener);
-    this.listeners.set(id, set);
-    return () => set.delete(listener);
-  }
-}
-
-const ProgressContext = createContext<ProgressStore | null>(null);
-/** Whether the run has ended: a node it never reached then reads "Not reached", not "Waiting". */
-const OverContext = createContext(false);
-
-/** A run node's inside: the default one, and its items so far while it is running once per item. */
-function RunNodeContent(props: CanvasNodeContentProps) {
-  const t = useT();
-  const store = useContext(ProgressContext);
-  const id = props.node.id;
-  const subscribe = useCallback((l: () => void) => store?.subscribe(id, l) ?? (() => {}), [store, id]);
-  const value = useSyncExternalStore(subscribe, () => store?.get(id) ?? "");
-  const [done, total] = value ? value.split("/").map(Number) : [0, 0];
-  const over = useContext(OverContext);
-  const unreached = over && props.state === "waiting";
-  return (
-    <div className="grid gap-1">
-      <DefaultNodeContent {...props} state={unreached ? undefined : props.state} />
-      {unreached && <StatusBadge state="waiting" label={t("runs.workflow.not_reached")} />}
-      {value && props.state === "running" && (
-        <span data-testid="node-items" className="text-xs text-fg-muted">
-          {t("runs.workflow.items_progress", { done, total })}
-        </span>
-      )}
-    </div>
-  );
-}
+import { RunStepContent, RunStepMeta, RunStepsProvider, type RunStepsSource } from "./runStepWords";
+import type { NodeView } from "./workflowRun";
 
 /** A step's box on the stage, for the side an edge leaves it by. */
 export interface Box {
@@ -178,24 +126,28 @@ export function RunCanvas(props: {
   graph: WorkflowGraph;
   kinds: readonly NodeKind[];
   states: Readonly<Record<string, RunNodeState>>;
-  /** Per-item nodes still running: items ended well of items known. */
-  progress?: Progress;
+  /**
+   * What each step says (`RunStepMeta`): its view (state, the request it waits on, its items so far), its time and
+   * whether the run is over. Left out, each step says its state alone.
+   */
+  steps?: RunStepsSource;
   label: string;
-  /** The run has ended (nodes it never reached say so). */
-  over?: boolean;
   onOpenNode(nodeId: string): void;
 }) {
   const t = useT();
   const [view, setView] = useState<"drawing" | "list">("drawing");
-  const [store] = useState(() => new ProgressStore());
-  const progress = props.progress;
-  useEffect(() => store.set(progress ?? {}), [store, progress]);
-  const { onOpenNode } = props;
+  const { onOpenNode, states } = props;
+  const stateOnly = useMemo<RunStepsSource>(() => {
+    const views: Record<string, NodeView> = {};
+    for (const [id, state] of Object.entries(states)) views[id] = { state, pendingActionId: null, progress: null };
+    return { views, timing: {}, over: false };
+  }, [states]);
+  const steps = props.steps ?? stateOnly;
   // Stable while the host's callback is, so a poll that changes one node's state redraws only it.
   const onOpen = useCallback((target: CanvasTarget) => {
     if (target.type === "node") onOpenNode(target.id);
   }, [onOpenNode]);
-  const shared = { graph: props.graph, kinds: props.kinds, mode: "run" as const, states: props.states, onOpen, label: props.label, nodeComponent: RunNodeContent };
+  const shared = { graph: props.graph, kinds: props.kinds, mode: "run" as const, states: props.states, onOpen, label: props.label, nodeComponent: RunStepContent, nodeMeta: RunStepMeta };
   // The stage's width, read before the first paint and again when it changes; 0 where nothing is laid
   // out (a test's document), which draws the graph as it is.
   const stage = useRef<HTMLDivElement>(null);
@@ -222,8 +174,7 @@ export function RunCanvas(props: {
   const drawn = useMemo(() => (Number.isFinite(perBand) ? bandedGraph(props.graph, perBand) : props.graph), [props.graph, perBand]);
   const height = width ? stageHeightFor(drawn, width) : DEFAULT_STAGE;
   return (
-    <ProgressContext.Provider value={store}>
-    <OverContext.Provider value={props.over ?? false}>
+    <RunStepsProvider source={steps}>
     <div className="grid gap-2">
       <div role="group" aria-label={t("runs.workflow.view_label")} className="flex gap-2">
         <Button size="sm" variant={view === "drawing" ? "primary" : "secondary"} aria-pressed={view === "drawing"} onClick={() => setView("drawing")}>
@@ -240,10 +191,10 @@ export function RunCanvas(props: {
           {width !== null && <Canvas key={String(perBand)} {...shared} graph={drawn} readableZoom attend edgeComponent={drawn !== props.graph ? FacingEdge : undefined} />}
         </div>
       ) : (
-        <CanvasOutline {...shared} />
+        // The meta says each state in the run's words, so the outline's own badge is left out (as on the workflow page).
+        <CanvasOutline {...shared} states={undefined} />
       )}
     </div>
-    </OverContext.Provider>
-    </ProgressContext.Provider>
+    </RunStepsProvider>
   );
 }

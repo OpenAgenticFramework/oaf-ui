@@ -76,8 +76,8 @@ test.each([
 test.each(["en", "es"] as const)("test_title_of_a_run_page_names_the_run_%s", async (lang) => {
   const { fake, runId } = seeded();
   await visit(fake, `/runs/${runId}`, lang);
-  // What ran, not its id (oaf-ui#116): the input it was given, as the h1 reads to a screen reader.
-  const title = lang === "en" ? "Run: “A question”" : "Ejecución: «A question»";
+  // What ran, not its id (oaf-ui#116): its name, as the runs list names the row and the h1 reads to a screen reader.
+  const title = lang === "en" ? "Run: Report bot" : "Ejecución: Report bot";
   await waitFor(() => expect(document.title).toBe(`${title} - ${PRODUCT}`));
 });
 

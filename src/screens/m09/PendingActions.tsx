@@ -36,6 +36,7 @@ import { Button } from "../../ds/components/button";
 import { Segmented } from "../../ds/components/segmented";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ds/components/table";
 import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
+import { CardGridEmpty } from "../../ds/patterns/CardGrid";
 import { EmptyState } from "../../ds/patterns/EmptyState";
 import { Loading, Skeleton } from "../../ds/patterns/Loading";
 import { Page, PageHeader } from "../../ds/patterns/Page";
@@ -232,8 +233,9 @@ export default function PendingActions() {
   const openLabel =
     openCount === undefined || openCount === 0 ? t("runs.pending.status.open") : t(open.data?.next_cursor ? "runs.pending.link_count_more" : "runs.pending.link_count", { count: openCount });
 
+  // The runs pages' one width (LAYOUT.md "Page widths").
   return (
-    <Page width="content">
+    <Page width="wide">
       <div className="grid gap-1">
         <PageHeader title={t("runs.pending.title")} />
         {countText && (
@@ -277,18 +279,20 @@ export default function PendingActions() {
         )}
         {items && items.length === 0 && !empty && <NothingHereYet />}
         {empty && !pager.hasPrevious ? (
-          <EmptyState
-            icon={Hand}
-            titleKey={status === "open" ? "runs.pending.empty_open_title" : "runs.pending.empty_title"}
-            bodyKey={status === "open" ? "runs.pending.empty_open_body" : "runs.pending.empty_body"}
-            action={
-              status === "open" && (
-                <Button variant="secondary" onClick={() => setStatus(ALL)}>
-                  {t("runs.pending.see_answered")}
-                </Button>
-              )
-            }
-          />
+          <CardGridEmpty>
+            <EmptyState
+              icon={Hand}
+              titleKey={status === "open" ? "runs.pending.empty_open_title" : "runs.pending.empty_title"}
+              bodyKey={status === "open" ? "runs.pending.empty_open_body" : "runs.pending.empty_body"}
+              action={
+                status === "open" && (
+                  <Button variant="secondary" onClick={() => setStatus(ALL)}>
+                    {t("runs.pending.see_answered")}
+                  </Button>
+                )
+              }
+            />
+          </CardGridEmpty>
         ) : (
           items &&
           items.length > 0 && (

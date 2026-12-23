@@ -34,6 +34,7 @@ import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTr
 import { Popover, PopoverContent, PopoverTrigger } from "../../ds/components/popover";
 import { ApiErrorBanner } from "../../ds/patterns/ApiErrorMessage";
 import { cn } from "../../ds/cn";
+import { CardGridEmpty } from "../../ds/patterns/CardGrid";
 import { EmptyState, NoMatch as NoMatchBox, NoMatchStatus } from "../../ds/patterns/EmptyState";
 import { Loading, Skeleton } from "../../ds/patterns/Loading";
 import { useSeen } from "../../ds/patterns/useSeen";
@@ -211,7 +212,9 @@ export function RunsTable({ agentId, emptyState, refreshMs = RUNS_REFRESH_MS }: 
           {t("runs.list_v1.page_none_yours")}
         </p>
       ) : items && items.length === 0 ? (
-        <NoMatch what={filters.what} onClear={clear} />
+        <CardGridEmpty>
+          <NoMatch what={filters.what} onClear={clear} />
+        </CardGridEmpty>
       ) : (
         items && (
           <Suspense fallback={<RunsSkeleton onRetry={() => void runs.refetch()} />}>
@@ -495,7 +498,8 @@ export default function RunsList() {
   // The workflows' first page, read with the page so a workflow run's title can name it.
   usePrimeWorkflowNames();
   return (
-    <Page width="list">
+    // The runs pages' one width (LAYOUT.md "Page widths"): a run opens with the same column edges as its row.
+    <Page width="wide">
       <div className="grid gap-1">
         {/* The header's action from 600 px; on a phone it goes under the meta line, full width (mockup V1). */}
         <PageHeader title={t("runs.list.title")} action={<NeedsYouLink className="max-tablet:hidden" />} />
@@ -510,20 +514,22 @@ export default function RunsList() {
           with the one thing that fills it. A filter that matches nothing says so instead. */}
       <RunsTable
         emptyState={
-          <EmptyState
-            titleKey="pages.runs.title"
-            bodyKey="runs.list_v1.empty_body"
-            action={
-              <Button asChild>
-                <Link href="/agents">
-                  <Bot aria-hidden />
-                  {t("runs.list_v1.go_to_agents")}
-                </Link>
-              </Button>
-            }
-            offerAssistant
-            helpHref={helpUrl("runs")}
-          />
+          <CardGridEmpty>
+            <EmptyState
+              titleKey="pages.runs.title"
+              bodyKey="runs.list_v1.empty_body"
+              action={
+                <Button asChild>
+                  <Link href="/agents">
+                    <Bot aria-hidden />
+                    {t("runs.list_v1.go_to_agents")}
+                  </Link>
+                </Button>
+              }
+              offerAssistant
+              helpHref={helpUrl("runs")}
+            />
+          </CardGridEmpty>
         }
       />
     </Page>

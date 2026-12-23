@@ -110,6 +110,9 @@ test("test_runs_list_empty_state_teaches", async () => {
   expect(screen.getByRole("link", { name: "Read more" })).toHaveAttribute("href", expect.stringMatching(/\/help\/runs\.md$/));
   // The one thing that fills it.
   expect(screen.getByRole("link", { name: "Go to Agents" })).toHaveAttribute("href", "/agents");
+  // The list has the run pages' width (LAYOUT.md "Page widths"); its empty box keeps the reading width inside it.
+  expect(document.querySelector("[data-page]")).toHaveAttribute("data-width", "wide");
+  expect(screen.getByRole("heading", { name: "No runs yet" }).closest("[data-card-grid-empty]")).not.toBeNull();
 });
 
 test("filter_runs_by_time_through_the_service", async () => {
