@@ -47,6 +47,40 @@ test("a workflow that asks for no field still takes a file, uploaded for it and 
   expect(screen.getByTestId("run-cards")).toHaveTextContent("Files: invoice.pdf");
 });
 
+test("a file goes with one run: the next one has none, and the card's Run again sends it once more", async () => {
+  const user = userEvent.setup();
+  const { fake } = await open("trigger.manual", true);
+  const form = within(await screen.findByTestId("run-form", {}, { timeout: 5_000 }));
+  const sent = () => fake.requestsTo("/v1/runs", "POST").map((r) => (r.body as { input?: unknown }).input);
+  const run = async () => {
+    await waitFor(() => expect(form.getByRole("button", { name: "Run" })).not.toHaveAttribute("aria-busy", "true"));
+    await user.click(form.getByRole("button", { name: "Run" }));
+  };
+  await user.upload(form.getByTestId("attach-input"), pdf());
+  await run();
+  // The folded form says what the next run sends, and the file is not in it.
+  expect(await form.findByText("Next run:")).toBeVisible();
+  await waitFor(() => expect(screen.getByTestId("run-form")).not.toHaveTextContent("invoice.pdf"));
+  await run();
+  await waitFor(() => expect(sent()).toHaveLength(2));
+  expect(sent()).toEqual([{ files: [REF] }, undefined]);
+  await user.click((await screen.findAllByRole("button", { name: "Run again" }, { timeout: 10_000 }))[0]);
+  await waitFor(() => expect(sent()).toHaveLength(3));
+  expect(sent()[2]).toEqual({ files: [REF] });
+});
+
+test("a file attached and not sent stays in sight when Run again folds the form", async () => {
+  const user = userEvent.setup();
+  await open("trigger.manual", true);
+  const form = within(await screen.findByTestId("run-form", {}, { timeout: 5_000 }));
+  await user.click(form.getByRole("button", { name: "Run" }));
+  await user.click(await form.findByRole("button", { name: "Change input" }));
+  await user.upload(form.getByTestId("attach-input"), pdf());
+  await user.click(await screen.findByRole("button", { name: "Run again" }, { timeout: 10_000 }));
+  expect(await form.findByText("Next run:")).toBeVisible();
+  expect(form.getByText("invoice.pdf")).toBeVisible();
+});
+
 test("a failed upload starts no workflow run and names the file", async () => {
   const user = userEvent.setup();
   const { fake } = await open("trigger.manual", true);
@@ -72,7 +106,7 @@ test("the draft's test run is given the file instead of its trigger's sample", a
   expect(fake.workflowTestRuns[0].body).toEqual({ input: { files: [REF] }, input_source: "given" });
 });
 
-test("a feed, which its trigger starts, offers no file", async () => {
+test("a schedule, which its trigger starts, offers no file", async () => {
   await open("trigger.schedule", true);
   const form = within(await screen.findByTestId("run-form", {}, { timeout: 5_000 }));
   expect(form.getByRole("button", { name: "Run" })).toBeVisible();

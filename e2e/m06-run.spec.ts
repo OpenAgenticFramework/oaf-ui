@@ -144,6 +144,16 @@ test("the_chat_run_card_line_says_each_step_in_words_not_catalogue_keys", async 
   expect(new Set(heard).size).toBe(heard.length);
 });
 
+test("a_long_file_name_leaves_send_on_the_screen", async ({ page }) => {
+  await openAgent(page, "Digest bot");
+  const chat = page.getByTestId("chat-published");
+  await expect(chat.getByTestId("chat-memory")).toBeVisible();
+  const name = "a-very-long-supplier-statement-name-for-december-2026-final-version.pdf";
+  await chat.getByTestId("attach-input").setInputFiles({ name, mimeType: "application/pdf", buffer: Buffer.from("%PDF") });
+  await expect(chat.getByRole("button", { name: `Remove ${name}` })).toBeInViewport({ ratio: 1 });
+  await expect(chat.getByRole("button", { name: "Send" })).toBeInViewport({ ratio: 1 });
+});
+
 test("a_file_attached_to_a_message_goes_with_its_run", async ({ page }) => {
   await openAgent(page, "Digest bot");
   const chat = page.getByTestId("chat-published");

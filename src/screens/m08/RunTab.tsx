@@ -25,7 +25,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, CircleAlert, CircleCheck, CircleDashed, FilePen, Hand, ListChecks, LoaderCircle, Minus, Pause, Pencil, Play, RotateCcw, XCircle } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { FILES_INPUT_FIELD, admitsFiles, fileNames, withFiles } from "../../api/attachments";
+import { FILES_INPUT_FIELD, admitsFiles, fileNames, withFiles, withoutFiles } from "../../api/attachments";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { newId } from "../../api/ids";
 import { useApi, useMyActions } from "../../api/react";
@@ -365,7 +365,9 @@ export function RunTab(props: RunTabProps) {
       const files = await attachments.upload();
       if (files === null) return;
       // A draft started with a file is started with what was given, not with its trigger's sample.
-      await startNow({ target, node, input: withFiles(read.input, files), given: true });
+      const started = await startNow({ target, node, input: withFiles(read.input, files), given: true });
+      // They went with that run and not the next one; its card's Run again still sends them.
+      if (started) attachments.clear(files);
     } catch (thrown) {
       setError(asErrorBody(thrown));
     } finally {
@@ -464,7 +466,7 @@ export function RunTab(props: RunTabProps) {
             {folded && last ? (
               <p className="text-sm text-fg-muted wrap-anywhere">
                 <span className="font-medium text-fg">{t("workflowCanvas.run.next_run")}</span> {node ? `${kindName(node)} · ` : ""}
-                {inputLine(t, inputOf(last))}
+                {inputLine(t, withoutFiles(inputOf(last)))}
               </p>
             ) : (
               <>
@@ -506,9 +508,10 @@ export function RunTab(props: RunTabProps) {
                     {t("workflows.run_now.unavailable")}
                   </p>
                 ) : null}
-                {takesFiles && <AttachFiles attachments={attachments} disabled={busy} />}
               </>
             )}
+            {/* Shown folded too while it holds a file: what Run sends is never out of sight. */}
+            {takesFiles && (!(folded && last) || attachments.files.length > 0) && <AttachFiles attachments={attachments} disabled={busy} />}
             {failedReason !== undefined ? (
               <p role="alert" className="flex items-start gap-inline-xs text-sm text-fg" data-testid="test-run-sample-failed">
                 <CircleAlert aria-hidden className="fb-pop mt-0.5 size-4 shrink-0 text-danger" />

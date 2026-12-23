@@ -32,7 +32,8 @@ export function AttachFiles({ attachments, disabled = false }: { attachments: At
         <ul aria-label={t("attach_files.list")} className="flex flex-wrap gap-inline-sm">
           {files.map((file, i) => (
             <li key={`${i}:${file.name}`} className="flex min-w-0 max-w-full items-center gap-inline-xs rounded-md border border-border bg-surface-muted ps-inline-sm text-sm text-fg">
-              <span className="min-w-0 truncate" title={file.name}>
+              {/* A fixed limit, not the row's: a long name's own width would widen the panel past the screen. */}
+              <span className="max-w-48 truncate" title={file.name}>
                 {file.name}
               </span>
               <Button

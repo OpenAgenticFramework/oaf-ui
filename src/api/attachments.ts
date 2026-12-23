@@ -34,6 +34,12 @@ export function withFiles(input: Record<string, unknown> | undefined, files: rea
   return files.length === 0 ? input : { ...input, [FILES_INPUT_FIELD]: [...files] };
 }
 
+/** `input` without its attached files; a `files` value that is not a list of files is the caller's own and stays. */
+export function withoutFiles(input: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
+  if (input === undefined || fileNames(input[FILES_INPUT_FIELD]) === null) return input;
+  return Object.fromEntries(Object.entries(input).filter(([name]) => name !== FILES_INPUT_FIELD));
+}
+
 /**
  * Whether a start with this declared input takes attached files: a schema that closes its object
  * (`additionalProperties: false`), limits what else it holds, or uses `files` for something of its own

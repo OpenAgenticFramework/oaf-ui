@@ -33,7 +33,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Play } from "lucide-react";
 import { useId, useRef, useState } from "react";
-import { FILES_INPUT_FIELD, admitsFiles, fileNames, withFiles } from "../../api/attachments";
+import { FILES_INPUT_FIELD, admitsFiles, fileNames, withFiles, withoutFiles } from "../../api/attachments";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { newId } from "../../api/ids";
 import { useApi } from "../../api/react";
@@ -69,8 +69,7 @@ export function inputSummary(given: Record<string, unknown> | undefined, fields:
   if (given === undefined) return "";
   const names = fileNames(given[FILES_INPUT_FIELD]);
   if (names !== null) {
-    const rest = Object.fromEntries(Object.entries(given).filter(([name]) => name !== FILES_INPUT_FIELD));
-    return [inputSummary(rest, fields, filesLabel), `${filesLabel}: ${names}`].filter((line) => line !== "").join("\n");
+    return [inputSummary(withoutFiles(given), fields, filesLabel), `${filesLabel}: ${names}`].filter((line) => line !== "").join("\n");
   }
   const input = given;
   const entries = Object.entries(input);
