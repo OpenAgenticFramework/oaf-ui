@@ -248,6 +248,9 @@
   --oaf-layout-list: var(--oaf-container-lg);
   /* a list page on a wide screen (from 1920 px, below): it grows, still capped for reading */
   --oaf-layout-list-wide: var(--oaf-container-xl);
+  /* the runs pages (the list, every run, pending requests): the whole work area, one cap at every screen width so
+     going from a row to its run never moves the column's edges; it only stops on very wide screens (LAYOUT.md) */
+  --oaf-layout-wide: 2240px;
   --oaf-layout-split: var(--oaf-container-xl);
 
   /* border, focus, opacity */

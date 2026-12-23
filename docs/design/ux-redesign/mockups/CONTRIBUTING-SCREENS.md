@@ -46,12 +46,15 @@ move `aria-current` to your section) â†’ `.oaf-main` (there is **no top bar**) â
 shell (first use) keep the `<head>` and `<main class="oaf-page oaf-page--form oaf-page--standalone">` and drop
 the sidebar.
 
-**Pick a layout, never a width** (COMPONENTS.md, "Page layouts"): all three share the same left edge.
+**Pick a layout, never a width** (COMPONENTS.md, "Page layouts"). In the app the column is centred in the work area
+(user request, 2026-12-16, replacing the shared left edge), and the app's widths are `src/ds/LAYOUT.md` "Page widths",
+which wins where the two differ: there the runs pages (the runs list, every run page, the pending requests) share
+one width, `wide`, the work area up to 2240 px (runs redesign step 1, 2026-12-23), not `content` or `list`.
 
 | Layout | Max width | For |
 |---|---|---|
 | `oaf-page--form` | 640 px | one-screen forms and step flows (new-agent-blank, first-use) |
-| `oaf-page--content` | 760 px | lists, the conversation, the run page (agents, agent-use, run) |
+| `oaf-page--content` | 760 px | lists, the conversation (agents, agent-use); the run mockup (`run`), which the app now draws `wide` |
 | `oaf-page--list` | 1040 px | collection pages whose list is the main component (agents) |
 | `oaf-page--split` | 1280 px | editor + panel, with `.oaf-split` inside (agent-edit, builder, agent-anatomy) |
 
