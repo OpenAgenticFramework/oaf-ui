@@ -79,6 +79,27 @@ test("a file attached and not sent stays in sight when Run again folds the form"
   await user.click(await screen.findByRole("button", { name: "Run again" }, { timeout: 10_000 }));
   expect(await form.findByText("Next run:")).toBeVisible();
   expect(form.getByText("invoice.pdf")).toBeVisible();
+  // Taking it out leaves the way to attach another, with the keyboard's focus on it.
+  await user.click(form.getByRole("button", { name: "Remove invoice.pdf" }));
+  expect(form.getByRole("button", { name: "Attach files" })).toHaveFocus();
+});
+
+test("a start the service refuses keeps the file, and Run sends it without a second upload", async () => {
+  const user = userEvent.setup();
+  const { fake } = await open("trigger.manual", true);
+  const form = within(await screen.findByTestId("run-form", {}, { timeout: 5_000 }));
+  await user.upload(form.getByTestId("attach-input"), pdf());
+  fake.failNext("POST", "/v1/runs", 503, "platform.unavailable");
+  await user.click(form.getByRole("button", { name: "Run" }));
+  await waitFor(() => expect(fake.requestsTo("/v1/runs", "POST")).toHaveLength(1));
+  await waitFor(() => expect(form.getByRole("button", { name: "Run" })).not.toHaveAttribute("aria-busy", "true"));
+  expect(form.getByText("invoice.pdf")).toBeVisible();
+  await user.click(form.getByRole("button", { name: "Run" }));
+  await screen.findByTestId("live-run");
+  const [refused, started] = fake.requestsTo("/v1/runs", "POST");
+  expect((started.body as { input: unknown }).input).toEqual({ files: [REF] });
+  expect(started.headers.get("idempotency-key")).toBe(refused.headers.get("idempotency-key"));
+  expect(fake.requestsTo("/v1/files", "POST")).toHaveLength(1);
 });
 
 test("a failed upload starts no workflow run and names the file", async () => {

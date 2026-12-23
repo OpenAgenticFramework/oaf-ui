@@ -510,8 +510,8 @@ export function RunTab(props: RunTabProps) {
                 ) : null}
               </>
             )}
-            {/* Shown folded too while it holds a file: what Run sends is never out of sight. */}
-            {takesFiles && (!(folded && last) || attachments.files.length > 0) && <AttachFiles attachments={attachments} disabled={busy} />}
+            {/* Shown folded too: a file that Run would send is never out of sight. */}
+            {takesFiles && <AttachFiles attachments={attachments} disabled={busy} />}
             {failedReason !== undefined ? (
               <p role="alert" className="flex items-start gap-inline-xs text-sm text-fg" data-testid="test-run-sample-failed">
                 <CircleAlert aria-hidden className="fb-pop mt-0.5 size-4 shrink-0 text-danger" />
