@@ -68,7 +68,8 @@ test("the picker lists the agent's runs and switches between them; No run clears
   await user.click(screen.getByRole("combobox", { name: /^Run on the diagram/ }));
   await user.click(await screen.findByRole("option", { name: /Done/ }, SLOW));
   await waitFor(() => expect(lines("failed")).toHaveLength(0), SLOW);
-  expect(lines("run").length).toBeGreaterThanOrEqual(1);
+  // The old run's marks go before the picked run has been read.
+  await waitFor(() => expect(lines("run").length).toBeGreaterThanOrEqual(1), SLOW);
   expect(new URLSearchParams(window.location.search).get("run")).toBe(done);
 
   await user.click(screen.getByRole("combobox", { name: /^Run on the diagram/ }));
