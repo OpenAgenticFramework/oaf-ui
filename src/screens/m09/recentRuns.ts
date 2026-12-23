@@ -213,7 +213,6 @@ export function useRunForCanvas(runId: string): CanvasRun {
   const pinned = usePinnedGraph(run?.definition);
   const graph = pinned.graph;
   const over = run !== undefined && isRunOver(run);
-  const now = useNow(run !== undefined && !over);
   const model = useMemo(() => workflowRunModel(events), [events]);
   // The request the run waits on, read when the waiting event does not name its step (as the run page
   // does), so only the step that owns it reads "Needs you".
@@ -243,7 +242,18 @@ export function useRunForCanvas(runId: string): CanvasRun {
     [model, graph, run?.status, actionStepId],
   );
   const states = useMemo(() => nodeStates(views), [views]);
-  const timing = useMemo(() => {
+  const timing = useNodeTiming(views, model, run !== undefined && !over);
+  return { run, events, error, model, graph, pinned, views, states, timing, over };
+}
+
+/**
+ * Each node's time so far (`nodeDurationMs`), in ms; absent for a node that never started. While `ticking` (a run
+ * that goes on) the clock is read again each second, so a working step's time moves. The run page's canvas and a
+ * run on the workflow page's canvas read it the same way (`runStepWords.tsx`).
+ */
+export function useNodeTiming(views: Readonly<Record<string, unknown>>, model: WorkflowRunModel, ticking: boolean): Record<string, number> {
+  const now = useNow(ticking);
+  return useMemo(() => {
     const out: Record<string, number> = {};
     for (const id of Object.keys(views)) {
       const ms = nodeDurationMs(model.nodes.get(id), now);
@@ -251,7 +261,6 @@ export function useRunForCanvas(runId: string): CanvasRun {
     }
     return out;
   }, [views, model, now]);
-  return { run, events, error, model, graph, pinned, views, states, timing, over };
 }
 
 /** The pinned graph as the run page draws it: laid out when its saved positions overlap (`Placement`). */

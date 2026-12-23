@@ -1,0 +1,14 @@
+{
+  "en": {
+    "run_step": {
+      "timing": "{state} · {time}",
+      "answer": "Answer it"
+    }
+  },
+  "es": {
+    "run_step": {
+      "timing": "{state} · {time}",
+      "answer": "Responder"
+    }
+  }
+}

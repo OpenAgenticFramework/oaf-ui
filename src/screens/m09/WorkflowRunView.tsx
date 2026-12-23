@@ -42,6 +42,7 @@ import { listAllNodeKinds, NODE_KINDS_KEY } from "../m08/workflows";
 import { Placement } from "../m15/placement";
 import { NodeRunPanel } from "./NodeRunPanel";
 import { RunCanvas } from "./RunCanvas";
+import { useNodeTiming } from "./recentRuns";
 import { RunTimeline } from "./RunTimeline";
 import type { StepReveal } from "./stepReveal";
 import { nodeStates, resolveNodes, stepRowOf, workflowRunModel, type StepRow } from "./workflowRun";
@@ -145,11 +146,9 @@ export default function WorkflowRunView({
   // A new object per poll, but each node's value only changes when its state does: the canvas redraws
   // only those nodes.
   const states = useMemo(() => nodeStates(views), [views]);
-  const progress = useMemo(() => {
-    const out: Record<string, { done: number; total: number }> = {};
-    for (const [id, v] of Object.entries(views)) if (v.progress) out[id] = v.progress;
-    return out;
-  }, [views]);
+  // Each step's time, ticking while the run goes on: the canvas says it on the step ("Done · 1.4 s").
+  const timing = useNodeTiming(views, model, !over);
+  const stepWords = useMemo(() => ({ views, timing, over }), [views, timing, over]);
   const index = useMemo(() => indexKinds(kinds.data ?? []), [kinds.data]);
 
   const openedNode = opened === null ? undefined : graph?.nodes.find((n) => n.id === opened);
@@ -181,7 +180,7 @@ export default function WorkflowRunView({
         <div className={opened !== null ? "grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]" : "grid gap-4"}>
           {graph && kinds.data && (
             <div className="min-w-0">
-              <RunCanvas graph={graph} kinds={kinds.data} states={states} progress={progress} label={t("runs.workflow.canvas_label", { name: pinned.data?.name ?? workflowId })} over={over} onOpenNode={setOpened} />
+              <RunCanvas graph={graph} kinds={kinds.data} states={states} steps={stepWords} label={t("runs.workflow.canvas_label", { name: pinned.data?.name ?? workflowId })} onOpenNode={setOpened} />
             </div>
           )}
           {opened !== null && (

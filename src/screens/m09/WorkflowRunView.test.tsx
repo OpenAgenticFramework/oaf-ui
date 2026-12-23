@@ -178,14 +178,35 @@ test("test_state_shown_with_icon_and_label_not_colour_alone[run]", { timeout: 30
   const { runId } = plantE1Run(fake, { until: "waiting", advance: true });
   await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
   await waitFor(() => expect(frameStates().sign_off).toBe("waiting_for_person"), WAIT);
-  const words: Record<string, string> = { done: "Done", skipped: "Skipped", waiting: "Waiting", waiting_for_person: "Needs you" };
+  // The run's words, with the step's time where it has one (as the workflow page's run overlay says them).
+  const words: Record<string, RegExp> = { done: /^Done · \d+(\.\d)? s$/, skipped: /^Skipped$/, waiting: /^Waiting$/, waiting_for_person: /^Needs you$/ };
   for (const [node, state] of Object.entries(frameStates())) {
     const frame = document.querySelector(`[data-node="${node}"][data-state]`)!;
-    const badge = frame.querySelector(`span[data-state="${state}"]`);
-    expect(badge, node).not.toBeNull();
-    expect(badge!.querySelector("svg[data-icon]"), node).not.toBeNull();
-    expect(badge!.textContent, node).toBe(words[state!]);
+    const badges = frame.querySelectorAll(`span[data-state="${state}"]`);
+    // One badge per step: the state is said once, in the run's words.
+    expect(badges, node).toHaveLength(1);
+    expect(badges[0].querySelector("svg[data-icon]"), node).not.toBeNull();
+    expect(badges[0].textContent, node).toMatch(words[state!]);
   }
+});
+
+test("each step on the run page's diagram says its state with its time, on the drawing and in the list", { timeout: 30_000 }, async () => {
+  const fake = new FakeApi();
+  const { runId } = plantE1Run(fake, { advance: true });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await waitFor(() => expect(screen.getByTestId("run-status")).toHaveTextContent("Done"), WAIT);
+  await waitFor(() => expect(frameStates().notify).toBe("done"), WAIT);
+  const canvas = screen.getByTestId("run-canvas");
+  // The same meta as the workflow page's run overlay (`RunStepMeta`): one per drawn step.
+  await waitFor(() => expect(within(canvas).getAllByTestId("run-step")).toHaveLength(NODES.length), WAIT);
+  const meta = (root: HTMLElement, node: string) => root.querySelector(`[data-node="${node}"] [data-testid=run-step], [data-node-id="${node}"] [data-testid=run-step]`);
+  expect(meta(canvas, "triage")).toHaveTextContent(/^Done · \d+(\.\d)? s$/);
+  expect(meta(canvas, "reply")).toHaveTextContent(/^Skipped$/);
+  // The list view says the same words.
+  await userEvent.setup().click(screen.getByRole("button", { name: "List" }));
+  const list = screen.getAllByTestId("run-step");
+  expect(list).toHaveLength(NODES.length);
+  expect(list.some((el) => /^Done · \d+(\.\d)? s$/.test(el.textContent ?? ""))).toBe(true);
 });
 
 test("a failed test run of a draft is drawn from its snapshot, the failed step red, its input, output and error in its panel", { timeout: 30_000 }, async () => {
