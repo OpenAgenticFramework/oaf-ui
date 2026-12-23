@@ -527,10 +527,10 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
       </Disclosure>
     );
 
-  // A workflow run's main component is its diagram: the whole work area, like the canvas pages; an agent
-  // run is read top to bottom at the content width (LAYOUT.md "Page widths").
+  // Every run, of any kind and before it is read, has the runs pages' one width (LAYOUT.md "Page widths"): the
+  // column keeps the list's edges, and does not move once the run's kind is known.
   return (
-    <Page width={workflow ? "full" : "content"} className="oaf-explain-beside">
+    <Page width="wide" className="oaf-explain-beside">
       <header className="grid gap-2">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
           <Link href="/runs" className="inline-flex w-fit items-center gap-1 text-fg-muted underline-offset-4 hover:text-fg hover:underline">

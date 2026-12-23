@@ -726,6 +726,37 @@ test("the header says what ran: the input as the heading, the status beside it, 
   expect(within(meta).getByTestId("run-took")).toBeInTheDocument();
 });
 
+test("every state of the run page has the runs pages' one width: its code loading, the run being read, an agent run, a workflow run", async () => {
+  const width = () => document.querySelector("#main [data-page], [data-page]")?.getAttribute("data-width");
+  const fake = new FakeApi();
+  const agentRun = fake.plantRun();
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  fake.on(
+    "GET",
+    `/v1/runs/${agentRun}`,
+    async (req) => {
+      await held;
+      return fake.answerUnheld(req);
+    },
+    100,
+  );
+  const view = await renderSignedIn(fake, () => <RunPage runId={agentRun} pollMs={POLL} />);
+  // The first frame is the lazy page's fallback, then the page itself while the run is read.
+  expect(width()).toBe("wide");
+  await screen.findByTestId("run-loading", {}, { timeout: 5000 });
+  expect(width()).toBe("wide");
+  release();
+  await waitFor(() => expect(screen.getByTestId("run-status")).toBeInTheDocument());
+  expect(width()).toBe("wide");
+  view.unmount();
+
+  const { runId } = plantE1Run(fake, { advance: true });
+  await renderSignedIn(fake, () => <RunPage runId={runId} pollMs={POLL} />);
+  await screen.findByTestId("workflow-run");
+  expect(width()).toBe("wide");
+});
+
 test("the answer comes first, as markdown, and Copy puts its text on the clipboard", async () => {
   const fake = new FakeApi();
   const runId = fake.plantRun();

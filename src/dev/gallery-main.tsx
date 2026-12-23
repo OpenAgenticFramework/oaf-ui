@@ -787,6 +787,22 @@ if (params.has("onboarded")) fake.onboardingProfile().completed = true;
 const downPaths = new Set(params.getAll("down"));
 for (const path of downPaths) fake.on("GET", path, (req) => (downPaths.size > 0 ? errorResponse(503, "platform.unavailable") : fake.answerUnheld(req)), Number.MAX_SAFE_INTEGER);
 (window as unknown as { __oafUp(): void }).__oafUp = () => downPaths.clear();
+// `?hold=<path>` (repeatable): every GET of that path waits, unanswered, until `window.__oafRelease()`, so a page's
+// loading state can be measured as it is drawn (the runs pages' one width, e2e/runs-width.spec.ts).
+const holdPaths = new Set(params.getAll("hold"));
+let releaseHeld: () => void = () => {};
+const heldUntil = new Promise<void>((resolve) => (releaseHeld = resolve));
+for (const path of holdPaths)
+  fake.on(
+    "GET",
+    path,
+    async (req) => {
+      await heldUntil;
+      return fake.answerUnheld(req);
+    },
+    Number.MAX_SAFE_INTEGER,
+  );
+(window as unknown as { __oafRelease(): void }).__oafRelease = () => releaseHeld();
 // `?empty_first=<path>` (repeatable): that list's first two pages come back with no rows and a cursor, as
 // oaf-api may answer a list it filters after reading, so the list's reading on past them can be seen.
 for (const path of params.getAll("empty_first")) emptyPagesFirst(fake, path, 2);
