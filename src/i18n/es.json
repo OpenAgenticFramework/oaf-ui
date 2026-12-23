@@ -2598,6 +2598,7 @@
       "inputs": "Cantidad de entradas",
       "interval_s": "Revisar cada, en segundos",
       "keep": "Conservar los elementos donde",
+      "keep_source": "Conservar el elemento original",
       "key": "Ordenar por",
       "message": "Mensaje",
       "missed": "Si se perdió una ejecución",

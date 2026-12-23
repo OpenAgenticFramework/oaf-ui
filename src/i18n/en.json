@@ -2598,6 +2598,7 @@
       "inputs": "Number of inputs",
       "interval_s": "Check every, in seconds",
       "keep": "Keep items where",
+      "keep_source": "Keep the original item",
       "key": "Sort by",
       "message": "Message",
       "missed": "If a run was missed",
