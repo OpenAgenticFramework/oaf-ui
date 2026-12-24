@@ -14,7 +14,7 @@ import { plantE1Run } from "../../api/fake.workflowRuns";
 import { renderSignedIn } from "../harness";
 import RunPage from "./RunPage";
 import { chooseStep } from "./runPage.testing";
-import { childRunOf } from "./parentStep";
+import { childRunOf, childRunsOf } from "./parentStep";
 
 const POLL = 5;
 const WAIT = { timeout: 8000 };
@@ -30,6 +30,71 @@ test("a step's output names its agent run only by a run id: in an item, a list o
   expect(childRunOf({ answer: "a" })).toBeNull();
   expect(childRunOf(null)).toBeNull();
   expect(childRunOf("run_9")).toBeNull();
+});
+
+test("a step row's items are read as the service sends them, `outputs.<port>.items`, every item in order", () => {
+  const outputs = { main: { count: 2, items: [{ answer: "a", run: "run_1" }, { answer: "b", run: "run_2" }] } };
+  expect(childRunOf(outputs)).toBe("run_1");
+  expect(childRunsOf({ output: undefined, outputs })).toEqual(["run_1", "run_2"]);
+  // Items kept by reference are not read; a row without `outputs` falls back to `output`.
+  expect(childRunsOf({ output: undefined, outputs: { main: { count: 900, file_id: "fil_1", kind: "items_ref" } } })).toEqual([]);
+  expect(childRunsOf({ output: { answer: "a", run: "run_3" }, outputs: null })).toEqual(["run_3"]);
+});
+
+/**
+ * E1 played to the end with its rows as the service sends them (review #283): no `output`, the items under
+ * `outputs.<port>.items`, a `seq` each. The triage step ran two items (per_item), this agent run the second; the
+ * `urgent` step after it passed the item on, so it names the run too, and is listed first with a later `seq`.
+ */
+function plantServiceRows(opts: { byReference?: boolean } = {}) {
+  const fake = new FakeApi();
+  const { runId: workflowRunId } = plantE1Run(fake, { advance: true });
+  const child = fake.plantTraceRun({ parentRunId: workflowRunId, awaited: true, steps: [{ type: "run.output.produced", payload: { answer: "urgent" } }] });
+  const item = { answer: "urgent", data: { priority: "high" }, files: [], run: child };
+  const rows = fake.runSteps.get(workflowRunId) ?? [];
+  rows.forEach((row, at) => {
+    row.seq = at + 1;
+    if (row.node_id === "triage" && row.status === "succeeded") {
+      delete row.output;
+      row.outputs = opts.byReference
+        ? { main: { count: 2, items: { kind: "items_ref", file_id: "fil_items", count: 2 } } }
+        : { main: { count: 2, items: [{ answer: "cold", data: null, files: [], run: "run_other" }, item] } };
+    }
+    if (row.node_id === "urgent") {
+      delete row.output;
+      row.outputs = { true: { count: 1, items: [item] } };
+      row.seq = 100;
+    }
+  });
+  const urgent = rows.findIndex((row) => row.node_id === "urgent");
+  rows.unshift(...rows.splice(urgent, 1));
+  return { fake, workflowRunId, child };
+}
+
+test("on the service's rows, an agent run started by a step's second item goes back to that agent step, not a later one", { timeout: 30_000 }, async () => {
+  const { fake, workflowRunId, child } = plantServiceRows();
+  await openRun(fake, child);
+  const back = await screen.findByRole("link", { name: "Back to step triage in Support intake" }, WAIT);
+  expect(back).toHaveAttribute("href", `/runs/${workflowRunId}?step=triage`);
+  const other = await screen.findByTestId("run-answer-step-output", {}, WAIT);
+  expect(within(other).getByRole("link")).toHaveAttribute("href", `/runs/${workflowRunId}?step=triage&io=output`);
+});
+
+test("on the service's rows, when the agent step's items are kept by reference, no step is named rather than a later one", { timeout: 30_000 }, async () => {
+  const { fake, child } = plantServiceRows({ byReference: true });
+  await openRun(fake, child);
+  await waitFor(() => expect(screen.getByTestId("run-starter")).toHaveTextContent("Another run"), WAIT);
+  await new Promise((done) => setTimeout(done, 100));
+  expect(screen.queryByTestId("run-back-step")).toBeNull();
+  expect(screen.queryByTestId("run-answer-step-output")).toBeNull();
+});
+
+test("on the service's rows, a workflow agent step links to an agent run it started", { timeout: 30_000 }, async () => {
+  const { fake, workflowRunId } = plantServiceRows();
+  await openRun(fake, workflowRunId);
+  const panel = await chooseStep("triage");
+  const open = await within(panel).findByRole("link", { name: "Open its agent run" }, WAIT);
+  expect(open).toHaveAttribute("href", "/runs/run_other");
 });
 
 /** E1 played to the end, and an agent run whose parent is it; `link` is what the triage step's output says. */

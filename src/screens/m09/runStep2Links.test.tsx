@@ -40,6 +40,13 @@ test("a result line says an agent step's answer, never the id of the run that an
   expect(oneLine({ status: "sent", id: "run_01a29f", count: 2 })).toBe("status sent · count 2");
   expect(oneLine({ files: [], run: "run_01a29f" })).toBeNull();
   expect(oneLine({ data: { score: 2 }, files: [], run: "run_01a29f" })).toBe('{"data":{"score":2}}');
+  // Nor alone, in a list, as the value itself, or deeper in the JSON fallback.
+  expect(oneLine({ run: "run_01a29f" })).toBeNull();
+  expect(oneLine({ id: "run_01a29f" })).toBeNull();
+  expect(oneLine([{ run: "run_01a29f" }])).toBeNull();
+  expect(oneLine("run_01a29f")).toBeNull();
+  expect(oneLine({ data: { score: 2, run: "run_01a29f", files: [] }, files: [], run: "run_01a29f" })).toBe('{"data":{"score":2}}');
+  expect(oneLine({ note: "kept" })).toBe("kept");
 });
 
 test("a workflow run whose pinned version cannot be read keeps its Input and Result rows, without links (review #280 P2-1)", { timeout: 30_000 }, async () => {

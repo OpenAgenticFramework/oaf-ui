@@ -27,7 +27,7 @@ import { cn } from "../../ds/cn";
 import { useT } from "../../i18n";
 import { Link } from "../../shell/router";
 import { quotableCode } from "./events";
-import { childRunOf } from "./parentStep";
+import { childRunsOf } from "./parentStep";
 import { ANSWER_HEADING } from "./RunIoRows";
 import { IoBox, type IoContent } from "./IoBox";
 import { formatDuration } from "./recentRuns";
@@ -118,8 +118,9 @@ export function WorkflowStepPanel(props: {
   const pendingActionId = props.view?.pendingActionId ?? null;
   const progress = props.view?.progress ?? null;
   const totals = nodeTotals(run);
-  // The agent run an agent step started: its output's `run` (M08 `agent.published`), the last attempt's that names one.
-  const agentRun = props.callsModel ? ([...props.steps].reverse().map((row) => childRunOf(row.output)).find((id) => id !== null) ?? null) : null;
+  // The agent run an agent step started: its items' `run` (M08 `agent.published`, read from the row's `outputs`), the
+  // last attempt's that names one.
+  const agentRun = props.callsModel ? ([...props.steps].reverse().map((row) => childRunsOf(row)[0] ?? null).find((id) => id !== null) ?? null) : null;
   const time = new Intl.DateTimeFormat(i18n.language, { timeStyle: "medium" });
   const byAttempt = new Map(props.steps.map((s) => [attemptKey(s), s]));
   const attempts = run?.attempts ?? [];

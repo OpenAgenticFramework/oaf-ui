@@ -320,6 +320,10 @@ export interface StepRow {
   hasInput: boolean;
   hasOutput: boolean;
   errorCode: string | null;
+  /** The row's place in the run (M09 `Step.seq`, strictly increasing), when the service gives it. */
+  seq?: number | null;
+  /** The row's items by output port as the service sends them (M09 `Step.outputs`: `{<port>: {count, items}}`). */
+  outputs?: unknown;
 }
 
 export function stepRowOf(raw: Record<string, unknown>): StepRow {
@@ -334,6 +338,8 @@ export function stepRowOf(raw: Record<string, unknown>): StepRow {
     hasInput: raw.input !== undefined && raw.input !== null,
     hasOutput: raw.output !== undefined && raw.output !== null,
     errorCode: errorCodeOf(raw.error),
+    seq: int(raw.seq),
+    outputs: raw.outputs,
   };
 }
 

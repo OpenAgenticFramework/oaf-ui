@@ -6,10 +6,13 @@
  *
  * The data, by the M08 contract (OpenAgenticFramework `docs/architecture/contracts/M08-workflows.md`, node kind
  * `agent.published`, and `agent.quick` "the output item as `agent.published`"): each output item of the step is
- * exactly `{answer, data, files, run}` (plus `source`), `run` the agent run it started. The agent run's
+ * exactly `{answer, data, files, run}` (plus `source`), `run` the agent run it started. The service's step rows
+ * carry the items under `outputs.<port>.items` (M09 `Step.outputs`, `ItemsSummary`). The agent run's
  * `parent_run_id` is the workflow run. So:
- * - step to agent run: the step's output `run`;
- * - agent run to step: its `parent_run_id`, then that run's steps whose output `run` is this run's id.
+ * - step to agent run: the `run` of the step's items;
+ * - agent run to step: its `parent_run_id`, then the first of that run's step rows (by `seq`) one of whose items
+ *   names this run. Steps after the agent step pass its items on (an approval, a write), so they name it too; the
+ *   agent step's row is always the earliest.
  * A `run` that is missing, empty or not a run id (a quick agent, an old run), a parent that is not a workflow run,
  * or no step naming the run: no link, and the page says what it said before.
  */
@@ -31,28 +34,50 @@ function runIn(item: unknown): string | null {
   return typeof run === "string" && RUN_ID.test(run) ? run : null;
 }
 
-/**
- * The agent run a step's output names, or null: an output item (`{answer, data, files, run}`), a list of them, or
- * the items by port (`{main: [...]}`), the first item that names one.
- */
-export function childRunOf(output: unknown): string | null {
+function runsIn(output: unknown, out: string[]): void {
   if (Array.isArray(output)) {
     for (const item of output) {
       const run = runIn(item);
-      if (run) return run;
+      if (run) out.push(run);
     }
-    return null;
+    return;
   }
   const own = runIn(output);
-  if (own) return own;
+  if (own) {
+    out.push(own);
+    return;
+  }
   if (output && typeof output === "object") {
     for (const items of Object.values(output)) {
-      if (!Array.isArray(items)) continue;
-      const run = childRunOf(items);
-      if (run) return run;
+      if (Array.isArray(items)) runsIn(items, out);
+      // A port's items as the service sends them (`{count, items}`); items kept by reference are not read here.
+      else if (items && typeof items === "object" && Array.isArray((items as { items?: unknown }).items)) runsIn((items as { items: unknown[] }).items, out);
     }
   }
-  return null;
+}
+
+/** Whether a row's `outputs` keeps a port's items by reference (M09 `ItemsRef`), which this page does not read. */
+function hasItemsByReference(outputs: unknown): boolean {
+  if (!outputs || typeof outputs !== "object") return false;
+  return Object.values(outputs).some((port) => port !== null && typeof port === "object" && (port as { items?: unknown }).items !== undefined && !Array.isArray((port as { items?: unknown }).items));
+}
+
+/**
+ * The agent run a step's output names, or null: an output item (`{answer, data, files, run}`), a list of them, the
+ * items by port (`{main: [...]}`) or a row's `outputs` (`{main: {count, items}}`), the first item that names one.
+ */
+export function childRunOf(output: unknown): string | null {
+  const out: string[] = [];
+  runsIn(output, out);
+  return out[0] ?? null;
+}
+
+/** Every agent run a step row's items name, in item order: its `outputs` as the service sends them, else `output`. */
+export function childRunsOf(row: Pick<StepRow, "output" | "outputs">): string[] {
+  const out: string[] = [];
+  runsIn(row.outputs, out);
+  if (out.length === 0) runsIn(row.output, out);
+  return out;
 }
 
 /** Every step row of a run, following the list's cursor (`listRunSteps` pages are at most 200; fifty pages is far
@@ -101,6 +126,11 @@ export function useParentStep(run: Run | undefined): ParentStep | null {
     queryFn: () => listAllRunSteps(client, workflowParent!.id),
   });
   if (!run || !workflowParent || !steps.data) return null;
-  const row = steps.data.find((r) => r.nodeId !== null && childRunOf(r.output) === run.id);
+  // The earliest row naming the run is the agent step that started it; later ones only passed its items on. An
+  // earlier row whose items are kept by reference may be that step, unread: then no link rather than a wrong one.
+  const rows = steps.data.map((r, at) => ({ r, order: r.seq ?? at }));
+  const first = rows.filter(({ r }) => r.nodeId !== null && childRunsOf(r).includes(run.id)).sort((a, b) => a.order - b.order)[0];
+  const unread = first !== undefined && rows.some(({ r, order }) => order < first.order && r.nodeId !== null && hasItemsByReference(r.outputs));
+  const row = unread ? undefined : first?.r;
   return row?.nodeId ? { workflowRunId: workflowParent.id, workflow: workflowParent.definition, nodeId: row.nodeId } : null;
 }
