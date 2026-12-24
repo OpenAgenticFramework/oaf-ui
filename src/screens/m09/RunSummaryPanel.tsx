@@ -10,7 +10,7 @@
 import type { ReactNode } from "react";
 import { useT } from "../../i18n";
 
-export function RunSummaryPanel({ hint, name, children }: { hint: string; name: string | null; children: ReactNode }) {
+export function RunSummaryPanel({ hint, children }: { hint: string; children: ReactNode }) {
   const t = useT();
   return (
     <section aria-labelledby="run-summary-title" className="flex min-h-0 flex-1 flex-col" data-testid="run-summary">
@@ -18,7 +18,6 @@ export function RunSummaryPanel({ hint, name, children }: { hint: string; name: 
         <h2 id="run-summary-title" tabIndex={-1} data-pane-stop="" className="text-lg font-semibold text-fg">
           {t("run_page.summary.title")}
         </h2>
-        {name && <p className="text-sm wrap-anywhere text-fg-muted">{name}</p>}
       </div>
       <div className="oaf-bench-scroll grid content-start gap-stack-lg p-inset-md">
         <p className="text-caption text-fg-muted">{hint}</p>

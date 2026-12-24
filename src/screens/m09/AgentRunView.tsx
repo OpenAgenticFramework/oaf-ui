@@ -292,7 +292,7 @@ export function AgentRunView({
       />
     </div>
   ) : (
-    <RunSummaryPanel hint={t("run_page.summary.hint_agent")} name={null}>
+    <RunSummaryPanel hint={t("run_page.summary.hint_agent")}>
       {summary}
     </RunSummaryPanel>
   );

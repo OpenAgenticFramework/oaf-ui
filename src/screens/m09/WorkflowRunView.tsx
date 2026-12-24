@@ -296,7 +296,7 @@ export default function WorkflowRunView({
         />
       </div>
     ) : (
-      <RunSummaryPanel hint={t("run_page.summary.hint_workflow")} name={pinned.data?.name ?? null}>
+      <RunSummaryPanel hint={t("run_page.summary.hint_workflow")}>
         <WorkflowTotals model={model} />
         {graph && <RunIoPointers graph={graph} onSelect={choose} />}
         {summary}
