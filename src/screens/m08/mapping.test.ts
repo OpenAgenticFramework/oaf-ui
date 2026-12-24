@@ -22,6 +22,7 @@ test("a list or an object is picked whole: a hole would make it text (oaf-ui#272
   expect(fieldReference(["score"], "number")).toBe("{{ item.score }}");
   expect(defaultReference(["files"], "", "array")).toBe("item.?files.orValue([])");
   expect(defaultReference(["files"], '["a"]', "array")).toBe('item.?files.orValue(["a"])');
+  expect(defaultReference(["files"], '["{{x"]', "array")).toBe('item.?files.orValue(["{\\u007bx"])');
   expect(defaultReference(["files"], "{}", "array")).toBe("item.?files.orValue([])");
   expect(defaultReference(["contact"], "nobody", "object")).toBe("item.?contact.orValue({})");
   // A whole expression somebody typed stays whole, so a number keeps its type.
@@ -43,6 +44,10 @@ test("referencedPath reads back what the picker and the default form write, and 
   expect(referencedPath(defaultReference(["tags"], "", "array"))).toEqual({ path: ["tags"], optional: true, whole: true });
   expect(referencedPath("{{ item.a }} and {{ item.b }}")).toBeNull();
   expect(referencedPath("item.a + 1")).toBeNull();
+  // More than one field with its default: a person's own expression, never to be replaced by one.
+  for (const typed of ["item.a.orValue(1) + item.b.orValue(2)", "item.?n.orValue(0) > size(item.tags)", 'item.a.orValue("x").startsWith("y")', "{{ item.a.orValue(1) }} and {{ item.b.orValue(2) }}"]) {
+    expect(referencedPath(typed)).toBeNull();
+  }
 });
 
 test("tokenize keeps every character, marks holes and the item variable", () => {

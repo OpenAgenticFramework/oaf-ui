@@ -10,7 +10,7 @@
  * - `fieldReference(path, type)` is what the picker writes: a holed reference, `{{ item.a.b }}`, or for a
  *   list or an object the whole expression `item.a.b`, since a hole always gives text (ADR 0003).
  *   `defaultReference(path, text, type)` is "use a default when missing": the optional form
- *   `{{ item.?a.?b.orValue(<default>) }}` (P4S-8: `default(x, d)` is not in the language).
+ *   `{{ item.?a.?b.orValue(<default>) }}`, whole for a list or an object too (P4S-8: `default(x, d)` is not in the language).
  * - `tokenize(text)` splits an expression for highlighting: text outside holes, hole marks, and inside
  *   holes (or a whole expression) identifiers, strings, numbers, operators. It is a highlighter, not a
  *   parser: a wrong colour is the worst it can do, and the service's check is what marks problems.
@@ -107,7 +107,8 @@ export function defaultLiteral(text: string, type: FieldType | undefined): strin
   if (isWhole(type)) {
     try {
       const value: unknown = JSON.parse(trimmed);
-      if (typeOf(value) === type) return JSON.stringify(value);
+      // `{{` inside a string would open a hole.
+      if (typeOf(value) === type) return JSON.stringify(value).replace(/\{\{/g, "{\\u007b");
     } catch {
       // Not JSON: the empty one.
     }
@@ -120,11 +121,12 @@ export function defaultLiteral(text: string, type: FieldType | undefined): strin
 export const defaultReference = (path: readonly string[], text: string, type?: FieldType, whole = false): string =>
   written(`${selector(path, true)}.orValue(${defaultLiteral(text, type)})`, whole || isWhole(type));
 
-/** The field path a mapping value references, when it is exactly what the picker (or the default form) writes. */
+/** The field path a mapping value references, when it is exactly what the picker (or the default form) writes:
+ *  one field, its default a single literal. "Use a default" replaces the whole value, so anything more is not one. */
 export function referencedPath(value: string): { path: string[]; optional: boolean; whole: boolean } | null {
   const text = value.trim();
   const hole = /^\{\{(.*)\}\}$/s.exec(text);
-  const m = /^(item(?:(?:\.\??[A-Za-z_][A-Za-z0-9_]*)|(?:\[\??"(?:[^"\\]|\\.)*"\]))+)(\.orValue\(.*\))?$/.exec((hole ? hole[1] : text).trim());
+  const m = /^(item(?:(?:\.\??[A-Za-z_][A-Za-z0-9_]*)|(?:\[\??"(?:[^"\\]|\\.)*"\]))+)(\.orValue\((?:"(?:[^"\\]|\\.)*"|-?[\d.]+|true|false|\[[^\]]*\]|\{[^}]*\})\))?$/.exec((hole ? hole[1] : text).trim());
   if (!m) return null;
   const path: string[] = [];
   const seg = /\.\??([A-Za-z_][A-Za-z0-9_]*)|\[\??("(?:[^"\\]|\\.)*")\]/g;
