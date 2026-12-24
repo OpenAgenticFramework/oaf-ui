@@ -43,6 +43,9 @@ test("referencedPath reads back what the picker and the default form write, and 
   expect(referencedPath(fieldReference(["tags"], "array"))).toEqual({ path: ["tags"], optional: false, whole: true });
   expect(referencedPath(defaultReference(["tags"], "", "array"))).toEqual({ path: ["tags"], optional: true, whole: true });
   expect(referencedPath("{{ item.a }} and {{ item.b }}")).toBeNull();
+  for (const text of ['[["a]b"],{"c":{"d":")"}}]', '["{{x"]']) {
+    expect(referencedPath(defaultReference(["tags"], text, "array"))).toEqual({ path: ["tags"], optional: true, whole: true });
+  }
   expect(referencedPath("item.a + 1")).toBeNull();
   // More than one field with its default: a person's own expression, never to be replaced by one.
   for (const typed of ["item.a.orValue(1) + item.b.orValue(2)", "item.?n.orValue(0) > size(item.tags)", 'item.a.orValue("x").startsWith("y")', "{{ item.a.orValue(1) }} and {{ item.b.orValue(2) }}"]) {

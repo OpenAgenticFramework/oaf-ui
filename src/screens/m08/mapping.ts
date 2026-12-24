@@ -126,8 +126,15 @@ export const defaultReference = (path: readonly string[], text: string, type?: F
 export function referencedPath(value: string): { path: string[]; optional: boolean; whole: boolean } | null {
   const text = value.trim();
   const hole = /^\{\{(.*)\}\}$/s.exec(text);
-  const m = /^(item(?:(?:\.\??[A-Za-z_][A-Za-z0-9_]*)|(?:\[\??"(?:[^"\\]|\\.)*"\]))+)(\.orValue\((?:"(?:[^"\\]|\\.)*"|-?[\d.]+|true|false|\[[^\]]*\]|\{[^}]*\})\))?$/.exec((hole ? hole[1] : text).trim());
+  const m = /^(item(?:(?:\.\??[A-Za-z_][A-Za-z0-9_]*)|(?:\[\??"(?:[^"\\]|\\.)*"\]))+)(?:\.orValue\((.*)\))?$/.exec((hole ? hole[1] : text).trim());
   if (!m) return null;
+  if (m[2] !== undefined) {
+    try {
+      JSON.parse(m[2]); // One literal, as `defaultLiteral` writes it.
+    } catch {
+      return null;
+    }
+  }
   const path: string[] = [];
   const seg = /\.\??([A-Za-z_][A-Za-z0-9_]*)|\[\??("(?:[^"\\]|\\.)*")\]/g;
   let s: RegExpExecArray | null;
