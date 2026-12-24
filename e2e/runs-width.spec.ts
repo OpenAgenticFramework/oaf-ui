@@ -134,16 +134,16 @@ test("a workflow run's drawing starts at the column's edge, the right panel ends
   expect(await canvas.locator(".react-flow__edge.oaf-edge-flow").count()).toBeGreaterThan(0);
 });
 
-test("a run is headed by what ran, as the list names it, with the input's words under it", async ({ page }) => {
+test("a run is headed by what ran, as the list names it, with the input's words in the Input row under it", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page, "/runs/run_1");
   await expect(page.getByTestId("run-status")).toBeVisible();
   const heading = page.getByRole("heading", { level: 1 });
   const name = (await page.getByTestId("run-agent-link").textContent())!.trim();
   await expect(heading).toHaveAccessibleName(`Run: ${name}`);
-  const excerpt = page.getByTestId("run-excerpt");
-  await expect(excerpt).toHaveText(/^“.+”$/);
-  const [h, x] = [(await heading.boundingBox())!, (await excerpt.boundingBox())!];
+  const rows = page.getByTestId("run-io-rows");
+  await expect(rows.getByTestId("run-io-input-value")).toHaveText(/.+/);
+  const [h, x] = [(await heading.boundingBox())!, (await rows.boundingBox())!];
   // Under the heading, from the same start.
   expect(x.y).toBeGreaterThanOrEqual(h.y + h.height - 1);
   expect(Math.abs(x.x - h.x)).toBeLessThanOrEqual(1);
