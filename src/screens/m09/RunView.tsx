@@ -594,9 +594,10 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
               {run && name !== undefined ? <RunMeta run={run} name={name} fromStep={stepLink !== null} /> : !error && <RunLoading />}
             </div>
             {run && (
-              // `empty:hidden`: a run with nothing to offer (an ended diagnostic run, say) leaves no empty row of its own
-              // under the title on a phone. Not unmounted, so Cancel's open confirmation survives the run ending.
-              <div className="grid justify-items-end gap-2 max-sm:justify-items-start">
+              // Hidden when neither the actions nor the progress hold anything (review #280 P3-4): a run with nothing to
+              // offer (an ended diagnostic run, say) leaves no empty row under the title on a phone. Not unmounted, so
+              // Cancel's open confirmation survives the run ending.
+              <div className="grid justify-items-end gap-2 max-sm:justify-items-start [&:not(:has(>:not(:empty)))]:hidden">
                 <div className="flex flex-wrap items-center gap-2 empty:hidden" data-testid="run-actions">
                   <HeaderActions run={run} tryAgain={tryAgain} />
                 </div>
