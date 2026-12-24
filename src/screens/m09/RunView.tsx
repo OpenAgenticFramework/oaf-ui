@@ -200,7 +200,6 @@ function RunMeta({ run, name }: { run: Run; name: string | undefined }) {
   const href = useDefinitionLinks(run).meta;
   // The uploaded picture, from the readable list the page already reads for the name.
   const picture = readablePicture(useReadable(), run.definition.id);
-  const full = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "medium" });
   const items: ReactNode[] = [];
   // An agent's run: the agent's avatar (decorative) before its name, on the meta line's own 20 px.
   const avatar = kind === "agent" ? <AgentRobotAvatar agentId={run.definition.id} pictureFileId={picture} size={20} className="me-inline-xs align-bottom" /> : null;
@@ -227,7 +226,8 @@ function RunMeta({ run, name }: { run: Run; name: string | undefined }) {
   if (starter) items.push(<span key="who" data-testid="run-starter">{starter}</span>);
   if (run.started_at)
     items.push(
-      <time key="when" dateTime={run.started_at} title={full.format(new Date(run.started_at))}>
+      // How long ago; the exact start is said once, in the run summary (review #279, one place).
+      <time key="when" dateTime={run.started_at}>
         {relativeTime(run.started_at, i18n.language)}
       </time>,
     );

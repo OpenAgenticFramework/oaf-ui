@@ -132,3 +132,12 @@ test("an agent's events belong to the step they start: a model call's start is T
   const owners = eventSteps([step("preparing", "preparing"), step("e3", "thinking"), step("e4", "tool"), step("e7", "thinking")], events);
   expect(Object.fromEntries(owners)).toEqual({ e1: "preparing", e2: "e3", e3: "e3", e4: "e4", e5: "e4", e6: "e7", e7: "e7" });
 });
+
+test("the exact start time is said once, in the run summary; the header says how long ago", { timeout: 30_000 }, async () => {
+  await openWorkflowRun();
+  const meta = screen.getByTestId("run-meta");
+  const when = meta.querySelector("time")!;
+  expect(when).toHaveAttribute("datetime");
+  expect(when).not.toHaveAttribute("title");
+  expect(within(screen.getByTestId("run-side")).getByText("Started")).toBeInTheDocument();
+});
