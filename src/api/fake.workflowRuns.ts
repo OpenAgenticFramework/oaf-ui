@@ -14,7 +14,7 @@
  */
 import type { WorkflowGraph } from "../ds/canvas/graph";
 import type { FakeApi } from "./fake";
-import type { StepSeed } from "./fake.steps";
+import { mapItems, type StepSeed } from "./fake.steps";
 
 export interface ScriptEntry {
   status: "queued" | "starting" | "running" | "waiting" | "succeeded" | "failed" | "cancelled" | "timed_out";
@@ -165,4 +165,68 @@ export function lineRows(nodes: readonly string[], opts: { to: number; failed?: 
   const rows: StepSeed[] = nodes.slice(0, opts.to).map((node) => ({ id: stepOf(node), node_id: node, status: "succeeded", items: [{ subject: "Refund now" }] }));
   if (opts.failed) rows.push({ id: stepOf(nodes[opts.to]), node_id: nodes[opts.to], status: "failed" });
   return rows;
+}
+
+/** One triage item's answer (M08 `agent.published`: `{answer, data, files, run}`), `run` the agent run it started. */
+const triageItem = (answer: string, run: string | null) => ({ answer, data: { priority: answer === "urgent" ? "high" : "low" }, files: [], run });
+
+/**
+ * E1 with its agent step run over three items (per_item, runs step 2f): item 1 and item 2 each answered by the agent
+ * run in `runs` (`null`: an item that names no run), item 3 kept by reference, unread. The triage rows are item rows
+ * with ids of their own, as the service lists them.
+ */
+export function multiItemScript(actionId: string, runs: readonly [string | null, string | null]): ScriptEntry[] {
+  const script = e1Script(actionId);
+  const ref = { main: { kind: "items_ref", file_id: "fil_triage_items", count: 1, size_bytes: 2048 } };
+  script[3] = {
+    status: "running",
+    events: [succeeded("stp_intake", 4, undefined, { main: [{ subject: "Refund now" }, { subject: "Card declined" }, { subject: "Invoice copy" }] }), started("stp_triage_1", "triage", 0), started("stp_triage_2", "triage", 1), started("stp_triage_3", "triage", 2)],
+  };
+  script[4] = {
+    status: "running",
+    events: [
+      succeeded("stp_triage_1", 1840, 212, { main: [triageItem("urgent", runs[0])] }),
+      succeeded("stp_triage_2", 1610, 190, { main: [triageItem("cold", runs[1])] }),
+      { type: "run.step.succeeded", payload: { step_id: "stp_triage_3", output_refs: ref, duration_ms: 1700, tokens: 201 } },
+    ],
+  };
+  script[5] = { status: "running", events: [started("stp_urgent", "urgent", 0)] };
+  return script;
+}
+
+/** The `listRunSteps` rows of `multiItemScript(…, runs)`. */
+export function multiItemRows(runs: readonly [string | null, string | null]): StepSeed[] {
+  const [intake, , , ...rest] = e1StepRows();
+  return [
+    { ...intake, items: [{ subject: "Refund now" }, { subject: "Card declined" }, { subject: "Invoice copy" }] },
+    { id: "stp_triage_1", node_id: "triage", item_index: 0, status: "succeeded", items: [triageItem("urgent", runs[0])] },
+    { id: "stp_triage_2", node_id: "triage", item_index: 1, status: "succeeded", items: [triageItem("cold", runs[1])] },
+    { id: "stp_triage_3", node_id: "triage", item_index: 2, status: "succeeded", outputs: { main: { count: 1, items: { kind: "items_ref", file_id: "fil_triage_items", count: 1, size_bytes: 2048 } } } },
+    ...rest,
+  ];
+}
+
+/**
+ * Plants `multiItemScript` on `fake` as a run of a published E1, with an agent run for each of the first two items
+ * when `linked` says so: `2` both, `1` the first only, `0` none. Returns the runs.
+ */
+export function plantMultiItemRun(fake: FakeApi, linked: 0 | 1 | 2 = 2, workflowId?: string): { workflowId: string; runId: string; children: string[] } {
+  let id = workflowId;
+  if (!id) {
+    id = fake.workflows.draft("Support intake", E1_GRAPH).id;
+    fake.workflows.publishAsSomebody(id);
+  }
+  // A child names its parent, so the run is planted first, played to the end, and its items then name the children.
+  const actionId = `pact_items_${fake.runs.size + 1}`;
+  const runId = fake.plantWorkflowRun({ workflowId: id, version: 1, script: multiItemScript(actionId, [null, null]), steps: multiItemRows([null, null]), advance: true });
+  const children = [0, 1].slice(0, linked).map((n) => fake.plantTraceRun({ parentRunId: runId, awaited: true, steps: [{ type: "run.output.produced", payload: { answer: n === 0 ? "urgent" : "cold" } }] }));
+  const runOf = (step: unknown) => (step === "stp_triage_1" ? children[0] : step === "stp_triage_2" ? children[1] : undefined) ?? null;
+  const state = fake.runs.get(runId)!;
+  for (const event of state.events) {
+    const output = (event.payload as { output?: { main?: { run: unknown }[] } }).output;
+    if (event.type === "run.step.succeeded" && output?.main) output.main = output.main.map((item) => ({ ...item, run: runOf(event.payload.step_id) }));
+  }
+  for (const row of fake.runSteps.get(runId) ?? []) mapItems(row, (item) => ({ ...item, run: runOf(row.id) }));
+  fake.plantPendingAction({ id: actionId, kind: "workflow_approval", run_id: runId, step_id: "stp_sign_off", created_by_run: runId, subject: "Approve the urgent ticket" });
+  return { workflowId: id, runId, children };
 }

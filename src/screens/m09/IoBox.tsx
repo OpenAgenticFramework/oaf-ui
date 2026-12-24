@@ -14,17 +14,25 @@
  * - A value is shown as indented JSON, credential-named fields masked and the text capped (`payload.ts`); Copy
  *   copies exactly what is shown. A tab with nothing to show says why instead (`empty`) and Copy is off.
  */
-import { Check, Copy } from "lucide-react";
+import { ArrowRight, Check, Copy } from "lucide-react";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import type { ReactNode } from "react";
 import { Button } from "../../ds/components/button";
 import { useCopy } from "../../ds/patterns/copy";
 import { useT } from "../../i18n";
+import { Link } from "../../shell/router";
 import { payloadText } from "./payload";
 import type { IoTab } from "./runSelection";
 
 /** One half of the box: a value to show, or what to say in its place. */
 export type IoContent = { value: unknown } | { empty: ReactNode };
+
+/** One item of a step's output, numbered as the run numbers it (1-based), and the agent run it started, if any. */
+export interface IoItem {
+  n: number;
+  value: unknown;
+  run: string | null;
+}
 
 function textOf(content: IoContent): { text: string; truncated: boolean } | null {
   if (!("value" in content)) return null;
@@ -32,7 +40,23 @@ function textOf(content: IoContent): { text: string; truncated: boolean } | null
   return shown.text === "" ? null : shown;
 }
 
-export function IoBox({ input, output, tab, onTab, emptyText }: { input: IoContent; output: IoContent; tab: IoTab; onTab(tab: IoTab): void; /** What an empty value says ("No output"). */ emptyText?: { input: string; output: string } }) {
+export function IoBox({
+  input,
+  output,
+  outputItems,
+  tab,
+  onTab,
+  emptyText,
+}: {
+  input: IoContent;
+  output: IoContent;
+  /** The output as item rows, each linking to its own agent run (runs step 2f); Copy still copies the whole output. */
+  outputItems?: readonly IoItem[];
+  tab: IoTab;
+  onTab(tab: IoTab): void;
+  /** What an empty value says ("No output"). */
+  emptyText?: { input: string; output: string };
+}) {
   const t = useT();
   const [copied, copy] = useCopy();
   const shown = { input: textOf(input), output: textOf(output) };
@@ -48,7 +72,9 @@ export function IoBox({ input, output, tab, onTab, emptyText }: { input: IoConte
         data-testid={`io-${which}`}
         className="min-h-0 flex-1 overflow-auto overscroll-contain focus-visible:outline-offset-[-2px]"
       >
-        {text ? (
+        {which === "output" && text && outputItems && outputItems.length > 0 ? (
+          <ItemRows items={outputItems} />
+        ) : text ? (
           <>
             <pre className="m-0 p-inset-sm font-mono text-xs whitespace-pre-wrap break-all text-fg">{text.text}</pre>
             {text.truncated && (
@@ -100,5 +126,35 @@ export function IoBox({ input, output, tab, onTab, emptyText }: { input: IoConte
       {panel("input", input)}
       {panel("output", output)}
     </TabsPrimitive.Root>
+  );
+}
+
+/**
+ * The output's items, one row each: its number, a link to the agent run it started when it names one (its accessible
+ * name says which item), and its value. An item that names no run has no link.
+ */
+function ItemRows({ items }: { items: readonly IoItem[] }) {
+  const t = useT();
+  return (
+    <ol className="m-0 grid list-none divide-y divide-border p-0">
+      {items.map((item) => {
+        const shown = payloadText(item.value);
+        return (
+          <li key={item.n} data-testid="io-item" className="grid gap-1 p-inset-sm">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <span className="text-xs font-semibold text-fg">{t("runs.workflow.panel.item", { index: item.n })}</span>
+              {item.run !== null && (
+                <Link href={`/runs/${encodeURIComponent(item.run)}`} data-testid="io-item-run" className="inline-flex items-center gap-1 text-sm font-medium text-accent underline underline-offset-4">
+                  {t("run_page.step.open_item_run", { n: item.n })}
+                  <ArrowRight aria-hidden className="size-4" />
+                </Link>
+              )}
+            </div>
+            <pre className="m-0 font-mono text-xs whitespace-pre-wrap break-all text-fg">{shown.text}</pre>
+            {shown.truncated && <p className="text-xs text-fg-muted">{t("runs.workflow.panel.truncated")}</p>}
+          </li>
+        );
+      })}
+    </ol>
   );
 }

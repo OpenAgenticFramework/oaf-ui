@@ -88,12 +88,18 @@ test("on the service's rows, when the agent step's items are kept by reference, 
   expect(screen.queryByTestId("run-answer-step-output")).toBeNull();
 });
 
-test("on the service's rows, a workflow agent step links to an agent run it started", { timeout: 30_000 }, async () => {
-  const { fake, workflowRunId } = plantServiceRows();
+test("on the service's rows, a workflow agent step whose two items started agent runs links each item, not the step (runs step 2f)", { timeout: 30_000 }, async () => {
+  const { fake, workflowRunId, child } = plantServiceRows();
+  // The step's event says what its row says: two items, each with its run.
+  const items = (fake.runSteps.get(workflowRunId) ?? []).find((row) => row.node_id === "triage" && row.status === "succeeded")!.outputs!.main;
+  for (const event of fake.runs.get(workflowRunId)!.events)
+    if (event.type === "run.step.succeeded" && event.payload.step_id === "stp_triage") event.payload = { ...event.payload, output: { main: (items as { items: unknown[] }).items } };
   await openRun(fake, workflowRunId);
   const panel = await chooseStep("triage");
-  const open = await within(panel).findByRole("link", { name: "Open its agent run" }, WAIT);
-  expect(open).toHaveAttribute("href", "/runs/run_other");
+  await waitFor(() => expect(within(panel).getAllByTestId("io-item")).toHaveLength(2), WAIT);
+  expect(within(panel).queryByTestId("node-agent-run")).toBeNull();
+  expect(within(panel).getByRole("link", { name: "Open the agent run of item 1" })).toHaveAttribute("href", "/runs/run_other");
+  expect(within(panel).getByRole("link", { name: "Open the agent run of item 2" })).toHaveAttribute("href", `/runs/${child}`);
 });
 
 /** E1 played to the end, and an agent run whose parent is it; `link` is what the triage step's output says. */
