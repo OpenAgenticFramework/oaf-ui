@@ -26,7 +26,7 @@ import { RawTimeline } from "./RawTimeline";
 import { downloadText, RunDock } from "./RunDock";
 import { ioFor, useRunSelection, type IoTab } from "./runSelection";
 import { milestoneDuration, milestonesOf, shortDuration, type Milestone } from "./runSteps";
-import { ANSWER_HEADING, InHeader, isEmptyValue, oneLine, RunIoRows, type IoRow } from "./RunIoRows";
+import { ANSWER_HEADING, InHeader, isEmptyValue, oneLine, RunIoRows, TITLE_CHARS, type IoRow } from "./RunIoRows";
 import { RunSummaryPanel } from "./RunSummaryPanel";
 import { RunWorkbench } from "./RunWorkbench";
 import { Fact, FACTS_CLASS, StepPanelHead } from "./StepPanelHead";
@@ -185,6 +185,14 @@ function AgentStepPanel({
   );
 }
 
+/** Moves focus to the answer's heading at the top of the main pane, scrolled into view. */
+function focusAnswerHeading() {
+  const heading = document.getElementById(ANSWER_HEADING);
+  if (!heading) return;
+  heading.scrollIntoView({ block: "start" });
+  heading.focus();
+}
+
 /**
  * **The agent run's Input and Result rows** in the header (ph3b, user answer 4): the input's words with a link to the
  * step that received it (its Input tab); the result as a short line with a link that moves focus to the Answer
@@ -195,10 +203,13 @@ function AgentIoRows({
   milestones,
   names,
   selected,
+  answerShown,
   onFollow,
   onGoToAnswer,
 }: {
   run: Run;
+  /** The main pane shows an answer under its heading: the only case the row says "Answered" and links to it. */
+  answerShown: boolean;
   milestones: readonly Milestone[];
   names: ReadonlyMap<string, string>;
   selected: string | null;
@@ -210,7 +221,7 @@ function AgentIoRows({
   const words = oneLine(run.input);
   const input: IoRow = {
     value: words ?? t(isEmptyValue(run.input) ? "run_page.io_rows.no_input" : "run_page.io_rows.no_words"),
-    full: words ?? undefined,
+    full: oneLine(run.input, TITLE_CHARS) ?? undefined,
     link: first
       ? {
           name: names.get(first.id) ?? first.id,
@@ -225,13 +236,13 @@ function AgentIoRows({
   const answered = milestones.find((m) => m.kind === "answered" && m.state === "done");
   const kept = run.data_kept && !run.summary_only;
   let result: IoRow;
-  if (answered && kept) {
+  if (answerShown) {
     const answer = t("run_page.io_rows.answer");
     result = {
       value: t("run_page.io_rows.answered"),
       link: { name: answer, label: t("run_page.io_rows.answer_link"), href: `#${ANSWER_HEADING}`, onFollow: onGoToAnswer, arrow: "down", testId: "run-io-result-link" },
     };
-  } else if (answered) {
+  } else if (answered && !kept) {
     result = { value: t("run_page.io_rows.answered_not_kept") };
   } else if (isRunOver(run)) {
     result = { wait: t("run_page.io_rows.no_answer") };
@@ -247,6 +258,7 @@ export function AgentRunView({
   pollMs,
   conversationIdle,
   answer,
+  answered,
   summary,
   reveal,
   error,
@@ -257,6 +269,8 @@ export function AgentRunView({
   conversationIdle: boolean;
   /** The answer and what came with it, shown once at the top of the main pane. */
   answer: ReactNode;
+  /** `answer` shows an answer under its heading (not only files or a "no answer" line). */
+  answered: boolean;
   summary: ReactNode;
   reveal?: StepReveal | null;
   error: boolean;
@@ -275,6 +289,7 @@ export function AgentRunView({
   const opener = useRef<HTMLElement | null>(null);
   const focusPanel = useRef(false);
   const focusBack = useRef(false);
+  const focusAnswer = useRef(false);
   const choose = useCallback(
     (id: string) => {
       if (selection.step === null && document.activeElement instanceof HTMLElement) opener.current = document.activeElement;
@@ -291,17 +306,25 @@ export function AgentRunView({
     if (selected !== null && focusPanel.current) {
       focusPanel.current = false;
       document.getElementById(`step-${selected.replace(/[^a-zA-Z0-9_-]/g, "_")}`)?.focus();
+    } else if (selected === null && focusAnswer.current) {
+      focusAnswer.current = false;
+      focusAnswerHeading();
     } else if (selected === null && focusBack.current) {
       focusBack.current = false;
       if (opener.current?.isConnected) opener.current.focus();
     }
   }, [selected]);
+  // Under 960 px a chosen step is pushed in place of the main pane, which hides the answer: back to the run's
+  // summary first (as the step's Back does), then the answer's heading takes focus.
   const goToAnswer = () => {
-    const heading = document.querySelector<HTMLElement>("[data-testid=run-answer] h2");
+    const heading = document.getElementById(ANSWER_HEADING);
     if (!heading) return;
-    heading.tabIndex = -1;
-    heading.scrollIntoView({ block: "start" });
-    heading.focus();
+    if (selection.step !== null && heading.getClientRects().length === 0) {
+      focusAnswer.current = true;
+      selection.clear();
+      return;
+    }
+    focusAnswerHeading();
   };
 
   const stepOf = useCallback(
@@ -361,7 +384,7 @@ export function AgentRunView({
   return (
     <>
       <InHeader which="io">
-        <AgentIoRows run={run} milestones={milestones} names={names} selected={selected} onFollow={followFromHeader} onGoToAnswer={goToAnswer} />
+        <AgentIoRows run={run} answerShown={answered} milestones={milestones} names={names} selected={selected} onFollow={followFromHeader} onGoToAnswer={goToAnswer} />
       </InHeader>
       <RunWorkbench
         main={main}

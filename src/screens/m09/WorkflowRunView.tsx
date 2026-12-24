@@ -54,7 +54,7 @@ import { RunWorkbench } from "./RunWorkbench";
 import { StepTimeline } from "./StepTimeline";
 import type { StepReveal } from "./stepReveal";
 import { WorkflowStepPanel } from "./WorkflowStepPanel";
-import { InHeader, isEmptyValue, oneLine, RunIoRows, type IoRow, type IoRowLink } from "./RunIoRows";
+import { InHeader, isEmptyValue, oneLine, RunIoRows, TITLE_CHARS, type IoRow, type IoRowLink } from "./RunIoRows";
 import { RunSummaryPanel } from "./RunSummaryPanel";
 import { Fact, FACTS_CLASS } from "./StepPanelHead";
 import { nodeStates, nodeTotals, resolveNodes, stepRowOf, workflowRunModel, type StepRow } from "./workflowRun";
@@ -415,13 +415,13 @@ function WorkflowIoRows(props: {
   });
   const given = isEmptyValue(props.run.input) ? outputOf(props.model, props.stepRows, first) : props.run.input;
   const inputWords = oneLine(given);
-  const input: IoRow = { value: inputWords ?? t(isEmptyValue(given) ? "run_page.io_rows.no_input" : "run_page.io_rows.no_words"), full: inputWords ?? undefined, link: link(first, "input") };
+  const input: IoRow = { value: inputWords ?? t(isEmptyValue(given) ? "run_page.io_rows.no_input" : "run_page.io_rows.no_words"), full: oneLine(given, TITLE_CHARS) ?? undefined, link: link(first, "input") };
   const lastState = props.states[last];
   let result: IoRow;
   if (lastState === "done") {
     const output = outputOf(props.model, props.stepRows, last);
     const words = oneLine(output);
-    result = { value: words ?? t(isEmptyValue(output) ? "run_page.io_rows.no_output" : "run_page.io_rows.no_words"), full: words ?? undefined, link: link(last, "result") };
+    result = { value: words ?? t(isEmptyValue(output) ? "run_page.io_rows.no_output" : "run_page.io_rows.no_words"), full: oneLine(output, TITLE_CHARS) ?? undefined, link: link(last, "result") };
   } else if (props.over) {
     result = { wait: t("run_page.io_rows.no_result", { step: last }) };
   } else {

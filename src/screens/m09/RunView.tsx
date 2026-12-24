@@ -362,6 +362,16 @@ function CopyButton({ text }: { text: string }) {
 }
 
 /**
+ * Whether the main pane shows an answer under its "Answer" heading (`AnswerSection`): a text, a pull request or
+ * structured data. The header's Result row says "Answered" and links there only then, so it never contradicts the
+ * page (an assistant run that answered and then timed out, a run whose output was empty).
+ */
+function answerShown(run: Run | undefined, events: RunEvent[], stopped: boolean): boolean {
+  const empty = run !== undefined && stopped && ranEmpty(run);
+  return answerOf(run, events) !== null || pullRequestOf(run, events) !== null || (!empty && structuredOf(run, events) !== undefined);
+}
+
+/**
  * The answer, then what came with it: the pull request and the files. A run that kept files and gave no
  * answer still shows its files here, under their own h2, since they are what it made.
  */
@@ -618,6 +628,7 @@ export default function RunView({ runId, pollMs = RUN_POLL_MS }: { runId: string
             error={error !== null}
             reveal={reveal}
             summary={summary}
+            answered={answerShown(run, events, stopped)}
             answer={
               <>
                 <AnswerSection run={run} events={events} stopped={stopped} pollMs={pollMs} onShowAllFiles={showAllFiles} />
