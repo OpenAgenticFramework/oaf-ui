@@ -5157,10 +5157,13 @@ export class FakeApi {
     const rows = this.threadMessages.get(threadId) ?? [];
     const input = state.run.input ?? {};
     const question = typeof input.message === "string" ? input.message : JSON.stringify(input);
+    // As the engine stores the turn: the message, then the input's other keys as JSON after a blank line.
+    const { message, ...others } = input;
+    const stored = typeof message === "string" && Object.keys(others).length > 0 ? `${message}\n\n${JSON.stringify(others)}` : question;
     const answer = this.outputOf(state).answer;
     const text = typeof answer === "string" ? answer : JSON.stringify(this.outputOf(state));
     const at = this.clock();
-    rows.push({ seq: rows.length + 1, role: "user", text: question, parts: [{ type: "text", text: question }], run_id: state.run.id, created_at: at });
+    rows.push({ seq: rows.length + 1, role: "user", text: stored, parts: [{ type: "text", text: stored }], run_id: state.run.id, created_at: at });
     this.threadToolCalls(question).forEach((call, i) => {
       const id = `call_${state.run.id}_${i}`;
       rows.push({ seq: rows.length + 1, role: "assistant", text: "", parts: [{ type: "tool_call", id, name: call.name, arguments: call.arguments }], run_id: state.run.id, created_at: at });

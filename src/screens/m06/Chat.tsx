@@ -61,7 +61,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-quer
 import { ExternalLink, MessageSquarePlus, RotateCcw, TimerOff } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { fileNames, withFiles, type FileRef } from "../../api/attachments";
+import { fileNames, readStoredTurn, withFiles, type FileRef } from "../../api/attachments";
 import { asErrorBody, type ApiErrorBody } from "../../api/errors";
 import { newId } from "../../api/ids";
 import { walkPages } from "../../api/paging";
@@ -353,7 +353,8 @@ function Turn({ role, text, files, agent }: { role: ThreadMessage["role"]; text:
           <StructuredValue value={structured} label={t("agents.chat.agent")} />
         </div>
       ) : role === "user" ? (
-        <p className="max-w-[85%] rounded-lg bg-surface-muted px-3 py-2 text-sm whitespace-pre-wrap text-fg">{text}</p>
+        // Files sent with no words (a run started from the API): only their names, no empty bubble.
+        text !== "" && <p className="max-w-[85%] rounded-lg bg-surface-muted px-3 py-2 text-sm whitespace-pre-wrap text-fg">{text}</p>
       ) : (
         // No bubble for the answer (COMPONENTS.md "User message / Answer"): markdown at reading width.
         <Markdown source={text} testId="chat-answer-markdown" />
@@ -361,6 +362,12 @@ function Turn({ role, text, files, agent }: { role: ThreadMessage["role"]; text:
       {names !== null && <p className="max-w-[85%] text-xs text-fg-muted wrap-anywhere">{t("attach_files.sent", { names })}</p>}
     </li>
   );
+}
+
+/** A turn from the history: the person's own reads as it did in flight, its files by name (oaf-ui#275). */
+function StoredTurn({ role, text, agent }: { role: "user" | "assistant"; text: string; agent: Pick<Agent, "id" | "avatar_file_id"> }) {
+  const said = role === "user" ? readStoredTurn(text) : { text, files: [] };
+  return <Turn role={role} text={said.text} files={said.files} agent={agent} />;
 }
 
 export function Chat({
@@ -701,7 +708,7 @@ export function Chat({
           <p className="text-sm text-fg-muted">{t("agents.chat.empty")}</p>
         ) : (
           <ol aria-label={t("agents.chat.history")} className="grid gap-3">
-            {chatEntries(history).map((entry) => (entry.kind === "steps" ? <StepsLine key={entry.key} steps={entry.steps} /> : <Turn key={entry.key} role={entry.role} text={entry.text} agent={agent} />))}
+            {chatEntries(history).map((entry) => (entry.kind === "steps" ? <StepsLine key={entry.key} steps={entry.steps} /> : <StoredTurn key={entry.key} role={entry.role} text={entry.text} agent={agent} />))}
             {outgoing !== null && inFlight === null && (
               <>
                 <Turn role="user" text={outgoing} />

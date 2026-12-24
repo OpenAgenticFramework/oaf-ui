@@ -103,6 +103,44 @@ test("in a chat that remembers, a resend keeps its key and its upload; the same 
   expect(inputOf(other)).toEqual({ message: "Read it", files: [ref("fil_2", "two.pdf")] });
 });
 
+test("the history of a chat that remembers shows a sent file by its name, not as JSON", async () => {
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Invoice reader", memory: true });
+  const stored = '{"files": [{"$file": "fil_1", "content_type": "application/pdf", "name": "invoice.pdf", "size": 4}]}';
+  fake.plantThread(agent.id, "ui", [
+    [`Read it\n\n${stored}`, "The total is 12."],
+    ['Keep this\n\n{"a": 1}', "Kept."],
+    [stored, "Read."],
+  ]);
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  const history = await screen.findByRole("list", { name: "Conversation history" });
+  const mine = [...history.querySelectorAll('[data-role="user"]')];
+  expect(mine.map((turn) => [...turn.querySelectorAll("p")].map((p) => p.textContent))).toEqual([
+    ["Read it", "Files: invoice.pdf"],
+    ['Keep this\n\n{"a": 1}'],
+    ["Files: invoice.pdf"],
+  ]);
+});
+
+test("a message sent with a file reads the same once its answer is in the history", async () => {
+  const user = userEvent.setup();
+  const fake = new FakeApi();
+  const agent = fake.publishAgent({ name: "Invoice reader", memory: true });
+  await renderSignedIn(fake, () => <AgentProfile agentId={agent.id} {...FAST} />);
+  const form = await composer();
+  await user.upload(form.getByTestId("attach-input"), pdf("invoice.pdf"));
+  await user.type(form.getByLabelText("Your message"), "Read it");
+  await user.click(form.getByRole("button", { name: "Send" }));
+  // The answer arrives with the history, so from here the turn drawn is the stored one.
+  await screen.findByTestId("chat-answer-markdown");
+  await waitFor(() => expect(screen.queryByTestId("chat-run-card")).toBeNull());
+  const history = screen.getByRole("list", { name: "Conversation history" });
+  expect([...fake.threadMessages.values()][0][0].text).toContain('"$file"');
+  expect(within(history).getByText("Read it")).toBeVisible();
+  expect(within(history).getByText("Files: invoice.pdf")).toBeVisible();
+  expect(history).not.toHaveTextContent("$file");
+});
+
 test("a file attached to a draft's message goes with its test run", async () => {
   const user = userEvent.setup();
   const fake = new FakeApi();
