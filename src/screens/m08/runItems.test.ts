@@ -20,7 +20,7 @@ test("a named port is taken when the step has it, else main, else every port; a 
   expect(nodeOutputItems(steps, "big")).toEqual([]);
 });
 
-test("the last attempt of an item counts, and a failed step has no items; the older `output` still reads", () => {
+test("the last attempt of an item counts, and a failed step has no items; the fake's old `output` is not read (runs step 2e)", () => {
   const steps = [
     row("pages", { main: { count: 1, items: [{ old: true }] } }, { id: "stp_a1", attempt: 1 }),
     row("pages", { main: { count: 1, items: [{ fresh: true }] } }, { id: "stp_a2", attempt: 2 }),
@@ -28,6 +28,6 @@ test("the last attempt of an item counts, and a failed step has no items; the ol
     { node_id: "broken", status: "failed", attempt: 1, outputs: {} },
   ];
   expect(nodeOutputItems(steps, "pages")).toEqual([{ fresh: true }]);
-  expect(nodeOutputItems(steps, "legacy")).toEqual([{ x: 1 }]);
+  expect(nodeOutputItems(steps, "legacy")).toEqual([]);
   expect(nodeOutputItems(steps, "broken")).toBeNull();
 });

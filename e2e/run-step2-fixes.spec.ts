@@ -150,7 +150,13 @@ for (const [width, height] of [[1280, 800], [1366, 768]] as const) {
         const controls = document.querySelector("[data-testid=run-canvas] .react-flow__controls")!.getBoundingClientRect();
         return controls.top >= pane.top - 1 && controls.bottom <= pane.bottom + 1 && controls.left >= pane.left - 1 && controls.right <= pane.right + 1;
       });
+    const pane = page.locator("[data-pane=main] .oaf-bench-scroll").first();
+    // The drawing does not fit at 0.6, so the pane scrolls: what the controls must stay inside (review #283 P3).
     await page.waitForTimeout(1500);
+    expect(await pane.evaluate((el) => el.scrollHeight > el.clientHeight + 1)).toBe(true);
+    await expect.poll(inside, { timeout: 5000 }).toBe(true);
+    // Scrolled to its end, they are still in view.
+    await pane.evaluate((el) => el.scrollTo(0, el.scrollHeight));
     await expect.poll(inside, { timeout: 5000 }).toBe(true);
   });
 }

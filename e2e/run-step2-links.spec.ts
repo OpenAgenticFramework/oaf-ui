@@ -8,25 +8,24 @@
 import { expect, test } from "@playwright/test";
 
 const HARNESS = "/ds-gallery.html";
-const open = `${HARNESS}?screens&planted_run&theme=light&at=${encodeURIComponent("/runs/run_1")}`;
-
-test("on a phone a run with no actions and no progress keeps no empty row under its title (review #280 P3-4)", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(open);
-  await page.locator('[data-testid=run-status][data-run-status="succeeded"]').waitFor({ timeout: 30_000 });
-  // As a run with nothing to offer would draw it: no actions, no progress.
-  const box = await page.getByTestId("run-actions").evaluate((actions) => {
-    actions.replaceChildren();
-    return getComputedStyle(actions.parentElement!).display;
-  });
-  expect(box).toBe("none");
-});
 
 async function harnessRuns(page: import("@playwright/test").Page) {
   await page.goto(`${HARNESS}?screens&workflow_run&theme=light&at=${encodeURIComponent("/runs")}`);
   const ids = await page.waitForFunction(() => (window as unknown as { __oafWorkflowRuns?: Record<string, string> }).__oafWorkflowRuns);
   return (await ids.jsonValue()) as Record<string, string>;
 }
+
+test("on a phone a run with no actions and no progress keeps no empty row under its title (review #280 P3-4)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  // A real run with nothing to offer (review #283 P3): ended, triggered, of a workflow this person may not open.
+  const { elsewhere } = await harnessRuns(page);
+  await page.goto(`${HARNESS}?screens&workflow_run&theme=light&at=${encodeURIComponent(`/runs/${elsewhere}`)}`);
+  await page.locator('[data-testid=run-status][data-run-status="succeeded"]').waitFor({ timeout: 30_000 });
+  await expect(page.getByTestId("run-meta")).toContainText("Workflow run");
+  const actions = page.getByTestId("run-actions");
+  await expect(actions).toBeEmpty();
+  expect(await actions.evaluate((el) => getComputedStyle(el.parentElement!).display)).toBe("none");
+});
 
 test("an agent run started by a workflow step goes back to that step, focused, and the browser's Back returns", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

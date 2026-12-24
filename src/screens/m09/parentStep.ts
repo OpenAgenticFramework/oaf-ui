@@ -72,11 +72,10 @@ export function childRunOf(output: unknown): string | null {
   return out[0] ?? null;
 }
 
-/** Every agent run a step row's items name, in item order: its `outputs` as the service sends them, else `output`. */
-export function childRunsOf(row: Pick<StepRow, "output" | "outputs">): string[] {
+/** Every agent run a step row's items name, in item order: its `outputs` as the service sends them. */
+export function childRunsOf(row: Pick<StepRow, "outputs">): string[] {
   const out: string[] = [];
   runsIn(row.outputs, out);
-  if (out.length === 0) runsIn(row.output, out);
   return out;
 }
 
@@ -106,6 +105,8 @@ export interface ParentStep {
 export function useParentStep(run: Run | undefined): ParentStep | null {
   const client = useApi();
   const parentId = run && run.definition.kind === "agent" ? (run.parent_run_id ?? null) : null;
+  // Neither read is repeated when the tab gets focus back (the app's queries never refetch on focus, `createQueryClient`);
+  // a minute fresh spares a second pair when the person goes to the parent run and back (review #283 P3).
   const parent = useQuery({
     queryKey: ["parent-run", parentId ?? ""],
     enabled: parentId !== null,

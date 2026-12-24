@@ -14,6 +14,7 @@
  */
 import type { WorkflowGraph } from "../ds/canvas/graph";
 import type { FakeApi } from "./fake";
+import type { StepSeed } from "./fake.steps";
 
 export interface ScriptEntry {
   status: "queued" | "starting" | "running" | "waiting" | "succeeded" | "failed" | "cancelled" | "timed_out";
@@ -86,16 +87,19 @@ export function e1Script(actionId: string, until: "waiting" | "end" = "end"): Sc
   ];
 }
 
-/** E1's `listRunSteps` rows (M09 section 1's `steps` columns), the last attempt of each step. */
-export function e1StepRows(): Record<string, unknown>[] {
+/**
+ * E1's `listRunSteps` rows, the last attempt of each step, as seeds of the real `Step` (`fake.steps.ts`): each
+ * step's output items on its port.
+ */
+export function e1StepRows(): StepSeed[] {
   return [
-    { step_id: "stp_intake", node_id: "intake", item_index: null, attempt: 1, status: "succeeded", input: { body: { subject: "Refund now" } }, output: [{ subject: "Refund now" }] },
-    { step_id: "stp_triage", node_id: "triage", item_index: 0, attempt: 1, status: "failed", input: { subject: "Refund now" }, output: null, error: { code: "step.timeout" } },
-    { step_id: "stp_triage", node_id: "triage", item_index: 0, attempt: 2, status: "succeeded", input: { subject: "Refund now" }, output: { answer: "urgent", data: { priority: "high" }, files: [], run: null } },
-    { step_id: "stp_urgent", node_id: "urgent", item_index: 0, attempt: 1, status: "succeeded", input: { priority: "high" }, output: { priority: "high" }, port: "true" },
-    { step_id: "stp_reply", node_id: "reply", item_index: null, attempt: 1, status: "skipped", input: null, output: null, skip_reason: "branch_not_taken" },
-    { step_id: "stp_sign_off", node_id: "sign_off", item_index: null, attempt: 1, status: "succeeded", input: [{ priority: "high" }], output: [{ priority: "high" }], port: "approved" },
-    { step_id: "stp_notify", node_id: "notify", item_index: 0, attempt: 1, status: "succeeded", input: { priority: "high" }, output: { sent: true } },
+    { id: "stp_intake", node_id: "intake", status: "succeeded", items: [{ subject: "Refund now" }] },
+    { id: "stp_triage", node_id: "triage", item_index: 0, attempt: 1, status: "failed" },
+    { id: "stp_triage", node_id: "triage", item_index: 0, attempt: 2, status: "succeeded", items: [{ answer: "urgent", data: { priority: "high" }, files: [], run: null }] },
+    { id: "stp_urgent", node_id: "urgent", item_index: 0, status: "succeeded", port: "true", items: [{ priority: "high" }] },
+    { id: "stp_reply", node_id: "reply", status: "skipped", skip_reason: "branch_not_taken" },
+    { id: "stp_sign_off", node_id: "sign_off", status: "succeeded", port: "approved", items: [{ priority: "high" }] },
+    { id: "stp_notify", node_id: "notify", item_index: 0, status: "succeeded", items: [{ sent: true }] },
   ];
 }
 
@@ -157,8 +161,8 @@ export function lineScript(nodes: readonly string[], opts: { to: number; from?: 
 }
 
 /** `listRunSteps` rows for `lineScript(nodes, { to })`: the steps before `to` succeeded, step `to` failed when `failed`. */
-export function lineRows(nodes: readonly string[], opts: { to: number; failed?: boolean }): Record<string, unknown>[] {
-  const rows: Record<string, unknown>[] = nodes.slice(0, opts.to).map((node) => ({ step_id: stepOf(node), node_id: node, item_index: null, attempt: 1, status: "succeeded", input: [{ subject: "Refund now" }], output: [{ subject: "Refund now" }] }));
-  if (opts.failed) rows.push({ step_id: stepOf(nodes[opts.to]), node_id: nodes[opts.to], item_index: null, attempt: 1, status: "failed", input: [{ subject: "Refund now" }], output: null, error: { code: "step.timeout" } });
+export function lineRows(nodes: readonly string[], opts: { to: number; failed?: boolean }): StepSeed[] {
+  const rows: StepSeed[] = nodes.slice(0, opts.to).map((node) => ({ id: stepOf(node), node_id: node, status: "succeeded", items: [{ subject: "Refund now" }] }));
+  if (opts.failed) rows.push({ id: stepOf(nodes[opts.to]), node_id: nodes[opts.to], status: "failed" });
   return rows;
 }

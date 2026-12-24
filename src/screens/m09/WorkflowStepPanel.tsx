@@ -128,7 +128,8 @@ export function WorkflowStepPanel(props: {
   const [picked, setPicked] = useState<string | null>(null);
   const chosen = attempts.find((a) => attemptKey(a) === picked) ?? attempts.at(-1);
   const row = chosen ? byAttempt.get(attemptKey(chosen)) : undefined;
-  const input = chosen?.input !== undefined ? chosen.input : row?.hasInput ? row.input : undefined;
+  // A step's input is in its events only: a step row carries none (M09 `Step`).
+  const input = chosen?.input;
   const output = chosen?.output !== undefined ? chosen.output : row?.hasOutput ? row.output : undefined;
   const working = state === "running" || state === "waiting_for_person";
   const tab = ioFor(props.io, { working, hasOutput: output !== undefined });
